@@ -21,15 +21,15 @@
 //!   section 2);
 //! - [`fixture`]: the fixtures read by name from `fixtures/<format>/<name>.hex`, the layout of that folder, and
 //!   the places of each fixture's expectations (sections 2 and 4.1);
-//! - [`builder`]: the byte and bit writers that specifications' syntax tables are written with, and the removal
-//!   of start-code emulation from a NAL unit's payload (section 5);
+//! - [`builder`]: the byte and bit writers that specifications' syntax tables are written with, the removal of
+//!   start-code emulation from a NAL unit's payload, and the toy format's builders (section 5);
 //! - [`readers`]: a reader that counts what it is asked for, and one that cuts its reads at fixed bytes and fails
 //!   on purpose (section 5);
 //! - [`generated`]: the paths of the generated test files below `target/test-files/` and of their recipes (plan
 //!   section 9.1, `docs/guide/test-files.md`).
 //!
-//! Later tasks add the container builders as their formats arrive, the toy format's builder (plan Phase 3, task
-//! 5), and each fixture's seeds by name with the truncation and mutation harness (task 19).
+//! Later tasks add the container builders as their formats arrive, and each fixture's seeds by name with the
+//! truncation and mutation harness (plan Phase 3, task 19).
 
 pub mod builder;
 pub mod fixture;

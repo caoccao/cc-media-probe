@@ -239,6 +239,24 @@ fn check_entry(entry: &SourceEntry) -> Result<(), &'static str> {
 #[cfg(feature = "serde")]
 crate::form::checked_form!(SourceEntry from SourceEntryForm);
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl SourceEntry {
+  /// The entry of a primary input that opened, without a path. Plan Phase 3, task 6, gives it the bytes read and
+  /// the path of a file, with the adapters of every input.
+  pub(crate) fn opened_primary() -> SourceEntry {
+    SourceEntry {
+      identifier: SourceIdentifier::primary(),
+      role: SourceRole::Primary,
+      attempted_identity: None,
+      outcome: SourceOutcome::Opened,
+      reason: None,
+      bytes_read: None,
+      alias_of: None,
+      path: None,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use std::path::Path;

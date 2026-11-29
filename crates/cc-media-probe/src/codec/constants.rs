@@ -64,6 +64,9 @@ pub const PCM_NAME: &str = "pcm";
 pub const WEBVTT_NAME: &str = "webvtt";
 /// The serialized name of `Codec::Pgs`.
 pub const PGS_NAME: &str = "pgs";
+/// The serialized name of `Codec::Toy`, the toy codec of repository builds and fuzzing (plan section 7.2).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const TOY_NAME: &str = "toy";
 /// The serialized name of `Codec::Unknown`.
 pub const UNKNOWN_NAME: &str = "unknown";
 
@@ -111,3 +114,6 @@ pub const PCM_TITLE: &str = "PCM";
 pub const WEBVTT_TITLE: &str = "WebVTT";
 /// The library's name of `Codec::Pgs`.
 pub const PGS_TITLE: &str = "PGS";
+/// The library's name of `Codec::Toy`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const TOY_TITLE: &str = "Toy";

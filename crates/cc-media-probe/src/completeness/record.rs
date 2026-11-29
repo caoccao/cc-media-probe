@@ -327,6 +327,33 @@ fn in_declared_order<Item: PartialEq>(items: &[Item], order: &[Item]) -> bool {
   ranks.is_sorted()
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl LimitRecord {
+  /// The record of a probe: the limits exhausted, in their declared order; each limit that stopped a part with the
+  /// first part that it stopped; the first reason of each part that fell short, in the order of the parts; and the
+  /// diagnostics and the declarations counted and not kept. No reason is omitted, since every first reason is kept.
+  pub(crate) fn new(
+    exhausted: Vec<Limit>,
+    first_stopped: Vec<(Limit, Part)>,
+    first_reasons: Vec<PartReason>,
+    omitted_diagnostics: u64,
+    omitted_declarations: u64,
+  ) -> LimitRecord {
+    LimitRecord {
+      exhausted,
+      first_stopped: first_stopped
+        .into_iter()
+        .map(|(limit, part)| StoppedLimit { limit, part })
+        .collect(),
+      first_reasons,
+      omitted_diagnostics,
+      omitted_declarations,
+      omitted_reasons: 0,
+      omitted_references: 0,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::{LimitRecord, StoppedLimit};

@@ -19,7 +19,7 @@
 
 use std::fmt::{LowerHex, Write};
 
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 use super::constants::BYTE_DIGITS;
 use super::constants::HEXADECIMAL_RADIX;
 
@@ -58,7 +58,7 @@ pub(crate) fn decode_units(data: &str, digits: usize) -> Option<Vec<u16>> {
 
 /// The bytes as lowercase hexadecimal, two digits a byte: the form of every byte string of the report, such as a
 /// binary tag value, a GUID and a raw code (`json-output.md` section 5.6).
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) fn encode_bytes(bytes: &[u8]) -> String {
   encode(bytes.iter().copied(), BYTE_DIGITS)
 }

@@ -290,6 +290,42 @@ impl VideoInformation {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl VideoInformation {
+  /// The information of a video stream of which nothing is stated yet, such as one whose header is not parsed: every
+  /// value absent, and the frame rate's mode unknown.
+  pub(crate) fn unstated() -> VideoInformation {
+    VideoInformation {
+      coded_size: None,
+      coded_size_provenance: None,
+      visible_size: None,
+      visible_size_provenance: None,
+      display_size: None,
+      display_size_provenance: None,
+      pixel_aspect_ratio: None,
+      pixel_aspect_ratio_provenance: None,
+      display_aspect_ratio: None,
+      display_aspect_ratio_provenance: None,
+      frame_rate: None,
+      frame_rate_mode: FrameRateMode::Unknown,
+      frame_rate_provenance: None,
+      bit_depth: None,
+      chroma_format: None,
+      scan_type: None,
+      field_order: None,
+      color: None,
+      mastering_display: None,
+      content_light_level: None,
+      dynamic_range: None,
+      rotation: None,
+      stereo_mode: None,
+      projection: None,
+      embedded_alpha: None,
+      supplemental_alpha: None,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::VideoInformation;

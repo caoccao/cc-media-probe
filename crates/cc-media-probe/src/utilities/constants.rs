@@ -32,5 +32,5 @@ pub const HALF_WORD_SCALE: f64 = 4_294_967_296.0;
 pub const HEXADECIMAL_RADIX: u32 = 16;
 
 /// The hexadecimal digits of a byte, the form of bytes in the report (`json-output.md` section 5.6).
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const BYTE_DIGITS: usize = 2;

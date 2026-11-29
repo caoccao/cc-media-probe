@@ -6612,3 +6612,292 @@ The maintainer reviewed the second review's fixes as staged. All 136 tests and d
 - `cargo clippy` on both crates with every target and feature: no warning.
 - `cargo run -p cc-media-probe-checks -- structure`: 0 findings.
 - `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.34%. Afterward no example's folder remained below the system's temporary folder.
+
+## 2026-11-29 — GS.1: `mkfifo` for the test kit's FIFO test [CONFIRM]
+
+**Approved,** for that test alone. The maintainer's review of task 4's third round, on 2026-11-29, found the one approval that the record lacked: the test `a_fifo_named_as_a_fixture_is_refused_before_it_is_opened` of `crates/cc-media-probe-testkit/tests/kit/layout.rs` runs the host's `mkfifo`, and the dependency dossier requires GS.1 for any tool beyond its lists, while the third review's entry had left the choice open until G3.6.
+
+| Question | Answer |
+|---|---|
+| How GS.1 records `mkfifo`: approved for that Unix test alone, the test returning where the FIFO cannot be made; approved, with the test failing where it cannot be made; or the test removed, the regular-file rule tested with a folder alone | Approved, test-only |
+
+**Basis, checked online on 2026-11-29.** The utility is POSIX's, in the Shell and Utilities volume of POSIX.1-2017 ([The Open Group, `mkfifo`](https://pubs.opengroup.org/onlinepubs/9699919799/utilities/mkfifo.html)). The standard library's `std::os::unix::fs::mkfifo` is nightly-only, behind `unix_mkfifo` ([its documentation](https://doc.rust-lang.org/std/os/unix/fs/fn.mkfifo.html), tracking issue rust-lang/rust#139324), so on the pinned stable release a FIFO is otherwise made only through `unsafe` code, which R15 forbids, or a crate, which GS.1 would review instead.
+
+**Recorded** in `docs/design/dependency-dossier.md`, its status and section 1.9. The approval decides the third review's open choice of the FIFO made by the system's `mkfifo` and the test returning where it cannot be made; the wait of 30 seconds stays open at G3.6.
+
+## 2026-11-29 — Phase 3, task 5: the toy format
+
+The same review approved proceeding with task 5, as G3.1 approved the I/O architecture and G3.2 the fixture and fuzzing protocol with `Format::Toy`, found no issue that reopens the public API, the command-line or the JSON contract, and found one correction of the plan: task 4 said two reviews where the log records three. All 49 test-kit tests and 53 golden tests passed in the review.
+
+**Questions asked and the maintainer's answers, on 2026-11-29:**
+
+| Question | Answer |
+|---|---|
+| How task 5 reaches the walker, since the public entry points read no input before the I/O layer of task 6: the walker now over the internal source with bytes in memory, tested inside `src/`, and every input connected by task 6; tasks 5 and 6 as one change; or simple reads of every input now, replaced by task 6 | The walker now, the inputs in task 6 |
+| What a toy stream's header is, since the header assembler is task 16: the codec's parser now and the packets offered in task 16, a header `identified`, `pending_parser` until then; the parser and the spike's assembler now; or neither until task 16 | The parser now, the headers in task 16 |
+| How a `TCOD` stream names its codec, since G3.2 approved `Format::Toy` alone: a hidden `Codec::Toy` with a hidden raw identifier's namespace for the codec code; `Codec::Toy` alone; or no new value, the codec unknown | `Codec::Toy` and the namespace, hidden |
+| Which counters the walk charges before task 7: those that bound its loops, the work units, the nesting depth, the streams and the diagnostics; or the spike's whole account | The counters that bound the walk |
+| How a walk maps onto the report: streams, the titles as one tag set of the file, the companions as expected companions and the diagnostics of the format's own codes; or the same with each title once | As proposed: a reference adds its title once more |
+| Where the description lives: beside the fixtures in the test kit, in `docs/design/`, or in the test kit's rustdoc | `docs/design/toy-format.md` |
+| How the walker and its parser get callers, since warnings are denied and nothing outside tests would call them before task 6: the fuzz entry points `toy` and `toy_codec` now, with `with_toy_format` and the prober's toy format in task 6; those and the prober now, its flag read for the lint's sake; or tasks 5 and 6 together | The toy targets now, the prober in task 6 |
+
+The last question arose while planning the code, after the first six were answered: the plan's task 5 had `with_toy_format` and the toy format in `fuzzing_entry_points::prober`, but `Prober` derives `Clone` and `Debug` alone, which rustc's dead-code analysis ignores, so a prober's flag that nothing read would fail every build that compiles it.
+
+**Online and specification check, on 2026-11-29.**
+- The Rust Reference, "Expression attributes": an outer attribute may stand before an element of an array expression, so `string_enumeration!`'s table of names takes a `#[cfg]` on the entry of a hidden variant.
+- rustc's note on a field that only a derived `Debug` or `Clone` reads, "intentionally ignored during dead code analysis" (rust-lang/rust#123562); a derived `PartialEq` counts as a read, which keeps the parser's fields live before the assembler reads them.
+- The toy format is this project's own, so no specification is fetched; its description is the authority of the walker, the builders and the fixtures.
+
+**What was built.**
+- **`docs/design/toy-format.md`:** the conventions; the toy format, its file header, elements, codes and walk, with a Mermaid diagram of the walk; the toy codec in both framing modes; detection; what a report holds; and where each part lives. Sections 2 and 3 keep the draft's numbering, so the fixtures cite them as before.
+- **The library,** compiled under `cfg(any(fuzzing, cc_media_probe_repository))` unless marked:
+  - the hidden `Format::Toy`, `Codec::Toy` with the kind video, and `CodecNamespace::ToyCodecCode`, through a predicate after a variant's name in `string_enumeration!`, `Toy if any(fuzzing, cc_media_probe_repository) => …`, and a group of hidden variants in the downstream lists, which the crate's own match names and the doc tests leave to the wildcard;
+  - `input/`: `InternalSource`, with the plain `read_now` and the async `read_at`, `delivered_before` and `length`; `Memory`; `fill!`, which awaits only a read that must wait; `poll_once`; and `Budget`, which charges the work units and marks the nesting depth, the streams and the diagnostics in a fixed-size record;
+  - `toy/`: the format's constants, the element and file headers, the companion identifier's rule; the codec, the spike's accepted parser ported whole with the names of its outcomes; detection; the walker, its cursor and explicit stack, its state, the actions of each code, the catalog of companions, the findings and the async traversal; the report's mapping, its streams, tags, references, diagnostics and completeness; and `probe`;
+  - the gated crate-private constructors that a report needs, in the files of their types, with `ReportContents` and `Statuses`; `Disposition::unstated` and `Reason::exhausted` move out of their tests under `any(test, …)`; `VideoInformation::unstated`; and `encode_bytes` compiled for repository builds and fuzzing too, without `serde`;
+  - `fuzzing_entry_points/`, now a folder: the prober of task 4, `toy` and `toy_codec` over bytes in memory under the default limits, `Reached` and `Parser`, and the codec input's decoding of `test-kit.md` section 6.2.
+- **The test kit,** `builder::toy`: `ToyFile` and `ToyElement`, with the first element's offset, each length and each title reference's offset from its target's label computed at `build()`, and an override of each; `ToyFraming` and `ToyRepresentation`; `toy_unit`, `toy_setup_body` and `toy_parameters_body`; and `BuildError::UnknownLabel` and `DuplicateLabel`.
+- **The fixtures:** `toy/setup-and-parameters` cites `docs/design/toy-format.md` in its `source` and headings, and `toy/header-across-packets`, the fixture spike's, joins it with the same citations and the same lines of bytes. Its expectations were written by the golden pass with `CC_MEDIA_PROBE_WRITE_EXPECTATIONS`: `unknown_format` through every adapter, as every toy fixture's until task 6. No other expectation changed.
+- **The package list** of `crates/cc-media-probe-checks/data/package-cc-media-probe.txt` holds the new modules' files, which the published package carries uncompiled.
+
+**Tests.** The library's unit tests gain 51, 297 in all with every feature and 265 without: 41 of `toy/`: the codec's grammar call by call, the element and file headers, the identifier's rule, detection, the walk of each code, list, truncation, limit and bad body, and the report of each, which reads back through the strict reader with `serde`; 5 of `input/`: fills at once and through reads that wait, the source in memory and the budget; and 5 of `fuzzing_entry_points`: each toy fixture reaching the walker and each codec region the parser with its recorded outcome, detection's rejections, and the codec input's decoding and its refusals. The kit's target gains 5, 54 in all: both toy fixtures against what `ToyFile` writes from their fields, the computed lengths, references and overrides, the label errors and the units; and its doctests gain 7, 45 in all. The golden target keeps its 53, its pass with the new fixture.
+
+**Found while building:**
+- **A video stream needs its video information.** The strict reader refused the first toy report: a stream of the kind video carries `VideoInformation` beside its kind (`json-output.md` section 7.3). A declared toy stream has one with nothing stated, `VideoInformation::unstated`, until task 16 parses its header.
+- **The parts that a limit stops.** The record pairs each limit with the first part that it stopped, in the order of the limits, and the companions of a file that expects one are `not_enabled` whatever else fell short, with their own reason; the round trip of every report through the strict reader holds the completeness to its agreement rules.
+- **The duplicate-code check found five pairs in the new code:** two framing and representation lookups, the kit's two code conversions, two setters of the builders, a constructor near the library's `StrictVisitor::new`, and the representation's length lookup near `bit_digits`. Tables with one generic lookup, `#[repr(u8)]` discriminants, setters that assign in place and an element's marks in one struct removed each; no threshold or exclusion changed.
+- **Three configurations.** A copy of the workspace outside the repository, without `.cargo/config.toml`, built the library and its own tests without warnings under every feature set, and with `--cfg fuzzing` alone the library too. The copy also showed that the golden target needs the repository marker, which the package leaves out with `exclude = ["/tests/"]`.
+
+**Choices made without asking,** each open at G3.6:
+- the internal source infallible until task 6 gives it the errors of sources that can fail, and `Filled` without the range unavailable and a limit, and detection's insufficient data without a reason, which tasks 6 and 7 add;
+- the diagnostics' codes, severities and messages of `toy-format.md` section 5, an unknown element as information and every other as a warning;
+- the completeness of section 5: a walk that leaves bytes unread falls short in discovery, the tags and the companions, a bad `STRM` in discovery and a bad `TITL` or `TREF` in the tags, with `damaged_structure`; a list beyond the nesting limit as a limit that stopped those parts, beside its diagnostic; a bad `CMPN` as an expected companion without a name; and the companions `cut_short` with the walk's reason where none is expected and the walk fell short;
+- a stream's native identifier as its number in decimal, its raw code in hexadecimal as the other four-character namespaces write theirs, the kind of an unknown codec unknown, and the inventory class `declared`;
+- a title tag named `TITL` with those bytes and no namespace;
+- the report's size from the source's length, and the primary input's entry without its bytes read until task 6 counts them;
+- the stream numbers that a declaration named kept in a fixed table, so that a packet of a stream beyond the stream limit is no undeclared stream, and a second declaration of a number beyond it a duplicate;
+- the predicate after a variant's name in `string_enumeration!`, and `; if … => …` in a downstream list;
+- `Reached`'s outcome as a name of static text, detection's `unknown` and `insufficient_data` for a container input that is no toy file, and `pending` for a walk that waited, which bytes in memory never do;
+- the codec's outcome `no_header_present`, as the fixture spike named it;
+- `ToyElement::stray` for bytes that belong to no element, a title reference's target named by a label, and the kit's own `ToyFraming` and `ToyRepresentation`, since the kit never depends on the library;
+- the entry points under `Limits::new()`.
+
+**Plan revision 85.** Section 7.2: the hidden `Codec::Toy` and `CodecNamespace::ToyCodecCode`, and `input/` under the toy format's condition until task 6. Phase 3, task 5: the description's place, the seven choices and the task done; tasks 6, 7, 16 and 20: what each takes over; the Docs of Phase 3; task 4, its three reviews; Appendix E; the status line, with `mkfifo`.
+
+**Documents.** `docs/design/toy-format.md`, new. `test-kit.md`: the status; section 3, the sample's citations; section 5, the toy builders; section 6.3, the toy entry points and the prober's toy format in task 6; section 7, `with_toy_format` in task 6 and the hidden codec values; section 9, task 5 done and task 6. `docs/design/dependency-dossier.md`: the status and section 1.9. `spikes/input/README.md` and `spikes/fixtures/README.md`: what task 5 took over and what moved to task 6.
+
+**Verification.**
+- `cargo test -p cc-media-probe-testkit`: 54 cases, 2 embedded and 45 doctests, all passing.
+- `cargo test -p cc-media-probe --lib`: 297 with every feature and 265 without, all passing.
+- `cargo test -p cc-media-probe --all-features --test golden`: 53 passing, also with `serde_json/arbitrary_precision` and with `serde_json/preserve_order`.
+- `cargo clippy --workspace --all-targets`, with every feature and without: no warning; and in the copy outside the repository, the library and its own tests without the marker under every feature set, and the library with `--cfg fuzzing` alone: no warning.
+- `cargo run -p cc-media-probe-checks -- structure`: 0 findings; `cargo dupes --path . check`: passed.
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.16% and `input/` at 98.92%.
+
+**Open:**
+- every input of the public API connected to the walker, with `with_toy_format`, the toy format in `fuzzing_entry_points::prober`, the toy fixtures' reports, a range unavailable and the errors of failing sources, for task 6;
+- the bytes read, the working memory and the retained data charged, for task 7;
+- the packets offered to the header assembler and a toy stream's header parsed, with its size, for task 16;
+- the rest of `fuzzing_entry_points` and the seed check, for task 20;
+- the companions requested, for Phase 14, task 1.
+
+## 2026-11-29 — Phase 3, task 5: the review of the toy format
+
+The maintainer reviewed task 5 as staged. The workspace's tests and `git diff --cached --check` passed, and the review reproduced its report, detection, parser and truncation cases in a temporary copy of the staged changes. It found twelve issues: nine of priority 2 and three of priority 3. The most consequential was a toy report that the library's own strict reader refused. Each finding holds, and each was fixed the same day. The review approved no gate.
+
+**Questions asked and the maintainer's answers, on 2026-11-29:**
+
+| Question | Answer |
+|---|---|
+| Where the toy format reaches its stream inventory (finding 3, R20): once the walk has read the first element's header whole and charged its work unit, as FLV reaches it with its first tag's header; with the first stream declaration, or a walk that read every element and found none; or at detection, as the code had it, stated in `toy-format.md` | Once the first element is read |
+| What detection reads of the first element (finding 4): its code alone, as section 4 said, so that an input that ends inside the length is a toy file whose walk stops there; or the whole header, with section 4 amended | The code alone |
+| How the downstream doc tests see the hidden variants (finding 10): the repository marker in `build.rustdocflags` too, with each hidden arm in both doc tests under its predicate; or a second run of the doc tests in a copy of the published configuration | The marker for rustdoc too |
+
+**Online and specification check, on 2026-11-29.**
+- The Cargo reference, "Configuration", `build.rustdocflags`: four mutually exclusive sources of rustdoc's flags, `CARGO_ENCODED_RUSTDOCFLAGS`, `RUSTDOCFLAGS`, the `target` entries and `build.rustdocflags`, the first that is set being used, as for the compiler's. So `RUSTDOCFLAGS` would replace the marker as `RUSTFLAGS` replaces the other.
+- The rustdoc book, "Command-line arguments": `--cfg` "uses it to configure compilation", without naming the doc tests. A scratch crate on 1.100.0 showed that a `--cfg` in `build.rustdocflags` reaches both rustdoc's collection of the doc tests and each doc test's compilation, while without it neither sees a flag of `build.rustflags`, which the library that they link was built with.
+- Microsoft, "Naming Files, Paths, and Namespaces": `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `COM¹` to `COM³`, `LPT1` to `LPT9` and `LPT¹` to `LPT³` are reserved, also followed by an extension, `NUL.txt` being `NUL`. The 22 ASCII names are those of the test kit's `RESERVED_DEVICE_NAMES`.
+- Plan section 8.3: FLV reaches its inventory with the file header and the header of its first tag, and a declared inventory may list zero streams.
+
+**The findings, and what changed:**
+
+| # | Finding | What changed | Shown |
+|---|---|---|---|
+| 1 | P2: the walk kept only each part's first reason, so a bad `STRM` and then a declaration beyond a stream limit of 0 gave a report whose omitted declaration had no reason of `streams`, which the strict reader refused; and the kept reasons stood in the order of the parts, so a bad `TREF` before a bad `STRM` listed discovery first | `Walk` records each reason in the order found, a cause once against each part that it strikes, and the completeness keeps them all in `reasons` and each part's first in the record | Yes: the review's report failed the strict reader's round trip with "the reasons of a completeness disagree with its statuses or its record", and the parts stood as discovery and then the tags |
+| 2 | P2: a damaged `LIST` before a valid `CMPN` recorded `damaged_structure` for the companions, which the report replaced with `companions_not_enabled` | The first companion records `companions_not_enabled` where the walk finds it, so an earlier reason stays the companions' first, beside the status `not_enabled` | Yes: the companions' reasons were `companions_not_enabled` alone |
+| 3 | P2: every detection gave a report, so a `TITL` before a `STRM` under 0 work units reported a declared inventory of no stream | The toy format's inventory is reached once the walk has read the first element's header whole and charged its work unit; `probe` gives `NoReport::NoStreamInventory` with the walk's reason before it, and the toy target's outcome is `no_stream_inventory` | Yes: the probe gave a report of 0 streams |
+| 4 | P2: detection read the first element's whole header, so a file header and a lone `TITL` was insufficient data, while section 4 decides by the code | Detection reads the code's four bytes; the walk then stops inside the length, before the inventory, with `truncated_input` | Yes: `Err(InsufficientData)` where `Ok(12)` was expected |
+| 5 | P2: a setup that needs one parameter followed by a setup that needs none parsed with the second's fields | A setup met while parameters are pending is malformed by its kind byte; a call that leaves a packet unfinished hands back the continuation that it was given, since the packet is offered again from its start, so a packet offered again is never taken for a second setup | Yes: `parsed` where `malformed` was expected |
+| 6 | P2: with one-byte lengths, a setup of 128 parameters asked for more bytes, though no length field of the representation can state their 256 bytes | Such a setup is malformed at its end, before its parameters are asked for | Yes: `needs_more_bytes` |
+| 7 | P2: with two-byte lengths, a setup's kind in a packet known to hold 2 bytes asked for 3 | The parser checks that a unit's header fits the packet's known length before it reads the length field, and a unit that cannot fit is malformed by its kind byte | Yes: `needs_more_bytes` |
+| 8 | P2: a `LIST` that ends with a `PACK` whose payload the input cuts was left before the end was confirmed, so only the packet was truncated | The cursor keeps the innermost list that it left at its end since the last header read, and a jump past the end truncates it with the element | Yes: one diagnostic at the packet, where the list's was missing |
+| 9 | P3: the identifier `nul` passed and became the location `nul.toyc`, which Windows reserves | The identifier rule excludes the 22 ASCII device names that Windows reserves, in lowercase | Yes: `Some("nul")` |
+| 10 | P2: the downstream doc tests left the hidden variants out, so the compile-fail test of `Format` failed for the missing `Toy` arm alone and stayed green without `#[non_exhaustive]` | `.cargo/config.toml` gives rustdoc the repository marker too, and both doc tests of an enum name each hidden variant under its predicate | Yes, in two copies, below |
+| 11 | P3: the targets' test required every toy fixture to route the whole file to `toy` and to hold one identified stream | It runs each route of each toy fixture, the whole file's and each region's, against its target's entry point and outcome, and requires one identified stream of the two samples alone | Yes: the staged test refused a valid title-only fixture with `left: []`, `right: [Identified]` |
+| 12 | P3: the kit wrote a nested `LIST` by recursion, so a fixture beyond a raised nesting limit could overflow a test's stack | `ToyElement::nested_lists(depth, innermost)` gives `depth` lists that the build writes with a loop; no tree of that depth is built or dropped | Yes: building and dropping 100,000 lists given one by one overflowed the test thread's stack; `nested_lists` builds a million |
+
+**How the fixes were shown.** A temporary test module in `src/toy/`, written against the staged code before any fix, ran the review's case of each finding of the library but finding 10 and 11: the ten cases of findings 1 to 9 failed as the review described, and the deep nesting of finding 12 aborted the test process by its stack. The module was then removed. For finding 10, `#[non_exhaustive]` was removed from `string_enumeration!` in a copy of the staged tree and in a copy of the fixed one, each with a target folder of its own: the staged copy failed 59 compile-fail tests but passed those of `Format`, `Codec` and `CodecNamespace`, the enums with a hidden variant, and the fixed copy failed those three too, 62 in all. For finding 11, the staged copy with a temporary title-only fixture failed its targets' test; the fixed test passed with that fixture, which was removed.
+
+**Found while fixing:**
+- **A packet that its known length ends.** A packet whose known length ends at a unit boundary asked for one more kind byte until its last piece was marked; it is now finished there, the sibling of finding 7.
+- **The continuation of an unfinished packet.** Finding 5's rule holds only if a packet offered again starts from the continuation that preceded it, which D17's contract allows, since the assembler keeps the packet's bytes until it is finished. `toy-format.md` section 3.2 states it.
+- **Findings 3 and 4 together.** A file header and a code whose length the input cuts is now a toy file whose walk stops before its inventory: `no_stream_inventory` with `truncated_input`, which names the format, rather than insufficient data, which names none.
+- **The published configuration.** In a copy without `.cargo/config.toml`, the downstream doc tests pass as well: neither the doc tests nor the library have the hidden variants there, so each arm leaves by its predicate.
+- **The duplicate-code check** found the cursor's new constructor 89% alike with `Usage::of_work`; it binds a blank cursor and writes one line.
+
+**Choices made without asking,** each open at G3.6:
+- each cause recorded once against each part, so the kept reasons are at most each part's causes and none is omitted before task 7 charges the retained data, rather than every event with a cap;
+- the companions' reason recorded at the first `CMPN`, whatever its body, from the walk rather than from the report;
+- `NoReport`, of `Rejected` with detection's rejection and `NoStreamInventory` with the walk's first reason, and the toy target's outcome `no_stream_inventory` with the walker as its parser and no stream;
+- a walk that ends cleanly where its first element would start, which detection now rules out, taken as reached with no element;
+- the innermost list that a jump leaves at its end truncated with the element, as the innermost open list is, rather than every list around it;
+- a second setup malformed at its kind byte, a count beyond its representation malformed at the setup's end, and a unit's header beyond the known packet malformed at its kind byte;
+- the library's own list of the reserved names, since it never depends on the test kit, in the lowercase of the identifiers;
+- `ToyElement::nested_lists`, with a depth of 0 giving the innermost element itself, rather than writing every tree with a loop;
+- the targets' test naming the two samples, and running each route of the targets that the module has.
+
+**Plan revision 86.** Section 7.1: the marker in `build.rustdocflags` too, and neither `RUSTFLAGS` nor `RUSTDOCFLAGS` set. Phase 3, task 5: the review, with its three choices; task 6: a walk stopped before the inventory mapped onto `NoStreamInventory`. Appendix E and the status line. `CLAUDE.md` and `CONTRIBUTING.md` state the rule of section 7.1 for `RUSTDOCFLAGS` too.
+
+**Documents.** `docs/design/toy-format.md`: the status; section 2.3, the reserved names; section 2.4, the list truncated at its end; sections 3.1 and 3.2, the codec's three rules and the continuation of an unfinished packet; section 4, the code alone; section 5, the stream inventory, the reasons in the order recorded and the companions' reason; section 6, the toy target's outcomes, `nested_lists` and task 6. `test-kit.md`: section 5, `nested_lists`; section 6.3, the toy target's outcomes; section 9, the review. `.cargo/config.toml`: `rustdocflags` and its comment.
+
+**Verification.**
+- The library's unit tests gain 11, 308 in all with every feature and 276 without: the reasons in the order recorded across parts and beside an omitted declaration, an earlier reason of the companions, each cause once, the probe's stream inventory under 0 and 1 work units and inputs cut inside the first header, the list that a truncated packet ends, lists nested 100,000 deep under a raised nesting limit, the codec's second setup, unrepresentable count and known packet length, and the samples' own test of the targets; the identifier's and detection's tests gain their cases. All pass.
+- `cargo test -p cc-media-probe-testkit`: 55 cases, 2 embedded and 46 doctests, all passing; `nested_lists` gains a case and an example, which builds 100,000 lists.
+- `cargo test -p cc-media-probe --all-features --test golden`: 53 passing, also with `serde_json/arbitrary_precision` and with `serde_json/preserve_order`; no expectation changed.
+- `cargo test -p cc-media-probe --all-features --doc downstream`: 179 pairs passing, in the repository and in a copy of the published configuration.
+- `cargo clippy --workspace --all-targets`, with every feature and without: no warning; in the copies outside the repository, the library and its own tests without the marker under every feature set, and the library with `--cfg fuzzing` alone: no warning.
+- `cargo run -p cc-media-probe-checks -- structure`: 0 findings; `cargo dupes --path . check`: passed.
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.17% and `input/` at 98.92%.
+
+**Open:**
+- the error of kind `NoStreamInventory` with what the walk read, for task 6;
+- the kept reasons charged against the retained data, for task 7.
+
+## 2026-11-29 — Phase 3, task 5: the second review of the toy format
+
+The maintainer reviewed task 5 again, as staged with the first review's fixes. The workspace's tests under every feature and `git diff --cached --check` passed, and the review reproduced its parser and walker cases in a temporary copy of the staged files. It found eight issues: four of priority 2 and four of priority 3. Each finding holds, and each was fixed the same day. The review approved no gate.
+
+**Questions asked and the maintainer's answers, on 2026-11-29:**
+
+| Question | Answer |
+|---|---|
+| How the parser keeps what a call established in a packet that it leaves unfinished, whose continuation is the one that the call was given (finding 1): beside the continuation, in the call's result; or a resume position, with which the next call on the packet goes on where this one stopped, so that the continuation keeps the setup | Beside the continuation |
+| How far the targets' test goes against a misspelled target (finding 7): each sample's whole route, and no route of a toy fixture naming a target that neither the module nor the seed check of task 20 runs; or each sample's whole route alone | The samples' routes, and no unknown target |
+| Whether a doc test that lost the repository marker is caught or documented (finding 8): a check in the must-compile twin of each enum with a hidden variant; or the configuration's comment and the guides saying that the tests weaken silently | A check in the twins |
+
+**Online and specification check, on 2026-11-29.**
+- Plan section 7.4, "End of input, limits": the stream's header status is "partially parsed for lack of bytes" when some fields were read and "not found within the budget" otherwise, so the assembler needs what the parser read, even of a packet whose next piece never comes. "Malformed": a parser reports it as soon as the bytes that it was given establish it.
+- Plan section 7.5, "The end of the input is observed, never assumed": a read that gives nothing at P says only that the source ends at or before P, and the length is P exactly when the byte at P − 1 was delivered.
+- The Rust Reference, "Name resolution", glob-vs-glob ambiguities: glob imports may import conflicting names as long as the name is not used, and the error occurs at the time of use; "Use declarations", glob imports: an enum's variants can be imported by a glob. A scratch crate on 1.100.0 showed the twin's guard: it passes with the marker for the compiler and rustdoc, and with neither, and fails with E0659, "`Toy` is ambiguous", with the compiler's alone.
+- The standard library's documentation of `Vec::with_capacity` and `Vec::reserve`: each panics if the new capacity exceeds `isize::MAX` bytes, the panic that finding 6 met.
+
+**The findings, and what changed:**
+
+| # | Finding | What changed | Shown |
+|---|---|---|---|
+| 1 | P2: a setup of 320 by 240 read from the first eight bytes of a twelve-byte packet gave `needs_more_bytes` with an empty continuation, so a cut before the packet's next piece lost it | `ParseResult::established` holds what the call established, the setup among it, beside the continuation that it hands back; the two differ only for a packet left unfinished | Yes: the setup was nowhere in the result |
+| 2 | P2: a setup's kind in a packet of four bytes, and a setup whose first two-byte length byte is 1 in stream mode, asked for more bytes, though a setup needs eight bytes and states 6 | A setup and a parameters unit have a fixed length: the kind byte with the packet's known length rules out a unit that cannot fit, and each byte of the length field that differs from the fixed length's big-endian form is malformed at once | Yes: `needs_more_bytes` in both cases |
+| 3 | P2: a `CMPN` whose header states five bytes, cut after two, gave no external reference and companions cut short, though its header says that a companion is expected | A companion whose body the input cuts is expected without a name, with `companions_not_enabled` recorded before `truncated_input` | Yes: an empty catalog |
+| 4 | P2: the walker attributed the end of the input by the last element or list that it moved past, so a list's rest after a complete empty child truncated the child, and a packet cut before its list's short rest was not truncated | The cursor keeps each range that it moved past since it last read a header, with the element and the list that hold it; the first whose last byte is not there names what is truncated | Yes: the child truncated in the first case, the packet missing in the second |
+| 5 | P3: a source that shrank after detection, ending where the first element starts, gave a complete report of no stream | A walk that ends before the inventory records `truncated_input`, so the probe gives `NoStreamInventory` | Yes: a report, where `NoStreamInventory(TruncatedInput)` was expected |
+| 6 | P3: `nested_lists(usize::MAX, …)` panicked while it reserved a vector, where `BuildError::TooWide` is documented | The build checks the headers that the first computed list must hold before it writes any, and writes the lists' length fields without a vector | Yes: "capacity overflow" |
+| 7 | P3: a sample whose target was misspelled `tooy` passed the four targets' tests and the 55 kit cases | Each sample's whole route must name `toy` with `report`, and a route of a toy fixture must name `toy`, `toy_codec`, or a target of the seed check, `probe` or `detection` | Yes, in a copy of the staged tree |
+| 8 | P3: without the rustdoc marker, all 179 pairs of downstream doc tests passed, so the compile-fail tests of the three enums with a hidden variant no longer showed `#[non_exhaustive]`, while the comment and the guides said that the tests fail | Where the predicate does not hold, the twin of each such enum imports its variants and a unit struct of each hidden name by globs and names each, which is ambiguous where the library has the variant | Yes, in copies of the staged and the fixed tree, below |
+
+**How the fixes were shown.** A temporary test module in `src/toy/`, written against the staged code before any fix, ran the review's cases of findings 1 to 6: the eight cases failed as the review described, and passed once the fixes were in, the first after it read `established`. The module was then removed. A probe test with a source that shrinks after detection's two reads failed without the fifth fix, with a report. For finding 7, a copy of the index with the target `tooy` passed every target and kit test. For finding 8, a copy of the index without `build.rustdocflags` passed all 358 downstream doc tests; a copy of the fixed tree without it failed exactly the twins of `Format`, `Codec` and `CodecNamespace`, with E0659, and a copy without `.cargo/config.toml`, the published configuration, passed all 179 pairs.
+
+**Found while fixing:**
+- **A list's skipped rest.** The staged walker truncated a list whose short rest it skipped together with the list around it. Section 2.4 names the innermost list that holds the end, so the end inside a list's rest now truncates that list alone, as the end between its elements already did.
+- **The check after the length field.** Once a unit's fixed length is checked at its kind byte, the check of its end against the packet after the length field could no longer fail, and is gone with `contradicts`. Three cases of the codec's test of contradictions now give bytes that fit the packet, or expect the kind byte.
+- **The macro's repetitions.** The module path's repetition cannot nest inside the group of the hidden variants, so the twin's glob names the enum by the name that the twin imported.
+- **The published configuration's targets.** There, the golden tests import `fuzzing_entry_points`, which only repository builds have, so `--all-targets` does not build, as on the staged tree; Clippy there runs on the published crates' library, binaries and examples.
+
+**Choices made without asking,** each open at G3.6:
+- `established` as a second `Continuation`, rather than the setup alone, so that a later codec's fields fit the same form;
+- a fixed length compared byte by byte with its big-endian form, malformed after the first byte that differs;
+- the ranges kept by the cursor from one whole header read to the next, probed in file order with one byte each, and only where the source did not deliver the range's last byte; the range of a body read whole is kept too and needs no read;
+- a walk that ends before the inventory recording `truncated_input` without a diagnostic, since no element is there;
+- a cut companion expected without a name and without `invalid_identifier`;
+- the check of `nested_lists` on the first list whose length is computed: the outermost, unless it states its length;
+- `probe` and `detection` as the seed check's targets that a toy fixture's route may name;
+- the twin's guard as a function `hidden_variants_absent`, compiled where the predicate does not hold.
+
+**Plan revision 87.** Section 7.1: a doc test without the marker that links a library with it fails the twin of each enum with a hidden variant. Phase 3, task 5: the second review, with its three choices; task 16: the partial status decided by what the parser's last call established. Appendix E and the status line. `CLAUDE.md` and `CONTRIBUTING.md` already say that the downstream doc tests fail without the marker, which now holds.
+
+**Documents.** `docs/design/toy-format.md`: the status; section 2.4, the ranges that the input ends inside; sections 3.1 and 3.2, a fixed length decided by the kind byte and each length byte, and what a call established; section 5, an input that ends before the first element and a companion cut inside its body; section 6, `nested_lists`. `test-kit.md`: section 5, `nested_lists`; section 6.3, the targets' test; section 9, the second review. `.cargo/config.toml`: the comment says which test fails without each marker.
+
+**Verification.** All on 2026-11-29, in the working tree, with the index as staged:
+- `cargo test -p cc-media-probe --lib`: 314 tests with every feature and 282 without (were 308 and 276). New: what an unfinished packet established beside the continuation that it hands back, and a unit of a fixed length decided by its kind byte or a length byte; a companion cut inside its identifier, the ranges that the input ends inside, and an input that ends at or before the first element; a probe over a source that shrinks after detection. Three cases of the codec's test of contradictions give bytes that fit their packet, and the samples' targets test requires their whole routes. All pass.
+- `cargo test -p cc-media-probe-testkit`: 56 cases, 2 embedded and 46 doctests, all passing; `nested_lists` gains a case of depths that no length holds, and its example a depth of `usize::MAX`.
+- `cargo test -p cc-media-probe --all-features --test golden`: 53 passing, also with `serde_json/arbitrary_precision` and with `serde_json/preserve_order`; no expectation changed.
+- `cargo test -p cc-media-probe --all-features --doc downstream`: 179 pairs passing in the repository and in a copy of the published configuration; in a copy without `build.rustdocflags`, 355 passing and the three twins of the enums with a hidden variant failing, as intended.
+- `cargo clippy --workspace --all-targets`, with every feature and without: no warning; in the copies outside the repository, the published crates' library, binaries and examples without the marker, and the library with `--cfg fuzzing` alone: no warning.
+- `cargo run -p cc-media-probe-checks -- structure`: 0 findings; `cargo dupes --path . check`: passed.
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.18% and `input/` at 98.92%.
+
+**Open:**
+- the error of kind `NoStreamInventory` with what the walk read, for task 6;
+- the partial header reported from what the parser established, for task 16;
+- the kept reasons charged against the retained data, for task 7.
+
+## 2026-11-29 — Phase 3, task 5: the third review of the toy format
+
+The maintainer reviewed task 5 a third time, as staged with the second review's fixes. The workspace's tests under every feature and `git diff --cached --check` passed, and the review ran its further cases in a temporary copy. It found eight issues: two of priority 2 and six of priority 3. Each finding holds, and each was fixed the same day. The review approved no gate.
+
+**Questions asked and the maintainer's answers, on 2026-11-29:**
+
+| Question | Answer |
+|---|---|
+| Which title elements become a tag `title` without a value when their text cannot be read (finding 2): every `TITL` or `TREF` whose code the walk acts on, cut by the input or of a bad body; only those that the input cuts; or only a `TITL` that the input cuts | Every title element acted on |
+| Where the targets' test keeps the targets that it passes over, by scope (finding 6): three lists in the test, which task 20's seed check takes over; a public list of later targets in `fuzzing_entry_points` now; or toy fixtures held to toy targets, refusing a later target on purpose | In the targets' test |
+
+**Online and specification check, on 2026-11-29.**
+- Plan section 7.4, "Needs more bytes": the parser states the smallest total it can make progress with, when it knows it. A parser combinator library for Rust documents the same rule for its streaming parsers: since its version 6.0 an incomplete result states the additional bytes needed, and a parser that can decide after one more byte asks for one ([CHANGELOG](https://github.com/rust-bakery/nom/blob/main/CHANGELOG.md), [documentation](https://docs.rs/nom/latest/nom/)).
+- `api.md` section 6.9: a tag that a damaged or truncated structure left without a value is skipped by the value lookups, so `tag(key)` gives the last good value, and `tags_with_key(key)` still lists it. RFC 9559 makes `TagString` and `TagBinary` optional in a `SimpleTag`, and the Matroska tags draft (draft-ietf-cellar-tags-25) defines a tag of the type "nested" as one without either, so a tag without a value is a form that the model already holds.
+- CWE-367, time-of-check time-of-use: a check holds only for the state that it saw, so the check is bound to what is used, or made again at the use. The reference's target is checked on the header read for the reference, which is the header whose length the read then uses.
+
+**The findings, and what changed:**
+
+| # | Finding | What changed | Shown |
+|---|---|---|---|
+| 1 | P2: with two-byte lengths, a setup's kind byte alone gave `needs_more_bytes` with a total of 3, though the second byte can already rule the setup out, so an assembler at a limit of two bytes would name the limit | For a setup and a parameters unit, whose length the syntax fixes, the parser asks for the length field one byte at a time: 2 after the kind, 3 after a high byte that matches; a payload's free length still asks for the whole field | Yes: a total of 3 |
+| 2 | P2: a complete `TITL` followed by one whose header states four bytes and the input gives two listed one title in `tags_with_key(Title)`, though the second header establishes a title | `Walk::titles` holds an optional text: a `TITL` or `TREF` that the walk acts on gives a title, without its text where the input cuts it or its body is bad, and the report gives a tag `title` without a value, which `tag` passes over | Yes: one title |
+| 3 | P3: a source that changed a one-byte `TITL` to state 256 bytes when a `TREF` read its header again gave a title of 255 bytes, of the next element's bytes | The target's header, as read for the reference, must hold a title of at most 255 bytes as on the first visit; otherwise the reference is a bad body, and its title has no value | Yes: a title of 255 bytes |
+| 4 | P3: `nested_lists(1 << 29, ToyElement::title(""))` passed the check of 4,294,967,288 bytes of headers, though the outer body is 4,294,967,296 bytes, so the build wrote about 4 GiB before `BuildError::TooWide` | The check adds the innermost element's encoded size, a header and its body for each element and stray bytes alone, to the headers that the first computed list holds | By the check's arithmetic; the build was not run to 4 GiB |
+| 5 | P3: a `toy_codec` route with a context of seven bytes passed the targets' test, the decoder reading five as the context and two zeros as a payload unit, and a `toy` route would have taken a representation | Each route of a target that the module has must have that target's members: none beside `toy`, a representation and exactly five context bytes beside `toy_codec` | By reading the encoding: the extra bytes became codec input |
+| 6 | P3: the test's one list let a whole route name `probe`, which `test-kit.md` section 6.1 refuses since every fixture is already its seed, and refused a region naming `flac_codec`, a later target of Phase 4 | The test keeps the scope: a whole route may name `detection`; a region `probe` or `detection`; either a later target, `flac` (Phase 9) or `flac_codec` (Phase 4), which it passes over; anything else fails | By reading the test |
+| 7 | P3: section 3.1 said that a setup whose count's parameters the representation cannot state is malformed, while its table, the parser and the test give `partially_parsed_by_design` for 200 parameters with one-byte lengths and the decoding flag | Section 3.1 states the exception: with the flag, the setup is partially parsed by design whatever its count | Yes: `partially_parsed_by_design` |
+| 8 | P3: section 3.2 said that a packet starting with a payload unit has no header, while after a setup whose parameters are pending the parser gives `needs_more_bytes`, the packet finished and the setup kept | Section 3.2 tells the two apart: `no_header_present` where no setup is pending, and otherwise `needs_more_bytes` without a total, the packet finished, the continuation keeping the setup | Yes: `needs_more_bytes`, finished, the setup kept |
+
+**How the fixes were shown.** A temporary test module in `src/toy/`, written against the staged code before any fix, ran findings 1, 2, 3, 7 and 8: the total of 3, the one title, the title of 255 bytes through a source that rewrites the target's header on its second read, and the two outcomes that the documents did not state. After the fixes it gave a total of 2, two titles and a title without a value. The module was then removed. Findings 4 to 6 were shown by reading the code: the check's sum for finding 4, the codec's encoding for finding 5, and the one list for finding 6. Each fix has a test that would fail without it.
+
+**Found while fixing:**
+- **The walker's tests.** `walker/tests.rs` stood at 478 lines, so the new cases would have passed the limit of R31. The tests of what each element asks, the declarations, the titles, the references and the companions, moved to an embedded test block of `element_action.rs`, where that code is, with the helpers of `tests.rs` shared within the walker.
+- **The text buffer.** Both reads of a text clamped the length to the buffer, which after the fix of finding 3 could no longer shorten anything, since each caller checks the length first. One helper, `text_part`, now gives the buffer of the whole body.
+- **Expectations that changed.** The walker's tests of a reference, of a title of 256 bytes, of the first reasons and of a cut body now list the titles without a value; the reference test lists six titles, two of them read.
+
+**Choices made without asking,** each open at G3.6:
+- a `TREF` whose own offset the input cuts gives a title without a value, like one whose target text is cut;
+- a reference whose target's header no longer holds a title when read again is a bad body, `toy.bad_body` with damaged tags, not a truncation;
+- `Tag::text` became `Tag::of_text`, which takes an optional text;
+- an element's encoded size computed without writing it, recursing only into children given one by one, as the build does; the check is skipped where the outermost list states its length and holds no list of its own;
+- a later target passed over in either scope, its phase named beside it but not checked;
+- a route's members checked only for the targets that the module has; a later target's are task 20's to check.
+
+**Plan revision 88.** Phase 3, task 5: the third review, with its two choices. Appendix E and the status line. No rule of `CLAUDE.md` or `CONTRIBUTING.md` changed.
+
+**Documents.** `docs/design/toy-format.md`: the status; section 2.4, a reference's target checked as read; section 3.1, the count rule's exception for the decoding flag, and a fixed length field asked for one byte at a time; section 3.2, a payload packet while parameters are pending; section 5, a title without a value; section 6, `nested_lists`. `test-kit.md`: section 5, `nested_lists`; section 6.3, the targets' test; section 9, the third review.
+
+**Verification.** All on 2026-11-29, in the working tree, with the index as staged:
+- `cargo test -p cc-media-probe --lib`: 319 tests with every feature and 287 without (were 314 and 282). New: a fixed length asked for one byte at a time and a free one whole; a title or a reference whose text the input cuts, and a reference whose target no longer holds a title when read again; a report listing titles without a value behind the first title; and each route checked in its scope and by its target's members. All pass.
+- `cargo test -p cc-media-probe-testkit`: 56 cases, 2 embedded and 46 doctests, all passing; the case of depths that no length holds gains the innermost element, an empty title and lists around lists, and returns at once.
+- `cargo test -p cc-media-probe --all-features --test golden`: 53 passing, also with `serde_json/arbitrary_precision` and with `serde_json/preserve_order`; no expectation changed.
+- `cargo test -p cc-media-probe --all-features --doc downstream`: 179 pairs passing in the repository and in a copy of the published configuration.
+- `cargo clippy --workspace --all-targets`, with every feature and without: no warning; in copies outside the repository, the published crates' library, binaries and examples without the marker, and the library with `--cfg fuzzing` alone: no warning.
+- `node scripts/check.ts`: all checks passed, with 0 structure findings, no duplicate, and the library's line coverage at 98.29% and `input/` at 98.92%.
+
+**Open:**
+- the error of kind `NoStreamInventory` with what the walk read, for task 6;
+- the partial header reported from what the parser established, for task 16;
+- the kept reasons charged against the retained data, for task 7;
+- the lists of later targets and of the seed check's targets by scope, for task 20.

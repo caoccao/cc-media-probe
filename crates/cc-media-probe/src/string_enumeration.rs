@@ -29,17 +29,21 @@
 /// that holds its serialized name. Its second form names a method in parentheses after the enum's name, with that
 /// method's attributes and visibility, and gives each variant a second constant, which the method returns; for the
 /// catch-all, the method returns the text as written.
+///
+/// A variant that only some builds have, such as the toy format's of repository builds and fuzzing (plan section
+/// 7.2), takes `if` and its configuration predicate after its name, `Toy if any(fuzzing, cc_media_probe_repository)
+/// => …`: the variant, its arms and its entry in the table of names are compiled under that predicate alone.
 macro_rules! string_enumeration {
   (
     $(#[$attribute:meta])*
     $name:ident ($(#[$second_attribute:meta])* $second_visibility:vis fn $second_method:ident) {
-      $($(#[$variant_attribute:meta])* $variant:ident => $text:expr, $second_text:expr,)*
+      $($(#[$variant_attribute:meta])* $variant:ident $(if $condition:meta)? => $text:expr, $second_text:expr,)*
     }
   ) => {
     string_enumeration! {
       $(#[$attribute])*
       $name {
-        $($(#[$variant_attribute])* $variant => $text,)*
+        $($(#[$variant_attribute])* $variant $(if $condition)? => $text,)*
       }
     }
 
@@ -48,7 +52,7 @@ macro_rules! string_enumeration {
       #[must_use]
       $second_visibility fn $second_method(&self) -> &str {
         match self {
-          $($name::$variant => $second_text,)*
+          $($(#[cfg($condition)])? $name::$variant => $second_text,)*
           $name::Unrecognized(value) => value.as_str(),
         }
       }
@@ -57,14 +61,14 @@ macro_rules! string_enumeration {
   (
     $(#[$attribute:meta])*
     $name:ident {
-      $($(#[$variant_attribute:meta])* $variant:ident => $text:expr,)*
+      $($(#[$variant_attribute:meta])* $variant:ident $(if $condition:meta)? => $text:expr,)*
     }
   ) => {
     $(#[$attribute])*
     #[derive(Clone, Debug, PartialEq, Eq, Hash)]
     #[non_exhaustive]
     pub enum $name {
-      $($(#[$variant_attribute])* $variant,)*
+      $($(#[$variant_attribute])* $(#[cfg($condition)])? $variant,)*
       /// A value that a newer version wrote and this version does not know. It keeps the text as written, which
       /// `as_str()` returns. The library never produces it while probing.
       Unrecognized($crate::model::UnrecognizedValue<$name>),
@@ -75,7 +79,7 @@ macro_rules! string_enumeration {
       #[must_use]
       pub fn as_str(&self) -> &str {
         match self {
-          $($name::$variant => $text,)*
+          $($(#[cfg($condition)])? $name::$variant => $text,)*
           $name::Unrecognized(value) => value.as_str(),
         }
       }
@@ -84,7 +88,7 @@ macro_rules! string_enumeration {
       /// for a name of a newer version.
       #[cfg(feature = "serde")]
       pub(crate) fn from_known_text(text: &str) -> Option<$name> {
-        let known: &[(&str, $name)] = &[$(($text, $name::$variant)),*];
+        let known: &[(&str, $name)] = &[$($(#[cfg($condition)])? ($text, $name::$variant)),*];
         known.iter().find(|(name, _)| *name == text).map(|(_, value)| value.clone())
       }
 

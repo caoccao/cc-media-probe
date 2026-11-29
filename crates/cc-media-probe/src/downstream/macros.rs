@@ -27,7 +27,18 @@
 /// the compile-fail test then still fails for `#[non_exhaustive]` alone.
 ///
 /// The input names the public module in brackets, then each enum with its variants, one that carries data followed
-/// by `(..)` or `{ .. }`.
+/// by `(..)` or `{ .. }`. The variants that only some builds have follow a `;`, with `if` and their configuration
+/// predicate, `; if any(fuzzing, cc_media_probe_repository) => Toy`: the crate's own match and both doc tests name
+/// them under that predicate. Rustdoc is given the repository marker as the compiler is (`.cargo/config.toml`), so
+/// a doc test names a hidden variant exactly where the library that it links has it, and the compile-fail test
+/// fails for `#[non_exhaustive]` alone in a repository build and a published one alike.
+///
+/// Where the predicate does not hold, the twin also requires the hidden variants to be absent from the library: it
+/// imports the enum's variants and a unit struct of each hidden name, both by globs, and names each, which is
+/// ambiguous where the library has the variant (the Rust Reference, "Name resolution", glob-vs-glob ambiguities).
+/// So a doc test whose flags lost the marker, while the library's kept it, fails its twin, instead of a
+/// compile-fail test that would still fail for the variant that it leaves out, as the second review of task 5
+/// found.
 macro_rules! no_exhaustive_match {
   (in $module:tt; $($name:ident $variants:tt)*) => {
     $(no_exhaustive_match_of! { $module $name $variants })*
@@ -38,7 +49,10 @@ macro_rules! no_exhaustive_match {
 macro_rules! no_exhaustive_match_of {
   (
     [$($module:ident)::+]
-    $name:ident { $($variant:ident $(($($tuple:tt)*))? $({$($fields:tt)*})?),* $(,)? }
+    $name:ident {
+      $($variant:ident $(($($tuple:tt)*))? $({$($fields:tt)*})?),* $(,)?
+      $(; if $condition:meta => $($hidden:ident),+)?
+    }
   ) => {
     #[cfg_attr(doctest, doc = concat!(
       "```compile_fail\n",
@@ -49,6 +63,10 @@ macro_rules! no_exhaustive_match_of {
         "        ", stringify!($name), "::", stringify!($variant $(($($tuple)*))? $({$($fields)*})?),
         " => \"", stringify!($variant), "\",\n",
       )*
+      $($(
+        "        #[cfg(", stringify!($condition), ")]\n",
+        "        ", stringify!($name), "::", stringify!($hidden), " => \"", stringify!($hidden), "\",\n",
+      )+)?
       "    }\n",
       "}\n",
       "```\n\n",
@@ -60,9 +78,25 @@ macro_rules! no_exhaustive_match_of {
         "        ", stringify!($name), "::", stringify!($variant $(($($tuple)*))? $({$($fields)*})?),
         " => \"", stringify!($variant), "\",\n",
       )*
+      $($(
+        "        #[cfg(", stringify!($condition), ")]\n",
+        "        ", stringify!($name), "::", stringify!($hidden), " => \"", stringify!($hidden), "\",\n",
+      )+)?
       "        _ => \"newer\",\n",
       "    }\n",
       "}\n",
+      $(
+        "\n",
+        "#[cfg(not(", stringify!($condition), "))]\n",
+        "fn hidden_variants_absent() {\n",
+        "    mod local {\n",
+        $("        pub struct ", stringify!($hidden), ";\n",)+
+        "    }\n",
+        "    use local::*;\n",
+        "    use ", stringify!($name), "::*;\n",
+        "    let _ = (", $(stringify!($hidden), ", ",)+ ");\n",
+        "}\n",
+      )?
       "```\n",
     ))]
     #[cfg(doctest)]
@@ -73,6 +107,7 @@ macro_rules! no_exhaustive_match_of {
       type Matched = $($module)::+::$name;
       match None::<&Matched> {
         $(Some(Matched::$variant $(($($tuple)*))? $({$($fields)*})?) => Some(stringify!($variant)),)*
+        $($(#[cfg($condition)] Some(Matched::$hidden) => Some(stringify!($hidden)),)+)?
         None => None,
       }
     };

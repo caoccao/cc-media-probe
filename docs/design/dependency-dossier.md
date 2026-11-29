@@ -2,7 +2,7 @@
 
 The evidence for gate G1.3 of the [development plan](../plans/plan-init-project.md): every crate and tool proposed in D5 to D7, and the pure-Rust verification of D4 for the graph of the two published crates. The choices come from the maintainer's answers of 2026-11-21, and the approval followed the same day; both are recorded in the [development log](../plans/plan-init-project-log.md).
 
-- **Status:** approved at G1.3 on 2026-11-21. Each manifest gains its dependencies in the phase that first uses them; until then no manifest of the workspace names any of these crates. Any other crate, tool or version change goes through GS.1, and this document is updated with it. The GitHub Actions of section 1.7 were approved through GS.1 on 2026-11-21. The Linux and Windows results of sections 3.3 and 3.4 were added from CI on 2026-11-22. `cargo-dupes` and `jscpd`, the duplicate-code checks of R36, were approved through GS.1 on 2026-11-22. Tokio's `fs` feature (section 1.1) and the test-file tools of section 1.8 were approved through GS.1 on 2026-11-22.
+- **Status:** approved at G1.3 on 2026-11-21. Each manifest gains its dependencies in the phase that first uses them; until then no manifest of the workspace names any of these crates. Any other crate, tool or version change goes through GS.1, and this document is updated with it. The GitHub Actions of section 1.7 were approved through GS.1 on 2026-11-21. The Linux and Windows results of sections 3.3 and 3.4 were added from CI on 2026-11-22. `cargo-dupes` and `jscpd`, the duplicate-code checks of R36, were approved through GS.1 on 2026-11-22. Tokio's `fs` feature (section 1.1) and the test-file tools of section 1.8 were approved through GS.1 on 2026-11-22. `mkfifo`, the host utility of one Unix test of the test kit (section 1.9), was approved through GS.1 on 2026-11-29.
 - **Resolved:** 2026-11-21, by Cargo 1.100.0 with the workspace's dependency cooldown of 3 days. Every version below is the newest release that the cooldown admits.
 - **Evidence:** the spike [`spikes/dependency-graph/`](../../spikes/dependency-graph/README.md). It copies the two published crates with exactly the dependencies and features approved here, together with the development and fuzzing dependencies. Its lock file pins every version in this document.
 - **Advisories:** none. On 2026-11-21 the OSV database, which includes the RustSec advisories, listed no vulnerability for any of the 78 crate versions in the spike's lock file, or for the three npm packages of section 6.
@@ -102,6 +102,18 @@ The maintainer amended R8 through GS.4 on 2026-11-22. Two programs now generate 
 - **Upgrades.** A new requested version is a GS.1 change. It gives every file a new identity, so each platform generates its files once more.
 
 Both requested versions were the current releases on 2026-11-22. FFmpeg 9.1 was released on 2026-11-20, so it passes the project's three-day cooldown on 2026-11-23, before any recipe exists.
+
+### 1.9 A host utility of a test (GS.1, 2026-11-29)
+
+The maintainer approved through GS.1 on 2026-11-29 the one host utility that a test of the repository runs, for that test alone:
+
+| Utility | Standard | Run by | What it is for |
+|---|---|---|---|
+| `mkfifo` | POSIX.1-2017, Shell and Utilities ([The Open Group, `mkfifo`](https://pubs.opengroup.org/onlinepubs/9699919799/utilities/mkfifo.html)) | The test `a_fifo_named_as_a_fixture_is_refused_before_it_is_opened` in `crates/cc-media-probe-testkit/tests/kit/layout.rs`, on Unix alone | A FIFO named as a fixture, which a direct load must refuse before it opens it, since opening one blocks (`test-kit.md` section 5) |
+
+- **Test-only.** No build, script or published crate runs it, nothing links it, and the pure-Rust boundary of R15 is unchanged. It is no version-pinned tool: the test asks only that the FIFO exist.
+- **Why a utility.** The standard library's `std::os::unix::fs::mkfifo` is nightly-only, behind the feature `unix_mkfifo` ([the standard library's documentation](https://doc.rust-lang.org/std/os/unix/fs/fn.mkfifo.html), on 2026-11-29). On the pinned stable Rust 1.100, a FIFO is otherwise made only through `unsafe` code, which R15 forbids, or through a crate, which GS.1 would review in its place.
+- **Where it is missing.** The test returns without asserting where the FIFO cannot be made, as the third review of plan Phase 3, task 4, chose; every Unix runner of CI has the utility.
 
 ## 2. The published graph
 

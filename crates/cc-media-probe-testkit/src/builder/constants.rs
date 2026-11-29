@@ -48,3 +48,7 @@ pub const BITS: &str = "bits";
 pub const TOO_MANY_BITS: &str = "a field is at most 64 bits wide, not";
 /// The message of bits written after the last whole byte.
 pub const UNALIGNED_END: &str = "the bits end inside a byte, after this many bits of it:";
+/// The message of a reference to a label that no element has.
+pub const UNKNOWN_LABEL: &str = "no element has the label";
+/// The message of a label that two elements have.
+pub const DUPLICATE_LABEL: &str = "two elements have the label";

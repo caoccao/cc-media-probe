@@ -312,6 +312,66 @@ impl MediaReport {
   }
 }
 
+/// What a walker found, from which a report is made: every list of the report that a format fills, and the facts of
+/// the whole probe. The rest of the report is absent until a format states it.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[derive(Clone, Debug)]
+pub(crate) struct ReportContents {
+  /// The format.
+  pub(crate) format: Format,
+  /// The input's size in bytes, where the source knows it.
+  pub(crate) size: Option<u64>,
+  /// The streams.
+  pub(crate) streams: Vec<Stream>,
+  /// The tag sets.
+  pub(crate) tag_sets: Vec<TagSet>,
+  /// The external references.
+  pub(crate) external_references: Vec<ExternalReference>,
+  /// The diagnostics.
+  pub(crate) diagnostics: Vec<Diagnostic>,
+  /// The completeness.
+  pub(crate) completeness: Completeness,
+  /// How the stream inventory was found.
+  pub(crate) inventory_class: InventoryClass,
+  /// The usage of the probe.
+  pub(crate) usage: Usage,
+  /// The source table.
+  pub(crate) sources: Vec<SourceEntry>,
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl MediaReport {
+  /// The report of `contents`.
+  pub(crate) fn new(contents: ReportContents) -> MediaReport {
+    MediaReport {
+      #[cfg(feature = "serde")]
+      schema_version: crate::document::SchemaVersion::CURRENT,
+      format: contents.format,
+      media_type: None,
+      size: contents.size,
+      duration: None,
+      duration_provenance: None,
+      bit_rate: None,
+      bit_rate_provenance: None,
+      estimated_duration: None,
+      estimated_bit_rate: None,
+      creation_time: None,
+      streams: contents.streams,
+      programs: Vec::new(),
+      chapter_editions: Vec::new(),
+      tag_sets: contents.tag_sets,
+      attachments: Vec::new(),
+      external_references: contents.external_references,
+      diagnostics: contents.diagnostics,
+      completeness: contents.completeness,
+      inventory_class: contents.inventory_class,
+      usage: contents.usage,
+      sources: contents.sources,
+      format_details: None,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::MediaReport;

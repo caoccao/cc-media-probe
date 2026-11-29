@@ -15,13 +15,14 @@
 * limitations under the License.
 */
 
-//! Why a writer or a builder could not give its bytes: a value wider than its field, or bits that end inside a
-//! byte. A writer records its first error and gives it back instead of its bytes, so that calls still chain.
+//! Why a writer or a builder could not give its bytes: a value wider than its field, bits that end inside a byte,
+//! or a reference that no label, or two, resolve. A writer records its first error and gives it back instead of its
+//! bytes, so that calls still chain.
 
 use std::error::Error;
 use std::fmt;
 
-use super::constants::{BITS, TOO_MANY_BITS, TOO_WIDE, UNALIGNED_END};
+use super::constants::{BITS, DUPLICATE_LABEL, TOO_MANY_BITS, TOO_WIDE, UNALIGNED_END, UNKNOWN_LABEL};
 
 /// Why a writer or a builder could not give its bytes.
 ///
@@ -47,6 +48,10 @@ pub enum BuildError {
   TooManyBits(u32),
   /// Bits that end inside a byte, with how many bits of it were written.
   UnalignedEnd(u32),
+  /// A reference to a label that no element of the file has.
+  UnknownLabel(String),
+  /// A label that two elements of the file have.
+  DuplicateLabel(String),
 }
 
 impl fmt::Display for BuildError {
@@ -55,6 +60,8 @@ impl fmt::Display for BuildError {
       BuildError::TooWide { value, bits } => write!(formatter, "{value}: {TOO_WIDE} {bits} {BITS}"),
       BuildError::TooManyBits(bits) => write!(formatter, "{TOO_MANY_BITS} {bits}"),
       BuildError::UnalignedEnd(bits) => write!(formatter, "{UNALIGNED_END} {bits}"),
+      BuildError::UnknownLabel(label) => write!(formatter, "{UNKNOWN_LABEL} {label:?}"),
+      BuildError::DuplicateLabel(label) => write!(formatter, "{DUPLICATE_LABEL} {label:?}"),
     }
   }
 }

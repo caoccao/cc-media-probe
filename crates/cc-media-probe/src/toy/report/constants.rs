@@ -1,0 +1,56 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! The diagnostic codes and messages of a toy report, and the texts that it names (`docs/design/toy-format.md`
+//! section 5).
+
+/// The code of an element of a code that this version does not know.
+pub const UNKNOWN_ELEMENT_CODE: &str = "toy.unknown_element";
+/// The message of an element of a code that this version does not know.
+pub const UNKNOWN_ELEMENT_MESSAGE: &str = "an element of a code that this version does not know, passed over";
+/// The code of a body that does not have its code's form.
+pub const BAD_BODY_CODE: &str = "toy.bad_body";
+/// The message of a body that does not have its code's form.
+pub const BAD_BODY_MESSAGE: &str = "a body that does not have its code's form, passed over";
+/// The code of an element that overruns its list.
+pub const ELEMENT_OVERRUNS_PARENT_CODE: &str = "toy.element_overruns_parent";
+/// The message of an element that overruns its list.
+pub const ELEMENT_OVERRUNS_PARENT_MESSAGE: &str = "an element runs beyond its list, whose rest is skipped";
+/// The code of a list beyond the nesting limit.
+pub const NESTING_TOO_DEEP_CODE: &str = "toy.nesting_too_deep";
+/// The message of a list beyond the nesting limit.
+pub const NESTING_TOO_DEEP_MESSAGE: &str = "a list beyond the nesting limit, skipped whole";
+/// The code of an element inside which the input ends.
+pub const TRUNCATED_ELEMENT_CODE: &str = "toy.truncated_element";
+/// The message of an element inside which the input ends.
+pub const TRUNCATED_ELEMENT_MESSAGE: &str = "the input ends inside this element";
+/// The code of a second declaration of a stream number.
+pub const DUPLICATE_STREAM_CODE: &str = "toy.duplicate_stream";
+/// The message of a second declaration of a stream number.
+pub const DUPLICATE_STREAM_MESSAGE: &str = "a second declaration of a stream number, ignored";
+/// The code of a packet of a stream that no declaration names.
+pub const UNDECLARED_STREAM_CODE: &str = "toy.undeclared_stream";
+/// The message of a packet of a stream that no declaration names.
+pub const UNDECLARED_STREAM_MESSAGE: &str = "a packet of a stream that no declaration names";
+/// The code of a companion whose identifier fails the rule.
+pub const INVALID_IDENTIFIER_CODE: &str = "toy.invalid_identifier";
+/// The message of a companion whose identifier fails the rule.
+pub const INVALID_IDENTIFIER_MESSAGE: &str = "a companion identifier that is not 1 to 16 lowercase letters and digits";
+
+/// The name of a title tag, as the format writes it: the title element's code (`docs/design/toy-format.md` section
+/// 2.3).
+pub const TITLE_TAG_NAME: &str = "TITL";

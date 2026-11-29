@@ -58,6 +58,8 @@ pub use protection::{
   SampleDescriptionProtection, SampleDescriptionState,
 };
 pub use references::{ExternalReference, ReferenceKind, ReferenceOwner, ReferenceRole};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use report::ReportContents;
 pub use report::{FileTags, InventoryClass, MediaReport, StreamTags, TagsWithKey};
 pub use stream::{
   DeclarationRange, Disposition, LanguageRole, Stream, StreamKind, StreamLanguage, Timecode, TimecodeLabel,

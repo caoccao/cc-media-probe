@@ -188,6 +188,58 @@ impl fmt::Display for Completeness {
   }
 }
 
+/// The status of each part of a completeness, which a walker sets before the reasons and the record are added.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[derive(Clone, Debug)]
+pub(crate) struct Statuses {
+  /// Whether detection ran in full.
+  pub(crate) detection: DetectionStatus,
+  /// Whether every stream was found.
+  pub(crate) discovery: DiscoveryStatus,
+  /// Whether every stream's header state is final.
+  pub(crate) headers: HeadersStatus,
+  /// The status of the tags.
+  pub(crate) tags: SectionStatus,
+  /// The status of the chapters.
+  pub(crate) chapters: SectionStatus,
+  /// The status of the attachments.
+  pub(crate) attachments: SectionStatus,
+  /// The status of the timing.
+  pub(crate) timing: TimingStatus,
+  /// The status of the companions.
+  pub(crate) companions: CompanionStatus,
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Completeness {
+  /// The completeness of these statuses, kept reasons and record, which the caller makes agree (`json-output.md`
+  /// section 7.2).
+  pub(crate) fn new(statuses: Statuses, reasons: Vec<PartReason>, record: LimitRecord) -> Completeness {
+    let Statuses {
+      detection,
+      discovery,
+      headers,
+      tags,
+      chapters,
+      attachments,
+      timing,
+      companions,
+    } = statuses;
+    Completeness {
+      detection,
+      discovery,
+      headers,
+      tags,
+      chapters,
+      attachments,
+      timing,
+      companions,
+      reasons,
+      record,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::Completeness;

@@ -224,12 +224,16 @@ mod format;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 #[doc(hidden)]
 pub mod fuzzing_entry_points;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod input;
 pub mod model;
 mod prober;
 pub mod source;
 mod string_enumeration;
 #[cfg(test)]
 mod tests;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod toy;
 mod utilities;
 
 pub use codec::Codec;

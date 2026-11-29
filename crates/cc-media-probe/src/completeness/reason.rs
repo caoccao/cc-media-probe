@@ -195,6 +195,27 @@ impl Reason {
   }
 }
 
+#[cfg(any(test, fuzzing, cc_media_probe_repository))]
+impl Reason {
+  /// A reason of `kind`, without a limit, a feature or a detail.
+  pub(crate) fn of_kind(kind: ReasonKind) -> Reason {
+    Reason {
+      kind,
+      limit: None,
+      feature: None,
+      detail: None,
+    }
+  }
+
+  /// A reason of the kind `LimitExhausted` that names this limit.
+  pub(crate) fn exhausted(limit: Limit) -> Reason {
+    Reason {
+      limit: Some(limit),
+      ..Reason::of_kind(ReasonKind::LimitExhausted)
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::Reason;
@@ -209,14 +230,6 @@ mod tests {
         limit: None,
         feature: None,
         detail: None,
-      }
-    }
-
-    /// A reason of the kind `LimitExhausted` that names this limit.
-    pub(crate) fn exhausted(limit: Limit) -> Reason {
-      Reason {
-        limit: Some(limit),
-        ..Reason::sample(ReasonKind::LimitExhausted)
       }
     }
 

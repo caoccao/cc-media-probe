@@ -16,15 +16,16 @@
 */
 
 //! Builders (plan section 9.1, `docs/design/test-kit.md` section 5): a byte writer, a bit writer in either order of
-//! the bits in a byte, and the escape of a NAL unit's payload against start-code emulation. The container
-//! builders, which compute each size, length, offset and checksum at `build()`, arrive with their formats, and the
-//! toy format's with plan Phase 3, task 5.
+//! the bits in a byte, the escape of a NAL unit's payload against start-code emulation, and the toy format's
+//! builders in [`toy`] (plan Phase 3, task 5). The container builders, which compute each size, length, offset and
+//! checksum at `build()`, arrive with their formats.
 
 mod bit_writer;
 mod byte_writer;
 mod constants;
 mod emulation_prevention;
 mod error;
+pub mod toy;
 
 pub use bit_writer::{BitOrder, BitWriter};
 pub use byte_writer::ByteWriter;

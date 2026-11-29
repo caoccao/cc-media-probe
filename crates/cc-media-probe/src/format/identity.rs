@@ -25,6 +25,8 @@ use super::constants::{
   MP4_NAME, MP4_TITLE, QUICKTIME_NAME, QUICKTIME_TITLE, RIFF_NAME, RIFF_TITLE, THREE_GPP_NAME, THREE_GPP_TITLE,
   THREE_GPP2_NAME, THREE_GPP2_TITLE, WEBM_NAME, WEBM_TITLE,
 };
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::constants::{TOY_NAME, TOY_TITLE};
 use crate::string_enumeration::string_enumeration;
 
 string_enumeration! {
@@ -76,6 +78,10 @@ string_enumeration! {
     IsoBaseMedia => ISO_BASE_MEDIA_NAME, ISO_BASE_MEDIA_TITLE,
     /// The RIFF family, when its form type is not one that this version lists.
     Riff => RIFF_NAME, RIFF_TITLE,
+    /// The toy format of this project's tests (`docs/design/toy-format.md`), compiled only in repository builds and
+    /// for fuzzing, so that no published build has it (plan section 7.2).
+    #[doc(hidden)]
+    Toy if any(fuzzing, cc_media_probe_repository) => TOY_NAME, TOY_TITLE,
   }
 }
 

@@ -75,6 +75,18 @@ impl TagName {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl TagName {
+  /// The name that a format writes as the bytes `bytes`, decoded as `as_written`, without a namespace.
+  pub(crate) fn of_bytes(as_written: String, bytes: Vec<u8>) -> TagName {
+    TagName {
+      as_written,
+      namespace: None,
+      bytes: Some(bytes),
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::TagName;

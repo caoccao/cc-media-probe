@@ -1,9 +1,15 @@
 # The repository marker (plan section 7.1, option A, decided at G1.2). Code that
 # needs the test kit, the toy walker and the repository-only entry points is
-# compiled only under this configuration name. Never set RUSTFLAGS in this
-# repository: it replaces these flags, and the guard test then fails.
+# compiled only under this configuration name. Rustdoc takes its own flags, so
+# the marker is given to it too: the doc tests then see the variants that the
+# library they link was built with. Never set RUSTFLAGS or RUSTDOCFLAGS in this
+# repository: each replaces its flags here. Without the compiler's marker the
+# guard test fails; without rustdoc's, the downstream doc test of each enum with
+# a hidden variant fails, since the library has the variant and the test does
+# not.
 [build]
 rustflags = ["--cfg", "cc_media_probe_repository"]
+rustdocflags = ["--cfg", "cc_media_probe_repository"]
 
 # Dependency cooldown (plan section 6): versions younger than this are ignored
 # unless they are already in Cargo.lock.

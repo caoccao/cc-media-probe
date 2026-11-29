@@ -37,3 +37,5 @@ mod skipped;
 pub use inventory_class::InventoryClass;
 pub use lookups::{FileTags, StreamTags, TagsWithKey};
 pub use media_report::MediaReport;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use media_report::ReportContents;

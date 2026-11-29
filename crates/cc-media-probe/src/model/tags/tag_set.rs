@@ -160,6 +160,24 @@ impl TagSet {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl TagSet {
+  /// A tag set of the whole file, without a target level or a native scope, which holds `tags`.
+  pub(crate) fn of_file(tags: Vec<Tag>) -> TagSet {
+    TagSet {
+      target_level: None,
+      stream_targets: Vec::new(),
+      edition_targets: Vec::new(),
+      chapter_targets: Vec::new(),
+      attachment_targets: Vec::new(),
+      target_scope: TargetScope::WholeFile,
+      native_scope: None,
+      tags,
+      superseded: false,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::TagSet;

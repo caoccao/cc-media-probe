@@ -37,6 +37,9 @@ pub const AVI_NAME: &str = "avi";
 pub const ISO_BASE_MEDIA_NAME: &str = "iso_base_media";
 /// The serialized name of `Format::Riff`.
 pub const RIFF_NAME: &str = "riff";
+/// The serialized name of `Format::Toy`, the toy format of repository builds and fuzzing (plan section 7.2).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const TOY_NAME: &str = "toy";
 
 /// The library's name of `Format::Matroska`.
 pub const MATROSKA_TITLE: &str = "Matroska";
@@ -58,6 +61,9 @@ pub const AVI_TITLE: &str = "AVI";
 pub const ISO_BASE_MEDIA_TITLE: &str = "ISO base media";
 /// The library's name of `Format::Riff`.
 pub const RIFF_TITLE: &str = "RIFF";
+/// The library's name of `Format::Toy`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const TOY_TITLE: &str = "Toy";
 
 /// The serialized name of `SupportLevel::Probed`, which the CLI's detection block shows (`cli.md` section 8.5).
 pub const PROBED_NAME: &str = "probed";

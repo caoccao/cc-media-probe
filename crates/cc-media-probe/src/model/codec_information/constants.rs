@@ -40,6 +40,9 @@ pub const ISO_SAMPLE_ENTRY_NAME: &str = "iso_sample_entry";
 pub const MPEG4_OBJECT_TYPE_NAME: &str = "mpeg4_object_type";
 /// The serialized name of `CodecNamespace::QuickTimeCode`.
 pub const QUICKTIME_CODE_NAME: &str = "quicktime_code";
+/// The serialized name of `CodecNamespace::ToyCodecCode`, the toy format's of repository builds and fuzzing.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const TOY_CODEC_CODE_NAME: &str = "toy_codec_code";
 
 /// The bytes of a four-character code, a sample entry code and a QuickTime code (`json-output.md` section 7.3).
 #[cfg(feature = "serde")]

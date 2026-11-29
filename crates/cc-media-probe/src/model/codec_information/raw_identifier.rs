@@ -17,6 +17,8 @@
 
 //! `RawCodecIdentifier` and `CodecNamespace`, a codec identifier as the input wrote it (`api.md` section 6.4).
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::constants::TOY_CODEC_CODE_NAME;
 use super::constants::{
   ISO_SAMPLE_ENTRY_NAME, MATROSKA_CODEC_IDENTIFIER_NAME, MPEG4_OBJECT_TYPE_NAME, QUICKTIME_CODE_NAME,
   RIFF_FOUR_CHARACTER_CODE_NAME, WAVE_FORMAT_TAG_NAME, WAVE_SUBFORMAT_NAME,
@@ -67,7 +69,7 @@ impl RawCodecIdentifier {
 
   /// Whether the value is in the spelling of its namespace (`json-output.md` section 7.3): a Matroska `CodecID` of
   /// printable ASCII and U+FFFD only, the one text that its decoder writes; four bytes for a four-character, sample
-  /// entry or QuickTime code; 16 bytes for a WAVE `SubFormat`; and canonical decimal of 16 bits for a WAVE format tag
+  /// entry, QuickTime or toy codec code; 16 bytes for a WAVE `SubFormat`; and canonical decimal of 16 bits for a WAVE format tag
   /// and of 8 bits for an MPEG-4 object type. A value of a namespace of a newer version is kept as written.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
@@ -79,6 +81,8 @@ impl RawCodecIdentifier {
       CodecNamespace::RiffFourCharacterCode | CodecNamespace::IsoSampleEntry | CodecNamespace::QuickTimeCode => {
         crate::form::is_bytes(&self.value, FOUR_CHARACTER_BYTES)
       }
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
+      CodecNamespace::ToyCodecCode => crate::form::is_bytes(&self.value, FOUR_CHARACTER_BYTES),
       CodecNamespace::WaveSubformat => crate::form::is_bytes(&self.value, SUBFORMAT_BYTES),
       CodecNamespace::WaveFormatTag => crate::form::is_decimal::<u16>(&self.value),
       CodecNamespace::Mpeg4ObjectType => crate::form::is_decimal::<u8>(&self.value),
@@ -111,6 +115,18 @@ string_enumeration! {
     Mpeg4ObjectType => MPEG4_OBJECT_TYPE_NAME,
     /// A QuickTime code, its four bytes as stored.
     QuickTimeCode => QUICKTIME_CODE_NAME,
+    /// The codec code of a toy stream declaration, its four bytes as stored (`docs/design/toy-format.md`), compiled
+    /// only in repository builds and for fuzzing, as `Format::Toy` is (plan section 7.2).
+    #[doc(hidden)]
+    ToyCodecCode if any(fuzzing, cc_media_probe_repository) => TOY_CODEC_CODE_NAME,
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl RawCodecIdentifier {
+  /// The identifier `value`, in the spelling of its `namespace`.
+  pub(crate) fn new(namespace: CodecNamespace, value: String) -> RawCodecIdentifier {
+    RawCodecIdentifier { namespace, value }
   }
 }
 

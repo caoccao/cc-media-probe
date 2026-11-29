@@ -1,5 +1,5 @@
 description: one stream in packet mode whose header, a setup and a parameters unit, fills one packet
-source: the draft of the toy format and its codec, spikes/input/README.md sections 2 and 3
+source: the toy format of this project and its codec, docs/design/toy-format.md sections 2 and 3
 target: toy
 outcome: report
 length: 48
@@ -10,13 +10,13 @@ length: 48
 case: short-reads pieces=40,8
 case: small-header-limit limit.header_bytes_per_stream=8
 ---
-## Toy format (spikes/input/README.md section 2): the file header
+## Toy format (docs/design/toy-format.md section 2.1): the file header
 "CCToy" 00              # signature, "CCToy" and a zero byte
 01                      # version 1
 00                      # flags: none is defined
 00 00 00 0c             # offset of the first element: 12, right after the header
 
-## Toy format (section 2): the stream declaration, element STRM
+## Toy format (section 2.3): the stream declaration, element STRM
 "STRM"                  # code
 00 00 00 07             # length of the body: 7
 01                      # stream number 1
@@ -24,7 +24,7 @@ case: small-header-limit limit.header_bytes_per_stream=8
 00                      # representation 0: units with one-byte lengths
 "TCOD"                  # codec code: the toy codec
 
-## Toy format (section 2): a packet, element PACK
+## Toy format (section 2.3): a packet, element PACK
 "PACK"                  # code
 00 00 00 0d             # length of the body: 13
 01                      # stream number 1
@@ -32,7 +32,7 @@ case: small-header-limit limit.header_bytes_per_stream=8
 # with the packet's known length, 12, as the container knows them.
 @seed target=toy_codec representation=one_byte_lengths context=000000000c outcome=parsed
 
-## Toy codec (spikes/input/README.md section 3): the setup, kind 1
+## Toy codec (docs/design/toy-format.md section 3.1): the setup, kind 1
 01                      # kind 1: setup
 06                      # length 6
 01 40                   # width 320
@@ -40,7 +40,7 @@ case: small-header-limit limit.header_bytes_per_stream=8
 01                      # parameter count 1
 00                      # flags: none, so the parameters can be read
 
-## Toy codec (section 3): the parameters, kind 2
+## Toy codec (section 3.1): the parameters, kind 2
 02                      # kind 2: parameters
 02                      # length 2: the setup's one 16-bit parameter
 00 07                   # parameter 7

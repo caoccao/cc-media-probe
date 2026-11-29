@@ -15,15 +15,10 @@
 * limitations under the License.
 */
 
-//! The hidden entry points of fuzz targets (plan section 9.5, D19, `docs/design/test-kit.md` section 6.3),
-//! compiled under `cfg(fuzzing)`, which cargo-fuzz passes to every crate that it builds, and in repository builds,
-//! so that the seed check is an ordinary test. A published build has neither configuration name, so the module is
-//! absent there and is no part of the public API.
-//!
-//! This task holds the one prober of the default case alone, from which the golden tests start each case's prober
-//! (plan Phase 3, task 4). Plan Phase 3, task 5, adds the toy format to it through the private function that the
-//! repository-only `with_toy_format` calls too, and task 20 adds the rest of the module: the targets, their input
-//! encodings and what an input reached.
+//! `prober`, the one prober of a fixture's default case (`docs/design/test-kit.md` section 6.3), from which the
+//! golden tests start each case's prober (plan Phase 3, task 4). Plan Phase 3, task 6, adds the toy format to it
+//! through the private function that the repository-only `with_toy_format` calls too, once every input of the
+//! public API reaches the toy walker, as the maintainer chose on 2026-11-29.
 
 use std::ffi::OsString;
 

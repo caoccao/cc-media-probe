@@ -158,6 +158,28 @@ impl TryFrom<DiagnosticForm> for Diagnostic {
 #[cfg(feature = "serde")]
 crate::form::checked_form!(Diagnostic from DiagnosticForm);
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Diagnostic {
+  /// A diagnostic of the primary input at `offset`, which concerns `stream` where one is given.
+  pub(crate) fn of_primary(
+    severity: Severity,
+    code: DiagnosticCode,
+    message: &str,
+    offset: u64,
+    stream: Option<usize>,
+  ) -> Diagnostic {
+    Diagnostic {
+      severity,
+      code,
+      message: message.to_owned(),
+      source_identifier: SourceIdentifier::primary(),
+      offset: Some(offset),
+      logical_offset: None,
+      stream,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::Diagnostic;

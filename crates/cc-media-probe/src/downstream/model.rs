@@ -31,7 +31,7 @@ no_exhaustive_match! {
   ChapterOrigin { MatroskaEdition, QuickTimeChapterTrack, Unrecognized(..) }
   ChromaFormat { Monochrome, Chroma420, Chroma422, Chroma444, Chroma411, Other(..), Unrecognized(..) }
   CodecNamespace { MatroskaCodecIdentifier, RiffFourCharacterCode, WaveFormatTag, WaveSubformat, IsoSampleEntry,
-    Mpeg4ObjectType, QuickTimeCode, Unrecognized(..) }
+    Mpeg4ObjectType, QuickTimeCode, Unrecognized(..); if any(fuzzing, cc_media_probe_repository) => ToyCodecCode }
   ColorRange { Limited, Full, Unrecognized(..) }
   Component { Luma, Chroma, Red, Green, Blue, Alpha, Unrecognized(..) }
   DetectionOutcome { Identified, FamilyOnly, Ambiguous, HintOnly, InsufficientData, Unknown, Unrecognized(..) }

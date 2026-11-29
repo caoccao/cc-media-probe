@@ -148,6 +148,16 @@ impl Usage {
       sources_opened: 0,
     }
   }
+
+  /// The usage of a walk that charged `work_units` and nothing else, as the budget of plan Phase 3, task 5, counts;
+  /// task 7 charges the rest. Only the toy walker charges a budget before then, in repository builds and fuzzing.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn of_work(work_units: u64) -> Usage {
+    Usage {
+      work_units,
+      ..Usage::unused()
+    }
+  }
 }
 
 /// A usage as written: each counter as a number, or beyond 2^53 - 1 as its twin (`json-output.md` sections 5.5 and 7.13).

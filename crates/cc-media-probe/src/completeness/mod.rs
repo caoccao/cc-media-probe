@@ -44,3 +44,5 @@ pub use reason_kind::ReasonKind;
 pub use record::LimitRecord;
 pub use statuses::{CompanionStatus, DetectionStatus, DiscoveryStatus, HeadersStatus, SectionStatus, TimingStatus};
 pub use summary::Completeness;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use summary::Statuses;

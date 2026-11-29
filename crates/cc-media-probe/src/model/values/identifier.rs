@@ -58,6 +58,14 @@ impl fmt::Display for Identifier {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Identifier {
+  /// An identifier of this text, as a walker reads it.
+  pub(crate) fn new(text: String) -> Identifier {
+    Identifier(text)
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::Identifier;

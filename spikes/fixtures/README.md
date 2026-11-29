@@ -194,7 +194,7 @@ cargo-fuzz 0.13.2 is installed with `cargo install --locked --version 0.13.2 car
 - the run without `zlib` and its tests of the disabled behavior, since the library declares the feature in task 14;
 - the repository-only `with_toy_format` and `with_source_counter`, which need the I/O layer of task 6, and so the file adapter's read counts;
 - the custom resolvers and the built-in lookup of a case's companions, which the library has from Phase 14, task 1, on, the check that each request has its answer, but for those that built-in lookup without the file declines, and that each answer is asked for by at least one adapter, and that task's test of the async entry points beside the blocking built-in option, a probe's companions "not enabled" and a detection's usage;
-- the toy format in `fuzzing_entry_points::prober`, which needs task 5's walker inside the library: the spike's prober is the default one, which the golden tests and the targets share all the same;
+- the toy format in `fuzzing_entry_points::prober`, which needs the walker inside the library and every input connected to it, which task 6 adds, as the maintainer chose at task 5 on 2026-11-29: the spike's prober is the default one, which the golden tests and the targets share all the same;
 - names that are not Unicode as a path or a hint of a probe, whose platform-specific tests belong to the library (plan section 7.7);
 - a file probe at its own limit one byte below its path's charge and exactly at it, since the Phase 2 library charges no path: task 7 tests both;
 - results that differ by case, since the Phase 2 library reads no input, and so a fixture's case of outcomes of each adapter, and a default case of them, which task 7 adds;

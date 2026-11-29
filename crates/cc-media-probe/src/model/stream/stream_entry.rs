@@ -394,6 +394,56 @@ impl Stream {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Stream {
+  /// The stream at `index` that a declaration states, with its native identifier, kind, codec and header status,
+  /// the video information that a video stream has beside its kind (`json-output.md` section 7.3), and nothing else.
+  pub(crate) fn declared(
+    index: usize,
+    native_identifier: Option<Identifier>,
+    kind: StreamKind,
+    codec: CodecInformation,
+    header_status: HeaderStatus,
+    video: Option<VideoInformation>,
+  ) -> Stream {
+    Stream {
+      index,
+      native_identifier,
+      unique_identifier: None,
+      kind,
+      codec,
+      header_status,
+      protection: None,
+      language: None,
+      languages: Vec::new(),
+      title: None,
+      titles: Vec::new(),
+      duration: None,
+      duration_provenance: None,
+      start_time: None,
+      start_time_provenance: None,
+      bit_rate: None,
+      bit_rate_provenance: None,
+      estimated_duration: None,
+      estimated_bit_rate: None,
+      packet_count: None,
+      packet_count_provenance: None,
+      frame_count: None,
+      frame_count_provenance: None,
+      sample_count: None,
+      sample_count_provenance: None,
+      disposition: Disposition::unstated(),
+      declaration_range: None,
+      embedded_in: None,
+      start_timecode: None,
+      video,
+      audio: None,
+      subtitle: None,
+      codec_details: None,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::Stream;

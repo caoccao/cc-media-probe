@@ -198,6 +198,27 @@ impl fmt::Display for CodecInformation {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl CodecInformation {
+  /// A codec that the container identified by `raw_identifier` alone: no candidate, and no profile, level, tier or
+  /// codec string before its header is parsed.
+  pub(crate) fn identified(codec: Codec, raw_identifier: RawCodecIdentifier) -> CodecInformation {
+    CodecInformation {
+      codec: Some(codec),
+      candidates: Vec::new(),
+      has_every_candidate: true,
+      raw_identifiers: vec![raw_identifier],
+      profile: None,
+      profile_provenance: None,
+      level: None,
+      level_provenance: None,
+      tier: None,
+      tier_provenance: None,
+      codec_string: None,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::CodecInformation;

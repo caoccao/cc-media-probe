@@ -203,6 +203,26 @@ impl Drop for Tag {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Tag {
+  /// A tag of this name and key whose value is `text`, or without a value where a damaged or truncated structure
+  /// left it none, without languages, countries, a default flag or a native type, and without children.
+  pub(crate) fn of_text(name: TagName, key: TagKey, text: Option<String>) -> Tag {
+    Tag::from_parts(
+      TagNode {
+        name,
+        key: Some(key),
+        languages: Vec::new(),
+        countries: Vec::new(),
+        default: None,
+        value: text.map(TagValue::Text),
+        native_type: None,
+      },
+      Vec::new(),
+    )
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::{Tag, TagNode};

@@ -27,6 +27,8 @@ use super::constants::{
   PCM_NAME, PCM_TITLE, PGS_NAME, PGS_TITLE, TRUEHD_NAME, TRUEHD_TITLE, UNKNOWN_CODEC_TEXT, UNKNOWN_NAME, VORBIS_NAME,
   VORBIS_TITLE, VP8_NAME, VP8_TITLE, VP9_NAME, VP9_TITLE, WEBVTT_NAME, WEBVTT_TITLE,
 };
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::constants::{TOY_NAME, TOY_TITLE};
 use crate::StreamKind;
 use crate::string_enumeration::string_enumeration;
 
@@ -94,6 +96,10 @@ string_enumeration! {
     Pgs => PGS_NAME,
     /// A codec that the file names and this version does not know. The raw identifiers keep what the file wrote.
     Unknown => UNKNOWN_NAME,
+    /// The toy codec of this project's tests (`docs/design/toy-format.md`), compiled only in repository builds and
+    /// for fuzzing, as `Format::Toy` is (plan section 7.2).
+    #[doc(hidden)]
+    Toy if any(fuzzing, cc_media_probe_repository) => TOY_NAME,
   }
 }
 
@@ -132,6 +138,8 @@ impl Codec {
       Codec::Pcm => Some(PCM_TITLE),
       Codec::WebVtt => Some(WEBVTT_TITLE),
       Codec::Pgs => Some(PGS_TITLE),
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
+      Codec::Toy => Some(TOY_TITLE),
       Codec::Unknown | Codec::Unrecognized(_) => None,
     }
   }
@@ -170,6 +178,8 @@ impl Codec {
       | Codec::Vorbis
       | Codec::Pcm => Some(StreamKind::Audio),
       Codec::WebVtt | Codec::Pgs => Some(StreamKind::Subtitle),
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
+      Codec::Toy => Some(StreamKind::Video),
       Codec::Unknown | Codec::Unrecognized(_) => None,
     }
   }

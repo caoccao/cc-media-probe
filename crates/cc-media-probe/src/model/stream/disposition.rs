@@ -113,25 +113,28 @@ impl Disposition {
   }
 }
 
+#[cfg(any(test, fuzzing, cc_media_probe_repository))]
+impl Disposition {
+  /// A disposition that states nothing.
+  pub(crate) fn unstated() -> Disposition {
+    Disposition {
+      default: None,
+      enabled: None,
+      forced: None,
+      hearing_impaired: None,
+      visually_impaired: None,
+      text_descriptions: None,
+      original_language: None,
+      commentary: None,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::Disposition;
 
   impl Disposition {
-    /// A disposition that states nothing.
-    pub(crate) fn unstated() -> Disposition {
-      Disposition {
-        default: None,
-        enabled: None,
-        forced: None,
-        hearing_impaired: None,
-        visually_impaired: None,
-        text_descriptions: None,
-        original_language: None,
-        commentary: None,
-      }
-    }
-
     /// A disposition that marks the stream as a default.
     pub(crate) fn default_stream() -> Disposition {
       Disposition {

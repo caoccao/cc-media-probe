@@ -135,6 +135,21 @@ string_enumeration! {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl ExternalReference {
+  /// A companion that the file expects, of the whole file: its validated identifier and the name that a request
+  /// would carry, or neither where the identifier failed validation (`api.md` section 13).
+  pub(crate) fn expected_companion(identifier: Option<Identifier>, location: Option<String>) -> ExternalReference {
+    ExternalReference {
+      kind: ReferenceKind::ExpectedCompanion,
+      identifier,
+      location,
+      role: None,
+      owner: None,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::{ExternalReference, ReferenceKind, ReferenceRole};

@@ -155,6 +155,18 @@ impl fmt::Display for HeaderStatus {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl HeaderStatus {
+  /// A codec identified and its header not parsed, for the reason that `identification` gives: a final state.
+  pub(crate) fn identified(identification: Identification) -> HeaderStatus {
+    HeaderStatus {
+      state: HeaderState::Identified,
+      identification: Some(identification),
+      reason: None,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::HeaderStatus;

@@ -1,0 +1,36 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! The hidden entry points of fuzz targets (plan section 9.5, D19, `docs/design/test-kit.md` section 6.3),
+//! compiled under `cfg(fuzzing)`, which cargo-fuzz passes to every crate that it builds, and in repository builds,
+//! so that the seed check is an ordinary test. A published build has neither configuration name, so the module is
+//! absent there and is no part of the public API.
+//!
+//! Plan Phase 3, task 4, gave it the one prober of the default case. Task 5 adds the entry points of the toy
+//! container and the toy codec, which reach the toy walker and the codec's parser over bytes in memory with their
+//! input encodings of section 6.2, and what an input reached, as the maintainer chose on 2026-11-29. Task 20 adds
+//! the rest: the targets by name, the encoding of a seed, the detection and probe targets, and the configuration.
+
+mod constants;
+mod encoding;
+mod prober;
+mod reached;
+mod targets;
+
+pub use prober::prober;
+pub use reached::{Parser, Reached};
+pub use targets::{toy, toy_codec};

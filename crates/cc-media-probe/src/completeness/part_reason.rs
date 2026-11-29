@@ -117,6 +117,19 @@ impl PartReason {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl PartReason {
+  /// The reason that `part` fell short, of no stream and no source in particular.
+  pub(crate) fn new(part: Part, reason: Reason) -> PartReason {
+    PartReason {
+      part,
+      stream: None,
+      source_identifier: None,
+      reason,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::PartReason;
