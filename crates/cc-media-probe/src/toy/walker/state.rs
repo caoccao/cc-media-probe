@@ -15,20 +15,23 @@
 * limitations under the License.
 */
 
-//! `Walk`, the state of one walk besides its source: the budget, the stack of open lists, the streams, the titles
-//! with the record of their elements, the companions, the diagnostics, the reasons that each part fell short in the
-//! order recorded, and whether the walk reached the stream inventory. Its methods are plain code, and only the reads
-//! are in the traversal (`walk.rs`).
+//! `Walk`, the state of one walk besides its source: the budget, the sections requested, the stack of open lists,
+//! the streams, the titles with the record of their elements, the companions, the diagnostics, the reasons that each
+//! part fell short in the order recorded, whether the walk reached the stream inventory, and where a header read
+//! stopped it. Its methods are plain code, and only the reads are in the traversal (`walk.rs`).
 
 use super::catalog::Catalog;
 use super::constants::{ELEMENT_WORK, STREAM_NUMBER_COUNT, WALKED_PARTS};
 use super::cursor::{Cursor, Header, OpenList, Skipped};
 use super::findings::{Finding, FindingKind, Shortfall};
+use super::requests::Requests;
 use crate::completeness::Part;
+use crate::constants::LARGEST_EXACT;
 use crate::input::{Budget, Filled};
 use crate::toy::constants::{CODE_LENGTH, ELEMENT_HEADER_LENGTH};
 use crate::toy::element::Element;
-use crate::{Limit, Limits};
+use crate::utilities::widen;
+use crate::{Limit, Prober};
 
 /// A stream that a declaration kept: its number and its codec code. Its framing mode and representation, which a
 /// declaration states and the walk checks, join it with the header assembler of plan Phase 3, task 16.
@@ -45,6 +48,8 @@ pub(crate) struct DeclaredStream {
 pub(crate) struct Walk {
   /// The budget that the walk charges.
   pub(crate) budget: Budget,
+  /// The sections that the caller asked for.
+  pub(crate) requests: Requests,
   /// The stack of the lists that the cursor is inside, innermost last.
   pub(crate) lists: Vec<OpenList>,
   /// The streams kept, in the order of their declarations.
@@ -74,13 +79,20 @@ pub(crate) struct Walk {
   /// Whether the walk reached the toy format's stream inventory: the header of the first element read whole and
   /// its work unit charged (`docs/design/toy-format.md` section 5).
   pub(crate) reached_inventory: bool,
+  /// Where the read of an element's header ended the walk, where one did: the element whose work unit the limit
+  /// refused, or the end of the input that the read found. The error of kind `NoStreamInventory` gives it as its
+  /// offset, as the maintainer chose at the review of plan Phase 3, task 6.
+  pub(crate) header_stop: Option<u64>,
+  /// The input's length where it lies beyond the exact range, which the report's details keep (R24).
+  pub(crate) exact_length: Option<u64>,
 }
 
 impl Walk {
-  /// The state of a walk with nothing found yet, under `limits`.
-  pub(crate) fn new(limits: &Limits) -> Walk {
+  /// The state of a walk with nothing found yet, under the limits and the requests of `prober`.
+  pub(crate) fn new(prober: &Prober) -> Walk {
     Walk {
-      budget: Budget::new(limits),
+      budget: Budget::new(prober.limits()),
+      requests: Requests::of(prober),
       lists: Vec::new(),
       streams: Vec::new(),
       declared: [false; STREAM_NUMBER_COUNT],
@@ -93,12 +105,31 @@ impl Walk {
       reasons: Vec::new(),
       stopped: Vec::new(),
       reached_inventory: false,
+      header_stop: None,
+      exact_length: None,
     }
   }
 
-  /// Records a diagnostic within the diagnostics limit; beyond it, the diagnostic is counted and the limit marked
-  /// exhausted, without a part that it stopped (plan section 7.5).
+  /// The size of a report of an input of `length` bytes, where it knows one: the length within the exact range, and
+  /// beyond it none, with a diagnostic, and the length kept for the details, as the maintainer chose at the review of
+  /// plan Phase 3, task 6 (R24; `api.md` section 7).
+  pub(crate) fn take_length(&mut self, length: Option<u64>) -> Option<u64> {
+    let beyond = length.filter(|length| *length > LARGEST_EXACT);
+    if beyond.is_some() {
+      self.exact_length = beyond;
+      self.record(None, FindingKind::SizeBeyondExactRange, None);
+    }
+    length.filter(|_| beyond.is_none())
+  }
+
+  /// Records a diagnostic at `offset` within the diagnostics limit; beyond it, the diagnostic is counted and the
+  /// limit marked exhausted, without a part that it stopped (plan section 7.5).
   pub(crate) fn diagnose(&mut self, offset: u64, kind: FindingKind, stream: Option<usize>) {
+    self.record(Some(offset), kind, stream);
+  }
+
+  /// Records a diagnostic at `offset`, or of the whole input, within the diagnostics limit.
+  fn record(&mut self, offset: Option<u64>, kind: FindingKind, stream: Option<usize>) {
     if u64::try_from(self.diagnostics.len()).is_ok_and(|kept| kept < self.budget.limits().diagnostics()) {
       self.diagnostics.push(Finding { offset, kind, stream });
     } else {
@@ -108,15 +139,22 @@ impl Walk {
   }
 
   /// Records that `parts` fell short for `shortfall`, in the order of the parts, against each that it has not struck
-  /// before, and pairs a limit with the first of them where the limit has stopped no part before.
+  /// before and that the caller asked for, and pairs a limit with the first of them where the limit has stopped no
+  /// part before. Tags that were not requested lack nothing.
   pub(crate) fn fall_short(&mut self, parts: &[Part], shortfall: &Shortfall) {
-    for part in WALKED_PARTS.iter().filter(|part| parts.contains(part)) {
+    let tags = self.requests.tags;
+    let requested = move |part: &&Part| **part != Part::Tags || tags;
+    for part in WALKED_PARTS
+      .iter()
+      .filter(|part| parts.contains(part))
+      .filter(requested)
+    {
       let reason = (part.clone(), shortfall.clone());
       if !self.reasons.contains(&reason) {
         self.reasons.push(reason);
       }
     }
-    if let (Shortfall::Limit(limit), Some(first)) = (shortfall, parts.first())
+    if let (Shortfall::Limit(limit), Some(first)) = (shortfall, parts.iter().find(requested))
       && !self.stopped.iter().any(|(stopped, _)| stopped == limit)
     {
       self.budget.exhaust(limit);
@@ -145,6 +183,30 @@ impl Walk {
       .first()
       .map(|(_, shortfall)| shortfall)
       .filter(|_| !self.reached_inventory)
+  }
+
+  /// Records that a range that `parts` need, read for the element at `offset`, has left a forward-only input's
+  /// window (D9).
+  pub(crate) fn unavailable(&mut self, offset: u64, parts: &[Part]) {
+    self.diagnose(offset, FindingKind::RangeUnavailable, None);
+    self.fall_short(parts, &Shortfall::RangeUnavailable);
+  }
+
+  /// Records that a read for the element at `element` gave less than the whole range, as `filled` says: the input
+  /// ended inside the element, or the range has left a forward-only input's window, which no read of the walk ahead
+  /// of the window meets, so every part that the walk finds lacks what follows.
+  pub(crate) fn cut_short(&mut self, element: u64, filled: Filled) {
+    if matches!(filled, Filled::Unavailable(_)) {
+      self.unavailable(element, &WALKED_PARTS);
+    } else {
+      self.input_ended(Some(element));
+    }
+  }
+
+  /// Records that the input failed with an I/O error, which ends the probe: every part that the walk finds lacks what
+  /// follows (R19).
+  pub(crate) fn source_failed(&mut self) {
+    self.fall_short(&WALKED_PARTS, &Shortfall::SourceFailed);
   }
 
   /// Records that the walk's structure was damaged where `offset` starts, so that every part that it finds may lack
@@ -208,6 +270,7 @@ impl Walk {
       Filled::Complete => {
         cursor.forget_skipped();
         if let Err(limit) = self.budget.charge_work(ELEMENT_WORK) {
+          self.header_stop = Some(position);
           self.fall_short(&WALKED_PARTS, &Shortfall::Limit(limit));
           return Header::Ended;
         }
@@ -223,12 +286,14 @@ impl Walk {
         Header::Moved
       }
       Filled::End(0) if delivered_before => {
+        self.header_stop = Some(position);
         self.input_ended(None);
         Header::Ended
       }
       Filled::End(0) => Header::Confirm,
-      Filled::End(_) => {
-        self.input_ended(Some(position));
+      Filled::End(count) | Filled::Unavailable(count) => {
+        self.header_stop = Some(position.saturating_add(widen(count)));
+        self.cut_short(position, filled);
         Header::Ended
       }
     }

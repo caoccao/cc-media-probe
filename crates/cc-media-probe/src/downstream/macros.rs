@@ -28,8 +28,8 @@
 ///
 /// The input names the public module in brackets, then each enum with its variants, one that carries data followed
 /// by `(..)` or `{ .. }`. The variants that only some builds have follow a `;`, with `if` and their configuration
-/// predicate, `; if any(fuzzing, cc_media_probe_repository) => Toy`: the crate's own match and both doc tests name
-/// them under that predicate. Rustdoc is given the repository marker as the compiler is (`.cargo/config.toml`), so
+/// predicate, `; if any(fuzzing, cc_media_probe_repository) => Toy`, one that carries data followed by `(..)`: the
+/// crate's own match and both doc tests name them under that predicate. Rustdoc is given the repository marker as the compiler is (`.cargo/config.toml`), so
 /// a doc test names a hidden variant exactly where the library that it links has it, and the compile-fail test
 /// fails for `#[non_exhaustive]` alone in a repository build and a published one alike.
 ///
@@ -51,7 +51,7 @@ macro_rules! no_exhaustive_match_of {
     [$($module:ident)::+]
     $name:ident {
       $($variant:ident $(($($tuple:tt)*))? $({$($fields:tt)*})?),* $(,)?
-      $(; if $condition:meta => $($hidden:ident),+)?
+      $(; if $condition:meta => $($hidden:ident $(($($hidden_tuple:tt)*))?),+)?
     }
   ) => {
     #[cfg_attr(doctest, doc = concat!(
@@ -65,7 +65,7 @@ macro_rules! no_exhaustive_match_of {
       )*
       $($(
         "        #[cfg(", stringify!($condition), ")]\n",
-        "        ", stringify!($name), "::", stringify!($hidden), " => \"", stringify!($hidden), "\",\n",
+        "        ", stringify!($name), "::", stringify!($hidden $(($($hidden_tuple)*))?), " => \"", stringify!($hidden), "\",\n",
       )+)?
       "    }\n",
       "}\n",
@@ -80,7 +80,7 @@ macro_rules! no_exhaustive_match_of {
       )*
       $($(
         "        #[cfg(", stringify!($condition), ")]\n",
-        "        ", stringify!($name), "::", stringify!($hidden), " => \"", stringify!($hidden), "\",\n",
+        "        ", stringify!($name), "::", stringify!($hidden $(($($hidden_tuple)*))?), " => \"", stringify!($hidden), "\",\n",
       )+)?
       "        _ => \"newer\",\n",
       "    }\n",
@@ -107,7 +107,7 @@ macro_rules! no_exhaustive_match_of {
       type Matched = $($module)::+::$name;
       match None::<&Matched> {
         $(Some(Matched::$variant $(($($tuple)*))? $({$($fields)*})?) => Some(stringify!($variant)),)*
-        $($(#[cfg($condition)] Some(Matched::$hidden) => Some(stringify!($hidden)),)+)?
+        $($(#[cfg($condition)] Some(Matched::$hidden $(($($hidden_tuple)*))?) => Some(stringify!($hidden)),)+)?
         None => None,
       }
     };

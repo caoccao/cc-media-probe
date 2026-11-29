@@ -26,6 +26,7 @@ mod constants;
 mod cursor;
 mod element_action;
 mod findings;
+mod requests;
 mod state;
 mod walk;
 

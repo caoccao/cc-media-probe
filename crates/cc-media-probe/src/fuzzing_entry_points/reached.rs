@@ -21,8 +21,10 @@
 use super::constants::REJECTED;
 use crate::completeness::HeaderState;
 
-/// A parser that an entry point can reach. Plan Phase 3, task 20, adds detection and the full public probe.
+/// A parser that an entry point can reach. Plan Phase 3, task 20, adds detection and the full public probe, so the
+/// enum is non-exhaustive, as every public enum is, which the second review of plan Phase 3, task 6, found it was not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Parser {
   /// The toy container's walker.
   ToyContainer,

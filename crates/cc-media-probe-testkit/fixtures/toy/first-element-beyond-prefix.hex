@@ -1,0 +1,27 @@
+description: a toy file whose first element lies beyond the prefix that detection may read from a forward-only input
+source: the toy format of this project and its codec, docs/design/toy-format.md sections 2.1 and 4
+target: none
+length: 65547
+# The I/O spike's case of a detection sample beyond the forward-only window (plan Phase 3, task 1; plan section
+# 8.6): the first element's code lies at 65536, past the 64 KiB that detection may read and pin on a forward-only
+# input, so detection cannot check it there and the probe ends with format_not_determined, the toy format a
+# candidate not checkable for the range unavailable, as the maintainer chose on 2026-11-29. A seekable input reads
+# the code and walks the file, so the forward-only adapters' expectation is apart. The fixture's whole bytes are no
+# seed beside the forward-only result, so its seed is the file header, which detection reads either way.
+---
+## Toy format (docs/design/toy-format.md section 2.1): the file header
+# The file header, a seed of detection, which ends with insufficient data: the first element lies beyond it.
+@seed target=detection outcome=insufficient_data
+"CCToy" 00              # signature, "CCToy" and a zero byte
+01                      # version 1
+00                      # flags: none is defined
+00 01 00 00             # offset of the first element: 65536
+@end
+
+## Toy format (section 2.1): the bytes between the header and the first element, which a reader skips
+00 * 65524              # padding up to the first element
+
+## Toy format (section 2.3): the title, element TITL, at offset 65536
+"TITL"                  # code
+00 00 00 03             # length of the body: 3
+"Far"                   # the title's text

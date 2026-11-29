@@ -19,8 +19,10 @@
 //! (`docs/design/toy-format.md` section 2.1).
 
 use super::constants::{
-  FILE_HEADER_LENGTH, SIGNATURE, SIGNATURE_LENGTH, VERSION, VERSION_AND_FLAGS_LENGTH, WORD_LENGTH,
+  FILE_HEADER_LENGTH, FIRST_ELEMENT_OFFSET_START, SIGNATURE, SIGNATURE_LENGTH, VERSION, VERSION_AND_FLAGS_LENGTH,
+  WORD_LENGTH,
 };
+use crate::utilities::widen;
 
 /// The offset of the first element that a toy file's header states, or `None` for a header of another format: another
 /// signature or version, or a first element inside the header. A reader ignores the flags.
@@ -43,9 +45,20 @@ pub(crate) fn is_header_prefix(bytes: &[u8]) -> bool {
   SIGNATURE.starts_with(signature) && bytes.get(SIGNATURE_LENGTH).is_none_or(|version| *version == VERSION)
 }
 
+/// The least offset of the first element that `bytes`, the start of a file header that ended early, still allow:
+/// the bytes of the offset that are there, followed by zeros, and never inside the header (section 2.1).
+pub(crate) fn least_first_element(bytes: &[u8]) -> u64 {
+  let mut offset = [0_u8; WORD_LENGTH];
+  let read = bytes.get(FIRST_ELEMENT_OFFSET_START..).unwrap_or_default();
+  for (target, byte) in offset.iter_mut().zip(read) {
+    *target = *byte;
+  }
+  u64::from(u32::from_be_bytes(offset)).max(widen(FILE_HEADER_LENGTH))
+}
+
 #[cfg(test)]
 mod tests {
-  use super::{first_element, is_header_prefix};
+  use super::{first_element, is_header_prefix, least_first_element};
 
   #[test]
   fn reads_the_offset_of_the_first_element() {
@@ -67,5 +80,13 @@ mod tests {
     assert!(is_header_prefix(b"CCToy\x00\x01\x00\x00"));
     assert!(!is_header_prefix(b"CCX"));
     assert!(!is_header_prefix(b"CCToy\x00\x02"));
+  }
+
+  #[test]
+  fn bounds_the_first_element_by_the_offset_s_bytes_that_are_there() {
+    assert_eq!(least_first_element(b"CCToy\x00\x01"), 12);
+    assert_eq!(least_first_element(b"CCToy\x00\x01\x00\x00\x01"), 65_536);
+    assert_eq!(least_first_element(b"CCToy\x00\x01\x00\x00\x00\x00"), 12);
+    assert_eq!(least_first_element(b"CCToy\x00\x01\x00\x00\x00\x00\x20"), 32);
   }
 }

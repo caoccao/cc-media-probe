@@ -16,25 +16,43 @@
 */
 
 //! The completeness of a toy report (`docs/design/toy-format.md` section 5). Detection and the headers are
-//! complete, and the chapters, the attachments and the timing not applicable. Discovery, the tags and the companions
-//! fall short with the reasons that the walk recorded for each: `reasons` keeps them in the order recorded, and the
+//! complete, and the timing not applicable; the chapters and the attachments are not applicable unless the caller
+//! skipped them, and then not requested, as are skipped tags (`api.md` section 4.3). Discovery, the tags and the
+//! companions fall short with the reasons that the walk recorded for each: `reasons` keeps them in the order recorded, and the
 //! record each part's first. The companions are not enabled as soon as the file expects one, whatever reason came
-//! first. Every reason is kept, so the record and the kept reasons agree (`json-output.md` section 7.2).
+//! first. Every reason is kept, so the record and the kept reasons agree (`json-output.md` section 7.2). A source
+//! failure names the primary input, the one source that a toy probe reads.
 
 use crate::completeness::{
-  CompanionStatus, Completeness, DetectionStatus, DiscoveryStatus, HeadersStatus, LimitRecord, PartReason, Reason,
-  ReasonKind, SectionStatus, Statuses, TimingStatus,
+  CompanionStatus, Completeness, DetectionStatus, DiscoveryStatus, HeadersStatus, LimitRecord, Part, PartReason,
+  Reason, ReasonKind, SectionStatus, Statuses, TimingStatus,
 };
 use crate::toy::walker::{Shortfall, WALKED_PARTS, Walk};
 
 /// The reason of a shortfall.
-fn reason(shortfall: &Shortfall) -> Reason {
+pub(crate) fn reason(shortfall: &Shortfall) -> Reason {
   match shortfall {
     Shortfall::TruncatedInput => Reason::of_kind(ReasonKind::TruncatedInput),
     Shortfall::Limit(limit) => Reason::exhausted(limit.clone()),
     Shortfall::DamagedStructure => Reason::of_kind(ReasonKind::DamagedStructure),
     Shortfall::CompanionsNotEnabled => Reason::of_kind(ReasonKind::CompanionsNotEnabled),
+    Shortfall::RangeUnavailable => Reason::of_kind(ReasonKind::RangeUnavailable),
+    Shortfall::SourceFailed => Reason::of_kind(ReasonKind::SourceFailed),
   }
+}
+
+/// The reason that `part` fell short for `shortfall`, which names the primary input for a source failure.
+fn part_reason(part: &Part, shortfall: &Shortfall) -> PartReason {
+  match shortfall {
+    Shortfall::SourceFailed => PartReason::of_primary(part.clone(), reason(shortfall)),
+    _ => PartReason::new(part.clone(), reason(shortfall)),
+  }
+}
+
+/// The status of a section that a toy file never holds: `status` where the caller asked for it, and otherwise not
+/// requested.
+fn requested_or(requested: bool, status: SectionStatus) -> SectionStatus {
+  if requested { status } else { SectionStatus::NotRequested }
 }
 
 /// The completeness of `walk`.
@@ -54,25 +72,25 @@ pub(crate) fn completeness(walk: &Walk) -> Completeness {
       DiscoveryStatus::Complete
     },
     headers: HeadersStatus::Complete,
-    tags: if tags.is_some() {
-      SectionStatus::Incomplete
-    } else {
-      SectionStatus::Complete
+    tags: match (walk.requests.tags, tags) {
+      (false, _) => SectionStatus::NotRequested,
+      (true, Some(_)) => SectionStatus::Incomplete,
+      (true, None) => SectionStatus::Complete,
     },
-    chapters: SectionStatus::NotApplicable,
-    attachments: SectionStatus::NotApplicable,
+    chapters: requested_or(walk.requests.chapters, SectionStatus::NotApplicable),
+    attachments: requested_or(walk.requests.attachments, SectionStatus::NotApplicable),
     timing: TimingStatus::NotApplicable,
     companions: companion_status,
   };
   let reasons = walk
     .reasons
     .iter()
-    .map(|(part, shortfall)| PartReason::new(part.clone(), reason(shortfall)))
+    .map(|(part, shortfall)| part_reason(part, shortfall))
     .collect();
   let first_reasons = WALKED_PARTS
     .iter()
     .zip(firsts)
-    .filter_map(|(part, first)| Some(PartReason::new(part.clone(), reason(first?))))
+    .filter_map(|(part, first)| Some(part_reason(part, first?)))
     .collect();
   let exhausted = walk.budget.exhausted();
   let mut stopped = walk.stopped.clone();

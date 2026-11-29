@@ -5321,7 +5321,7 @@ Phase 3 may start with the disposable I/O spike. G3.1 reviews its blocking and a
 
 ## 2026-11-27 — Phase 3, task 1: the I/O spike
 
-After G2.5 the standing brief applied: the next work is Phase 3, task 1, the disposable I/O spike for G3.1. `spikes/input/` holds it, a workspace of its own, and [its README](../../spikes/input/README.md) holds the toy format, the cases, the measurements and what they show. It waits for G3.1.
+After G2.5 the standing brief applied: the next work is Phase 3, task 1, the disposable I/O spike for G3.1. `spikes/input/` holds it, a workspace of its own, and its README, `spikes/input/README.md`, which plan Phase 3, task 6, deleted with the spike on 2026-11-29, held the toy format, the cases, the measurements and what they show. It waits for G3.1.
 
 **Questions asked and the maintainer's answers, on 2026-11-27:**
 
@@ -6901,3 +6901,227 @@ The maintainer reviewed task 5 a third time, as staged with the second review's 
 - the partial header reported from what the parser established, for task 16;
 - the kept reasons charged against the retained data, for task 7;
 - the lists of later targets and of the seed check's targets by scope, for task 20.
+
+## 2026-11-29 — Phase 3, task 6: the I/O layer
+
+The maintainer's review of revision 88 at `6761fdd` approved it for task 6. It found no formal gate awaiting approval and no issue in the public API, the command-line or the JSON contract that blocks the I/O work: G3.1, G3.2 and GS.1 for `mkfifo` stand, G3.3 follows task 7, and G3.4, G3.5 and the choices open at G3.6 need no decision before this task. All 53 golden tests and 283 serialization tests passed in the review with every feature.
+
+**Questions asked and the maintainer's answers, on 2026-11-29:**
+
+| Question | Answer |
+|---|---|
+| How the published build carries the I/O layer, since it has no detection inventory before task 18 and rustc 1.100 refuses trait methods that nothing calls, as a scratch crate showed: the adapters, the block cache and the window under the toy format's condition until task 18; or every build connected, with detection reading a bounded prefix with no signature to match | Gated until task 18 |
+| What task 6 charges, since the golden tests check each adapter's bytes delivered against its usage's bytes read: the bytes read counted, the clamping and the memory left to task 7; the bytes read counted and clamped; or the spike's whole account | The bytes read counted |
+| What the errors of a failing source and of a walk stopped before the inventory carry: the whole ending of `api.md` section 5.1, the partial report or the observations; or the cause, the source, the byte and the usage alone until task 13 | The whole ending now |
+| How the spike's cases that need task 7, task 16 or Phase 14 are kept when the spike is deleted: fixtures where a toy file holds them and a section of `docs/design/deferred-cases.md` for the rest; or only the fixtures that the plan names | Fixtures and the deferred cases |
+| What a forward-only input gives for a first element's code beyond the pinned prefix, since `api.md` section 8 refuses `range_unavailable` beside an insufficient detection: insufficient data without a reason, and `FormatNotDetermined` with the toy format a candidate `not_checkable`; or an identification of a lower confidence from the header alone | Not checkable |
+| What a title reference whose target has left the forward-only window records: a title without its text, the warning `toy.range_unavailable` and the reason against the tags; or the title and the reason without a diagnostic | The title, the warning and the reason |
+
+The fifth and sixth questions arose while the endings were planned against the strict reader, after the first four were answered. The first came from a scratch crate under rustc 1.100.0: a struct used only through a trait method that a generic function never calls gives "methods `read_at` and `length` are never used" with warnings denied.
+
+**Online and specification check, on 2026-11-29.**
+- Tokio's `AsyncSeek`: `start_seek` "can return io::ErrorKind::Other in case there is another seek in progress", and "it is advisable that any call to start_seek is preceded by a call to poll_complete", which the seek of the Tokio adapters does, as the spike's did.
+- The standard library's `Seek`: `stream_len` is still unstable (`seek_stream_len`, rust-lang/rust#59359), and its documentation gives `seek(SeekFrom::End(0))` as the length where the position afterwards does not matter, which the seekable adapters use, as `api.md` section 4.1 leaves a reader's position unspecified.
+- `api.md` sections 4.4, 5.1, 8 and 9.3, and `json-output.md` section 4.4, for the endings: a source failure that detection had not found a format for holds no format, partial report or observations and a record of detection alone; one before the inventory holds the format and the observations; a partial report holds the report's record; an undetermined format holds a too-few-bytes reason or candidates that could not be checked.
+
+**What was built.**
+- **The input layer,** `crates/cc-media-probe/src/input/`, still under `cfg(any(fuzzing, cc_media_probe_repository))`:
+  - `InternalSource` with fallible reads, a `Delivery` of bytes or of a range unavailable, the input's length asked once, the end of detection, and the bytes that the input delivered; `fill!` gives a `Failure` with the position of the first byte of the range that did not arrive;
+  - the raw inputs: a caller's `PositionalSource`, a `Read + Seek` reader, a forward-only `Read`, a caller's `AsyncPositionalSource`, and the seekable and forward-only readers of Tokio and of futures-io behind their features, with `retried!`, one macro for every call that retries `ErrorKind::Interrupted`;
+  - `BlockCache` over `Blocks`, aligned blocks of 64 KiB, 8 of them, the one used least recently reused; `Window`, the sliding window of 1 MiB with the pinned prefix of at most 64 KiB and reads of 64 KiB, which gives `Unavailable` behind the window and for a sample beyond the prefix while detection reads; `Memory`, which counts each copy; the sizes are the spike's, which G3.1 took as the starting points;
+  - `Counted`, under the marker alone, which counts the reads and seeks of a file that the library opened, blocking and on Tokio, for `with_source_counter`;
+  - the budget counts the bytes read and the retained data of the primary input's path, which `Usage::counted` reports.
+- **The procedure,** `src/prober/`: `inputs.rs` builds each input's internal source; `procedure.rs` polls a blocking probe once and awaits an async one, and runs the toy format's probe where the prober knows it, and otherwise the detection of bytes that match nothing, which reads nothing; `unconnected.rs` gives a published build the same names, which give each input back unread. Every entry point, blocking and in the three async handles, has one body in every build. A blocking probe whose future waited, which no blocking input does, is a `SourceFailed` of the kind `WouldBlock` rather than a panic.
+- **The toy format's endings,** `src/toy/probe.rs` with `src/error/endings.rs`: `SourceFailed` with nothing, with the observations or with the partial report, the parts that the walk finds falling short with `source_failed` of the primary input; `NoStreamInventory` with the format, the reason and the observations; `UnknownFormat` with the format hint; `FormatNotDetermined` with `truncated_input`, or with the toy format a candidate `not_checkable` for `range_unavailable`. `detect_format` gives each detection. The walker's reads are fallible, and a title reference whose target is unavailable is a title without its text with the warning `toy.range_unavailable`. The crate-private constructors are gated: `Detection::of_format` and `insufficient`, `Confidence::of`, `CandidateCheck::not_checkable`, `Observations::new`, `PartReason::of_primary`, `SourceEntry::primary` and `PrimaryInput`.
+- **`repository_entry_points`,** under the marker alone: `with_toy_format`, `with_source_counter`, and `SourceCounter` with `counts` and `primary`, each a `SourceCounts`. `fuzzing_entry_points::prober` adds the toy format through `Prober::add_toy_format`, the one private function that `with_toy_format` calls.
+- **The golden tests** count the file adapters' reads through `with_source_counter`, and the toy fixtures' expectations became reports through every adapter. The FLAC sample's adapter parts count the bytes that the toy format's detection reads, since the default case's prober knows the toy format; nothing else of it changed.
+- **The fixtures,** seven new: `toy/packets-back-to-back`, `toy/large-packet` with a case under a header limit of 64 bytes, and `toy/interleaved-streams`, which join `toy/header-across-packets` and `toy/setup-and-parameters` as the spike's five header-assembly cases for task 16; `toy/reference-behind-window` and `toy/first-element-beyond-prefix`, each with a `forward` expectation; and `toy/movie` with `toy/movie-companion`, the two-file input, whose comments give the spike's resolver results for Phase 14. The three of more than 1 MiB take the target `none` with a codec header as their region's seed, as `test-kit.md` section 6.2 asks of a file beyond the fuzz input bound.
+- **The I/O spike** `spikes/input/` was deleted, its remaining cases kept in `docs/design/deferred-cases.md` section 5. The fixture spike's citations of its README point to `docs/design/toy-format.md`, which kept the draft's section numbers, and to the library's ports of its code.
+
+**Tests.** The library's unit tests are 349 with every feature and 315 without: the input layer's fills, cache, blocks, window, raw adapters, retries and counter; the toy probe's every ending, each error record read back through the strict reader; and `src/prober/tests/`, every blocking and async entry point reaching the walker and detection, a forward-only reader left after exactly the bytes read, a caller's source asked again after an interruption, the source counter, `Send` futures, a failure through four inputs before and after the inventory and during detection, and the three source-protocol cases of `docs/design/deferred-cases.md` section 5, which the document no longer holds. The golden target keeps its 53 tests, now over 10 fixtures, and the kit its 56.
+
+**Found while building:**
+- **The path's charge.** The golden tests take each file probe's retained data net of its path and fail on a figure below the charge, so the count of the bytes read alone would not have sufficed: the primary input's path is charged at its strings, without its limit, which task 7 adds.
+- **A failure inside a range.** A read on the forward-only window that gave part of a range during detection and then failed reported the failure at the range's start. The window now gives a short read once bytes are there, so the read that fails is the next, at the first byte that did not arrive, as the failure test across four inputs showed.
+- **The size of a fixture.** A file of more than 1 MiB is beyond the fuzz input bound, so the three such fixtures route their whole bytes to `none`.
+- **Bytes in memory count each copy,** so a walk that reads again what detection read counts it again, and the readers count what their cache or window took in; the bytes read are in the adapter part, so the semantic parts still agree.
+- **Clippy's test code.** A module under `cfg(all(test, …))` is not test code to Clippy, which refused its `unwrap`; a `#[cfg(test)]` beside the toy format's condition is.
+- **Copies outside the repository.** The first copies of the published and fuzz configurations lay under the repository's `target/`, where Cargo merged the root's `.cargo/config.toml`, so both kept the marker. Copies in the scratch folder showed it, and the published build then refused the stub's `detect_blocking`, a `Result` that is never an error, which one function that takes the ending answered.
+- **The duplicate-code check** found three near copies in the new code: the counted reader's constructor and its `read`, the second near the test kit's counting reader, and the primary input's constructor. Each was reshaped; no threshold or exclusion changed.
+- **A link in the log.** The task 1 entry linked the spike's README, which the link check refused once the spike was gone, so the entry names the path without a link.
+
+**Choices made without asking,** each open at G3.6:
+- the sizes of the cache and the window as constants of `src/input/constants.rs`, with `sized` constructors for tests;
+- a seekable input's length from a seek to its end and a caller's from `length()`, asked once when the report is built, a forward-only input's none, and a length that fails a `SourceFailed` with the partial report and no byte;
+- the byte of a failure at the first byte of the range that did not arrive, the same for every input;
+- the toy format identified at the confidence 100, a candidate that could not be checked at 50, and insufficient data's length 16 while the header is cut and the first element's offset and code after it;
+- a `source_failed` reason that names source 0, the input that failed;
+- a detection whose source fails as the probe's at detection, without observations;
+- a blocking probe that waited as a `SourceFailed` of the kind `WouldBlock`;
+- the source counter's read calls counted once ready, a failed read as a call of 0 bytes, and a seek when it starts;
+- the procedure's tests in `src/prober/tests/`, beside `procedure.rs`, compiled where the toy format is;
+- the fixtures' names and their comments;
+- `CHANGELOG.md` unchanged, since a published build still reads no input and its output is unchanged.
+
+**Plan revision 89.** Section 7.2: `input/` under the toy format's condition until task 18 and the published build's `prober/unconnected.rs`. Phase 3, task 6: the six choices and the task done; task 7: the counts that task 6 gives it; task 18: `input/` in every build and `unconnected.rs` removed; Appendix E; the status line.
+
+**Documents.** `docs/design/toy-format.md`: the status, section 4, a first element beyond the pinned prefix, the confidence and the length that decides; section 5, the two error endings, the title reference behind the window, the warning `toy.range_unavailable` and the reasons `range_unavailable` and `source_failed`; section 6, the procedure and the report's source entry and usage. `docs/design/test-kit.md` section 6.3, the prober's toy format added, section 7, `SourceCounter`'s accessors, and section 9, task 6 done. `docs/design/deferred-cases.md`: the status, section 5 the I/O spike's cases for tasks 7 and 16 and Phase 14, the source protocol's removed. `api.md` section 16: G3.1's citation of the deleted README. The task 1 entry of this log: its link. The package list of `crates/cc-media-probe-checks/data/package-cc-media-probe.txt`: the 25 new files.
+
+**Verification.**
+- `cargo test -p cc-media-probe --lib`: 349 with every feature and 315 without, all passing.
+- `cargo test -p cc-media-probe --all-features --test golden`: 53 passing, its expectations written with `CC_MEDIA_PROBE_WRITE_EXPECTATIONS` and read again.
+- `cargo clippy --workspace --all-targets`, with every feature and without: no warning. In copies in the scratch folder, outside the repository, the library, binaries and examples without the marker, and the library with its own unit tests and the surface tests, under no feature, each feature alone and every feature: no warning, the unit tests passing beside the marker's guard, which fails there by design; and the library with `--cfg fuzzing` alone under the same feature sets: no warning, its 347 unit tests passing beside the guard.
+- `spikes/fixtures/`: `cargo check --locked --all-targets` passes against the changed library, and the structure check finds nothing.
+- `cargo run -p cc-media-probe-checks -- structure`: 0 findings; `cargo dupes --path . check`: passed.
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.19%, `input/` at 97.36% and `utilities/` at 100%.
+
+**Open:**
+- the reads clamped to the read limit, the end that a limit leaves unobserved, the working memory with the cache's optional blocks, the retained data, and a path that the limit cannot hold, with the cases of `docs/design/deferred-cases.md` sections 5.1 and 5.2, for task 7;
+- the packets offered to the header assembler, the header-assembly fixtures' headers parsed, and the case of section 5.3, for task 16;
+- `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the rest of `fuzzing_entry_points` and the seed check, for task 20;
+- companion lookup, with `toy/movie` and the cases of section 5.4, for Phase 14, task 1.
+
+## 2026-11-29 — Phase 3, task 6: the review of the I/O layer
+
+The maintainer reviewed task 6 as staged. The workspace's tests and `git diff --cached --check` passed, and the review reproduced its first eight findings in a copy of the staged tree. It found ten issues: nine of priority 2 and one of priority 3. The most consequential was a probe whose report the library's own strict reader refused. Each finding holds, and each was fixed the same day. The review approved no gate.
+
+**Questions asked and the maintainer's answers, on 2026-11-29:**
+
+| Question | Answer |
+|---|---|
+| Where a toy report keeps the exact value of a length beyond 2^53 − 1 (finding 1), since the toy format had no kind of `FormatDetails`: a hidden `FormatDetails::Toy` holding only the three lists of every detail, with the size absent and a diagnostic; or the size absent with the diagnostic now, and the exact value once a format phase adds the first details | Hidden toy details |
+| Which byte `offset()` gives for a toy walk stopped before its inventory (finding 6): where reading stopped, the input's end inside the first element's header or the element whose work unit the limit refused; or always the first element | Where reading stopped |
+| What the walker does with `TITL` and `TREF` where the tags were skipped (finding 3): passes over them unread, with no diagnostic; or reads and checks them, keeping their diagnostics but no tag and no reason | Pass over them |
+
+**Online and specification check, on 2026-11-29.**
+- The standard library's `Vec::resize`: "If `new_len` is greater than `len`, the `Vec` is extended by the difference, with each additional slot filled with `value`"; `Vec::truncate`: "this method has no effect on the allocated capacity". So a buffer resized to a whole block and truncated to the bytes delivered after each read is filled with zeros again at the next read, which is finding 9's cost, and storage that keeps its length with a separate count of the bytes read is filled once.
+- Serde's `de::Error`: `duplicate_field(field: &'static str)` is "raised when a `Deserialize` struct type received more than one of the same field", and `unknown_field` when it "received a field with an unrecognized name", which the toy details' members use as Serde's derive of a struct would.
+- `api.md` section 4.4: a read that returns 0 at `P` says only that the source ends at or before `P`, and "the length is `P` exactly when the source also delivered the byte at `P − 1`, or when `P` is 0", while a read beyond a gap establishes none; section 10.1: `offset()` is "where the failure or the stop happened" and "a failed range read gives the position it asked for"; section 4.3: a skipped section is "not requested", and the attachments are "not requested" when both of their options are `Skip`; section 7 and `json-output.md` section 8: a quantity beyond 2^53 − 1 is absent with a diagnostic and kept in the details, where `size` is an integer field.
+- Plan Phase 3's tests: "a positional source of unknown length that returns no bytes beyond a gap, asserting no size, no total and no clean end, beside one that returns no bytes right after its last byte", which a test now holds (below).
+
+**The findings, and what changed:**
+
+| # | Finding | What changed | Shown |
+|---|---|---|---|
+| 1 | P2: a positional source stating a length of 2^53 gave a report of size 9007199254740992, which the strict reader refused | `Walk::take_length` leaves a length beyond 2^53 − 1 out of the size, with the warning `toy.size_beyond_exact_range` and no offset; the report's details are the hidden `FormatDetails::Toy`, whose `ToyDetails` keep the exact value of the field `size` with the input `length`. The details macro gained known kinds that read several members, each once | Yes: "a quantity lies beyond 2^53 - 1" on reading the report back |
+| 2 | P2: a read that failed after a whole `TITL` or `CMPN` header left no title and no companion in the partial report, and a `TREF` alike | `Walk::keep_header` keeps what a header establishes, a title without a value or a companion without a name, before a failed read of its body or of a reference's target ends the walk, as the input's end and a bad body already did | Yes: 0 tag sets and 0 external references |
+| 3 | P2: the toy probe ignored the section requests: skipped tags were read and complete, and skipped chapters and attachments `not_applicable` | `Requests`, from the prober, in the walk: where the tags are skipped, the walker passes over `TITL` and `TREF` unread and no reason names the tags; skipped tags and chapters, and the attachments once both roles are skipped, are `not_requested` | Yes: one tag set, the tags complete, the others `not_applicable` |
+| 4 | P2: with a first element at 100, a source that delivered 20 bytes and failed at its read of byte 20 gave `offset()` 100, through a positional source and a forward-only reader alike | `InternalSource::read_at` gives a `Failure` with the position that the input's read asked for: the cache's read of a block's rest, the window's of its next byte. `fill!` passes it through | Yes: 100 for both inputs |
+| 5 | P2: a forward-only reader and a source of unknown length that ended right after their last byte gave no size | The block cache keeps the end that a read observed and whether the byte before it was delivered, and gives that length where the source states none; the window gives the bytes delivered once a read gave nothing; a read beyond a gap gives none | Yes: no size for either |
+| 6 | P2: `NoStreamInventory` named neither the source nor the byte where the walk stopped | It names the primary input and `Walk::header_stop`: the input's end inside the first element's header, or the element whose work unit the limit refused | Yes: neither, for an input cut at 18 |
+| 7 | P2: an input ending after the offset's bytes `00 01` gave `bytes_needed` 16, though the first element lies at 65,536 or beyond | Insufficient data gives the least first element that the offset's bytes read allow, followed by zeros and never inside the header, with its code: 65,540 there | Yes: 16 |
+| 8 | P2: a first code at 65,535 whose first byte `X`, inside the pinned prefix, rules every code out gave insufficient data, since the window refused the whole request | The window serves a request that crosses the prefix's capacity up to it, as a short read, and `Filled::Unavailable` counts the bytes before; detection judges them as it judges a code that the input's end cuts | Yes: insufficient data through a stream, unknown in memory |
+| 9 | P2: a source delivering one byte a call made the cache zero the rest of a 64 KiB block at each read, and the pinned prefix alike | A block keeps its storage with a count of the bytes read, and the prefix its storage with the count pinned; each byte is zeroed once | Yes: 65,016 one-byte reads took 7.1 s in a debug build, 13 ms after |
+| 10 | P3: the I/O spike's deletion dropped its pending forward-only read asked again with the same buffer, its probe of a source that is not `Send`, and its bound on the memory of a stream that waits through 1,000 packets | The first two are tests of `src/prober/tests/protocol.rs` again; the bound is a case of `docs/design/deferred-cases.md` section 5.3, which task 16 takes | By comparing the spike's tests with the library's; an audit of every spike test found four more (below) |
+
+**How the fixes were shown.** A temporary test module in `src/toy/`, written against the staged code before any fix, ran the review's cases of findings 1 to 9 through the public entry points and the toy probe: each gave what the review describes, the numbers in the table above. After the fixes, the same module gave a report that reads back, a title without a value and a companion without a name, the tags `not_requested`, the offset 20, the size 40 through both inputs, the primary input with the offset 18, 65,540, `unknown` through the stream, and 13 ms. It was then moved out of the repository. Each fix has a permanent test, written after it, in the module of the code that it fixes; most use names that the staged code does not have, so the temporary module, not those tests, is what showed the staged behavior. Finding 10 was shown by reading the two test suites side by side.
+
+**Found while fixing:**
+- **A details kind of several members.** The kind reader refused a second member of a known kind, since each kind of an enum that carries data reads one. `KindRead::ONE_MEMBER` keeps that rule for those enums, and a typed detail's kind reads each of its members through `DetailsKind`, which refuses one named twice and requires all three. The details macro takes a hidden variant as `string_enumeration!` does, and the downstream twin macro a hidden variant with data, `Toy(..)`.
+- **The published build's lint.** A copy of the published configuration with `serde` refused `Member::name`, never read where no known details kind exists. A member that reaches a catch-all is now refused by its name, which the kind reader never does.
+- **The rest of the spike's tests.** Comparing each of the spike's 93 tests with the library's tests, plan section 7.4's list and `deferred-cases.md` found four more cases dropped: the continuation counted toward the per-stream header limit and charged to the working memory, a parser call bounded by the work units left, and a window's chunk that does not fit freeing its charge. They are in sections 5.2 and 5.3 now, with the review's bound; section 5.3 became the header assembler's.
+- **The plan's test of a gap.** Phase 3's tests ask for a source of unknown length whose read beyond a gap gives no size, beside one that ends right after its last byte; `src/prober/tests/blocking.rs` holds both.
+- **Older expectations.** Two prober tests had asserted no size for a forward-only reader and for a source of unknown length, which now give 61, the file and the 5 bytes after it, and 56. In the golden fixtures, `/size` joins the adapter parts of the three forward-only adapters in 11 files; nothing else changed.
+- **A finding without an offset.** The size's diagnostic has no element, so a walk's finding and `Diagnostic::of_primary` take an optional offset.
+- **The detection constant.** `DECIDING_LENGTH` went with finding 7, whose length is computed.
+
+**Choices made without asking,** each open at G3.6:
+- the code `toy.size_beyond_exact_range`, a warning without an offset, in the toy format's namespace, since no published format has needed a library-wide code yet;
+- the exact value with one input, `length`, the input's length as the source states it or a read observed it;
+- `ToyDetails` holding each list as optional only while it is read, all three required, a member named twice refused with Serde's `duplicate_field`, and no compile-fail twin of its own, as the repository-only `SourceCounter` has none; the twin of `FormatDetails` names its hidden `Toy(..)`;
+- a stated length preferred over an observed one, and an observed end exact once a held block has the byte before it, when the end is observed or later;
+- `Failure` beside `Delivery`, given by `InternalSource::read_at`, and a request that crosses the prefix's capacity served up to it;
+- a header's facts kept before the reason of the failure that ends the walk, as before a truncation;
+- `Requests` built from the prober's options and kept in the walk.
+
+**Plan revision 90.** Phase 3, task 6: the review, with the maintainer's three choices and its other fixes. Appendix E and the status line. No rule of `CLAUDE.md` or `CONTRIBUTING.md` changed.
+
+**Documents.** `docs/design/toy-format.md`: the status; section 4, the least length that decides and a code that crosses the pinned prefix; section 5, a walk stopped before its inventory, the byte of a failure, a header's facts kept when its body's read fails, the size beyond the exact range with the diagnostic and the details, the sections not requested; section 6, the report's size. `docs/design/deferred-cases.md`: the status and section 5, with the restored protocol cases, the review's bound and the audit's four cases. `docs/design/test-kit.md`: the adapter part's size and section 9, the review. The package list of `crates/cc-media-probe-checks/data/package-cc-media-probe.txt`: the three new files.
+
+**Verification.** All on 2026-11-29, in the working tree, with the index as staged:
+- `cargo test -p cc-media-probe --lib`: 364 tests with every feature and 328 without (were 349 and 315), all passing.
+- `cargo test -p cc-media-probe --all-features --test golden`: 53 passing, also with `serde_json/arbitrary_precision` and with `serde_json/preserve_order`, its expectations written with `CC_MEDIA_PROBE_WRITE_EXPECTATIONS` and read again.
+- `cargo test -p cc-media-probe-testkit`: 56 cases, 2 embedded and 46 doctests, all passing.
+- `cargo test -p cc-media-probe --all-features --doc downstream`: 179 pairs passing, in the repository and in a copy of the published configuration.
+- `cargo clippy --workspace --all-targets`, with every feature and without: no warning. In copies in the scratch folder, outside the repository: the published crates' library, binaries and examples and the library with its unit and surface tests, under no feature, each feature alone and every feature, no warning, and the unit tests passing beside the marker's guard, which fails there by design; the library with `--cfg fuzzing` alone under the same feature sets, no warning, and its unit tests passing beside the guard.
+- `cargo test -p cc-media-probe --all-features --doc downstream` in a copy whose marker reaches the compiler alone: 354 passing and the twins of the four enums with a hidden variant failing with E0659, `FormatDetails` among them, "`Toy` is ambiguous", as intended.
+- `cargo run -p cc-media-probe-checks -- structure`: 0 findings; `cargo dupes --path . check`: passed.
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.09%, `input/` at 97.23%, and `detect/` and `utilities/` at 100%.
+
+**Open:**
+- the reads clamped to the read limit, the end that a limit leaves unobserved, the working memory with the cache's optional blocks and the window's chunk, the retained data, and a path that the limit cannot hold, with the cases of `docs/design/deferred-cases.md` sections 5.1 and 5.2, for task 7;
+- the packets offered to the header assembler, with the cases of section 5.3, the review's bound on a waiting stream's memory among them, for task 16;
+- `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- companion lookup, with `toy/movie` and the cases of section 5.4, for Phase 14, task 1.
+
+## 2026-11-29 — Phase 3, task 6: the second review of the I/O layer
+
+The maintainer reviewed task 6 again, as staged after the first review's fixes. The workspace's tests with every feature and `git diff --cached --check` passed, and the review reproduced its first seven findings in a copy of the index. It found nine issues: seven of priority 2 and two of priority 3. Each finding holds, and each was fixed the same day. The review approved no gate.
+
+**The question asked and the maintainer's answer, on 2026-11-29:**
+
+| Question | Answer |
+|---|---|
+| How far the check of a normalized field beside its exact value reaches (finding 5): the five fields of the whole report now, `size`, `duration`, `bit_rate`, `estimated_duration` and `estimated_bit_rate`, with each owned field checked by the phase whose details first keep its exact value; or every field of the table for every kind of owner now, the fields in nested lists left unchecked until their entries can be named | Whole report now |
+
+**Online and specification check, on 2026-11-29.**
+- `api.md` section 4.4: the length is `P` exactly when the source delivered the byte at `P − 1`, or `P` is 0, and a read beyond a gap establishes none. A source that keeps its length delivers nothing at or beyond a position at which a read gives nothing, so at such a read the byte before it was delivered exactly when the furthest delivery ended there, whichever blocks a cache still holds.
+- `api.md` section 8: `bytes_needed()` is "the least length of the input, counted from its start, that detection needs to decide", given only "when known"; section 10.1: `offset()` is "where the failure or the stop happened", beside `source_identifier()`, "the source concerned"; plan section 8.6: detection on a forward-only input reads only the pinned prefix of 64 KiB. So a length beyond the prefix is no length that the input can give, and detection's stop has a place.
+- Plan section 8.8 and `json-output.md` section 8: a quantity beyond 2^53 − 1 leaves its normalized field absent, with a diagnostic, and the details keep its exact value; an entry's `owner` is absent for a field of the whole report. Section 10 refuses "a resolved location that names no entity of the report", and observations name no stream, "which no probe knows before its inventory".
+- Plan section 8.10: every public enum and struct has a doc test that must fail to compile and a twin that must compile; CLAUDE.md requires `#[non_exhaustive]` on public enums.
+
+**The findings, and what changed:**
+
+| # | Finding | What changed | Shown |
+|---|---|---|---|
+| 1 | P2: a caller's source that delivered all 40 bytes, gave nothing at 40 and then failed its `length()` query left the partial report without the size that the reads had established | `InternalSource::observed_length` gives the length that the reads observed, without asking the input; the toy probe keeps it where the length query fails, with the query's error as the cause and no offset | Yes: the partial report's size absent |
+| 2 | P2: in a cache of eight blocks, byte 71 read, then eight earlier blocks, then nothing at 72 established no length, since the block that held byte 71 had been reused | `Blocks` keeps the end of its furthest delivery apart from its blocks: the byte before a position was delivered where the furthest delivery ended there or a held block has it. An end beyond a gap still establishes none | Yes: `observed_length()` none, `delivered_before(72)` false |
+| 3 | P2: on a forward-only input, a header cut after the offset's bytes `00 01` asked for `bytes_needed` 65,540, beyond the pinned prefix that no longer input can extend | `InternalSource::detection_reach` gives the window's pinned prefix and no bound for every other input; insufficient data gives its length only within the reach, so the forward-only input gives none, with the reason `truncated_input`, while bytes in memory keep 65,540 | Yes: 65,540 through a forward-only reader |
+| 4 | P2: probing the four bytes `CCTo` gave `FormatNotDetermined` without `source_identifier()` and `offset()` | Detection's rejections carry where reading stopped: the input's end, the position of a read that gave nothing, or the start of the range beyond the prefix. `Error::format_not_determined` names the primary input and that offset | Yes: neither, for `CCTo` |
+| 5 | P2: the strict reader accepted a report with the size 40 beside an exact value of the whole report's `size`, 9007199254740992 | `model/report/exact_fields.rs`: a field of the whole report beside its exact value without an owner is refused, for the five fields of the maintainer's choice | Yes: `Some(40)` read |
+| 6 | P2: the strict reader accepted an AVI report with `format_details` of the kind `toy`, which reached the caller as `FormatDetails::Toy` | `FormatDetails::fits`: a known kind stands only beside a format whose details it holds, so the toy kind beside `Format::Toy`, and never beside no format; a kind or a format of a newer version is not checked. A report checks its own, and an error record its observations' against its format | Yes: `Some("toy")` read |
+| 7 | P2: an error record of `no_stream_inventory` read with an exact value in `observations.format_details` owned by the stream 999 | `Observations::check_form` refuses an entry of known format details whose owner is of a known kind, a stream or any other entity, since no entity is known before an inventory; an owner of a newer kind is not checked | Yes: read |
+| 8 | P3: `json-output.md` section 4.2 gave a size only where the source states it, and the golden split and `test-kit.md` section 4.2 listed a twin `size_exact`, which no report has | The guide's size row names a read that observed the end and a size beyond the range kept among the format's exact values; the split takes `size` alone, and its documents say that a size beyond the range is semantic and that no fixture reaches one | By reading the guide, the table and the split |
+| 9 | P3: `ToyDetails`, and the staged `SourceCounter` and `SourceCounts`, had no downstream pairs | Their pairs, each under the configuration of its type: `ToyDetails` beside the other details, and a new `downstream/entry_points.rs` for the hidden modules | By comparing the public types with the downstream lists; the comparison found two more (below) |
+
+**How the fixes were shown.** A temporary test module in `src/input/`, written against the staged code before any fix, ran the review's cases of findings 1 to 7 through the public entry points, the toy probe, `Blocks` and the strict reader: each gave what the review describes, the results in the table above. It was then moved out of the repository. Each fix has a permanent test in the module of the code that it fixes: `src/input/blocks.rs` for finding 2, `src/toy/detection.rs` for 3 and 4, and `src/toy/probe.rs` for 1 and 3 to 7, whose reader tests change a probed report and a probed error's record member by member.
+
+**Found while fixing:**
+- **The fuzz entry points' types.** Comparing every public struct and enum of the library with the downstream lists found two more without pairs, `fuzzing_entry_points::Parser` and `Reached`, and `Parser` was not `#[non_exhaustive]`, though task 20 adds its variants. It is now, and both have their pairs, so the downstream doc tests are 184 pairs, from 179. The comparison found every type that a macro of the library defines in its list.
+- **An unavailable code's place.** A first code that cannot be checked on a forward-only input names the primary input and the start of the range beyond the prefix, as too few bytes do. So the forward-only part of `toy/first-element-beyond-prefix` gains `source_identifier` `"0"` and `offset` 65536; nothing else of any expectation changed.
+- **A crossing code's length.** A first code that a longer input would carry across the prefix's end, such as one at 16 of a prefix of 19, can never be read whole there either, so insufficient data gives no length for it, as for a code wholly beyond the prefix; a code that ends exactly at the prefix's end gives its length.
+- **A read beyond a gap stops there.** A header whose first element lies at 256 in a file of 16 bytes stops where the read of its code gave nothing, at 256, as the walker's own stop does.
+- **One list of owners.** The owners of a detail record's entries, which a report's references checked, are `details::detail_owners`, which the observations' check uses too.
+- **The plan's rule.** Plan section 8.8 states the maintainer's choice, so each format phase whose details first keep an owned exact value adds that field's check.
+
+**Choices made without asking,** each open at G3.6:
+- the furthest delivery end beside the held blocks, rather than a record of every block ever delivered, which grows with the reads;
+- `observed_length` and `detection_reach` as provided methods of `InternalSource`, overridden by bytes in memory, the cache and the window;
+- the stop of an unavailable code at the start of the unavailable range, and the primary input named by every `FormatNotDetermined` of detection;
+- `FormatDetails::fits` as one match that each phase extends with its kind's formats, rather than a kind named after its format, which the ISO base media family and WebM would break;
+- one message, "format details are of a kind that the format does not have", for a report and for an error's observations, and a message of its own for an observed owner;
+- the field names of the whole report as constants of `model/report/`, apart from the toy writer's `size`;
+- no test of an oversized size in the golden split, since no fixture reaches one;
+- the earlier choice of no pair for `ToyDetails`, which the review found against plan section 8.10, reversed.
+
+**Plan revision 91.** Section 8.8: a field of the whole report refused beside its exact value from task 6, and an owned field from the phase whose details first keep one. Phase 3, task 6: the second review and its other fixes. Appendix E and the status line. No rule of `CLAUDE.md` or `CONTRIBUTING.md` changed.
+
+**Documents.** `docs/guide/json-output.md`: the history, section 4.2, the size and the format details, section 8, a known kind beside its format and a value beyond the exact range, and section 10, the references. `docs/design/toy-format.md`: the status, section 4, no length asked beyond the pinned prefix and detection's stop, and section 6, the size beside a failing length query and beyond the cache's blocks. `docs/design/test-kit.md`: section 4.2, the split's size, and section 9, the review. The package list of `crates/cc-media-probe-checks/data/package-cc-media-probe.txt`: `src/downstream/entry_points.rs` and `src/model/report/exact_fields.rs`. No published output changed, so `CHANGELOG.md` stays as it was.
+
+**Verification.** All on 2026-11-29, in the working tree, with the index as staged:
+- `cargo test -p cc-media-probe --lib`: 369 tests with every feature and 331 without (were 364 and 328), all passing.
+- `cargo test -p cc-media-probe --all-features --test golden`: 53 passing, also with `serde_json/arbitrary_precision` and with `serde_json/preserve_order`; the forward-only part of `toy/first-element-beyond-prefix` written with `CC_MEDIA_PROBE_WRITE_EXPECTATIONS` and read again.
+- `cargo test -p cc-media-probe-testkit`: 56 cases, 2 embedded and 46 doctests, all passing.
+- `cargo test -p cc-media-probe --all-features --doc downstream`: 184 pairs passing, from 179.
+- `cargo clippy --workspace --all-targets`, with every feature and without: no warning. In copies in the scratch folder, outside the repository: the published crates' library, binaries and examples, and the library with its unit, serialization and surface tests, under no feature, each feature alone and every feature, no warning, and the unit tests passing beside the marker's guard, which fails there by design; the library with `--cfg fuzzing` alone under the same feature sets, no warning, and its unit tests passing beside the guard. The golden target needs the repository's entry points, so neither copy builds it.
+- `cargo test -p cc-media-probe --all-features --doc downstream` in a copy whose marker reaches the compiler alone: 354 passing and the twins of the four enums with a hidden variant failing with E0659, as intended; the new pairs, under the marker, are not compiled there.
+- `cargo run -p cc-media-probe-checks -- structure`: 0 findings; `cargo dupes --path . check`: passed.
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.14%, `input/` at 96.78%, and `detect/` and `utilities/` at 100%.
+
+**Open:**
+- the reads clamped to the read limit, the end that a limit leaves unobserved, the working memory with the cache's optional blocks and the window's chunk, the retained data, and a path that the limit cannot hold, with the cases of `docs/design/deferred-cases.md` sections 5.1 and 5.2, for task 7;
+- the packets offered to the header assembler, with the cases of section 5.3, for task 16;
+- `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- companion lookup, with `toy/movie` and the cases of section 5.4, for Phase 14, task 1.

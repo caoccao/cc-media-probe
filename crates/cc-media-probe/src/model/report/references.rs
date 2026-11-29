@@ -43,7 +43,7 @@ use std::collections::HashSet;
 
 use super::MediaReport;
 use crate::completeness::PartReason;
-use crate::details::{Conflict, ExactValue, ObservedBound, SharedDetails};
+use crate::details::detail_owners;
 use crate::model::{
   Attachment, Chapter, ChapterEdition, EntityKind, EntityLocation, Identifier, IdentifierNamespace, Protection, Stream,
   TargetReference, TargetReferenceKind,
@@ -173,16 +173,6 @@ fn chapter<'report>(report: &'report MediaReport, location: &EntityLocation) -> 
     .chapter_editions
     .get(location.index())
     .and_then(|edition| edition.chapter_at(location.chapter_path()))
-}
-
-/// The owners of the entries of a detail record: its conflicts, its observed bounds and its exact values.
-fn detail_owners(details: &dyn SharedDetails) -> impl Iterator<Item = &EntityLocation> {
-  details
-    .conflicts()
-    .iter()
-    .filter_map(Conflict::owner)
-    .chain(details.observed_lower_bounds().iter().filter_map(ObservedBound::owner))
-    .chain(details.exact_values().iter().filter_map(ExactValue::owner))
 }
 
 /// The resolved targets of the report's tag sets.

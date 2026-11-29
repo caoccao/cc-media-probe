@@ -19,20 +19,22 @@
 //! of which decodes its target's input encoding and runs a private walker or parser over bytes in memory, under the
 //! default limits.
 
-use super::constants::{INSUFFICIENT_DATA, NO_STREAM_INVENTORY, PENDING, REPORT, UNKNOWN};
+use super::constants::{INSUFFICIENT_DATA, NO_STREAM_INVENTORY, PENDING, REPORT, SOURCE_FAILED, UNKNOWN};
 use super::encoding::decode_codec;
 use super::reached::{Parser, Reached};
-use crate::Limits;
 use crate::input::{Memory, poll_once};
-use crate::toy::{Continuation, NoReport, Rejection, parse, probe};
+use crate::source::PrimaryInput;
+use crate::toy::{Continuation, parse, probe};
+use crate::{ErrorKind, Prober};
 
 /// The toy container's entry point: the input is a whole file, which detection must take for a toy file. Its
 /// outcome is `report`, with each stream's header state; `no_stream_inventory` for a walk stopped before the
-/// inventory; or detection's outcome for an input that is no toy file.
+/// inventory; or detection's outcome for an input that is no toy file. Bytes in memory never fail, so a source
+/// failure has a name of its own only for completeness.
 #[must_use]
 pub fn toy(input: &[u8]) -> Reached {
-  let limits = Limits::new();
-  match poll_once(probe(&mut Memory::new(input), &limits)) {
+  let prober = Prober::new();
+  match poll_once(probe(&mut Memory::new(input), &prober, &PrimaryInput::default())) {
     Some(Ok(report)) => {
       let streams = report
         .streams()
@@ -41,9 +43,12 @@ pub fn toy(input: &[u8]) -> Reached {
         .collect();
       Reached::at(Parser::ToyContainer, REPORT, streams)
     }
-    Some(Err(NoReport::NoStreamInventory(_))) => Reached::at(Parser::ToyContainer, NO_STREAM_INVENTORY, Vec::new()),
-    Some(Err(NoReport::Rejected(Rejection::Unknown))) => Reached::rejected(UNKNOWN),
-    Some(Err(NoReport::Rejected(Rejection::InsufficientData))) => Reached::rejected(INSUFFICIENT_DATA),
+    Some(Err(error)) => match error.kind() {
+      ErrorKind::NoStreamInventory => Reached::at(Parser::ToyContainer, NO_STREAM_INVENTORY, Vec::new()),
+      ErrorKind::UnknownFormat => Reached::rejected(UNKNOWN),
+      ErrorKind::FormatNotDetermined => Reached::rejected(INSUFFICIENT_DATA),
+      _ => Reached::rejected(SOURCE_FAILED),
+    },
     None => Reached::rejected(PENDING),
   }
 }

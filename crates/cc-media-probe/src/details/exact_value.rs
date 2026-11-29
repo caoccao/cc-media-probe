@@ -183,6 +183,28 @@ impl ExactInput {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl ExactValue {
+  /// The exact value of `field`, an integer field of the whole report, such as its size: `value`, which `input`
+  /// gave as it is.
+  pub(crate) fn of_whole_integer(field: &str, value: u64, input: &str) -> ExactValue {
+    let numerator = value.to_string();
+    let inputs = vec![ExactInput {
+      name: input.to_owned(),
+      value: numerator.clone(),
+    }];
+    let (field, owner, stream, denominator) = (field.to_owned(), None, None, None);
+    ExactValue {
+      field,
+      owner,
+      stream,
+      numerator,
+      denominator,
+      inputs,
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::{ExactInput, ExactValue};

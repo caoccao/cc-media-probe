@@ -21,6 +21,8 @@
 //! by every other member, while a kind of a newer version keeps them all, unread, as its payload. A known kind leaves
 //! no member of another known kind. The review's `{"kind": "integer", "integer": "oops", "extension": null}` failed on
 //! the later null while the whole map was kept, and without it the error of the integer had no place in the input.
+//! A kind of an enum that carries data reads one member; a typed detail of a known kind reads several, each once,
+//! which its type checks (`crate::details::DetailsKind`).
 
 use std::fmt;
 use std::marker::PhantomData;
@@ -34,11 +36,14 @@ use super::reading::read_kept;
 use super::value::KeptValue;
 use crate::form::constants::{KEPT_VALUE_EXPECTING, KIND_MEMBER, KIND_MESSAGE};
 
-/// An enum that carries data, read from the map of its kind. The enum macros implement it; a typed detail has no
-/// kind that this version knows, so it takes the defaults, which read none.
+/// An enum that carries data, read from the map of its kind. The enum macros implement it.
 pub(crate) trait KindRead: Sized {
   /// The serialized names of the kinds that this version knows.
   const KINDS: &'static [&'static str] = &[];
+
+  /// Whether each known kind reads one member, so that a second member that it reads is refused here; a typed
+  /// detail's kind reads several, and refuses a member read twice itself.
+  const ONE_MEMBER: bool = true;
 
   /// Whether the known kind reads the member of that name.
   fn reads(_kind: &str, _name: &str) -> bool {
@@ -80,6 +85,33 @@ impl<'input, Members: MapAccess<'input>> MemberValue<'_, Members> {
       MemberValue::Live(members) => members.next_value(),
       MemberValue::Kept(value) => read_kept(IntoDeserializer::<Members::Error>::into_deserializer(value)),
     }
+  }
+
+  /// Passes by the value, which no type reads: the input's next value is read as anything and dropped, and a kept
+  /// one is dropped.
+  pub(crate) fn pass_by(self) -> Result<(), Members::Error> {
+    match self {
+      MemberValue::Live(members) => members.next_value::<IgnoredAny>().map(drop),
+      MemberValue::Kept(_) => Ok(()),
+    }
+  }
+}
+
+/// A member of a known kind's map: its name and its value.
+pub(crate) struct Member<'name, 'access, Members> {
+  /// The member's name.
+  pub(crate) name: &'name str,
+  /// Its value.
+  pub(crate) value: MemberValue<'access, Members>,
+}
+
+impl<'input, Members: MapAccess<'input>> Member<'_, '_, Members> {
+  /// Passes by a member that no type of its kind reads, and refuses it by its name. The kind reader hands a typed
+  /// detail only the members of a kind that this version knows, so a catch-all never meets one.
+  pub(crate) fn refuse(self) -> Result<(), Members::Error> {
+    let Member { name, value } = self;
+    value.pass_by()?;
+    Err(Members::Error::unknown_field(name, &[]))
   }
 }
 
@@ -157,7 +189,7 @@ fn take_member<'input, Value: KindRead, Members: MapAccess<'input>>(
   value: MemberValue<'_, Members>,
 ) -> Result<(), Members::Error> {
   if Value::reads(kind, name) {
-    if gathered.is_some() {
+    if Value::ONE_MEMBER && gathered.is_some() {
       return Err(Members::Error::custom(KIND_MESSAGE));
     }
     return Value::gather(kind, gathered, name, value);
@@ -165,10 +197,7 @@ fn take_member<'input, Value: KindRead, Members: MapAccess<'input>>(
   if Value::KINDS.iter().any(|other| Value::reads(other, name)) {
     return Err(Members::Error::custom(KIND_MESSAGE));
   }
-  match value {
-    MemberValue::Live(members) => members.next_value::<IgnoredAny>().map(drop),
-    MemberValue::Kept(_) => Ok(()),
-  }
+  value.pass_by()
 }
 
 /// Writes the kind and the members that a catch-all kept, in the order read.
@@ -194,13 +223,12 @@ mod tests {
   use crate::form::kept::value::KeptValue;
 
   #[test]
-  fn a_typed_detail_knows_no_kind_of_its_own_yet() {
-    assert_eq!(FormatDetails::KINDS, &[] as &[&str]);
+  fn a_typed_detail_of_a_kind_that_it_does_not_know_reads_none_and_refuses_one_handed_to_it() {
     assert!(!FormatDetails::reads("matroska", "segment_uid"));
     let mut gathered = None;
     let value: MemberValue<'_, MapDeserializer<'_, std::vec::IntoIter<(KeptValue, KeptValue)>, Error>> =
       MemberValue::Kept(KeptValue::Boolean(true));
-    assert!(FormatDetails::gather("matroska", &mut gathered, "flag", value).is_ok());
+    assert!(FormatDetails::gather("matroska", &mut gathered, "flag", value).is_err());
     assert!(FormatDetails::finish("matroska", gathered).is_none());
   }
 }

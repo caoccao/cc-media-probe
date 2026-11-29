@@ -40,13 +40,17 @@ pub(crate) enum FindingKind {
   UndeclaredStream,
   /// A companion whose identifier fails the rule of section 2.3.
   InvalidIdentifier,
+  /// A range that a forward-only input's window no longer holds, such as a title reference's target (D9).
+  RangeUnavailable,
+  /// An input whose length lies beyond the range that a report's size holds exactly, which the details keep (R24).
+  SizeBeyondExactRange,
 }
 
-/// A diagnostic at the element that starts at `offset` of the primary input.
+/// A diagnostic at the element that starts at `offset` of the primary input, or of the whole input without one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Finding {
-  /// The offset of the element.
-  pub(crate) offset: u64,
+  /// The offset of the element, absent for a finding of the whole input.
+  pub(crate) offset: Option<u64>,
   /// What was found.
   pub(crate) kind: FindingKind,
   /// The stream that the finding concerns, by its index in the report.
@@ -64,4 +68,8 @@ pub(crate) enum Shortfall {
   DamagedStructure,
   /// The file expects a companion, and companion lookup is not enabled: the companions' own shortfall.
   CompanionsNotEnabled,
+  /// A range that a part needs has left a forward-only input's window (D9).
+  RangeUnavailable,
+  /// The input failed with an I/O error, which ends the probe (R19).
+  SourceFailed,
 }

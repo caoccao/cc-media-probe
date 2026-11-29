@@ -15,52 +15,119 @@
 * limitations under the License.
 */
 
-//! The ordered procedure of `api.md` section 5.1 as far as this build reaches it: detection, and the ending that
-//! its outcome gives. Every entry point, blocking and async, ends here once it has its input.
+//! The ordered procedure of `api.md` section 5.1 over the internal source that each entry point builds, as far as
+//! this build reaches it: detection, and the toy format's walk where the prober knows the toy format. Every entry
+//! point, blocking and async, ends here once it has its input (D8). The blocking entry points poll the probe once
+//! with a waker that does nothing, since no read of a blocking input waits; the async ones await it.
+//!
+//! The detection inventory of plan Phase 3, task 18, is empty, so a prober without the toy format reads nothing of
+//! the input, as a published build's prober does (`unconnected`).
+
+use std::path::Path;
 
 use super::Prober;
 use crate::detect::detect;
-use crate::{Detection, Error, MediaReport};
+use crate::error::Established;
+use crate::input::{InternalSource, poll_once};
+use crate::model::Usage;
+use crate::source::PrimaryInput;
+use crate::{Detection, Error, MediaReport, toy};
 
 impl Prober {
-  /// The detection of `input` with these options. This build has no detection inventory, so it reads nothing of
-  /// the input and lets it go.
-  pub(crate) fn detect_input<Input>(&self, input: Input) -> Detection {
-    drop(input);
-    detect(self.format_hint())
+  /// The probe of `source`, a blocking input, the file at `path` where the library opened one.
+  pub(crate) fn probe_blocking<Source: InternalSource>(
+    &self,
+    mut source: Source,
+    path: Option<&Path>,
+  ) -> Result<MediaReport, Error> {
+    poll_once(self.probe_internal(&mut source, path)).unwrap_or_else(|| Err(waited()))
   }
 
-  /// The probe of `input` with these options, from detection on. Its bytes match nothing in this build, with or
-  /// without a hint, so the probe ends with `UnknownFormat` and the detection's hint and usage.
-  pub(crate) fn probe_input<Input>(&self, input: Input) -> Result<MediaReport, Error> {
-    Err(Error::unknown_format(&self.detect_input(input)))
+  /// The detection of `source`, a blocking input.
+  pub(crate) fn detect_blocking<Source: InternalSource>(&self, mut source: Source) -> Result<Detection, Error> {
+    poll_once(self.detect_internal(&mut source)).unwrap_or_else(|| Err(waited()))
   }
+
+  /// The probe of `source`, an async input, the file at `path` where the library opened one.
+  pub(crate) async fn probe_async<Source: InternalSource>(
+    &self,
+    mut source: Source,
+    path: Option<&Path>,
+  ) -> Result<MediaReport, Error> {
+    self.probe_internal(&mut source, path).await
+  }
+
+  /// The detection of `source`, an async input.
+  pub(crate) async fn detect_async<Source: InternalSource>(&self, mut source: Source) -> Result<Detection, Error> {
+    self.detect_internal(&mut source).await
+  }
+
+  /// The probe of `source`: the toy format's, where the prober knows it, and otherwise the detection of bytes that
+  /// match nothing, which reads nothing.
+  async fn probe_internal<Source: InternalSource>(
+    &self,
+    source: &mut Source,
+    path: Option<&Path>,
+  ) -> Result<MediaReport, Error> {
+    if self.has_toy_format() {
+      return toy::probe(source, self, &PrimaryInput::new(path)).await;
+    }
+    Err(Error::unknown_format(&detect(self.format_hint(), Usage::unused())))
+  }
+
+  /// The detection of `source`: the toy format's, where the prober knows it, and otherwise that of bytes that match
+  /// nothing, which reads nothing.
+  async fn detect_internal<Source: InternalSource>(&self, source: &mut Source) -> Result<Detection, Error> {
+    if self.has_toy_format() {
+      return toy::detect_format(source, self).await;
+    }
+    Ok(detect(self.format_hint(), Usage::unused()))
+  }
+}
+
+/// The error of a blocking probe whose walk waited on its first poll, which no blocking input does: every read of
+/// one is made before its future exists (D8). It is a source failure of the kind `WouldBlock`, which keeps the
+/// probe from waiting forever, rather than a panic.
+fn waited() -> Error {
+  let nothing = Established::Nothing {
+    usage: Usage::unused(),
+    record: crate::completeness::LimitRecord::empty(),
+  };
+  Error::source_failed(std::io::Error::from(std::io::ErrorKind::WouldBlock), None, nothing)
 }
 
 #[cfg(test)]
 mod tests {
-  use crate::model::{DetectionOutcome, Hint, Usage};
+  use std::io;
+
+  use crate::input::tests::Scripted;
+  use crate::model::DetectionOutcome;
   use crate::{Error, ErrorKind, Format, Prober};
 
   #[test]
-  fn ends_with_an_unknown_format() {
-    let error = Prober::new().probe_input(()).err();
+  fn reads_nothing_without_the_toy_format_and_ends_with_an_unknown_format() {
+    let prober = Prober::new().with_format_hint(Format::Mp4);
+    let error = prober.probe_blocking(Scripted::waiting(b"CCToy"), None).err();
     assert_eq!(error.as_ref().map(Error::kind), Some(&ErrorKind::UnknownFormat));
-    assert_eq!(error.as_ref().and_then(|error| error.hint()), None);
-    assert_eq!(error.as_ref().map(Error::usage), Some(&Usage::unused()));
+    assert_eq!(error.as_ref().map(|error| error.usage().bytes_read()), Some(0));
+    let detection = prober.detect_blocking(Scripted::waiting(b"CCToy")).ok();
     assert_eq!(
-      error.as_ref().map(ToString::to_string).as_deref(),
-      Some("the format is unknown")
+      detection.as_ref().map(crate::Detection::outcome),
+      Some(&DetectionOutcome::HintOnly)
     );
   }
 
   #[test]
-  fn keeps_the_format_hint_in_the_error() {
-    let prober = Prober::new().with_format_hint(Format::Mp4);
-    assert_eq!(prober.detect_input(()).outcome(), &DetectionOutcome::HintOnly);
-    let error = prober.probe_input(()).err();
-    let hinted = error.as_ref().and_then(|error| error.hint()).map(Hint::format);
-    assert_eq!(hinted, Some(&Format::Mp4));
-    assert!(error.is_some_and(|error| error.source_failure().is_none() && error.partial_report().is_none()));
+  fn ends_a_blocking_probe_whose_walk_waits_with_a_failure_that_would_block() {
+    let prober = Prober::new().add_toy_format();
+    let errors = [
+      prober.probe_blocking(Scripted::waiting(b"CCToy"), None).err(),
+      prober.detect_blocking(Scripted::waiting(b"CCToy")).err(),
+    ];
+    for error in errors {
+      assert_eq!(error.as_ref().map(Error::kind), Some(&ErrorKind::SourceFailed));
+      let cause = error.as_ref().and_then(Error::source_failure).map(io::Error::kind);
+      assert_eq!(cause, Some(io::ErrorKind::WouldBlock));
+    }
   }
 }

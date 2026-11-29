@@ -59,7 +59,8 @@ fn is_at_most(length: u64, maximum: usize) -> bool {
 
 impl Walk {
   /// What `element` asks of the walker. An element that runs beyond its list ends the list, which is damaged; a
-  /// list deeper than the nesting limit is skipped whole, with the limit named.
+  /// list deeper than the nesting limit is skipped whole, with the limit named; a title element or a reference is
+  /// passed over unread where the tags were not requested.
   pub(crate) fn action(&mut self, cursor: &mut Cursor, element: &Element) -> Action {
     if self.lists.last().is_some_and(|list| element.body_end > list.end) {
       self.damaged(element.position, FindingKind::ElementOverrunsParent);
@@ -68,6 +69,7 @@ impl Walk {
     }
     let length = element.body_length();
     match element.code {
+      TITLE_CODE | TITLE_REFERENCE_CODE if !self.requests.tags => Action::Skip,
       LIST_CODE if u64::try_from(self.lists.len()).is_ok_and(|depth| depth < self.budget.limits().nesting_depth()) => {
         self.lists.push(OpenList {
           position: element.position,
@@ -88,7 +90,7 @@ impl Walk {
       STREAM_CODE => self.bad_body(element, &[Part::Discovery]),
       TITLE_CODE | TITLE_REFERENCE_CODE => self.bad_title(element),
       COMPANION_CODE => {
-        self.expect_companion(None);
+        self.keep_header(element);
         self.bad_body(element, &[])
       }
       PACKET_CODE => self.bad_body(element, &[]),
@@ -106,18 +108,25 @@ impl Walk {
     Action::Skip
   }
 
+  /// Keeps what the header of `element` establishes where its body cannot be read, whether the input ended inside
+  /// it, the range left the window, a read of it failed or it does not have its code's form: a title element or a
+  /// reference gives a title without its text, and a companion element a companion without a name, as the review of
+  /// plan Phase 3, task 6, asked of a read that fails.
+  pub(crate) fn keep_header(&mut self, element: &Element) {
+    match element.code {
+      TITLE_CODE | TITLE_REFERENCE_CODE => self.titles.push(None),
+      COMPANION_CODE => self.expect_companion(None),
+      _ => {}
+    }
+  }
+
   /// Takes in a short body that was read as `filled`, and says whether the walk goes on: not where the input ended
-  /// inside it. A header already says what its element is, so a companion whose identifier the input cuts is
-  /// expected without a name, and a title whose text it cuts is a title without one, before the truncation is
+  /// inside it. A header already says what its element is, so what it establishes is kept before the truncation is
   /// recorded.
   pub(crate) fn take_body(&mut self, element: &Element, filled: Filled, body: &[u8]) -> bool {
     if filled != Filled::Complete {
-      match element.code {
-        COMPANION_CODE => self.expect_companion(None),
-        TITLE_CODE => self.titles.push(None),
-        _ => {}
-      }
-      self.input_ended(Some(element.position));
+      self.keep_header(element);
+      self.cut_short(element.position, filled);
       return false;
     }
     match element.code {
@@ -185,7 +194,7 @@ impl Walk {
   /// payload to its stream.
   pub(crate) fn take_packet(&mut self, element: &Element, filled: Filled, number: u8) -> bool {
     if filled != Filled::Complete {
-      self.input_ended(Some(element.position));
+      self.cut_short(element.position, filled);
       return false;
     }
     if self.declared.get(usize::from(number)) != Some(&true) {
@@ -208,31 +217,41 @@ impl Walk {
   /// walk goes on. A reference whose offset or target text the input cuts is a title without its text.
   pub(crate) fn take_title(&mut self, element: &Element, filled: Filled, text: &[u8]) -> bool {
     if filled != Filled::Complete {
-      self.titles.push(None);
-      self.input_ended(Some(element.position));
+      self.keep_header(element);
+      self.cut_short(element.position, filled);
       return false;
     }
     self.titles.push(Some(String::from_utf8_lossy(text).into_owned()));
     true
   }
 
+  /// Takes in a title reference whose target has left a forward-only input's window: a title without its text, which
+  /// the tags lack, and the walk goes on (D9; `docs/design/toy-format.md` section 5).
+  pub(crate) fn unreadable_title(&mut self, element: &Element) -> bool {
+    self.keep_header(element);
+    self.unavailable(element.position, &[Part::Tags]);
+    true
+  }
+
   /// Passes over a title element or a reference whose body does not have its code's form, or a reference whose
   /// target is no title element: a title without its text, and a bad body of the tags.
   pub(crate) fn bad_title(&mut self, element: &Element) -> Action {
-    self.titles.push(None);
+    self.keep_header(element);
     self.bad_body(element, &[Part::Tags])
   }
 }
 
 #[cfg(test)]
 mod tests {
+  use std::io;
+
   use cc_media_probe_testkit::builder::toy::ToyElement;
 
   use super::super::tests::{DAMAGED, TRUNCATED, file, findings, firsts, titles, walked, walked_under};
   use super::super::{FindingKind, Shortfall, Walk, walk_file};
-  use crate::Limits;
   use crate::completeness::Part;
-  use crate::input::{InternalSource, Memory, poll_once};
+  use crate::input::{Delivery, Failure, InternalSource, Memory, poll_once};
+  use crate::{Limits, Prober};
 
   /// A source whose bytes become `after` once the header at 12 is read a second time, as a file that changes
   /// between two reads.
@@ -243,11 +262,11 @@ mod tests {
   }
 
   impl InternalSource for Rewritten {
-    fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = usize> {
-      std::future::ready(self.read_now(position, buffer).unwrap_or_default())
+    fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = Result<Delivery, Failure>> {
+      std::future::ready(Ok(self.read_now(position, buffer).unwrap()))
     }
 
-    fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<usize> {
+    fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<Delivery> {
       if position == 12 && buffer.len() == 8 {
         self.header_reads = self.header_reads.saturating_add(1);
       }
@@ -263,8 +282,12 @@ mod tests {
       Memory::new(&self.before).delivered_before(position)
     }
 
-    fn length(&self) -> Option<u64> {
-      None
+    fn length(&mut self) -> impl Future<Output = io::Result<Option<u64>>> {
+      std::future::ready(Ok(None))
+    }
+
+    fn bytes_read(&self) -> u64 {
+      0
     }
   }
 
@@ -275,8 +298,8 @@ mod tests {
       after,
       header_reads: 0,
     };
-    let mut walk = Walk::new(&Limits::new());
-    poll_once(walk_file(&mut source, &mut walk, 12)).unwrap();
+    let mut walk = Walk::new(&Prober::new());
+    poll_once(walk_file(&mut source, &mut walk, 12)).unwrap().unwrap();
     walk
   }
 

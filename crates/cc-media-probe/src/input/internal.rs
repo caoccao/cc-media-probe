@@ -17,27 +17,58 @@
 
 //! `InternalSource`, the positional source that a walker reads (D8).
 
-/// The positional source that a walker reads, the same for every input (D8). It has two paths: `read_now` serves
-/// what the source can give at once, as plain code, and `read_at` makes a read that may wait. Over an input that
-/// never waits every future completes at once, so the blocking entry points can poll a walk once with a waker that
-/// does nothing (`poll_once`).
-///
-/// Bytes in memory, the one source of plan Phase 3, task 5, cannot fail. Task 6 gives the reads the error of a
-/// source that can, with the adapters of every input.
-pub(crate) trait InternalSource {
-  /// Reads at most `buffer.len()` bytes at `position`, a read that may wait, and gives how many it read: 0 only at
-  /// or past the end, for a buffer that is never empty. A short read is allowed; `fill!` asks again for the rest.
-  async fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> usize;
+use std::io;
 
-  /// Reads what the source can give at once, without a future: `None` where the read must wait, which `read_at`
-  /// then makes.
-  fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<usize>;
+use super::{Delivery, Failure};
+
+/// The positional source that a walker reads, the same for every input (D8): bytes in memory, the block cache over
+/// a positional or seekable input, and the forward-only window over a sequential one. It has two read paths:
+/// `read_now` serves what the source holds at once, as plain code, and `read_at` makes a read that may wait. Over a
+/// blocking input every future completes at once, so the blocking entry points poll a walk once with a waker that
+/// does nothing (`poll_once`).
+pub(crate) trait InternalSource {
+  /// Reads at most `buffer.len()` bytes at `position`, a read that may wait, and gives what it delivered: 0 bytes
+  /// only at or past the end, for a buffer that is never empty. A short read is allowed; `fill!` asks again for the
+  /// rest. The input's own error, other than `ErrorKind::Interrupted`, which is retried, is the read's, with the
+  /// position that the input's read asked for, which can lie before `position` (`Failure`).
+  async fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> Result<Delivery, Failure>;
+
+  /// Reads what the source holds at once, without a future and without asking its input: `None` where the read
+  /// needs the input, which `read_at` then asks.
+  fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<Delivery>;
 
   /// Whether the byte just before `position` was delivered and is still known, so that a read at `position` that
   /// gave nothing found the end exactly there: the length is `position` exactly when that byte was delivered, or
   /// `position` is 0 (plan section 7.5, "The end of the input is observed").
   fn delivered_before(&self, position: u64) -> bool;
 
-  /// The input's length, where the source knows it without a read.
-  fn length(&self) -> Option<u64>;
+  /// The input's length where it states one or a read observed it, which an input asks once: bytes in memory know
+  /// it, a seekable input seeks to its end, and a caller's source answers `length()`. Where the input states none, as
+  /// a caller's source of unknown length and a forward-only input do, the length is the position `P` at which a read
+  /// gave nothing after the byte at `P − 1` was delivered, and none where no read observed the end so (`api.md`
+  /// section 4.4; plan section 7.5, "The end of the input is observed").
+  async fn length(&mut self) -> io::Result<Option<u64>>;
+
+  /// The length that the reads observed, without asking the input: the position `P` at which a read gave nothing
+  /// after the byte at `P − 1` was delivered, and none where no read observed the end so. A probe keeps it where the
+  /// input's own answer to `length()` fails, as the second review of plan Phase 3, task 6, found (`api.md` section
+  /// 4.4). Bytes in memory know their length without a read.
+  fn observed_length(&self) -> Option<u64> {
+    None
+  }
+
+  /// How far from the input's start detection can read: a forward-only input's pinned prefix, beyond which no range
+  /// is available while detection runs (plan section 8.6), and no bound for any other input, which detection reads
+  /// anywhere. So detection never asks for a length that no extension of a forward-only input can give, as the second
+  /// review of plan Phase 3, task 6, found.
+  fn detection_reach(&self) -> Option<u64> {
+    None
+  }
+
+  /// Ends detection: a forward-only input keeps the bytes that detection read pinned for the walk, which reads them
+  /// first (plan section 8.6). Any other input has nothing to do.
+  fn end_detection(&mut self) {}
+
+  /// The bytes that the input delivered, which the source table's entry and the usage count (plan section 7.5).
+  fn bytes_read(&self) -> u64;
 }

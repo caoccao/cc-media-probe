@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The outcomes of the toy walker and codec parser against the accepted grammar (`spikes/input/README.md` sections
+//! The outcomes of the toy walker and codec parser against the accepted grammar (`docs/design/toy-format.md` sections
 //! 2 and 3), through the fuzz targets' entry points and the repository-only ones, built with the test kit's toy
 //! builder. Each is a case that a review of the G3.2 proposal found the spike's reduced walker or parser to get
 //! wrong: the first review the grammar, and the third an element that the input's end cuts short, a context that

@@ -1,0 +1,59 @@
+description: a title reference to a title that a forward-only input's window no longer holds, followed by a title
+source: the toy format of this project and its codec, docs/design/toy-format.md sections 2 and 5
+target: none
+length: 1048661
+# The I/O spike's case of a backward reference that falls outside the forward-only window followed by a readable
+# sibling (plan Phase 3, task 1; D9). A packet of 1 MiB lies between the title and the reference, so a forward-only
+# input has read past the title's text by the time the reference names it: that range alone is unavailable, the
+# reference is a title without its text with the warning toy.range_unavailable, the tags lack it, and the walk
+# reads the next title. A seekable input reads the title again, so the forward-only adapters' expectation is apart.
+# The file is longer than a fuzz input, so its seed is the packet's codec header alone (docs/design/test-kit.md
+# section 6.2).
+---
+## Toy format (docs/design/toy-format.md section 2.1): the file header
+"CCToy" 00              # signature, "CCToy" and a zero byte
+01                      # version 1
+00                      # flags: none is defined
+00 00 00 0c             # offset of the first element: 12, right after the header
+
+## Toy format (section 2.3): the title, element TITL, at offset 12
+"TITL"                  # code
+00 00 00 04             # length of the body: 4
+"Main"                  # the title's text
+
+## Toy format (section 2.3): the stream declaration, element STRM
+"STRM"                  # code
+00 00 00 07             # length of the body: 7
+01                      # stream number 1
+00                      # framing 0: packet mode
+00                      # representation 0: units with one-byte lengths
+"TCOD"                  # codec code: the toy codec
+
+## Toy format (section 2.3): the packet, element PACK
+"PACK"                  # code
+00 10 00 09             # length of the body: 1048585
+01                      # stream number 1
+# The codec header at the packet's start, a seed of the codec target as a packet of its own 8 bytes.
+@seed target=toy_codec representation=one_byte_lengths context=0000000008 outcome=parsed
+
+## Toy codec (docs/design/toy-format.md section 3.1): the setup, kind 1, without parameters
+01                      # kind 1: setup
+06                      # length 6
+01 40                   # width 320
+00 f0                   # height 240
+00                      # parameter count 0, which completes the header
+00                      # flags: none
+@end
+
+## Toy codec (section 3.2): the rest of the packet, which a parsed header never needs
+00 * 1048576            # the packet's remaining bytes
+
+## Toy format (section 2.3): the title reference, element TREF
+"TREF"                  # code
+00 00 00 08             # length of the body: 8
+00 00 00 00 00 00 00 0c # offset of the title element: 12
+
+## Toy format (section 2.3): the next title, element TITL
+"TITL"                  # code
+00 00 00 05             # length of the body: 5
+"After"                 # the title's text

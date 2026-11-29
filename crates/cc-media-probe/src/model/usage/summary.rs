@@ -149,11 +149,14 @@ impl Usage {
     }
   }
 
-  /// The usage of a walk that charged `work_units` and nothing else, as the budget of plan Phase 3, task 5, counts;
-  /// task 7 charges the rest. Only the toy walker charges a budget before then, in repository builds and fuzzing.
+  /// The usage of a probe that charged `work_units`, read `bytes_read` from its sources and retained
+  /// `retained_data`, and nothing else, as the budget of plan Phase 3, task 6, counts; task 7 charges the rest. Only
+  /// the toy walker reads its input before the detection inventory of task 18, in repository builds and fuzzing.
   #[cfg(any(fuzzing, cc_media_probe_repository))]
-  pub(crate) fn of_work(work_units: u64) -> Usage {
+  pub(crate) fn counted(work_units: u64, bytes_read: u64, retained_data: u64) -> Usage {
     Usage {
+      bytes_read,
+      retained_data,
       work_units,
       ..Usage::unused()
     }

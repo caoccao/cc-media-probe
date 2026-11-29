@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! A builder of toy files (the draft of the toy format, `spikes/input/README.md` section 2): the header with the
+//! A builder of toy files (the draft of the toy format, `docs/design/toy-format.md` section 2): the header with the
 //! offset of the first element computed, and elements whose lengths are computed, each of which a test can set to a
 //! wrong value on purpose.
 

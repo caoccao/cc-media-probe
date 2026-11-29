@@ -23,12 +23,15 @@ use crate::{Limit, Limits};
 
 /// The budget of one probe. Plan Phase 3, task 5, keeps the counters that bound a walk's loops (plan section 7.6):
 /// the work units, which it charges, and the nesting depth, the streams and the diagnostics, which a walk holds
-/// against their limits and marks here when one stops it. Task 7 adds the bytes read, the working memory and the
-/// retained data, each exact as section 7.5 asks.
+/// against their limits and marks here when one stops it. Task 6 counts the bytes that the sources delivered and the
+/// retained data of the primary input's path, without holding either to its limit. Task 7 clamps every read to the
+/// read allowance and charges the working memory and the rest of the retained data, each exact as section 7.5 asks.
 #[derive(Clone, Debug)]
 pub(crate) struct Budget {
   limits: Limits,
   work_units: u64,
+  bytes_read: u64,
+  retained_data: u64,
   /// Which counters ran out, one flag each of `COUNTER_FLAGS`: a fixed-size record, as section 7.5 asks.
   exhausted: u8,
 }
@@ -39,6 +42,8 @@ impl Budget {
     Budget {
       limits: limits.clone(),
       work_units: 0,
+      bytes_read: 0,
+      retained_data: 0,
       exhausted: 0,
     }
   }
@@ -63,6 +68,16 @@ impl Budget {
     Ok(())
   }
 
+  /// Counts `bytes` more bytes that a source delivered (plan section 7.5).
+  pub(crate) fn count_read(&mut self, bytes: u64) {
+    self.bytes_read = self.bytes_read.saturating_add(bytes);
+  }
+
+  /// Counts `bytes` more of retained data, which the report holds.
+  pub(crate) fn count_retained(&mut self, bytes: u64) {
+    self.retained_data = self.retained_data.saturating_add(bytes);
+  }
+
   /// Marks `limit` exhausted, one of the counters that the budget keeps; another limit is not this budget's to mark.
   pub(crate) fn exhaust(&mut self, limit: &Limit) {
     if let Some((_, flag)) = COUNTER_FLAGS.iter().find(|(counter, _)| counter == limit) {
@@ -81,7 +96,7 @@ impl Budget {
 
   /// The usage so far.
   pub(crate) fn usage(&self) -> Usage {
-    Usage::of_work(self.work_units)
+    Usage::counted(self.work_units, self.bytes_read, self.retained_data)
   }
 }
 
@@ -100,6 +115,12 @@ mod tests {
     assert_eq!(budget.charge_work(u64::MAX), Err(Limit::WorkUnits));
     assert_eq!(budget.usage().work_units(), 3);
     assert_eq!(budget.usage().bytes_read(), 0);
+    budget.count_read(5);
+    budget.count_read(u64::MAX);
+    budget.count_retained(7);
+    assert_eq!(budget.usage().bytes_read(), u64::MAX);
+    assert_eq!(budget.usage().retained_data(), 7);
+    assert_eq!(budget.usage().work_units(), 3);
     assert_eq!(budget.exhausted(), [Limit::WorkUnits]);
   }
 

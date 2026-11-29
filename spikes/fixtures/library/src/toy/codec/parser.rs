@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 
-//! `parse`, the toy codec's parser (`spikes/input/README.md` section 3), ported from the I/O spike's
-//! (`spikes/input/src/codec/parser.rs`), which G3.1 accepted: a pure function of the stream's input, the context of
+//! `parse`, the toy codec's parser (`docs/design/toy-format.md` section 3), ported from the I/O spike's
+//! (the library's `crates/cc-media-probe/src/toy/codec/parser.rs` now), which G3.1 accepted: a pure function of the stream's input, the context of
 //! the call, the bytes, the continuation value and whether the packet or stream has ended.
 //!
 //! Each unit is decided as soon as its bytes allow. In packet mode, a payload unit ends the packet's part of the

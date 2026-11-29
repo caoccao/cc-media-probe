@@ -35,6 +35,14 @@ pub const VERSION_AND_FLAGS_LENGTH: usize = 2;
 /// The length of the file header: the signature, the version, the flags and the offset of the first element
 /// (section 2.1).
 pub const FILE_HEADER_LENGTH: usize = 12;
+/// Where the offset of the first element starts in the file header, after the signature, the version and the flags
+/// (section 2.1).
+pub const FIRST_ELEMENT_OFFSET_START: usize = SIGNATURE_LENGTH + VERSION_AND_FLAGS_LENGTH;
+/// The confidence of a toy file that detection identified by its header and its first element's code (section 4).
+pub const IDENTIFIED_CONFIDENCE: u8 = 100;
+/// The confidence of a toy file whose header detection read and whose first element's code it could not check,
+/// beyond a forward-only input's pinned prefix (section 4).
+pub const UNCHECKED_CONFIDENCE: u8 = 50;
 /// The length of an element header: its code and the length of its body (section 2.2).
 pub const ELEMENT_HEADER_LENGTH: usize = 8;
 

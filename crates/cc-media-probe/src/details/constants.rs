@@ -108,6 +108,11 @@ pub const INTEGER_FIELDS: [&str; 14] = [
   "maximum_frame_average",
 ];
 
+/// The message of format details of a known kind beside a format whose details they are not, such as the toy
+/// format's beside an AVI file (`json-output.md` sections 8 and 10).
+#[cfg(feature = "serde")]
+pub const DETAILS_FORMAT_MESSAGE: &str = "format details are of a kind that the format does not have";
+
 /// The message of a typed detail's entry whose `stream` is not its owner's index, given exactly when the owner is a
 /// stream (`json-output.md` section 8).
 #[cfg(feature = "serde")]
@@ -117,3 +122,16 @@ pub const OWNER_STREAM_MESSAGE: &str = "an entry's stream is not the index of it
 /// decimal string in canonical form (`json-output.md` section 5.5).
 #[cfg(feature = "serde")]
 pub const DETAIL_VALUE_MESSAGE: &str = "a value of a typed detail is not in the form of its type";
+
+/// The name of the member of a typed detail that holds its conflicts (`json-output.md` section 8).
+#[cfg(all(feature = "serde", any(fuzzing, cc_media_probe_repository)))]
+pub const CONFLICTS_MEMBER: &str = "conflicts";
+
+/// The name of the member of a typed detail that holds its observed lower bounds (`json-output.md` section 8).
+#[cfg(all(feature = "serde", any(fuzzing, cc_media_probe_repository)))]
+pub const OBSERVED_LOWER_BOUNDS_MEMBER: &str = "observed_lower_bounds";
+
+/// The name of the member of a typed detail that holds its values beyond the exact range (`json-output.md` section
+/// 8).
+#[cfg(all(feature = "serde", any(fuzzing, cc_media_probe_repository)))]
+pub const EXACT_VALUES_MEMBER: &str = "exact_values";

@@ -244,6 +244,18 @@ impl Error {
     }
   }
 
+  /// The error of `parts`, with `cause` as the source's failure where one is given, after the source was opened.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(super) fn of_parts(parts: ErrorParts, cause: Option<io::Error>) -> Error {
+    Error {
+      data: Box::new(ErrorData {
+        parts,
+        source_failure: cause,
+        opening: false,
+      }),
+    }
+  }
+
   /// The parts that the record of the error copies.
   pub(super) fn parts(&self) -> &ErrorParts {
     &self.data.parts

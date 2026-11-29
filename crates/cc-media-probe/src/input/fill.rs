@@ -16,11 +16,12 @@
 */
 
 //! `fill!`, which reads a whole range from the internal source, asking again after each short read. What the source
-//! can give at once is read as plain code, and only a read that must wait builds and awaits a future: the I/O
-//! spike's measurement showed that an await where nothing waits costs more than a walker's own work, and G3.1
-//! approved the walker on that condition (spike README, sections 5 and 6).
+//! holds at once is read as plain code, and only a read that must wait builds and awaits a future: the I/O spike's
+//! measurement showed that an await where nothing waits costs more than a walker's own work, and G3.1 approved the
+//! walker on that condition (plan Phase 3, task 2).
 
-use super::InternalSource;
+use super::{Delivery, Failure, InternalSource};
+use crate::utilities::widen;
 
 /// How far a range was filled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +30,10 @@ pub(crate) enum Filled {
   Complete,
   /// The input ended after this many bytes of the range.
   End(usize),
+  /// The rest of the range after this many bytes can no longer be read: it lies behind a forward-only input's window,
+  /// or beyond its pinned prefix while detection reads (D9). The bytes before it were filled, so a judgment that
+  /// they already decide still stands.
+  Unavailable(usize),
 }
 
 /// Where a fill stands after the reads that the source could give at once.
@@ -44,13 +49,12 @@ pub(crate) enum Progress {
 pub(crate) fn fill_now<Source: InternalSource>(source: &mut Source, position: u64, buffer: &mut [u8]) -> Progress {
   let mut done = 0_usize;
   while let Some(rest) = buffer.get_mut(done..).filter(|rest| !rest.is_empty()) {
-    let Some(count) = source.read_now(advanced(position, done), rest) else {
+    let Some(delivery) = source.read_now(advanced(position, done), rest) else {
       return Progress::Waiting(done);
     };
-    if count == 0 {
-      return Progress::Done(Filled::End(done));
+    if let Some(filled) = settle(delivery, &mut done) {
+      return Progress::Done(filled);
     }
-    done = done.saturating_add(count);
   }
   Progress::Done(Filled::Complete)
 }
@@ -61,28 +65,40 @@ pub(crate) async fn fill_rest<Source: InternalSource>(
   position: u64,
   buffer: &mut [u8],
   mut done: usize,
-) -> Filled {
+) -> Result<Filled, Failure> {
   while let Some(rest) = buffer.get_mut(done..).filter(|rest| !rest.is_empty()) {
-    let count = source.read_at(advanced(position, done), rest).await;
-    if count == 0 {
-      return Filled::End(done);
+    let delivery = source.read_at(advanced(position, done), rest).await?;
+    if let Some(filled) = settle(delivery, &mut done) {
+      return Ok(filled);
     }
-    done = done.saturating_add(count);
   }
-  Filled::Complete
+  Ok(Filled::Complete)
+}
+
+/// Counts a delivery into `done`, or gives the fill's end.
+fn settle(delivery: Delivery, done: &mut usize) -> Option<Filled> {
+  match delivery {
+    Delivery::Bytes(0) => Some(Filled::End(*done)),
+    Delivery::Bytes(count) => {
+      *done = done.saturating_add(count);
+      None
+    }
+    Delivery::Unavailable => Some(Filled::Unavailable(*done)),
+  }
 }
 
 /// The position `done` bytes after `position`.
 fn advanced(position: u64, done: usize) -> u64 {
-  position.saturating_add(u64::try_from(done).unwrap_or(u64::MAX))
+  position.saturating_add(widen(done))
 }
 
-/// Fills `buffer` from `position` on, inside an async function, and gives the `Filled` of the range: the reads that
-/// the source can give at once run as plain code, and only a read that must wait builds and awaits `fill_rest`.
+/// Fills `buffer` from `position` on, inside an async function, and gives `Result<Filled, Failure>`: the reads that
+/// the source can give at once run as plain code, and only a read that must wait builds and awaits `fill_rest`. A
+/// failure gives the position of the input's read that failed, which the source knows (`Failure`).
 macro_rules! fill {
   ($source:expr, $position:expr, $buffer:expr) => {
     match $crate::input::fill_now($source, $position, $buffer) {
-      $crate::input::Progress::Done(filled) => filled,
+      $crate::input::Progress::Done(filled) => Ok(filled),
       $crate::input::Progress::Waiting(done) => $crate::input::fill_rest($source, $position, $buffer, done).await,
     }
   };
@@ -92,77 +108,18 @@ pub(crate) use fill;
 
 #[cfg(test)]
 mod tests {
-  use std::future::Future;
-  use std::pin::pin;
-  use std::task::{Context, Poll, Waker};
+  use std::io;
 
   use super::{Filled, Progress, fill_now};
-  use crate::input::{InternalSource, Memory, poll_once};
+  use crate::input::tests::{Scripted, run};
+  use crate::input::{Failure, InternalSource, Memory, poll_once};
 
-  /// Bytes that give at most two bytes a read, and only through a read that waits once before it gives them.
-  struct Waiting<'bytes> {
-    bytes: &'bytes [u8],
-    pending: bool,
-  }
-
-  /// A future that is pending once before it gives its value.
-  struct PendingOnce {
-    value: usize,
-    pending: bool,
-  }
-
-  impl Future for PendingOnce {
-    type Output = usize;
-
-    fn poll(mut self: std::pin::Pin<&mut Self>, context: &mut Context<'_>) -> Poll<usize> {
-      if self.pending {
-        self.pending = false;
-        context.waker().wake_by_ref();
-        return Poll::Pending;
-      }
-      Poll::Ready(self.value)
-    }
-  }
-
-  impl InternalSource for Waiting<'_> {
-    fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = usize> {
-      let start = usize::try_from(position).unwrap().min(self.bytes.len());
-      let available = &self.bytes[start..];
-      let count = buffer.len().min(available.len()).min(2);
-      buffer[..count].copy_from_slice(&available[..count]);
-      PendingOnce {
-        value: count,
-        pending: self.pending,
-      }
-    }
-
-    fn read_now(&mut self, _position: u64, _buffer: &mut [u8]) -> Option<usize> {
-      None
-    }
-
-    fn delivered_before(&self, position: u64) -> bool {
-      position <= self.bytes.len() as u64
-    }
-
-    fn length(&self) -> Option<u64> {
-      None
-    }
-  }
-
-  async fn filled<Source: InternalSource>(source: &mut Source, position: u64, buffer: &mut [u8]) -> Filled {
+  async fn filled<Source: InternalSource>(
+    source: &mut Source,
+    position: u64,
+    buffer: &mut [u8],
+  ) -> Result<Filled, Failure> {
     fill!(source, position, buffer)
-  }
-
-  /// Polls `future` until it is ready, with a waker that does nothing, and gives its output and the polls it took.
-  fn run<Output>(future: impl Future<Output = Output>) -> (Output, usize) {
-    let mut future = pin!(future);
-    let mut context = Context::from_waker(Waker::noop());
-    for polls in 1..100 {
-      if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
-        return (output, polls);
-      }
-    }
-    panic!("the future was never ready");
   }
 
   #[test]
@@ -172,28 +129,41 @@ mod tests {
     let mut buffer = [0; 3];
     assert_eq!(fill_now(&mut source, 1, &mut buffer), Progress::Done(Filled::Complete));
     assert_eq!(buffer, [2, 3, 4]);
-    assert_eq!(poll_once(filled(&mut source, 3, &mut buffer)), Some(Filled::End(2)));
-    assert_eq!(&buffer[..2], [4, 5]);
-    assert_eq!(poll_once(filled(&mut source, 9, &mut buffer)), Some(Filled::End(0)));
-    assert_eq!(poll_once(filled(&mut source, 0, &mut [])), Some(Filled::Complete));
+    let ended = poll_once(filled(&mut source, 3, &mut buffer)).unwrap().unwrap();
+    assert_eq!((ended, &buffer[..2]), (Filled::End(2), &[4, 5][..]));
+    let past = poll_once(filled(&mut source, 9, &mut buffer)).unwrap().unwrap();
+    assert_eq!(past, Filled::End(0));
+    let empty = poll_once(filled(&mut source, 0, &mut [])).unwrap().unwrap();
+    assert_eq!(empty, Filled::Complete);
+    assert_eq!(source.bytes_read(), 5);
   }
 
   #[test]
   fn waits_for_each_read_that_must_wait_and_asks_again_after_a_short_one() {
     let bytes = [1, 2, 3, 4, 5];
     let mut buffer = [0; 5];
-    let mut source = Waiting {
-      bytes: &bytes,
-      pending: true,
-    };
+    let mut source = Scripted::waiting(&bytes);
     assert_eq!(fill_now(&mut source, 0, &mut buffer), Progress::Waiting(0));
-    assert_eq!(poll_once(filled(&mut source, 0, &mut buffer)), None);
+    assert!(poll_once(filled(&mut source, 0, &mut buffer)).is_none());
     let (filled_range, polls) = run(filled(&mut source, 0, &mut buffer));
-    assert_eq!((filled_range, buffer), (Filled::Complete, bytes));
+    assert_eq!((filled_range.unwrap(), buffer), (Filled::Complete, bytes));
     assert_eq!(polls, 4);
     let mut longer = [0; 7];
     let (filled_range, _) = run(filled(&mut source, 0, &mut longer));
-    assert_eq!(filled_range, Filled::End(5));
-    assert_eq!((source.delivered_before(5), source.length()), (true, None));
+    assert_eq!(filled_range.unwrap(), Filled::End(5));
+  }
+
+  #[test]
+  fn gives_the_position_of_a_read_that_failed_and_a_range_that_is_unavailable() {
+    let mut buffer = [0; 6];
+    let mut source = Scripted::failing(b"abcd", 2, io::ErrorKind::PermissionDenied);
+    let (failed, _) = run(filled(&mut source, 0, &mut buffer));
+    let failure = failed.unwrap_err();
+    assert_eq!(failure.position, 2);
+    assert_eq!(failure.cause.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(&buffer[..2], b"ab");
+    let mut source = Scripted::unavailable_from(b"abcd", 3);
+    let (cut, _) = run(filled(&mut source, 0, &mut buffer));
+    assert_eq!((cut.unwrap(), &buffer[..4]), (Filled::Unavailable(4), &b"abcd"[..]));
   }
 }

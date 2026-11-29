@@ -15,73 +15,254 @@
 * limitations under the License.
 */
 
-//! `probe`, one probe of a toy file over the internal source: detection, the walk and the report, which exists only
-//! once the walk reached the stream inventory (R20; `docs/design/toy-format.md` section 5). Plan Phase 3, task 6,
-//! gives it the public entry points' inputs, and their procedure maps a rejection onto the detection and the error
-//! of `api.md` sections 5.1 and 8, and a walk stopped before the inventory onto the error of kind
-//! `NoStreamInventory`.
+//! `probe` and `detect_format`, a probe and a detection of a toy file over the internal source, with the endings of
+//! the ordered procedure that they reach (`api.md` section 5.1; `docs/design/toy-format.md` sections 4 and 5):
+//!
+//! - a source that fails is the error of kind `SourceFailed`, with nothing before detection found the format, the
+//!   walk's observations before the stream inventory, and the partial report after it (R19);
+//! - bytes that rule the format out are `UnknownFormat`, and too few bytes, or a first element's code beyond a
+//!   forward-only input's pinned prefix, `FormatNotDetermined`, the second with the toy format as a candidate that
+//!   could not be checked, as the maintainer chose on 2026-11-29;
+//! - a walk stopped before the stream inventory is `NoStreamInventory` with the walk's reason and observations (R20).
 
+use super::constants::{IDENTIFIED_CONFIDENCE, UNCHECKED_CONFIDENCE};
 use super::detection::{Rejection, detect};
-use super::report::report;
-use super::walker::{Shortfall, Walk, walk_file};
-use crate::input::InternalSource;
-use crate::{Limits, MediaReport};
+use super::report::{completeness, diagnostic, reason, report};
+use super::walker::{Walk, walk_file};
+use crate::completeness::{LimitRecord, Part, PartReason, Reason, ReasonKind};
+use crate::error::{CandidateCheck, Established, Observations};
+use crate::input::{Failure, InternalSource};
+use crate::model::{Confidence, Detection, Usage};
+use crate::source::{PrimaryInput, SourceEntry, SourceOutcome};
+use crate::{Error, Format, MediaReport, Prober};
 
-/// Why a probe of a toy file gives no report.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum NoReport {
-  /// Detection found no toy file.
-  Rejected(Rejection),
-  /// The walk stopped, for this reason, before it read the header of the first element whole and charged its work
-  /// unit, where the toy format's stream inventory is reached.
-  NoStreamInventory(Shortfall),
-}
-
-/// Probes the toy file that `source` holds under `limits`: its report, or why there is none.
+/// Probes the toy file that `source` holds, the primary input `primary`, with the options of `prober`: its report,
+/// or the error that ends the probe.
+///
+/// # Errors
+///
+/// `SourceFailed`, `UnknownFormat`, `FormatNotDetermined` or `NoStreamInventory`, as the module says.
 pub(crate) async fn probe<Source: InternalSource>(
   source: &mut Source,
-  limits: &Limits,
-) -> Result<MediaReport, NoReport> {
-  let first_element = detect(source).await.map_err(NoReport::Rejected)?;
-  let mut walk = Walk::new(limits);
-  walk_file(source, &mut walk, first_element).await;
-  if let Some(shortfall) = walk.stopped_before_inventory() {
-    return Err(NoReport::NoStreamInventory(shortfall.clone()));
+  prober: &Prober,
+  primary: &PrimaryInput,
+) -> Result<MediaReport, Error> {
+  let first_element = match detect(source).await {
+    Ok(Ok(first_element)) => first_element,
+    Ok(Err(rejection)) => return Err(rejected(rejection, prober, detection_usage(source))),
+    Err(failure) => return Err(failed_in_detection(failure, detection_usage(source))),
+  };
+  source.end_detection();
+  let mut walk = Walk::new(prober);
+  walk.budget.count_retained(primary.charge());
+  let walked = walk_file(source, &mut walk, first_element).await;
+  walk.budget.count_read(source.bytes_read());
+  let bytes_read = source.bytes_read();
+  if let Err(failure) = walked {
+    walk.source_failed();
+    let entry = primary.entry(SourceOutcome::Failed, bytes_read);
+    let established = if walk.reached_inventory {
+      Established::Report(Box::new(report(&walk, None, entry)))
+    } else {
+      Established::Observed {
+        format: Format::Toy,
+        observations: observations(&walk, entry),
+        usage: walk.budget.usage(),
+        record: completeness(&walk).record().clone(),
+      }
+    };
+    return Err(Error::source_failed(failure.cause, Some(failure.position), established));
   }
-  Ok(report(&walk, source.length()))
+  if let Some(shortfall) = walk.stopped_before_inventory() {
+    return Err(Error::no_stream_inventory(
+      Format::Toy,
+      reason(shortfall),
+      walk.header_stop,
+      observations(&walk, primary.entry(SourceOutcome::Opened, bytes_read)),
+      walk.budget.usage(),
+      completeness(&walk).record().clone(),
+    ));
+  }
+  // A length query that fails leaves the length that the reads observed, which the partial report keeps beside the
+  // query's error, as the second review of plan Phase 3, task 6, found.
+  let (length, failed) = match source.length().await {
+    Ok(length) => (length, None),
+    Err(cause) => (source.observed_length(), Some(cause)),
+  };
+  let size = walk.take_length(length);
+  let Some(cause) = failed else {
+    return Ok(report(&walk, size, primary.entry(SourceOutcome::Opened, bytes_read)));
+  };
+  let partial = report(&walk, size, primary.entry(SourceOutcome::Failed, bytes_read));
+  Err(Error::source_failed(
+    cause,
+    None,
+    Established::Report(Box::new(partial)),
+  ))
+}
+
+/// Detects the toy format in `source` with the options of `prober`: identified by its header and its first element's
+/// code, or matching nothing, or with too few bytes to decide.
+///
+/// # Errors
+///
+/// `SourceFailed` for a source that fails, and nothing else.
+pub(crate) async fn detect_format<Source: InternalSource>(
+  source: &mut Source,
+  prober: &Prober,
+) -> Result<Detection, Error> {
+  let detected = detect(source).await;
+  let usage = detection_usage(source);
+  match detected {
+    Ok(Ok(_)) => Ok(Detection::of_format(
+      Format::Toy,
+      Confidence::of(IDENTIFIED_CONFIDENCE),
+      usage,
+    )),
+    Ok(Err(Rejection::Unknown)) => Ok(detection_unmatched(prober, usage)),
+    // A forward-only input whose bytes would put the first element's code beyond its pinned prefix needs no length
+    // that it can give, so it gives none.
+    Ok(Err(Rejection::InsufficientData { needed, .. })) => Ok(Detection::insufficient(
+      needed,
+      Some(Reason::of_kind(ReasonKind::TruncatedInput)),
+      usage,
+    )),
+    // The first element's code lies beyond the pinned prefix: no longer input decides, and no reason of an
+    // insufficient detection names the unreadable range (`api.md` section 8).
+    Ok(Err(Rejection::Unavailable { .. })) => Ok(Detection::insufficient(None, None, usage)),
+    Err(failure) => Err(failed_in_detection(failure, usage)),
+  }
+}
+
+/// The usage of a detection of `source`: the bytes that it read, and nothing charged.
+fn detection_usage<Source: InternalSource>(source: &Source) -> Usage {
+  Usage::counted(0, source.bytes_read(), 0)
+}
+
+/// The detection of bytes that match no format, with the hint of `prober`'s format option.
+fn detection_unmatched(prober: &Prober, usage: Usage) -> Detection {
+  crate::detect::detect(prober.format_hint(), usage)
+}
+
+/// The record of a probe that ended at detection, whose first reason of detection is `first`.
+fn detection_record(first: PartReason) -> LimitRecord {
+  LimitRecord::new(Vec::new(), Vec::new(), vec![first], 0, 0)
+}
+
+/// The error of a probe whose detection found no toy file, for `rejection`. Too few bytes, and a code that cannot be
+/// checked, name where reading stopped, as the second review of plan Phase 3, task 6, asked, which read the four
+/// bytes `CCTo` without it.
+fn rejected(rejection: Rejection, prober: &Prober, usage: Usage) -> Error {
+  match rejection {
+    Rejection::Unknown => Error::unknown_format(&detection_unmatched(prober, usage)),
+    Rejection::InsufficientData { stop, .. } => {
+      let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
+      let record = detection_record(PartReason::new(Part::Detection, truncated.clone()));
+      Error::format_not_determined(Some(truncated), Vec::new(), Some(stop), usage, record)
+    }
+    Rejection::Unavailable { stop } => {
+      let unavailable = Reason::of_kind(ReasonKind::RangeUnavailable);
+      let record = detection_record(PartReason::new(Part::Detection, unavailable.clone()));
+      let candidate = CandidateCheck::not_checkable(Format::Toy, Confidence::of(UNCHECKED_CONFIDENCE), unavailable);
+      Error::format_not_determined(None, vec![candidate], Some(stop), usage, record)
+    }
+  }
+}
+
+/// The error of a source that failed while detection read it, before it found a format: no prober ran, so the
+/// record names detection alone (plan section 7.5).
+fn failed_in_detection(failure: Failure, usage: Usage) -> Error {
+  let failed = PartReason::of_primary(Part::Detection, Reason::of_kind(ReasonKind::SourceFailed));
+  let established = Established::Nothing {
+    usage,
+    record: detection_record(failed),
+  };
+  Error::source_failed(failure.cause, Some(failure.position), established)
+}
+
+/// What a walk that stopped before the stream inventory observed: its diagnostics, which name no stream, since none
+/// is declared before the inventory, and the primary input's `entry`.
+fn observations(walk: &Walk, entry: SourceEntry) -> Observations {
+  let diagnostics = walk.diagnostics.iter().map(diagnostic).collect();
+  Observations::new(diagnostics, vec![entry])
 }
 
 #[cfg(test)]
 mod tests {
+  use std::io::{self, Cursor};
+
   use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming};
 
-  use super::{NoReport, probe};
-  use crate::input::{InternalSource, Memory, poll_once};
-  use crate::toy::walker::Shortfall;
-  use crate::{Limit, Limits};
+  use super::{detect_format, probe};
+  use crate::completeness::{Part, Reason, ReasonKind, SectionStatus};
+  use crate::error::CheckState;
+  use crate::input::tests::{Scripted, run};
+  use crate::input::{Delivery, Failure, Forward, InternalSource, Memory, Window, WindowSizes, poll_once};
+  use crate::model::{DetectionOutcome, Hint, Tag};
+  use crate::prober::{AttachmentHandling, SectionRequest};
+  use crate::source::{PositionalSource, PrimaryInput, SourceIdentifier, SourceOutcome};
+  use crate::{Error, ErrorKind, Format, Limit, Limits, MediaReport, Prober};
 
-  fn probed(bytes: &[u8], limits: &Limits) -> Result<usize, NoReport> {
-    let probed = poll_once(probe(&mut Memory::new(bytes), limits)).unwrap();
-    probed.map(|report| report.streams().len())
+  /// The file of a title and a stream, whose first element's header ends at 20.
+  fn titled() -> Vec<u8> {
+    ToyFile::new()
+      .element(ToyElement::title("First"))
+      .element(ToyElement::toy_stream(1, ToyFraming::Packet))
+      .build()
+      .unwrap()
+  }
+
+  /// The probe of `source` with `prober`'s options, its error's record read back through the strict reader.
+  fn probed<Source: InternalSource>(source: &mut Source, prober: &Prober) -> Result<MediaReport, Error> {
+    let (outcome, _) = run(probe(source, prober, &PrimaryInput::default()));
+    #[cfg(feature = "serde")]
+    if let Err(error) = &outcome {
+      let record = error.to_record();
+      let text = serde_json::to_string(&record).unwrap();
+      let read: crate::error::ErrorRecord =
+        serde_json::from_str(&text).unwrap_or_else(|error| panic!("{error}: {text}"));
+      assert_eq!(read, record);
+    }
+    outcome
+  }
+
+  /// The probe of `bytes` in memory with the default options but `limits`.
+  fn probed_bytes(bytes: &[u8], limits: &Limits) -> Result<MediaReport, Error> {
+    probed(&mut Memory::new(bytes), &Prober::new().with_limits(limits.clone()))
   }
 
   #[test]
   fn reports_once_the_walk_read_its_first_element_and_stops_before_with_the_reason() {
-    let file = ToyFile::new()
-      .element(ToyElement::title("First"))
-      .element(ToyElement::toy_stream(1, ToyFraming::Packet))
-      .build()
-      .unwrap();
-    let no_work = Limits::new().with_work_units(0);
-    let stopped = Err(NoReport::NoStreamInventory(Shortfall::Limit(Limit::WorkUnits)));
-    assert_eq!(probed(&file, &no_work), stopped);
-    assert_eq!(probed(&file, &Limits::new().with_work_units(1)), Ok(0));
-    assert_eq!(probed(&file, &Limits::new()), Ok(1));
-    let truncated = Err(NoReport::NoStreamInventory(Shortfall::TruncatedInput));
-    for cut in [16, 19] {
-      assert_eq!(probed(&file[..cut], &Limits::new()), truncated, "{cut}");
+    let file = titled();
+    let stopped = probed_bytes(&file, &Limits::new().with_work_units(0)).unwrap_err();
+    assert_eq!(stopped.kind(), &ErrorKind::NoStreamInventory);
+    assert_eq!(stopped.format(), Some(&Format::Toy));
+    // The stop names the primary input and the element whose work unit the limit refused.
+    let located = (stopped.source_identifier(), stopped.offset());
+    assert_eq!(located, (Some(SourceIdentifier::primary()), Some(12)));
+    assert_eq!(
+      stopped.reason().and_then(|reason| reason.limit()),
+      Some(&Limit::WorkUnits)
+    );
+    // Detection's 16 bytes, and the first element's header of 8, whose code the walk reads again from memory.
+    let observed = stopped.observations().unwrap();
+    assert_eq!(observed.sources()[0].bytes_read(), Some(24));
+    assert_eq!(stopped.usage().bytes_read(), 24);
+    let one = probed_bytes(&file, &Limits::new().with_work_units(1)).unwrap();
+    assert_eq!((one.streams().len(), one.usage().work_units()), (0, 1));
+    let whole = probed_bytes(&file, &Limits::new()).unwrap();
+    assert_eq!(whole.streams().len(), 1);
+    assert_eq!((whole.size(), whole.usage().bytes_read()), (Some(40), 44));
+    assert_eq!(whole.sources()[0].outcome(), &SourceOutcome::Opened);
+    for cut in [16, 18, 19] {
+      let truncated = probed_bytes(&file[..cut], &Limits::new()).unwrap_err();
+      assert_eq!(truncated.kind(), &ErrorKind::NoStreamInventory, "{cut}");
+      assert_eq!(truncated.reason().map(Reason::kind), Some(&ReasonKind::TruncatedInput));
+      // Where reading stopped: the input's end, inside the first element's header.
+      let located = (truncated.source_identifier(), truncated.offset());
+      assert_eq!(located, (Some(SourceIdentifier::primary()), u64::try_from(cut).ok()));
     }
-    assert_eq!(probed(&file[..20], &Limits::new()), Ok(0));
+    assert!(probed_bytes(&file[..20], &Limits::new()).is_ok());
   }
 
   /// Bytes in memory that end at `kept` after the source's first `whole_reads` reads, as a file that shrinks
@@ -93,11 +274,11 @@ mod tests {
   }
 
   impl InternalSource for Shrinking<'_> {
-    fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = usize> {
-      std::future::ready(self.read_now(position, buffer).unwrap_or_default())
+    fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = Result<Delivery, Failure>> {
+      std::future::ready(Ok(self.read_now(position, buffer).unwrap()))
     }
 
-    fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<usize> {
+    fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<Delivery> {
       let visible = if self.whole_reads > 0 {
         self.whole_reads = self.whole_reads.saturating_sub(1);
         self.bytes
@@ -111,8 +292,12 @@ mod tests {
       position <= u64::try_from(self.kept).unwrap()
     }
 
-    fn length(&self) -> Option<u64> {
-      None
+    fn length(&mut self) -> impl Future<Output = io::Result<Option<u64>>> {
+      std::future::ready(Ok(None))
+    }
+
+    fn bytes_read(&self) -> u64 {
+      0
     }
   }
 
@@ -124,16 +309,433 @@ mod tests {
       kept: 12,
       whole_reads: 2,
     };
-    let probed = poll_once(probe(&mut source, &Limits::new())).unwrap();
+    let stopped = probed(&mut source, &Prober::new()).unwrap_err();
+    assert_eq!(stopped.reason().map(Reason::kind), Some(&ReasonKind::TruncatedInput));
+  }
+
+  #[test]
+  fn ends_with_the_detection_s_outcome_where_no_toy_file_is_found() {
+    let hinted = Prober::new().with_format_hint(Format::Avi);
+    let unknown = probed(&mut Memory::new(b"RIFF\0\0\0\0WAVE"), &hinted).unwrap_err();
+    assert_eq!(unknown.kind(), &ErrorKind::UnknownFormat);
+    assert_eq!(unknown.hint().map(Hint::format), Some(&Format::Avi));
+    assert_eq!(unknown.usage().bytes_read(), 12);
+    let short = probed(&mut Memory::new(b"CCTo"), &hinted).unwrap_err();
+    assert_eq!(short.kind(), &ErrorKind::FormatNotDetermined);
+    assert_eq!(short.reason().map(Reason::kind), Some(&ReasonKind::TruncatedInput));
+    assert_eq!(short.candidates(), []);
+    // The primary input ended at byte 4, where reading stopped.
+    let located = (short.source_identifier(), short.offset());
+    assert_eq!(located, (Some(SourceIdentifier::primary()), Some(4)));
+    let padded = [&b"CCToy\0\x01\0\0\0\0\x10"[..], b"pad!", b"TITL\0\0\0\0"].concat();
+    let sizes = WindowSizes {
+      prefix: 16,
+      window: 64,
+      chunk: 8,
+    };
+    let mut forward = Window::sized(Forward(Cursor::new(&padded)), sizes);
+    let unchecked = probed(&mut forward, &Prober::new()).unwrap_err();
+    assert_eq!(unchecked.kind(), &ErrorKind::FormatNotDetermined);
+    assert_eq!(unchecked.reason(), None);
+    // The first code at 16 starts where the prefix ends.
+    let located = (unchecked.source_identifier(), unchecked.offset());
+    assert_eq!(located, (Some(SourceIdentifier::primary()), Some(16)));
+    let candidate = &unchecked.candidates()[0];
     assert_eq!(
-      probed.err(),
-      Some(NoReport::NoStreamInventory(Shortfall::TruncatedInput))
+      (candidate.format(), candidate.state()),
+      (&Format::Toy, &CheckState::NotCheckable)
+    );
+    assert_eq!(
+      candidate.reason().map(Reason::kind),
+      Some(&ReasonKind::RangeUnavailable)
+    );
+    let first = unchecked.record().first_reason(&Part::Detection);
+    assert_eq!(
+      first.map(|first| first.reason().kind()),
+      Some(&ReasonKind::RangeUnavailable)
     );
   }
 
   #[test]
-  fn gives_detection_its_rejection() {
-    let rejected = probed(b"RIFF\0\0\0\0WAVE", &Limits::new());
-    assert_eq!(rejected, Err(NoReport::Rejected(super::Rejection::Unknown)));
+  fn keeps_what_the_probe_established_before_its_source_failed() {
+    let file = titled();
+    let detecting = probed(
+      &mut Scripted::failing(&file, 6, io::ErrorKind::TimedOut),
+      &Prober::new(),
+    )
+    .unwrap_err();
+    assert_eq!(
+      (detecting.kind(), detecting.offset()),
+      (&ErrorKind::SourceFailed, Some(6))
+    );
+    assert_eq!(detecting.format(), None);
+    assert!(detecting.observations().is_none() && detecting.partial_report().is_none());
+    assert_eq!(detecting.to_string(), "the source failed at byte 6");
+    let walking = probed(
+      &mut Scripted::failing(&file, 18, io::ErrorKind::TimedOut),
+      &Prober::new(),
+    )
+    .unwrap_err();
+    assert_eq!((walking.format(), walking.offset()), (Some(&Format::Toy), Some(18)));
+    let observed = walking.observations().unwrap();
+    assert_eq!(observed.sources()[0].outcome(), &SourceOutcome::Failed);
+    let after = probed(
+      &mut Scripted::failing(&file, 30, io::ErrorKind::TimedOut),
+      &Prober::new(),
+    )
+    .unwrap_err();
+    let partial = after.partial_report().unwrap();
+    assert_eq!(partial.sources()[0].outcome(), &SourceOutcome::Failed);
+    assert_eq!(partial.size(), None);
+    let failed = partial.completeness().record().first_reason(&Part::Discovery).unwrap();
+    assert_eq!(failed.reason().kind(), &ReasonKind::SourceFailed);
+    assert_eq!(failed.source_identifier().map(|source| source.value()), Some(0));
+    assert_eq!(after.record(), partial.completeness().record());
+    assert_eq!(
+      after.source_failure().map(io::Error::kind),
+      Some(io::ErrorKind::TimedOut)
+    );
+  }
+
+  #[test]
+  fn detects_each_outcome_and_fails_with_its_source() {
+    let prober = Prober::new();
+    let detected = |bytes: &[u8]| poll_once(detect_format(&mut Memory::new(bytes), &prober)).unwrap();
+    let identified = detected(&titled()).unwrap();
+    assert_eq!(identified.outcome(), &DetectionOutcome::Identified);
+    assert_eq!(identified.format(), Some(&Format::Toy));
+    assert_eq!(identified.confidence().map(|confidence| confidence.value()), Some(100));
+    assert_eq!(identified.usage().bytes_read(), 16);
+    assert_eq!(detected(b"RIFF").unwrap().outcome(), &DetectionOutcome::Unknown);
+    let short = detected(b"CCToy").unwrap();
+    assert_eq!(
+      (short.outcome(), short.bytes_needed()),
+      (&DetectionOutcome::InsufficientData, Some(16))
+    );
+    let padded = [&b"CCToy\0\x01\0\0\0\0\x10"[..], b"pad!", b"TITL"].concat();
+    let sizes = WindowSizes {
+      prefix: 16,
+      window: 64,
+      chunk: 8,
+    };
+    let mut forward = Window::sized(Forward(Cursor::new(&padded)), sizes);
+    let unchecked = poll_once(detect_format(&mut forward, &prober)).unwrap().unwrap();
+    assert_eq!(unchecked.outcome(), &DetectionOutcome::InsufficientData);
+    assert_eq!(
+      (unchecked.bytes_needed(), unchecked.insufficient_reason()),
+      (None, None)
+    );
+    let mut failing = Scripted::failing(&padded, 2, io::ErrorKind::TimedOut);
+    let (failed, _) = run(detect_format(&mut failing, &prober));
+    assert_eq!(failed.unwrap_err().kind(), &ErrorKind::SourceFailed);
+    // `00 01` as the offset's first bytes put the first code beyond a forward-only input's prefix of 64 KiB, so no
+    // length that the input could give decides, while the same bytes in memory need 65,540.
+    let cut = b"CCToy\0\x01\0\0\x01";
+    let mut forward = Window::new(Forward(Cursor::new(cut)));
+    let beyond = poll_once(detect_format(&mut forward, &prober)).unwrap().unwrap();
+    assert_eq!(
+      (beyond.outcome(), beyond.bytes_needed()),
+      (&DetectionOutcome::InsufficientData, None)
+    );
+    assert_eq!(
+      beyond.insufficient_reason().map(Reason::kind),
+      Some(&ReasonKind::TruncatedInput)
+    );
+    assert_eq!(detected(cut).unwrap().bytes_needed(), Some(65_540));
+  }
+
+  /// A caller's source of a toy file that states the length `length`, however long the file is.
+  struct Stating {
+    bytes: Vec<u8>,
+    length: u64,
+  }
+
+  impl PositionalSource for Stating {
+    fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> io::Result<usize> {
+      let start = usize::try_from(position).unwrap().min(self.bytes.len());
+      io::Read::read(&mut &self.bytes[start..], buffer)
+    }
+
+    fn length(&mut self) -> io::Result<Option<u64>> {
+      Ok(Some(self.length))
+    }
+  }
+
+  /// A caller's source of `bytes` whose length query fails.
+  struct Unmeasured(Vec<u8>);
+
+  impl PositionalSource for Unmeasured {
+    fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> io::Result<usize> {
+      let start = usize::try_from(position).unwrap().min(self.0.len());
+      io::Read::read(&mut &self.0[start..], buffer)
+    }
+
+    fn length(&mut self) -> io::Result<Option<u64>> {
+      Err(io::Error::from(io::ErrorKind::TimedOut))
+    }
+  }
+
+  #[test]
+  fn keeps_the_size_that_the_reads_observed_when_the_length_query_fails() {
+    let error = Prober::new()
+      .add_toy_format()
+      .probe_source(Unmeasured(titled()))
+      .unwrap_err();
+    assert_eq!((error.kind(), error.offset()), (&ErrorKind::SourceFailed, None));
+    assert_eq!(
+      error.source_failure().map(io::Error::kind),
+      Some(io::ErrorKind::TimedOut)
+    );
+    // The walk delivered all 40 bytes and read nothing at 40.
+    let partial = error.partial_report().unwrap();
+    assert_eq!(partial.size(), Some(40));
+    assert_eq!(partial.sources()[0].outcome(), &SourceOutcome::Failed);
+  }
+
+  #[test]
+  fn leaves_a_length_beyond_the_exact_range_out_of_the_size_and_keeps_it_in_the_details() {
+    let bytes = titled();
+    let stated = |length| {
+      let source = Stating {
+        bytes: bytes.clone(),
+        length,
+      };
+      Prober::new().add_toy_format().probe_source(source).unwrap()
+    };
+    let largest = (1 << 53) - 1;
+    let within = stated(largest);
+    assert_eq!((within.size(), within.format_details()), (Some(largest), None));
+    let beyond = stated(1 << 53);
+    assert_eq!(beyond.size(), None);
+    let diagnostic = beyond.diagnostics().last().unwrap();
+    assert_eq!(diagnostic.code().as_str(), "toy.size_beyond_exact_range");
+    assert_eq!(diagnostic.offset(), None);
+    let details = beyond.format_details().unwrap();
+    assert_eq!(details.as_str(), "toy");
+    let exact = &details.exact_values()[0];
+    assert_eq!(
+      (exact.field(), exact.numerator(), exact.denominator()),
+      ("size", "9007199254740992", None)
+    );
+    assert_eq!(
+      (exact.inputs()[0].name(), exact.inputs()[0].value()),
+      ("length", "9007199254740992")
+    );
+    #[cfg(feature = "serde")]
+    {
+      let text = serde_json::to_string(&beyond).unwrap();
+      let read: MediaReport = serde_json::from_str(&text).unwrap_or_else(|error| panic!("{error}: {text}"));
+      assert_eq!(read, beyond);
+    }
+  }
+
+  /// What the strict reader says of `value`, a record of type `Record`: nothing where it reads, or its message.
+  #[cfg(feature = "serde")]
+  fn refusal<Record: serde::de::DeserializeOwned>(value: &serde_json::Value) -> Option<String> {
+    serde_json::from_value::<Record>(value.clone())
+      .err()
+      .map(|error| error.to_string())
+  }
+
+  #[cfg(feature = "serde")]
+  #[test]
+  fn refuses_toy_details_beside_another_format_and_a_field_of_the_report_beside_its_exact_value() {
+    use serde_json::json;
+    let source = Stating {
+      bytes: titled(),
+      length: 1 << 53,
+    };
+    let written = serde_json::to_value(Prober::new().add_toy_format().probe_source(source).unwrap()).unwrap();
+    assert_eq!(refusal::<MediaReport>(&written), None);
+    let mut avi = written.clone();
+    avi["format"] = json!("avi");
+    let refused = refusal::<MediaReport>(&avi).unwrap();
+    assert!(refused.contains("of a kind that the format does not have"), "{refused}");
+    let rational = json!({ "numerator": 1, "denominator": 1 });
+    let estimate = json!({ "value": rational, "method": "constant_bit_rate_over_size" });
+    let members = [
+      ("size", None, vec![("size", json!(40))]),
+      (
+        "duration",
+        Some("1"),
+        vec![
+          ("duration", rational.clone()),
+          ("duration_provenance", json!("declared")),
+        ],
+      ),
+      (
+        "bit_rate",
+        Some("1"),
+        vec![
+          ("bit_rate", rational.clone()),
+          ("bit_rate_provenance", json!("declared")),
+        ],
+      ),
+      (
+        "estimated_duration",
+        Some("1"),
+        vec![("estimated_duration", estimate.clone())],
+      ),
+      ("estimated_bit_rate", Some("1"), vec![("estimated_bit_rate", estimate)]),
+    ];
+    for (field, denominator, values) in members {
+      let mut report = written.clone();
+      for (name, value) in values {
+        report[name] = value;
+      }
+      // The member reads beside the exact size, and not beside its own exact value.
+      if field != "size" {
+        assert_eq!(refusal::<MediaReport>(&report), None, "{field}");
+      }
+      let exact = &mut report["format_details"]["exact_values"][0];
+      exact["field"] = json!(field);
+      if let Some(denominator) = denominator {
+        exact["denominator"] = json!(denominator);
+      }
+      let refused = refusal::<MediaReport>(&report).unwrap();
+      assert!(
+        refused.contains("beside its value beyond the exact range"),
+        "{field}: {refused}"
+      );
+      // An owned exact value of the same field is the phases' to check.
+      report["format_details"]["exact_values"][0]["owner"] =
+        json!({ "kind": "stream", "index": 0, "chapter_path": [] });
+      report["format_details"]["exact_values"][0]["stream"] = json!(0);
+      assert_eq!(refusal::<MediaReport>(&report), None, "{field}");
+    }
+  }
+
+  #[cfg(feature = "serde")]
+  #[test]
+  fn refuses_observed_toy_details_beside_another_format_or_with_an_owner() {
+    use serde_json::json;
+    let stopped = probed_bytes(&titled(), &Limits::new().with_work_units(0)).unwrap_err();
+    let mut written = serde_json::to_value(stopped.to_record()).unwrap();
+    let exact = json!({ "field": "size", "numerator": "9007199254740992", "inputs": [] });
+    written["observations"]["format_details"] = json!({
+      "kind": "toy",
+      "conflicts": [],
+      "observed_lower_bounds": [],
+      "exact_values": [exact],
+    });
+    assert_eq!(refusal::<crate::error::ErrorRecord>(&written), None);
+    let mut avi = written.clone();
+    avi["format"] = json!("avi");
+    let refused = refusal::<crate::error::ErrorRecord>(&avi).unwrap();
+    assert!(refused.contains("of a kind that the format does not have"), "{refused}");
+    let owners = [
+      (json!({ "kind": "stream", "index": 999, "chapter_path": [] }), Some(999)),
+      (json!({ "kind": "edition", "index": 0, "chapter_path": [] }), None),
+    ];
+    for (owner, stream) in owners {
+      let mut owned = written.clone();
+      let entry = &mut owned["observations"]["format_details"]["exact_values"][0];
+      entry["owner"] = owner;
+      if let Some(stream) = stream {
+        entry["stream"] = json!(stream);
+      }
+      let refused = refusal::<crate::error::ErrorRecord>(&owned).unwrap();
+      assert!(refused.contains("observed format details name an owner"), "{refused}");
+    }
+  }
+
+  #[test]
+  fn keeps_what_a_header_established_when_the_read_of_its_body_fails() {
+    let failed = |file: &[u8], at| {
+      let error = probed(
+        &mut Scripted::failing(file, at, io::ErrorKind::TimedOut),
+        &Prober::new(),
+      )
+      .unwrap_err();
+      error.partial_report().cloned().unwrap()
+    };
+    // The title's header ends at 20, where its text's read fails.
+    let cut_title = failed(&titled(), 20);
+    let titles = cut_title.tag_sets()[0].tags();
+    assert_eq!(titles.iter().map(Tag::value).collect::<Vec<_>>(), [None]);
+    let companion = ToyFile::new()
+      .element(ToyElement::companion("extra"))
+      .element(ToyElement::toy_stream(1, ToyFraming::Packet))
+      .build()
+      .unwrap();
+    let expected = failed(&companion, 20);
+    let reference = &expected.external_references()[0];
+    assert_eq!(reference.identifier(), None);
+    let first = expected.completeness().record().first_reason(&Part::Companions);
+    assert_eq!(
+      first.map(|first| first.reason().kind()),
+      Some(&ReasonKind::CompanionsNotEnabled)
+    );
+    // A reference after a title at 12, whose offset's read at 33 fails.
+    let referenced = ToyFile::new()
+      .element(ToyElement::title("First").labeled("first"))
+      .element(ToyElement::title_reference("first"))
+      .build()
+      .unwrap();
+    let both = failed(&referenced, 33);
+    let values: Vec<_> = both.tag_sets()[0]
+      .tags()
+      .iter()
+      .map(|tag| tag.value().is_some())
+      .collect();
+    assert_eq!(values, [true, false]);
+  }
+
+  #[test]
+  fn leaves_out_every_section_that_the_caller_skipped_and_reads_no_title_for_skipped_tags() {
+    let file = ToyFile::new()
+      .element(ToyElement::title("Kept"))
+      .element(ToyElement::title_reference_at(4))
+      .element(ToyElement::new(*b"TITL", &[b'x'; 300]))
+      .element(ToyElement::toy_stream(1, ToyFraming::Packet))
+      .build()
+      .unwrap();
+    let skipping = Prober::new()
+      .with_tags(SectionRequest::Skip)
+      .with_chapters(SectionRequest::Skip)
+      .with_attachments(AttachmentHandling::Skip);
+    let report = probed(&mut Memory::new(&file), &skipping).unwrap();
+    let completeness = report.completeness();
+    assert_eq!(report.tag_sets(), []);
+    assert_eq!(
+      (completeness.tags(), completeness.chapters()),
+      (&SectionStatus::NotRequested, &SectionStatus::NotRequested)
+    );
+    assert_eq!(completeness.attachments(), &SectionStatus::NotApplicable);
+    assert_eq!((report.diagnostics(), completeness.reasons()), (&[][..], &[][..]));
+    assert!(completeness.is_complete());
+    let no_attachment = skipping.with_cover_art(AttachmentHandling::Skip);
+    let cut = probed(&mut Memory::new(&file[..file.len() - 3]), &no_attachment).unwrap();
+    assert_eq!(cut.completeness().attachments(), &SectionStatus::NotRequested);
+    let parts: Vec<_> = cut
+      .completeness()
+      .reasons()
+      .iter()
+      .map(|reason| reason.part().clone())
+      .collect();
+    assert_eq!(parts, [Part::Discovery, Part::Companions]);
+    #[cfg(feature = "serde")]
+    for skipped in [report, cut] {
+      let text = serde_json::to_string(&skipped).unwrap();
+      let read: MediaReport = serde_json::from_str(&text).unwrap_or_else(|error| panic!("{error}: {text}"));
+      assert_eq!(read, skipped);
+    }
+  }
+
+  #[test]
+  fn judges_a_first_code_that_crosses_the_pinned_prefix_by_its_bytes_inside() {
+    let crossing = |code: &[u8]| {
+      let mut file = ToyFile::new().with_first_element(65_535).build().unwrap();
+      file.resize(65_535, 0);
+      file.extend_from_slice(code);
+      let mut forward = Window::new(Forward(Cursor::new(file)));
+      poll_once(detect_format(&mut forward, &Prober::new())).unwrap().unwrap()
+    };
+    assert_eq!(crossing(b"XXXX\0\0\0\0").outcome(), &DetectionOutcome::Unknown);
+    let unchecked = crossing(b"TITL\0\0\0\0");
+    assert_eq!(
+      (unchecked.outcome(), unchecked.bytes_needed()),
+      (&DetectionOutcome::InsufficientData, None)
+    );
   }
 }

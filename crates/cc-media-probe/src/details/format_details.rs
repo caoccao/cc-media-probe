@@ -45,7 +45,29 @@ details_enumeration! {
   ///     lines
   /// }
   /// ```
-  FormatDetails {}
+  FormatDetails {
+    /// The details of the toy format of this project's tests (`docs/design/toy-format.md`), compiled only in
+    /// repository builds and for fuzzing, so that no published build has it (plan section 7.2).
+    #[doc(hidden)]
+    Toy if any(fuzzing, cc_media_probe_repository) (crate::details::ToyDetails) => crate::format::TOY_NAME,
+  }
+}
+
+#[cfg(feature = "serde")]
+impl FormatDetails {
+  /// Whether the details may stand beside `format`, the format of their report or of the error that observed them:
+  /// a known kind only beside a format whose details it holds, so never beside no format, while a kind or a format
+  /// of a newer version is not checked, as the second review of plan Phase 3, task 6, asked, which read an AVI report
+  /// with the toy format's details. Each phase that adds a kind names its formats here.
+  pub(crate) fn fits(&self, format: Option<&crate::Format>) -> bool {
+    use crate::Format;
+    let known = match self {
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
+      FormatDetails::Toy(_) => matches!(format, Some(Format::Toy)),
+      FormatDetails::Unrecognized(_) => true,
+    };
+    known || matches!(format, Some(Format::Unrecognized(_)))
+  }
 }
 
 #[cfg(test)]

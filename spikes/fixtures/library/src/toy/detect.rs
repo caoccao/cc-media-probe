@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 
-//! Detection of a toy file in memory (`spikes/input/README.md` section 2), as the I/O spike decides it
-//! (`spikes/input/src/detection/decide.rs`): the file header, then the first element's code, which must be one of
+//! Detection of a toy file in memory (`docs/design/toy-format.md` section 2), as the I/O spike decides it
+//! (the library's `crates/cc-media-probe/src/toy/detection.rs` now): the file header, then the first element's code, which must be one of
 //! the six. Bytes too few to tell give insufficient data while they can still begin a toy file, and unknown once
 //! they rule it out, so a file of its header alone, or whose first element lies beyond its end, is never a toy file
 //! that the walk certifies.

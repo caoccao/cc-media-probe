@@ -16,23 +16,54 @@
 */
 
 //! The input layer (plan section 7.2): the internal positional source that every walker reads, the same for every
-//! input (D8), the executor that drives an async walker over a source that never waits, and the probe's budget (D16,
-//! plan section 7.5).
+//! input (D8), with what lies under it, the raw inputs of every entry point, the block cache of the seekable path
+//! and the sliding window of the forward-only path (D9) with its pinned detection prefix; the executor that drives
+//! an async walk over a source that never waits; and the probe's budget (D16, plan section 7.5).
 //!
-//! Plan Phase 3, task 5, holds bytes in memory as the one source, which the toy walker reads, and the counters that
-//! bound a walk. Task 6 adds the adapters of every input of the public API, the block cache and the forward-only
-//! window, and task 7 the rest of the budget. Until task 6 connects the public entry points, only the toy walker
-//! reads the layer, so it is compiled in repository builds and for fuzzing alone, as the walker is.
+//! Plan Phase 3, task 6, connects every input of the public API to the toy walker of task 5, and counts the bytes
+//! read; task 7 adds the rest of the budget. No published build reads an input before the detection inventory of
+//! task 18, which nothing here would serve, so the layer is compiled in repository builds and for fuzzing alone, as
+//! the toy walker is, until task 18 compiles it in every build, as the maintainer chose on 2026-11-29.
 
+mod asynchronous;
+mod blocking;
+mod blocks;
 mod budget;
+mod cache;
 mod constants;
+#[cfg(cc_media_probe_repository)]
+mod counted;
+mod delivery;
 mod fill;
+#[cfg(feature = "futures-io")]
+mod futures;
 mod internal;
 mod memory;
 mod poll_once;
+mod raw;
+#[cfg(feature = "tokio")]
+mod tokio;
+mod window;
 
+pub(crate) use asynchronous::AsyncPositional;
+pub(crate) use blocking::{BlockingPositional, Forward, Seekable};
 pub(crate) use budget::Budget;
+pub(crate) use cache::BlockCache;
+#[cfg(cc_media_probe_repository)]
+pub(crate) use counted::Counted;
+pub(crate) use delivery::{Delivery, Failure};
 pub(crate) use fill::{Filled, Progress, fill, fill_now, fill_rest};
+#[cfg(feature = "futures-io")]
+pub(crate) use futures::{FuturesForward, FuturesSeekable};
 pub(crate) use internal::InternalSource;
 pub(crate) use memory::Memory;
 pub(crate) use poll_once::poll_once;
+pub(crate) use raw::{RawPositional, RawSequential};
+#[cfg(feature = "tokio")]
+pub(crate) use tokio::{TokioForward, TokioSeekable};
+pub(crate) use window::Window;
+#[cfg(test)]
+pub(crate) use window::WindowSizes;
+
+#[cfg(test)]
+pub(crate) mod tests;

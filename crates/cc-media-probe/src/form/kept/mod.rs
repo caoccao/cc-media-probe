@@ -32,6 +32,6 @@ mod reader;
 mod reading;
 mod value;
 
-pub(crate) use kinds::{KindRead, MemberValue, read_by_kind, write_kept};
+pub(crate) use kinds::{KindRead, Member, MemberValue, read_by_kind, write_kept};
 pub(crate) use members::KeptMembers;
 pub(crate) use outcome::{Outcome, WithKept};

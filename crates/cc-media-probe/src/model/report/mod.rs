@@ -20,6 +20,8 @@
 
 mod constants;
 #[cfg(feature = "serde")]
+mod exact_fields;
+#[cfg(feature = "serde")]
 mod header_reasons;
 mod inventory_class;
 mod lookups;

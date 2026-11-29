@@ -1,0 +1,51 @@
+description: the primary file of a two-file toy input, which expects a companion and declares one stream
+source: the toy format of this project and its codec, docs/design/toy-format.md sections 2 and 5
+target: toy
+outcome: report
+file_name: movie.toy
+length: 57
+# The I/O spike's two-file toy input (plan Phase 3, task 1), with toy/movie-companion as the companion movie.toyc.
+# Companion lookup is off by default, so the companion is expected and not enabled. Plan Phase 14, task 1, adds the
+# cases of custom and built-in lookup with their expectations; the spike's resolvers gave these results:
+# - found beside the file, through the built-in resolver or a custom one, blocking or async: the companion is
+#   source 1, opened, and its stream, 800 by 600, follows the primary file's, 320 by 240;
+# - a link to it inside the folder is followed, one that leads outside is declined, and a folder of that name, a
+#   missing companion and an input without a folder are each told apart;
+# - a companion that fails after its setup ends the probe with its identifier, source 1, and the partial report,
+#   the primary input staying opened;
+# - the read allowance is shared by the two files.
+---
+## Toy format (docs/design/toy-format.md section 2.1): the file header
+"CCToy" 00              # signature, "CCToy" and a zero byte
+01                      # version 1
+00                      # flags: none is defined
+00 00 00 0c             # offset of the first element: 12, right after the header
+
+## Toy format (section 2.3): the companion, element CMPN
+"CMPN"                  # code
+00 00 00 05             # length of the body: 5
+"movie"                 # companion identifier: movie, so the file movie.toyc
+
+## Toy format (section 2.3): the stream declaration, element STRM
+"STRM"                  # code
+00 00 00 07             # length of the body: 7
+01                      # stream number 1
+00                      # framing 0: packet mode
+00                      # representation 0: units with one-byte lengths
+"TCOD"                  # codec code: the toy codec
+
+## Toy format (section 2.3): the packet, element PACK
+"PACK"                  # code
+00 00 00 09             # length of the body: 9
+01                      # stream number 1
+# The packet's payload is the codec header, a seed of the codec target with the packet's known length, 8.
+@seed target=toy_codec representation=one_byte_lengths context=0000000008 outcome=parsed
+
+## Toy codec (docs/design/toy-format.md section 3.1): the setup, kind 1, without parameters
+01                      # kind 1: setup
+06                      # length 6
+01 40                   # width 320
+00 f0                   # height 240
+00                      # parameter count 0, which completes the header
+00                      # flags: none
+@end

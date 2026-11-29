@@ -1,0 +1,90 @@
+{
+  "async_source": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 2
+  },
+  "bytes": {
+    "/size": 57,
+    "/sources/0/bytes_read": 49,
+    "/usage/bytes_read": 49,
+    "/usage/peak_working_memory": 0
+  },
+  "file": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/sources/0/path": "{folder}/packets-back-to-back",
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 2
+  },
+  "futures_reader": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 2
+  },
+  "futures_stream": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 4
+  },
+  "reader": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 2
+  },
+  "source": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 2
+  },
+  "stream": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 4
+  },
+  "tokio_file": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/sources/0/path": "{folder}/packets-back-to-back",
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 2
+  },
+  "tokio_reader": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 2
+  },
+  "tokio_stream": {
+    "/size": 57,
+    "/sources/0/bytes_read": 57,
+    "/usage/bytes_read": 57,
+    "/usage/peak_working_memory": 0,
+    "bytes_delivered": 57,
+    "read_calls": 4
+  }
+}

@@ -16,13 +16,15 @@
 */
 
 //! `report`, the report of a toy walk (`docs/design/toy-format.md` section 5): the streams, the titles as tags of
-//! the whole file, the expected companions as external references, the diagnostics, the completeness, the usage and
-//! the source table.
+//! the whole file, the expected companions as external references, the diagnostics, the completeness, the usage,
+//! the source table, whose one entry, the primary input's, the probe gives, and the details, which keep a length
+//! beyond the exact range.
 
 use super::completeness::completeness;
-use super::constants::TITLE_TAG_NAME;
+use super::constants::{LENGTH_INPUT, SIZE_FIELD, TITLE_TAG_NAME};
 use super::diagnostics::diagnostic;
 use super::streams::stream;
+use crate::details::{ExactValue, FormatDetails, ToyDetails};
 use crate::model::{ExternalReference, Identifier, InventoryClass, ReportContents, Tag, TagKey, TagName, TagSet};
 use crate::source::SourceEntry;
 use crate::toy::constants::TITLE_CODE;
@@ -30,8 +32,9 @@ use crate::toy::identifier::companion_name;
 use crate::toy::walker::Walk;
 use crate::{Format, MediaReport};
 
-/// The report of `walk`, a walk of an input of `size` bytes where the source knows it.
-pub(crate) fn report(walk: &Walk, size: Option<u64>) -> MediaReport {
+/// The report of `walk`, a walk of an input of `size` bytes where the report holds it, whose primary input's entry
+/// is `primary`.
+pub(crate) fn report(walk: &Walk, size: Option<u64>, primary: SourceEntry) -> MediaReport {
   let titles: Vec<Tag> = walk
     .titles
     .iter()
@@ -71,6 +74,10 @@ pub(crate) fn report(walk: &Walk, size: Option<u64>) -> MediaReport {
     completeness: completeness(walk),
     inventory_class: InventoryClass::Declared,
     usage: walk.budget.usage(),
-    sources: vec![SourceEntry::opened_primary()],
+    sources: vec![primary],
+    format_details: walk.exact_length.map(|length| {
+      let exact = ExactValue::of_whole_integer(SIZE_FIELD, length, LENGTH_INPUT);
+      FormatDetails::Toy(ToyDetails::of_exact_values(vec![exact]))
+    }),
   })
 }

@@ -140,6 +140,19 @@ string_enumeration! {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl CandidateCheck {
+  /// A candidate of `format` at `confidence` whose check could not run for `reason`.
+  pub(crate) fn not_checkable(format: Format, confidence: Confidence, reason: Reason) -> CandidateCheck {
+    CandidateCheck {
+      format,
+      confidence,
+      state: CheckState::NotCheckable,
+      reason: Some(reason),
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::{CandidateCheck, CheckState};

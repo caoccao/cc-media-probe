@@ -96,6 +96,12 @@ pub const ERROR_KIND_MESSAGE: &str = "an error record's kind does not allow its 
 #[cfg(feature = "serde")]
 pub const OBSERVED_STREAM_MESSAGE: &str = "observations name a stream, which no probe knows before its inventory";
 
+/// The message of observations whose format details give an entry an owner, a stream or another entity, which no
+/// probe knows before its inventory (`json-output.md` sections 8 and 10).
+#[cfg(feature = "serde")]
+pub const OBSERVED_OWNER_MESSAGE: &str = "observed format details name an owner, which no probe knows before its \
+                                          inventory";
+
 /// The message of an error record whose partial report is of another format, or whose candidate or observed entry
 /// names a limit that the record does not say stopped a part (`json-output.md` section 10).
 #[cfg(feature = "serde")]

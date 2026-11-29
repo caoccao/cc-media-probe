@@ -51,6 +51,22 @@ pub const INVALID_IDENTIFIER_CODE: &str = "toy.invalid_identifier";
 /// The message of a companion whose identifier fails the rule.
 pub const INVALID_IDENTIFIER_MESSAGE: &str = "a companion identifier that is not 1 to 16 lowercase letters and digits";
 
+/// The code of a range that a forward-only input's window no longer holds.
+pub const RANGE_UNAVAILABLE_CODE: &str = "toy.range_unavailable";
+/// The message of a range that a forward-only input's window no longer holds.
+pub const RANGE_UNAVAILABLE_MESSAGE: &str = "the range has left the window of the forward-only input, passed over";
+
+/// The code of an input whose length lies beyond the range that a report's size holds exactly.
+pub const SIZE_BEYOND_EXACT_RANGE_CODE: &str = "toy.size_beyond_exact_range";
+/// The message of an input whose length lies beyond the range that a report's size holds exactly.
+pub const SIZE_BEYOND_EXACT_RANGE_MESSAGE: &str =
+  "the input's length lies beyond 2^53 - 1, which a size holds exactly, so the details keep it";
+/// The field of the report's size, which the exact value of a length beyond the exact range names (`json-output.md`
+/// section 8).
+pub const SIZE_FIELD: &str = "size";
+/// The input of the report's size: the input's length, as the source states or a read observed it.
+pub const LENGTH_INPUT: &str = "length";
+
 /// The name of a title tag, as the format writes it: the title element's code (`docs/design/toy-format.md` section
 /// 2.3).
 pub const TITLE_TAG_NAME: &str = "TITL";

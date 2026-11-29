@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The toy container's walk (`spikes/input/README.md` section 2), reduced from the I/O spike's walker to what a
+//! The toy container's walk (`docs/design/toy-format.md` section 2), reduced from the I/O spike's walker to what a
 //! container target needs: detection, then each element in order, lists entered within the library's default
 //! nesting depth, each stream declared and each packet handed to its stream's assembler. Titles, references and
 //! companions are skipped, since no target's outcome depends on them. As the accepted walker does, an element that

@@ -53,7 +53,7 @@ impl Prober {
   }
 }
 
-reader_methods!(TokioProber);
+reader_methods!(TokioProber, tokio_seekable, tokio_forward);
 
 impl TokioProber<'_> {
   /// Opens the file at `path` with Tokio's `File` and probes it as a seekable reader. Its final component is the
@@ -71,8 +71,10 @@ impl TokioProber<'_> {
   /// When the future is polled outside a Tokio runtime: Tokio runs file operations on the blocking pool of the
   /// runtime, and panics without one.
   pub async fn probe_file(&self, path: impl AsRef<Path>) -> Result<MediaReport, Error> {
+    let path = path.as_ref();
     let file = File::open(path).await.map_err(Error::not_opened)?;
-    self.probe_reader(file).await
+    let source = crate::prober::connect::tokio_file(self.prober, file);
+    self.prober.probe_async(source, Some(path)).await
   }
 
   /// Opens the file at `path` with Tokio's `File` and detects its format as a seekable reader's. Its final
@@ -89,7 +91,10 @@ impl TokioProber<'_> {
   /// When the future is polled outside a Tokio runtime, as [`TokioProber::probe_file`] says.
   pub async fn detect_file(&self, path: impl AsRef<Path>) -> Result<Detection, Error> {
     let file = File::open(path).await.map_err(Error::not_opened)?;
-    self.detect_reader(file).await
+    self
+      .prober
+      .detect_async(crate::prober::connect::tokio_file(self.prober, file))
+      .await
   }
 }
 

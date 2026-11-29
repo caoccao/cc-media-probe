@@ -36,7 +36,7 @@ pub const FILE_NAME_NAME: &str = "file_name";
 pub const FORMAT_OPTION_NAME: &str = "format_option";
 
 /// The largest confidence (`api.md` section 8).
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const LARGEST_CONFIDENCE: u8 = 100;
 
 /// The message of a confidence beyond 100 (`json-output.md` section 4.3).

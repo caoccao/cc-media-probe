@@ -18,9 +18,8 @@
 //! `AsynchronousProber`, the handle of a prober for async positional sources (`api.md` section 9.1), which needs
 //! no feature.
 
-use std::future::ready;
-
 use super::AsyncPositionalSource;
+use crate::prober::connect;
 use crate::{Detection, Error, MediaReport, Prober};
 
 /// Borrows a prober to probe and detect async positional sources with its options. [`Prober::asynchronous`] gives
@@ -79,8 +78,7 @@ impl AsynchronousProber<'_> {
     &self,
     source: Source,
   ) -> Result<MediaReport, Error> {
-    // This build reads nothing of the source, so the outcome is ready at once.
-    ready(self.prober.probe_input(source)).await
+    self.prober.probe_async(connect::async_positional(source), None).await
   }
 
   /// Detects the format of the caller's own async positional source. Pass `&mut source` to keep it, or
@@ -91,8 +89,7 @@ impl AsynchronousProber<'_> {
   ///
   /// `SourceFailed` for a source that fails, and nothing else.
   pub async fn detect_source<Source: AsyncPositionalSource + Unpin>(&self, source: Source) -> Result<Detection, Error> {
-    // This build reads nothing of the source, so the outcome is ready at once.
-    ready(Ok(self.prober.detect_input(source))).await
+    self.prober.detect_async(connect::async_positional(source)).await
   }
 }
 

@@ -241,18 +241,18 @@ crate::form::checked_form!(SourceEntry from SourceEntryForm);
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 impl SourceEntry {
-  /// The entry of a primary input that opened, without a path. Plan Phase 3, task 6, gives it the bytes read and
-  /// the path of a file, with the adapters of every input.
-  pub(crate) fn opened_primary() -> SourceEntry {
+  /// The entry of the primary input, which opened, or failed later, after delivering `bytes_read` bytes, with the
+  /// path of a file that the library opened itself (`api.md` section 6.15).
+  pub(crate) fn primary(outcome: SourceOutcome, bytes_read: u64, path: Option<PortablePath>) -> SourceEntry {
     SourceEntry {
       identifier: SourceIdentifier::primary(),
       role: SourceRole::Primary,
       attempted_identity: None,
-      outcome: SourceOutcome::Opened,
+      outcome,
       reason: None,
-      bytes_read: None,
+      bytes_read: Some(bytes_read),
       alias_of: None,
-      path: None,
+      path,
     }
   }
 }

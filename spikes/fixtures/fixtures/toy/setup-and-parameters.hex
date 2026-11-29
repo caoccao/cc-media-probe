@@ -1,5 +1,5 @@
 description: one stream in packet mode whose header, a setup and a parameters unit, fills one packet
-source: the draft of the toy format and its codec, spikes/input/README.md sections 2 and 3
+source: the toy format of this project and its codec, docs/design/toy-format.md sections 2 and 3
 target: toy
 outcome: report
 length: 48
@@ -10,7 +10,7 @@ length: 48
 case: short-reads pieces=40,8
 case: small-header-limit limit.header_bytes_per_stream=8
 ---
-## Toy format (spikes/input/README.md section 2): the file header
+## Toy format (docs/design/toy-format.md section 2): the file header
 "CCToy" 00              # signature, "CCToy" and a zero byte
 01                      # version 1
 00                      # flags: none is defined
@@ -32,7 +32,7 @@ case: small-header-limit limit.header_bytes_per_stream=8
 # with the packet's known length, 12, as the container knows them.
 @seed target=toy_codec representation=one_byte_lengths context=000000000c outcome=parsed
 
-## Toy codec (spikes/input/README.md section 3): the setup, kind 1
+## Toy codec (docs/design/toy-format.md section 3): the setup, kind 1
 01                      # kind 1: setup
 06                      # length 6
 01 40                   # width 320

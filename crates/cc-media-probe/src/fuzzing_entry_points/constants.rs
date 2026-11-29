@@ -38,3 +38,5 @@ pub const UNKNOWN: &str = "unknown";
 pub const INSUFFICIENT_DATA: &str = "insufficient_data";
 /// The outcome of a walk that waited for a read, which bytes in memory never do.
 pub const PENDING: &str = "pending";
+/// The outcome of a container input whose source failed, the error kind's name, which bytes in memory never give.
+pub const SOURCE_FAILED: &str = "source_failed";

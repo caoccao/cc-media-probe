@@ -22,5 +22,7 @@ mod constants;
 mod identity;
 mod support_level;
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use constants::TOY_NAME;
 pub use identity::Format;
 pub use support_level::SupportLevel;

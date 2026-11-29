@@ -70,12 +70,24 @@ impl Observations {
 
   /// Whether the observations hold a source table of their own, which names each source once and holds the primary
   /// input, and diagnostics that name its sources and no stream, since no stream is known before an inventory, as
-  /// the maintainer chose at the review of the third slice's first part (`json-output.md` section 10).
+  /// the maintainer chose at the review of the third slice's first part (`json-output.md` section 10). No entry of
+  /// format details of a known kind has an owner either, since no entity is known before an inventory, as the second
+  /// review of plan Phase 3, task 6, asked, which read an exact value of the stream 999; an owner of a kind of a newer
+  /// version is not checked.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
+    use crate::model::EntityKind;
     let sources = crate::source::table_identifiers(&self.sources)?;
     if self.diagnostics.iter().any(|diagnostic| diagnostic.stream().is_some()) {
       return Err(super::constants::OBSERVED_STREAM_MESSAGE);
+    }
+    let owned = self
+      .format_details
+      .iter()
+      .flat_map(|details| crate::details::detail_owners(details.shared()))
+      .any(|owner| !matches!(owner.kind(), EntityKind::Unrecognized(_)));
+    if owned {
+      return Err(super::constants::OBSERVED_OWNER_MESSAGE);
     }
     let named = self
       .diagnostics
@@ -85,6 +97,19 @@ impl Observations {
       Ok(())
     } else {
       Err(crate::source::UNKNOWN_SOURCE_MESSAGE)
+    }
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Observations {
+  /// What a probe observed before its stream inventory: its diagnostics and its source table, without format
+  /// details, which no format with a walker has before its inventory yet.
+  pub(crate) fn new(diagnostics: Vec<Diagnostic>, sources: Vec<SourceEntry>) -> Observations {
+    Observations {
+      format_details: None,
+      diagnostics,
+      sources,
     }
   }
 }

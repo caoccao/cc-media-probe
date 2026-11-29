@@ -27,6 +27,8 @@ mod offset;
 mod outcome;
 mod portable_path;
 mod positional;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod primary_input;
 mod raw_path;
 #[cfg(feature = "serde")]
 mod request_reasons;
@@ -45,6 +47,8 @@ pub use portable_path::PortablePath;
 pub use positional::PositionalSource;
 #[cfg(test)]
 pub(crate) use positional::tests::Ranges;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use primary_input::PrimaryInput;
 pub use raw_path::{RawPath, RawPathEncoding};
 #[cfg(feature = "serde")]
 pub(crate) use request_reasons::{request_reasons_not_kept, requests_agree};

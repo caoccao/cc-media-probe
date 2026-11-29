@@ -25,7 +25,9 @@ mod contents;
 mod diagnostics;
 mod streams;
 
+pub(crate) use completeness::{completeness, reason};
 pub(crate) use contents::report;
+pub(crate) use diagnostics::diagnostic;
 
 #[cfg(test)]
 mod tests;

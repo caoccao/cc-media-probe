@@ -163,6 +163,37 @@ impl Detection {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Detection {
+  /// The detection that identified `format` at `confidence`.
+  pub(crate) fn of_format(format: Format, confidence: Confidence, usage: Usage) -> Detection {
+    let outcome = DetectionOutcome::Identified;
+    let (format, confidence) = (Some(format), Some(confidence));
+    Detection {
+      outcome,
+      format,
+      confidence,
+      ..Detection::unmatched(None, usage)
+    }
+  }
+
+  /// The detection that had too few bytes to decide, with the least length that decides and the reason, the input's
+  /// end or a limit, where each is known.
+  pub(crate) fn insufficient(
+    bytes_needed: Option<u64>,
+    insufficient_reason: Option<Reason>,
+    usage: Usage,
+  ) -> Detection {
+    let outcome = DetectionOutcome::InsufficientData;
+    Detection {
+      outcome,
+      bytes_needed,
+      insufficient_reason,
+      ..Detection::unmatched(None, usage)
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::Detection;

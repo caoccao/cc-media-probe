@@ -23,7 +23,7 @@ use super::{DeclaredStream, Finding, FindingKind, Shortfall, Walk, walk_file};
 use crate::completeness::Part;
 use crate::input::{Memory, poll_once};
 use crate::toy::detection::detect;
-use crate::{Limit, Limits};
+use crate::{Limit, Limits, Prober};
 
 pub(super) const TRUNCATED: Option<Shortfall> = Some(Shortfall::TruncatedInput);
 pub(super) const DAMAGED: Option<Shortfall> = Some(Shortfall::DamagedStructure);
@@ -31,9 +31,11 @@ pub(super) const DAMAGED: Option<Shortfall> = Some(Shortfall::DamagedStructure);
 /// The walk of `bytes`, a toy file, under `limits`.
 pub(super) fn walked_under(bytes: &[u8], limits: &Limits) -> Walk {
   let mut source = Memory::new(bytes);
-  let first_element = poll_once(detect(&mut source)).unwrap().unwrap();
-  let mut walk = Walk::new(limits);
-  poll_once(walk_file(&mut source, &mut walk, first_element)).unwrap();
+  let first_element = poll_once(detect(&mut source)).unwrap().unwrap().unwrap();
+  let mut walk = Walk::new(&Prober::new().with_limits(limits.clone()));
+  poll_once(walk_file(&mut source, &mut walk, first_element))
+    .unwrap()
+    .unwrap();
   walk
 }
 
@@ -56,7 +58,7 @@ pub(super) fn findings(walk: &Walk) -> Vec<(FindingKind, u64)> {
   walk
     .diagnostics
     .iter()
-    .map(|finding| (finding.kind, finding.offset))
+    .map(|finding| (finding.kind, finding.offset.unwrap()))
     .collect()
 }
 
@@ -248,7 +250,7 @@ fn counts_the_diagnostics_beyond_their_limit_without_a_part_that_they_stopped() 
   assert_eq!(
     walk.diagnostics,
     [Finding {
-      offset: 25,
+      offset: Some(25),
       kind: FindingKind::UnknownElement,
       stream: None
     }]
@@ -336,8 +338,10 @@ fn walks_lists_nested_deeper_than_a_stack_allows_and_stops_at_a_raised_limit() {
 
 /// The walk of `bytes` from `start`, without detection, as of a source that shrank after detection read the file.
 fn walked_from(bytes: &[u8], start: u64) -> Walk {
-  let mut walk = Walk::new(&Limits::new());
-  poll_once(walk_file(&mut Memory::new(bytes), &mut walk, start)).unwrap();
+  let mut walk = Walk::new(&Prober::new());
+  poll_once(walk_file(&mut Memory::new(bytes), &mut walk, start))
+    .unwrap()
+    .unwrap();
   walk
 }
 

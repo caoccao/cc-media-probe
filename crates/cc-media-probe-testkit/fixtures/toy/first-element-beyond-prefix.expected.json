@@ -1,0 +1,71 @@
+{
+  "attachments": [],
+  "chapter_editions": [],
+  "completeness": {
+    "attachments": "not_applicable",
+    "chapters": "not_applicable",
+    "companions": "not_applicable",
+    "detection": "complete",
+    "discovery": "complete",
+    "headers": "complete",
+    "reasons": [],
+    "record": {
+      "exhausted": [],
+      "first_reasons": [],
+      "first_stopped": [],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "tags": "complete",
+    "timing": "not_applicable"
+  },
+  "diagnostics": [],
+  "external_references": [],
+  "format": "toy",
+  "inventory_class": "declared",
+  "programs": [],
+  "schema_version": "1.0",
+  "sources": [
+    {
+      "identifier": "0",
+      "outcome": "opened",
+      "role": "primary"
+    }
+  ],
+  "streams": [],
+  "tag_sets": [
+    {
+      "attachment_targets": [],
+      "chapter_targets": [],
+      "edition_targets": [],
+      "stream_targets": [],
+      "superseded": false,
+      "tags": [
+        {
+          "countries": [],
+          "key": "title",
+          "languages": [],
+          "name": {
+            "as_written": "TITL",
+            "bytes": "5449544c"
+          },
+          "value": {
+            "kind": "text",
+            "text": "Far"
+          }
+        }
+      ],
+      "target_scope": "whole_file"
+    }
+  ],
+  "usage": {
+    "companion_requests": 0,
+    "decompressed_output": 0,
+    "retained_data": 0,
+    "retained_payloads": 0,
+    "sources_opened": 0,
+    "work_units": 1
+  }
+}

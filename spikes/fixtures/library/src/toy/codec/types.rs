@@ -16,7 +16,7 @@
 */
 
 //! The types of the toy codec's parsing contract (plan section 7.4), as the I/O spike's parser has them
-//! (`spikes/input/src/codec/types.rs`), reduced to what the outcomes need: the stream's input, the context of one
+//! (the library's `crates/cc-media-probe/src/toy/codec/types.rs` now), reduced to what the outcomes need: the stream's input, the context of one
 //! call, the continuation value, the outcome and the consumption.
 
 use super::super::constants::{MALFORMED, NEEDS_MORE_BYTES, NO_HEADER_PRESENT, PARSED, PARTIALLY_PARSED_BY_DESIGN};

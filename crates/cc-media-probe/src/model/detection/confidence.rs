@@ -77,6 +77,14 @@ impl<'input> serde::Deserialize<'input> for Confidence {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Confidence {
+  /// The confidence of `value`, at most the largest, 100.
+  pub(crate) fn of(value: u8) -> Confidence {
+    Confidence(value.min(super::constants::LARGEST_CONFIDENCE))
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::Confidence;

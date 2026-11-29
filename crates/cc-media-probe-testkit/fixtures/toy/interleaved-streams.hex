@@ -1,0 +1,80 @@
+description: two streams in packet mode, the second's only header passing while the first still waits
+source: the toy format of this project and its codec, docs/design/toy-format.md sections 2 and 3
+target: none
+length: 1048674
+# The I/O spike's case of two interleaved streams on a forward-only reader (plan Phase 3, task 1): stream 1's setup
+# waits for its parameters across a packet of 1 MiB of payload, while stream 2's only header, a setup without
+# parameters, passes in between. One traversal offers every packet to its stream's assembler as it is reached
+# (plan section 7.4), so stream 2's header is taken then, though it has left the forward-only window of 1 MiB by
+# the time stream 1's parameters arrive. The header assembler of plan Phase 3, task 16, offers the packets; until
+# then both headers are pending their parser. The file is longer than a fuzz input, so its seed is stream 2's
+# header alone (docs/design/test-kit.md section 6.2).
+---
+## Toy format (docs/design/toy-format.md section 2.1): the file header
+"CCToy" 00              # signature, "CCToy" and a zero byte
+01                      # version 1
+00                      # flags: none is defined
+00 00 00 0c             # offset of the first element: 12, right after the header
+
+## Toy format (section 2.3): the first stream's declaration, element STRM
+"STRM"                  # code
+00 00 00 07             # length of the body: 7
+01                      # stream number 1
+00                      # framing 0: packet mode
+00                      # representation 0: units with one-byte lengths
+"TCOD"                  # codec code: the toy codec
+
+## Toy format (section 2.3): the second stream's declaration, element STRM
+"STRM"                  # code
+00 00 00 07             # length of the body: 7
+02                      # stream number 2
+00                      # framing 0: packet mode
+00                      # representation 0: units with one-byte lengths
+"TCOD"                  # codec code: the toy codec
+
+## Toy format (section 2.3): stream 1's first packet, element PACK
+"PACK"                  # code
+00 00 00 09             # length of the body: 9
+01                      # stream number 1
+
+## Toy codec (docs/design/toy-format.md section 3.1): stream 1's setup, kind 1, whose parameters come later
+01                      # kind 1: setup
+06                      # length 6
+01 40                   # width 320
+00 f0                   # height 240
+01                      # parameter count 1
+00                      # flags: none, so the parameters can be read
+
+## Toy format (section 2.3): stream 2's only packet, element PACK
+"PACK"                  # code
+00 00 00 09             # length of the body: 9
+02                      # stream number 2
+# Stream 2's whole header, a seed of the codec target as a packet of its own 8 bytes.
+@seed target=toy_codec representation=one_byte_lengths context=0000000008 outcome=parsed
+
+## Toy codec (section 3.1): stream 2's setup, kind 1, without parameters
+01                      # kind 1: setup
+06                      # length 6
+03 20                   # width 800
+02 58                   # height 600
+00                      # parameter count 0, which completes the header
+00                      # flags: none
+@end
+
+## Toy format (section 2.3): stream 1's second packet, element PACK
+"PACK"                  # code
+00 10 00 01             # length of the body: 1048577
+01                      # stream number 1
+
+## Toy codec (section 3.2): a payload unit's kind byte and payload, which carry none of stream 1's parameters
+00 * 1048576            # kind 0: payload, and the packet's remaining bytes
+
+## Toy format (section 2.3): stream 1's third packet, element PACK
+"PACK"                  # code
+00 00 00 05             # length of the body: 5
+01                      # stream number 1
+
+## Toy codec (section 3.1): stream 1's parameters, kind 2
+02                      # kind 2: parameters
+02                      # length 2: the setup's one 16-bit parameter
+00 07                   # parameter 7

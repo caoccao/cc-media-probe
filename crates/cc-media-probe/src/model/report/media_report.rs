@@ -337,6 +337,8 @@ pub(crate) struct ReportContents {
   pub(crate) usage: Usage,
   /// The source table.
   pub(crate) sources: Vec<SourceEntry>,
+  /// The format's typed details.
+  pub(crate) format_details: Option<FormatDetails>,
 }
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -367,7 +369,7 @@ impl MediaReport {
       inventory_class: contents.inventory_class,
       usage: contents.usage,
       sources: contents.sources,
-      format_details: None,
+      format_details: contents.format_details,
     }
   }
 }

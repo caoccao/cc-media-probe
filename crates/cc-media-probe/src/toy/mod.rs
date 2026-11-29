@@ -22,8 +22,8 @@
 //!
 //! The format's constants, headers and companion names; the codec's parser; detection; the walker, written once as
 //! `async` code over the internal source of `input/` (D8); and the mapping onto the report. The fuzz targets
-//! `toy` and `toy_codec` of `fuzzing_entry_points` reach the walker and the parser over bytes in memory, and plan
-//! Phase 3, task 6, connects every input of the public API.
+//! `toy` and `toy_codec` of `fuzzing_entry_points` reach the walker and the parser over bytes in memory, and every
+//! input of the public API reaches them through a prober with the toy format (plan Phase 3, task 6).
 
 mod codec;
 mod constants;
@@ -36,5 +36,4 @@ mod report;
 mod walker;
 
 pub(crate) use codec::{Context, Continuation, Framing, Input, Representation, parse};
-pub(crate) use detection::Rejection;
-pub(crate) use probe::{NoReport, probe};
+pub(crate) use probe::{detect_format, probe};

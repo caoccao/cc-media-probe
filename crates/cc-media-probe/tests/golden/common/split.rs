@@ -22,6 +22,11 @@
 //!   bytes read and peak working memory, and each source entry's bytes read and path;
 //! - an error's observations: each source entry's bytes read and path.
 //!
+//! A report's `size` has no twin: beyond 2^53 − 1 it is absent, and the format's details keep its exact value
+//! beside a diagnostic (R24; `json-output.md` sections 4.2 and 8), which stay semantic, as the second review of plan
+//! Phase 3, task 6, found the twin `size_exact` listed here. No fixture reaches such a size, since every adapter reads
+//! the fixture's own bytes and each source that states a length states theirs.
+//!
 //! The adapter part is keyed by JSON pointer (RFC 6901), so each value keeps its place. The native details of an
 //! error record, its operating system's code and the messages of its causes, differ by platform and stay in the
 //! semantic part as placeholders: whether each is there, and how many messages, is compared, and their text is
@@ -43,7 +48,7 @@ const USAGE_MEMBERS: [&str; 4] = [
   "peak_working_memory_exact",
 ];
 /// The members of a record that belong to the adapter part.
-const RECORD_MEMBERS: [&str; 2] = ["size", "size_exact"];
+const RECORD_MEMBERS: [&str; 1] = ["size"];
 /// The member that only an error record has.
 const KIND: &str = "kind";
 /// An error record's operating system's code.

@@ -43,6 +43,10 @@
 //! Its fourth review read a source failure whose observations held a companion not found beside no first reason, so
 //! an observed companion that was not opened, not found, declined or refused by a limit, needs the first reason of
 //! the companions, which the record keeps whatever the limits (sections 5.3 and 6.15).
+//!
+//! The second review of plan Phase 3, task 6, read a report of AVI with the toy format's details, so observed format
+//! details of a known kind are of the error's format, as a report's are of its own, and need one; a kind of a newer
+//! version is not checked.
 
 use std::collections::HashSet;
 
@@ -93,6 +97,9 @@ pub(super) fn check_references(parts: &ErrorParts) -> Result<(), &'static str> {
   if !formats_agree(parts) || !limits_stopped(parts) {
     return Err(ERROR_REFERENCES_MESSAGE);
   }
+  if !observed_details_fit(parts) {
+    return Err(crate::details::DETAILS_FORMAT_MESSAGE);
+  }
   let observed = parts.observations.as_ref().map(Observations::sources);
   if !observed.is_none_or(|sources| requests_agree(sources, first_reasons)) {
     return Err(REQUEST_REASON_MESSAGE);
@@ -123,6 +130,16 @@ fn failed_source_failed(parts: &ErrorParts, table: &[SourceEntry]) -> bool {
       .filter(|entry| entry.identifier() == source)
       .all(|entry| matches!(entry.outcome(), SourceOutcome::Failed | SourceOutcome::Unrecognized(_)))
   })
+}
+
+/// Whether the observations' format details are of a kind that the error's format has.
+fn observed_details_fit(parts: &ErrorParts) -> bool {
+  matches!(parts.kind, ErrorKind::Unrecognized(_))
+    || parts
+      .observations
+      .as_ref()
+      .and_then(Observations::format_details)
+      .is_none_or(|details| details.fits(parts.format.as_ref()))
 }
 
 /// Whether a partial report stands beside the error's format, and is of it when both are of this version.

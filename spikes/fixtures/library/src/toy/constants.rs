@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The values of the toy format and of its codec (`spikes/input/README.md` sections 2 and 3), and the names of the
+//! The values of the toy format and of its codec (`docs/design/toy-format.md` sections 2 and 3), and the names of the
 //! outcomes as fixtures record them.
 
 /// The signature, `CCToy` and a zero byte.

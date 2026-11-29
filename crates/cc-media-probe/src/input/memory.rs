@@ -15,72 +15,88 @@
 * limitations under the License.
 */
 
-//! `Memory`, bytes in memory, read in place without a cache.
+//! `Memory`, the bytes of `probe_bytes`, read in place without a cache.
 
 use std::future::{Future, ready};
+use std::io;
 
-use super::InternalSource;
+use super::{Delivery, Failure, InternalSource};
+use crate::utilities::{narrow, widen};
 
-/// Bytes in memory, read in place. Their length is known, so the end needs no read.
-#[derive(Clone, Copy, Debug)]
+/// Bytes in memory, read in place. Their length is known, so the end needs no read. Every byte copied out counts as
+/// delivered, as plan section 7.5 counts the bytes of every source.
+#[derive(Debug)]
 pub(crate) struct Memory<'bytes> {
   bytes: &'bytes [u8],
+  delivered: u64,
 }
 
 impl Memory<'_> {
   /// The source over `bytes`.
   pub(crate) fn new(bytes: &[u8]) -> Memory<'_> {
-    Memory { bytes }
+    Memory { bytes, delivered: 0 }
   }
 
-  /// Copies what `bytes` hold at `position` into `buffer`, as far as both reach.
-  fn copy(&self, position: u64, buffer: &mut [u8]) -> usize {
-    let start = usize::try_from(position).map_or(self.bytes.len(), |start| start.min(self.bytes.len()));
+  /// Copies what `bytes` hold at `position` into `buffer`, as far as both reach, and counts the copy.
+  fn copy(&mut self, position: u64, buffer: &mut [u8]) -> usize {
+    let start = narrow(position).min(self.bytes.len());
     let available = self.bytes.get(start..).unwrap_or_default();
     let count = buffer.len().min(available.len());
     if let (Some(target), Some(origin)) = (buffer.get_mut(..count), available.get(..count)) {
       target.copy_from_slice(origin);
     }
+    self.delivered = self.delivered.saturating_add(widen(count));
     count
   }
 }
 
 impl InternalSource for Memory<'_> {
-  fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = usize> {
-    ready(self.copy(position, buffer))
+  fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = Result<Delivery, Failure>> {
+    ready(Ok(Delivery::Bytes(self.copy(position, buffer))))
   }
 
-  fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<usize> {
-    Some(self.copy(position, buffer))
+  fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<Delivery> {
+    Some(Delivery::Bytes(self.copy(position, buffer)))
   }
 
   fn delivered_before(&self, position: u64) -> bool {
-    self.length().is_some_and(|length| position <= length)
+    position <= widen(self.bytes.len())
   }
 
-  fn length(&self) -> Option<u64> {
-    u64::try_from(self.bytes.len()).ok()
+  fn length(&mut self) -> impl Future<Output = io::Result<Option<u64>>> {
+    ready(Ok(self.observed_length()))
+  }
+
+  fn observed_length(&self) -> Option<u64> {
+    Some(widen(self.bytes.len()))
+  }
+
+  fn bytes_read(&self) -> u64 {
+    self.delivered
   }
 }
 
 #[cfg(test)]
 mod tests {
   use super::Memory;
-  use crate::input::{InternalSource, poll_once};
+  use crate::input::{Delivery, InternalSource, poll_once};
 
   #[test]
-  fn reads_in_place_and_knows_its_end() {
+  fn reads_in_place_counts_what_it_copies_and_knows_its_end() {
     let bytes = [7, 8, 9];
     let mut source = Memory::new(&bytes);
     let mut buffer = [0; 2];
-    assert_eq!(source.read_now(2, &mut buffer), Some(1));
+    assert_eq!(source.read_now(2, &mut buffer), Some(Delivery::Bytes(1)));
     assert_eq!(buffer[0], 9);
-    assert_eq!(poll_once(source.read_at(0, &mut buffer)), Some(2));
-    assert_eq!(buffer, [7, 8]);
-    assert_eq!(source.read_now(3, &mut buffer), Some(0));
-    assert_eq!(source.read_now(u64::MAX, &mut buffer), Some(0));
-    assert_eq!(source.length(), Some(3));
+    let read = poll_once(source.read_at(0, &mut buffer)).unwrap().unwrap();
+    assert_eq!((read, buffer), (Delivery::Bytes(2), [7, 8]));
+    assert_eq!(source.read_now(3, &mut buffer), Some(Delivery::Bytes(0)));
+    assert_eq!(source.read_now(u64::MAX, &mut buffer), Some(Delivery::Bytes(0)));
+    assert_eq!(poll_once(source.length()).unwrap().unwrap(), Some(3));
     assert!(source.delivered_before(0) && source.delivered_before(3));
     assert!(!source.delivered_before(4));
+    assert_eq!(source.bytes_read(), 3);
+    source.end_detection();
+    assert_eq!(source.bytes_read(), 3);
   }
 }

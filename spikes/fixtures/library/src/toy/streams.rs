@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The streams of a toy walk (`spikes/input/README.md` section 2): each declaration's framing, representation and
+//! The streams of a toy walk (`docs/design/toy-format.md` section 2): each declaration's framing, representation and
 //! codec, and an assembler for the toy codec alone, which offers each packet of its stream to the parser with the
 //! continuation of the last call, until the parser reaches a final outcome. In packet mode each packet is one call
 //! with its known length, and a packet that the input's end cut short is a call with the bytes that arrived, which

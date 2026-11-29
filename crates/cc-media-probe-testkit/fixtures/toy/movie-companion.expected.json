@@ -1,0 +1,74 @@
+{
+  "attachments": [],
+  "chapter_editions": [],
+  "completeness": {
+    "attachments": "not_applicable",
+    "chapters": "not_applicable",
+    "companions": "not_applicable",
+    "detection": "complete",
+    "discovery": "complete",
+    "headers": "complete",
+    "reasons": [],
+    "record": {
+      "exhausted": [],
+      "first_reasons": [],
+      "first_stopped": [],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "tags": "complete",
+    "timing": "not_applicable"
+  },
+  "diagnostics": [],
+  "external_references": [],
+  "format": "toy",
+  "inventory_class": "declared",
+  "programs": [],
+  "schema_version": "1.0",
+  "sources": [
+    {
+      "identifier": "0",
+      "outcome": "opened",
+      "role": "primary"
+    }
+  ],
+  "streams": [
+    {
+      "codec": {
+        "candidates": [],
+        "codec": "toy",
+        "has_every_candidate": true,
+        "raw_identifiers": [
+          {
+            "namespace": "toy_codec_code",
+            "value": "54434f44"
+          }
+        ]
+      },
+      "disposition": {},
+      "header_status": {
+        "identification": "pending_parser",
+        "state": "identified"
+      },
+      "index": 0,
+      "kind": "video",
+      "languages": [],
+      "native_identifier": "1",
+      "titles": [],
+      "video": {
+        "frame_rate_mode": "unknown"
+      }
+    }
+  ],
+  "tag_sets": [],
+  "usage": {
+    "companion_requests": 0,
+    "decompressed_output": 0,
+    "retained_data": 0,
+    "retained_payloads": 0,
+    "sources_opened": 0,
+    "work_units": 2
+  }
+}

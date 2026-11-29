@@ -128,6 +128,14 @@ impl PartReason {
       reason,
     }
   }
+
+  /// The reason that `part` fell short, of the primary input, as a source failure names the source that failed.
+  pub(crate) fn of_primary(part: Part, reason: Reason) -> PartReason {
+    PartReason {
+      source_identifier: Some(SourceIdentifier::primary()),
+      ..PartReason::new(part, reason)
+    }
+  }
 }
 
 #[cfg(test)]

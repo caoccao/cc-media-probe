@@ -25,7 +25,10 @@
 //! of the skeleton's first slice). The completeness checks itself, alone as here. The bytes that the source entries
 //! read add up to at most the usage's bytes read, which every source charges (third review of the third slice's
 //! first part). What the report names exists in it (`references`), a section that was not requested holds nothing
-//! (`skipped`), and a shortfall that its own records state is recorded in its completeness (`shortfalls`).
+//! (`skipped`), and a shortfall that its own records state is recorded in its completeness (`shortfalls`). As the
+//! second review of plan Phase 3, task 6, asked, which read an AVI report with the toy format's details and a size
+//! beside its exact value, format details of a known kind are of the report's format, and a field of the whole report
+//! never stands beside its exact value (`exact_fields`).
 
 use super::{InventoryClass, MediaReport};
 use crate::Format;
@@ -124,6 +127,14 @@ fn check_report(report: &MediaReport) -> Result<(), &'static str> {
   if !crate::source::bytes_read_within(&report.sources, report.usage.bytes_read()) {
     return Err(crate::source::BYTES_READ_MESSAGE);
   }
+  if !report
+    .format_details
+    .as_ref()
+    .is_none_or(|details| details.fits(Some(&report.format)))
+  {
+    return Err(crate::details::DETAILS_FORMAT_MESSAGE);
+  }
+  super::exact_fields::check_exact_fields(report)?;
   super::references::check_references(report)?;
   super::skipped::check_skipped(report)?;
   super::shortfalls::check_shortfalls(report)

@@ -20,9 +20,10 @@
 
 /// Writes `probe_reader`, `probe_stream`, `detect_reader` and `detect_stream` for the handle `$handle`, a struct
 /// that borrows its prober as `prober`, with the bounds of the `AsyncRead` and `AsyncSeek` in scope where the macro
-/// is called. This build reads nothing of the input, so each outcome is ready at once.
+/// is called, and `$seekable` and `$forward`, the constructors of `crate::prober::connect` that give the runtime's
+/// readers their internal sources.
 macro_rules! reader_methods {
-  ($handle:ident) => {
+  ($handle:ident, $seekable:ident, $forward:ident) => {
     impl $handle<'_> {
       /// Probes a seekable reader, the whole input from its byte 0, as [`Prober::probe_reader`] probes a blocking
       /// one. Pass `&mut reader` to keep it, or `Box::pin(reader)` for a reader that is not `Unpin`; its position
@@ -36,7 +37,8 @@ macro_rules! reader_methods {
         &self,
         reader: Reader,
       ) -> Result<MediaReport, Error> {
-        std::future::ready(self.prober.probe_input(reader)).await
+        let source = $crate::prober::connect::$seekable(reader);
+        self.prober.probe_async(source, None).await
       }
 
       /// Probes a forward-only reader from where it stands, as [`Prober::probe_stream`] probes a blocking one. Pass
@@ -48,7 +50,8 @@ macro_rules! reader_methods {
       ///
       /// As [`Prober::probe_stream`].
       pub async fn probe_stream<Reader: AsyncRead + Unpin>(&self, reader: Reader) -> Result<MediaReport, Error> {
-        std::future::ready(self.prober.probe_input(reader)).await
+        let source = $crate::prober::connect::$forward(reader);
+        self.prober.probe_async(source, None).await
       }
 
       /// Detects the format of a seekable reader, from its byte 0. Pass `&mut reader` to keep it, or
@@ -62,7 +65,10 @@ macro_rules! reader_methods {
         &self,
         reader: Reader,
       ) -> Result<Detection, Error> {
-        std::future::ready(Ok(self.prober.detect_input(reader))).await
+        self
+          .prober
+          .detect_async($crate::prober::connect::$seekable(reader))
+          .await
       }
 
       /// Detects the format of a forward-only reader, from where it stands, reading only the pinned prefix. Pass
@@ -74,7 +80,10 @@ macro_rules! reader_methods {
       ///
       /// `SourceFailed` for a reader that fails, and nothing else.
       pub async fn detect_stream<Reader: AsyncRead + Unpin>(&self, reader: Reader) -> Result<Detection, Error> {
-        std::future::ready(Ok(self.prober.detect_input(reader))).await
+        self
+          .prober
+          .detect_async($crate::prober::connect::$forward(reader))
+          .await
       }
     }
   };

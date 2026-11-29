@@ -1,5 +1,5 @@
 description: one stream in stream mode whose header, a setup and a parameters unit, comes in two packets
-source: the draft of the toy format and its codec, spikes/input/README.md sections 2 and 3
+source: the toy format of this project and its codec, docs/design/toy-format.md sections 2 and 3
 target: toy
 outcome: report
 length: 57
@@ -7,7 +7,7 @@ length: 57
 # header in two deliveries, whatever the reads, and parses the second only with the continuation of the first:
 # a continuation that is lost leaves the parameters without their setup, which is malformed.
 ---
-## Toy format (spikes/input/README.md section 2): the file header
+## Toy format (docs/design/toy-format.md section 2): the file header
 "CCToy" 00              # signature, "CCToy" and a zero byte
 01                      # version 1
 00                      # flags: none is defined
@@ -26,7 +26,7 @@ length: 57
 00 00 00 09             # length of the body: 9
 01                      # stream number 1
 
-## Toy codec (spikes/input/README.md section 3): the setup, kind 1, the first delivery
+## Toy codec (docs/design/toy-format.md section 3): the setup, kind 1, the first delivery
 01                      # kind 1: setup
 06                      # length 6
 01 40                   # width 320

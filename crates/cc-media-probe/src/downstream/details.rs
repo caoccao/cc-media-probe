@@ -24,7 +24,7 @@ use crate as cc_media_probe;
 no_exhaustive_match! {
   in [cc_media_probe::details];
   CodecDetails { Unrecognized(..) }
-  FormatDetails { Unrecognized(..) }
+  FormatDetails { Unrecognized(..); if any(fuzzing, cc_media_probe_repository) => Toy(..) }
   ObservedValue { Count(..), Time(..), Unrecognized(..) }
 }
 
@@ -37,4 +37,12 @@ no_struct_literal! {
   ObservedBound,
   StoredValue::<bool>,
   UnrecognizedDetails::<cc_media_probe::details::FormatDetails>,
+}
+
+// The toy format's details, under the configuration of their type, as the second review of plan Phase 3, task 6,
+// asked.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+no_struct_literal! {
+  in [cc_media_probe::details];
+  ToyDetails,
 }

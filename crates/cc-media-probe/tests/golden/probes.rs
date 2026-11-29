@@ -25,7 +25,9 @@
 //! the others as the hint. A hint-only case gives those others its hint, and a nameless case none, without the file
 //! adapters. The file adapters' retained-data limit is raised by their path's charge, so that the rest of their probe
 //! has the others' budget exactly. The readers and the custom sources deliver in the case's pieces and count their
-//! reads, and the async ones are pending once before each read. Every reader and source borrows the fixture's
+//! reads, and the async ones are pending once before each read. The file adapters open their file themselves, so the
+//! repository-only source counter counts their reads inside the library (`docs/design/test-kit.md` section 7). Every
+//! reader and source borrows the fixture's
 //! bytes, which none copies, as the third review of plan Phase 3, task 4, asked. Each result's text reads back
 //! through the library's strict reader before it is kept (`common::round_trip`).
 
@@ -34,6 +36,7 @@ use std::io::Cursor;
 use std::path::Path;
 
 use cc_media_probe::fuzzing_entry_points::prober;
+use cc_media_probe::repository_entry_points::{SourceCounter, with_source_counter};
 use cc_media_probe::{Error, Limits, MediaReport, Prober};
 use cc_media_probe_testkit::fixture::Fixture;
 use cc_media_probe_testkit::readers::{CountingReader, Counts, FaultingReader};
@@ -53,9 +56,8 @@ pub struct Probed {
   pub forward_only: bool,
   /// The report or error record in the JSON form.
   pub record: Value,
-  /// The reads that the adapter's counter saw, where the test counts them. The file adapters' are counted by the
-  /// repository-only counter of `docs/design/test-kit.md` section 7, which the I/O layer of plan Phase 3, task 6,
-  /// brings.
+  /// The reads that the adapter's counter saw, where the test counts them: every adapter but bytes in memory. The
+  /// file adapters' are counted by the repository-only counter of `docs/design/test-kit.md` section 7.
   pub counts: Option<Counts>,
   /// The limits that the adapter was given: the case's, the file adapters' raised by their file's path.
   pub limits: Limits,
@@ -106,16 +108,18 @@ pub fn probes(fixture: &Fixture, conditions: &Conditions, folder: &Path, charge:
     let path = folder.join(fixture.file_name());
     fs::write(&path, bytes).unwrap();
     let limits = raised(&conditions.limits, charge);
-    let filed = prober(None).with_limits(limits.clone());
-    let file = |adapter, record| Probed {
+    let filed =
+      |counter: &SourceCounter| with_source_counter(prober(None).with_limits(limits.clone()), counter.clone());
+    let file = |adapter, record, counter: &SourceCounter| Probed {
       given_path: true,
-      ..probed(adapter, false, record, None, &limits)
+      ..probed(adapter, false, record, Some(counts(counter)), &limits)
     };
-    results.push(file("file", record(name, filed.probe_file(&path))));
-    results.push(file(
-      "tokio_file",
-      record(name, runtime().block_on(filed.tokio().probe_file(&path))),
-    ));
+    let counter = SourceCounter::new();
+    let blocking = record(name, filed(&counter).probe_file(&path));
+    results.push(file("file", blocking, &counter));
+    let counter = SourceCounter::new();
+    let asynchronous = record(name, runtime().block_on(filed(&counter).tokio().probe_file(&path)));
+    results.push(file("tokio_file", asynchronous, &counter));
   }
   let prober = prober(hint.map(Into::into)).with_limits(conditions.limits.clone());
   results.extend(blocking(&prober, name, bytes, conditions));
@@ -180,6 +184,16 @@ fn asynchronous(prober: &Prober, name: &str, bytes: &[u8], conditions: &Conditio
     ),
     probed("async_source", false, sourced, Some(source.counts()), limits),
   ]
+}
+
+/// What `counter` saw of the primary input, in the test kit's form of a counting reader's counts.
+fn counts(counter: &SourceCounter) -> Counts {
+  let primary = counter.primary();
+  Counts {
+    read_calls: primary.read_calls(),
+    delivered: primary.bytes_delivered(),
+    seeks: primary.seeks(),
+  }
 }
 
 /// A runtime of Tokio on the current thread, which runs the Tokio adapters' probes.

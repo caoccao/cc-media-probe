@@ -58,6 +58,14 @@ pub struct Prober {
   chapters: SectionRequest,
   attachments: AttachmentHandling,
   cover_art: AttachmentHandling,
+  /// Whether detection knows the toy format, which only the repository-only `with_toy_format` and
+  /// `fuzzing_entry_points::prober` add (`docs/design/test-kit.md` sections 6.3 and 7).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  toy_format: bool,
+  /// The counter of the reads of the sources that the library opens itself, which only the repository-only
+  /// `with_source_counter` gives.
+  #[cfg(cc_media_probe_repository)]
+  source_counter: Option<crate::repository_entry_points::SourceCounter>,
 }
 
 impl Prober {
@@ -73,6 +81,10 @@ impl Prober {
       chapters: SectionRequest::Read,
       attachments: AttachmentHandling::MetadataOnly,
       cover_art: AttachmentHandling::MetadataOnly,
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
+      toy_format: false,
+      #[cfg(cc_media_probe_repository)]
+      source_counter: None,
     }
   }
 
@@ -172,6 +184,35 @@ impl Prober {
   #[must_use]
   pub fn cover_art(&self) -> &AttachmentHandling {
     &self.cover_art
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Prober {
+  /// The prober with the toy format added to its detection: the one private function that the repository-only
+  /// `with_toy_format` and `fuzzing_entry_points::prober` call (`docs/design/test-kit.md` section 6.3).
+  pub(crate) fn add_toy_format(mut self) -> Prober {
+    self.toy_format = true;
+    self
+  }
+
+  /// Whether detection knows the toy format.
+  pub(crate) fn has_toy_format(&self) -> bool {
+    self.toy_format
+  }
+}
+
+#[cfg(cc_media_probe_repository)]
+impl Prober {
+  /// The prober with `counter` counting the reads of the sources that the library opens itself.
+  pub(crate) fn count_sources(mut self, counter: crate::repository_entry_points::SourceCounter) -> Prober {
+    self.source_counter = Some(counter);
+    self
+  }
+
+  /// The counter of the reads of the sources that the library opens itself, where a test gave one.
+  pub(crate) fn source_counter(&self) -> Option<&crate::repository_entry_points::SourceCounter> {
+    self.source_counter.as_ref()
   }
 }
 

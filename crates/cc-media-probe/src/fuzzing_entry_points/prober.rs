@@ -16,21 +16,21 @@
 */
 
 //! `prober`, the one prober of a fixture's default case (`docs/design/test-kit.md` section 6.3), from which the
-//! golden tests start each case's prober (plan Phase 3, task 4). Plan Phase 3, task 6, adds the toy format to it
+//! golden tests start each case's prober (plan Phase 3, task 4). Plan Phase 3, task 6, added the toy format to it
 //! through the private function that the repository-only `with_toy_format` calls too, once every input of the
-//! public API reaches the toy walker, as the maintainer chose on 2026-11-29.
+//! public API reached the toy walker, as the maintainer chose on 2026-11-29.
 
 use std::ffi::OsString;
 
 use crate::Prober;
 
 /// The prober of a fixture's default case, which the targets of detection and of the full public probe run, and
-/// from which the golden tests start each case's prober: `Prober::new()`, with its companion lookup off, and
-/// `hint` as its file-name hint where one is given. A default case's expectation and the probe target's outcome
-/// therefore come from one setup, in the repository build and in the fuzz build.
+/// from which the golden tests start each case's prober: `Prober::new()`, with its companion lookup off and the toy
+/// format added, and `hint` as its file-name hint where one is given. A default case's expectation and the probe
+/// target's outcome therefore come from one setup, in the repository build and in the fuzz build.
 #[must_use]
 pub fn prober(hint: Option<OsString>) -> Prober {
-  let prober = Prober::new();
+  let prober = Prober::new().add_toy_format();
   match hint {
     Some(hint) => prober.with_file_name_hint(hint),
     None => prober,
@@ -50,6 +50,7 @@ mod tests {
     assert_eq!(named.file_name_hint(), Some(OsStr::new("movie.idx")));
     assert_eq!(named.limits(), Prober::new().limits());
     assert_eq!(named.format_hint(), None);
+    assert!(named.has_toy_format() && !Prober::new().has_toy_format());
     let nameless = prober(None);
     assert_eq!(nameless.file_name_hint(), None);
     assert_eq!(nameless.limits(), Prober::new().limits());

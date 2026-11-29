@@ -22,7 +22,7 @@ use std::fs::File;
 use std::io::{Read, Seek};
 use std::path::Path;
 
-use super::Prober;
+use super::{Prober, connect};
 use crate::source::PositionalSource;
 use crate::{Detection, Error, MediaReport};
 
@@ -48,8 +48,9 @@ impl Prober {
   /// # }
   /// ```
   pub fn probe_file(&self, path: impl AsRef<Path>) -> Result<MediaReport, Error> {
+    let path = path.as_ref();
     let file = File::open(path).map_err(Error::not_opened)?;
-    self.probe_reader(file)
+    self.probe_blocking(connect::file(self, file), Some(path))
   }
 
   /// Probes a seekable reader, the whole input from its byte 0, wherever the reader stands. Pass `&mut reader` to
@@ -59,7 +60,7 @@ impl Prober {
   ///
   /// As [`Prober::probe_file`], with `SourceFailed` for a reader that fails.
   pub fn probe_reader<Reader: Read + Seek>(&self, reader: Reader) -> Result<MediaReport, Error> {
-    self.probe_input(reader)
+    self.probe_blocking(connect::seekable(reader), None)
   }
 
   /// Probes a forward-only reader, such as standard input, from where it stands, through the sliding window of
@@ -69,7 +70,7 @@ impl Prober {
   ///
   /// As [`Prober::probe_file`], with `SourceFailed` for a reader that fails.
   pub fn probe_stream<Reader: Read>(&self, reader: Reader) -> Result<MediaReport, Error> {
-    self.probe_input(reader)
+    self.probe_blocking(connect::forward(reader), None)
   }
 
   /// Probes bytes in memory, from their position 0. The report owns copies of what it keeps.
@@ -78,7 +79,7 @@ impl Prober {
   ///
   /// As [`Prober::probe_file`], without `SourceFailed`, since bytes in memory never fail.
   pub fn probe_bytes(&self, bytes: &[u8]) -> Result<MediaReport, Error> {
-    self.probe_input(bytes)
+    self.probe_blocking(connect::memory(bytes), None)
   }
 
   /// Probes the caller's own positional source, from its position 0. Pass `&mut source` to keep it.
@@ -88,7 +89,7 @@ impl Prober {
   /// As [`Prober::probe_file`], with `SourceFailed` for a source that fails, in a read or in `length()`, with an
   /// error other than `ErrorKind::Interrupted`, which keeps that error as its cause.
   pub fn probe_source<Source: PositionalSource>(&self, source: Source) -> Result<MediaReport, Error> {
-    self.probe_input(source)
+    self.probe_blocking(connect::positional(source), None)
   }
 
   /// Detects the format of the file at `path`, whose final component is the file-name hint unless the builder
@@ -109,7 +110,7 @@ impl Prober {
   /// ```
   pub fn detect_file(&self, path: impl AsRef<Path>) -> Result<Detection, Error> {
     let file = File::open(path).map_err(Error::not_opened)?;
-    self.detect_reader(file)
+    self.detect_blocking(connect::file(self, file))
   }
 
   /// Detects the format of a seekable reader, from its byte 0 as [`Prober::probe_reader`] reads it. Pass
@@ -119,7 +120,7 @@ impl Prober {
   ///
   /// `SourceFailed` for a reader that fails, and nothing else.
   pub fn detect_reader<Reader: Read + Seek>(&self, reader: Reader) -> Result<Detection, Error> {
-    Ok(self.detect_input(reader))
+    self.detect_blocking(connect::seekable(reader))
   }
 
   /// Detects the format of a forward-only reader, from where it stands, reading only the pinned prefix. Pass
@@ -129,7 +130,7 @@ impl Prober {
   ///
   /// `SourceFailed` for a reader that fails, and nothing else.
   pub fn detect_stream<Reader: Read>(&self, reader: Reader) -> Result<Detection, Error> {
-    Ok(self.detect_input(reader))
+    self.detect_blocking(connect::forward(reader))
   }
 
   /// Detects the format of bytes in memory.
@@ -149,7 +150,7 @@ impl Prober {
   /// # }
   /// ```
   pub fn detect_bytes(&self, bytes: &[u8]) -> Result<Detection, Error> {
-    Ok(self.detect_input(bytes))
+    self.detect_blocking(connect::memory(bytes))
   }
 
   /// Detects the format of the caller's own positional source, from its position 0. Pass `&mut source` to keep it.
@@ -158,7 +159,7 @@ impl Prober {
   ///
   /// `SourceFailed` for a source that fails, and nothing else.
   pub fn detect_source<Source: PositionalSource>(&self, source: Source) -> Result<Detection, Error> {
-    Ok(self.detect_input(source))
+    self.detect_blocking(connect::positional(source))
   }
 }
 

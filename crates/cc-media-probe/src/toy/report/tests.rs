@@ -28,8 +28,9 @@ use crate::completeness::{
 use crate::diagnostics::Severity;
 use crate::input::{Memory, poll_once};
 use crate::model::{CodecNamespace, Identifier, InventoryClass, ReferenceKind, Tag, TagKey, TagValue, TargetScope};
+use crate::source::PrimaryInput;
 use crate::toy::probe;
-use crate::{Codec, Format, Limit, Limits, MediaReport, StreamKind};
+use crate::{Codec, Format, Limit, Limits, MediaReport, Prober, StreamKind};
 
 /// The report of the file of `elements` under `limits`, which reads back through the strict reader with `serde`.
 fn reported(elements: Vec<ToyElement>, limits: &Limits) -> MediaReport {
@@ -38,7 +39,10 @@ fn reported(elements: Vec<ToyElement>, limits: &Limits) -> MediaReport {
     .fold(ToyFile::new(), ToyFile::element)
     .build()
     .unwrap();
-  let report = poll_once(probe(&mut Memory::new(&bytes), limits)).unwrap().unwrap();
+  let prober = Prober::new().with_limits(limits.clone());
+  let report = poll_once(probe(&mut Memory::new(&bytes), &prober, &PrimaryInput::default()))
+    .unwrap()
+    .unwrap();
   #[cfg(feature = "serde")]
   {
     let text = serde_json::to_string(&report).unwrap();
@@ -230,9 +234,13 @@ fn a_truncated_or_damaged_file_names_its_reason() {
     .element(ToyElement::title("Next"))
     .build()
     .unwrap();
-  let report = poll_once(probe(&mut Memory::new(&bytes[..30]), &Limits::new()))
-    .unwrap()
-    .unwrap();
+  let report = poll_once(probe(
+    &mut Memory::new(&bytes[..30]),
+    &Prober::new(),
+    &PrimaryInput::default(),
+  ))
+  .unwrap()
+  .unwrap();
   assert_eq!(reasons(&report)[0], (Part::Discovery, ReasonKind::TruncatedInput, None));
   assert_eq!(report.diagnostics()[0].code().as_str(), "toy.truncated_element");
   assert_eq!(report.size(), Some(30));

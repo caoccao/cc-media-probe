@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The values of the toy format that its builder writes (`spikes/input/README.md` section 2).
+//! The values of the toy format that its builder writes (`docs/design/toy-format.md` section 2).
 
 /// The signature, `CCToy` and a zero byte.
 pub const SIGNATURE: &[u8] = b"CCToy\0";

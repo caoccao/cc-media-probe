@@ -49,7 +49,7 @@ impl Prober {
   }
 }
 
-reader_methods!(FuturesProber);
+reader_methods!(FuturesProber, futures_seekable, futures_forward);
 
 /// Probes a seekable futures-io reader with the default options, the whole input from its byte 0, as
 /// [`FuturesProber::probe_reader`] says, `&mut reader`, `Box::pin(reader)` and cancellation included.

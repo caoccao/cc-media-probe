@@ -19,7 +19,9 @@
 //! the catch-all `Unrecognized`, the kind's stable name through `as_str()` (`api.md` section 1, rule 7), and the
 //! three lists that every detail gives the same way (`api.md` section 11.3).
 //!
-//! One macro writes both enums, so their methods share one body (R36).
+//! One macro writes both enums, so their methods share one body (R36). With the `serde` feature, a kind that this
+//! version knows is the map of its `kind` and its members, each read once as it comes (`DetailsKind`), and any other
+//! kind keeps its members as written.
 
 use super::{Conflict, ExactValue, ObservedBound};
 
@@ -37,20 +39,25 @@ pub(crate) trait SharedDetails {
 }
 
 /// Defines an open enum of typed details: its variants, each holding the detail type of a format or codec that
-/// implements `SharedDetails` and naming the constant that holds its kind's serialized name, its catch-all, the
-/// kind's name through `as_str()`, and the three lists.
+/// implements `SharedDetails` and, with the `serde` feature, `DetailsKind`, and naming the constant that holds its
+/// kind's serialized name, its catch-all, the kind's name through `as_str()`, and the three lists.
+///
+/// A variant that only some builds have, such as the toy format's of repository builds and fuzzing (plan section
+/// 7.2), takes `if` and its configuration predicate after its name, `Toy if any(fuzzing, cc_media_probe_repository)
+/// (ToyDetails) => …`, as `string_enumeration!` does: the variant and its arms are compiled under that predicate
+/// alone. Every method reads its arguments in a build without such a variant too.
 macro_rules! details_enumeration {
   (
     $(#[$attribute:meta])*
     $name:ident {
-      $($(#[$variant_attribute:meta])* $variant:ident($details:ty) => $kind:expr,)*
+      $($(#[$variant_attribute:meta])* $variant:ident $(if $condition:meta)? ($details:ty) => $kind:expr,)*
     }
   ) => {
     $(#[$attribute])*
     #[derive(Clone, Debug, PartialEq, Eq, Hash)]
     #[non_exhaustive]
     pub enum $name {
-      $($(#[$variant_attribute])* $variant($details),)*
+      $($(#[$variant_attribute])* $(#[cfg($condition)])? $variant($details),)*
       /// The details of a kind that a newer version wrote, which keep the kind's name.
       Unrecognized($crate::details::UnrecognizedDetails<$name>),
     }
@@ -61,7 +68,7 @@ macro_rules! details_enumeration {
       #[must_use]
       pub fn as_str(&self) -> &str {
         match self {
-          $($name::$variant(_) => $kind,)*
+          $($(#[cfg($condition)])? $name::$variant(_) => $kind,)*
           $name::Unrecognized(details) => details.kind(),
         }
       }
@@ -89,18 +96,38 @@ macro_rules! details_enumeration {
       /// The variant's details, through the lists that every detail keeps.
       pub(crate) fn shared(&self) -> &dyn $crate::details::SharedDetails {
         match self {
-          $($name::$variant(details) => details,)*
+          $($(#[cfg($condition)])? $name::$variant(details) => details,)*
           $name::Unrecognized(details) => details,
+        }
+      }
+
+      /// The details of `kind` with no member read yet: a known kind's, or a catch-all that keeps none.
+      #[cfg(feature = "serde")]
+      fn unread(kind: &str) -> $name {
+        $($(#[cfg($condition)])? if kind == $kind {
+          return $name::$variant(<$details as $crate::details::DetailsKind>::unread());
+        })*
+        let members = $crate::form::KeptMembers::default();
+        $name::Unrecognized($crate::details::UnrecognizedDetails::from_kept(kind.to_owned(), members))
+      }
+
+      /// Whether every member of a known kind was read; a catch-all is never gathered.
+      #[cfg(feature = "serde")]
+      fn is_whole(&self) -> bool {
+        match self {
+          $($(#[cfg($condition)])? $name::$variant(details) => $crate::details::DetailsKind::is_whole(details),)*
+          $name::Unrecognized(_) => false,
         }
       }
     }
 
-    // The form of the catch-all, the only kind of the skeleton (`json-output.md` section 8). The match names it
-    // alone, so a phase that adds a variant cannot build until it writes its kind's form here too.
+    // The form of each kind (`json-output.md` section 8): a known kind's `kind` and its members, and the catch-all's
+    // kept members. The match names every variant, so a phase that adds one writes its kind's form too.
     #[cfg(feature = "serde")]
     impl serde::Serialize for $name {
       fn serialize<Output: serde::Serializer>(&self, serializer: Output) -> Result<Output::Ok, Output::Error> {
         match self {
+          $($(#[cfg($condition)])? $name::$variant(details) => $crate::details::write_details(serializer, $kind, details),)*
           $name::Unrecognized(details) => details.write_kept(serializer),
         }
       }
@@ -108,6 +135,35 @@ macro_rules! details_enumeration {
 
     #[cfg(feature = "serde")]
     impl $crate::form::KindRead for $name {
+      const KINDS: &'static [&'static str] = &[$($(#[cfg($condition)])? $kind),*];
+
+      const ONE_MEMBER: bool = false;
+
+      fn reads(kind: &str, name: &str) -> bool {
+        let known: &[(&str, &[&str])] =
+          &[$($(#[cfg($condition)])? ($kind, <$details as $crate::details::DetailsKind>::MEMBERS)),*];
+        known.iter().any(|(known, members)| *known == kind && members.contains(&name))
+      }
+
+      fn gather<'input, Members: serde::de::MapAccess<'input>>(
+        kind: &'static str,
+        gathered: &mut Option<$name>,
+        name: &str,
+        value: $crate::form::MemberValue<'_, Members>,
+      ) -> Result<(), Members::Error> {
+        let member = $crate::form::Member { name, value };
+        match gathered.get_or_insert_with(|| $name::unread(kind)) {
+          $($(#[cfg($condition)])? $name::$variant(details) => {
+            $crate::details::DetailsKind::read_member(details, member)
+          })*
+          $name::Unrecognized(_) => member.refuse(),
+        }
+      }
+
+      fn finish(kind: &'static str, gathered: Option<$name>) -> Option<$name> {
+        gathered.filter(|details| details.as_str() == kind && details.is_whole())
+      }
+
       fn unrecognized(kind: String, members: $crate::form::KeptMembers) -> $name {
         $name::Unrecognized($crate::details::UnrecognizedDetails::from_kept(kind, members))
       }

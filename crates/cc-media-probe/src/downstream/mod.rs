@@ -32,6 +32,8 @@ mod details;
 mod diagnostics;
 #[cfg(feature = "serde")]
 mod document;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod entry_points;
 mod error;
 mod model;
 mod root;

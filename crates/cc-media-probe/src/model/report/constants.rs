@@ -66,3 +66,24 @@ pub const UNCOUNTED_REASON_MESSAGE: &str = "a reason that a report's records sta
 /// never ran, not applicable or not enabled (plan section 7.5; seventh review of the third slice's first part).
 #[cfg(feature = "serde")]
 pub const LOOKUP_USAGE_MESSAGE: &str = "a report's usage counts companion lookup beside companions that never ran";
+
+/// The message of a field of the whole report that stands beside its exact value in the format's details (R24;
+/// `json-output.md` section 8).
+#[cfg(feature = "serde")]
+pub const EXACT_BESIDE_FIELD_MESSAGE: &str = "a report's field stands beside its value beyond the exact range";
+
+/// The field guide's name of `MediaReport::size()` (`docs/guide/fields.md` section 3).
+#[cfg(feature = "serde")]
+pub const SIZE_FIELD: &str = "size";
+/// The field guide's name of `MediaReport::duration()`.
+#[cfg(feature = "serde")]
+pub const DURATION_FIELD: &str = "duration";
+/// The field guide's name of `MediaReport::bit_rate()`.
+#[cfg(feature = "serde")]
+pub const BIT_RATE_FIELD: &str = "bit_rate";
+/// The field guide's name of `MediaReport::estimated_duration()`.
+#[cfg(feature = "serde")]
+pub const ESTIMATED_DURATION_FIELD: &str = "estimated_duration";
+/// The field guide's name of `MediaReport::estimated_bit_rate()`.
+#[cfg(feature = "serde")]
+pub const ESTIMATED_BIT_RATE_FIELD: &str = "estimated_bit_rate";
