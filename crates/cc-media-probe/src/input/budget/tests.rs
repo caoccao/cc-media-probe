@@ -21,13 +21,13 @@ use std::mem::size_of;
 
 use super::constants::{
   DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, PART_REASON_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
-  REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE,
+  REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
 };
 use crate::Stream;
 use crate::completeness::PartReason;
 use crate::details::{ExactInput, ExactValue};
 use crate::diagnostics::Diagnostic;
-use crate::model::{ExternalReference, RawCodecIdentifier, Tag, TagSet};
+use crate::model::{ExternalReference, RawCodecIdentifier, Tag, TagSet, UndecodedText};
 
 fn size<Type>() -> u64 {
   u64::try_from(size_of::<Type>()).unwrap()
@@ -45,6 +45,7 @@ fn states_each_entry_s_charge_at_least_at_its_size_and_at_a_multiple_of_64_bytes
     (PART_REASON_CHARGE, size::<PartReason>()),
     (EXACT_VALUE_CHARGE, size::<ExactValue>()),
     (EXACT_INPUT_CHARGE, size::<ExactInput>()),
+    (UNDECODED_TEXT_CHARGE, size::<UndecodedText>()),
   ];
   for (index, (charge, size)) in charges.into_iter().enumerate() {
     assert!(
@@ -56,4 +57,14 @@ fn states_each_entry_s_charge_at_least_at_its_size_and_at_a_multiple_of_64_bytes
     #[cfg(all(target_pointer_width = "64", feature = "serde"))]
     assert!(charge - size < 64, "{index}: {charge} for {size}");
   }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[test]
+fn states_an_undecoded_text_s_charge_beside_its_format_s_locator() {
+  // The toy format keeps each title that is not UTF-8 with the offset of its element, as the review of plan Phase 3,
+  // task 12, asked, within the charge of the undecoded text that it holds.
+  let toy = size::<crate::details::ToyUndecodedTitle>();
+  assert!(toy <= UNDECODED_TEXT_CHARGE, "{toy}");
+  assert!(toy > size::<UndecodedText>(), "{toy}");
 }

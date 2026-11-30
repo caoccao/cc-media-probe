@@ -7947,3 +7947,234 @@ The maintainer reviewed revision 101 as staged. The full check and `git diff --c
 - `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
 - the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
 - G3.6, the choices made without asking of tasks 5 to 10 and of the reviews of tasks 9 and 10.
+
+## 2026-11-30 — G3.4 Text encodings [CONFIRM]
+
+**Approved** for revision 102 at `4a1eede` on `main`. The maintainer's approval review read revision 102 and found G3.4 the only gate awaiting approval, to be held before task 12. It approved the in-house decoder set of D22 and named two decisions that still affected what callers receive: a complete definition of the fallback option, whose type, `TextEncoding`, also carries encodings that no decoder reads, and the handling of a file's declaration of an unsupported code page, where D22 offered raw bytes with a diagnostic while Phase 7, task 10, fell back to UTF-8 and then the caller's default. The review found no blocker of the command line or the JSON contract for the gate, placed G3.5 after task 16 and G3.6 at the phase's end, and reported the 1,758 tests of the workspace passing with every feature, with one warning of the macOS linker on the size of an unwind table. Asked how to decide the gate, the maintainer took the review's two proposals, the sources of the decoders through GS.2, and the gate's approval.
+
+**Questions asked and the maintainer's answers, on 2026-11-30:**
+
+| Question | Answer |
+|---|---|
+| The default legacy text encoding, and a caller's choice of an encoding that no decoder reads (`Other("KOI8-R")`, a newer version's kind): `Windows1252` with any `TextEncoding` accepted, and the text absent with its bytes kept and a diagnostic where the choice cannot decode it; `Windows1252` with a narrower type of the option that holds only the in-house single-byte encodings, amending `api.md` section 4.3; or `Iso8859Part1` with the first rule | `Windows1252`; bytes kept |
+| A file's explicit declaration of a code page that no in-house decoder reads, such as an AVI character-set chunk naming code page 1251: the text absent, its bytes kept with the declared name and a diagnostic, and no guess, with no encoding crate in `0.1.0`; the guess of Phase 7, task 10, UTF-8 and then the default, with a diagnostic; or an optional feature with a general-purpose crate (GS.1) | Bytes kept, no guess |
+| Which sources the decoders follow, since Appendices A and B gave none for ISO 8859-1, Windows-1252 and Mac OS Roman and none defines UTF-32 (GS.2): the WHATWG Encoding Standard's indexes for Windows-1252 and Mac OS Roman, where every byte decodes, and the Unicode Standard for ISO 8859-1 and UTF-32; or the vendors' mapping files that Unicode keeps, with the Unicode Standard for UTF-32 | WHATWG and the Unicode Standard |
+| Whether G3.4 is recorded as passed with these answers and task 12 begins, or the written decision is reviewed first | Recorded as passed |
+
+**Online check, on 2026-11-30.**
+- The WHATWG Encoding Standard gives the labels `iso-8859-1`, `latin1` and `ascii` to `windows-1252`, since browsers decode them so. Its index `windows-1252` maps 0x81, 0x8D, 0x8F, 0x90 and 0x9D, which Microsoft leaves undefined, to the C1 controls of the same values, and its index `macintosh` maps 0xDB to U+20AC. Each index has 128 entries, so every byte decodes; the single-byte decoder of section 9.1 maps an ASCII byte to itself.
+- Apple's mapping file `ROMAN.TXT`, which Unicode keeps, says that Mac OS 8.5 changed 0xDB from the currency sign to the euro sign, agreeing with the WHATWG index. It carries Apple's notice "all rights reserved" and grants no permission.
+- The Unicode Standard's current version is 18.0.0, released on 2026-09-16, with its core specification in HTML. Chapter 2, section 2.8.3: "The first 256 codes follow precisely the arrangement of ISO/IEC 8859-1 (Latin 1)". Chapter 3, sections 3.9 and 3.10, define UTF-8, UTF-16 and UTF-32 as encoding forms and schemes: a leading U+FEFF of the UTF-16 and UTF-32 schemes is a byte-order mark and no part of the text, either scheme without one is big-endian "in the absence of a higher-level protocol", and an ill-formed sequence is an error (section 3.2.4, conformance clause C10).
+- The RIFF specification of 1991, already approved for AVI, says of the character-set chunk's `wCodePage`: "If the CSET chunk is not present, or if this field has value zero, assume standard ISO 8859/1 code page (identical to code page 1004 without code points defined in hex columns 0, 1, 8, and 9)." Windows-1252 decodes those bytes as ISO 8859-1 does.
+- The general-purpose crate of the declined alternative, `encoding_rs`, implements the WHATWG standard under (Apache-2.0 OR MIT) AND BSD-3-Clause, the last for the WHATWG data in its source.
+
+| Decision | Outcome | Basis |
+|---|---|---|
+| The in-house set of D22 | **Approved by the review** | UTF-8, UTF-16 and UTF-32 in both byte orders, ISO 8859-1, Windows-1252 and Mac OS Roman |
+| The default legacy text encoding | **`TextEncoding::Windows1252`** | It decodes RIFF's assumption and ISO 8859-1's characters at 0xA0 to 0xFF unchanged, and gives 0x80 to 0x9F the characters that Windows text means by them, where ISO 8859-1 gives C1 controls |
+| An option that names an encoding without a decoder, or whose decoder refuses the bytes | **The text absent, its bytes in the typed details, a diagnostic naming the encoding** | The option keeps the type that G2.2 approved; a refusal of the builder would need a fallible setter |
+| A declaration of an encoding without a decoder, or bytes that do not decode as declared | **The text absent, its bytes and the declared name in the typed details, a diagnostic; no guess** | A declaration wins over a guess, as Phase 7, task 10, already says of `C3 A9`; a guess is made only where the file declares nothing and the format allows it. Phase 14's row for USF already followed this rule |
+| Other code pages | **Raw bytes with a diagnostic; no general-purpose encoding crate in `0.1.0`** | A later release can add one through GS.1 as an optional feature, a compatible change |
+| The decoders' sources | **The Unicode Standard 18.0.0, chapters 2 and 3, and the WHATWG Encoding Standard with its indexes `windows-1252` and `macintosh`, approved through GS.2** | The entry below |
+
+**Found while recording the gate.**
+- **No approved source for four decoders.** Appendix A lists RFC 3629 and RFC 2781 for text decoding, and Appendix B nothing more, so ISO 8859-1, Windows-1252, Mac OS Roman and UTF-32 had no source under the clean-room rule of section 1.3. The question went to the maintainer as GS.2, the entry below.
+- **The chapter of ISO 8859-1.** My question named chapter 3 of the Unicode Standard for ISO 8859-1, and the first manifest row I wrote named chapter 7, whose sentence "Unicode follows ISO/IEC 8859-1 in the layout of Latin letters up to U+00FF" covers the letters only. The sentence that fixes all 256 code points is in chapter 2, section 2.8.3, so the row names chapter 2, of the same standard that the maintainer chose, and the stored copy of chapter 7 was removed.
+- **RIFF's own assumption.** The RIFF specification assumes ISO 8859/1 where no character-set chunk is present or its code page is 0, while Phase 7, task 10, tries UTF-8 first where nothing is declared. Whether that assumption counts as a declaration is a question for the maintainer before that task, which the plan now says. With the default of Windows-1252 the two still differ on bytes that are not valid UTF-8: they agree on ASCII and on 0xA0 to 0xFF, while Windows-1252 maps 0x80 to 0x9F to characters, most of them printable, such as 0x80 to the euro sign, where ISO 8859-1 has the C1 controls and the RIFF specification leaves those columns out, so a lone 0x80 is the case that the question decides. (Corrected at the review of task 12, the same day, which found 0x80 a counterexample to the first wording, that the two agree on every byte that is not valid UTF-8.)
+
+**Choices made without asking, open at G3.6.**
+- The sources join Appendix B.5 and the topic `tags-and-registries` of `docs/specs/files/`, since the folder check allows only Appendix B's five topics, rather than a new topic for text.
+- The text encodings become the rule `rule.text-encodings` of `docs/specs/deliverables.tsv` and `coverage.tsv`, active for `0.1.0`, citing RFC 3629 sections 3, 4 and 6, RFC 2781 sections 2.2, 3.2 and 4.3, the Unicode Standard's sections 2.8.3, 3.9 and 3.10, the WHATWG standard's section 9.1 and its two indexes, so that task 12's code registers against it as the language tags and media types do.
+- The Unicode Standard is pinned at version 18.0.0, whose address names its edition, and the WHATWG standard and its indexes at commit `7d2e3e08e11f` of 2026-11-20, the standard through its commit snapshot and each index through the repository's file at that commit.
+
+**Plan revision 103.** D22; section 8.2's builder options; Phase 3, task 11, the gate's record, and task 12; Phase 7, task 10, where a declared code page that no in-house decoder reads leaves the text absent rather than falling back to a guess, and the question of RIFF's assumption; Phase 14, task 2; Appendix B.5; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/api.md` section 4.3: the default and the text that the option cannot decode; section 16: the gate. `docs/guide/json-output.md` section 5.3: the normalized text absent, never guessed, where the bytes cannot be decoded. `docs/specs/manifest.tsv`, `deliverables.tsv` and `coverage.tsv`: the five documents and the rule.
+
+**What follows.** Task 12, text decoding, with the option's setter and getter of `api.md` section 4.3.
+
+## 2026-11-30 — GS.2 — The Unicode Standard and the WHATWG Encoding Standard for the text decoders [CONFIRM]
+
+Recording G3.4 found that the approved sources defined only UTF-8 (RFC 3629) and UTF-16 (RFC 2781), so the in-house decoders of ISO 8859-1, Windows-1252, Mac OS Roman and UTF-32 had no source that section 1.3 allows. The question was put as a standing gate with G3.4's, above.
+
+**Decision.** Five documents join `docs/specs/manifest.tsv` and Appendix B.5, each approved through GS.2 and classed normative:
+
+| Identifier | Document | Edition | Retrieval | For |
+|---|---|---|---|---|
+| `unicode-core-chapter-2` | The Unicode Standard, Chapter 2: General Structure | 18.0.0 | fetch | ISO 8859-1 as the first 256 code points (section 2.8.3) |
+| `unicode-core-chapter-3` | The Unicode Standard, Chapter 3: Conformance | 18.0.0 | fetch | UTF-8, UTF-16 and UTF-32 as encoding forms and schemes, their byte-order marks and ill-formed sequences (sections 3.9 and 3.10) |
+| `whatwg-encoding` | Encoding Standard | Living; commit `7d2e3e08e11f` | snapshot | The single-byte decoder (section 9.1) |
+| `whatwg-encoding-index-windows-1252` | Encoding Standard: index windows-1252 | Living; commit `7d2e3e08e11f` | snapshot | The Windows-1252 table |
+| `whatwg-encoding-index-macintosh` | Encoding Standard: index macintosh | Living; commit `7d2e3e08e11f` | snapshot | The Mac OS Roman table |
+
+**Reasoning.** The WHATWG indexes decode every byte: the five bytes that Microsoft leaves undefined in Windows-1252 become the C1 controls of their values, and 0xDB of Mac OS Roman the euro sign, as Mac OS 8.5 changed it. The vendors' files that Unicode keeps would leave those five bytes undecodable, and Apple's grants no permission. The WHATWG standard is licensed under CC BY 4.0, and the portions of it incorporated into source code under the BSD 3-Clause License. Only the documents are read: the WHATWG repository's index files at a pinned commit, never code.
+
+**Stored.** By `node scripts/fetch-specs.ts` with the five identifiers, one request each, on 2026-11-30: `unicode-core-chapter-2.html`, SHA-256 `d51d5ee0ee321e689a7a79f79f9ae01fef2934290a6fb92e55dec017743a5846`; `unicode-core-chapter-3.html`, `f9e158a640c88cb0aebf60e5f724ea4f957eca539c620fb1e161cb6c8f8fb22e`; `whatwg-encoding.html`, `ff8be851491b2a3c0f4c6146a7907a57449aa18ff5428a7e3669529fb259796a`; `whatwg-encoding-index-windows-1252.txt`, `2c5fa192d566f92b8b9e6e116255b1f94016b4ece5b9dacb3b98be70b8c60795`; `whatwg-encoding-index-macintosh.txt`, `5e2b0aa162f3032cf6c96a119f59f698da80c16d58014080a6bd246d7ade3c38`. The commit snapshot's title names commit `7d2e3e08e11f57ba1b080390b490d53648c6f69c`, and each index holds 128 entries. The offline check of the specification tables passes with the new rows.
+
+## 2026-11-30 — Phase 3, task 12: text decoding
+
+After G3.4 passed the same day, task 12 writes the text decoding that the gate decided, with byte-order-mark handling and the legacy text encoding option of `api.md` section 4.3, Windows-1252 by default. The plan's line for the task left four things open, which went to the maintainer first.
+
+**Questions asked and the maintainer's answers, on 2026-11-30:**
+
+| Question | Answer |
+|---|---|
+| How the text layer treats a leading byte-order mark, since the formats' rules differ (SubRip takes UTF-16 and UTF-32 only with one, WebVTT UTF-8 with or without, ID3v2 declares the encoding in a byte): one function that a format calls only where its rules allow a mark, looking for UTF-32's before UTF-16's, with decoding under a stated byte order keeping a leading U+FEFF as text (C11) and decoding UTF-8 dropping a leading mark; a mark that always wins over a declaration, as the WHATWG standard's decoding has it; or a text layer that never removes one | Looked for only on request |
+| Which diagnostic codes report a text that was guessed or not decoded: three that every format shares, `text.encoding_assumed`, `text.encoding_unsupported` and `text.not_decoded`; or codes of each format's own | Shared `text.*` codes |
+| Whether the toy format's titles, which read bytes that are not UTF-8 with U+FFFD, follow G3.4: a title without a value whose bytes the details keep, making the toy walker the decoders' first consumer; or the toy's own rule kept, with a fuzzing entry point as the only caller | Follow G3.4 |
+| What the typed details keep for text that is not decoded: a public record of its encoding and its bytes, which every format's details reuse; or members of each format's own | A shared record now |
+
+**Online check, on 2026-11-30.** The sources are those that GS.2 approved at G3.4, read in their stored copies: the Unicode Standard 18.0.0, section 3.10, whose worked examples D95 to D101 serialize U+004D, U+0430, U+4E8C and U+10302 in each encoding scheme, with and without a mark, and whose clause C11 says that "an initial byte sequence <FF FE> in UTF-16LE is interpreted as text"; section 3.9's ill-formed example `<C0 80 61 F3>`; and the WHATWG Encoding Standard's single-byte decoder (section 9.1) and its "UTF-8 decode", which reads three bytes `EF BB BF` and does "nothing with those bytes". The overlap of `<FF FE 00 00>`, UTF-32LE's mark, with UTF-16LE's mark before a NUL has no rule in the standard; byte-order mark tables give both, so the longest mark wins, which the maintainer chose. `encoding_rs`, the general-purpose crate of the alternative that G3.4 declined, was not used.
+
+**What was built.**
+- **`utilities/text/`**, compiled in repository builds and fuzzing: the in-house decoders of the eight encodings of `TextEncoding` (UTF-8, UTF-16 and UTF-32 in both byte orders, ISO 8859-1 as the first 256 code points, and Windows-1252 and Mac OS Roman through the indexes); `byte_order_mark`, the mark at a text's start, longest first; `decode_text`, a text whole or none, measured by one pass and written by a second into a text reserved at exactly its length and charged to the retained data; `decode_undeclared`, the guess of UTF-8 where the format tries it and then the legacy encoding, which never stands for a declaration; and `TextFinding`, the three shared codes with their severities, `information` for an assumption and `warning` for a text without a value. An empty text decodes in every encoding, so an undecoded text is never empty.
+- **`model::UndecodedText`**, public, with `encoding()` and `data()`, serialized as `encoding` and `data` in lowercase hexadecimal, which reading refuses empty; its twin in `downstream/`; and the stated charge `UNDECODED_TEXT_CHARGE`, 128 bytes for 72 on a 64-bit target. `TextEncoding` and `EncodingName` moved from `model/subtitle/` to `model/text/` with it, since the option, a subtitle stream and every format's details use them (R29); their public paths are unchanged.
+- **The option**: `Prober::with_legacy_text_encoding` and `Prober::legacy_text_encoding`, `TextEncoding::Windows1252` by default.
+- **The toy format**: a title, or a reference to one, whose bytes are not UTF-8 is a tag `title` without a value; the walk keeps its bytes, which the report's details of the kind `toy` list as `undecoded_titles`, and the warning `text.not_decoded` with a message of the toy's that names UTF-8. A leading UTF-8 mark is no part of a title. The fixture `toy/undecoded-title` holds a title in ISO 8859-1, a reference to it and a title after a mark, and the golden tests' own copy of the stated charges counts undecoded texts.
+- **The values' fuzzing target**: conversion 12, a text in one of twelve modes, checked against models of each encoding written apart from the decoders (`docs/design/test-kit.md` section 6.3).
+- **The budget**: one reservation charged to either counter at a buffer's real capacity (`reserve_counted`), used by the working memory's `try_allocate` and the retained data's `reserve_kept`, and one keeping function for text read with U+FFFD and for bytes kept whole (`retain_text`, `retain_bytes`).
+
+**Found while building.**
+- **Two other users of the lossy text.** A language's written form and a declared media type keep their text through `retain_text`, read with U+FFFD, which the first draft removed with the toys' titles. Both stay as they are: a language code's characters are ASCII, and a media type is checked before it is kept (task 10). `TagName::as_written` also keeps U+FFFD by its approved rustdoc, beside its bytes. Neither is a text value that G3.4's rule covers, and no phase has changed them; G3.6 may say otherwise.
+- **A model too weak for one plant.** Of six defects planted in a scratch copy, ISO 8859-1 read through Windows-1252's index failed only the unit test of the tables: the fuzz model let a text that ISO 8859-1 could not encode back fall through to the shape check of the WHATWG indexes. The shape check now applies to Windows-1252 and Mac OS Roman alone, and the plant gives `mismatch`.
+- **The published copy's tests.** `UndecodedText`'s own unit tests called the constructor that only repository builds and fuzzing compile, so the copy without the marker did not build its tests. They build the record themselves now.
+- **Two duplicates (R36).** The model's encoders of UTF-16 and UTF-32 units were the same closure, and `TextFinding::code` had the shape of `Epoch::seconds_since_unix_epoch`. One helper orders a unit's bytes, and `TextFinding::description` gives the severity and the code together.
+- **The package's list of files.** `crates/cc-media-probe-checks/data/package-cc-media-probe.txt` names the fourteen new source files and no longer the moved one.
+- **Literals (R33).** The structure check found the table of marks and the length of an index written in code; they are constants.
+- **The tables.** Generated from the stored indexes by a scratch script, and compared again entry by entry afterwards: 128 code points each, identical.
+
+**Choices made without asking, open at G3.6.**
+- The decoders are compiled in repository builds and fuzzing only, as the readers and the shared types are, until a format of the published build reads text.
+- A title that does not decode leaves the tags complete, since no option of this version would decode it; where the retained data or the working memory cannot keep its bytes, the tags fall short with that limit. A `TREF` to such a title gives its own warning and its own entry in `undecoded_titles`.
+- Each format writes the message of a shared code, so that it names the encoding; the toy's is a constant naming UTF-8. A message that names an encoding known only at run time, such as an AVI code page, waits for the first format that has one, which then charges its length.
+- `decode_undeclared` returns the encoding that it assumed by reference, so a guess allocates nothing beyond its text.
+- The toy's details stand where they keep an exact value or an undecoded title, and a list of undecoded titles that the allocator refuses leaves the tags short with the working memory named.
+
+**Shown by planted defects.** In a scratch copy of the working tree, each defect was planted alone, with the tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| A leading UTF-8 mark kept | the values' text modes; the toy's title after a mark; the unit test of the marks |
+| A trailing UTF-16 byte passed over | the values' text modes and 3,000 inputs; the ill-formed sequences; the guess |
+| UTF-16LE's mark looked for before UTF-32LE's | the values' text modes; the unit test of the marks |
+| ISO 8859-1 read through Windows-1252's index | the values' text modes and 3,000 inputs; the tables |
+| A guess that skips UTF-8 | the values' text modes and 3,000 inputs; the guess |
+| A toy title read with U+FFFD | the toy's titles; the charge of an undecoded title; the refused list of undecoded titles |
+
+**Plan revision 104.** Phase 3, task 12, with the maintainer's four choices; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/api.md` sections 4.3, 11.3 and 16; `docs/guide/json-output.md` sections 5.3 and 8; `docs/design/toy-format.md` section 5; `docs/design/test-kit.md` sections 6.2 and 6.3; `docs/design/limits.md` section 3; `CHANGELOG.md`.
+
+**Verification.** All on 2026-11-30, in the working tree:
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.19% (was 98.25%), `input/` at 98.14% (was 98.09%), `utilities/` at 97.71% (was 97.45%), and the command line and `detect/` at 100%; the library's 527 tests with every feature (were 512), the golden tests, 53, the new fixture among their cases, and the serialization tests, 283, passing. Its first run found the package's list of files without the new ones, and the duplicates above.
+- `cargo test --workspace --all-features`: 1,779 tests passing, 21 more than the 1,758 of the gate's review.
+- The scripts' tests, 156, passing, and the offline check of the specification tables without a finding.
+- The three scratch copies outside the repository, on the final tree: the copy without the marker clean under Clippy with no feature, each feature alone and every feature for the library, its binaries and its examples, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 251, were 214 to 249); the fuzzing copy's the same (487 to 525, were 473 to 510); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before. Their first run found the published copy's tests of `UndecodedText` (above).
+- The six planted defects, run again on the final tree, each failing the tests of the table above.
+- `git diff --check` and `git diff --cached --check`: clean. Nothing was staged or committed.
+
+**Open:**
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, for task 16;
+- the decompressed output, for task 14; the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, with the cases of section 5.2, for Phase 14, task 1;
+- `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 12 and of the reviews of tasks 9 and 10.
+
+## 2026-11-30 — Phase 3, task 12: the review of text decoding
+
+The maintainer's review of task 12 as staged at revision 104, the same day, found thirteen issues: eleven comments on the code and the log, eight of priority 2 and three of priority 3, and two smaller gaps of coverage. The review ran `node scripts/check.ts` and `git diff --cached --check`, which passed, and reproduced its cases in a copy of the staged tree. Every issue holds. Three needed the maintainer's choices, which were asked first; the rest were fixed to the review's asks.
+
+**Questions asked and the maintainer's answers, on 2026-11-30:**
+
+| Question | Answer |
+|---|---|
+| How a byte-order mark is read once, since the UTF-8 decoder dropped a leading mark and the marked path skipped one too, and how the function that looks for one keeps to a field's encodings, since it chose the longest of all five marks: no decoder drops a mark, and the function looks only among the encodings that the field permits, a format that allows a UTF-8 mark asking for it, as the WHATWG standard reads the mark once and then decodes with a decoder that keeps U+FEFF; the UTF-8 decoder dropping one mark, with a second UTF-8 decoder that drops none for the marked path; or the function over all five marks, documented with a filter for a field of UTF-16 alone | Looked for once, among the permitted encodings |
+| What ties the bytes of a toy title that is not UTF-8 to the tag that lacks its text: the offset of the title's element in each entry of the toy's details, the offset that the warning names, beside the shared `UndecodedText`; an offset inside the shared record, which every format fills; or the index of the tag in the file's tag set | The element's offset, in the toy's entry |
+| How the library meets the WHATWG's license of its indexes, whose portions incorporated into source code are under the BSD 3-Clause License, while R13 states Apache-2.0 and `deny.toml` allows Apache-2.0, MIT and Unicode-3.0: the notice file with the license expression `Apache-2.0 AND BSD-3-Clause` through GS.4 and an exception for the library in `deny.toml`; the notice file and a note in the source, the license kept as `Apache-2.0`; or the expression with BSD-3-Clause allowed for the whole graph | The notice only, R13 as it stands |
+
+**Online check, on 2026-11-30.** The stored copy of the WHATWG Encoding Standard at commit `7d2e3e08e11f` (`docs/specs/manifest.tsv`) says in section 6 that to "UTF-8 decode" a queue, "If buffer is 0xEF 0xBB 0xBF, then read three bytes from ioQueue. (Do nothing with those bytes.)" and then processes the queue with UTF-8's decoder, and in section 6.1 that "decode" BOM sniffs and, where a mark was found, reads its bytes before the decoder runs: the mark is read once, by the caller of the decoder, and the decoder itself reads `EF BB BF` as U+FEFF. Its section "Intellectual property rights" reads: "Copyright © WHATWG (Apple, Google, Mozilla, Microsoft). This work is licensed under a Creative Commons Attribution 4.0 International License. To the extent portions of it are incorporated into source code, such portions in the source code are licensed under the BSD 3-Clause License instead." The Open Source Initiative's text of the BSD 3-Clause License has three conditions, the first that "Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer", and the second the same for binary forms in the documentation or other materials of the distribution. A general-purpose crate that incorporates the same indexes, `encoding_rs`, ships them under a file `LICENSE-WHATWG` with that notice and declares `(Apache-2.0 OR MIT) AND BSD-3-Clause`; the maintainer chose the file without the expression. The two stored indexes were read again for the tables' test: their SHA-256s are the manifest's, `2c5fa192…` for `windows-1252` and `5e2b0aa1…` for `macintosh`, and each has 128 entries, pointers 0 to 127.
+
+**The findings and what changed.**
+
+| Finding | Change | Shown |
+|---|---|---|
+| The marked path skipped a UTF-8 mark and the UTF-8 decoder dropped another, so `EF BB BF EF BB BF 41` lost both, and the fuzz check repeated the double removal | No decoder drops a mark, as the maintainer chose: the UTF-8 decoder keeps a leading U+FEFF, as UTF-16 and UTF-32 did, and a format reads the mark first, once. The toy walk asks for a UTF-8 mark before it decodes a title. The fuzz model no longer removes a mark, so a text encodes back into its bytes with any leading U+FEFF | In the staged copy, direct decoding gave `"\u{feff}A"`, the marked path `"A"`, and the values' target `converted`. A UTF-8 decoder that drops a mark, planted in the fixed copy, fails the conversion's modes and the unit test of the marks |
+| A caller could not name an encoding that no in-house decoder reads, since `EncodingName` had only a constructor of repository builds, private to the crate | `EncodingName::new(impl Into<String>)`, public in every build, with an example that names `KOI8-R` as the legacy text encoding; the setter's example names it too | In the staged copy, an integration test that called it failed to compile with E0624, "associated function `new` is private"; a published build has no `new` at all |
+| The function that looks for a mark chose the longest of all five, so a field of UTF-16 alone read `<FF FE 00 00>` as UTF-32LE's mark and lost a NUL code unit | `byte_order_mark(bytes, permitted)` looks only among the encodings that the field permits, longest first; the values' mode 11 takes a byte whose bits permit the five schemes | In the staged copy, `FF FE 00 00 41 00` gave UTF-32LE and 4 bytes. A function that ignores the permitted encodings, planted, fails the conversion's modes and the unit test of the permitted marks |
+| Toy details that the revision before wrote, without `undecoded_titles`, were refused | A list that a later revision adds reads as empty where an object lacks it (`json-output.md` section 5.2): `DetailsKind::whole` replaces `is_whole`, gives the absent list its default, and a member named twice is still refused | In the staged copy, the three-list object failed with "an enum that carries data lacks its kind or its kind's member, or has another kind's". The titles required again, planted, fail the new test of the older object |
+| Reading accepted any bytes of an undecoded text: UTF-8 `61`, and texts of Windows-1252 and Mac OS Roman, whose decoders map every byte; and toy titles of any encoding | An undecoded text whose encoding decodes its bytes is refused, so never one of ISO 8859-1, Windows-1252 or Mac OS Roman; an encoding that no in-house decoder reads, a newer version's kind among them, keeps its bytes. A toy title of another encoding than UTF-8, or in another source than the primary input, is refused. The decoders and their tables are compiled with the `serde` feature too, for the check | In the staged copy, all six forms that the review named read back. An unchecked text and a toy title of any encoding, planted, fail the new tests of `UndecodedText` and `ToyUndecodedTitle` |
+| The bytes of a toy title carried no tie to their tag: a malformed `TREF` swapped with a title that is not UTF-8 gave the same report without diagnostics, and a refused tag list left one raw title beside no tag set | Each entry is a `ToyUndecodedTitle` of `element_offset`, the source offset of the `TITL` or `TREF` whose tag lacks the text, the offset that the warning names, and `text`, the shared `UndecodedText`, as the maintainer chose; the walk keeps the offset with the bytes | In the staged copy, both orders gave two tags without a value, one raw title and the same completeness, and a refused list of tag sets gave no tag set and one raw title. The offset not kept, planted, fails the charge test of an undecoded title, the walker's test of titles and the golden fixture |
+| The title's entry was charged before its bytes were decoded, so under a retained data that held the warning but not the tag, a title that is not UTF-8 gave no diagnostic and no omitted one | The walk decodes a title before it charges its entry, so the warning is kept or counted, and the bytes kept, whether or not the tag fits | In the staged copy, at 253 bytes of retained data, the warning's own charge, the report had no diagnostic and counted none omitted; the review's 450 came from its own file. The entry charged first, planted, fails the charge test |
+| The warning said that "the details keep its bytes" where a limit had left them out, at 805 bytes in the review's case | The message ends "and the details keep its bytes where the limits allow", true either way, as the size's message does since the second review of task 9 | In the staged copy, at 840 bytes the report had no details beside the warning that promised them. The old message, planted, fails the charge test and the golden fixture |
+| The crate incorporated the WHATWG indexes without the BSD 3-Clause notice that the standard gives them | `LICENSE-WHATWG` holds the notice, the conditions and the disclaimer, at the root and as a byte-identical copy in the library's directory, which the package check compares as it does `LICENSE`, and the package ships it; the tables' module, both READMEs, section 10 of the plan and Appendix B.5 say so; the license stays `Apache-2.0` (R13), as the maintainer chose | By reading: the staged package list had no notice |
+| The tests checked a few entries of each table, and a swap of Mac OS Roman's 0x81 and 0x82 passed the library's unit tests | A test compares every entry of both tables, and what the decoder reads for each byte from 0x80 to 0xFF, with the code points of the stored indexes, copied into the test | In the staged copy, the swap passed all 527 unit tests; in the fixed copy it fails the new test |
+| The log's record of G3.4 said that Windows-1252 and RIFF's assumption agree on every byte that is not valid UTF-8, which a lone 0x80 contradicts | The record now says where the two differ, 0x80 to 0x9F, with the correction noted, so that Phase 7, task 10, starts from it; the plan's task said so already | By reading |
+| `UndecodedText` was missing from the surface test's lists of the model's traits and the serialized types | Both lists name it | By reading |
+| `Prober::legacy_text_encoding` had no example of its own | It has one | By reading |
+
+**Found while fixing.**
+- **Which survives a tight limit.** Since the bytes are now found not UTF-8 before the tag is charged, a retained data that holds the warning and the bytes but not the tag keeps them and leaves out the tag, with the tags short and the retained data named; the test of the charge says so, and the case where the bytes do not fit either keeps the warning alone.
+- **The first offset of the details.** No library code built a `SourceOffset` before: `SourceOffset::of_primary`, of repository builds and fuzzing, gives the primary input's offset without a logical one. Its source identifier is written as the string `"0"`, as every identifier is.
+- **The stated charge.** `ToyUndecodedTitle` is 104 bytes on a 64-bit target, within the 128 of `UNDECODED_TEXT_CHARGE`, which a new test of the budget checks; the toy's report charges each entry at that charge with its bytes, as before.
+- **The golden fixture.** `toy/undecoded-title` keeps each title's offset, 12 and 24, its retained data rose from 1,759 to 1,807 bytes, the message 24 bytes longer twice, and its peak working memory by 512 bytes, the walk's entries 8 bytes wider. Its third title, after a mark, still reads "café".
+- **A test module that Clippy took for code.** Gating `utilities/text/tests.rs` with `cfg(all(test, …))` made Clippy apply the lints of production code to it, `unwrap` and `panic` among them; the module is declared with `#[cfg(test)]` and gates itself with an inner attribute instead.
+- **Examples of methods.** An audit of the library found 528 public methods without an example of their own, among them every getter of `Prober` and `Limits`, while their types have one; the rule of section 10, "each public type, function and constant with an example", leaves open whether a method counts. The review's getter has one now; the reach of the rule is a question for the maintainer.
+- **The tables in published builds.** The check of an undecoded text compiles the WHATWG tables into the published library with `serde`, so a binary built from it holds them; the release of Appendix C.3 publishes the crates' sources and uploads no binary, whose package ships the notice, so no binary distribution needs it yet.
+- **A README that is a copy.** The library's README is a byte-identical copy of the root's, which the package check holds, so a link of its notice must resolve from both directories: the root holds `LICENSE-WHATWG` too, and the check's list of copied files names it.
+- **Lists that rustfmt leaves.** The surface test's lists are inside macros, which rustfmt does not wrap, so they were wrapped by hand within 120 columns.
+
+**Choices made without asking, open at G3.6.**
+- `ToyUndecodedTitle` nests the shared record as `text` beside `element_offset`, a `SourceOffset` as plan section 7.7 asks of every byte offset of a report, rather than members of its own beside `encoding` and `data`.
+- The offset is that of the element whose tag lacks the text, the `TREF`'s for a reference, as the warning names; the bytes are kept as stored, a leading mark included.
+- Reading refuses a toy title in another source than the primary input, the only one that the toy walk reads.
+- The constants of `utilities/text/` are a directory of three groups, so that the `serde` feature alone compiles only the widths that the decoders read by.
+- `decodes` answers none for an encoding without an in-house decoder, so the reader's check needs no list of its own.
+
+**Shown by planted defects.** In a scratch copy of the fixed tree, each defect was planted alone, with the tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| A UTF-8 decoder that drops a leading mark | the values' text modes; the unit test of a leading U+FEFF and a mark read once |
+| A mark looked for among all five encodings | the values' text modes; the unit test of the permitted marks |
+| The toy titles required on reading | the toy details of the revision before |
+| An undecoded text read back unchecked against its encoding | the reading of `UndecodedText`; the reading of `ToyUndecodedTitle` |
+| A toy title of any encoding read back | the reading of `ToyUndecodedTitle` |
+| The title's entry charged before its bytes are decoded | the charge of an undecoded title |
+| The message that promises the bytes | the charge of an undecoded title; the golden fixtures |
+| Mac OS Roman's 0x81 and 0x82 swapped | every entry of the pinned indexes |
+| The element's offset not kept | the charge of an undecoded title; the walker's titles; the golden fixtures |
+
+**Plan revision 105.** Phase 3, task 12, its record of the review with the maintainer's three choices; section 10's manifests; Appendix B.5's row of the WHATWG Encoding Standard; the status line; Appendix E. No rule of `CLAUDE.md` changed: R13 stands as written.
+
+**Documents.** `docs/design/api.md` sections 4.3, 11.3 and 16; `docs/guide/json-output.md` section 8; `docs/design/toy-format.md` section 5; `docs/design/test-kit.md` sections 6.2 and 6.3; `docs/design/limits.md` section 3; `CHANGELOG.md`; both READMEs; this log's record of G3.4.
+
+**Verification.** `node scripts/check.ts` passed on the final tree (exit 0), with line coverage of 98.20% for the library, 100% for the CLI, and 100% for `detect/`, 98.14% for `input/` and 97.72% for `utilities/`; 535 library unit tests, 53 golden, 283 serialization and 449 and 190 doc tests, 1,792 workspace tests in all, 13 more than the task's 1,779; and 156 script tests. Its first run failed at the package contents, where the library's README was no copy of the root's, which the root's `LICENSE-WHATWG` fixed. A temporary module and a temporary integration test in a copy of the staged tree reproduced the findings that the Shown column gives, and were removed. The scratch copies ran on the tree before the budget's new test, the READMEs and the root's notice: the published copy is clean under Clippy with every feature set, `serde` alone among them, which now compiles the decoders, and its unit tests pass beside the marker guard, 215 to 252 by feature set, while its golden target fails by design without the repository's entry points; the fuzzing copy's tests pass beside the guard, 490 to 532; and the compiler-only copy's four downstream doc tests fail with E0659, by design. `git diff --check` is clean. Nothing is staged or committed.
+
+**Open:**
+- the reach of the rule on rustdoc examples, whether each public method needs an example of its own, for the maintainer;
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, for task 16;
+- the decompressed output, for task 14; the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, with the cases of section 5.2, for Phase 14, task 1;
+- `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 12 and of the reviews of tasks 9, 10 and 12.
+
+## 2026-11-30 — CI: the Windows build since Phase 3, task 7
+
+The maintainer asked for CI run 46494405951 of `4a1eede` to be fixed. Its two macOS jobs were never acquired by a hosted runner ("The job was not acquired by Runner of type hosted even after multiple attempts"), which no change of the repository fixes. Its two Windows jobs, the checks and the tests on current stable, failed at the library's build with denied warnings: `unused import: lossy_length` at `crates/cc-media-probe/src/input/mod.rs`. The runs of `769c2eb` and `4664f52` had failed in the same place, so no Windows job had built the library since task 7 brought the budget.
+
+**Cause.** `input/mod.rs` and `input/budget/mod.rs` re-exported `lossy_length` for `source/raw_path.rs`, whose display length of a path reads its bytes with U+FFFD on a platform of bytes and on any other platform without a raw form, but its UTF-16 units on Windows, which never call it. On Windows the two re-exports were unused. The scratch copies of each round build for the host alone, macOS, so none of them saw it.
+
+**Fix.** Both re-exports are compiled where a caller is, `cfg(not(windows))`; `retain_text` keeps calling the function in its own module on every platform. `cargo clippy` of the library's code and tests with every feature, with none and with `serde` alone, and of the workspace's libraries, tests, binaries and examples, is clean for `x86_64-pc-windows-msvc`, `aarch64-apple-darwin` and `x86_64-unknown-linux-gnu`, and `cargo doc` of the library for Windows too. The error reproduced locally for the Windows target before the fix.
+
+**Open:** the library's tests have not run on Windows since task 6, so the next CI run is the first of tasks 7 to 12 there; this machine builds for Windows but cannot run the tests.

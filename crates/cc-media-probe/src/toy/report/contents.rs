@@ -24,13 +24,15 @@
 //! kept: its entries are counted where the record counts them, the part that they belong to falls short with the
 //! limit named, and their charges are returned, as the review of plan Phase 3, task 7, asked.
 
-use super::charges::{diagnostic_charge, exact_length_charge, reference_charge, stream_charge, title_charge};
+use super::charges::{
+  diagnostic_charge, exact_length_charge, reference_charge, stream_charge, title_charge, undecoded_title_charge,
+};
 use super::completeness::completeness;
 use super::constants::{LENGTH_INPUT, SIZE_FIELD, TITLE_TAG_NAME};
 use super::diagnostics::diagnostic;
 use super::streams::stream;
 use crate::completeness::Part;
-use crate::details::{ExactValue, FormatDetails, ToyDetails};
+use crate::details::{ExactValue, FormatDetails, ToyDetails, ToyUndecodedTitle};
 use crate::diagnostics::Diagnostic;
 use crate::input::Unlisted;
 use crate::model::{
@@ -169,14 +171,24 @@ fn unkept<Entry>(walk: &mut Walk, unlisted: Unlisted, omission: &Omission) -> Ve
   Vec::new()
 }
 
-/// The details, which keep the exact value of a length beyond the exact range where the walk kept one; none where
-/// its list cannot be reserved, with the limit marked.
+/// The details, which keep the exact value of a length beyond the exact range and the bytes of the titles that are
+/// not UTF-8 with the offsets of their elements, where the walk kept any; none where they keep neither. A list that
+/// cannot be reserved keeps nothing, with the limit marked, and the tags lack the titles' bytes then.
 fn details(walk: &mut Walk) -> Option<FormatDetails> {
   let lengths = walk.exact_length.take().into_iter();
   let exact = |length| ExactValue::of_whole_integer(SIZE_FIELD, length, LENGTH_INPUT);
   let values = walk
     .budget
     .listed(lengths, |length| exact_length_charge(*length), exact)
-    .ok()?;
-  (!values.is_empty()).then(|| FormatDetails::Toy(ToyDetails::of_exact_values(values)))
+    .unwrap_or_default();
+  let undecoded = walk.undecoded_titles.drain();
+  let title = |(offset, data)| ToyUndecodedTitle::new(offset, data);
+  let titles = match walk.budget.listed(undecoded, undecoded_title_charge, title) {
+    Ok(titles) => titles,
+    Err(unlisted) => {
+      walk.fall_short(&[Part::Tags], &Shortfall::Limit(unlisted.limit));
+      Vec::new()
+    }
+  };
+  (!values.is_empty() || !titles.is_empty()).then(|| FormatDetails::Toy(ToyDetails::new(values, titles)))
 }

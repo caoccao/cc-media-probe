@@ -30,6 +30,7 @@ export const EXPECTED_LIST_EXTENSION = '.txt';
 export const COPIED_FILES = [
   { copy: ['crates', 'cc-media-probe', 'README.md'], original: ['README.md'] },
   { copy: ['crates', 'cc-media-probe', 'LICENSE'], original: ['LICENSE'] },
+  { copy: ['crates', 'cc-media-probe', 'LICENSE-WHATWG'], original: ['LICENSE-WHATWG'] },
   { copy: ['crates', 'cc-media-probe-cli', 'LICENSE'], original: ['LICENSE'] },
 ];
 /** `cargo package --list` failed. */

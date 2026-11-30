@@ -28,10 +28,11 @@ use super::findings::{Finding, FindingKind, Shortfall};
 use super::state::{DeclaredStream, Walk};
 use crate::Limit;
 use crate::completeness::Part;
-use crate::input::Room;
+use crate::input::{Room, UNDECODED_TEXT_CHARGE};
+use crate::model::TextEncoding;
 use crate::toy::constants::CODE_LENGTH;
 use crate::toy::report::{diagnostic_charge, reference_charge, stream_charge, title_charge};
-use crate::utilities::widen;
+use crate::utilities::{Decoding, byte_order_mark, decode_text, widen};
 
 impl Walk {
   /// Records a diagnostic at `offset` within the diagnostics limit (plan section 7.5).
@@ -59,21 +60,57 @@ impl Walk {
     }
   }
 
-  /// Keeps a title, with the text of `text` where it is given, read with U+FFFD for bytes that are not UTF-8, or
-  /// else without a text. The first title brings the report's tag set of the whole file with it.
-  pub(crate) fn keep_title(&mut self, room: &mut dyn Room, text: Option<&[u8]>) {
-    let entry = title_charge(self.titles.is_empty());
-    let kept = match text {
-      Some(bytes) => self.budget.retain_text(bytes, entry).map(Some),
-      None => self.budget.charge_retained(entry).map(|()| None),
+  /// Keeps a title of the element at `offset`, with the text of `text` where it is given and decodes as UTF-8, the
+  /// encoding of the toy format's titles, after a leading byte-order mark, which is no part of it, or else without a
+  /// text. Bytes that are not UTF-8 give a title without a text too, never a guess, and the details keep them with a
+  /// diagnostic, as G3.4 decided on 2026-11-30. The text is decoded before the title's entry is charged, so the
+  /// diagnostic of bytes that are not UTF-8 is kept or counted whether or not the tag fits, as the review of plan Phase
+  /// 3, task 12, asked. The first title brings the report's tag set of the whole file with it.
+  pub(crate) fn keep_title(&mut self, room: &mut dyn Room, offset: u64, text: Option<&[u8]>) {
+    let decoded = match text.map(|bytes| (self.decode_title(bytes), bytes)) {
+      None => None,
+      Some((Ok(Decoding::Text(text)), _)) => Some(text),
+      Some((Ok(Decoding::Undecoded(_)), bytes)) => {
+        self.keep_undecoded_title(room, offset, bytes);
+        None
+      }
+      Some((Err(Limit::WorkingMemory), _)) => return self.out_of_memory(),
+      Some((Err(limit), _)) => return self.fall_short(&[Part::Tags], &Shortfall::Limit(limit)),
     };
-    let title = match kept {
-      Ok(title) => title,
+    let text_charge = decoded.as_ref().map_or(0, |text| widen(text.capacity()));
+    let entry = title_charge(self.titles.is_empty());
+    if let Err(limit) = self.budget.charge_retained(entry) {
+      self.budget.release_retained(text_charge);
+      return self.fall_short(&[Part::Tags], &Shortfall::Limit(limit));
+    }
+    if self.titles.push(&mut self.budget, room, decoded).is_err() {
+      self.budget.release_retained(entry.saturating_add(text_charge));
+      self.out_of_memory();
+    }
+  }
+
+  /// The text of a title's `bytes`, UTF-8 after a leading byte-order mark, which the toy format allows (section 5),
+  /// read once, as the maintainer chose at the review of plan Phase 3, task 12.
+  fn decode_title(&mut self, bytes: &[u8]) -> Result<Decoding, Limit> {
+    let (encoding, mark) = byte_order_mark(bytes, &[TextEncoding::Utf8]).unwrap_or((TextEncoding::Utf8, 0));
+    decode_text(&mut self.budget, bytes.get(mark..).unwrap_or_default(), &encoding)
+  }
+
+  /// Keeps the bytes of a title of the element at `offset` that are not UTF-8, as stored, which the details keep with
+  /// that offset, with a diagnostic, within the retained data; beyond it, the tags lack them.
+  fn keep_undecoded_title(&mut self, room: &mut dyn Room, offset: u64, bytes: &[u8]) {
+    self.diagnose(room, offset, FindingKind::UndecodedTitle, None);
+    let data = match self.budget.retain_bytes(bytes, UNDECODED_TEXT_CHARGE) {
+      Ok(data) => data,
       Err(Limit::WorkingMemory) => return self.out_of_memory(),
       Err(limit) => return self.fall_short(&[Part::Tags], &Shortfall::Limit(limit)),
     };
-    let charged = entry.saturating_add(title.as_ref().map_or(0, |text| widen(text.capacity())));
-    if self.titles.push(&mut self.budget, room, title).is_err() {
+    let charged = UNDECODED_TEXT_CHARGE.saturating_add(widen(data.capacity()));
+    if self
+      .undecoded_titles
+      .push(&mut self.budget, room, (offset, data))
+      .is_err()
+    {
       self.budget.release_retained(charged);
       self.out_of_memory();
     }

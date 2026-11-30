@@ -119,3 +119,8 @@ pub const OBSERVED_LOWER_BOUNDS_MEMBER: &str = "observed_lower_bounds";
 /// 8).
 #[cfg(all(feature = "serde", any(fuzzing, cc_media_probe_repository)))]
 pub const EXACT_VALUES_MEMBER: &str = "exact_values";
+
+/// The name of the member of the toy format's details that holds the titles that are not UTF-8
+/// (`docs/design/toy-format.md` section 5).
+#[cfg(all(feature = "serde", any(fuzzing, cc_media_probe_repository)))]
+pub const UNDECODED_TITLES_MEMBER: &str = "undecoded_titles";

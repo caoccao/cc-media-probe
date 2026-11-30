@@ -16,7 +16,7 @@
 */
 
 //! Helpers that several modules of the library use: checked arithmetic, exact conversions, hexadecimal text, the
-//! readers of bytes and bits that parsers share, and CRC-32 checksums (plan section 7.2).
+//! readers of bytes and bits that parsers share, CRC-32 checksums, and text decoding (plan section 7.2).
 //!
 //! Hexadecimal text is the form of bytes in the report (`json-output.md` section 5.6), so it is compiled with the
 //! `serde` feature, and the exact form of a path uses it too, on a platform that has one (`api.md` section 6.15).
@@ -29,6 +29,12 @@
 //! repository builds and fuzzing, whose callers are the toy report and the values' fuzzing entry point until a format
 //! of the published build uses them, as the maintainer chose for plan Phase 3, task 10; the naturals are compiled with
 //! the `serde` feature too, since the strict reader checks with them that an exact value read back is reduced.
+//!
+//! Text decoding is compiled in repository builds and fuzzing, whose callers are the toy format's walker, which
+//! decodes its titles, and the values' fuzzing entry point until a format of the published build decodes text, as the
+//! maintainer chose for plan Phase 3, task 12, on 2026-11-30; its decoders are compiled with the `serde` feature too,
+//! since the strict reader checks with them that an undecoded text read back does not decode, as the review of that
+//! task asked.
 
 mod constants;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -57,6 +63,8 @@ mod hexadecimal;
 mod natural;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod readers;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod text;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod widths;
 
@@ -95,5 +103,9 @@ pub(crate) use readers::{
   BitOrder, BitReader, ByteReader, FOUR_CHARACTER_CODE_LENGTH, FieldOrder, FixedPoint, LeastSignificantFirst,
   MostSignificantFirst, ReadError,
 };
+#[cfg(feature = "serde")]
+pub(crate) use text::decodes;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use text::{Decoding, TextFinding, byte_order_mark, decode_text, decode_undeclared};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use widths::{narrow, widen};

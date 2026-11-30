@@ -92,6 +92,10 @@ pub(crate) struct Walk {
   /// on, without its text where the input cuts it or the element's body is bad (`docs/design/toy-format.md` section
   /// 5), within the retained data.
   pub(crate) titles: Segments<Option<String>>,
+  /// The offsets of the title elements whose bytes are not UTF-8, the encoding of the toy format's titles, with the
+  /// bytes, in walk order, which the details keep with UTF-8 as their encoding (G3.4; `docs/design/toy-format.md`
+  /// section 5), within the retained data.
+  pub(crate) undecoded_titles: Segments<(u64, Vec<u8>)>,
   /// The positions of the title elements read, in increasing order, which a title reference must name (section
   /// 2.4).
   pub(crate) title_elements: Segments<u64>,
@@ -134,6 +138,7 @@ impl Walk {
       streams: Segments::default(),
       declared: [false; STREAM_NUMBER_COUNT],
       titles: Segments::default(),
+      undecoded_titles: Segments::default(),
       title_elements: Segments::default(),
       catalog: Catalog::default(),
       diagnostics: Segments::default(),
@@ -269,6 +274,7 @@ impl Walk {
     self.budget.free(std::mem::take(&mut self.lists));
     self.streams.release(&mut self.budget);
     self.titles.release(&mut self.budget);
+    self.undecoded_titles.release(&mut self.budget);
     self.title_elements.release(&mut self.budget);
     self.catalog.release(&mut self.budget);
     self.diagnostics.release(&mut self.budget);

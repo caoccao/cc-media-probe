@@ -657,6 +657,7 @@ mod tests {
       "conflicts": [],
       "observed_lower_bounds": [],
       "exact_values": [exact],
+      "undecoded_titles": [],
     });
     assert_eq!(refusal::<crate::error::ErrorRecord>(&written), None);
     let mut avi = written.clone();

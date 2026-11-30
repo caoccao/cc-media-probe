@@ -25,7 +25,7 @@
 use cc_media_probe::completeness::Completeness;
 use cc_media_probe::details::FormatDetails;
 use cc_media_probe::diagnostics::Diagnostic;
-use cc_media_probe::model::{TagSet, TagValue};
+use cc_media_probe::model::{TagSet, TagValue, TextEncoding};
 use cc_media_probe::source::SourceEntry;
 use cc_media_probe::{Error, MediaReport, Stream};
 
@@ -47,6 +47,8 @@ const PART_REASON_CHARGE: u64 = 192;
 const EXACT_VALUE_CHARGE: u64 = 192;
 /// The stated charge of an exact value's input.
 const EXACT_INPUT_CHARGE: u64 = 64;
+/// The stated charge of an undecoded text.
+const UNDECODED_TEXT_CHARGE: u64 = 128;
 
 /// The length of `text` as a charge.
 fn length(text: &str) -> u64 {
@@ -114,8 +116,29 @@ fn paths(sources: &[SourceEntry]) -> u64 {
   sum(each)
 }
 
-/// The charge of the format's details: the exact values with their strings and inputs.
-fn details(details: Option<&FormatDetails>) -> u64 {
+/// The charge of the format's details: the exact values with their strings and inputs, and the toy format's titles
+/// that are not UTF-8, each an undecoded text with the offset of its element and its bytes.
+fn details(details: Option<&FormatDetails>) -> Result<u64, String> {
+  let undecoded = match details {
+    Some(FormatDetails::Toy(toy)) => toy.undecoded_titles(),
+    _ => &[],
+  };
+  let mut texts = Vec::new();
+  for title in undecoded {
+    let text = title.text();
+    if text.encoding() != &TextEncoding::Utf8 {
+      return Err(format!(
+        "an undecoded title of an encoding that no toy report keeps: {text:?}"
+      ));
+    }
+    let bytes = u64::try_from(text.data().len()).unwrap_or(u64::MAX);
+    texts.push(sum([UNDECODED_TEXT_CHARGE, bytes]));
+  }
+  Ok(sum([exact_values(details), sum(texts)]))
+}
+
+/// The charge of the exact values of the format's details, with their strings and inputs.
+fn exact_values(details: Option<&FormatDetails>) -> u64 {
   sum(details.into_iter().flat_map(FormatDetails::exact_values).map(|exact| {
     let inputs = exact
       .inputs()
@@ -159,7 +182,7 @@ fn report(report: &MediaReport) -> Result<u64, String> {
     sum(references),
     diagnostics(report.diagnostics()),
     reasons(report.completeness()),
-    details(report.format_details()),
+    details(report.format_details())?,
     paths(report.sources()),
   ]))
 }
@@ -178,7 +201,7 @@ pub fn check(result: &Result<MediaReport, Error>) -> Result<(), String> {
         (Some(partial), _) => report(partial)?,
         (None, Some(observed)) => sum([
           diagnostics(observed.diagnostics()),
-          details(observed.format_details()),
+          details(observed.format_details())?,
           paths(observed.sources()),
         ]),
         (None, None) => 0,

@@ -231,22 +231,72 @@ fn breaks_no_check_on_any_of_many_inputs() {
     state ^= state << 17;
     state
   };
-  for conversion in 0..=11 {
+  for conversion in 0..=12 {
     for _ in 0..3_000 {
       let length = usize::try_from(next() % 41).unwrap();
       let data: Vec<u8> = (0..length)
         .map(|_| {
           let byte = (next() & 0xff) as u8;
-          if conversion <= 3 {
-            b"aAeGnUzZ-xX;/_0. =\"\\+\t"[usize::from(byte) % 22]
-          } else {
-            byte
+          // a text's bytes come mostly from those that start and continue sequences, surrogates and marks, so that
+          // well-formed texts of every encoding are common
+          let text_bytes = b"\x00\x00\x00AM\xc3\xa9\xe4\xba\x8c\xf0\x90\x8c\x82\xd8\xdc\x03\xef\xbb\xbf\xfe\xff\x80";
+          match conversion {
+            0..=3 => b"aAeGnUzZ-xX;/_0. =\"\\+\t"[usize::from(byte) % 22],
+            12 if byte >= 0x40 => text_bytes[usize::from(byte) % text_bytes.len()],
+            _ => byte,
           }
         })
         .collect();
       let reached = values(&input(conversion, &data));
       assert_ne!(reached.outcome(), "mismatch", "{conversion} {data:02x?}");
     }
+  }
+}
+
+#[test]
+fn decodes_a_text_in_each_mode_as_its_encoding_s_rules_ask() {
+  let texts: [(u8, &[u8], &str); 27] = [
+    (0, b"caf\xc3\xa9", "converted"),
+    // no decoder drops a mark, so the text keeps U+FEFF, which the model encodes back into the bytes
+    (0, b"\xef\xbb\xbfcaf\xc3\xa9", "converted"),
+    (0, b"caf\xe9", "refused"),
+    (1, b"M\x00", "converted"),
+    (1, b"M", "refused"),
+    (2, b"\xd8\x00", "refused"),
+    (2, b"\xd8\x00\xdf\x02", "converted"),
+    (3, b"\x4d\x00\x00\x00\x02\x03\x01\x00", "converted"),
+    (4, b"\x00\x11\x00\x00", "refused"),
+    (5, b"\xff\x80", "converted"),
+    (6, b"\x81\x80", "converted"),
+    (7, b"\xdb", "converted"),
+    (8, b"", "converted"),
+    (8, b"a", "refused"),
+    (9, b"caf\xe9", "converted"),
+    (9, b"caf\xc3\xa9", "converted"),
+    (10, b"", "converted"),
+    (10, b"a", "refused"),
+    // the byte after the mode permits the Unicode encoding schemes by its bits: UTF-8 first, then UTF-16LE, UTF-16BE,
+    // UTF-32LE and UTF-32BE
+    (11, b"\x1f\xff\xfe\x00\x00M\x00\x00\x00", "converted"),
+    (11, b"\x1f\xff\xfeM", "refused"),
+    (11, b"\x1fplain", "converted"),
+    // a field of UTF-16 alone reads <FF FE 00 00> as UTF-16LE's mark before a NUL, as the review of plan Phase 3,
+    // task 12, asked
+    (11, b"\x02\xff\xfe\x00\x00M\x00", "converted"),
+    (11, b"\x02\xff\xfe\x00\x00M", "refused"),
+    // only the first UTF-8 mark is the signature, and the second is U+FEFF, as the review found
+    (11, b"\x01\xef\xbb\xbf\xef\xbb\xbfA", "converted"),
+    // a mark of an encoding that the field does not permit is text of the UTF-8 that it falls back to
+    (11, b"\x01\xfe\xffA", "refused"),
+    (11, b"\x00\xef\xbb\xbfA", "converted"),
+    (12 + 6, b"\x9f", "converted"),
+  ];
+  for (mode, bytes, expected) in texts {
+    assert_eq!(
+      outcome(12, &[&[mode][..], bytes].concat()),
+      expected,
+      "{mode} {bytes:02x?}"
+    );
   }
 }
 
@@ -262,6 +312,8 @@ fn rejects_an_input_that_names_no_conversion_or_lacks_its_bytes() {
     &[10, 0, 0, 0],
     &[11, 0, 0, 0, 0, 0, 0, 0, 0],
     &[12],
+    &[12, 11],
+    &[13],
   ] {
     let reached = values(input);
     assert_eq!((reached.parser(), reached.outcome()), (None, "rejected"), "{input:?}");

@@ -3,6 +3,7 @@ Cargo.lock
 Cargo.toml
 Cargo.toml.orig
 LICENSE
+LICENSE-WHATWG
 README.md
 examples/default_audio_language.rs
 examples/dump_tags.rs
@@ -55,7 +56,10 @@ src/details/mod.rs
 src/details/observed_bound.rs
 src/details/owner.rs
 src/details/stored_value.rs
-src/details/toy.rs
+src/details/toy/constants.rs
+src/details/toy/mod.rs
+src/details/toy/toy_details.rs
+src/details/toy/undecoded_title.rs
 src/details/unrecognized.rs
 src/detect/mod.rs
 src/detect/unmatched.rs
@@ -177,6 +181,7 @@ src/fuzzing_entry_points/values/media_types.rs
 src/fuzzing_entry_points/values/mod.rs
 src/fuzzing_entry_points/values/tag_model.rs
 src/fuzzing_entry_points/values/tests.rs
+src/fuzzing_entry_points/values/texts.rs
 src/fuzzing_entry_points/values/times.rs
 src/input/asynchronous.rs
 src/input/blocking.rs
@@ -294,7 +299,6 @@ src/model/subtitle/constants.rs
 src/model/subtitle/information.rs
 src/model/subtitle/kind.rs
 src/model/subtitle/mod.rs
-src/model/subtitle/text_encoding.rs
 src/model/tags/binary_value.rs
 src/model/tags/constants.rs
 src/model/tags/integer_value.rs
@@ -306,6 +310,10 @@ src/model/tags/tag_name.rs
 src/model/tags/tag_set.rs
 src/model/tags/tag_value.rs
 src/model/tags/target.rs
+src/model/text/constants.rs
+src/model/text/mod.rs
+src/model/text/text_encoding.rs
+src/model/text/undecoded_text.rs
 src/model/tree/constants.rs
 src/model/tree/flat.rs
 src/model/tree/mod.rs
@@ -453,4 +461,16 @@ src/utilities/readers/exp_golomb.rs
 src/utilities/readers/fixed_point.rs
 src/utilities/readers/integers.rs
 src/utilities/readers/mod.rs
+src/utilities/text/byte_order_mark.rs
+src/utilities/text/constants/findings.rs
+src/utilities/text/constants/marks.rs
+src/utilities/text/constants/mod.rs
+src/utilities/text/constants/units.rs
+src/utilities/text/decoder.rs
+src/utilities/text/decoding.rs
+src/utilities/text/finding.rs
+src/utilities/text/mod.rs
+src/utilities/text/tables.rs
+src/utilities/text/tests.rs
+src/utilities/text/undeclared.rs
 src/utilities/widths.rs

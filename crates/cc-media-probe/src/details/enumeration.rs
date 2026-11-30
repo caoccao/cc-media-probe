@@ -111,12 +111,15 @@ macro_rules! details_enumeration {
         $name::Unrecognized($crate::details::UnrecognizedDetails::from_kept(kind.to_owned(), members))
       }
 
-      /// Whether every member of a known kind was read; a catch-all is never gathered.
+      /// The details of a known kind once its members are read, or none where a required one is missing; a
+      /// catch-all is never gathered.
       #[cfg(feature = "serde")]
-      fn is_whole(&self) -> bool {
+      fn whole(self) -> Option<$name> {
         match self {
-          $($(#[cfg($condition)])? $name::$variant(details) => $crate::details::DetailsKind::is_whole(details),)*
-          $name::Unrecognized(_) => false,
+          $($(#[cfg($condition)])? $name::$variant(details) => {
+            $crate::details::DetailsKind::whole(details).map($name::$variant)
+          })*
+          $name::Unrecognized(_) => None,
         }
       }
     }
@@ -161,7 +164,7 @@ macro_rules! details_enumeration {
       }
 
       fn finish(kind: &'static str, gathered: Option<$name>) -> Option<$name> {
-        gathered.filter(|details| details.as_str() == kind && details.is_whole())
+        gathered.filter(|details| details.as_str() == kind).and_then($name::whole)
       }
 
       fn unrecognized(kind: String, members: $crate::form::KeptMembers) -> $name {

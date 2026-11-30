@@ -345,6 +345,7 @@ rule.codec-strings	active	0.1.0		rfc6381: 3		2026-11-21
 rule.language-tags	active	0.1.0		rfc5646: 2; rfc5646: 2.2.4; rfc5646: 3.1.1; rfc5646: 3.1.2; iana-language-subtag-registry: Registry; loc-iso-639-2: Code list; rfc9559: 12; rfc9559: 13		2026-11-30
 rule.media-types	active	0.1.0		rfc6838: 4.2; rfc6838: 4.3; rfc9110: 5.6.2; rfc9110: 5.6.4; rfc9110: 5.6.6; rfc9110: 8.3.1; iana-media-types: Registry; rfc2361: 3; webm-container-guidelines: Naming		2026-11-30
 rule.quicktime-chapter-text-tracks	active	0.1.0		apple-quicktime-file-format: Chapter lists		2026-11-22
+rule.text-encodings	active	0.1.0		rfc3629: 3; rfc3629: 4; rfc3629: 6; rfc2781: 2.2; rfc2781: 3.2; rfc2781: 4.3; unicode-core-chapter-2: 2.8.3; unicode-core-chapter-3: 3.9; unicode-core-chapter-3: 3.10; whatwg-encoding: 9.1; whatwg-encoding-index-windows-1252: Index; whatwg-encoding-index-macintosh: Index		2026-11-30
 rule.vorbis-chapter-comments	active	0.2.0		xiph-wiki-chapter-extension: Format		2026-11-21
 tags.apev2	active	0.4.0		hydrogenaudio-apev2: Introduction; hydrogenaudio-ape-tags-header: Introduction; hydrogenaudio-ape-tag-item: Introduction; hydrogenaudio-ape-tags-flags: Introduction; hydrogenaudio-ape-key: Introduction; hydrogenaudio-ape-item-value: Introduction		2026-11-21
 tags.id3v1	active	0.4.0		id3-v1: What is ID3 (v1)?; id3-v1: What is ID3v1.1?; id3-v2-3: 8.1		2026-11-21

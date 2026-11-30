@@ -29,11 +29,12 @@ use super::retained::read_back;
 use super::support::{beyond_exact_range, toy_prober};
 use crate::completeness::{Part, PartReason};
 use crate::details::ExactValue;
+use crate::details::ToyUndecodedTitle;
 use crate::diagnostics::Diagnostic;
 use crate::input::tests::run;
 use crate::input::{
   Budget, DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, InternalSource, Memory, PART_REASON_CHARGE,
-  RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE,
+  RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
 };
 use crate::model::{ExternalReference, Stream, Tag, TagSet};
 use crate::toy::{Walk, probe};
@@ -184,6 +185,23 @@ fn reads_back_each_report_whose_list_the_allocator_refuses() {
       "case {index}"
     );
   }
+}
+
+#[test]
+fn keeps_no_undecoded_title_whose_list_the_allocator_refuses() {
+  // The details keep a title's bytes that are not UTF-8 (G3.4) in a list that the allocator may refuse: the tags
+  // lack them, with the working memory named, and their charge is returned.
+  let elements = || vec![ToyElement::new(*b"TITL", b"caf\xe9")];
+  let kept = report_of(elements(), |_| {});
+  let refused = report_of(elements(), Budget::refuse_lists_of::<ToyUndecodedTitle>);
+  assert!(kept.format_details().is_some());
+  assert_eq!((refused.format_details(), refused.diagnostics().len()), (None, 1));
+  let record = refused.completeness().record();
+  assert_eq!(record.first_stopped(&Limit::WorkingMemory), Some(&Part::Tags));
+  assert_eq!(
+    refused.usage().retained_data() + UNDECODED_TEXT_CHARGE + 4,
+    kept.usage().retained_data() + PART_REASON_CHARGE
+  );
 }
 
 #[test]

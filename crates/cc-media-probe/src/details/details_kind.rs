@@ -40,8 +40,10 @@ pub(crate) trait DetailsKind: Sized {
     member: Member<'_, '_, Members>,
   ) -> Result<(), Members::Error>;
 
-  /// Whether every member was read, each of them required.
-  fn is_whole(&self) -> bool;
+  /// The detail once its members are read: none where a required member is missing, and a member that a later
+  /// revision added, which an earlier one's object lacks, given the default of its type (`json-output.md` section
+  /// 5.2), as the review of plan Phase 3, task 12, asked of the toy's titles.
+  fn whole(self) -> Option<Self>;
 
   /// Writes its members, after the kind.
   fn write_members<Map: SerializeMap>(&self, map: &mut Map) -> Result<(), Map::Error>;

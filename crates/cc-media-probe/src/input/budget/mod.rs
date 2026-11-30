@@ -32,12 +32,13 @@ mod text;
 pub(crate) use account::Budget;
 pub(crate) use constants::{
   DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, PART_REASON_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
-  REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE,
+  REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
 };
 pub(crate) use limbs::Workspace;
 pub(crate) use lists::Unlisted;
 pub(crate) use room::{NoOptionalMemory, Room};
 pub(crate) use segments::{Drain, Segments};
+#[cfg(not(windows))]
 pub(crate) use text::lossy_length;
 
 #[cfg(test)]

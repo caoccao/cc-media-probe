@@ -21,6 +21,7 @@ use std::ffi::{OsStr, OsString};
 
 use super::{AttachmentHandling, Limits, SectionRequest};
 use crate::Format;
+use crate::model::TextEncoding;
 
 /// Carries the options of a probe. It is built once and used for any number of probes, from any number of
 /// threads: every probing method takes `&self`, and `Prober` is `Clone`, `Send` and `Sync`.
@@ -58,6 +59,7 @@ pub struct Prober {
   chapters: SectionRequest,
   attachments: AttachmentHandling,
   cover_art: AttachmentHandling,
+  legacy_text_encoding: TextEncoding,
   /// Whether detection knows the toy format, which only the repository-only `with_toy_format` and
   /// `fuzzing_entry_points::prober` add (`docs/design/test-kit.md` sections 6.3 and 7).
   #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -69,8 +71,9 @@ pub struct Prober {
 }
 
 impl Prober {
-  /// The default options: no hint, the default limits, the tags and the chapters read, and the attachments and
-  /// the cover art listed without their data. The same value as `Prober::default()`.
+  /// The default options: no hint, the default limits, the tags and the chapters read, the attachments and the cover
+  /// art listed without their data, and Windows-1252 as the legacy text encoding. The same value as
+  /// `Prober::default()`.
   #[must_use]
   pub fn new() -> Prober {
     Prober {
@@ -81,6 +84,7 @@ impl Prober {
       chapters: SectionRequest::Read,
       attachments: AttachmentHandling::MetadataOnly,
       cover_art: AttachmentHandling::MetadataOnly,
+      legacy_text_encoding: TextEncoding::Windows1252,
       #[cfg(any(fuzzing, cc_media_probe_repository))]
       toy_format: false,
       #[cfg(cc_media_probe_repository)]
@@ -144,6 +148,29 @@ impl Prober {
     self
   }
 
+  /// The builder with the legacy text encoding `encoding`: the encoding of text that a format stores without naming
+  /// one, where the format allows a guess, and after UTF-8 where the format tries UTF-8 first (plan gate G3.4). Any
+  /// encoding can be set. Where text needs one that the library does not decode, such as `TextEncoding::Other`, or
+  /// whose decoder refuses its bytes, the text has no value, the typed details keep its bytes as an
+  /// [`UndecodedText`](crate::model::UndecodedText), and a diagnostic says why.
+  ///
+  /// ```
+  /// use cc_media_probe::Prober;
+  /// use cc_media_probe::model::{EncodingName, TextEncoding};
+  ///
+  /// let prober = Prober::new().with_legacy_text_encoding(TextEncoding::MacRoman);
+  /// assert_eq!(prober.legacy_text_encoding(), &TextEncoding::MacRoman);
+  /// assert_eq!(Prober::new().legacy_text_encoding(), &TextEncoding::Windows1252);
+  /// // an encoding that no in-house decoder reads keeps the bytes of the text that needs it
+  /// let named = Prober::new().with_legacy_text_encoding(TextEncoding::Other(EncodingName::new("KOI8-R")));
+  /// assert!(matches!(named.legacy_text_encoding(), TextEncoding::Other(_)));
+  /// ```
+  #[must_use]
+  pub fn with_legacy_text_encoding(mut self, encoding: TextEncoding) -> Prober {
+    self.legacy_text_encoding = encoding;
+    self
+  }
+
   /// The format hint, absent by default.
   #[must_use]
   pub fn format_hint(&self) -> Option<&Format> {
@@ -184,6 +211,23 @@ impl Prober {
   #[must_use]
   pub fn cover_art(&self) -> &AttachmentHandling {
     &self.cover_art
+  }
+
+  /// The legacy text encoding, `TextEncoding::Windows1252` by default (plan gate G3.4).
+  ///
+  /// ```
+  /// use cc_media_probe::Prober;
+  /// use cc_media_probe::model::TextEncoding;
+  ///
+  /// fn decodes_legacy_text_itself(prober: &Prober) -> bool {
+  ///     !matches!(prober.legacy_text_encoding(), TextEncoding::Other(_))
+  /// }
+  ///
+  /// assert!(decodes_legacy_text_itself(&Prober::new()));
+  /// ```
+  #[must_use]
+  pub fn legacy_text_encoding(&self) -> &TextEncoding {
+    &self.legacy_text_encoding
   }
 }
 

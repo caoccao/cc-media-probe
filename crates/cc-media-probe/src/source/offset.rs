@@ -80,6 +80,20 @@ impl SourceOffset {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl SourceOffset {
+  /// The offset `offset` of the primary input, which stands in no stream of several files: the offset of a toy
+  /// element whose title the details keep undecoded, the first offset that a report's details give.
+  pub(crate) fn of_primary(offset: u64) -> SourceOffset {
+    let (source_identifier, logical_offset) = (SourceIdentifier::primary(), None);
+    SourceOffset {
+      source_identifier,
+      offset,
+      logical_offset,
+    }
+  }
+}
+
 /// A source offset as written: its source, and each offset as a number or beyond 2^53 - 1 its twin (`json-output.md`
 /// section 5.5).
 #[cfg(feature = "serde")]

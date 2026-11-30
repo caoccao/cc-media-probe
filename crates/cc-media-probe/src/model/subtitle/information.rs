@@ -18,9 +18,9 @@
 //! `SubtitleInformation`, what a subtitle stream says about its events (`api.md` section 6.7; field guide section
 //! 3.6).
 
-use super::{SubtitleKind, TextEncoding};
+use super::SubtitleKind;
 use crate::form_record::form_record;
-use crate::model::{Provenance, Size, TimeRange};
+use crate::model::{Provenance, Size, TextEncoding, TimeRange};
 
 form_record! {
   /// What a subtitle stream says about its events, from `Stream::subtitle()`. Present exactly when the stream's

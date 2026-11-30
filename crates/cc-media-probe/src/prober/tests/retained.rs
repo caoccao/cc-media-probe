@@ -25,11 +25,12 @@ use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming};
 
 use super::memory::probed;
 use super::support::{beyond_exact_range, toy_prober};
-use crate::completeness::{Part, ReasonKind};
+use crate::completeness::{Part, ReasonKind, SectionStatus};
+use crate::details::FormatDetails;
 use crate::input::tests::Scripted;
 use crate::input::{
   DIAGNOSTIC_CHARGE, Memory, PART_REASON_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE,
-  TAG_CHARGE, TAG_SET_CHARGE,
+  TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
 };
 use crate::utilities::widen;
 use crate::{Error, ErrorKind, Limit, Limits, MediaReport};
@@ -95,6 +96,66 @@ fn charges_each_entry_that_the_report_keeps_at_its_stated_charge_beside_its_stri
     report.usage().retained_data(),
     stream + title + reference + diagnostic + reason
   );
+}
+
+#[test]
+fn charges_an_undecoded_title_and_keeps_its_bytes_only_within_the_retained_data() {
+  // G3.4: a title whose bytes are not UTF-8 is a tag without a value, and the details keep its bytes with a warning
+  let file = ToyFile::new()
+    .element(ToyElement::new(*b"TITL", b"caf\xe9"))
+    .build()
+    .unwrap();
+  let whole = retaining(&file, u64::MAX, u64::MAX).unwrap();
+  let [warning] = whole.diagnostics() else {
+    panic!("{whole:?}")
+  };
+  assert_eq!(warning.code().as_str(), "text.not_decoded");
+  // The file's tag set and the title's tag with its name "TITL", as written and as bytes, without a text; the
+  // warning with its code and its message; and the undecoded text with its 4 bytes.
+  let title = TAG_SET_CHARGE + TAG_CHARGE + 4 + 4;
+  let diagnostic = DIAGNOSTIC_CHARGE + 16 + widen(warning.message().len());
+  let undecoded = UNDECODED_TEXT_CHARGE + 4;
+  assert_eq!(whole.usage().retained_data(), title + diagnostic + undecoded);
+  let Some(FormatDetails::Toy(details)) = whole.format_details() else {
+    panic!("{whole:?}")
+  };
+  assert_eq!(details.undecoded_titles()[0].text().data(), b"caf\xe9");
+  assert_eq!(details.undecoded_titles()[0].element_offset().offset(), 12);
+  // no option of this version would decode the bytes, so the tags are complete
+  assert_eq!(whole.completeness().tags(), &SectionStatus::Complete);
+  // The bytes are found not UTF-8 before the tag is charged, so one byte less keeps the warning and the bytes with
+  // the offset of their element, and the tags lack the title, as the review of plan Phase 3, task 12, asked.
+  let short = retaining(&file, title + diagnostic + undecoded - 1, u64::MAX).unwrap();
+  assert_eq!((short.tag_sets(), short.diagnostics().len()), (&[][..], 1));
+  let Some(FormatDetails::Toy(kept)) = short.format_details() else {
+    panic!("{short:?}")
+  };
+  assert_eq!(kept.undecoded_titles()[0].element_offset().offset(), 12);
+  let record = short.completeness().record();
+  assert_eq!(record.first_stopped(&Limit::RetainedData), Some(&Part::Tags));
+  assert_eq!(short.completeness().tags(), &SectionStatus::Incomplete);
+  assert_eq!(
+    short.usage().retained_data(),
+    diagnostic + undecoded + PART_REASON_CHARGE
+  );
+  // Where the bytes do not fit either, the warning stays, true of the report: its message keeps the bytes only where
+  // the limits allow, as the review found it promising bytes that the details lacked.
+  let shorter = retaining(&file, diagnostic + undecoded - 1, u64::MAX).unwrap();
+  let [warning] = shorter.diagnostics() else {
+    panic!("{shorter:?}")
+  };
+  assert_eq!((shorter.format_details(), shorter.tag_sets()), (None, &[][..]));
+  assert!(
+    warning
+      .message()
+      .ends_with("the details keep its bytes where the limits allow")
+  );
+  assert_eq!(shorter.usage().retained_data(), diagnostic);
+  // Where the tag does not fit but the warning does, the warning is kept, never lost uncounted, as the review found
+  // at a limit that held the warning alone.
+  let alone = retaining(&file, diagnostic, u64::MAX).unwrap();
+  assert_eq!(alone.diagnostics().len(), 1);
+  assert_eq!(alone.completeness().record().omitted_diagnostics(), 0);
 }
 
 #[test]

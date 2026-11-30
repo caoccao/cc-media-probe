@@ -16,7 +16,7 @@
 */
 
 //! Bytes in the form's one encoding of bytes, lowercase hexadecimal with two digits a byte (`json-output.md` section
-//! 5.6): binary tag data, attachment data and a tag name's stored bytes. A field names these functions in its
+//! 5.6): binary tag data, attachment data, a tag name's stored bytes and the bytes of an undecoded text. A field names these functions in its
 //! `serialize_with` and `deserialize_with`.
 
 use serde::de::Error;
@@ -37,6 +37,12 @@ impl StoredBytes for Option<Vec<u8>> {
   }
 }
 
+impl StoredBytes for Vec<u8> {
+  fn stored(&self) -> Option<&[u8]> {
+    Some(self)
+  }
+}
+
 /// Bytes that a writer borrows, written as lowercase hexadecimal, so that writing them copies no payload.
 pub(crate) struct BorrowedBytes<'bytes>(pub(crate) &'bytes [u8]);
 
@@ -46,7 +52,7 @@ impl Serialize for BorrowedBytes<'_> {
   }
 }
 
-/// Writes present bytes as lowercase hexadecimal; the field skips absent ones.
+/// Writes present bytes as lowercase hexadecimal; the field skips absent ones, and required bytes are always present.
 pub(crate) fn write_optional_bytes<Bytes: StoredBytes, Output: Serializer>(
   bytes: &Bytes,
   serializer: Output,
@@ -66,4 +72,9 @@ pub(crate) fn read_optional_bytes<'input, Input: Deserializer<'input>>(
   decode_bytes(&text)
     .map(Some)
     .ok_or_else(|| Input::Error::custom(HEXADECIMAL_MESSAGE))
+}
+
+/// Reads required bytes from whole bytes of lowercase hexadecimal.
+pub(crate) fn read_bytes<'input, Input: Deserializer<'input>>(deserializer: Input) -> Result<Vec<u8>, Input::Error> {
+  read_optional_bytes(deserializer).map(Option::unwrap_or_default)
 }

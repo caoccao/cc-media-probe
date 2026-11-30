@@ -32,6 +32,7 @@ mod report;
 mod stream;
 mod subtitle;
 mod tags;
+mod text;
 mod tree;
 mod unrecognized;
 mod usage;
@@ -66,11 +67,12 @@ pub use report::{FileTags, InventoryClass, MediaReport, StreamTags, TagsWithKey}
 pub use stream::{
   DeclarationRange, Disposition, LanguageRole, Stream, StreamKind, StreamLanguage, Timecode, TimecodeLabel,
 };
-pub use subtitle::{EncodingName, SubtitleInformation, SubtitleKind, TextEncoding};
+pub use subtitle::{SubtitleInformation, SubtitleKind};
 pub use tags::{
   BinaryValue, IdentifierNamespace, IntegerValue, NativeScope, Tag, TagKey, TagName, TagSet, TagValue, TargetLevel,
   TargetReference, TargetReferenceKind, TargetScope,
 };
+pub use text::{EncodingName, TextEncoding, UndecodedText};
 pub use unrecognized::{UnrecognizedKind, UnrecognizedValue};
 pub use usage::Usage;
 #[cfg(any(fuzzing, cc_media_probe_repository))]

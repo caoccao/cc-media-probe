@@ -126,7 +126,7 @@ impl Walk {
   /// without a name, as the review of plan Phase 3, task 6, asked of a read that fails.
   pub(crate) fn keep_header(&mut self, room: &mut dyn Room, element: &Element) {
     match element.code {
-      TITLE_CODE | TITLE_REFERENCE_CODE => self.keep_title(room, None),
+      TITLE_CODE | TITLE_REFERENCE_CODE => self.keep_title(room, element.position, None),
       COMPANION_CODE => self.expect_companion(room, None),
       _ => {}
     }
@@ -144,7 +144,7 @@ impl Walk {
     match element.code {
       STREAM_CODE => self.declare(room, element, body),
       TITLE_CODE => {
-        self.keep_title(room, Some(body));
+        self.keep_title(room, element.position, Some(body));
         self.keep_title_element(room, element.position);
       }
       COMPANION_CODE => {
@@ -219,7 +219,7 @@ impl Walk {
       self.cut_short(room, element.position, filled);
       return false;
     }
-    self.keep_title(room, Some(text));
+    self.keep_title(room, element.position, Some(text));
     !self.ended
   }
 
@@ -356,15 +356,27 @@ mod tests {
   }
 
   #[test]
-  fn keeps_a_title_of_up_to_255_bytes_and_reads_other_text_with_replacements() {
+  fn keeps_a_title_of_up_to_255_bytes_and_the_bytes_of_one_that_is_not_utf8() {
     let longest = "x".repeat(255);
     let walk = walked(vec![
       ToyElement::title(&longest),
       ToyElement::title(&"y".repeat(256)),
       ToyElement::new(*b"TITL", b"caf\xe9"),
+      ToyElement::new(*b"TITL", b"\xef\xbb\xbfcaf\xc3\xa9"),
     ]);
-    assert_eq!(titles(&walk), [Some(longest.as_str()), None, Some("caf\u{fffd}")]);
-    assert_eq!(findings(&walk), [(FindingKind::BadBody, 275)]);
+    // G3.4: bytes that are not UTF-8 give a title without a text, never one with U+FFFD, and the details keep them;
+    // a leading byte-order mark is no part of a UTF-8 text
+    assert_eq!(titles(&walk), [Some(longest.as_str()), None, None, Some("caf\u{e9}")]);
+    assert_eq!(
+      findings(&walk),
+      [(FindingKind::BadBody, 275), (FindingKind::UndecodedTitle, 539)]
+    );
+    let undecoded: Vec<(u64, &[u8])> = walk
+      .undecoded_titles
+      .iter()
+      .map(|(offset, data)| (*offset, data.as_slice()))
+      .collect();
+    assert_eq!(undecoded, [(539, &b"caf\xe9"[..])]);
     assert_eq!(firsts(&walk), [None, DAMAGED, None]);
   }
 

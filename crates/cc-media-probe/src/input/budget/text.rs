@@ -15,17 +15,18 @@
 * limitations under the License.
 */
 
-//! Text that the report keeps, read from the input: charged to the retained data before it is reserved and held at
-//! exactly its length, so that its charge is its length (plan section 7.5, "Charge before reserving"), and moved
-//! into the report later rather than copied ("Changing owner").
+//! Text and bytes that the report keeps, read from the input: charged to the retained data before they are reserved
+//! and held at exactly their length, so that their charge is their length (plan section 7.5, "Charge before
+//! reserving"), and moved into the report later rather than copied ("Changing owner"). A text that a format decodes
+//! is decoded by its rules (`crate::utilities::decode_text`), and bytes that do not decode are kept as they are
+//! (G3.4); a text read as UTF-8 with U+FFFD is kept at the length that a lossy read gives it.
 
 use super::Budget;
-use super::growth::Counter;
+use super::growth::{Counter, Storage};
 use crate::Limit;
-use crate::utilities::widen;
 
 /// The length of `bytes` read as text with U+FFFD for each sequence that is not UTF-8, as
-/// `String::from_utf8_lossy` reads them.
+/// `String::from_utf8_lossy` reads them: the display string of a path that is not Unicode (`api.md` section 6.15).
 pub(crate) fn lossy_length(bytes: &[u8]) -> usize {
   bytes
     .utf8_chunks()
@@ -41,36 +42,54 @@ pub(crate) fn lossy_length(bytes: &[u8]) -> usize {
 }
 
 impl Budget {
-  /// An empty text with room for exactly `length` bytes, charged to the retained data at its real capacity before it
-  /// is reserved. Where the charge does not fit, the limit is named and marked; an allocator that refuses the
-  /// reservation names the working memory, and the charge is returned either way.
-  pub(crate) fn reserve_text(&mut self, length: usize) -> Result<String, Limit> {
-    let mut text = String::new();
+  /// An empty text or byte buffer with room for exactly `length` bytes, charged to the retained data at its real
+  /// capacity before it is reserved. Where the charge does not fit, the limit is named and marked; an allocator that
+  /// refuses the reservation names the working memory, and the charge is returned either way.
+  pub(crate) fn reserve_kept<Buffer: Storage<Item = u8>>(&mut self, length: usize) -> Result<Buffer, Limit> {
     self
-      .try_charge_capacity(Counter::RetainedData, widen(length), || {
-        text.try_reserve_exact(length).ok()?;
-        Some(widen(text.capacity()))
-      })
-      .inspect_err(|limit| self.exhaust(limit))?;
-    Ok(text)
+      .reserve_counted(Counter::RetainedData, length)
+      .inspect_err(|limit| self.exhaust(limit))
   }
 
-  /// The text of `bytes`, with U+FFFD for each sequence that is not UTF-8, held at exactly its length and charged to
-  /// the retained data before it is reserved, beside `entry` bytes for what keeps it. Where the charge does not fit,
-  /// the text is not kept and the limit is named and marked; an allocator that refuses the reservation names the
-  /// working memory, and the charge is returned either way.
-  pub(crate) fn retain_text(&mut self, bytes: &[u8], entry: u64) -> Result<String, Limit> {
+  /// An empty text with room for exactly `length` bytes, charged as `reserve_kept` charges it.
+  pub(crate) fn reserve_text(&mut self, length: usize) -> Result<String, Limit> {
+    self.reserve_kept(length)
+  }
+
+  /// What `fill` writes into a text or byte buffer of exactly `length` bytes, charged to the retained data before it
+  /// is reserved, beside `entry` bytes for what keeps it. Where a charge does not fit, nothing is kept and the limit
+  /// is named and marked; an allocator that refuses the reservation names the working memory, and every charge is
+  /// returned either way.
+  fn retain<Buffer: Storage<Item = u8>>(
+    &mut self,
+    entry: u64,
+    length: usize,
+    fill: impl FnOnce(&mut Buffer),
+  ) -> Result<Buffer, Limit> {
     self.charge_retained(entry)?;
-    let mut text = self
-      .reserve_text(lossy_length(bytes))
+    let mut kept = self
+      .reserve_kept(length)
       .inspect_err(|_| self.release_retained(entry))?;
-    for chunk in bytes.utf8_chunks() {
-      text.push_str(chunk.valid());
-      if !chunk.invalid().is_empty() {
-        text.push(char::REPLACEMENT_CHARACTER);
+    fill(&mut kept);
+    Ok(kept)
+  }
+
+  /// The text of `bytes`, with U+FFFD for each sequence that is not UTF-8, kept as `retain` keeps it beside `entry`
+  /// bytes.
+  pub(crate) fn retain_text(&mut self, bytes: &[u8], entry: u64) -> Result<String, Limit> {
+    self.retain(entry, lossy_length(bytes), |text: &mut String| {
+      for chunk in bytes.utf8_chunks() {
+        text.push_str(chunk.valid());
+        if !chunk.invalid().is_empty() {
+          text.push(char::REPLACEMENT_CHARACTER);
+        }
       }
-    }
-    Ok(text)
+    })
+  }
+
+  /// The bytes `bytes`, kept as `retain` keeps them beside `entry` bytes, such as an undecoded text's.
+  pub(crate) fn retain_bytes(&mut self, bytes: &[u8], entry: u64) -> Result<Vec<u8>, Limit> {
+    self.retain(entry, bytes.len(), |kept: &mut Vec<u8>| kept.extend_from_slice(bytes))
   }
 }
 
@@ -94,12 +113,25 @@ mod tests {
   }
 
   #[test]
-  fn keeps_no_text_that_the_retained_data_cannot_hold() {
+  fn keeps_text_and_bytes_at_exactly_their_length() {
+    let mut budget = Budget::new(&Limits::new());
+    let text = budget.reserve_text(7).unwrap();
+    assert_eq!((text.len(), text.capacity()), (0, 7));
+    let bytes = budget.retain_bytes(b"caf\xe9", 5).unwrap();
+    assert_eq!((bytes.as_slice(), bytes.capacity()), (&b"caf\xe9"[..], 4));
+    assert_eq!(budget.usage().retained_data(), 7 + 4 + 5);
+  }
+
+  #[test]
+  fn keeps_nothing_that_the_retained_data_cannot_hold() {
     let mut budget = Budget::new(&Limits::new().with_retained_data(10));
-    assert_eq!(budget.retain_text(b"seven!!", 3).unwrap(), "seven!!");
-    assert_eq!(budget.retain_text(b"", 1), Err(Limit::RetainedData));
+    assert_eq!(budget.retain_bytes(b"seven!!", 3).unwrap(), b"seven!!");
+    assert_eq!(budget.retain_bytes(b"", 1), Err(Limit::RetainedData));
     budget.release_retained(10);
-    assert_eq!(budget.retain_text(b"eleven bytes", 0), Err(Limit::RetainedData));
+    assert_eq!(budget.retain_bytes(b"eleven bytes", 0), Err(Limit::RetainedData));
+    assert_eq!(budget.retain_bytes(b"nine byte", 2), Err(Limit::RetainedData));
+    assert_eq!(budget.retain_text(b"nine\xffbyte", 0), Err(Limit::RetainedData));
+    assert_eq!(budget.reserve_text(11), Err(Limit::RetainedData));
     assert_eq!(budget.usage().retained_data(), 0);
     assert_eq!(budget.exhausted(), [Limit::RetainedData]);
   }

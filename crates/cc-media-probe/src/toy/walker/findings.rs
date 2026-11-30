@@ -44,6 +44,9 @@ pub(crate) enum FindingKind {
   RangeUnavailable,
   /// An input whose length lies beyond the range that a report's size holds exactly, which the details keep (R24).
   SizeBeyondExactRange,
+  /// A title whose bytes are not UTF-8, the encoding of the toy format's titles: the tag has no value, and the
+  /// details keep the bytes (G3.4).
+  UndecodedTitle,
 }
 
 /// A diagnostic at the element that starts at `offset` of the primary input, or of the whole input without one.

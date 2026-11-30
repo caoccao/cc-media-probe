@@ -345,6 +345,7 @@ rule.codec-strings	rule	Phase 4	RFC 6381 codec strings			4
 rule.language-tags	rule	Phase 3	BCP 47 language tags and ISO 639 codes			3
 rule.media-types	rule	Phase 3	Media type names			3
 rule.quicktime-chapter-text-tracks	rule	Phase 6	QuickTime chapter text tracks			6
+rule.text-encodings	rule	Phase 3	Text encodings			3
 rule.vorbis-chapter-comments	rule	Phase 9	Chapter comments in Vorbis comment blocks			9
 tags.apev2	tags	7.2	APEv2			11
 tags.id3v1	tags	7.2	ID3v1 and ID3v1.1			11

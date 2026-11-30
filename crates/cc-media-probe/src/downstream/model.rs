@@ -147,6 +147,7 @@ no_struct_literal! {
   TimeRange,
   Timecode,
   TimecodeLabel,
+  UndecodedText,
   UnrecognizedKind::<cc_media_probe::model::TagValue>,
   UnrecognizedValue::<cc_media_probe::StreamKind>,
   Usage,

@@ -24,7 +24,7 @@ use super::constants::{CODEC_CODE_DIGITS, LENGTH_INPUT, SIZE_FIELD, TITLE_TAG_NA
 use super::diagnostics::description;
 use crate::input::{
   DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE,
-  STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE,
+  STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
 };
 use crate::toy::constants::{COMPANION_EXTENSION, EXTENSION_SEPARATOR, TITLE_CODE};
 use crate::toy::walker::FindingKind;
@@ -68,6 +68,12 @@ pub(crate) fn diagnostic_charge(kind: FindingKind) -> u64 {
   DIAGNOSTIC_CHARGE
     .saturating_add(widen(code.len()))
     .saturating_add(widen(message.len()))
+}
+
+/// The charge of the bytes of a title that are not UTF-8, `data`, which the details keep with the offset of its
+/// element: their entry, the undecoded text with the offset beside it, and the bytes, at their buffer's capacity.
+pub(crate) fn undecoded_title_charge((_, data): &(u64, Vec<u8>)) -> u64 {
+  UNDECODED_TEXT_CHARGE.saturating_add(widen(data.capacity()))
 }
 
 /// The charge of the exact value that keeps a length of `length` bytes beyond the exact range in the details: the

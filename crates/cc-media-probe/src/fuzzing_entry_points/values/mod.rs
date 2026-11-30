@@ -18,9 +18,10 @@
 //! The values' target (`docs/design/test-kit.md` sections 6.2 and 6.3): its entry point, which runs one of the
 //! conversions of plan Phase 3, task 10, over the input's bytes and checks what it gives against the rules that the
 //! conversion follows, written apart from it: languages of each code system, declared media types, times in ticks and
-//! the arithmetic of exact fractions, instants from each epoch, channel masks, ITU-T H.273 code points, GUIDs and
-//! four-character codes. Until a format of the published build uses them, it is the caller of every conversion in
-//! repository builds and fuzzing, as the maintainer chose on 2026-11-30.
+//! the arithmetic of exact fractions, instants from each epoch, channel masks, ITU-T H.273 code points, GUIDs,
+//! four-character codes, and, since plan Phase 3, task 12, the decoding of text. Until a format of the published
+//! build uses them, it is the caller of every conversion in repository builds and fuzzing, as the maintainer chose on
+//! 2026-11-30.
 
 mod channels;
 mod checked;
@@ -32,6 +33,7 @@ mod identifiers;
 mod languages;
 mod media_types;
 mod tag_model;
+mod texts;
 mod times;
 
 pub use entry::values;

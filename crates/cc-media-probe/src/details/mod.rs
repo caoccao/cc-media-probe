@@ -56,5 +56,5 @@ pub(crate) use owner::detail_owners;
 pub use stored_value::StoredValue;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 #[doc(hidden)]
-pub use toy::ToyDetails;
+pub use toy::{ToyDetails, ToyUndecodedTitle};
 pub use unrecognized::UnrecognizedDetails;

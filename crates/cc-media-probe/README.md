@@ -17,3 +17,5 @@ Bug reports and proposals are welcome as issues. [CONTRIBUTING.md](https://githu
 ## License
 
 Apache-2.0; see [LICENSE](LICENSE).
+
+The library's tables of the Windows-1252 and Mac OS Roman text encodings are portions of the WHATWG Encoding Standard, which the WHATWG licenses under the BSD 3-Clause License where they are incorporated into source code; see [LICENSE-WHATWG](LICENSE-WHATWG).

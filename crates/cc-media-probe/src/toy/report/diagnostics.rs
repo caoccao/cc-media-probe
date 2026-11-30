@@ -23,10 +23,11 @@ use super::constants::{
   ELEMENT_OVERRUNS_PARENT_MESSAGE, INVALID_IDENTIFIER_CODE, INVALID_IDENTIFIER_MESSAGE, NESTING_TOO_DEEP_CODE,
   NESTING_TOO_DEEP_MESSAGE, RANGE_UNAVAILABLE_CODE, RANGE_UNAVAILABLE_MESSAGE, SIZE_BEYOND_EXACT_RANGE_CODE,
   SIZE_BEYOND_EXACT_RANGE_MESSAGE, TRUNCATED_ELEMENT_CODE, TRUNCATED_ELEMENT_MESSAGE, UNDECLARED_STREAM_CODE,
-  UNDECLARED_STREAM_MESSAGE, UNKNOWN_ELEMENT_CODE, UNKNOWN_ELEMENT_MESSAGE,
+  UNDECLARED_STREAM_MESSAGE, UNDECODED_TITLE_MESSAGE, UNKNOWN_ELEMENT_CODE, UNKNOWN_ELEMENT_MESSAGE,
 };
 use crate::diagnostics::{Diagnostic, DiagnosticCode, Severity};
 use crate::toy::walker::{Finding, FindingKind};
+use crate::utilities::TextFinding;
 
 /// The diagnostic of `finding` in an outcome that holds the first `streams` of the walk's streams. Every stream
 /// index names a stream of its report (`json-output.md` section 10), so a finding whose stream the outcome does not
@@ -64,5 +65,9 @@ pub(crate) fn description(kind: FindingKind) -> (Severity, &'static str, &'stati
       SIZE_BEYOND_EXACT_RANGE_CODE,
       SIZE_BEYOND_EXACT_RANGE_MESSAGE,
     ),
+    FindingKind::UndecodedTitle => {
+      let (severity, code) = TextFinding::NotDecoded.description();
+      (severity, code, UNDECODED_TITLE_MESSAGE)
+    }
   }
 }

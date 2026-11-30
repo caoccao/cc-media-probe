@@ -105,7 +105,8 @@ fn every_model_type_is_cloned_compared_hashed_and_shared() {
     model::SubtitleInformation, model::SubtitleKind, model::SupportLevel, model::Tag, model::TagKey, model::TagName,
     model::TagSet, model::TagValue, model::TargetLevel, model::TargetReference, model::TargetReferenceKind,
     model::TargetScope, model::TextEncoding, model::Tier, model::TimeRange, model::Timecode, model::TimecodeLabel,
-    UnrecognizedKind<TagValue>, UnrecognizedValue<StreamKind>, model::Usage, model::UtcTime, model::VideoInformation,
+    model::UndecodedText, UnrecognizedKind<TagValue>, UnrecognizedValue<StreamKind>, model::Usage, model::UtcTime,
+    model::VideoInformation,
   }
   model_types! {
     source::AttemptedIdentity, source::PortablePath, source::RawPath, source::RawPathEncoding, source::SourceEntry,
@@ -294,8 +295,9 @@ fn every_type_with_a_form_reads_and_writes_it() {
     model::Speaker, model::StereoLayout, model::StereoMode, model::Stream, model::StreamKind, model::StreamLanguage,
     model::SubtitleInformation, model::SubtitleKind, model::SupportLevel, model::Tag, model::TagKey, model::TagName,
     model::TagSet, model::TagValue, model::TargetLevel, model::TargetReference, model::TargetReferenceKind,
-    model::TargetScope, model::TextEncoding, model::Tier, model::TimeRange, model::Timecode, model::Usage,
-    model::UtcTime, model::VideoInformation, source::AttemptedIdentity, source::RawPath, source::RawPathEncoding,
-    source::SourceEntry, source::SourceIdentifier, source::SourceOffset, source::SourceOutcome, source::SourceRole,
+    model::TargetScope, model::TextEncoding, model::Tier, model::TimeRange, model::Timecode, model::UndecodedText,
+    model::Usage, model::UtcTime, model::VideoInformation, source::AttemptedIdentity, source::RawPath,
+    source::RawPathEncoding, source::SourceEntry, source::SourceIdentifier, source::SourceOffset, source::SourceOutcome,
+    source::SourceRole,
   }
 }

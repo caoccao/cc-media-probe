@@ -65,3 +65,5 @@ pub const PART_REASON_CHARGE: u64 = 192;
 pub const EXACT_VALUE_CHARGE: u64 = 192;
 /// The stated charge of one input of an exact value, `ExactInput`, 48 bytes on a 64-bit target.
 pub const EXACT_INPUT_CHARGE: u64 = 64;
+/// The stated charge of an undecoded text of a format's details, `UndecodedText`, 72 bytes on a 64-bit target.
+pub const UNDECODED_TEXT_CHARGE: u64 = 128;

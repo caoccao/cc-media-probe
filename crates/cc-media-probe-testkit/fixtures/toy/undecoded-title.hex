@@ -1,0 +1,32 @@
+description: a title whose bytes are not UTF-8, a reference to it, and a title after a byte-order mark
+source: the toy format of this project, docs/design/toy-format.md sections 2 and 5
+target: toy
+outcome: report
+length: 56
+# G3.4 (plan Phase 3, task 12): bytes that do not decode in the encoding that the format declares, UTF-8 for a
+# title, give no text, never a guess and never U+FFFD. The title is a tag without a value, the details keep its bytes
+# as an undecoded text of UTF-8, and the warning text.not_decoded names the element. A reference to it reads the
+# same bytes and gives the same, with its own warning. A leading UTF-8 byte-order mark is no part of a text, so the
+# last title is "café". The tags are complete: no option of this version would decode the bytes.
+---
+## Toy format (docs/design/toy-format.md section 2.1): the file header
+"CCToy" 00              # signature, "CCToy" and a zero byte
+01                      # version 1
+00                      # flags: none is defined
+00 00 00 0c             # offset of the first element: 12, right after the header
+
+## Toy format (section 2.3): the title, element TITL, at offset 12
+"TITL"                  # code
+00 00 00 04             # length of the body: 4
+"caf" e9                # "café" in ISO 8859-1, which is not UTF-8
+
+## Toy format (section 2.3): the title reference, element TREF, at offset 24
+"TREF"                  # code
+00 00 00 08             # length of the body: 8
+00 00 00 00 00 00 00 0c # offset of the title element: 12
+
+## Toy format (section 2.3): the title, element TITL, at offset 40
+"TITL"                  # code
+00 00 00 08             # length of the body: 8
+ef bb bf                # the UTF-8 byte-order mark
+"caf" c3 a9             # "café" in UTF-8

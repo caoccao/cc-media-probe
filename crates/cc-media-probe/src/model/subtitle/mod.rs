@@ -14,14 +14,11 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-
 //! What a subtitle stream says about its events (`api.md` section 6.7).
 
 mod constants;
 mod information;
 mod kind;
-mod text_encoding;
 
 pub use information::SubtitleInformation;
 pub use kind::SubtitleKind;
-pub use text_encoding::{EncodingName, TextEncoding};

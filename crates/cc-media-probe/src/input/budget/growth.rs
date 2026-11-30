@@ -90,6 +90,18 @@ impl<Item> Storage for VecDeque<Item> {
   }
 }
 
+impl Storage for String {
+  type Item = u8;
+
+  fn reserve_exactly(&mut self, additional: usize) -> bool {
+    self.try_reserve_exact(additional).is_ok()
+  }
+
+  fn capacity_bytes(&self) -> u64 {
+    widen(self.capacity())
+  }
+}
+
 /// The bytes of `count` items of `Item`, saturated where they do not fit, which no limit then holds.
 pub(crate) fn bytes_of<Item>(count: usize) -> u64 {
   widen(count).saturating_mul(widen(size_of::<Item>()))
@@ -121,14 +133,24 @@ impl Budget {
     Ok(())
   }
 
-  /// A buffer of `capacity` items, a list or a ring, charged by their bytes before it is reserved; the size is known
+  /// A buffer of `capacity` items, charged to `counter` by their bytes before it is reserved; the size is known
   /// first, so it is reserved once and never grows.
-  pub(crate) fn try_allocate<Buffer: Storage>(&mut self, capacity: usize) -> Result<Buffer, Limit> {
+  pub(super) fn reserve_counted<Buffer: Storage>(
+    &mut self,
+    counter: Counter,
+    capacity: usize,
+  ) -> Result<Buffer, Limit> {
     let mut items = Buffer::default();
-    self.try_charge_capacity(Counter::WorkingMemory, bytes_of::<Buffer::Item>(capacity), || {
+    self.try_charge_capacity(counter, bytes_of::<Buffer::Item>(capacity), || {
       items.reserve_exactly(capacity).then(|| items.capacity_bytes())
     })?;
     Ok(items)
+  }
+
+  /// A buffer of `capacity` items, a list or a ring, charged to the working memory by their bytes before it is
+  /// reserved once.
+  pub(crate) fn try_allocate<Buffer: Storage>(&mut self, capacity: usize) -> Result<Buffer, Limit> {
+    self.reserve_counted(Counter::WorkingMemory, capacity)
   }
 
   /// Releases a buffer, a list or a ring, and returns its charge, the bytes of its capacity.

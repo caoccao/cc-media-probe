@@ -65,6 +65,10 @@ pub const SIZE_BEYOND_EXACT_RANGE_CODE: &str = "toy.size_beyond_exact_range";
 /// Phase 3, task 9, which found the message promising a length that the details lacked.
 pub const SIZE_BEYOND_EXACT_RANGE_MESSAGE: &str =
   "the input's length lies beyond 2^53 - 1, which a size holds exactly, so the details keep it where the limits allow";
+/// The message of a title whose bytes are not UTF-8, the encoding of the toy format's titles, which gives the shared
+/// code `text.not_decoded` (G3.4), true whether the details keep the bytes or a limit leaves them out of them, as the
+/// review of plan Phase 3, task 12, found the message promising bytes that the details lacked.
+pub const UNDECODED_TITLE_MESSAGE: &str = "the title's bytes are not UTF-8, the encoding of its format, so it has no text, and the details keep its bytes where the limits allow";
 /// The field of the report's size, which the exact value of a length beyond the exact range names (`json-output.md`
 /// section 8).
 pub const SIZE_FIELD: &str = "size";

@@ -21,12 +21,13 @@ use super::channels::channel_mask;
 use super::colors::color;
 use super::constants::{
   ARITHMETIC, BCP47_TAG, CHANNEL_MASK, COLOR, FIXED_POINT, FOUR_CHARACTER_CODE, GUID, INSTANT, ISO639_CODE,
-  MATROSKA_LANGUAGE, MEDIA_TYPE, TICKS,
+  MATROSKA_LANGUAGE, MEDIA_TYPE, TEXT, TICKS,
 };
 use super::fractions::{arithmetic, fixed_point, ticks};
 use super::identifiers::{four_character_code, guid};
 use super::languages::{bcp47_tag, iso639_code, matroska_language};
 use super::media_types::media_type;
+use super::texts::text;
 use super::times::instant;
 use crate::fuzzing_entry_points::reached::{Parser, Reached};
 
@@ -37,7 +38,10 @@ use crate::fuzzing_entry_points::reached::{Parser, Reached};
 /// signed 64-bit numerator and an unsigned 64-bit denominator; 6 an instant, a byte for its epoch, a byte for its unit
 /// and a signed 64-bit count; 7 a channel mask, 32 bits, and a channel count, 16 bits; 8 three ITU-T H.273 code points
 /// and a byte for the range; 9 a GUID's 16 bytes as stored; 10 a four-character code; 11 a fixed-point number, a signed
-/// 64-bit integer and a byte for its fraction bits; every integer big-endian. The outcome is `converted` where the
+/// 64-bit integer and a byte for its fraction bits; 12 a text, a byte for its mode and its bytes, decoded in one of the
+/// eight in-house encodings for a mode below 8, in one that the file names and no decoder reads for 8, by the guess of
+/// UTF-8 and then Windows-1252 for 9, by the guess in a legacy encoding that no decoder reads for 10, and after its
+/// byte-order mark for 11, each mode modulo 12; every integer big-endian. The outcome is `converted` where the
 /// conversion gave a value and `refused` where it gave none, each as its rules ask, and `mismatch` where the value, or
 /// its lack, breaks a check of those rules. An input that names no conversion or whose numbers lack bytes is rejected
 /// before any conversion.
@@ -59,6 +63,7 @@ pub fn values(input: &[u8]) -> Reached {
     GUID => guid(data),
     FOUR_CHARACTER_CODE => four_character_code(data),
     FIXED_POINT => fixed_point(data),
+    TEXT => text(data),
     _ => None,
   };
   outcome.map_or_else(Reached::malformed_input, |outcome| {

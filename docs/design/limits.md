@@ -58,8 +58,9 @@ As the maintainer chose before task 7, a counter's charge joins the budget with 
 | `PartReason`, a reason of the report's list | 152 | 192 |
 | `ExactValue` | 168 | 192 |
 | `ExactInput` | 48 | 64 |
+| `UndecodedText`, a text that the probe could not decode, since plan Phase 3, task 12, beside the locator that its format pairs it with: the toy format's `ToyUndecodedTitle`, with the offset of its element, is 104 bytes since the review of that task | 72 | 128 |
 
-**Strings at their length.** Every string that a report keeps is held at exactly its length, so that its capacity is its length: hexadecimal and decimal text are reserved at their lengths, a companion's location is built in place, and a title's text is measured as a lossy read gives it before it is reserved. The primary input's path is charged at its strings' lengths, as before (plan section 7.5, "Paths"). Its entry is part of the report's fixed-size base, as the record is, and is not charged.
+**Strings at their length.** Every string that a report keeps is held at exactly its length, so that its capacity is its length: hexadecimal and decimal text are reserved at their lengths, a companion's location is built in place, and a title's text is decoded twice, once to measure it and once to write it, so that it is reserved at its decoded length (plan Phase 3, task 12); bytes that do not decode are kept at their own length with their undecoded text's charge. The primary input's path is charged at its strings' lengths, as before (plan section 7.5, "Paths"). Its entry is part of the report's fixed-size base, as the record is, and is not charged.
 
 **When a charge is taken.** The walk charges what the report will keep when it keeps it, so the limit stops the part that the thing belongs to at the moment the walk finds it:
 

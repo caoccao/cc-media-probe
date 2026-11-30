@@ -18,7 +18,7 @@
 //! The layout of the values' target's input and the outcomes that its entry point names (`docs/design/test-kit.md`
 //! sections 6.2 and 6.3).
 
-use crate::model::{DynamicRangeTransfer, Provenance};
+use crate::model::{DynamicRangeTransfer, Provenance, TextEncoding};
 
 /// The values' target's code of a three-letter code of ISO 639-2.
 pub const ISO639_CODE: u8 = 0;
@@ -44,6 +44,63 @@ pub const GUID: u8 = 9;
 pub const FOUR_CHARACTER_CODE: u8 = 10;
 /// The values' target's code of a fixed-point number.
 pub const FIXED_POINT: u8 = 11;
+/// The values' target's code of a text's bytes, decoded (plan Phase 3, task 12).
+pub const TEXT: u8 = 12;
+
+/// The encodings that a text's first byte names, modulo the number of modes: the five Unicode encoding schemes
+/// first, which a byte-order mark names, then the three single-byte encodings (plan D22).
+pub const KNOWN_ENCODINGS: [TextEncoding; 8] = [
+  TextEncoding::Utf8,
+  TextEncoding::Utf16LittleEndian,
+  TextEncoding::Utf16BigEndian,
+  TextEncoding::Utf32LittleEndian,
+  TextEncoding::Utf32BigEndian,
+  TextEncoding::Iso8859Part1,
+  TextEncoding::Windows1252,
+  TextEncoding::MacRoman,
+];
+/// The encodings of `KNOWN_ENCODINGS` that a byte-order mark can name, the Unicode encoding schemes.
+pub const UNICODE_SCHEMES: usize = 5;
+/// The text mode that decodes in an encoding that the file names and no decoder reads.
+pub const NAMED_MODE: u8 = 8;
+/// The text mode that guesses, UTF-8 first and then Windows-1252, the default legacy text encoding.
+pub const GUESS_MODE: u8 = 9;
+/// The text mode that guesses without UTF-8, in a legacy text encoding that no decoder reads.
+pub const NAMED_GUESS_MODE: u8 = 10;
+/// The text mode that decodes after the byte-order mark at the text's start, in the encoding that it names: the byte
+/// after the mode is a mask whose bits from the lowest permit the Unicode encoding schemes of `KNOWN_ENCODINGS`, as a
+/// field allows only some, and the text follows it.
+pub const BYTE_ORDER_MARK_MODE: u8 = 11;
+/// The number of text modes, which the first byte chooses modulo.
+pub const TEXT_MODES: u8 = 12;
+/// The name of the encoding that the named modes give, which no in-house decoder reads.
+pub const NAMED_ENCODING: &str = "KOI8-R";
+/// The byte-order mark, U+FEFF, that a text's model encodes in each Unicode encoding scheme.
+pub const BYTE_ORDER_MARK: &str = "\u{feff}";
+/// The byte sequences of UTF-8 by their first byte (RFC 3629 section 4): each first byte's range, the range of the
+/// second byte, and the number of tail bytes after the second, each of `UTF8_TAIL`; an ASCII byte stands alone.
+pub const UTF8_SEQUENCES: [(std::ops::RangeInclusive<u8>, std::ops::RangeInclusive<u8>, usize); 8] = [
+  (0xc2..=0xdf, 0x80..=0xbf, 0),
+  (0xe0..=0xe0, 0xa0..=0xbf, 1),
+  (0xe1..=0xec, 0x80..=0xbf, 1),
+  (0xed..=0xed, 0x80..=0x9f, 1),
+  (0xee..=0xef, 0x80..=0xbf, 1),
+  (0xf0..=0xf0, 0x90..=0xbf, 2),
+  (0xf1..=0xf3, 0x80..=0xbf, 2),
+  (0xf4..=0xf4, 0x80..=0x8f, 2),
+];
+/// The range of a UTF-8 tail byte (RFC 3629 section 4).
+pub const UTF8_TAIL: std::ops::RangeInclusive<u8> = 0x80..=0xbf;
+/// The largest ASCII byte.
+pub const LARGEST_ASCII: u8 = 0x7f;
+/// The high surrogates of UTF-16, each followed by a low one (RFC 2781 section 2.2).
+pub const HIGH_SURROGATES: std::ops::RangeInclusive<u32> = 0xd800..=0xdbff;
+/// The surrogate code points, which no scalar value is (the Unicode Standard 18.0.0, section 3.9, D90 and D91).
+pub const SURROGATES: std::ops::RangeInclusive<u32> = 0xd800..=0xdfff;
+/// The low surrogates of UTF-16 (RFC 2781 section 2.2).
+pub const LOW_SURROGATES: std::ops::RangeInclusive<u32> = 0xdc00..=0xdfff;
+/// The largest code point (the Unicode Standard 18.0.0, section 3.4, D9).
+pub const LARGEST_CODE_POINT: u32 = 0x10_ffff;
 
 /// The epochs from which an instant of the values' target counts, which its byte chooses modulo their number.
 pub const EPOCHS: usize = 3;

@@ -21,22 +21,3 @@
 pub const TEXT_NAME: &str = "text";
 /// The serialized name of `SubtitleKind::Bitmap`.
 pub const BITMAP_NAME: &str = "bitmap";
-
-/// The serialized kind of `TextEncoding::Utf8`.
-pub const UTF8_KIND: &str = "utf8";
-/// The serialized kind of `TextEncoding::Utf16LittleEndian`.
-pub const UTF16_LITTLE_ENDIAN_KIND: &str = "utf16_little_endian";
-/// The serialized kind of `TextEncoding::Utf16BigEndian`.
-pub const UTF16_BIG_ENDIAN_KIND: &str = "utf16_big_endian";
-/// The serialized kind of `TextEncoding::Utf32LittleEndian`.
-pub const UTF32_LITTLE_ENDIAN_KIND: &str = "utf32_little_endian";
-/// The serialized kind of `TextEncoding::Utf32BigEndian`.
-pub const UTF32_BIG_ENDIAN_KIND: &str = "utf32_big_endian";
-/// The serialized kind of `TextEncoding::Iso8859Part1`.
-pub const ISO8859_PART1_KIND: &str = "iso8859_part1";
-/// The serialized kind of `TextEncoding::Windows1252`.
-pub const WINDOWS1252_KIND: &str = "windows1252";
-/// The serialized kind of `TextEncoding::MacRoman`.
-pub const MAC_ROMAN_KIND: &str = "mac_roman";
-/// The serialized kind of `TextEncoding::Other`, also the name of the member that holds the encoding's name.
-pub const OTHER_KIND: &str = "other";
