@@ -28,15 +28,18 @@ use super::constants::{
 use crate::diagnostics::{Diagnostic, DiagnosticCode, Severity};
 use crate::toy::walker::{Finding, FindingKind};
 
-/// The diagnostic of `finding`.
-pub(crate) fn diagnostic(finding: &Finding) -> Diagnostic {
+/// The diagnostic of `finding` in an outcome that holds the first `streams` of the walk's streams. Every stream
+/// index names a stream of its report (`json-output.md` section 10), so a finding whose stream the outcome does not
+/// hold keeps its source and its offset without it: a report whose list of streams the allocator refused, as the
+/// review of G3.3 found, and observations, which hold none.
+pub(crate) fn diagnostic(finding: &Finding, streams: usize) -> Diagnostic {
   let (severity, code, message) = description(finding.kind);
   Diagnostic::of_primary(
     severity,
     DiagnosticCode::new(code),
     message,
     finding.offset,
-    finding.stream,
+    finding.stream.filter(|index| *index < streams),
   )
 }
 

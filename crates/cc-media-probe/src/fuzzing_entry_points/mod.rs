@@ -24,13 +24,18 @@
 //! container and the toy codec, which reach the toy walker and the codec's parser over bytes in memory with their
 //! input encodings of section 6.2, and what an input reached, as the maintainer chose on 2026-11-29. Task 20 adds
 //! the rest: the targets by name, the encoding of a seed, the detection and probe targets, and the configuration.
+//! Task 9 adds the readers' target, which runs a script of reads with the readers of `utilities` and their CRC-32
+//! checksums, the readers' caller until a format of the published build reads with them, as the maintainer chose on
+//! 2026-11-30.
 
 mod constants;
 mod encoding;
 mod prober;
 mod reached;
+mod readers;
 mod targets;
 
 pub use prober::prober;
 pub use reached::{Parser, Reached};
+pub use readers::readers;
 pub use targets::{toy, toy_codec};

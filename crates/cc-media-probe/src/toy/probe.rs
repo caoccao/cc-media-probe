@@ -29,7 +29,7 @@ use std::path::Path;
 
 use super::constants::{IDENTIFIED_CONFIDENCE, UNCHECKED_CONFIDENCE};
 use super::detection::{Rejection, detect};
-use super::report::{diagnostic, error_record, reason, report};
+use super::report::{diagnostics, error_record, reason, report};
 use super::walker::{Walk, walk_file};
 use crate::completeness::{LimitRecord, Omitted, Part, PartReason, Reason, ReasonKind};
 use crate::error::{CandidateCheck, Established, Observations};
@@ -79,8 +79,8 @@ pub(crate) async fn probe<Source: InternalSource>(
     let established = if walk.reached_inventory {
       Established::Report(Box::new(report(walk, None, entry)))
     } else {
-      let record = error_record(walk);
       let observations = observations(walk, entry);
+      let record = error_record(walk);
       Established::Observed {
         format: Format::Toy,
         observations,
@@ -93,8 +93,8 @@ pub(crate) async fn probe<Source: InternalSource>(
   if let Some(shortfall) = walk.stopped_before_inventory() {
     let reason = reason(shortfall);
     source.release(&mut walk.budget);
-    let record = error_record(walk);
     let observations = observations(walk, primary.entry(SourceOutcome::Opened, bytes_read));
+    let record = error_record(walk);
     return Err(Error::no_stream_inventory(
       Format::Toy,
       reason,
@@ -212,9 +212,12 @@ fn failed_in_detection(failure: Failure, usage: Usage) -> Error {
 }
 
 /// What a walk that stopped before the stream inventory observed: its diagnostics, which name no stream, since none
-/// is declared before the inventory, and the primary input's `entry`, with the walk's storage then released.
+/// is declared before the inventory, and the primary input's `entry`, with the walk's storage then released. The
+/// diagnostics are listed as a report lists them, at exactly their number, and counted as not kept where their list
+/// cannot be reserved, so the record that the error then builds counts them, as the review of plan Phase 3, task 9,
+/// found a list collected beyond the budget, with room for four uncharged.
 fn observations(walk: &mut Walk, entry: SourceEntry) -> Observations {
-  let diagnostics = walk.diagnostics.drain().map(|finding| diagnostic(&finding)).collect();
+  let diagnostics = diagnostics(walk, 0);
   walk.release();
   Observations::new(diagnostics, vec![entry])
 }

@@ -51,7 +51,7 @@ pub(crate) fn report(walk: &mut Walk, size: Option<u64>, primary: SourceEntry) -
   let tag_sets = tag_sets(walk);
   let external_references = references(walk);
   let streams = streams(walk);
-  let diagnostics = diagnostics(walk);
+  let diagnostics = diagnostics(walk, streams.len());
   let format_details = details(walk);
   walk.release();
   let completeness = completeness(walk);
@@ -132,13 +132,14 @@ fn streams(walk: &mut Walk) -> Vec<Stream> {
   listed.unwrap_or_else(|unlisted| unkept(walk, unlisted, &Omission::Declarations))
 }
 
-/// The diagnostics, which are counted as not kept where their list cannot be reserved.
-fn diagnostics(walk: &mut Walk) -> Vec<Diagnostic> {
+/// The diagnostics of a report of `streams` streams, or of an error's observations, which name none, which are
+/// counted as not kept where their list cannot be reserved.
+pub(crate) fn diagnostics(walk: &mut Walk, streams: usize) -> Vec<Diagnostic> {
   let findings = walk.diagnostics.drain();
   let listed = walk.budget.listed(
     findings,
     |finding| diagnostic_charge(finding.kind),
-    |finding| diagnostic(&finding),
+    |finding| diagnostic(&finding, streams),
   );
   listed.unwrap_or_else(|unlisted| unkept(walk, unlisted, &Omission::Diagnostics))
 }

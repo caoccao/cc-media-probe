@@ -13,7 +13,7 @@ This file is generated from the manifest by `node scripts/fetch-rfcs.ts`; do not
 | [1950](rfc1950.txt) | ZLIB Compressed Data Format Specification version 3.3 | Informational | Compressed headers in Matroska and QuickTime |
 | [1951](rfc1951.txt) | DEFLATE Compressed Data Format Specification version 1.3 | Informational | Compressed headers in Matroska and QuickTime |
 | [2046](rfc2046.txt) | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | Draft Standard | Media type syntax |
-| [2083](rfc2083.txt) | PNG (Portable Network Graphics) Specification Version 1.0 | Historic | Cover-art dimension sniffing |
+| [2083](rfc2083.txt) | PNG (Portable Network Graphics) Specification Version 1.0 | Historic | Cover-art dimension sniffing; the CRC-32 parameters of an EBML CRC-32 element (section 3.4) |
 | [2119](rfc2119.txt) | Key words for use in RFCs to Indicate Requirement Levels | Best Current Practice | Reading requirement language in the listed RFCs |
 | [2250](rfc2250.txt) | RTP Payload Format for MPEG1/MPEG2 Video | Proposed Standard | MPEG video headers; systems streams |
 | [2361](rfc2361.txt) | WAVE and AVI Codec Registries | Informational | WAVE format tags and video four-character codes |

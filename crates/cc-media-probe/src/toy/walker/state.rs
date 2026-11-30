@@ -67,8 +67,11 @@ pub(crate) enum Listing {
   Kept,
   /// The list cannot hold it, so the record counts it among the omitted reasons.
   Omitted,
-  /// No list exists, since the probe ended with an error whose record keeps only each part's first reason, a fixed
-  /// size; it is neither kept nor counted, as the review of plan Phase 3, task 7, asked.
+  /// No list exists: the reason came before the stream inventory, where only the end of the input, a limit or a
+  /// failing source records one, each of which ends the probe with an error whose record keeps only each part's
+  /// first reason, a fixed size. It is neither charged nor counted, as the review of plan Phase 3, task 7, asked, and
+  /// charged at no point, as the second review of task 9 found a reason charged for a report that the probe never
+  /// returns, which left the error's diagnostic out under a larger retained data.
   Forgone,
 }
 
@@ -166,7 +169,8 @@ impl Walk {
   /// before and that the caller asked for, and pairs a limit with the first of them where the limit has stopped no
   /// part before. Tags that were not requested lack nothing. The report's list keeps a reason within the retained
   /// data; one that it cannot hold is counted, and the record keeps each part's first reason all the same. The
-  /// retained data is marked exhausted for it only once the report keeps the list, since an error keeps none.
+  /// retained data is marked exhausted for it only once the report keeps the list, since an error keeps none. A
+  /// reason before the stream inventory is forgone, since the probe then ends with such an error.
   pub(crate) fn fall_short(&mut self, parts: &[Part], shortfall: &Shortfall) {
     let tags = self.requests.tags;
     let requested = move |part: &&Part| **part != Part::Tags || tags;
@@ -180,7 +184,9 @@ impl Walk {
         .iter()
         .any(|reason| reason.part == *part && reason.shortfall == *shortfall);
       if !known {
-        let listing = if self.budget.try_charge_retained(PART_REASON_CHARGE).is_ok() {
+        let listing = if !self.reached_inventory {
+          Listing::Forgone
+        } else if self.budget.try_charge_retained(PART_REASON_CHARGE).is_ok() {
           Listing::Kept
         } else {
           Listing::Omitted
@@ -229,16 +235,13 @@ impl Walk {
     u64::try_from(omitted).unwrap_or(u64::MAX)
   }
 
-  /// Gives up the report's list of reasons, returning the charge of each that it kept: `Listing::Omitted` where
-  /// the list cannot be reserved, whose reasons the record then counts, or `Listing::Forgone` where the probe ends
-  /// with an error, which keeps no list, so that the retained data counts only what the error keeps.
-  pub(crate) fn forgo_reasons(&mut self, listing: Listing) {
+  /// Gives up the report's list of reasons, where it cannot be reserved: each reason that it kept is counted among
+  /// the omitted ones, which the record then counts, and its charge returned.
+  pub(crate) fn omit_reasons(&mut self) {
     for reason in &mut self.reasons {
       if reason.listing == Listing::Kept {
         self.budget.release_retained(PART_REASON_CHARGE);
-        reason.listing = listing;
-      } else if listing == Listing::Forgone {
-        reason.listing = listing;
+        reason.listing = Listing::Omitted;
       }
     }
   }

@@ -73,7 +73,7 @@ pub(crate) fn completeness(walk: &mut Walk) -> Completeness {
       list
     }
     Err(limit) => {
-      walk.forgo_reasons(Listing::Omitted);
+      walk.omit_reasons();
       walk.budget.exhaust(&limit);
       Vec::new()
     }
@@ -82,10 +82,9 @@ pub(crate) fn completeness(walk: &mut Walk) -> Completeness {
 }
 
 /// The record of `walk`, whose probe ends with an error before its stream inventory: the error keeps the record
-/// alone, so the reasons that a report's list would keep are neither charged nor counted, as the review of plan
+/// alone, and the walk forwent each reason before the inventory, neither charged nor counted, as the review of plan
 /// Phase 3, task 7, asked (`api.md` section 10.2).
-pub(crate) fn error_record(walk: &mut Walk) -> LimitRecord {
-  walk.forgo_reasons(Listing::Forgone);
+pub(crate) fn error_record(walk: &Walk) -> LimitRecord {
   record(walk)
 }
 

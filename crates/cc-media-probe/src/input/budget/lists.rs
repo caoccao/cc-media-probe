@@ -40,8 +40,14 @@ pub(crate) struct Unlisted {
 impl Budget {
   /// A list of room for exactly `count` entries, reserved fallibly: room beyond them that the allocator hands out is
   /// charged to the retained data, and a reservation that the allocator refuses names the working memory, as plan
-  /// section 7.5 asks of a reservation refused after its charge fit.
-  pub(crate) fn try_list<Entry>(&mut self, count: usize) -> Result<Vec<Entry>, Limit> {
+  /// section 7.5 asks of a reservation refused after its charge fit. Every entry of a report is owned, so `Entry` is
+  /// `'static`, which lets the unit tests name the lists that the allocator is taken to refuse: each that would
+  /// allocate, since an empty list allocates nothing, as the review of plan Phase 3, task 9, found.
+  pub(crate) fn try_list<Entry: 'static>(&mut self, count: usize) -> Result<Vec<Entry>, Limit> {
+    #[cfg(test)]
+    if bytes_of::<Entry>(count) > 0 && self.refuses_lists_of::<Entry>() {
+      return Err(Limit::WorkingMemory);
+    }
     let mut list = Vec::new();
     self.try_charge_capacity(Counter::RetainedData, 0, || {
       list.try_reserve_exact(count).ok()?;
@@ -59,7 +65,7 @@ impl Budget {
 
   /// The entries that `entry` makes of `items`, each charged at what `charge` gives, in a list reserved at exactly
   /// their number; or, where it cannot be reserved, none of them, as `unlisted` says.
-  pub(crate) fn listed<Item, Entry>(
+  pub(crate) fn listed<Item, Entry: 'static>(
     &mut self,
     items: impl ExactSizeIterator<Item = Item>,
     charge: impl Fn(&Item) -> u64,

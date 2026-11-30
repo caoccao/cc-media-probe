@@ -60,9 +60,11 @@ pub const RANGE_UNAVAILABLE_MESSAGE: &str = "the range has left the window of th
 
 /// The code of an input whose length lies beyond the range that a report's size holds exactly.
 pub const SIZE_BEYOND_EXACT_RANGE_CODE: &str = "toy.size_beyond_exact_range";
-/// The message of an input whose length lies beyond the range that a report's size holds exactly.
+/// The message of an input whose length lies beyond the range that a report's size holds exactly, true whether the
+/// details keep the length or a limit leaves it out of them, as the maintainer chose at the second review of plan
+/// Phase 3, task 9, which found the message promising a length that the details lacked.
 pub const SIZE_BEYOND_EXACT_RANGE_MESSAGE: &str =
-  "the input's length lies beyond 2^53 - 1, which a size holds exactly, so the details keep it";
+  "the input's length lies beyond 2^53 - 1, which a size holds exactly, so the details keep it where the limits allow";
 /// The field of the report's size, which the exact value of a length beyond the exact range names (`json-output.md`
 /// section 8).
 pub const SIZE_FIELD: &str = "size";

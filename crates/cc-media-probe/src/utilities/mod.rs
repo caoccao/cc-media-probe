@@ -15,15 +15,19 @@
 * limitations under the License.
 */
 
-//! Helpers that several modules of the library use: checked arithmetic, exact conversions and hexadecimal text
-//! (plan section 7.2).
+//! Helpers that several modules of the library use: checked arithmetic, exact conversions, hexadecimal text, the
+//! readers of bytes and bits that parsers share, and CRC-32 checksums (plan section 7.2).
 //!
 //! Hexadecimal text is the form of bytes in the report (`json-output.md` section 5.6), so it is compiled with the
 //! `serde` feature, and the exact form of a path uses it too, on a platform that has one (`api.md` section 6.15).
 //! Repository builds and fuzzing compile its bytes for the toy report's raw codec code too, and the conversions
-//! between sizes and positions for the input layer, which only they compile until plan Phase 3, task 18.
+//! between sizes and positions for the input layer, which only they compile until plan Phase 3, task 18. They compile
+//! the readers and the checksums too, whose callers until a format of the published build reads with them are the toy
+//! format's walker and codec and the readers' fuzzing entry point, as the maintainer chose on 2026-11-30.
 
 mod constants;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod crc32;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod decimal;
 mod exact_float;
@@ -41,8 +45,12 @@ mod greatest_common_divisor;
 ))]
 mod hexadecimal;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
+mod readers;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod widths;
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use crc32::{Crc32, EBML_CRC, OGG_CRC};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use decimal::{decimal, decimal_length};
 pub(crate) use exact_float::{signed_to_float, unsigned_to_float};
@@ -61,5 +69,10 @@ pub(crate) use hexadecimal::encode_bytes;
   target_os = "xous"
 ))]
 pub(crate) use hexadecimal::{decode_units, encode};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use readers::{
+  BitOrder, BitReader, ByteReader, FOUR_CHARACTER_CODE_LENGTH, FieldOrder, FixedPoint, LeastSignificantFirst,
+  MostSignificantFirst, ReadError,
+};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use widths::{narrow, widen};

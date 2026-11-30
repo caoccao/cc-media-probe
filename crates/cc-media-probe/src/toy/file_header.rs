@@ -22,19 +22,20 @@ use super::constants::{
   FILE_HEADER_LENGTH, FIRST_ELEMENT_OFFSET_START, SIGNATURE, SIGNATURE_LENGTH, VERSION, VERSION_AND_FLAGS_LENGTH,
   WORD_LENGTH,
 };
-use crate::utilities::widen;
+use crate::utilities::{ByteReader, widen};
 
 /// The offset of the first element that a toy file's header states, or `None` for a header of another format: another
 /// signature or version, or a first element inside the header. A reader ignores the flags.
 pub(crate) fn first_element(header: &[u8; FILE_HEADER_LENGTH]) -> Option<u64> {
+  let mut reader = ByteReader::new(header);
   // signature (section 2.1)
-  let (signature, rest) = header.split_first_chunk::<SIGNATURE_LENGTH>()?;
+  let signature: [u8; SIGNATURE_LENGTH] = reader.array().ok()?;
   // version and flags (section 2.1)
-  let (&[version, _flags], offset) = rest.split_first_chunk::<VERSION_AND_FLAGS_LENGTH>()?;
+  let [version, _flags]: [u8; VERSION_AND_FLAGS_LENGTH] = reader.array().ok()?;
   // offset of the first element (section 2.1)
-  let first_element = u64::from(u32::from_be_bytes(*offset.first_chunk::<WORD_LENGTH>()?));
+  let first_element = u64::from(reader.big_endian::<u32>().ok()?);
   let header_length = u64::try_from(FILE_HEADER_LENGTH).ok()?;
-  (*signature == SIGNATURE && version == VERSION && first_element >= header_length).then_some(first_element)
+  (signature == SIGNATURE && version == VERSION && first_element >= header_length).then_some(first_element)
 }
 
 /// Whether `bytes`, the start of a file header that ended early, can still begin a toy file: a start of the

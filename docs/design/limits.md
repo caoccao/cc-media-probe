@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Proposal for G3.3, written on 2026-11-29 in plan Phase 3, task 7, at revision 92 of the plan, with the budget that the task built, and revised the same day at revision 93 after the maintainer's review of the task, which found thirteen issues. The maintainer made four choices before the task, the same day: a stated charge for each kind of entry, the counters without a consumer joining the budget with their first one, the measurements in a disposable spike beside a permanent test of the measured peak, and this document. At the review the maintainer chose to count an item that the working memory keeps from being stored (section 3). No default is confirmed yet. |
+| **Status** | Approved at G3.3 on 2026-11-30 for revision 93 at `769c2eb`, and kept as the budget's design document. Written as the gate's proposal on 2026-11-29 in plan Phase 3, task 7, at revision 92 of the plan, with the budget that the task built, and revised the same day at revision 93 after the maintainer's review of the task, which found thirteen issues. The maintainer made four choices before the task, the same day: a stated charge for each kind of entry, the counters without a consumer joining the budget with their first one, the measurements in a disposable spike beside a permanent test of the measured peak, and this document. At the review the maintainer chose to count an item that the working memory keeps from being stored (section 3). At the gate the maintainer approved every default of section 8, the retained data kept at 16 MiB; the spike was deleted with the record of the gate, and the gate's review found one issue for G3.6, a diagnostic that named a stream of a list that the allocator refused, fixed the same day (section 3). The maintainer's second review of plan Phase 3, task 9, the same day, found a reason before the stream inventory charged for a report that the probe never returns, fixed then (section 3). |
 | **Decides** | The default of every counter of plan section 7.5, at G3.3 (D16). |
-| **Evidence** | The spike [`spikes/limits/`](../../spikes/limits/README.md), which measures the toy walker, and the library's tests of the budget (section 7). |
+| **Evidence** | The spike `spikes/limits/`, which measured the toy walker and was deleted at G3.3, in the repository's history at `769c2eb`, and the library's tests of the budget (section 7). |
 | **Plan** | Sections [7.5](../plans/plan-init-project.md#75-budgets-and-limits) and [9.4](../plans/plan-init-project.md#94-resource-gates), and Phase 3, tasks 7 and 8. |
 
 ## Contents
@@ -21,9 +21,9 @@
 
 ## 1. What G3.3 decides
 
-G3.3 confirms the default of every counter in plan section 7.5 from measurements on the toy format. G8.1 reviews them against three real container families, and G10.1 sets the transport-stream scan windows. Once a default has shipped, a later release raises it only in a minor release and lowers it only to fix a security problem (`stability.md` section 4.3).
+G3.3 confirms the default of every counter in plan section 7.5 from measurements on the toy format. It did so on 2026-11-30, with every default as section 8 proposes it. G8.1 reviews them against three real container families, and G10.1 sets the transport-stream scan windows. Once a default has shipped, a later release raises it only in a minor release and lowers it only to fix a security problem (`stability.md` section 4.3).
 
-The toy format exercises the counters that its walk charges: the bytes read, the working memory, the retained data, the work units, the nesting depth, the streams and the diagnostics. The others have no consumer before a later task, so the evidence for their defaults comes then (section 2). The gate can confirm them as proposed now, or leave them for the task that first charges them.
+The toy format exercises the counters that its walk charges: the bytes read, the working memory, the retained data, the work units, the nesting depth, the streams and the diagnostics. The others have no consumer before a later task (section 2). Their defaults are approved too; what waits for the task that first charges each is its measurement, which tests the approved default and does not reopen the gate, as the review of plan Phase 3, task 9, asked this section to say instead of two answers.
 
 ## 2. What charges each counter
 
@@ -70,11 +70,11 @@ As the maintainer chose before task 7, a counter's charge joins the budget with 
 - a reason is counted as omitted from the report's list, while the record keeps each part's first reason, and the retained data is marked exhausted for it only once a report keeps the list;
 - a path is left out of its entry, and no part is stopped. The path is measured before its portable form is built, so a path that the limit cannot hold is never built, and the form moves into the one entry that the probe's ending builds.
 
-An error before the stream inventory keeps only the fixed-size record, which holds each part's first reason, so its reasons are neither charged nor counted: the review of task 7 read 576 bytes charged for three reasons that no list kept, and, without retained data, the limit exhausted and the three counted.
+An error before the stream inventory keeps only the fixed-size record, which holds each part's first reason, so its reasons are neither charged nor counted: the review of task 7 read 576 bytes charged for three reasons that no list kept, and, without retained data, the limit exhausted and the three counted. Only the end of the input, a limit or a failing source records a reason before the inventory, and each ends the probe with that error, so such a reason is not charged even for a while: the second review of task 9 found the reason of a file cut inside its first element's header charged before the error's diagnostic, which a limit of 191 bytes kept and one of 192 left out.
 
 **The walk's storage.** What the walk keeps for the report is held on the way in its own segments of working memory (section 4). Where a segment does not fit, the walk ends with the working memory named, and the item that it would have held is counted as the retained data's limit would count it: a stream as a declaration not kept, a diagnostic as not stored, a companion as a reference not kept, and a title is not kept, as the maintainer chose at the review of task 7, which read a stream, a diagnostic and a companion read whole and dropped uncounted. The strict reader accepts the working memory beside each omitted count where it accepts the retained data (`api.md` section 5.3; `json-output.md` section 7.2). A companion that the set of identifiers cannot grow to hold was looked up first, so it is new and counted, and the companions keep the reason that lookup is not enabled. Where the walk records why a part falls short and a diagnostic of it, it records the reason first, so that a diagnostic that does not fit never takes the place of the cause that the walk observed.
 
-The report is built at the end, and each text hands over its allocation rather than being copied (plan section 7.5, "Changing owner"). Each of the report's lists is reserved fallibly at exactly the number of its entries, since the walk's lists know theirs, with room beyond them that the allocator hands out charged to the retained data. A list collected from an iterator would reserve room for four entries at the least, and the review of task 7 measured 608 bytes of storage held for one reason charged at 192. A list that the allocator refuses is not kept: its entries' charges are returned, they are counted as above, and the part that they belong to falls short with the working memory named, as plan section 7.5 asks of a reservation refused after its charge fit.
+The report is built at the end, and each text hands over its allocation rather than being copied (plan section 7.5, "Changing owner"). Each of the report's lists is reserved fallibly at exactly the number of its entries, since the walk's lists know theirs, with room beyond them that the allocator hands out charged to the retained data. A list collected from an iterator would reserve room for four entries at the least, and the review of task 7 measured 608 bytes of storage held for one reason charged at 192. A list that the allocator refuses is not kept: its entries' charges are returned, they are counted as above, and the part that they belong to falls short with the working memory named, as plan section 7.5 asks of a reservation refused after its charge fit. A diagnostic names a stream only where its outcome holds it, as every stream index must (`json-output.md` section 10): where the list of streams is refused, a diagnostic of one of them keeps its source and its offset without the stream. G3.3's review found a duplicate declaration's diagnostic naming the stream 0 of such a report, which the strict reader refused. An error's observations hold no stream, so their diagnostics name none.
 
 **The cross-check.** The golden tests recompute every case's retained data from the report's public accessors with their own copy of the stated charges, and fail where it differs from the usage (plan section 9.4). A change to a charge that the copy does not share fails there.
 
@@ -131,7 +131,7 @@ In every probe the measured peak stayed below the charged peak and the retained 
 
 ## 7. Measurements of the toy walker
 
-The spike measures, in a release build with one codegen unit, on an Apple M4 Max at a load average of 21 to 28, on 2026-11-29, after the review of task 7. The median of five runs is given, with the usage and the real heap peak of one more run:
+The spike measured, in a release build with one codegen unit, on an Apple M4 Max at a load average of 21 to 28, on 2026-11-29, after the review of task 7. The median of five runs is given, with the usage and the real heap peak of one more run:
 
 - **packets:** a stream and 1,999,999 packets;
 - **unknown:** a stream and 1,999,999 elements of an unknown code;
@@ -199,7 +199,9 @@ What they show:
 | Companion requests | 256 | None before Phase 14 | Keep as proposed |
 | Sources opened | 64 | None before Phase 14 | Keep as proposed |
 
-**The retained data.** The stream entry is large, since a stream holds its video, audio and subtitle information inline whatever its kind. Three answers are open for G3.3:
+**Approved at G3.3** on 2026-11-30: every default as proposed, the retained data kept at 16 MiB, and the per-stream header bytes at 1 MiB now rather than at task 16. The five counters without a consumer are measured when their first one lands, which tests the approved default and does not reopen the gate (section 1).
+
+**The retained data.** The stream entry is large, since a stream holds its video, audio and subtitle information inline whatever its kind. Three answers were open for G3.3, which kept 16 MiB:
 
 - **Keep 16 MiB.** The limits work together: a file of 4,096 streams with tags meets the retained-data limit first, and the report names that limit.
 - **Raise it to 32 MiB.** The stream limit then binds first for streams with a few tags each.
@@ -207,7 +209,7 @@ What they show:
 
 ## 9. Choices made without asking
 
-Each is open at G3.3 or G3.6:
+Each was open at G3.3, whose approval named the defaults, and is open at G3.6:
 
 - the budget passed to every read of the internal source, as the I/O spike's was, rather than held by the source;
 - the walk charging what the report will keep when it keeps it, rather than at the report's build;
@@ -220,4 +222,5 @@ Each is open at G3.3 or G3.6:
 - the set of companion identifiers as the I/O spike's open-addressing table of 16-byte keys;
 - the measured peak's fixed overhead of 64 KiB, as the I/O spike's;
 - the files of the spike, and a work unit's time measured on a busy machine, as the I/O spike's were;
-- after the review of task 7: a refused read's position, the input's own read, as a failed read's is; a length that the source knows settling a skipped range without a read, with no query asked for it; the reasons' retained data marked exhausted only once a report keeps their list; an error's reasons neither charged nor counted; a report's list that the allocator refuses not kept, its entries counted and their part short with the working memory named; each reason recorded before its diagnostic, a bad body's and the nesting limit's too; a path measured from the path itself, its display string with U+FFFD for what is not valid; and the spike's file of references and its end on a file that the builder refuses.
+- after the review of task 7: a refused read's position, the input's own read, as a failed read's is; a length that the source knows settling a skipped range without a read, with no query asked for it; the reasons' retained data marked exhausted only once a report keeps their list; an error's reasons neither charged nor counted; a report's list that the allocator refuses not kept, its entries counted and their part short with the working memory named; each reason recorded before its diagnostic, a bad body's and the nesting limit's too; a path measured from the path itself, its display string with U+FFFD for what is not valid; and the spike's file of references and its end on a file that the builder refuses;
+- after G3.3's review: a diagnostic whose stream its outcome does not hold kept without the stream, in a report whose list of streams the allocator refused and in an error's observations, rather than left out; and the unit tests' refusal of each kind of list through the budget, behind `cfg(test)`, since no allocator refuses a list of a report's size.

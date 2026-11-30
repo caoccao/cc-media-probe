@@ -27,6 +27,7 @@ use cc_media_probe_testkit::builder::toy::{
 };
 
 use crate::asynchronous::AsyncPositionalSource;
+use crate::input::{BlockCache, BlockingPositional};
 use crate::model::{Tag, TagKey, TagValue};
 use crate::source::PositionalSource;
 use crate::{Error, MediaReport, Prober};
@@ -113,6 +114,30 @@ impl PositionalSource for Recording {
     }
     Ok(None)
   }
+}
+
+/// A blocking positional source of a file whose length query states 2^53 bytes, beyond the range that a report's
+/// size holds exactly.
+pub(super) struct Stating {
+  /// The file.
+  data: Vec<u8>,
+}
+
+impl PositionalSource for Stating {
+  fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> io::Result<usize> {
+    Ok(copy_at(&self.data, position, buffer))
+  }
+
+  fn length(&mut self) -> io::Result<Option<u64>> {
+    Ok(Some(1 << 53))
+  }
+}
+
+/// A block cache over a file of a title whose length query states 2^53 bytes, so that the size of its report lies
+/// beyond the exact range and the details keep the length where the limits allow.
+pub(super) fn beyond_exact_range() -> BlockCache<BlockingPositional<Stating>> {
+  let data = ToyFile::new().element(ToyElement::title("Main")).build().unwrap();
+  BlockCache::new(BlockingPositional(Stating { data }))
 }
 
 /// An async positional source of known length that records every call, and answers `Poll::Pending` to every other

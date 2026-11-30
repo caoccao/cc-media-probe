@@ -17,18 +17,21 @@
 
 //! The retained data of a probe (plan section 7.5): what the report keeps charged at the stated charge of each entry
 //! with its strings' lengths, and the facts that are always reportable kept when the limit is zero, exactly full or
-//! one byte short, for a report and for an error built while the limit is already full ("Zero and full").
+//! one byte short, for a report and for an error built while the limit is already full ("Zero and full"). An error's
+//! diagnostic is kept under every limit that holds it, and an exact value that the limit cannot hold is left out of
+//! the details, which the second review of plan Phase 3, task 9, found the size's diagnostic promising.
 
 use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming};
 
 use super::memory::probed;
-use super::support::toy_prober;
+use super::support::{beyond_exact_range, toy_prober};
 use crate::completeness::{Part, ReasonKind};
 use crate::input::tests::Scripted;
 use crate::input::{
   DIAGNOSTIC_CHARGE, Memory, PART_REASON_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE,
   TAG_CHARGE, TAG_SET_CHARGE,
 };
+use crate::utilities::widen;
 use crate::{Error, ErrorKind, Limit, Limits, MediaReport};
 
 /// A file of a stream, a title, a companion and an element of an unknown code.
@@ -204,4 +207,48 @@ fn charges_an_error_before_the_inventory_nothing_for_the_list_of_reasons_that_it
       .map(|reason| reason.reason().kind());
     assert_eq!(first, Some(&ReasonKind::LimitExhausted));
   }
+}
+
+#[test]
+fn keeps_the_diagnostic_of_an_error_under_every_retained_data_that_holds_it() {
+  // The input ends inside the first element's header, before the inventory. The second review of plan Phase 3, task
+  // 9, found a limit of 192 bytes charging the reason that only a report lists, for a report that the probe never
+  // returns, which left out the diagnostic that a limit of 191 kept.
+  let truncated = &kept_file()[..16];
+  let whole = retaining(truncated, u64::MAX, u64::MAX).unwrap_err();
+  let [diagnostic] = whole.observations().unwrap().diagnostics() else {
+    panic!("one diagnostic");
+  };
+  let charge = DIAGNOSTIC_CHARGE + widen(diagnostic.code().as_str().len()) + widen(diagnostic.message().len());
+  let reason = PART_REASON_CHARGE;
+  for limit in [charge - 1, charge, reason - 1, reason, charge + reason - 1, u64::MAX] {
+    let error = retaining(truncated, limit, u64::MAX).unwrap_err();
+    let kept = limit >= charge;
+    let diagnostics = error.observations().unwrap().diagnostics().len();
+    assert_eq!(diagnostics, usize::from(kept), "{limit}");
+    assert_eq!(error.usage().retained_data(), if kept { charge } else { 0 }, "{limit}");
+    assert_eq!(error.record().exhausted(&Limit::RetainedData), !kept, "{limit}");
+  }
+}
+
+#[test]
+fn leaves_out_the_exact_length_that_the_retained_data_cannot_hold() {
+  // A limit that holds all but the exact value of the length: the details lack it, and the size's diagnostic stays
+  // true, as the second review of plan Phase 3, task 9, found it promising the length that the details lacked.
+  let stated = |limit| {
+    let limits = Limits::new().with_retained_data(limit);
+    let (outcome, _) = probed(&mut beyond_exact_range(), &toy_prober().with_limits(limits));
+    read_back(&outcome);
+    outcome.unwrap()
+  };
+  let whole = stated(u64::MAX);
+  let short = stated(whole.usage().retained_data() - 1);
+  assert_eq!(
+    whole.format_details().map(|details| details.exact_values().len()),
+    Some(1)
+  );
+  assert_eq!(short.format_details(), None);
+  assert_eq!(short.diagnostics(), whole.diagnostics());
+  assert!(short.diagnostics()[0].message().ends_with("where the limits allow"));
+  assert!(short.completeness().record().exhausted(&Limit::RetainedData));
 }

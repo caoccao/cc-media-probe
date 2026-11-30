@@ -28,8 +28,7 @@ mod streams;
 
 pub(crate) use charges::{diagnostic_charge, exact_length_charge, reference_charge, stream_charge, title_charge};
 pub(crate) use completeness::{error_record, reason};
-pub(crate) use contents::report;
-pub(crate) use diagnostics::diagnostic;
+pub(crate) use contents::{diagnostics, report};
 
 #[cfg(test)]
 mod tests;

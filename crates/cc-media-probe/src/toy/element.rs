@@ -18,7 +18,8 @@
 //! `Element`, an element header of the toy format read at a position: its code and the range of its body
 //! (`docs/design/toy-format.md` section 2.2).
 
-use super::constants::{CODE_LENGTH, ELEMENT_HEADER_LENGTH, WORD_LENGTH};
+use super::constants::{CODE_LENGTH, ELEMENT_HEADER_LENGTH};
+use crate::utilities::ByteReader;
 
 /// An element: where it starts, its code, and the range of its body.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,14 +37,16 @@ pub(crate) struct Element {
 impl Element {
   /// Reads an element header at `position`, or `None` when its body would end beyond the largest offset.
   pub(crate) fn parse(position: u64, header: [u8; ELEMENT_HEADER_LENGTH]) -> Option<Element> {
-    let (code, rest) = header.split_first_chunk::<CODE_LENGTH>()?;
+    let mut reader = ByteReader::new(&header);
+    // code (section 2.2)
+    let code = reader.four_character_code().ok()?;
     // length of the body (section 2.2)
-    let length = u32::from_be_bytes(*rest.first_chunk::<WORD_LENGTH>()?);
+    let length = reader.big_endian::<u32>().ok()?;
     let body_start = position.checked_add(u64::try_from(ELEMENT_HEADER_LENGTH).ok()?)?;
     let body_end = body_start.checked_add(u64::from(length))?;
     Some(Element {
       position,
-      code: *code,
+      code,
       body_start,
       body_end,
     })

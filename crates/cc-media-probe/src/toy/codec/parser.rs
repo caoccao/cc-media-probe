@@ -40,6 +40,7 @@ use super::constants::{
 use super::types::{
   Consumption, Context, Continuation, Framing, Header, Input, Outcome, ParseResult, Representation, Setup,
 };
+use crate::utilities::ByteReader;
 
 /// Parses the units of `bytes`: a packet's bytes so far in packet mode, or the bytes kept of the stream in stream
 /// mode. `ended` says that the packet's last piece, or the stream's last byte, is among them.
@@ -252,17 +253,16 @@ impl Scan {
 /// The setup unit's fields, from a body of exactly its length (section 3.1).
 fn read_setup(body: &[u8]) -> Option<Setup> {
   let body: &[u8; SETUP_LENGTH] = body.try_into().ok()?;
+  let mut reader = ByteReader::new(body);
   // width (section 3.1)
-  let (width, rest) = body.split_first_chunk::<PARAMETER_LENGTH>()?;
+  let width = reader.big_endian::<u16>().ok()?;
   // height (section 3.1)
-  let (height, rest) = rest.split_first_chunk::<PARAMETER_LENGTH>()?;
+  let height = reader.big_endian::<u16>().ok()?;
   // parameter count and flags (section 3.1)
-  let &[parameter_count, flags] = rest else {
-    return None;
-  };
+  let [parameter_count, flags] = reader.array().ok()?;
   Some(Setup {
-    width: u16::from_be_bytes(*width),
-    height: u16::from_be_bytes(*height),
+    width,
+    height,
     parameter_count,
     flags,
   })

@@ -7252,3 +7252,262 @@ The maintainer reviewed task 7 as staged. The workspace's tests with every featu
 - the decompressed output, for task 14; the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, with the cases of section 5.2, for Phase 14, task 1;
 - `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
 - the spike `spikes/limits/` deleted once G3.3 is decided.
+
+## 2026-11-30 — G3.3 Default limits [CONFIRM]
+
+**Approved** for plan revision 93 at `769c2eb`. All twelve defaults in [the proposal](../design/limits.md#8-the-proposed-defaults) stand. Retained data stays at 16 MiB. The stated charge for 4,096 stream entries alone is 13 MiB, leaving 3 MiB for identifiers, tags and other data. When that budget fills first, the fixed record tells callers what was omitted. The largest working-memory peak in the measured toy cases was 19.5 MB against the 32 MiB default.
+
+The toy walker exercised seven counters. The first consumers will exercise the five remaining defaults: 1 MiB of header bytes per stream, 64 MiB of retained payloads, 16 MiB of decompressed output, 256 companion requests and 64 companion sources opened. G8.1 reviews the defaults against the first three real container families before 0.1.0. Changes after publication follow [the default-limit stability policy](../guide/stability.md#43-default-limits).
+
+**Open for G3.6.** The strict reader requires each diagnostic's stream index to name a stream in its report. In an isolated copy, a probe of two declarations of the same stream was forced to fail the final stream-list reservation. It returned zero streams and one omitted declaration, but the duplicate-declaration diagnostic still named stream 0. The library rejected the JSON it had written. Preserve that diagnostic with its primary source and byte offset and clear its absent stream association. This fits the approved API and JSON contract.
+
+The gate review ran the 418 library tests, 53 golden tests, 283 serialization tests and the measured-peak test with all features enabled. All passed. Phase 3 proceeds with task 9. G3.4 is the next confirmation, at task 11.
+
+## 2026-11-30 — Phase 3, task 8: the finding of G3.3's review
+
+The maintainer's review at G3.3, recorded above, approved revision 93 and left one issue for G3.6: a report that the library's own strict reader refuses. It holds, and it was fixed the same day as the review described: the diagnostic keeps its source and its byte offset, and its stream association is cleared. No question was asked, since the review named the fix and it changes neither the API, the JSON form nor a limit. The gate's record moved into the plan at revision 94, and the spike `spikes/limits/` was deleted with it, as plan section 1.2 asks of a spike once its gate is decided; the test binary `measured_peak` stays as the permanent check of the measured peak.
+
+**Online and specification check, on 2026-11-30.**
+- `json-output.md` section 10, "References resolve": every stream index names a member of the report, and the strict reader refuses "a stream index that names no stream of the report, of a carrier, a program, a diagnostic or a part's reason", and "observations whose diagnostic names a stream". So a diagnostic names a stream only where its outcome holds it, and an error's observations name none.
+- The standard library's `std::any::type_name`: "The returned string must not be considered to be a unique identifier of a type as multiple types may map to the same type name", and "the output may change between versions of the compiler". So the unit tests name the kind of list that the allocator is taken to refuse by its `TypeId`, which needs a `'static` type.
+
+**The finding, and what changed:**
+
+| Finding | What changed | Shown |
+|---|---|---|
+| G3.6: two declarations of the stream 0, with the final reservation of the list of streams refused, gave a report of no streams and one omitted declaration whose `toy.duplicate_stream` diagnostic still named the stream 0; the library refused the JSON that it had written | The report builds its diagnostics after its streams and gives them the number of streams that it holds: a finding whose stream the report does not hold keeps its source and its offset without the stream. An error's observations give none, since they hold no stream | Yes: "a member names a stream that the report does not hold", for a report of `"streams":[]` whose diagnostic at offset 27 named the stream 0 |
+
+**How it was shown.** No allocator refuses a list of a report's size, so the budget of the unit tests can now be told to refuse each list of one kind of entry, `Budget::refuse_lists_of`, behind `cfg(test)`. A test written before the fix ran the review's case through the toy probe and read it back through the strict reader, which refused it with the message above. It passes after the fix. With the fix undone, it and its sibling below fail again with the same message. Both tests are in `src/prober/tests/lists.rs`.
+
+**Found while fixing:**
+- **No refused list of the report had run end to end.** Task 7's review reserved each list of the report fallibly, but no test could make the allocator refuse one. The new sibling test refuses each list in turn: the tag sets, the tags, the references, the streams and the diagnostics. For each it checks the entries kept and omitted, the part that the working memory stopped first, the charges returned beside the one reason added, and the strict reader's reading back. Only the list of streams failed before the fix. The library's line coverage rose from 97.90% to 98.16%, and `input/`'s from 97.92% to 98.05%.
+- **The details' list** is not refused by a test: only a source that states a length beyond the exact range reaches it, and the probe's test of such a length goes through the public entry points, whose walk the test cannot reach. Its refusal keeps no exact value and marks the working memory, and the strict reader refuses neither.
+- **The test file's length.** The two tests were first added to `src/toy/report/tests.rs`, which rustfmt took to 529 lines, beyond R31. They moved to a module of their own beside the probe's tests of the working memory and the retained data, and the package list names it.
+
+**Choices made without asking,** each open at G3.6, as `docs/design/limits.md` section 9 lists them: a diagnostic whose stream its outcome does not hold kept without the stream, rather than left out, in a report and in an error's observations; and the unit tests' refusal of a kind of list through the budget, by its `TypeId`, with `Entry: 'static` on `Budget::try_list` and `Budget::listed`, since every entry of a report is owned.
+
+**Plan revision 94.** The status, section 7.5 and Phase 3, task 8: G3.3's approval at `769c2eb`, the spike deleted, and the review's finding fixed. Appendix E. No rule of `CLAUDE.md` or `CONTRIBUTING.md` changed.
+
+**Documents.** `docs/design/limits.md`: the status and the evidence, approved, with the spike deleted and in the history at `769c2eb`; section 1, the gate's date; section 3, a diagnostic's stream; section 7, the spike's measurements in the past tense; section 8, the approval with the retained data kept at 16 MiB; section 9, the two choices. `docs/design/toy-format.md`: the status, and section 5, the duplicate declaration's stream. The package list of `crates/cc-media-probe-checks/data/package-cc-media-probe.txt`: `src/prober/tests/lists.rs`.
+
+**Verification.** All on 2026-11-30, in the working tree:
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.16%, `input/` at 98.05%, and the command line, `detect/` and `utilities/` at 100%. Its first two runs failed the formatting of the new tests and then the line limit of `src/toy/report/tests.rs`, as above.
+- `cargo test -p cc-media-probe --lib`: 420 tests with every feature and 382 without (were 418 and 380), all passing; the golden tests, 53, the serialization tests, 283, and the test kit's, 56, passing; no expectation changed.
+- `cargo clippy -p cc-media-probe --all-targets --all-features`: no warning.
+- The three scratch copies outside the repository, as for task 7. The published copy: Clippy clean with no feature, each feature alone and every feature, but for the golden target with every feature, which needs the repository-only entry points by design; the library's unit tests pass beside the marker's guard, which fails there by design (213 to 245); the published crates' binaries and examples clean. The fuzzing copy: the same, with 380 to 418 passing. The compiler-only copy: the twins of the four enums with a hidden variant fail with E0659, as intended.
+
+**Open:**
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, for task 16;
+- the decompressed output, for task 14; the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, with the cases of section 5.2, for Phase 14, task 1;
+- `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 8.
+
+## 2026-11-30 — Phase 3, task 9: the readers
+
+After G3.3, recorded above, Phase 3 proceeded with task 9. The task was done the same day, with three choices that the maintainer made before it. No gate was recorded as approved; G3.4, the text encodings, is the next approval, at task 11.
+
+**Questions asked and the maintainer's answers, on 2026-11-30:**
+
+| Question | Answer |
+|---|---|
+| How the readers get a caller in each build that compiles them, since warnings are denied, no lint is suppressed, and no published build has a consumer before detection (task 18) and the codec parsers (Phase 4), the bit-level reads and the checksums none in any build before then: compiled in repository builds and fuzzing alone, each module joining the published build with its first consumer, the toy walker and codec reading through the byte reader and one hidden fuzzing entry point running a script of reads decoded from its input; the same with one entry point for each reader; or only what Phase 3 uses written now, the rest moved to its consumers' phases | Gated, with one script entry point |
+| What a read returns when it runs past its bytes, since running out of bytes is never malformed and a parser states the smallest total that it can make progress with (plan section 7.4): an error that is short with the total of bytes that the read needed, or invalid for a code that no syntax allows; an empty value, each parser working out its totals; or a short read without a total | Short with the total |
+| How the bit reader removes the emulation prevention bytes of a NAL unit: skipped as it reads, with no copy, no charge and the totals in the unit's own bytes; or an unescaped copy charged to the working memory | Skipped as it reads |
+
+**Online and specification check, on 2026-11-30.**
+- ITU-T H.264 (V16, 06/2026), clause 7.2: "read_bits( n ) reads the next n bits from the bitstream and advances the bitstream pointer by n bit positions. When n is equal to 0, read_bits( n ) is specified to return a value equal to 0 and to not advance the bitstream pointer", and `u(n)` is read "with most significant bit written first". Clause 9.1 gives `leadingZeroBits` (equation 9-1) and `codeNum = 2^leadingZeroBits − 1 + read_bits( leadingZeroBits )` (9-2), and Table 9-2 the bit strings of the first codes; clause 9.1.1, Table 9-3, maps codeNum k to (−1)^(k+1) Ceil( k ÷ 2 ). Neither clause bounds `leadingZeroBits`, but the largest value of an element is 2^32 − 2, such as `pan_scan_rect_id`, "in the range of 0 to 2^32 − 2, inclusive" (clause D.2.4), which 31 leading zero bits give.
+- The NAL unit syntax of ITU-T H.264 clause 7.3.1 gives two payload bytes and discards the third wherever `next_bits( 24 ) = = 0x000003`, from the end of the NAL unit header on, and clause 7.4.1: "When an emulation_prevention_three_byte is present in the NAL unit, it shall be discarded by the decoding process". ITU-T H.265 (V11, 01/2026) has the same syntax in clause 7.3.1.1, from its two-byte header on, and the semantics in clause 7.4.2.1, with `ue(v)` and `se(v)` in clauses 9.2.1 and 9.2.2.
+- The Vorbis I specification, section 2.1.4: "the encoder begins by placing the LSb of the integer to be written into the least significant unused bit position of the destination byte"; section 2.1.6 codes 12 in 4 bits, −1 in 3, 17 in 7 and 6969 in 13 into the bytes `fc 48 ce 06`, section 2.1.7 reads two 2-bit fields from them, and section 2.1.8 ends a read past the packet.
+- ISO/IEC 14496-12:2015, clause 6.2.2: "Fixed-point numbers are signed or unsigned values resulting from dividing an integer by an appropriate power of 2"; clause 4.2, the full box's 24 bits of flags; clause 8.2.2.3, the movie header's 16.16 rate and 8.8 volume.
+- RFC 8794 section 11.3.1: "The CRC in use is the IEEE-CRC-32 algorithm as used in the [ISO3309] standard and in Section 8.1.1.6.2 of [ITU.V42], with initial value of 0xFFFFFFFF. The CRC value MUST be computed on a little-endian bytestream and MUST use little-endian storage." Neither ISO 3309 nor ITU-T V.42 is in the manifests. RFC 2083, already approved, states the same CRC in section 3.4: its polynomial, the register "initialized to all 1's", each byte "processed from the least significant bit (1) to the most significant bit (128)", and the register "inverted" at the end. Only section 3.4 was read, not the sample code of its chapter 15, which is code attached to a specification.
+- RFC 3533 section 6: "The generator polynomial is 0x04c11db7"; the Ogg framing document, "page checksum": "32 bit CRC value (direct algorithm, initial val and final XOR = 0, generator polynomial=0x04c11db7)", computed over the header with its CRC field set to zero and then the page, as RFC 3533 erratum 8825 holds.
+- The search for the Exp-Golomb limit returned secondary pages, several of them implementations' issues and sources; none was opened, and the limit comes from the specification's own ranges above.
+
+**What was built.**
+- **The byte reader,** `src/utilities/readers/bytes.rs`: runs of bytes taken or skipped and the rest, arrays, a byte, integers of 8 to 64 bits in either byte order through `Integer` (`integers.rs`, from each type's own conversions), 24-bit integers in either order, fixed-point numbers kept exact as their integer and fraction bits (`fixed_point.rs`), and four-character codes.
+- **The bit reader,** `bits.rs`: fields of up to 64 bits, most significant bit first or least significant bit first, bits skipped, and the payload of a NAL unit read with each emulation prevention byte skipped; `exp_golomb.rs`: `ue(v)` and `se(v)`.
+- **Why a read gave no value,** `error.rs`: `ReadError::Short` with the bytes needed, and `ReadError::Invalid`.
+- **The CRC-32 checksums,** `src/utilities/crc32/`: the parameters of a CRC with its table, built at its first use; the EBML CRC and the Ogg page CRC; and the running CRC, which takes bytes in pieces.
+- **The readers' target,** `src/fuzzing_entry_points/readers.rs`, with `Parser::Readers` and its downstream twin: its input names the reader, a script of reads and the bytes, and its outcome is `read`, `short`, `invalid`, or for the checksums `mismatch` where pieces and the whole disagree.
+- **The toy format** reads its element headers, its file header's signature, version and first element, and its codec's setup unit through the byte reader. The 53 golden tests gave the same results.
+
+**Found while building:**
+- **No CRC table can be built at compile time under the workspace's lints.** A `const fn` would index the table and cast its counter, which `indexing_slicing` and the pedantic cast lints refuse, and `From` is not callable there, so each table is built once, at its first use, behind a `LazyLock`.
+- **The duplicate check** found the two 24-bit reads near copies of each other, and the short read's constructor near a constructor of the checks crate; each is under its 5 lines now.
+- **The name check** refused `nal` in a test's name, which no longer has it.
+- **The readers' script** gives a read a parameter of at most 10 beside the byte reader's 23 reads, and at most 51 beside a bit reader's 5, so the fuzz target reads fixed-point numbers of at most 10 fraction bits and fields of at most 51 bits; the unit tests read the wider ones.
+- **A `const fn` that only statics evaluate counts as uncovered.** The parameters of each CRC are built by a `const fn` for its static, at compile time, so the coverage report took its eleven lines as never run; a test now builds both sets at run time and holds each table to the static's and to the definition, the entry of the byte 1 being the polynomial itself.
+- **The spec map** (plan section 5.5) is not written yet; its skeleton covers detection in Phase 3. The format-specific helpers, Exp-Golomb and emulation prevention for ITU-T H.264 and H.265 and the CRCs for EBML and Ogg, join it then, and their rustdoc names their specifications now.
+- **A cross-check outside the repository:** the EBML CRC of `123456789` is `cbf43926`, as Node.js's built-in `zlib.crc32` gives it; the tests hold each CRC to its definition by polynomial division instead.
+
+**Choices made without asking,** each open at G3.6:
+- 24-bit integers in either byte order beside those of 8 to 64 bits, and a fixed-point number read most significant byte first, as the ISO base media file format stores it, kept exact without accessors until task 10's rational numbers read it;
+- a field wider than 64 bits invalid, and a failed read leaving the reader where it stopped;
+- at most 31 leading zero bits in an Exp-Golomb code, from the largest value of an element, since neither ITU-T H.264 clause 9.1 nor ITU-T H.265 clause 9.2 bounds them;
+- the unescaping reader's bytes starting after the NAL unit header, which the syntax does not look into, and its totals counting its own bytes, to which a parser adds the start of its slice;
+- the EBML CRC's parameters from RFC 2083 section 3.4, whose manifest role is cover-art sniffing, since neither ISO 3309 nor ITU-T V.42 is in the manifests;
+- the CRC tables built at their first use behind a `LazyLock`;
+- the readers' target's input encoding, its reads and their parameters as the quotient of a script byte, and its outcomes, `mismatch` among them;
+- no checked arithmetic helper beyond the readers' saturating totals until a consumer needs one, the rational numbers and timestamps of task 10 first, as task 9 now says;
+- the toy format's element header, file header and setup unit read through the byte reader, and its other fixed-size arrays left to the standard conversions.
+
+**Plan revision 95.** Section 7.2: the readers and the CRC-32 checksums under the toy format's condition until a format of the published build reads with them, with their callers. Phase 3, task 9: the maintainer's three choices and the task done. Appendix E and the status line. No rule of `CLAUDE.md` or `CONTRIBUTING.md` changed.
+
+**Documents.** `docs/design/test-kit.md`: the status; section 6.1, the readers' target's name; section 6.2, its input encoding, its script and what it rejects; section 6.3, the entry point. The package list of `crates/cc-media-probe-checks/data/package-cc-media-probe.txt`: the readers' and the checksums' folders and `src/fuzzing_entry_points/readers.rs`, matching `cargo package --list`.
+
+**Verification.** All on 2026-11-30, in the working tree:
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.21%, `input/` at 98.05%, and the command line, `detect/` and `utilities/` at 100%. Its earlier runs failed the formatting of the new files, an `assert!` of an empty list that Clippy's pedantic lints want as `assert_eq!`, the name check on `nal`, and the duplicate check, as above; one passing run left `utilities/` at 96.12%, the eleven lines of the parameters' `const fn`, which only the statics had evaluated, at compile time, until a test built the parameters at run time.
+- `cargo test -p cc-media-probe --lib`: 440 tests with every feature and 402 without (were 420 and 382), all passing, the 20 new ones among them; the golden tests, 53, the serialization tests, 283, and the test kit's, 56, passing, with no expectation changed.
+- `cargo clippy -p cc-media-probe --all-targets`, with every feature and without: no warning; `cargo dupes --path . check`: passed.
+- The three scratch copies outside the repository, as for task 8. The published copy, which compiles none of the readers: Clippy clean with no feature, each feature alone and every feature, but for the golden target with every feature, which needs the repository-only entry points by design; the library's unit tests pass beside the marker's guard, which fails there by design (213 to 245, as before); the published crates' binaries and examples clean. The fuzzing copy, which compiles them all: Clippy clean likewise, and 399 to 437 unit tests passing beside the guard. The compiler-only copy: the twins of the four enums with a hidden variant fail with E0659, as intended.
+
+**Open:**
+- G3.4, the text encodings, at task 11, and task 10 before it;
+- the readers' fuzz target and its seeds, for task 20;
+- the spec map's rows of the readers' format-specific helpers, when its skeleton is written in Phase 3;
+- each module of the readers and the checksums in the published build with its first consumer;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, for task 16;
+- the decompressed output, for task 14; the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, with the cases of section 5.2, for Phase 14, task 1;
+- `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 9.
+
+## 2026-11-30 — Phase 3, task 9: the review of the readers
+
+The maintainer reviewed task 9 and the finding of G3.3's review as staged. The workspace's tests with every feature and `git diff --cached --check` passed, and the review reproduced its four correctness issues in a copy of the staged tree. It found nine issues: four correctness issues of priority 2 and five issues of priority 3 in the tests and documents. Each holds, and each was fixed the same day. The review approved no gate: G3.4, the text encodings, is the next approval, at task 11, and task 10 comes before it.
+
+**Questions asked and the maintainer's answers, on 2026-11-30:**
+
+| Question | Answer |
+|---|---|
+| How the bit reader treats an Exp-Golomb code read least significant bit first, which no specification defines and no planned format reads (finding 4): the order a type of the reader, with `ue(v)` and `se(v)` on a reader of the most significant bit first alone, so that the combination does not compile and no convention is made up; the suffix read bit after bit in the codeword's order in both orders, as the test kit's writer writes it; or `ReadError::Invalid` at run time | Reject by type |
+| How the readers' fuzzing entry point checks what the readers decode (finding 7): a model of each reader, written apart from it, run in lockstep, the script stopping at the first read that fails, and `mismatch` where the value, the short read's total or the invalid code disagree; each value re-encoded by a bit writer in the library and compared with the bits read, for values alone; or the model for values alone | Reference model |
+
+**Online and specification check, on 2026-11-30.**
+- ITU-T H.264 (V16, 06/2026), clause 7.4.1: "The last byte of the NAL unit shall not be equal to 0x00. Within the NAL unit, the following three-byte sequences shall not occur at any byte-aligned position: 0x000000, 0x000001, 0x000002. Within the NAL unit, any four-byte sequence that starts with 0x000003 other than the following sequences shall not occur at any byte-aligned position: 0x00000300, 0x00000301, 0x00000302, 0x00000303." Note 7 adds that "emulation_prevention_three_byte cannot be the third byte of a NAL unit". ITU-T H.265 (V11, 01/2026), clause 7.4.2.1, has the same three sentences.
+- The test kit's `BitWriter` (approved at G3.2) writes an Exp-Golomb code "bit after bit in the writer's own order", so it packs `ue(4)`, `00101`, least significant bit first as the byte `0x14`, which the reader of the staged tree read back as 5. Neither the Vorbis I specification nor any other specification in the manifests defines an Exp-Golomb code in that packing.
+- The standard library's `slice::as_chunks` splits the script into pairs and leaves an odd last byte apart, and `u64::div_ceil` gives a short read's bytes from its bits without an operator that the workspace's lints refuse.
+
+**The findings, and what changed:**
+
+| # | Finding | What changed | Shown |
+|---|---|---|---|
+| 1 | P2: the observations of an error before the stream inventory were collected outside the budget, room for four 128-byte diagnostics for one charged, and a refused list kept its diagnostic with none omitted | The observations list their diagnostics through the report's own `diagnostics`, reserved by `Budget::listed` at exactly their number and counted as not kept where the allocator refuses the list, and the error's record is built after them, so it counts what they lack | Yes: a file cut at byte 16 with the list refused kept 1 diagnostic, 0 omitted, the working memory not exhausted |
+| 2 | P2: with one byte, `bits(32)` and `bits(64)` were short of 2 bytes, not 4 and 8 | A short read needs every bit that it did not read: `ReadError::widened` adds the bytes that the missing bits fill after the first byte that the read lacked, a skip counts its later steps of 64 bits too, and an emulation prevention byte already met counts among them | Yes: `Short { needed: 2 }` for both |
+| 3 | P2: the payload reader took `00 00 03 04` as `00 00 04` and `00 00 01` as payload | `0x000000`, `0x000001` and `0x000002`, and `0x000003` followed by a byte beyond `0x03`, are invalid; the escape test's bytes, which held `00 00 00` at bytes 10 to 12, became a sequence that every rule allows | Yes: `Ok(4)` and `Ok(1)` for a 24-bit field |
+| 4 | P2: an Exp-Golomb code read least significant bit first reversed its suffix | The maintainer's choice: the order is the reader's type, `BitReader<'bytes, MostSignificantFirst>` or `LeastSignificantFirst`, and only the first reads `ue(v)` and `se(v)` | Yes: `ue(4)` from the test kit's writer read as 5; after, a call on the other order does not compile (E0599) |
+| 5 | P3: the unit tests' refusal of a list applied to an empty one, which allocates nothing | The refusal applies only where the list would allocate, `bytes_of::<Entry>(count) > 0` | Yes: a file of a title alone with the streams' list refused gave discovery incomplete, the working memory exhausted and 0 omitted |
+| 6 | P3: a script byte gave both the read and its width, so no field passed 50 bits and no fixed-point number 10 fraction bits | Each read is two script bytes, the read and its parameter, so a field reaches 64 bits and 65, and a 16.16 number its 16 fraction bits | Yes: the largest width over all 256 bytes was 50, the most fraction bits 10 |
+| 7 | P3: each successful read's value was discarded, so a wrong value gave the right outcome | The maintainer's choice: each read runs on its reader and on a model, and the outcome is `mismatch` where they disagree; the target is now the folder `src/fuzzing_entry_points/readers/` | Yes: with big-endian integers planted as little-endian, the entry point's four tests passed; after, two of its tests fail on the same plant |
+| 8 | P3: no test refused the lists of reasons and of exact values | Tests refuse each, a report with an expected companion's reason and a source that states a length of 2^53, read back by the strict reader | By reading: the refusal matrix named five kinds of entry; both new tests pass on the staged code too, so only the tests were missing |
+| 9 | P3: `docs/design/limits.md` section 1 said both that every default was approved and that the gate could still leave five for later | Sections 1 and 8 say that every default is approved, the per-stream header bytes among them, and that only the measurement of the five without a consumer waits for it, which tests the approved default | By reading |
+
+**How the fixes were shown.** A temporary test module of six reproductions, run against a copy of the staged tree, failed each of findings 1 to 6, with the values in the table; the byte order of finding 7 was planted in the same copy. In a scratch copy of the working tree, each fix was then undone in turn: finding 1's collected list failed `counts_the_diagnostics_of_an_error_whose_list_the_allocator_refuses`; finding 5's refusal of an empty list failed `refuses_no_list_that_would_allocate_nothing`; finding 2's one byte failed six tests, of the bit reader, the Exp-Golomb codes and the readers' entry point; finding 3's acceptance failed `refuses_the_byte_sequences_that_an_escaped_payload_may_not_hold` and the entry point's test of an escaped payload; and the planted byte order failed two of the entry point's tests. The reproductions were then deleted.
+
+**Found while fixing:**
+- **An Exp-Golomb code short before its 1** named only the next byte, like finding 2: after k zero bits it needs the 1 and a suffix of k bits, so one zero byte needs 3 bytes, not 2.
+- **Generic functions as a table's entries** did not compile (E0308, "one type is more general than the other"), since the fn items of a generic function with an elided lifetime merge before the table's type applies; the tables of bit reads hold one-line closures that call them.
+- **The duplicate check** found the byte model's rest an exact copy of the byte reader's, and the bit model's constructor near the strict reader's visitor's; the model's rest is now a field of the bytes left, and its constructor builds the payload too. Typed methods of the byte model keep each read of its table on one line, which formatting had broken into six-line closures for the check to compare.
+- **The name check** refused `nal` in two new tests' names again, as at task 9.
+- **A refused list of exact values** leaves the report without the size and without its exact value, with the working memory exhausted, no part stopped, no count and the diagnostic `toy.size_beyond_exact_range` kept; the strict reader reads it back.
+
+**Choices made without asking,** each open at G3.6:
+- the byte sequences that a NAL unit may not hold looked for within the reader's bytes, from after the NAL unit header, so that one starting in the header is the header parser's, and "the last byte of the NAL unit shall not be equal to 0x00" left to the parser, since the reader may hold a part of the unit;
+- a short read's total counting the emulation prevention bytes already met, and none that later bytes may hold;
+- an Exp-Golomb code short before its 1 needing that bit and a suffix of as many bits as the zeros read;
+- the readers' script: every read two bytes, used or not, the first chooses the read modulo the reader's reads, a last byte without its parameter no read, and the run stopping at the first read that fails or disagrees;
+- the models: the bit model unescaping the payload whole before any read and indexing its bits, and the byte model building each integer by shifting its bytes in, a signed one extended from its highest bit;
+- the test kit's `BitWriter` left as approved, writing Exp-Golomb codes in either order, of which the reader now reads one;
+- the observations' diagnostics listed by the report's own function with no stream to name.
+
+**Plan revision 96.** Phase 3, task 9: the review, its four defects, and the maintainer's two choices. Appendix E and the status line. No rule of `CLAUDE.md` or `CONTRIBUTING.md` changed.
+
+**Documents.** `docs/design/test-kit.md`: the status; section 6.2, the script of two bytes a read and the reads of each order; section 6.3, the models and `mismatch`. `docs/design/limits.md`: sections 1 and 8. The package list of `crates/cc-media-probe-checks/data/package-cc-media-probe.txt`: the readers' target's folder in place of its file, matching `cargo package --list`.
+
+**Verification.** All on 2026-11-30, in the working tree:
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.30%, `input/` at 98.05%, and the command line, `detect/` and `utilities/` at 100%. Its earlier runs failed the name check and the duplicate check, as above, and one passing run left `utilities/` at 99.66%, since no test gave the payload reader a byte beyond `0x03` after two zero bytes, which a test now does.
+- `cargo test -p cc-media-probe --lib`: 448 tests with every feature and 410 without (were 440 and 402), all passing; the golden tests, 53, and the serialization tests, 283, passing, with no expectation changed.
+- `cargo clippy -p cc-media-probe --lib --tests`, with every feature and without: no warning.
+- The three scratch copies outside the repository, as for task 9: the published copy's Clippy clean with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (213 to 245, as before); the fuzzing copy's the same (408 to 446, were 399 to 437); the binaries and examples clean; and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `git diff --check`: clean. The staged changes were not touched.
+
+**Open:**
+- G3.4, the text encodings, at task 11, and task 10 before it;
+- whether the role of RFC 2083 in the manifests names the EBML CRC's parameters, which task 9 took from its section 3.4, or a GS.2 confirmation is needed;
+- the readers' fuzz target and its seeds, for task 20;
+- the spec map's rows of the readers' format-specific helpers, when its skeleton is written in Phase 3;
+- each module of the readers and the checksums in the published build with its first consumer;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, for task 16;
+- the decompressed output, for task 14; the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, with the cases of section 5.2, for Phase 14, task 1;
+- `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 9 and of this review.
+
+## 2026-11-30 — Phase 3, task 9: the second review of the readers
+
+The maintainer reviewed the fixes of the first review of task 9 as staged. The workspace's 1,693 tests with every feature and `git diff --cached --check` passed. It found five issues: three correctness issues of priority 2, a cost of the fuzzing model of priority 3, and a record of a source of priority 3. Each holds, and each was fixed the same day. The fifth answers the question that the first review's entry left open: the record of RFC 2083 is reconciled with the use that task 9 made of it. The review approved no gate: G3.4, the text encodings, is the next approval, at task 11, and task 10 comes before it.
+
+**The question asked and the maintainer's answer, on 2026-11-30:**
+
+| Question | Answer |
+|---|---|
+| How the warning `toy.size_beyond_exact_range`, which ended "so the details keep it", treats a length that the details lack, where the allocator refuses the list of exact values or, as the review did not name, the retained data refuses the value (finding 3): one message true of both outcomes, "so the details keep it where the limits allow", at one charge, with the record naming the limit; or two messages under the code, chosen once the report has built its details, with the diagnostic's charge, which counts its message, reworked | One message for both |
+
+**Specification and online check, on 2026-11-30.**
+- Plan section 7.4, "Needs more bytes": "The parser states the smallest total it can make progress with, when it knows it", and "Malformed": "A parser reports it as soon as the bytes that it was given establish it". A read's total that waits for bytes beyond those that could end it as invalid is not that smallest total.
+- ITU-T H.264 (V16, 06/2026), clause 7.4.1, read in the local copy: "Within the NAL unit, the following three-byte sequences shall not occur at any byte-aligned position: 0x000000, 0x000001, 0x000002", so after two zero bytes the next byte can end a read, and the shortest forbidden sequence is three bytes; the constant's quotation now gives that sentence word for word. ITU-T H.265 (V11, 01/2026), clause 7.4.2.1, has the same sentence.
+- RFC 2083, section 3.4, gives the CRC-32 that RFC 8794 section 11.3.1 names through ISO 3309: its polynomial, the register "initialized to all 1's", and the bits of each byte least significant first, which `src/utilities/crc32/` takes.
+- The Rust 1.88.0 announcement and release notes: `if` and `while` let chains are stable in the 2024 edition, which the model's bounded unescaping loop, `while payload.len() < reach && let Some(&byte) = bytes.get(index)`, uses on the pinned 1.100.0.
+
+**The findings, and what changed:**
+
+| # | Finding | What changed | Shown |
+|---|---|---|---|
+| 1 | P2: a larger retained data could leave out an error's diagnostic: a file cut inside its first element's header kept the 183-byte diagnostic under a limit of 191 bytes, and under 192 charged the 192-byte reason of a report that the probe never returns, left the diagnostic out and marked the retained data exhausted | Only the end of the input, a limit or a failing source records a reason before the stream inventory, and each ends the probe with an error, which keeps no list of reasons, so a reason recorded there is `Listing::Forgone` at once, charged nothing. The error's record no longer gives up charges, since none were taken, and the walk's `forgo_reasons` became `omit_reasons`, for a report's refused list alone | Yes: limits of 182, 183, 191, 192, 193 and 375 bytes kept 0, 1, 1, 0, 0 and 1 diagnostics |
+| 2 | P2: a short read waited for bytes beyond those that could prove it invalid: `ue(v)` over three zero bytes needed 7 bytes where a fourth zero byte ends it, and a field of 64 bits over `00 00` in a NAL unit's payload needed 8 where a third byte of `0x01` ends it; the model agreed with both | A short read's total is now the fewest bytes with which it could end, with a value or as invalid. Before its 1, an Exp-Golomb code needs that bit and a suffix of as many bits as its zeros, or the zeros that make 32, whichever are fewer. In a NAL unit's payload, a read needs no more bytes than would complete a run of three zero bytes after the zero bytes loaded last, or, after two zero bytes or an emulation prevention byte, the next byte. The model states the same totals in its own terms, from the input's trailing bytes | Yes: `Short { needed: 7 }` and `Short { needed: 8 }`, where 4 and 3 decide; the model's run agreed with the reader |
+| 3 | P2: the diagnostic of a size beyond the exact range said "the details keep it" in a report whose list of exact values the allocator refused, and the new test asserted that diagnostic unchanged | The maintainer's choice: one message, "the input's length lies beyond 2^53 - 1, which a size holds exactly, so the details keep it where the limits allow", true of both outcomes. The test checks the message, and `docs/design/toy-format.md` and `docs/guide/json-output.md` say that the details keep the length where the limits allow | Yes: under a retained data one byte short of the whole report, the details were absent and the diagnostic said that they keep the length |
+| 4 | P3: the bit model copied the whole input before the first read, almost 1 MiB for a one-bit script over a seed of 1 MiB, for the raw readers too | The model borrows the bytes of the raw readers, and unescapes a NAL unit's payload no further than the script's reads reach, at most 255 bits a read, so a script of 127 reads reaches 4,049 bytes at most | Yes: a model of a 1 MiB input held a payload of capacity 1,048,576 for both kinds of reader |
+| 5 | P3: Appendix A and the RFC manifest named only cover-art sniffing as RFC 2083's role, though the CRC-32 takes its section 3.4 | RFC 2083's role in Appendix A, `docs/specs/rfc/manifest.tsv` and the index is "Cover-art dimension sniffing; the CRC-32 parameters of an EBML CRC-32 element (section 3.4)", and its phases are 3 and 4 | By reading: the manifest's role and the code's citations |
+
+**How the fixes were shown.** A temporary test module of four reproductions, run against a copy of the staged tree, failed each of findings 1 to 4, with the values in the table, and a fifth showed the model agreeing with the reader's totals of finding 2. In a scratch copy of the working tree, each fix was then undone in turn:
+- a reason before the inventory charged again failed `keeps_the_diagnostic_of_an_error_under_every_retained_data_that_holds_it`, and the first review of task 7's `charges_an_error_before_the_inventory_nothing_for_the_list_of_reasons_that_it_does_not_keep`, since the error's record no longer gives charges back;
+- the reader's total in a NAL unit's payload without its bound failed four tests, of the bit reader, the Exp-Golomb codes and two of the readers' entry point, where the model then disagreed;
+- the Exp-Golomb total without the 32nd zero bit failed `needs_no_more_bytes_than_the_zero_bits_that_would_make_a_code_invalid` and the entry point's `reads_the_exp_golomb_codes_against_the_model`;
+- the model's totals without either bound failed three of the entry point's tests, each a `mismatch`;
+- the count of zero bytes reset before the byte after an emulation prevention byte failed `needs_no_more_bytes_than_a_forbidden_sequence_that_would_end_the_read` and the entry point's `reads_an_escaped_payload_against_the_model_unescaped_whole`;
+- the message "so the details keep it" failed `leaves_out_the_exact_length_whose_list_the_allocator_refuses` and `leaves_out_the_exact_length_that_the_retained_data_cannot_hold`;
+- the whole input copied failed `copies_no_more_of_the_input_than_the_reads_reach`.
+
+**Found while fixing:**
+- **A size whose exact value the retained data refuses.** The review named the allocator's refusal of the list of exact values; the retained data can refuse the value itself, after the diagnostic was kept, which `leaves_out_the_exact_length_that_the_retained_data_cannot_hold` now covers. The one message is true of both.
+- **An emulation prevention byte passed before the byte after it.** The reader moved past an emulation prevention byte and reset its count of zero bytes before it had the byte after it, so a read short of that byte would have counted no zeros and needed three bytes more where the next one decides. It now passes the emulation prevention byte only together with the byte after it.
+- **RFCs 8794 and 3533** named Phases 5 and 9 alone in Appendix A, though the CRC-32 routines of Phase 3 follow RFC 8794 section 11.3.1 and RFC 3533 section 6; both now name Phase 3 too.
+- **Two choices of the first review changed:** the Exp-Golomb code short before its 1, which needed its 1 and a suffix of as many bits as the zeros read, and the bit model unescaping the payload whole before any read.
+- **The shared source.** The source that states a length of 2^53, which the list tests held, moved to the procedure tests' `support.rs`, so that the retained data's tests reach it too.
+
+**Choices made without asking,** each open at G3.6:
+- the reach of a script's reads counted at 255 bits a read, the largest skip, rather than each read's own largest;
+- a payload cut at its reach ending as the bytes do, since no read of the script reaches its end;
+- a reason before the stream inventory forgone as soon as it is recorded, rather than charged once the walk reaches the inventory, which no walk does after such a reason.
+
+**Plan revision 97.** Phase 3, task 9: the second review, its findings and the maintainer's choice. Appendix A: RFC 2083's role and phases, and Phase 3 for RFCs 8794 and 3533. Appendix E and the status line. No rule of `CLAUDE.md` or `CONTRIBUTING.md` changed.
+
+**Documents.** `docs/design/limits.md`: the status and section 3, a reason before the stream inventory charged nothing. `docs/design/toy-format.md`: the status, section 5, the size's message, and section 6, the reason's charge. `docs/guide/json-output.md`: the status and section 4.2, the size's exact value kept where the limits allow. `docs/design/test-kit.md`: the status and section 6.3, the model's reach and the short totals. `docs/specs/rfc/manifest.tsv` and `docs/specs/rfc/README.md`: RFC 2083's role, as `node scripts/fetch-rfcs.ts` writes it from Appendix A.
+
+**Verification.** All on 2026-11-30, in the working tree:
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.31%, `input/` at 98.05%, and the command line, `detect/` and `utilities/` at 100%.
+- `cargo test -p cc-media-probe --lib`: 454 tests with every feature and 416 without (were 448 and 410), all passing; the golden tests, 53, and the serialization tests, 283, passing, with no expectation changed.
+- The three scratch copies outside the repository, as for task 9: the copy without the marker clean under Clippy with no feature and each feature alone, and with every feature for the library and the serialization and surface tests, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (213 to 245, as before); the fuzzing copy's the same (414 to 452, were 408 to 446); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `git diff --check`: clean. The staged changes were not touched.
+
+**Open:**
+- G3.4, the text encodings, at task 11, and task 10 before it;
+- the readers' fuzz target and its seeds, for task 20;
+- the spec map's rows of the readers' format-specific helpers, when its skeleton is written in Phase 3;
+- each module of the readers and the checksums in the published build with its first consumer;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, for task 16;
+- the decompressed output, for task 14; the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, with the cases of section 5.2, for Phase 14, task 1;
+- `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 9 and of both reviews of task 9.

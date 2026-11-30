@@ -30,6 +30,8 @@ pub enum Parser {
   ToyContainer,
   /// The toy codec's parser.
   ToyCodec,
+  /// The readers and the CRC-32 checksums that parsers share.
+  Readers,
 }
 
 /// The parser that an input reached, if any, and what it gave.

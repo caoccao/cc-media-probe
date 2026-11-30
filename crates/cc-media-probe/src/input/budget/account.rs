@@ -46,6 +46,10 @@ pub(crate) struct Budget {
   work_units: u64,
   /// Which counters ran out, one flag each of `COUNTER_FLAGS`: a fixed-size record, as section 7.5 asks.
   exhausted: u16,
+  /// The type of the entries whose lists the allocator is taken to refuse, in the unit tests alone: no allocator
+  /// refuses a list of a report's size, and the tests of a report whose list it refuses need one that does.
+  #[cfg(test)]
+  refused_lists: Option<std::any::TypeId>,
 }
 
 impl Budget {
@@ -133,6 +137,18 @@ impl Budget {
   #[cfg(test)]
   pub(crate) fn working_memory(&self) -> u64 {
     self.working_memory
+  }
+
+  /// Has the allocator refuse every list of `Entry` that would allocate from now on, as `try_list` asks it.
+  #[cfg(test)]
+  pub(crate) fn refuse_lists_of<Entry: 'static>(&mut self) {
+    self.refused_lists = Some(std::any::TypeId::of::<Entry>());
+  }
+
+  /// Whether the allocator is taken to refuse a list of `Entry`.
+  #[cfg(test)]
+  pub(crate) fn refuses_lists_of<Entry: 'static>(&self) -> bool {
+    self.refused_lists == Some(std::any::TypeId::of::<Entry>())
   }
 
   /// Runs `charge` for a buffer that the probe requires. Where the working memory refuses it and `room` gives back
