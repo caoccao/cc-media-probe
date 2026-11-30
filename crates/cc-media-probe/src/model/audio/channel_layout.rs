@@ -18,6 +18,12 @@
 //! `ChannelLayout`, `ChannelPosition` and `Speaker`, where an audio stream's channels play (`api.md` section 6.6).
 
 use super::Ambisonics;
+use super::constants::{
+  BACK_CENTER_NAME, BACK_LEFT_NAME, BACK_RIGHT_NAME, FRONT_CENTER_NAME, FRONT_LEFT_NAME, FRONT_LEFT_OF_CENTER_NAME,
+  FRONT_RIGHT_NAME, FRONT_RIGHT_OF_CENTER_NAME, LOW_FREQUENCY_NAME, SIDE_LEFT_NAME, SIDE_RIGHT_NAME,
+  TOP_BACK_CENTER_NAME, TOP_BACK_LEFT_NAME, TOP_BACK_RIGHT_NAME, TOP_CENTER_NAME, TOP_FRONT_CENTER_NAME,
+  TOP_FRONT_LEFT_NAME, TOP_FRONT_RIGHT_NAME,
+};
 use crate::Rational;
 use crate::form_record::form_record;
 use crate::string_enumeration::string_enumeration;
@@ -74,6 +80,13 @@ impl ChannelLayout {
   pub fn ambisonics(&self) -> Option<&Ambisonics> {
     self.ambisonics.as_ref()
   }
+
+  /// The layout of these positions, one for each channel in stream order, with no ambisonic channels.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn of_positions(channels: Vec<ChannelPosition>) -> ChannelLayout {
+    let ambisonics = None;
+    ChannelLayout { channels, ambisonics }
+  }
 }
 
 form_record! {
@@ -125,6 +138,28 @@ impl ChannelPosition {
     self.unassigned
   }
 
+  /// The position of `speaker`.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn at_speaker(speaker: Speaker) -> ChannelPosition {
+    ChannelPosition {
+      speaker: Some(speaker),
+      unassigned: false,
+      ..ChannelPosition::without_assignment()
+    }
+  }
+
+  /// The position of a channel that has none assigned.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn without_assignment() -> ChannelPosition {
+    ChannelPosition {
+      speaker: None,
+      azimuth: None,
+      elevation: None,
+      ambisonic_component: None,
+      unassigned: true,
+    }
+  }
+
   /// Whether a channel without an assigned position names none, as the fourth review of the third slice's first
   /// part asked, which read one that was unassigned and at the front left (`api.md` section 6.6): no speaker and no
   /// coordinates. An ambisonic component is no position, so an unassigned channel may hold one.
@@ -140,22 +175,67 @@ impl ChannelPosition {
 }
 
 string_enumeration! {
-  /// A named speaker position, an open set such as front left and low frequency. The phases that fill channel
-  /// layouts add the positions; until then a position is the catch-all. `ChannelLayout` shows an example.
-  Speaker {}
+  /// A named speaker position, an open set. Plan Phase 3, task 10, added the 18 speakers of a WAVEFORMATEXTENSIBLE
+  /// channel mask (`microsoft-waveformatextensible`), each named after its flag, which RFC 9639 section 8.6.2 lists
+  /// too, calling the top back speakers "top rear"; a later phase adds the positions that its formats name.
+  /// `ChannelLayout` shows an example.
+  ///
+  /// ```
+  /// use cc_media_probe::model::Speaker;
+  ///
+  /// assert_eq!(Speaker::LowFrequency.as_str(), "low_frequency");
+  /// ```
+  Speaker {
+    /// The front left speaker, bit 0 of a WAVEFORMATEXTENSIBLE channel mask.
+    FrontLeft => FRONT_LEFT_NAME,
+    /// The front right speaker, bit 1 of a WAVEFORMATEXTENSIBLE channel mask.
+    FrontRight => FRONT_RIGHT_NAME,
+    /// The front center speaker, bit 2 of a WAVEFORMATEXTENSIBLE channel mask.
+    FrontCenter => FRONT_CENTER_NAME,
+    /// The low frequency speaker, bit 3 of a WAVEFORMATEXTENSIBLE channel mask.
+    LowFrequency => LOW_FREQUENCY_NAME,
+    /// The back left speaker, bit 4 of a WAVEFORMATEXTENSIBLE channel mask.
+    BackLeft => BACK_LEFT_NAME,
+    /// The back right speaker, bit 5 of a WAVEFORMATEXTENSIBLE channel mask.
+    BackRight => BACK_RIGHT_NAME,
+    /// The front left of center speaker, bit 6 of a WAVEFORMATEXTENSIBLE channel mask.
+    FrontLeftOfCenter => FRONT_LEFT_OF_CENTER_NAME,
+    /// The front right of center speaker, bit 7 of a WAVEFORMATEXTENSIBLE channel mask.
+    FrontRightOfCenter => FRONT_RIGHT_OF_CENTER_NAME,
+    /// The back center speaker, bit 8 of a WAVEFORMATEXTENSIBLE channel mask.
+    BackCenter => BACK_CENTER_NAME,
+    /// The side left speaker, bit 9 of a WAVEFORMATEXTENSIBLE channel mask.
+    SideLeft => SIDE_LEFT_NAME,
+    /// The side right speaker, bit 10 of a WAVEFORMATEXTENSIBLE channel mask.
+    SideRight => SIDE_RIGHT_NAME,
+    /// The top center speaker, bit 11 of a WAVEFORMATEXTENSIBLE channel mask.
+    TopCenter => TOP_CENTER_NAME,
+    /// The top front left speaker, bit 12 of a WAVEFORMATEXTENSIBLE channel mask.
+    TopFrontLeft => TOP_FRONT_LEFT_NAME,
+    /// The top front center speaker, bit 13 of a WAVEFORMATEXTENSIBLE channel mask.
+    TopFrontCenter => TOP_FRONT_CENTER_NAME,
+    /// The top front right speaker, bit 14 of a WAVEFORMATEXTENSIBLE channel mask.
+    TopFrontRight => TOP_FRONT_RIGHT_NAME,
+    /// The top back left speaker, bit 15 of a WAVEFORMATEXTENSIBLE channel mask.
+    TopBackLeft => TOP_BACK_LEFT_NAME,
+    /// The top back center speaker, bit 16 of a WAVEFORMATEXTENSIBLE channel mask.
+    TopBackCenter => TOP_BACK_CENTER_NAME,
+    /// The top back right speaker, bit 17 of a WAVEFORMATEXTENSIBLE channel mask.
+    TopBackRight => TOP_BACK_RIGHT_NAME,
+  }
 }
 
 #[cfg(test)]
 mod tests {
   use super::{ChannelLayout, ChannelPosition, Speaker};
   use crate::Rational;
-  use crate::model::{Ambisonics, UnrecognizedValue};
+  use crate::model::Ambisonics;
 
   impl ChannelPosition {
     /// The position of a named speaker.
-    pub(crate) fn named(name: &str) -> ChannelPosition {
+    pub(crate) fn named(speaker: Speaker) -> ChannelPosition {
       ChannelPosition {
-        speaker: Some(Speaker::Unrecognized(UnrecognizedValue::sample(name))),
+        speaker: Some(speaker),
         azimuth: None,
         elevation: None,
         ambisonic_component: None,
@@ -173,8 +253,8 @@ mod tests {
       });
       ChannelLayout {
         channels: [
-          ChannelPosition::named("front_left"),
-          ChannelPosition::named("front_right"),
+          ChannelPosition::named(Speaker::FrontLeft),
+          ChannelPosition::named(Speaker::FrontRight),
         ]
         .into_iter()
         .chain(ambisonic)

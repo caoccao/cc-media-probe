@@ -4,5 +4,6 @@
 # Trailing tabs delimit empty coverage columns. The file hygiene check catches trailing spaces.
 docs/specs/coverage.tsv whitespace=-blank-at-eol
 
-# RFC texts are byte-identical to the RFC Editor's copies and verified by checksum.
-docs/specs/rfc/*.txt -text
+# RFC texts are byte-identical to the RFC Editor's copies and verified by checksum, so Git notices no whitespace in
+# them: eleven of them end lines with spaces, as the RFC Editor publishes them.
+docs/specs/rfc/*.txt -text -whitespace

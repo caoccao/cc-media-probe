@@ -66,8 +66,8 @@ impl UtcTime {
   }
 
   /// The instant of these parts, or `None` for nanoseconds of a whole second or more, as the serialized form gives
-  /// them.
-  #[cfg(feature = "serde")]
+  /// them, or a count from an epoch, which checks the years too (plan Phase 3, task 10).
+  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn from_parts(seconds_since_unix_epoch: i64, nanoseconds: u32) -> Option<UtcTime> {
     (u64::from(nanoseconds) < super::constants::NANOSECONDS_PER_SECOND).then_some(UtcTime {
       seconds_since_unix_epoch,

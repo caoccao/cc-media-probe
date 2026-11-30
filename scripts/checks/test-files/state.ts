@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 
 import { FILE_ENCODING, LINE_END, STATE_INDENTATION, STATE_PARTIAL_SUFFIX } from './constants.ts';
-import { isRecord, isText } from './json-values.ts';
+import { isRecord, isText } from '../json-values.ts';
 
 /** What the record keeps about one generated file. */
 export interface GeneratedFile {

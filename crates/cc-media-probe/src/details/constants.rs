@@ -32,22 +32,6 @@ pub const EXACT_VALUE_MESSAGE: &str = "an exact value's parts are not canonical 
 #[cfg(feature = "serde")]
 pub const EXACT_REDUCED_MESSAGE: &str = "an exact value is not reduced, or a part has more than 10000 digits";
 
-/// The most digits of a part of an exact value, its sign not counted, as the maintainer chose at the second review of
-/// the third slice's first part (`json-output.md` section 8). It holds the exact rational of every binary
-/// floating-point value up to the 80-bit extended format, whose least positive value, 2^-16445, has a denominator of
-/// 4951 digits, with room for the factors that a computation adds, and it bounds the time that checking a part takes.
-#[cfg(feature = "serde")]
-pub const MAXIMUM_EXACT_DIGITS: usize = 10_000;
-
-/// The decimal digits that one step of reading a part takes in, so that each step's value fits 64 bits: 10^19 is
-/// below 2^64.
-#[cfg(feature = "serde")]
-pub const DIGITS_PER_STEP: usize = 19;
-
-/// The radix of a decimal digit.
-#[cfg(feature = "serde")]
-pub const DECIMAL_RADIX: u32 = 10;
-
 /// The message of an exact value that does not fit its field: a rational field of the field guide without a
 /// denominator, an integer field with one or negative, or a value within the range that the normalized field holds
 /// (`json-output.md` section 8).

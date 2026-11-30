@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-// The shapes of parsed JSON values that the recipe and state files use.
+// The shapes of parsed JSON values that the test files' recipe and state files and the language tables' journal use.
 
 import { OBJECT_TYPE, TEXT_TYPE } from './constants.ts';
 

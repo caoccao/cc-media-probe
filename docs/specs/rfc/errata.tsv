@@ -64,6 +64,12 @@ rfc	erratum	status	type	section	relevance	components	summary
 8486	7342	verified	editorial	8	none		Replaces a stray control character with a quotation mark.
 8794	7189	verified	technical	17.1.	parsing	EBML element ID validation	One-octet element IDs range from 0x80 to 0xFE; 0x80 and 0x4000 are no longer reserved.
 8794	7191	held	technical	5.	parsing	EBML element ID validation	The table of valid one-octet element IDs starts at 0x80 and counts 127 IDs.
+9110	7105	verified	editorial	B.1.	none		Notes that a certificate's common name no longer serves as its identity; certificates are not read.
+9110	7109	verified	editorial	15.4.9	none		Adds that a permanent redirect keeps the request method; requests are not made.
+9110	7138	verified	technical	12.5.1	none		Corrects a quality value in an example of the Accept field; content negotiation is not used.
+9110	7306	verified	technical	14.1.1	none		Allows white space after the equals sign of a range request; range requests are not made.
+9110	7419	verified	technical	8.3.2	none		Names Accept-Charset, not Accept-Encoding, as the field that writes charsets as tokens; only the media type's syntax of section 8.3.1 is used.
+9110	8268	verified	editorial	B.2	none		Moves a note on the request target to RFC 9112; requests are not made.
 9328	8111	verified	editorial	4.3.3	none		Names the P bit of the RTP fragmentation unit header.
 9328	8162	verified	editorial	4.3.1	none		Corrects a reference to the VVC NAL unit header section.
 9562	7929	verified	technical	B.2	none		Corrects a variant value in an example.

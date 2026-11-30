@@ -41,6 +41,10 @@ export const LOCATION_SEPARATOR = ':';
 export const CAPTURED_STREAMS: StdioOptions = ['ignore', 'pipe', 'inherit'];
 /** Child process streams that are shared with this process. */
 export const INHERITED_STREAMS: StdioOptions = 'inherit';
+/** What `typeof` gives for a string. */
+export const TEXT_TYPE = 'string';
+/** What `typeof` gives for an object, arrays and `null` included. */
+export const OBJECT_TYPE = 'object';
 /** The suffix of the scripts' test files. */
 export const TEST_FILE_SUFFIX = '.test.ts';
 /** The extension of TypeScript files. */

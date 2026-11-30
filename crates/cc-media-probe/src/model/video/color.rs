@@ -17,6 +17,10 @@
 
 //! `ColorDescription` and `ColorRange`, a video's color description (`api.md` section 6.5).
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::code_points::{CodePoint, ColorComponent};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::constants::COLOR_CODE_POINTS;
 use super::constants::{FULL_NAME, LIMITED_NAME};
 use crate::form_record::form_record;
 use crate::model::Provenance;
@@ -122,6 +126,34 @@ impl ColorDescription {
   pub fn range_provenance(&self) -> Option<&Provenance> {
     self.range_provenance.as_ref()
   }
+
+  /// The color description that one source of `provenance` states: the ITU-T H.273 code points `primaries`,
+  /// `transfer_characteristics` and `matrix_coefficients`, of which an unspecified one supplies no component, and
+  /// the range of `full_range`, H.273's `VideoFullRangeFlag`, where the source states one (plan Phase 3, task 10).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn of_code_points(
+    [primaries, transfer_characteristics, matrix_coefficients]: [u8; COLOR_CODE_POINTS],
+    full_range: Option<bool>,
+    provenance: &Provenance,
+  ) -> ColorDescription {
+    let stated =
+      |component: ColorComponent, value: u8| (component.code_point(value) != CodePoint::Unspecified).then_some(value);
+    let primaries = stated(ColorComponent::Primaries, primaries);
+    let transfer_characteristics = stated(ColorComponent::TransferCharacteristics, transfer_characteristics);
+    let matrix_coefficients = stated(ColorComponent::MatrixCoefficients, matrix_coefficients);
+    let range = full_range.map(|full| if full { ColorRange::Full } else { ColorRange::Limited });
+    let with = |present: bool| present.then(|| provenance.clone());
+    ColorDescription {
+      primaries_provenance: with(primaries.is_some()),
+      transfer_characteristics_provenance: with(transfer_characteristics.is_some()),
+      matrix_coefficients_provenance: with(matrix_coefficients.is_some()),
+      range_provenance: with(range.is_some()),
+      primaries,
+      transfer_characteristics,
+      matrix_coefficients,
+      range,
+    }
+  }
 }
 
 string_enumeration! {
@@ -159,6 +191,44 @@ mod tests {
         range_provenance: Some(Provenance::Bitstream),
       }
     }
+  }
+
+  #[test]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  fn builds_a_description_from_stated_code_points() {
+    // BT.2100 with the perceptual quantizer in the full range, an unspecified transfer, and a reserved primaries.
+    let declared = ColorDescription::of_code_points([9, 16, 9], Some(true), &Provenance::Declared);
+    assert_eq!(
+      (
+        declared.primaries(),
+        declared.transfer_characteristics(),
+        declared.matrix_coefficients()
+      ),
+      (Some(9), Some(16), Some(9))
+    );
+    assert_eq!(
+      (declared.range(), declared.range_provenance()),
+      (Some(&ColorRange::Full), Some(&Provenance::Declared))
+    );
+    let partial = ColorDescription::of_code_points([13, 2, 0], None, &Provenance::Bitstream);
+    assert_eq!(
+      (partial.primaries(), partial.primaries_provenance()),
+      (Some(13), Some(&Provenance::Bitstream))
+    );
+    assert_eq!(
+      (
+        partial.transfer_characteristics(),
+        partial.transfer_characteristics_provenance()
+      ),
+      (None, None)
+    );
+    assert_eq!(partial.matrix_coefficients(), Some(0));
+    assert_eq!((partial.range(), partial.range_provenance()), (None, None));
+    let limited = ColorDescription::of_code_points([2, 2, 2], Some(false), &Provenance::Bitstream);
+    assert_eq!(
+      (limited.primaries(), limited.range()),
+      (None, Some(&ColorRange::Limited))
+    );
   }
 
   #[test]

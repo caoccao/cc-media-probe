@@ -16,8 +16,17 @@
 */
 
 //! The value types of the normalized fields (`api.md` section 6.1).
+//!
+//! Plan Phase 3, task 10, adds what builds them from what a file stores: a media type that a file declares, the
+//! instant of a count from a format's epoch, and the stored bytes of a GUID's registry form. They are compiled in
+//! repository builds and fuzzing, whose caller is the values' fuzzing entry point until a format of the published
+//! build uses them, as the maintainer chose that day.
 
 mod constants;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod declared_media_type;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod epoch;
 mod estimate;
 mod floating_point;
 mod guid;
@@ -34,9 +43,13 @@ mod utc_time_form;
 #[cfg(feature = "serde")]
 mod value_form;
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use epoch::{Epoch, TimeUnit};
 pub use estimate::{Estimate, EstimateMethod};
 pub use floating_point::{FloatingPointValue, FloatingPointWidth};
 pub use guid::Guid;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use guid::stored_guid;
 pub use identifier::Identifier;
 pub use media_type::MediaType;
 pub use provenance::Provenance;

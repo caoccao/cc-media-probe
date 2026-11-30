@@ -43,10 +43,6 @@ export const OUTPUT_PLACEHOLDER = '{output}';
 export const INPUT_PLACEHOLDER_PATTERN = /\{input:(\d+)\}/gu;
 /** The group of an input placeholder that holds the position. */
 export const INPUT_POSITION_GROUP = 1;
-/** What `typeof` gives for a string. */
-export const TEXT_TYPE = 'string';
-/** What `typeof` gives for an object, arrays and `null` included. */
-export const OBJECT_TYPE = 'object';
 /** The encoding of the recipe and state files. */
 export const FILE_ENCODING = 'utf8';
 /** The indentation of the state file. */

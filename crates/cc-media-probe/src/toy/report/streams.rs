@@ -23,7 +23,7 @@ use crate::completeness::{HeaderStatus, Identification};
 use crate::model::{CodecInformation, CodecNamespace, Identifier, RawCodecIdentifier, VideoInformation};
 use crate::toy::constants::TOY_CODEC;
 use crate::toy::walker::DeclaredStream;
-use crate::utilities::{decimal, encode_bytes};
+use crate::utilities::{FourCharacterCode, decimal};
 use crate::{Codec, Stream, StreamKind};
 
 /// The stream at `index` of the report, which `declared` states. A video stream has its video information, of which
@@ -36,7 +36,10 @@ pub(crate) fn stream(index: usize, declared: DeclaredStream) -> Stream {
   };
   let kind = codec.kind().unwrap_or(StreamKind::Unknown);
   let video = (kind == StreamKind::Video).then(VideoInformation::unstated);
-  let raw_identifier = RawCodecIdentifier::new(CodecNamespace::ToyCodecCode, encode_bytes(&declared.codec));
+  let raw_identifier = RawCodecIdentifier::new(
+    CodecNamespace::ToyCodecCode,
+    FourCharacterCode::new(declared.codec).hexadecimal(),
+  );
   Stream::declared(
     index,
     Some(Identifier::new(decimal(u64::from(declared.number)))),

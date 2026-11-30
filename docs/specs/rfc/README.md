@@ -86,6 +86,7 @@ This file is generated from the manifest by `node scripts/fetch-rfcs.ts`; do not
 | [8858](rfc8858.txt) | Indicating Exclusive Support of RTP and RTP Control Protocol (RTCP) Multiplexing Using the Session Description Protocol (SDP) | Proposed Standard | Updates RFC 5761; RTP sessions only, nothing parsed |
 | [8860](rfc8860.txt) | Sending Multiple Types of Media in a Single RTP Session | Proposed Standard | Updates RFC 3551; RTP sessions only, nothing parsed |
 | [9043](rfc9043.txt) | FFV1 Video Coding Format Versions 0, 1, and 3 | Informational | FFV1 configuration record and key-frame parameters |
+| [9110](rfc9110.txt) | HTTP Semantics | Internet Standard | The syntax of a declared media type's parameters (sections 5.6 and 8.3.1); nothing else of HTTP |
 | [9328](rfc9328.txt) | RTP Payload Format for Versatile Video Coding (VVC) | Proposed Standard | VVC NAL unit header and parameter sets |
 | [9557](rfc9557.txt) | Date and Time on the Internet: Timestamps with Additional Information | Proposed Standard | Updates RFC 3339 |
 | [9559](rfc9559.txt) | Matroska Media Container Format Specification | Proposed Standard | Matroska and WebM |

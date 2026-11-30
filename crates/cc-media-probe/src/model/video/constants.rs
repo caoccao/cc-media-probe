@@ -101,3 +101,28 @@ pub const MESH_NAME: &str = "mesh";
 /// The message of a common precision that a component does not share (field guide section 3.4).
 #[cfg(feature = "serde")]
 pub const BIT_DEPTH_MESSAGE: &str = "a component's precision differs from the common precision";
+
+/// The code point "Unspecified" of each table of ITU-T H.273 (07/2024), Tables 2 to 4: "Image characteristics are
+/// unknown or are determined by the application".
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const UNSPECIFIED_CODE_POINT: u8 = 2;
+/// The code points of `ColourPrimaries` that ITU-T H.273 (07/2024), Table 2, reserves "for future use by ITU-T |
+/// ISO/IEC".
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const RESERVED_PRIMARIES: [std::ops::RangeInclusive<u8>; 4] = [0..=0, 3..=3, 13..=21, 23..=255];
+/// The code points of `TransferCharacteristics` that ITU-T H.273 (07/2024), Table 3, reserves.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const RESERVED_TRANSFER_CHARACTERISTICS: [std::ops::RangeInclusive<u8>; 3] = [0..=0, 3..=3, 19..=255];
+/// The code points of `MatrixCoefficients` that ITU-T H.273 (07/2024), Table 4, reserves; 0 is the identity matrix.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const RESERVED_MATRIX_COEFFICIENTS: [std::ops::RangeInclusive<u8>; 2] = [3..=3, 18..=255];
+/// The `TransferCharacteristics` of SMPTE ST 2084, the perceptual quantizer (ITU-T H.273 (07/2024), Table 3; F6).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const PERCEPTUAL_QUANTIZER_TRANSFER: u8 = 16;
+/// The `TransferCharacteristics` of ARIB STD-B67, hybrid log-gamma (ITU-T H.273 (07/2024), Table 3; F6).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const HYBRID_LOG_GAMMA_TRANSFER: u8 = 18;
+/// The components of a color description that ITU-T H.273 code points give: the primaries, the transfer
+/// characteristics and the matrix coefficients.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const COLOR_CODE_POINTS: usize = 3;

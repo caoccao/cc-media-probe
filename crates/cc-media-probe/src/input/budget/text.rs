@@ -41,23 +41,29 @@ pub(crate) fn lossy_length(bytes: &[u8]) -> usize {
 }
 
 impl Budget {
+  /// An empty text with room for exactly `length` bytes, charged to the retained data at its real capacity before it
+  /// is reserved. Where the charge does not fit, the limit is named and marked; an allocator that refuses the
+  /// reservation names the working memory, and the charge is returned either way.
+  pub(crate) fn reserve_text(&mut self, length: usize) -> Result<String, Limit> {
+    let mut text = String::new();
+    self
+      .try_charge_capacity(Counter::RetainedData, widen(length), || {
+        text.try_reserve_exact(length).ok()?;
+        Some(widen(text.capacity()))
+      })
+      .inspect_err(|limit| self.exhaust(limit))?;
+    Ok(text)
+  }
+
   /// The text of `bytes`, with U+FFFD for each sequence that is not UTF-8, held at exactly its length and charged to
   /// the retained data before it is reserved, beside `entry` bytes for what keeps it. Where the charge does not fit,
   /// the text is not kept and the limit is named and marked; an allocator that refuses the reservation names the
   /// working memory, and the charge is returned either way.
   pub(crate) fn retain_text(&mut self, bytes: &[u8], entry: u64) -> Result<String, Limit> {
     self.charge_retained(entry)?;
-    let length = lossy_length(bytes);
-    let mut text = String::new();
-    let reserved = self.try_charge_capacity(Counter::RetainedData, widen(length), || {
-      text.try_reserve_exact(length).ok()?;
-      Some(widen(text.capacity()))
-    });
-    if let Err(limit) = reserved {
-      self.release_retained(entry);
-      self.exhaust(&limit);
-      return Err(limit);
-    }
+    let mut text = self
+      .reserve_text(lossy_length(bytes))
+      .inspect_err(|_| self.release_retained(entry))?;
     for chunk in bytes.utf8_chunks() {
       text.push_str(chunk.valid());
       if !chunk.invalid().is_empty() {

@@ -19,8 +19,10 @@
 
 use std::fmt;
 
-/// A media type, such as `video/mp4`, reported where the IANA registry holds it or an approved specification of
-/// the format names it (F3).
+/// A media type, such as `video/mp4`. A report's media type, which the library infers from the format, is one that
+/// the IANA registry holds or an approved specification of the format names (F3). An attachment's media type is the
+/// one that its file declares, any type and subtype whose names RFC 6838 section 4.2 allows, in lowercase, whether or
+/// not a registry holds it (field guide section 3.9).
 ///
 /// ```
 /// use cc_media_probe::MediaReport;
@@ -48,6 +50,16 @@ impl MediaType {
   #[must_use]
   pub fn as_str(&self) -> &str {
     &self.0
+  }
+
+  /// The media type that a file declares as the bytes `text`, its type and subtype in lowercase, kept in the retained
+  /// data, or `None` where the text declares none (plan Phase 3, task 10, and its review).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn declared(
+    text: &[u8],
+    workspace: &mut crate::input::Workspace<'_>,
+  ) -> Result<Option<MediaType>, crate::Limit> {
+    super::declared_media_type::type_and_subtype(text, workspace).map(|declared| declared.map(MediaType))
   }
 }
 

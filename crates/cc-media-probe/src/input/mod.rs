@@ -48,9 +48,9 @@ mod window;
 pub(crate) use asynchronous::AsyncPositional;
 pub(crate) use blocking::{BlockingPositional, Forward, Seekable};
 pub(crate) use budget::{
-  Budget, DIAGNOSTIC_CHARGE, Drain, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, PART_REASON_CHARGE,
+  Budget, DIAGNOSTIC_CHARGE, Drain, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, NoOptionalMemory, PART_REASON_CHARGE,
   RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, Room, STREAM_CHARGE, Segments, TAG_CHARGE, TAG_SET_CHARGE, Unlisted,
-  lossy_length,
+  Workspace, lossy_length,
 };
 pub(crate) use cache::BlockCache;
 #[cfg(cc_media_probe_repository)]

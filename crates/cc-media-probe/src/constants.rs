@@ -21,6 +21,14 @@
 /// exact number (R24; `api.md` section 7).
 pub const LARGEST_EXACT: u64 = 9_007_199_254_740_991;
 
+/// The most digits of a part of an exact value, its sign not counted, as the maintainer chose at the second review of
+/// the third slice's first part (`json-output.md` section 8). It holds the exact rational of every binary
+/// floating-point value up to the 80-bit extended format, whose least positive value, 2^-16445, has a denominator of
+/// 4951 digits, with room for the factors that a computation adds, and it bounds the time that checking a part takes.
+/// The strict reader refuses a longer part, and the exact fractions give none.
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub const MAXIMUM_EXACT_DIGITS: usize = 10_000;
+
 /// The counters that only companion lookup charges, the requests put to a resolver and the companion sources opened
 /// (plan section 7.5), which a result whose companions never ran has not exhausted, as the maintainer chose at the
 /// sixth review of the third slice's first part.

@@ -16,9 +16,15 @@
 */
 
 //! What a video stream says about its pictures (`api.md` section 6.5).
+//!
+//! Plan Phase 3, task 10, adds the rules of ITU-T H.273's code points, compiled in repository builds and fuzzing, whose
+//! caller is the values' fuzzing entry point until a format of the published build reads a color description, as the
+//! maintainer chose that day.
 
 mod bit_depth;
 mod chroma_format;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod code_points;
 mod color;
 mod constants;
 mod content_light_level;
@@ -33,6 +39,8 @@ mod stereo_mode;
 
 pub use bit_depth::{BitDepth, Component, ComponentDepth};
 pub use chroma_format::{ChromaFormat, ChromaSubsampling};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use code_points::{CodePoint, ColorComponent};
 pub use color::{ColorDescription, ColorRange};
 pub use content_light_level::ContentLightLevel;
 pub use dynamic_range::{DynamicRange, DynamicRangeMark, DynamicRangeTransfer};

@@ -16,9 +16,15 @@
 */
 
 //! What an audio stream says about its samples (`api.md` section 6.6).
+//!
+//! Plan Phase 3, task 10, adds the channel positions of a WAVEFORMATEXTENSIBLE channel mask, compiled in repository
+//! builds and fuzzing, whose caller is the values' fuzzing entry point until a format of the published build reads a
+//! mask, as the maintainer chose that day.
 
 mod ambisonics;
 mod channel_layout;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod channel_mask;
 mod constants;
 mod immersive;
 mod information;
@@ -26,6 +32,8 @@ mod sample_format;
 
 pub use ambisonics::{AmbisonicChannelOrdering, AmbisonicNormalization, Ambisonics};
 pub use channel_layout::{ChannelLayout, ChannelPosition, Speaker};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use channel_mask::MaskRefusal;
 pub use immersive::{ImmersiveAudio, ImmersiveKind};
 pub use information::AudioInformation;
 pub use sample_format::{ByteOrder, SampleEncoding, SampleFormat};

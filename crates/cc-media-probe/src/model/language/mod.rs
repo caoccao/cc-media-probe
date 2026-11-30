@@ -16,11 +16,24 @@
 */
 
 //! Languages and localized text (`api.md` section 6.1).
+//!
+//! Plan Phase 3, task 10, adds the language that each code system gives, with the ISO 639-2 table and the check of a
+//! BCP 47 tag, compiled in repository builds and fuzzing, whose caller is the values' fuzzing entry point until a
+//! format of the published build reads a language, as the maintainer chose that day; and, since the review of that
+//! task, the registry's region subtags, which a legacy Matroska country is one of.
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod bcp47;
 mod code_system;
 mod constants;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod conversion;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod iso639;
 mod language_code;
 mod localized_text;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod regions;
 
 pub use code_system::LanguageCodeSystem;
 pub use language_code::Language;

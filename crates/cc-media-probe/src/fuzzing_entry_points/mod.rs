@@ -26,7 +26,8 @@
 //! the rest: the targets by name, the encoding of a seed, the detection and probe targets, and the configuration.
 //! Task 9 adds the readers' target, which runs a script of reads with the readers of `utilities` and their CRC-32
 //! checksums, the readers' caller until a format of the published build reads with them, as the maintainer chose on
-//! 2026-11-30.
+//! 2026-11-30. Task 10 adds the values' target, which runs one of the conversions of the shared types and checks what
+//! it gives, their caller until a format of the published build uses them, as the maintainer chose the same day.
 
 mod constants;
 mod encoding;
@@ -34,8 +35,10 @@ mod prober;
 mod reached;
 mod readers;
 mod targets;
+mod values;
 
 pub use prober::prober;
 pub use reached::{Parser, Reached};
 pub use readers::readers;
 pub use targets::{toy, toy_codec};
+pub use values::values;

@@ -103,10 +103,9 @@ impl ExactValue {
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     use super::constants::{
-      EXACT_FIELD_MESSAGE, EXACT_REDUCED_MESSAGE, EXACT_VALUE_MESSAGE, INTEGER_FIELDS, MAXIMUM_EXACT_DIGITS,
-      RATIONAL_FIELDS,
+      EXACT_FIELD_MESSAGE, EXACT_REDUCED_MESSAGE, EXACT_VALUE_MESSAGE, INTEGER_FIELDS, RATIONAL_FIELDS,
     };
-    use crate::constants::LARGEST_EXACT;
+    use crate::constants::{LARGEST_EXACT, MAXIMUM_EXACT_DIGITS};
     let canonical = crate::form::is_whole_decimal(&self.numerator)
       && self.denominator.as_deref().is_none_or(crate::form::is_positive_decimal);
     if !canonical {

@@ -26,7 +26,7 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe::fuzzing_entry_points];
-  Parser { ToyContainer, ToyCodec, Readers }
+  Parser { ToyContainer, ToyCodec, Readers, Values }
 }
 
 no_struct_literal! {

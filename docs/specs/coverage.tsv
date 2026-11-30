@@ -342,8 +342,8 @@ registry.riff-video-fourcc	active	0.1.0		microsoft-fourcc-codes: FOURCC Codes; r
 registry.transport-stream-types	active	0.3.0		itu-t-h-222-0: 2.4.4.10; itu-t-h-222-0-amd-1: 5; etsi-ts-101154: 4.1.6.1; etsi-ts-102366: A.2.1; etsi-ts-102114: F.3; smpte-rp-227: 5.1.1; uspto-us-8208795: FIGS. 9A to 9E		2026-11-21
 registry.wave-format-tags	active	0.1.0		rfc2361: Appendix A; iana-wave-avi-codec-registry: Registry		2026-11-21
 rule.codec-strings	active	0.1.0		rfc6381: 3		2026-11-21
-rule.language-tags	active	0.1.0		rfc5646: 2; iana-language-subtag-registry: Registry; loc-iso-639-2: Code list		2026-11-21
-rule.media-types	active	0.1.0		rfc6838: 4.2; iana-media-types: Registry; rfc2361: 3; webm-container-guidelines: Naming		2026-11-23
+rule.language-tags	active	0.1.0		rfc5646: 2; rfc5646: 2.2.4; rfc5646: 3.1.1; rfc5646: 3.1.2; iana-language-subtag-registry: Registry; loc-iso-639-2: Code list; rfc9559: 12; rfc9559: 13		2026-11-30
+rule.media-types	active	0.1.0		rfc6838: 4.2; rfc6838: 4.3; rfc9110: 5.6.2; rfc9110: 5.6.4; rfc9110: 5.6.6; rfc9110: 8.3.1; iana-media-types: Registry; rfc2361: 3; webm-container-guidelines: Naming		2026-11-30
 rule.quicktime-chapter-text-tracks	active	0.1.0		apple-quicktime-file-format: Chapter lists		2026-11-22
 rule.vorbis-chapter-comments	active	0.2.0		xiph-wiki-chapter-extension: Format		2026-11-21
 tags.apev2	active	0.4.0		hydrogenaudio-apev2: Introduction; hydrogenaudio-ape-tags-header: Introduction; hydrogenaudio-ape-tag-item: Introduction; hydrogenaudio-ape-tags-flags: Introduction; hydrogenaudio-ape-key: Introduction; hydrogenaudio-ape-item-value: Introduction		2026-11-21

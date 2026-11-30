@@ -76,6 +76,9 @@ pub const MINUS_SIGN: &str = "-";
 pub const BINARY_BASE: u64 = 2;
 /// The bytes of a GUID.
 pub const GUID_BYTES: usize = 16;
+/// The bytes of a GUID's last two fields, which its registry form writes as stored.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const GUID_REST_BYTES: usize = 8;
 /// The sign before a time that is not negative in the display of `Seconds`: none.
 pub const NO_SIGN: &str = "";
 
@@ -208,3 +211,64 @@ pub const MONTH_LENGTH_ROUNDING: i64 = 2;
 /// section 5.6).
 #[cfg(feature = "serde")]
 pub const UTC_TIME_MESSAGE: &str = "a UTC time is not the one RFC 3339 text of an instant of the years 0000 to 9999";
+
+/// The first second of the years that a `UtcTime` holds, 0000-01-01T00:00:00Z, counted from 1970-01-01T00:00:00Z in
+/// days of 86,400 seconds (`api.md` section 6.1; RFC 3339 section 5.6).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const EARLIEST_UTC_SECOND: i64 = -62_167_219_200;
+/// The second after the years that a `UtcTime` holds, 10000-01-01T00:00:00Z, counted the same way.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const UTC_SECONDS_END: i64 = 253_402_300_800;
+/// 1601-01-01T00:00:00Z, from which an ASF file's Creation Date counts 100-nanosecond intervals
+/// (`microsoft-asf-specification` section 3.2), in seconds from 1970-01-01T00:00:00Z.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const YEAR_1601_EPOCH: i64 = -11_644_473_600;
+/// Midnight, Jan. 1, 1904, in UTC, from which an ISO base media file's `creation_time` and `modification_time` count
+/// seconds (ISO/IEC 14496-12:2015, 8.2.2.3), in seconds from 1970-01-01T00:00:00Z.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const YEAR_1904_EPOCH: i64 = -2_082_844_800;
+/// 2001-01-01T00:00:00.000000000 UTC, from which an EBML Date Element counts nanoseconds (RFC 8794 section 7.6), in
+/// seconds from 1970-01-01T00:00:00Z.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const YEAR_2001_EPOCH: i64 = 978_307_200;
+/// The nanoseconds of a 100-nanosecond interval.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const NANOSECONDS_PER_INTERVAL: i128 = 100;
+
+/// Between a media type's top-level type and its subtype (RFC 6838 section 4.2; RFC 9110 section 8.3.1).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const MEDIA_TYPE_SEPARATOR: u8 = b'/';
+/// Before each of a media type's parameters: `parameters = *( OWS ";" OWS [ parameter ] )` (RFC 9110 section 5.6.6).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const PARAMETER_SEPARATOR: u8 = b';';
+/// Between a parameter's name and its value: `parameter = parameter-name "=" parameter-value`, with no white space
+/// around it (RFC 9110 section 5.6.6).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const VALUE_SEPARATOR: u8 = b'=';
+/// The optional white space of a media type, `OWS = *( SP / HTAB )` (RFC 9110 section 5.6.3).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const OPTIONAL_WHITE_SPACE: &[u8] = b" \t";
+/// The characters other than letters and digits of `restricted-name-chars` (RFC 6838 section 4.2), which a type, a
+/// subtype and a parameter's name take (RFC 6838 section 4.3).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const RESTRICTED_NAME_SYMBOLS: &[u8] = b"!#$&-^_.+";
+/// The characters other than letters and digits of a `token`, `tchar` (RFC 9110 section 5.6.2), which a parameter's
+/// value takes where it is not quoted.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const TOKEN_SYMBOLS: &[u8] = b"!#$%&'*+-.^_`|~";
+/// Opens and closes a quoted string: `DQUOTE` (RFC 9110 section 5.6.4).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const QUOTE: u8 = b'"';
+/// Opens a `quoted-pair`, which takes the next byte as it is (RFC 9110 section 5.6.4).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const BACKSLASH: u8 = b'\\';
+/// The bytes that a quoted string holds as `qdtext` beside `HTAB`, `SP` and `obs-text`: `%x21 / %x23-5B / %x5D-7E`,
+/// every visible character but the quote and the backslash (RFC 9110 section 5.6.4).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const VISIBLE_CHARACTERS: std::ops::RangeInclusive<u8> = 0x21..=0x7E;
+/// The bytes of `obs-text`, `%x80-FF` (RFC 9110 section 5.6.4).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const OBSOLETE_TEXT: std::ops::RangeInclusive<u8> = 0x80..=0xFF;
+/// The most characters of a restricted name: its first and 126 more (RFC 6838 section 4.2).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const LONGEST_RESTRICTED_NAME: usize = 127;

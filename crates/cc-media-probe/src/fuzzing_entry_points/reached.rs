@@ -32,6 +32,9 @@ pub enum Parser {
   ToyCodec,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
+  /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color
+  /// code points, GUIDs and four-character codes.
+  Values,
 }
 
 /// The parser that an input reached, if any, and what it gave.

@@ -24,6 +24,11 @@
 //! between sizes and positions for the input layer, which only they compile until plan Phase 3, task 18. They compile
 //! the readers and the checksums too, whose callers until a format of the published build reads with them are the toy
 //! format's walker and codec and the readers' fuzzing entry point, as the maintainer chose on 2026-11-30.
+//!
+//! The exact fractions, whose parts are naturals of any width, and the four-character codes are compiled in
+//! repository builds and fuzzing, whose callers are the toy report and the values' fuzzing entry point until a format
+//! of the published build uses them, as the maintainer chose for plan Phase 3, task 10; the naturals are compiled with
+//! the `serde` feature too, since the strict reader checks with them that an exact value read back is reduced.
 
 mod constants;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -31,6 +36,10 @@ mod crc32;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod decimal;
 mod exact_float;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod exact_fraction;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod four_character_code;
 mod greatest_common_divisor;
 #[cfg(any(
   feature = "serde",
@@ -44,6 +53,8 @@ mod greatest_common_divisor;
   target_os = "xous"
 ))]
 mod hexadecimal;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod natural;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod readers;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -54,6 +65,10 @@ pub(crate) use crc32::{Crc32, EBML_CRC, OGG_CRC};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use decimal::{decimal, decimal_length};
 pub(crate) use exact_float::{signed_to_float, unsigned_to_float};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use exact_fraction::ExactFraction;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use four_character_code::FourCharacterCode;
 pub(crate) use greatest_common_divisor::greatest_common_divisor;
 #[cfg(feature = "serde")]
 pub(crate) use hexadecimal::decode_bytes;
@@ -69,6 +84,12 @@ pub(crate) use hexadecimal::encode_bytes;
   target_os = "xous"
 ))]
 pub(crate) use hexadecimal::{decode_units, encode};
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) use natural::Natural;
+#[cfg(feature = "serde")]
+pub(crate) use natural::Uncounted;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use natural::{EXACT_DIGITS_BOUND_BITS, LimbSource};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use readers::{
   BitOrder, BitReader, ByteReader, FOUR_CHARACTER_CODE_LENGTH, FieldOrder, FixedPoint, LeastSignificantFirst,

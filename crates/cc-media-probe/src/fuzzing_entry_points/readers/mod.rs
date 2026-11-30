@@ -21,8 +21,8 @@
 //! builds and fuzzing, as the maintainer chose on 2026-11-30.
 //!
 //! Each read runs on the reader and, in lockstep, on a model of it, written apart from it to the same specifications:
-//! the model indexes the bits of a payload that it unescaped whole beforehand, where the reader loads one byte at a
-//! time and skips as it goes, and builds an integer one byte after another, where the reader converts an array. A
+//! the model indexes the bits of a payload that it unescaped beforehand, as far as the script's reads can reach, where
+//! the reader loads one byte at a time and skips as it goes, and builds an integer one byte after another, where the reader converts an array. A
 //! value, a short read's total or an invalid code on which the two disagree is a `mismatch`, as the maintainer chose
 //! on 2026-11-30, after the review of plan Phase 3, task 9, found that a wrong byte order or a wrong Exp-Golomb value
 //! gave the same outcome as the right one.

@@ -1,0 +1,269 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+use super::values;
+use crate::fuzzing_entry_points::Parser;
+
+/// The input of the values' target of `conversion` and `data`.
+fn input(conversion: u8, data: &[u8]) -> Vec<u8> {
+  [&[conversion][..], data].concat()
+}
+
+/// The outcome that the values' target reaches with `conversion` and `data`, which must reach the values.
+fn outcome(conversion: u8, data: &[u8]) -> &'static str {
+  let reached = values(&input(conversion, data));
+  assert_eq!(reached.parser(), Some(Parser::Values));
+  assert_eq!(reached.streams(), []);
+  reached.outcome()
+}
+
+/// The bytes of big-endian integers.
+fn integers(values: &[i128], widths: &[usize]) -> Vec<u8> {
+  values
+    .iter()
+    .zip(widths)
+    .flat_map(|(value, width)| value.to_be_bytes().into_iter().skip(16_usize.saturating_sub(*width)))
+    .collect()
+}
+
+#[test]
+fn converts_the_languages_of_each_code_system() {
+  // `und` gives a language with no tag in every code system, as the review of plan Phase 3, task 10, asked.
+  assert_eq!(
+    [b"ger".as_slice(), b"DEU", b"yue", b"und", b"en", b"x1z"].map(|code| outcome(0, code)),
+    ["converted", "converted", "converted", "converted", "refused", "refused"]
+  );
+  assert_eq!(
+    [
+      b"EN-us".as_slice(),
+      b"und",
+      b"i-klingon",
+      b"en-u-ca-gregory",
+      b"en_US",
+      b"",
+      b"de-419-DE"
+    ]
+    .map(|tag| outcome(1, tag)),
+    [
+      "converted",
+      "converted",
+      "converted",
+      "converted",
+      "refused",
+      "refused",
+      "refused"
+    ]
+  );
+  assert_eq!(
+    [
+      b"fre-ca".as_slice(),
+      b"und-ca",
+      b"ger",
+      b"und",
+      b"eng-UK",
+      b"fre-can",
+      b"fr-ca",
+      b"fra-ca",
+      b"eng-AB"
+    ]
+    .map(|value| outcome(2, value)),
+    [
+      "converted",
+      "converted",
+      "converted",
+      "converted",
+      "converted",
+      "refused",
+      "refused",
+      "refused",
+      "refused"
+    ]
+  );
+}
+
+#[test]
+fn converts_a_declared_media_type() {
+  assert_eq!(
+    [
+      b"image/PNG; name=x".as_slice(),
+      b"application/vnd.ms-asf",
+      b"application/problem+json",
+      b"text/plain ; charset=\"UTF-8\"",
+      b"-->",
+      b"image/",
+      b"image/png ",
+      b"text/plain;garbage",
+      b"text/plain;a=b;A=c",
+    ]
+    .map(|text| outcome(3, text)),
+    [
+      "converted",
+      "converted",
+      "converted",
+      "converted",
+      "refused",
+      "refused",
+      "refused",
+      "refused",
+      "refused"
+    ]
+  );
+  // The model compares the names as borrowed slices, as the third review of plan Phase 3, task 10, asked: a name that
+  // begins another is another, and a name repeated in any case, among many, is the same.
+  assert_eq!(outcome(3, b"text/plain;a=1;ab=2;AB=3"), "refused");
+  assert_eq!(outcome(3, b"text/plain;ab=1;a=2;b=3"), "converted");
+  let many = [&b"text/plain"[..], &b";a=b".repeat(1_000), b";c=d"].concat();
+  assert_eq!(outcome(3, &many), "refused");
+}
+
+#[test]
+fn converts_ticks_and_exact_arithmetic() {
+  // 2002 ticks of a 48000 Hz clock before zero, 2^64 - 1 nanoseconds beyond the exact range, and no tick at all.
+  let widths = [8, 8, 8];
+  for (values, expected) in [
+    ([-2_002, 1, 48_000], "converted"),
+    ([i128::from(i64::MIN), i128::from(u64::MAX), 1], "converted"),
+    ([i128::from(i64::MAX), 1, 1_000_000_000], "converted"),
+    ([5, 1, 0], "refused"),
+  ] {
+    assert_eq!(outcome(4, &integers(&values, &widths)), expected, "{values:?}");
+  }
+  let widths = [8, 8, 8, 8];
+  for (values, expected) in [
+    ([1, 3, -1, 6], "converted"),
+    (
+      [i128::from(i64::MIN), 1, i128::from(i64::MAX), i128::from(u64::MAX)],
+      "converted",
+    ),
+    ([0, 1, 0, 1], "converted"),
+    ([1, 0, 1, 1], "refused"),
+  ] {
+    assert_eq!(outcome(5, &integers(&values, &widths)), expected, "{values:?}");
+  }
+  // A 16.16 rate of 1.5, the 64th power of 2 below the binary point, and the least integer over 2^63; then, as the
+  // second review of plan Phase 3, task 10, asked, 0 at 128 bits and at 2^32 - 1 bits (byte 131), and powers of 2 of
+  // 33,219 bits (byte 129) and 33,220 bits (byte 130), the second of more digits than an exact value's part may have.
+  let widths = [8, 1];
+  for (values, expected) in [
+    ([0x0001_8000, 16], "converted"),
+    ([1, 64], "converted"),
+    ([i128::from(i64::MIN), 63], "converted"),
+    ([0, 128], "converted"),
+    ([-3, 128], "converted"),
+    ([0, 131], "converted"),
+    ([7, 129], "converted"),
+    ([2, 130], "converted"),
+    ([1, 130], "refused"),
+    ([1, 131], "refused"),
+  ] {
+    assert_eq!(outcome(11, &integers(&values, &widths)), expected, "{values:?}");
+  }
+}
+
+#[test]
+fn hands_the_raw_bytes_of_each_text_to_its_conversion() {
+  // The second review of plan Phase 3, task 10, found a quoted value's raw byte 0xff, which RFC 9110 allows as
+  // `obs-text`, rejected before the media type's conversion ran; bytes that are not UTF-8 give no language.
+  assert_eq!(outcome(3, b"text/plain;title=\"\xff\""), "converted");
+  assert_eq!(outcome(3, b"text/pl\xffin"), "refused");
+  for conversion in 0..=2 {
+    assert_eq!(outcome(conversion, b"\xff"), "refused");
+    assert_eq!(outcome(conversion, b"en-\xc3"), "refused");
+  }
+}
+
+#[test]
+fn converts_an_instant_from_each_epoch() {
+  // The extremes of an EBML date, 1970 from 1601 in intervals, and seconds from 1904 beyond the year 9999.
+  let widths = [1, 1, 8];
+  for (values, expected) in [
+    ([2, 2, i128::from(i64::MIN)], "converted"),
+    ([2, 2, i128::from(i64::MAX)], "converted"),
+    ([0, 1, 116_444_736_000_000_000], "converted"),
+    ([4, 3, -2_082_844_800], "converted"),
+    ([1, 0, i128::from(i64::MAX)], "refused"),
+    ([1, 0, -60_084_374_401], "refused"),
+  ] {
+    assert_eq!(outcome(6, &integers(&values, &widths)), expected, "{values:?}");
+  }
+}
+
+#[test]
+fn converts_channel_masks_codes_and_identifiers() {
+  let widths = [4, 2];
+  for (values, expected) in [
+    ([0x5003, 4], "converted"),
+    ([0, 2], "converted"),
+    ([0x3, 65_535], "converted"),
+    ([0x3f, 2], "refused"),
+    ([0x8000_0003, 8], "refused"),
+  ] {
+    assert_eq!(outcome(7, &integers(&values, &widths)), expected, "{values:?}");
+  }
+  for code_points in [[9, 16, 9, 2], [2, 2, 2, 0], [13, 19, 3, 1], [0, 0, 0, 255]] {
+    assert_eq!(outcome(8, &code_points), "converted", "{code_points:?}");
+  }
+  assert_eq!(outcome(9, &(1..=16).collect::<Vec<u8>>()), "converted");
+  assert_eq!(outcome(10, b"avc1"), "converted");
+}
+
+#[test]
+fn breaks_no_check_on_any_of_many_inputs() {
+  // A deterministic run of 3000 inputs for each conversion, as a fuzzer's would be, of every length up to 40 bytes.
+  let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+  let mut next = move || {
+    state ^= state << 13;
+    state ^= state >> 7;
+    state ^= state << 17;
+    state
+  };
+  for conversion in 0..=11 {
+    for _ in 0..3_000 {
+      let length = usize::try_from(next() % 41).unwrap();
+      let data: Vec<u8> = (0..length)
+        .map(|_| {
+          let byte = (next() & 0xff) as u8;
+          if conversion <= 3 {
+            b"aAeGnUzZ-xX;/_0. =\"\\+\t"[usize::from(byte) % 22]
+          } else {
+            byte
+          }
+        })
+        .collect();
+      let reached = values(&input(conversion, &data));
+      assert_ne!(reached.outcome(), "mismatch", "{conversion} {data:02x?}");
+    }
+  }
+}
+
+#[test]
+fn rejects_an_input_that_names_no_conversion_or_lacks_its_bytes() {
+  for input in [
+    &[][..],
+    &[4, 0, 0],
+    &[6, 0, 0],
+    &[7, 0],
+    &[8, 1, 1, 1],
+    &[9, 0],
+    &[10, 0, 0, 0],
+    &[11, 0, 0, 0, 0, 0, 0, 0, 0],
+    &[12],
+  ] {
+    let reached = values(input);
+    assert_eq!((reached.parser(), reached.outcome()), (None, "rejected"), "{input:?}");
+  }
+}

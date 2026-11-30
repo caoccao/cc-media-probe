@@ -41,6 +41,8 @@ mod video;
 pub use crate::format::SupportLevel;
 pub use crate::prober::{AttachmentHandling, SectionRequest};
 pub use attachments::{Attachment, AttachmentRole};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use audio::MaskRefusal;
 pub use audio::{
   AmbisonicChannelOrdering, AmbisonicNormalization, Ambisonics, AudioInformation, ByteOrder, ChannelLayout,
   ChannelPosition, ImmersiveAudio, ImmersiveKind, SampleEncoding, SampleFormat, Speaker,
@@ -71,6 +73,8 @@ pub use tags::{
 };
 pub use unrecognized::{UnrecognizedKind, UnrecognizedValue};
 pub use usage::Usage;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use values::{Epoch, TimeUnit, stored_guid};
 pub use values::{
   Estimate, EstimateMethod, FloatingPointValue, FloatingPointWidth, Guid, Identifier, MediaType, Provenance, Rational,
   Seconds, Size, TimeRange, UtcTime,
@@ -80,3 +84,5 @@ pub use video::{
   ContentLightLevel, DynamicRange, DynamicRangeMark, DynamicRangeTransfer, FieldOrder, FrameRateMode, MasteringDisplay,
   Projection, ProjectionKind, Rotation, ScanType, StereoLayout, StereoMode, VideoInformation,
 };
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use video::{CodePoint, ColorComponent};

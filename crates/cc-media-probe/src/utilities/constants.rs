@@ -34,3 +34,7 @@ pub const HEXADECIMAL_RADIX: u32 = 16;
 /// The hexadecimal digits of a byte, the form of bytes in the report (`json-output.md` section 5.6).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const BYTE_DIGITS: usize = 2;
+
+/// The sign of a negative exact value's numerator, which `json-output.md` section 8 writes before its digits.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const MINUS_SIGN: char = '-';

@@ -17,14 +17,26 @@
 
 //! The sources that the input layer's tests share: an internal source that only reads through futures that wait,
 //! a raw input that is interrupted before each call and fails from a position on, and a raw input whose length is
-//! unknown or whose length query fails.
+//! unknown or whose length query fails; and the optional blocks of a source's cache, which give their working memory
+//! back.
 
 use std::future::Future;
 use std::io;
 use std::pin::{Pin, pin};
 use std::task::{Context, Poll, Waker};
 
-use super::{Budget, Delivery, Failure, InternalSource, RawPositional, RawSequential, Refusal, Refused};
+use super::{Budget, Delivery, Failure, InternalSource, RawPositional, RawSequential, Refusal, Refused, Room};
+
+/// The optional blocks of a source's cache: bytes charged to the working memory, which they give back when a buffer
+/// that the probe requires does not fit.
+pub(crate) struct OptionalBlocks(pub(crate) u64);
+
+impl Room for OptionalBlocks {
+  fn make_room(&mut self, budget: &mut Budget) -> bool {
+    budget.release_memory(self.0);
+    std::mem::take(&mut self.0) > 0
+  }
+}
 
 /// Polls `future` until it is ready, with a waker that does nothing, and gives its output and the polls it took.
 pub(crate) fn run<Output>(future: impl Future<Output = Output>) -> (Output, usize) {

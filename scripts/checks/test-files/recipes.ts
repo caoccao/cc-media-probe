@@ -40,7 +40,7 @@ import {
   UNKNOWN_PLACEHOLDER,
   UNKNOWN_TOOL,
 } from './constants.ts';
-import { isRecord, isText, isTextList } from './json-values.ts';
+import { isRecord, isText, isTextList } from '../json-values.ts';
 import { LIST_SEPARATOR } from '../specifications/constants.ts';
 
 /** One file to generate: where it goes, which tool makes it, from which other generated files, with which arguments. */

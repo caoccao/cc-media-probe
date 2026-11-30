@@ -15,11 +15,33 @@
 * limitations under the License.
 */
 
-//! The greatest common divisor of two unsigned integers, by Euclid's algorithm, without any operation that can panic.
+//! The greatest common divisor of two unsigned integers, by Euclid's algorithm, without any operation that can panic,
+//! at the width of its arguments: `Rational::new` reduces 64-bit parts at 64 bits, and only the values' fuzzing entry
+//! point, whose plain products need 128 bits, reduces at 128, as the second review of plan Phase 3, task 10, asked,
+//! which found the published constructor slowed by remainders of 128 bits.
+
+/// An unsigned integer of which Euclid's algorithm takes remainders.
+pub(crate) trait Remainder: Copy {
+  /// The remainder of the division by `divisor`, or `None` for a divisor of 0.
+  fn remainder(self, divisor: Self) -> Option<Self>;
+}
+
+impl Remainder for u64 {
+  fn remainder(self, divisor: u64) -> Option<u64> {
+    self.checked_rem(divisor)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository, test))]
+impl Remainder for u128 {
+  fn remainder(self, divisor: u128) -> Option<u128> {
+    self.checked_rem(divisor)
+  }
+}
 
 /// The greatest common divisor of `first` and `second`; 0 only when both are 0, and `first` when `second` is 0.
-pub(crate) fn greatest_common_divisor(mut first: u64, mut second: u64) -> u64 {
-  while let Some(remainder) = first.checked_rem(second) {
+pub(crate) fn greatest_common_divisor<Integer: Remainder>(mut first: Integer, mut second: Integer) -> Integer {
+  while let Some(remainder) = first.remainder(second) {
     first = second;
     second = remainder;
   }
@@ -31,13 +53,21 @@ mod tests {
   use super::greatest_common_divisor;
 
   #[test]
-  fn finds_the_greatest_common_divisor() {
-    assert_eq!(greatest_common_divisor(48_000, 2_002), 2);
-    assert_eq!(greatest_common_divisor(2_002, 48_000), 2);
-    assert_eq!(greatest_common_divisor(7, 13), 1);
-    assert_eq!(greatest_common_divisor(0, 5), 5);
-    assert_eq!(greatest_common_divisor(5, 0), 5);
-    assert_eq!(greatest_common_divisor(0, 0), 0);
-    assert_eq!(greatest_common_divisor(1 << 63, 1 << 62), 1 << 62);
+  fn finds_the_greatest_common_divisor_at_64_bits() {
+    assert_eq!(greatest_common_divisor(48_000_u64, 2_002), 2);
+    assert_eq!(greatest_common_divisor(2_002_u64, 48_000), 2);
+    assert_eq!(greatest_common_divisor(7_u64, 13), 1);
+    assert_eq!(greatest_common_divisor(0_u64, 5), 5);
+    assert_eq!(greatest_common_divisor(5_u64, 0), 5);
+    assert_eq!(greatest_common_divisor(0_u64, 0), 0);
+    assert_eq!(greatest_common_divisor(1_u64 << 63, 1 << 62), 1 << 62);
+    assert_eq!(greatest_common_divisor(u64::MAX, 1 << 63), 1);
+  }
+
+  #[test]
+  fn finds_the_greatest_common_divisor_at_128_bits() {
+    assert_eq!(greatest_common_divisor(u128::MAX, 1 << 127), 1);
+    assert_eq!(greatest_common_divisor(1_u128 << 120, 3 << 100), 1 << 100);
+    assert_eq!(greatest_common_divisor(0_u128, 7), 7);
   }
 }

@@ -17,7 +17,8 @@
 
 //! `Room`, what gives back optional memory when a buffer that the probe requires does not fit (plan section 7.5,
 //! "Optional memory gives way"): every internal source, whose block cache holds its blocks beyond the first only to
-//! save reads.
+//! save reads, and `NoOptionalMemory`, for a conversion that runs where no source is open, as the values' fuzzing
+//! entry point converts.
 
 use super::Budget;
 use crate::input::InternalSource;
@@ -31,5 +32,15 @@ pub(crate) trait Room {
 impl<Source: InternalSource> Room for Source {
   fn make_room(&mut self, budget: &mut Budget) -> bool {
     self.reclaim(budget)
+  }
+}
+
+/// The room where no source is open: it holds no optional memory, so it gives none back.
+#[derive(Debug)]
+pub(crate) struct NoOptionalMemory;
+
+impl Room for NoOptionalMemory {
+  fn make_room(&mut self, _budget: &mut Budget) -> bool {
+    false
   }
 }

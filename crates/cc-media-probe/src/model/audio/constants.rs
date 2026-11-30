@@ -42,3 +42,67 @@ pub const CHANNEL_POSITION_MESSAGE: &str = "an unassigned channel names a speake
 /// 6.6).
 #[cfg(feature = "serde")]
 pub const CHANNEL_COUNT_MESSAGE: &str = "a channel layout does not have one position for each output channel";
+
+// The speakers of a WAVEFORMATEXTENSIBLE channel mask (`microsoft-waveformatextensible`, "dwChannelMask"), named
+// after its flags, `SPEAKER_FRONT_LEFT` to `SPEAKER_TOP_BACK_RIGHT`.
+
+/// The serialized name of `Speaker::FrontLeft`.
+pub const FRONT_LEFT_NAME: &str = "front_left";
+/// The serialized name of `Speaker::FrontRight`.
+pub const FRONT_RIGHT_NAME: &str = "front_right";
+/// The serialized name of `Speaker::FrontCenter`.
+pub const FRONT_CENTER_NAME: &str = "front_center";
+/// The serialized name of `Speaker::LowFrequency`.
+pub const LOW_FREQUENCY_NAME: &str = "low_frequency";
+/// The serialized name of `Speaker::BackLeft`.
+pub const BACK_LEFT_NAME: &str = "back_left";
+/// The serialized name of `Speaker::BackRight`.
+pub const BACK_RIGHT_NAME: &str = "back_right";
+/// The serialized name of `Speaker::FrontLeftOfCenter`.
+pub const FRONT_LEFT_OF_CENTER_NAME: &str = "front_left_of_center";
+/// The serialized name of `Speaker::FrontRightOfCenter`.
+pub const FRONT_RIGHT_OF_CENTER_NAME: &str = "front_right_of_center";
+/// The serialized name of `Speaker::BackCenter`.
+pub const BACK_CENTER_NAME: &str = "back_center";
+/// The serialized name of `Speaker::SideLeft`.
+pub const SIDE_LEFT_NAME: &str = "side_left";
+/// The serialized name of `Speaker::SideRight`.
+pub const SIDE_RIGHT_NAME: &str = "side_right";
+/// The serialized name of `Speaker::TopCenter`.
+pub const TOP_CENTER_NAME: &str = "top_center";
+/// The serialized name of `Speaker::TopFrontLeft`.
+pub const TOP_FRONT_LEFT_NAME: &str = "top_front_left";
+/// The serialized name of `Speaker::TopFrontCenter`.
+pub const TOP_FRONT_CENTER_NAME: &str = "top_front_center";
+/// The serialized name of `Speaker::TopFrontRight`.
+pub const TOP_FRONT_RIGHT_NAME: &str = "top_front_right";
+/// The serialized name of `Speaker::TopBackLeft`.
+pub const TOP_BACK_LEFT_NAME: &str = "top_back_left";
+/// The serialized name of `Speaker::TopBackCenter`.
+pub const TOP_BACK_CENTER_NAME: &str = "top_back_center";
+/// The serialized name of `Speaker::TopBackRight`.
+pub const TOP_BACK_RIGHT_NAME: &str = "top_back_right";
+
+/// The speaker of each bit of a WAVEFORMATEXTENSIBLE channel mask, from the least significant bit up
+/// (`microsoft-waveformatextensible`, "dwChannelMask"; RFC 9639 section 8.6.2, Table 8).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const MASK_SPEAKERS: [super::Speaker; 18] = [
+  super::Speaker::FrontLeft,
+  super::Speaker::FrontRight,
+  super::Speaker::FrontCenter,
+  super::Speaker::LowFrequency,
+  super::Speaker::BackLeft,
+  super::Speaker::BackRight,
+  super::Speaker::FrontLeftOfCenter,
+  super::Speaker::FrontRightOfCenter,
+  super::Speaker::BackCenter,
+  super::Speaker::SideLeft,
+  super::Speaker::SideRight,
+  super::Speaker::TopCenter,
+  super::Speaker::TopFrontLeft,
+  super::Speaker::TopFrontCenter,
+  super::Speaker::TopFrontRight,
+  super::Speaker::TopBackLeft,
+  super::Speaker::TopBackCenter,
+  super::Speaker::TopBackRight,
+];

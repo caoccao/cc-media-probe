@@ -61,7 +61,9 @@ no_exhaustive_match! {
   SampleEncoding { Integer, FloatingPoint, Unrecognized(..) }
   ScanType { Progressive, Interlaced, Unrecognized(..) }
   SectionRequest { Read, Skip }
-  Speaker { Unrecognized(..) }
+  Speaker { FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight, FrontLeftOfCenter,
+    FrontRightOfCenter, BackCenter, SideLeft, SideRight, TopCenter, TopFrontLeft, TopFrontCenter, TopFrontRight, TopBackLeft, TopBackCenter,
+    TopBackRight, Unrecognized(..) }
   StereoLayout { Unrecognized(..) }
   StreamKind { Video, Audio, Subtitle, Buttons, Data, Unknown, Unrecognized(..) }
   SubtitleKind { Text, Bitmap, Unrecognized(..) }

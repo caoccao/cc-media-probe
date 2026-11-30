@@ -22,6 +22,8 @@ use std::fmt;
 
 use crate::constants::LARGEST_EXACT;
 use crate::form_record::form_record;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::utilities::ExactFraction;
 use crate::utilities::{greatest_common_divisor, signed_to_float, unsigned_to_float};
 
 form_record! {
@@ -68,22 +70,36 @@ impl Rational {
   /// ```
   #[must_use]
   pub fn new(numerator: i64, denominator: u64) -> Option<Rational> {
-    if denominator == 0 {
+    let magnitude = numerator.unsigned_abs();
+    let divisor = greatest_common_divisor(magnitude, denominator);
+    Rational::of_reduced(
+      numerator < 0,
+      magnitude.checked_div(divisor)?,
+      denominator.checked_div(divisor)?,
+    )
+  }
+
+  /// The rational of the reduced magnitude `numerator` over `denominator`, below zero where `negative`, or `None`
+  /// for a zero denominator or a part beyond 2^53 - 1, whose exact value the details keep instead (R24).
+  fn of_reduced(negative: bool, numerator: u64, denominator: u64) -> Option<Rational> {
+    if denominator == 0 || numerator > LARGEST_EXACT || denominator > LARGEST_EXACT {
       return None;
     }
-    let divisor = greatest_common_divisor(numerator.unsigned_abs(), denominator);
-    let magnitude = numerator.unsigned_abs().checked_div(divisor)?;
-    let denominator = denominator.checked_div(divisor)?;
-    if magnitude > LARGEST_EXACT || denominator > LARGEST_EXACT {
-      return None;
-    }
-    let magnitude = i64::try_from(magnitude).ok()?;
-    let numerator = if numerator < 0 {
-      magnitude.checked_neg()?
-    } else {
-      magnitude
-    };
+    let magnitude = i64::try_from(numerator).ok()?;
+    let numerator = if negative { magnitude.checked_neg()? } else { magnitude };
     Some(Rational { numerator, denominator })
+  }
+
+  /// The rational of `fraction`, which is reduced, or `None` for a part beyond 2^53 - 1, whose exact value the
+  /// details keep instead (R24).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn of_fraction(fraction: &ExactFraction) -> Option<Rational> {
+    let part = |part: &crate::utilities::Natural| part.to_u128().and_then(|part| u64::try_from(part).ok());
+    Rational::of_reduced(
+      fraction.is_negative(),
+      part(fraction.numerator())?,
+      part(fraction.denominator())?,
+    )
   }
 
   /// The numerator, which carries the sign.

@@ -88,6 +88,20 @@ impl Language {
   pub fn code_system(&self) -> &LanguageCodeSystem {
     &self.code_system
   }
+
+  /// The language written as `as_written` in `code_system`, with `tag`, a well-formed tag, as its BCP 47 form in
+  /// the case of RFC 5646 section 2.1.1, which it is set to in place; each is already kept in the retained data.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(super) fn of_parts(as_written: String, mut tag: Option<String>, code_system: LanguageCodeSystem) -> Language {
+    if let Some(tag) = tag.as_mut() {
+      super::bcp47::recase(tag);
+    }
+    Language {
+      as_written,
+      tag,
+      code_system,
+    }
+  }
 }
 
 impl fmt::Display for Language {

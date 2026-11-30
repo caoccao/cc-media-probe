@@ -17,12 +17,13 @@
 
 //! The budget of a probe (D16, plan section 7.5): `Budget`, its one account; the buffers of working memory, charged
 //! before they are reserved, in the three cases of their growth; `Segments`, the list in fixed-size segments;
-//! `Room`, what gives back optional memory; and the text and the lists that the report keeps, charged to the retained
-//! data.
+//! `Room`, what gives back optional memory; `Workspace`, the budget and the room of a conversion; and the text and
+//! the lists that the report keeps, charged to the retained data.
 
 mod account;
 mod constants;
 mod growth;
+mod limbs;
 mod lists;
 mod room;
 mod segments;
@@ -33,8 +34,9 @@ pub(crate) use constants::{
   DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, PART_REASON_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
   REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE,
 };
+pub(crate) use limbs::Workspace;
 pub(crate) use lists::Unlisted;
-pub(crate) use room::Room;
+pub(crate) use room::{NoOptionalMemory, Room};
 pub(crate) use segments::{Drain, Segments};
 pub(crate) use text::lossy_length;
 
