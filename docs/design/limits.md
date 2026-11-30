@@ -1,0 +1,223 @@
+# Limits: the budget and the default of each counter
+
+| | |
+|---|---|
+| **Status** | Proposal for G3.3, written on 2026-11-29 in plan Phase 3, task 7, at revision 92 of the plan, with the budget that the task built, and revised the same day at revision 93 after the maintainer's review of the task, which found thirteen issues. The maintainer made four choices before the task, the same day: a stated charge for each kind of entry, the counters without a consumer joining the budget with their first one, the measurements in a disposable spike beside a permanent test of the measured peak, and this document. At the review the maintainer chose to count an item that the working memory keeps from being stored (section 3). No default is confirmed yet. |
+| **Decides** | The default of every counter of plan section 7.5, at G3.3 (D16). |
+| **Evidence** | The spike [`spikes/limits/`](../../spikes/limits/README.md), which measures the toy walker, and the library's tests of the budget (section 7). |
+| **Plan** | Sections [7.5](../plans/plan-init-project.md#75-budgets-and-limits) and [9.4](../plans/plan-init-project.md#94-resource-gates), and Phase 3, tasks 7 and 8. |
+
+## Contents
+
+1. [What G3.3 decides](#1-what-g33-decides)
+2. [What charges each counter](#2-what-charges-each-counter)
+3. [Retained data](#3-retained-data)
+4. [Working memory](#4-working-memory)
+5. [The read allowance and the end of the input](#5-the-read-allowance-and-the-end-of-the-input)
+6. [The measured peak](#6-the-measured-peak)
+7. [Measurements of the toy walker](#7-measurements-of-the-toy-walker)
+8. [The proposed defaults](#8-the-proposed-defaults)
+9. [Choices made without asking](#9-choices-made-without-asking)
+
+## 1. What G3.3 decides
+
+G3.3 confirms the default of every counter in plan section 7.5 from measurements on the toy format. G8.1 reviews them against three real container families, and G10.1 sets the transport-stream scan windows. Once a default has shipped, a later release raises it only in a minor release and lowers it only to fix a security problem (`stability.md` section 4.3).
+
+The toy format exercises the counters that its walk charges: the bytes read, the working memory, the retained data, the work units, the nesting depth, the streams and the diagnostics. The others have no consumer before a later task, so the evidence for their defaults comes then (section 2). The gate can confirm them as proposed now, or leave them for the task that first charges them.
+
+## 2. What charges each counter
+
+As the maintainer chose before task 7, a counter's charge joins the budget with its first consumer, since warnings are denied and code that nothing calls fails the build. A counter without one reports 0 in the usage until then.
+
+| Counter | Charged now by | First consumer of the rest |
+|---|---|---|
+| Bytes read | Every read of every input, clamped to the allowance before it is issued (section 5) | Each companion, Phase 14, task 1 |
+| Working memory | The block cache's blocks, the window's prefix, ring and chunk, and the walk's growing tables (section 4) | The header assemblers, task 16; the inflate buffers, task 14 |
+| Per-stream header bytes | Nothing | The header assembler, task 16 |
+| Retained data | The primary input's path and every entry that a toy report keeps (section 3) | Each phase's own entries |
+| Retained payloads | Nothing | The first format that keeps attachment data |
+| Decompressed output | Nothing | Inflate, task 14 |
+| Work units | One for each element of a toy file | Each format's walker and codec parser |
+| Nesting depth | The stack of open lists | Each format's walker |
+| Streams | The stream declarations kept | Each format |
+| Diagnostics | The diagnostics kept | Each format |
+| Companion requests, sources opened | Nothing | Companion lookup, Phase 14, task 1 |
+
+## 3. Retained data
+
+**A stated charge for each kind of entry.** A report's entries are charged at a stated charge of their kind, beside the capacity of each string and byte buffer that they own, as the maintainer chose before task 7. The golden tests compare the retained data as semantic, on three platforms and two compilers, while the Rust Reference says of the default representation that "type layout can be changed with each compilation". A charge of `size_of` would therefore differ between builds. Each stated charge is at least the size of its type on a 64-bit target with `serde`, which makes some types larger, rounded up to a multiple of 64 bytes. A test of the library checks both, so the limit still bounds the memory that the report holds. A phase that grows a type past its charge raises the charge, and the retained data of every report that keeps it changes with it.
+
+| Entry | Size on a 64-bit target | Stated charge |
+|---|---|---|
+| `Stream` | 3,304 bytes with `serde`, 3,240 without | 3,328 |
+| `RawCodecIdentifier` | 48 | 64 |
+| `TagSet` | 192 | 192 |
+| `Tag` | 256 | 256 |
+| `ExternalReference` | 168 | 192 |
+| `Diagnostic` | 128 | 128 |
+| `PartReason`, a reason of the report's list | 152 | 192 |
+| `ExactValue` | 168 | 192 |
+| `ExactInput` | 48 | 64 |
+
+**Strings at their length.** Every string that a report keeps is held at exactly its length, so that its capacity is its length: hexadecimal and decimal text are reserved at their lengths, a companion's location is built in place, and a title's text is measured as a lossy read gives it before it is reserved. The primary input's path is charged at its strings' lengths, as before (plan section 7.5, "Paths"). Its entry is part of the report's fixed-size base, as the record is, and is not charged.
+
+**When a charge is taken.** The walk charges what the report will keep when it keeps it, so the limit stops the part that the thing belongs to at the moment the walk finds it:
+
+- a stream that the limit cannot hold is counted as a declaration not kept, and discovery falls short;
+- a title is not kept, and the tags fall short;
+- an expected companion is counted as a reference not kept, and the companions fall short;
+- a diagnostic is counted as not stored, and no part is stopped;
+- a reason is counted as omitted from the report's list, while the record keeps each part's first reason, and the retained data is marked exhausted for it only once a report keeps the list;
+- a path is left out of its entry, and no part is stopped. The path is measured before its portable form is built, so a path that the limit cannot hold is never built, and the form moves into the one entry that the probe's ending builds.
+
+An error before the stream inventory keeps only the fixed-size record, which holds each part's first reason, so its reasons are neither charged nor counted: the review of task 7 read 576 bytes charged for three reasons that no list kept, and, without retained data, the limit exhausted and the three counted.
+
+**The walk's storage.** What the walk keeps for the report is held on the way in its own segments of working memory (section 4). Where a segment does not fit, the walk ends with the working memory named, and the item that it would have held is counted as the retained data's limit would count it: a stream as a declaration not kept, a diagnostic as not stored, a companion as a reference not kept, and a title is not kept, as the maintainer chose at the review of task 7, which read a stream, a diagnostic and a companion read whole and dropped uncounted. The strict reader accepts the working memory beside each omitted count where it accepts the retained data (`api.md` section 5.3; `json-output.md` section 7.2). A companion that the set of identifiers cannot grow to hold was looked up first, so it is new and counted, and the companions keep the reason that lookup is not enabled. Where the walk records why a part falls short and a diagnostic of it, it records the reason first, so that a diagnostic that does not fit never takes the place of the cause that the walk observed.
+
+The report is built at the end, and each text hands over its allocation rather than being copied (plan section 7.5, "Changing owner"). Each of the report's lists is reserved fallibly at exactly the number of its entries, since the walk's lists know theirs, with room beyond them that the allocator hands out charged to the retained data. A list collected from an iterator would reserve room for four entries at the least, and the review of task 7 measured 608 bytes of storage held for one reason charged at 192. A list that the allocator refuses is not kept: its entries' charges are returned, they are counted as above, and the part that they belong to falls short with the working memory named, as plan section 7.5 asks of a reservation refused after its charge fit.
+
+**The cross-check.** The golden tests recompute every case's retained data from the report's public accessors with their own copy of the stated charges, and fail where it differs from the usage (plan section 9.4). A change to a charge that the copy does not share fails there.
+
+## 4. Working memory
+
+Every buffer of the probe is charged before it is reserved, and its real capacity is read back, as the standard library promises only a capacity of at least what was asked: `with_capacity` "is allowed to allocate for more elements than `capacity`". The three growth cases of plan section 7.5 cover each growing buffer:
+
+| Buffer | Case | Required or optional |
+|---|---|---|
+| A cache block of 64 KiB | Size known first | The first required, the rest optional |
+| The window's pinned prefix of 64 KiB | Size known first, at detection's first read | Required |
+| The window's ring of 1 MiB and its chunk of 64 KiB | Size known first, at the walk's first read past the prefix | Required, the ring freed where the chunk does not fit |
+| The walk's lists of streams, titles, title elements, companions and diagnostics | Fixed-size segments of 64 items | Required |
+| The stack of open lists and the cursor's skipped ranges | Contiguous, both capacities charged while one grows | Required |
+| The set of companion identifiers | Contiguous, both tables charged while one grows | Required |
+
+A contiguous buffer grows into a new one, reserved apart from the old and charged at its real capacity, and its items move over before the old one is freed. So a real capacity that the limit cannot hold is dropped with its charge and leaves the old buffer as it was: the review of task 7 found the old buffer grown in place before its capacity was checked, so a refused growth left room that no charge covered.
+
+The cache's list of blocks is a fixed array of at most 8 slots inside the cache, so it is no allocation. A list reserved at the cache's capacity would charge a larger cache more than a smaller one, and the tests found that it then read less under the same limit. The ring holds the window, or a chunk where a chunk is larger, since the oldest bytes make room before a chunk joins it.
+
+```mermaid
+flowchart TD
+  C["Charge the buffer's bytes"] --> F{"Within the working memory?"}
+  F -->|yes| R["Reserve it, fallibly, and read back its capacity"]
+  F -->|"no, optional"| O["Take no buffer, mark nothing:<br/>reuse the block used least recently"]
+  F -->|"no, required"| G{"Can a source give back optional blocks?"}
+  G -->|yes| C
+  G -->|no| E["Name the working memory,<br/>mark it exhausted, stop the activity"]
+  R --> A{"Did the allocator give it, within the limit?"}
+  A -->|yes| K["Correct the charge to the capacity, keep the buffer"]
+  A -->|no| E2["Return the charge, name the working memory"]
+```
+
+A buffer that the walk requires and that does not fit ends the walk, with every part that the walk finds short for the working memory. Each source returns every charge by the end of the probe, however it ends, which the tests check for each ending.
+
+## 5. The read allowance and the end of the input
+
+Every physical read is clamped to the remaining allowance before it is issued, and a read that the allowance clamps to nothing is not issued. The rule holds for bytes in memory, which count each copy, for the block cache's read of a block, and for the window's read of its prefix and its chunks. A read that the limit refuses gives the walker or detection the limit as its reason:
+
+- detection gives insufficient data with the limit named, and a probe ends with `FormatNotDetermined` and the limit as detection's first stopped;
+- the walk records the limit against every part that it finds, without a diagnostic, since nothing is damaged.
+
+A refused read gives where reading stopped: the position that the input's read would have asked for, which the block cache aligns and the window makes at its next byte. With the first element at 100 and an allowance of 20, both readers stop at 20, inside the gap, which the error gives as its offset; the review of task 7 read 100 there.
+
+The end of the input is observed, never assumed. Bytes in memory know their length, so a read at the end gives the end whatever the allowance. A seekable reader and a caller's source state their length: once the allowance is used up, the cache asks the length, once for the probe, and a read at or past it gives the end. A query that fails then fails the read, and the probe ends with `SourceFailed`, its cause and no byte offset (`api.md` section 4.4): the review of task 7 read `FormatNotDetermined` and `NoStreamInventory` there, without the cause, since detection and a walk that stops before its inventory never asked the length again. A length that the source knows already, stated or observed, settles where the input ended past the ranges that the walk skipped without a read, since every byte before it is there: the review read a list's truncation lost where the allowance ran out before the read of a skipped range's last byte. An input that states no length, a forward-only input or a caller's source of unknown length, needs one byte of allowance beyond its last byte to observe its end. Under a limit of exactly its length, the probe is cut short with the limit named, and its size is absent. The tests probe inputs of N − 1, N and N + 1 bytes under a limit of N: the case of N − 1 is complete, and the cases of N and N + 1 give the same report with the limit named (plan section 7.5, "End of input").
+
+## 6. The measured peak
+
+The test binary `measured_peak` runs toy probes under `peak_alloc`, the allocation-tracking allocator that G1.3 approved, without a test harness, whose threads would allocate beside its probes. It probes a crowded file and a file spread over many cache blocks, through bytes, a seekable reader and a forward-only reader, under the default limits and under tight ones. For each probe, the real peak of live heap memory stays within the peak working memory and the retained data that the usage gives, and within the limits together, plus a stated fixed overhead of 64 KiB. The overhead covers what a probe allocates outside the budget's account, each part bounded by a constant that no input or limit moves: the record and the list of reasons under construction, and the error's own box.
+
+Each probe also states the work that it must have done: a report of the titles and the work units stated, or a record that names the limit that stopped it. An upper bound alone holds for a probe that does nothing, and the review of task 7 found every case passing with the toy format left out.
+
+In every probe the measured peak stayed below the charged peak and the retained data together, without the overhead, since the stated charges round sizes up and the two peaks do not coincide.
+
+## 7. Measurements of the toy walker
+
+The spike measures, in a release build with one codegen unit, on an Apple M4 Max at a load average of 21 to 28, on 2026-11-29, after the review of task 7. The median of five runs is given, with the usage and the real heap peak of one more run:
+
+- **packets:** a stream and 1,999,999 packets;
+- **unknown:** a stream and 1,999,999 elements of an unknown code;
+- **titles:** 2,000,000 titles of one letter;
+- **references:** 1,000,000 titles of one letter and 1,000,000 references to the last of them, which the review of task 7 asked for, since each reference looks the title up among every title element before it;
+- **crowded:** 256 streams, 5,000 titles, companions and unknown elements, and a title at the default nesting limit;
+- **spread:** a title, a packet of 1,000,000 bytes, a title and a reference to the first.
+
+Under the default limits:
+
+| File | Bytes | Input | Median time (ms) | ns per work unit | Bytes read | Peak working memory | Retained data | Work units | Heap peak | Exhausted |
+| packets | 18000018 | bytes | 23.66 | 11.8 | 18000022 | 576 | 3401 | 2000000 | 3713 |  |
+| packets | 18000018 | reader | 42.05 | 21.0 | 18000018 | 524864 | 3401 | 2000000 | 524864 |  |
+| packets | 18000018 | stream | 41.21 | 20.6 | 18000018 | 1180224 | 3401 | 2000000 | 1180224 |  |
+| unknown | 16000019 | bytes | 24.62 | 12.3 | 16000023 | 41920 | 215401 | 2000000 | 257057 | diagnostics |
+| unknown | 16000019 | reader | 33.27 | 16.6 | 16000019 | 566208 | 215401 | 2000000 | 566208 | diagnostics |
+| unknown | 16000019 | stream | 29.21 | 14.6 | 16000019 | 1221568 | 215401 | 2000000 | 1221568 | diagnostics |
+| titles | 18000012 | bytes | 45.60 | 22.8 | 18000016 | 18331808 | 16777077 | 2000000 | 35109141 | retained_data |
+| titles | 18000012 | reader | 60.79 | 30.4 | 18000012 | 18856096 | 16777077 | 2000000 | 35109141 | retained_data |
+| titles | 18000012 | stream | 57.90 | 28.9 | 18000012 | 19511456 | 16777077 | 2000000 | 35109141 | retained_data |
+| references | 25000012 | bytes | 62.08 | 31.0 | 34000016 | 9938592 | 16777077 | 2000000 | 26715925 | retained_data |
+| references | 25000012 | reader | 79.36 | 39.7 | 25000012 | 10462880 | 16777077 | 2000000 | 26715925 | retained_data |
+| references | 25000012 | stream | 76.12 | 38.1 | 25000012 | 11118240 | 16777077 | 2000000 | 26715925 | retained_data |
+| crowded | 197156 | bytes | 0.96 | 62.4 | 197160 | 675200 | 3485380 | 15321 | 3937028 | diagnostics |
+| crowded | 197156 | reader | 1.01 | 66.0 | 197156 | 871808 | 3485380 | 15321 | 3937028 | diagnostics |
+| crowded | 197156 | stream | 1.01 | 65.9 | 197156 | 1854848 | 3485380 | 15321 | 3937028 | diagnostics |
+| spread | 1000064 | bytes | 0.00 | 239.5 | 82 | 5056 | 1196 | 4 | 6092 |  |
+| spread | 1000064 | reader | 0.00 | 646.0 | 82560 | 136128 | 1196 | 4 | 136145 |  |
+| spread | 1000064 | stream | 0.03 | 7718.8 | 1000064 | 1184704 | 1196 | 4 | 1184721 |  |
+| File | Bytes | Input | Median time (ms) | ns per work unit | Bytes read | Peak working memory | Retained data | Work units | Heap peak | Exhausted |
+
+Without bounds on the bytes read, the memory, the work and the diagnostics, the packets and the spread file give the same usage, and the others hold more. A forward-only reader of the references loses the target behind its window, so each reference keeps a diagnostic that the bytes do not:
+
+| File | Input | Median time (ms) | Peak working memory | Retained data | Heap peak |
+|---|---|---|---|---|---|
+| unknown | bytes | 82.18 | 80787008 | 424003189 | 504789933 |
+| titles | bytes | 113.16 | 65573024 | 530000192 | 595573056 |
+| references | bytes | 131.00 | 57179808 | 530000192 | 587179840 |
+| references | stream | 151.18 | 96187552 | 732135776 | 827143552 |
+| crowded | bytes | 1.02 | 799232 | 4333380 | 4948996 |
+
+What they show:
+
+- **The work units bound the time.** A work unit costs the toy walker 12 to 30 ns, up to 40 ns for a reference that looks its title up among a million title elements, and up to 66 ns where every element keeps something, so the default of 2,000,000 units ends a toy probe within about 80 ms here. A reference's lookup is two binary searches, of the record's segments and of the one segment that can hold the title, so its cost grows with the logarithm of the titles before it; the review of task 7 found a scan of the segments there, one unit of work for each reference whatever the titles before it, whose cost grew with the titles before each reference for one work unit. The file of references now measures the lookup. A codec parser that charged a unit for each byte it examines and cost 100 times as much would still end within 6 seconds, a tenth of the 60-second watchdog of plan section 9.4.
+- **The bytes read bind before the work units only for large elements.** The 2,000,000 elements of 8 or 9 bytes read 16 to 18 MB, within the default of 64 MiB. A seekable reader reads only the blocks that the walk needs: 82,560 of the spread file's 1,000,064 bytes. A forward-only reader reads every byte up to the last element that the walk reaches.
+- **The fixed working memory is 64 KiB to 1.1 MiB.** One cache block of 64 KiB serves a small file, and a file spread over several blocks takes up to 8, 512 KiB. The window holds its prefix, its ring and its chunk, 1,179,648 bytes, as soon as the walk reads past the prefix.
+- **The walk's own record of title elements dominates its working memory.** It keeps the position of every title element, which a later reference must name, 8 bytes each, beside the retained titles. 2,000,000 titles reach 18.3 to 19.5 MB of working memory, within its default of 32 MiB, beside the 16 MiB of retained data that the titles fill. The heap peak of 35.1 MB holds both, so it exceeds the working memory's 32 MiB, 33,554,432 bytes, and stays within the two defaults together, 48 MiB, which is what the measured peak of section 6 bounds; the review of task 7 found the two figures conflated here. The record keeps growing after the retained data stops keeping titles, so the working memory, not the retained data, bounds it.
+- **The stream entry dominates the retained data.** At 3,328 bytes, its stated charge, 4,096 streams, the default stream limit, retain 13.6 MB, 85% of the default 16 MiB. A toy stream number names at most 256 streams, so this is computed, not measured: a format whose streams also keep tags would reach the retained-data limit before the stream limit. A diagnostic costs about 210 bytes, so the default of 1,000 retains about 0.2 MB.
+- **The nesting depth costs little.** The stack of 64 open lists holds 1 KiB, and the crowded file's peak working memory is under 1.9 MB through every input.
+
+## 8. The proposed defaults
+
+| Counter | Proposed default | The evidence | Proposal |
+|---|---|---|---|
+| Bytes read | 64 MiB | 2,000,000 small elements read 18 MB; a seekable reader reads only what the walk needs | Keep |
+| Working memory | 32 MiB | Fixed costs of up to 1.1 MiB; the worst toy case at the defaults, 2,000,000 titles, 19.5 MB | Keep; G8.1 adds the header assemblers of many streams |
+| Per-stream header bytes | 1 MiB | None before task 16 | Keep as proposed, or decide at task 16 |
+| Retained data | 16 MiB | 4,096 bare streams retain 13.6 MB; the crowded file 3.5 MB | See below |
+| Retained payloads | 64 MiB | None before the first format that keeps attachment data | Keep as proposed |
+| Decompressed output | 16 MiB | None before task 14 | Keep as proposed |
+| Work units | 2,000,000 | 12 to 66 ns a unit, about 80 ms for a toy probe | Keep |
+| Nesting depth | 64 | 1 KiB of stack at the limit | Keep |
+| Streams | 4,096 | 3.4 KB of retained data each | Keep, with the retained data below |
+| Diagnostics | 1,000 | About 210 bytes each, 0.2 MB at the limit | Keep |
+| Companion requests | 256 | None before Phase 14 | Keep as proposed |
+| Sources opened | 64 | None before Phase 14 | Keep as proposed |
+
+**The retained data.** The stream entry is large, since a stream holds its video, audio and subtitle information inline whatever its kind. Three answers are open for G3.3:
+
+- **Keep 16 MiB.** The limits work together: a file of 4,096 streams with tags meets the retained-data limit first, and the report names that limit.
+- **Raise it to 32 MiB.** The stream limit then binds first for streams with a few tags each.
+- **Shrink the stream entry.** Box the information of each kind, an internal change behind the accessors, so that a stream costs about 1 KiB. That is a change to the model, outside G3.3.
+
+## 9. Choices made without asking
+
+Each is open at G3.3 or G3.6:
+
+- the budget passed to every read of the internal source, as the I/O spike's was, rather than held by the source;
+- the walk charging what the report will keep when it keeps it, rather than at the report's build;
+- the stated charges rounded up to a multiple of 64 bytes;
+- a buffer that the walk requires and that does not fit ending the walk, with every part that it finds short;
+- the input's stated length asked once the allowance is used up, rather than before detection, so that the order of a caller's calls changes only under a limit;
+- the window's ring reserved at the window or a chunk, whichever is larger, rather than at both together;
+- the cache's list of blocks as a fixed array of 8 slots inside the cache;
+- segments of 64 items, and contiguous buffers that start at 4 items and double;
+- the set of companion identifiers as the I/O spike's open-addressing table of 16-byte keys;
+- the measured peak's fixed overhead of 64 KiB, as the I/O spike's;
+- the files of the spike, and a work unit's time measured on a busy machine, as the I/O spike's were;
+- after the review of task 7: a refused read's position, the input's own read, as a failed read's is; a length that the source knows settling a skipped range without a read, with no query asked for it; the reasons' retained data marked exhausted only once a report keeps their list; an error's reasons neither charged nor counted; a report's list that the allocator refuses not kept, its entries counted and their part short with the working memory named; each reason recorded before its diagnostic, a bad body's and the nesting limit's too; a path measured from the path itself, its display string with U+FFFD for what is not valid; and the spike's file of references and its end on a file that the builder refuses.

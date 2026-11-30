@@ -17,9 +17,13 @@
 
 //! `Cursor`, the walker's position and the ranges that it moved past without reading them since the last header
 //! read, each a `Skipped`; `OpenList`, one list that the walk is inside, which the walk's explicit stack holds (plan
-//! section 7.6: no input-driven recursion); `Header`, what the read of an element's header gives; and `Action`,
-//! what an element asks of the walker.
+//! section 7.6: no input-driven recursion); `Header`, what the read of an element's header gives; `Ending`, where
+//! the input ended past the skipped ranges; and `Action`, what an element asks of the walker. The skipped ranges are
+//! a contiguous buffer of working memory, which grows with the lists that the walk leaves at once (plan section
+//! 7.5).
 
+use crate::Limit;
+use crate::input::{Budget, Refusal, Room};
 use crate::toy::element::Element;
 
 /// What the read of an element's header gives.
@@ -34,6 +38,17 @@ pub(crate) enum Header {
   /// The input gave nothing at the header's position, which the cursor reached past ranges that it did not read:
   /// find the range that the input ends inside, if any, to tell a clean end from a jump past the end.
   Confirm,
+}
+
+/// Where the input ended, past the ranges that the cursor skipped, once a read at the cursor gave nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ending {
+  /// Exactly at the cursor: every skipped range is there.
+  Exactly,
+  /// Inside this range, the first whose last byte is not there.
+  Inside(Skipped),
+  /// The walk cannot tell: a limit refused the read of a range's last byte.
+  Limited(Refusal),
 }
 
 /// What an element asks of the walker.
@@ -109,29 +124,44 @@ impl Cursor {
     self.position = body_start;
   }
 
-  /// Moves past the rest of `list`, which is skipped.
-  pub(crate) fn leave(&mut self, list: OpenList) {
+  /// Moves past the rest of `list`, which is skipped, or names the working memory that cannot keep the range.
+  pub(crate) fn leave(&mut self, budget: &mut Budget, room: &mut dyn Room, list: OpenList) -> Result<(), Limit> {
     let rest = Skipped {
       end: list.end,
       element: None,
       list: Some(list.position),
     };
-    self.move_past(rest);
+    self.move_past(budget, room, rest)
   }
 
-  /// Moves past `element`, the element just handled, to its end, inside the innermost open list at `list`.
-  pub(crate) fn advance(&mut self, element: &Element, list: Option<u64>) {
+  /// Moves past `element`, the element just handled, to its end, inside the innermost open list at `list`, or
+  /// names the working memory that cannot keep the range.
+  pub(crate) fn advance(
+    &mut self,
+    budget: &mut Budget,
+    room: &mut dyn Room,
+    element: &Element,
+    list: Option<u64>,
+  ) -> Result<(), Limit> {
     let body = Skipped {
       end: element.body_end,
       element: Some(element.position),
       list,
     };
-    self.move_past(body);
+    self.move_past(budget, room, body)
   }
 
-  /// Moves to the end of `range`, which is kept.
-  fn move_past(&mut self, range: Skipped) {
+  /// Moves to the end of `range`, which is kept, a buffer that the walk requires.
+  fn move_past(&mut self, budget: &mut Budget, room: &mut dyn Room, range: Skipped) -> Result<(), Limit> {
     self.position = range.end;
+    let skipped = &mut self.skipped;
+    budget.require(Some(room), |budget| budget.try_reserve_one(skipped))?;
     self.skipped.push(range);
+    Ok(())
+  }
+
+  /// Releases the skipped ranges' storage and returns its charge.
+  pub(crate) fn release(&mut self, budget: &mut Budget) {
+    budget.free(std::mem::take(&mut self.skipped));
   }
 }

@@ -56,8 +56,10 @@ fn every_blocking_input_reaches_the_toy_walker_and_detection() -> io::Result<()>
     entry.path().map(|path| path.display().to_owned()),
     Some(path.display().to_string())
   );
+  // The path is the one charge that the file's report has beyond that of the same bytes in memory.
+  let in_memory = prober.probe_bytes(&file).unwrap().usage().retained_data();
   assert_eq!(
-    report.usage().retained_data(),
+    report.usage().retained_data() - in_memory,
     u64::try_from(path.display().to_string().len()).unwrap()
   );
   let identified = (DetectionOutcome::Identified, Some(Format::Toy));

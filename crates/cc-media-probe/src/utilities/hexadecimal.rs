@@ -23,9 +23,13 @@ use std::fmt::{LowerHex, Write};
 use super::constants::BYTE_DIGITS;
 use super::constants::HEXADECIMAL_RADIX;
 
-/// The units as lowercase hexadecimal, `digits` digits a unit: two for a byte, four for a 16-bit unit.
+/// The units as lowercase hexadecimal, `digits` digits a unit: two for a byte, four for a 16-bit unit, held at
+/// exactly its length where the units tell their number, so that a report keeps it at the charge of its length
+/// (plan section 7.5).
 pub(crate) fn encode<Unit: LowerHex>(units: impl IntoIterator<Item = Unit>, digits: usize) -> String {
-  units.into_iter().fold(String::new(), |mut text, unit| {
+  let units = units.into_iter();
+  let capacity = units.size_hint().0.saturating_mul(digits);
+  units.fold(String::with_capacity(capacity), |mut text, unit| {
     let _ = write!(text, "{unit:0digits$x}");
     text
   })

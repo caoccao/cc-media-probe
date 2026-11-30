@@ -3,7 +3,7 @@
     "/size": 1048674,
     "/sources/0/bytes_read": 65634,
     "/usage/bytes_read": 65634,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 131648,
     "bytes_delivered": 65634,
     "read_calls": 3
   },
@@ -11,14 +11,14 @@
     "/size": 1048674,
     "/sources/0/bytes_read": 82,
     "/usage/bytes_read": 82,
-    "/usage/peak_working_memory": 0
+    "/usage/peak_working_memory": 576
   },
   "file": {
     "/size": 1048674,
     "/sources/0/bytes_read": 65634,
     "/sources/0/path": "{folder}/interleaved-streams",
     "/usage/bytes_read": 65634,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 131648,
     "bytes_delivered": 65634,
     "read_calls": 3
   },
@@ -26,7 +26,7 @@
     "/size": 1048674,
     "/sources/0/bytes_read": 65634,
     "/usage/bytes_read": 65634,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 131648,
     "bytes_delivered": 65634,
     "read_calls": 3
   },
@@ -34,7 +34,7 @@
     "/size": 1048674,
     "/sources/0/bytes_read": 1048674,
     "/usage/bytes_read": 1048674,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 1180224,
     "bytes_delivered": 1048674,
     "read_calls": 20
   },
@@ -42,7 +42,7 @@
     "/size": 1048674,
     "/sources/0/bytes_read": 65634,
     "/usage/bytes_read": 65634,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 131648,
     "bytes_delivered": 65634,
     "read_calls": 3
   },
@@ -50,7 +50,7 @@
     "/size": 1048674,
     "/sources/0/bytes_read": 65634,
     "/usage/bytes_read": 65634,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 131648,
     "bytes_delivered": 65634,
     "read_calls": 3
   },
@@ -58,7 +58,7 @@
     "/size": 1048674,
     "/sources/0/bytes_read": 1048674,
     "/usage/bytes_read": 1048674,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 1180224,
     "bytes_delivered": 1048674,
     "read_calls": 20
   },
@@ -67,7 +67,7 @@
     "/sources/0/bytes_read": 65634,
     "/sources/0/path": "{folder}/interleaved-streams",
     "/usage/bytes_read": 65634,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 131648,
     "bytes_delivered": 65634,
     "read_calls": 3
   },
@@ -75,7 +75,7 @@
     "/size": 1048674,
     "/sources/0/bytes_read": 65634,
     "/usage/bytes_read": 65634,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 131648,
     "bytes_delivered": 65634,
     "read_calls": 3
   },
@@ -83,7 +83,7 @@
     "/size": 1048674,
     "/sources/0/bytes_read": 1048674,
     "/usage/bytes_read": 1048674,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 1180224,
     "bytes_delivered": 1048674,
     "read_calls": 20
   }

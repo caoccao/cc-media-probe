@@ -30,7 +30,19 @@ use crate::toy::walker::{Finding, FindingKind};
 
 /// The diagnostic of `finding`.
 pub(crate) fn diagnostic(finding: &Finding) -> Diagnostic {
-  let (severity, code, message) = match finding.kind {
+  let (severity, code, message) = description(finding.kind);
+  Diagnostic::of_primary(
+    severity,
+    DiagnosticCode::new(code),
+    message,
+    finding.offset,
+    finding.stream,
+  )
+}
+
+/// The severity, the code and the message of a diagnostic of `kind`.
+pub(crate) fn description(kind: FindingKind) -> (Severity, &'static str, &'static str) {
+  match kind {
     FindingKind::UnknownElement => (Severity::Information, UNKNOWN_ELEMENT_CODE, UNKNOWN_ELEMENT_MESSAGE),
     FindingKind::BadBody => (Severity::Warning, BAD_BODY_CODE, BAD_BODY_MESSAGE),
     FindingKind::ElementOverrunsParent => (
@@ -49,12 +61,5 @@ pub(crate) fn diagnostic(finding: &Finding) -> Diagnostic {
       SIZE_BEYOND_EXACT_RANGE_CODE,
       SIZE_BEYOND_EXACT_RANGE_MESSAGE,
     ),
-  };
-  Diagnostic::of_primary(
-    severity,
-    DiagnosticCode::new(code),
-    message,
-    finding.offset,
-    finding.stream,
-  )
+  }
 }

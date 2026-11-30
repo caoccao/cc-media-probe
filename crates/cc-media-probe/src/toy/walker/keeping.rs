@@ -1,0 +1,149 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! What the walk keeps for the report (`docs/design/toy-format.md` section 5), each charged to the retained data at
+//! what its entry in the report costs before it is kept (plan section 7.5): a diagnostic, within the diagnostics
+//! limit, or else counted, without a part that it stopped; a title, which the tags lack where it does not fit; a
+//! stream, counted as a declaration not kept where it does not fit, which discovery lacks; and an expected
+//! companion, counted as a reference not kept, which the companions lack. The walk's own record of each is a
+//! segment of working memory, which ends the walk where it does not fit; the item that it would have held is counted
+//! as not kept then too, beside the working memory, as the maintainer chose at the review of plan Phase 3, task 7,
+//! which read a stream, a diagnostic and a companion read whole and dropped uncounted.
+
+use super::findings::{Finding, FindingKind, Shortfall};
+use super::state::{DeclaredStream, Walk};
+use crate::Limit;
+use crate::completeness::Part;
+use crate::input::Room;
+use crate::toy::constants::CODE_LENGTH;
+use crate::toy::report::{diagnostic_charge, reference_charge, stream_charge, title_charge};
+use crate::utilities::widen;
+
+impl Walk {
+  /// Records a diagnostic at `offset` within the diagnostics limit (plan section 7.5).
+  pub(crate) fn diagnose(&mut self, room: &mut dyn Room, offset: u64, kind: FindingKind, stream: Option<usize>) {
+    self.record(room, Some(offset), kind, stream);
+  }
+
+  /// Records a diagnostic at `offset`, or of the whole input, within the diagnostics limit and the retained data;
+  /// beyond either, the diagnostic is counted and the limit marked exhausted, without a part that it stopped.
+  pub(crate) fn record(&mut self, room: &mut dyn Room, offset: Option<u64>, kind: FindingKind, stream: Option<usize>) {
+    let within = widen(self.diagnostics.len()) < self.budget.limits().diagnostics();
+    let charge = diagnostic_charge(kind);
+    if !within {
+      self.budget.exhaust(&Limit::Diagnostics);
+    }
+    if !within || self.budget.charge_retained(charge).is_err() {
+      self.omitted_diagnostics = self.omitted_diagnostics.saturating_add(1);
+      return;
+    }
+    let finding = Finding { offset, kind, stream };
+    if self.diagnostics.push(&mut self.budget, room, finding).is_err() {
+      self.budget.release_retained(charge);
+      self.omitted_diagnostics = self.omitted_diagnostics.saturating_add(1);
+      self.out_of_memory();
+    }
+  }
+
+  /// Keeps a title, with the text of `text` where it is given, read with U+FFFD for bytes that are not UTF-8, or
+  /// else without a text. The first title brings the report's tag set of the whole file with it.
+  pub(crate) fn keep_title(&mut self, room: &mut dyn Room, text: Option<&[u8]>) {
+    let entry = title_charge(self.titles.is_empty());
+    let kept = match text {
+      Some(bytes) => self.budget.retain_text(bytes, entry).map(Some),
+      None => self.budget.charge_retained(entry).map(|()| None),
+    };
+    let title = match kept {
+      Ok(title) => title,
+      Err(Limit::WorkingMemory) => return self.out_of_memory(),
+      Err(limit) => return self.fall_short(&[Part::Tags], &Shortfall::Limit(limit)),
+    };
+    let charged = entry.saturating_add(title.as_ref().map_or(0, |text| widen(text.capacity())));
+    if self.titles.push(&mut self.budget, room, title).is_err() {
+      self.budget.release_retained(charged);
+      self.out_of_memory();
+    }
+  }
+
+  /// Keeps the position of a title element that the walk read, which a later reference may name.
+  pub(crate) fn keep_title_element(&mut self, room: &mut dyn Room, position: u64) {
+    if self.title_elements.push(&mut self.budget, room, position).is_err() {
+      self.out_of_memory();
+    }
+  }
+
+  /// Keeps the stream that a declaration of `number` and `codec` states, within the stream limit and the retained
+  /// data; beyond either, the declaration is counted and not kept, and discovery lacks it.
+  pub(crate) fn keep_stream(&mut self, room: &mut dyn Room, number: u8, codec: [u8; CODE_LENGTH]) {
+    let refused = if widen(self.streams.len()) < self.budget.limits().streams() {
+      self.budget.charge_retained(stream_charge(number)).err()
+    } else {
+      Some(Limit::Streams)
+    };
+    if let Some(limit) = refused {
+      self.omitted_declarations = self.omitted_declarations.saturating_add(1);
+      return self.fall_short(&[Part::Discovery], &Shortfall::Limit(limit));
+    }
+    if self
+      .streams
+      .push(&mut self.budget, room, DeclaredStream { number, codec })
+      .is_err()
+    {
+      self.budget.release_retained(stream_charge(number));
+      self.omitted_declarations = self.omitted_declarations.saturating_add(1);
+      self.out_of_memory();
+    }
+  }
+
+  /// Lists the companion that a validated `identifier` names, once, or one without a name, within the retained
+  /// data; beyond it, the reference is counted and not listed, and the companions lack it. The companions lack
+  /// what lookup would find while it is not enabled (plan Phase 14, task 1): their own reason, recorded once, whatever
+  /// else the companion meets, as the review of plan Phase 3, task 7, found of a set that cannot grow. A set that
+  /// cannot grow looked the identifier up first, so the companion is new, and it is counted as not listed.
+  pub(crate) fn expect_companion(&mut self, room: &mut dyn Room, identifier: Option<&str>) {
+    match self.catalog.find(&mut self.budget, room, identifier) {
+      Ok(true) => self.list_companion(room, identifier),
+      Ok(false) => {}
+      Err(_) => self.not_listed(),
+    }
+    self.fall_short(&[Part::Companions], &Shortfall::CompanionsNotEnabled);
+  }
+
+  /// Counts a companion that the file names for the first time and that the walk's storage cannot hold, which ends
+  /// the walk.
+  fn not_listed(&mut self) {
+    self.omitted_references = self.omitted_references.saturating_add(1);
+    self.out_of_memory();
+  }
+
+  /// Lists a companion that the file names for the first time, within the retained data.
+  fn list_companion(&mut self, room: &mut dyn Room, identifier: Option<&str>) {
+    let charge = reference_charge(identifier);
+    if let Err(limit) = self.budget.charge_retained(charge) {
+      self.omitted_references = self.omitted_references.saturating_add(1);
+      return self.fall_short(&[Part::Companions], &Shortfall::Limit(limit));
+    }
+    if self
+      .catalog
+      .list(&mut self.budget, room, identifier.map(str::to_owned))
+      .is_err()
+    {
+      self.budget.release_retained(charge);
+      self.not_listed();
+    }
+  }
+}

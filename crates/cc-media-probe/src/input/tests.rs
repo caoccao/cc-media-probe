@@ -16,14 +16,15 @@
 */
 
 //! The sources that the input layer's tests share: an internal source that only reads through futures that wait,
-//! and a raw input that is interrupted before each call and fails from a position on.
+//! a raw input that is interrupted before each call and fails from a position on, and a raw input whose length is
+//! unknown or whose length query fails.
 
 use std::future::Future;
 use std::io;
 use std::pin::{Pin, pin};
 use std::task::{Context, Poll, Waker};
 
-use super::{Delivery, Failure, InternalSource, RawPositional, RawSequential};
+use super::{Budget, Delivery, Failure, InternalSource, RawPositional, RawSequential, Refusal, Refused};
 
 /// Polls `future` until it is ready, with a waker that does nothing, and gives its output and the polls it took.
 pub(crate) fn run<Output>(future: impl Future<Output = Output>) -> (Output, usize) {
@@ -96,31 +97,44 @@ impl Scripted<'_> {
     }
   }
 
-  /// What a read at `position` gives.
-  fn answer(&mut self, position: u64, buffer: &mut [u8]) -> Result<Delivery, Failure> {
+  /// What a read at `position` gives, within the read allowance of `budget`.
+  fn answer(&mut self, budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Result<Delivery, Failure> {
     if let Some((_, kind)) = self.failing.filter(|(from, _)| position >= *from) {
       let cause = io::Error::from(kind);
-      return Err(Failure { position, cause });
+      return Err(Failure {
+        position: Some(position),
+        cause,
+      });
     }
     if self.unavailable.is_some_and(|from| position >= from) {
       return Ok(Delivery::Unavailable);
     }
     let start = usize::try_from(position).unwrap().min(self.bytes.len());
     let available = &self.bytes[start..];
-    let count = buffer.len().min(available.len()).min(self.piece);
+    let wanted = buffer.len().min(available.len()).min(self.piece);
+    let count = budget.allowance(wanted);
+    if count == 0 && wanted > 0 {
+      return Ok(Delivery::Limited(Refused::at(Refusal::BytesRead, position)));
+    }
     buffer[..count].copy_from_slice(&available[..count]);
     self.delivered = self.delivered.saturating_add(count as u64);
+    budget.count_read(count);
     Ok(Delivery::Bytes(count))
   }
 }
 
 impl InternalSource for Scripted<'_> {
-  fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = Result<Delivery, Failure>> {
-    let value = Some(self.answer(position, buffer));
+  fn read_at(
+    &mut self,
+    budget: &mut Budget,
+    position: u64,
+    buffer: &mut [u8],
+  ) -> impl Future<Output = Result<Delivery, Failure>> {
+    let value = Some(self.answer(budget, position, buffer));
     PendingOnce { value, pending: true }
   }
 
-  fn read_now(&mut self, _position: u64, _buffer: &mut [u8]) -> Option<Delivery> {
+  fn read_now(&mut self, _budget: &mut Budget, _position: u64, _buffer: &mut [u8]) -> Option<Delivery> {
     None
   }
 
@@ -201,5 +215,32 @@ impl RawSequential for Interrupting<'_> {
       self.cursor = self.cursor.saturating_add(count);
     }
     std::future::ready(delivered)
+  }
+}
+
+/// A raw positional input of `bytes` that does not know its length, or whose length query fails with `failing`.
+pub(crate) struct Unmeasured<'bytes> {
+  bytes: &'bytes [u8],
+  failing: Option<io::ErrorKind>,
+}
+
+impl Unmeasured<'_> {
+  /// The input over `bytes`.
+  pub(crate) fn new(bytes: &[u8], failing: Option<io::ErrorKind>) -> Unmeasured<'_> {
+    Unmeasured { bytes, failing }
+  }
+}
+
+impl RawPositional for Unmeasured<'_> {
+  fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = io::Result<usize>> {
+    let start = usize::try_from(position).unwrap().min(self.bytes.len());
+    let available = &self.bytes[start..];
+    let count = buffer.len().min(available.len());
+    buffer[..count].copy_from_slice(&available[..count]);
+    std::future::ready(Ok(count))
+  }
+
+  fn length(&mut self) -> impl Future<Output = io::Result<Option<u64>>> {
+    std::future::ready(self.failing.map_or(Ok(None), |kind| Err(io::Error::from(kind))))
   }
 }

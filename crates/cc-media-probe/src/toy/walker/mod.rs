@@ -26,13 +26,16 @@ mod constants;
 mod cursor;
 mod element_action;
 mod findings;
+mod identifier_set;
+mod keeping;
+mod navigation;
 mod requests;
 mod state;
 mod walk;
 
 pub(crate) use constants::WALKED_PARTS;
 pub(crate) use findings::{Finding, FindingKind, Shortfall};
-pub(crate) use state::{DeclaredStream, Walk};
+pub(crate) use state::{DeclaredStream, Listing, RecordedReason, Walk};
 pub(crate) use walk::walk_file;
 
 #[cfg(test)]

@@ -1,0 +1,114 @@
+description: title references that cycle through nine titles, each in a cache block of its own
+source: the toy format of this project and its codec, docs/design/toy-format.md sections 2 and 5
+target: toy
+outcome: report
+length: 607536
+# The I/O spike's case of title references that use up a seekable reader's read limit under the default limits,
+# which the fifth review of the G3.2 proposal found (docs/design/test-kit.md section 4.1; plan Phase 3, task 7).
+# Nine titles start nine blocks of 64 KiB, and 1,107 references after them name the titles in turn. A block cache
+# of 8 blocks holds the references' block and 7 of the titles', so each reference reads its title's block again,
+# 64 KiB, and the default read limit of 64 MiB runs out after about 1,000 of them: the seekable adapters cut the
+# walk short with the read limit named. Bytes in memory copy only each title's header and text, and a forward-only
+# window of 1 MiB holds the whole file, so neither meets the limit.
+default: outcomes=per_adapter
+---
+## Toy format (docs/design/toy-format.md section 2.1): the file header
+"CCToy" 00              # signature, "CCToy" and a zero byte
+01                      # version 1
+00                      # flags: none is defined
+00 00 00 0c             # offset of the first element: 12, right after the header
+
+## Toy format (section 2.3): title 1 of 9, element TITL, at offset 12
+"TITL"                  # code
+00 00 00 01             # length of the body: 1
+"a"                     # the title's text
+
+## Toy format (section 2.3): an element of a code that this version does not know, which fills the block
+"JUNK"                  # code
+00 00 ff e3             # length of the body: 65507
+00 * 65507              # the body, passed over
+
+## Toy format (section 2.3): title 2 of 9, element TITL, at offset 65536
+"TITL"                  # code
+00 00 00 01             # length of the body: 1
+"b"                     # the title's text
+
+## Toy format (section 2.3): an element of a code that this version does not know, which fills the block
+"JUNK"                  # code
+00 00 ff ef             # length of the body: 65519
+00 * 65519              # the body, passed over
+
+## Toy format (section 2.3): title 3 of 9, element TITL, at offset 131072
+"TITL"                  # code
+00 00 00 01             # length of the body: 1
+"c"                     # the title's text
+
+## Toy format (section 2.3): an element of a code that this version does not know, which fills the block
+"JUNK"                  # code
+00 00 ff ef             # length of the body: 65519
+00 * 65519              # the body, passed over
+
+## Toy format (section 2.3): title 4 of 9, element TITL, at offset 196608
+"TITL"                  # code
+00 00 00 01             # length of the body: 1
+"d"                     # the title's text
+
+## Toy format (section 2.3): an element of a code that this version does not know, which fills the block
+"JUNK"                  # code
+00 00 ff ef             # length of the body: 65519
+00 * 65519              # the body, passed over
+
+## Toy format (section 2.3): title 5 of 9, element TITL, at offset 262144
+"TITL"                  # code
+00 00 00 01             # length of the body: 1
+"e"                     # the title's text
+
+## Toy format (section 2.3): an element of a code that this version does not know, which fills the block
+"JUNK"                  # code
+00 00 ff ef             # length of the body: 65519
+00 * 65519              # the body, passed over
+
+## Toy format (section 2.3): title 6 of 9, element TITL, at offset 327680
+"TITL"                  # code
+00 00 00 01             # length of the body: 1
+"f"                     # the title's text
+
+## Toy format (section 2.3): an element of a code that this version does not know, which fills the block
+"JUNK"                  # code
+00 00 ff ef             # length of the body: 65519
+00 * 65519              # the body, passed over
+
+## Toy format (section 2.3): title 7 of 9, element TITL, at offset 393216
+"TITL"                  # code
+00 00 00 01             # length of the body: 1
+"g"                     # the title's text
+
+## Toy format (section 2.3): an element of a code that this version does not know, which fills the block
+"JUNK"                  # code
+00 00 ff ef             # length of the body: 65519
+00 * 65519              # the body, passed over
+
+## Toy format (section 2.3): title 8 of 9, element TITL, at offset 458752
+"TITL"                  # code
+00 00 00 01             # length of the body: 1
+"h"                     # the title's text
+
+## Toy format (section 2.3): an element of a code that this version does not know, which fills the block
+"JUNK"                  # code
+00 00 ff ef             # length of the body: 65519
+00 * 65519              # the body, passed over
+
+## Toy format (section 2.3): title 9 of 9, element TITL, at offset 524288
+"TITL"                  # code
+00 00 00 01             # length of the body: 1
+"i"                     # the title's text
+
+## Toy format (section 2.3): an element of a code that this version does not know, which fills the block
+"JUNK"                  # code
+00 00 ff ef             # length of the body: 65519
+00 * 65519              # the body, passed over
+
+## Toy format (section 2.3): title references, element TREF, each "TREF", a length of 8 and the offset of a title
+# One cycle of nine references, to the titles at 12, 65536, 131072, 196608, 262144, 327680, 393216, 458752 and
+# 524288, repeated 123 times.
+5452454600000008000000000000000c5452454600000008000000000001000054524546000000080000000000020000545245460000000800000000000300005452454600000008000000000004000054524546000000080000000000050000545245460000000800000000000600005452454600000008000000000007000054524546000000080000000000080000 * 123 # the references

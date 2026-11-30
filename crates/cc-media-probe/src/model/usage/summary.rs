@@ -149,13 +149,16 @@ impl Usage {
     }
   }
 
-  /// The usage of a probe that charged `work_units`, read `bytes_read` from its sources and retained
-  /// `retained_data`, and nothing else, as the budget of plan Phase 3, task 6, counts; task 7 charges the rest. Only
-  /// the toy walker reads its input before the detection inventory of task 18, in repository builds and fuzzing.
+  /// The usage of a probe that read `bytes_read` from its sources, held at most `peak_working_memory` of working
+  /// memory, retained `retained_data` and charged `work_units`, and nothing else, as the budget of plan Phase 3,
+  /// task 7, counts: the retained payloads and the counters of companion lookup join it with their first consumer,
+  /// and the decompressed output with task 14. Only the toy walker reads its input before the detection inventory of
+  /// task 18, in repository builds and fuzzing.
   #[cfg(any(fuzzing, cc_media_probe_repository))]
-  pub(crate) fn counted(work_units: u64, bytes_read: u64, retained_data: u64) -> Usage {
+  pub(crate) fn counted(bytes_read: u64, peak_working_memory: u64, retained_data: u64, work_units: u64) -> Usage {
     Usage {
       bytes_read,
+      peak_working_memory,
       retained_data,
       work_units,
       ..Usage::unused()

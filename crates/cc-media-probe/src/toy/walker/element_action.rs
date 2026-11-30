@@ -23,10 +23,10 @@
 use super::constants::WALKED_PARTS;
 use super::cursor::{Action, Cursor, OpenList};
 use super::findings::{FindingKind, Shortfall};
-use super::state::{DeclaredStream, Walk};
+use super::state::Walk;
 use crate::Limit;
 use crate::completeness::Part;
-use crate::input::Filled;
+use crate::input::{Filled, Room};
 use crate::toy::codec::{Framing, Representation};
 use crate::toy::constants::{
   CODE_LENGTH, COMPANION_CODE, DOUBLE_WORD_LENGTH, ELEMENT_HEADER_LENGTH, LIST_CODE, MAXIMUM_TEXT_LENGTH, PACKET_CODE,
@@ -34,6 +34,7 @@ use crate::toy::constants::{
 };
 use crate::toy::element::Element;
 use crate::toy::identifier::validated;
+use crate::utilities::widen;
 
 /// The title element that a reference at `element` names at `offset`, whose header was read as `header`: a title
 /// element that ends before the reference starts, so its text can never be the reference itself or what follows it,
@@ -60,17 +61,27 @@ fn is_at_most(length: u64, maximum: usize) -> bool {
 impl Walk {
   /// What `element` asks of the walker. An element that runs beyond its list ends the list, which is damaged; a
   /// list deeper than the nesting limit is skipped whole, with the limit named; a title element or a reference is
-  /// passed over unread where the tags were not requested.
-  pub(crate) fn action(&mut self, cursor: &mut Cursor, element: &Element) -> Action {
+  /// passed over unread where the tags were not requested. The stack of open lists is a buffer that the walk
+  /// requires, so a list that it cannot hold ends the walk.
+  pub(crate) fn action(&mut self, room: &mut dyn Room, cursor: &mut Cursor, element: &Element) -> Action {
     if self.lists.last().is_some_and(|list| element.body_end > list.end) {
-      self.damaged(element.position, FindingKind::ElementOverrunsParent);
-      self.leave(cursor);
+      self.damaged(room, element.position, FindingKind::ElementOverrunsParent);
+      self.leave(room, cursor);
       return Action::Moved;
     }
     let length = element.body_length();
     match element.code {
       TITLE_CODE | TITLE_REFERENCE_CODE if !self.requests.tags => Action::Skip,
-      LIST_CODE if u64::try_from(self.lists.len()).is_ok_and(|depth| depth < self.budget.limits().nesting_depth()) => {
+      LIST_CODE if widen(self.lists.len()) < self.budget.limits().nesting_depth() => {
+        let lists = &mut self.lists;
+        if self
+          .budget
+          .require(Some(room), |budget| budget.try_reserve_one(lists))
+          .is_err()
+        {
+          self.out_of_memory();
+          return Action::Moved;
+        }
         self.lists.push(OpenList {
           position: element.position,
           end: element.body_end,
@@ -79,88 +90,79 @@ impl Walk {
         Action::Moved
       }
       LIST_CODE => {
-        self.diagnose(element.position, FindingKind::NestingTooDeep, None);
         self.fall_short(&WALKED_PARTS, &Shortfall::Limit(Limit::NestingDepth));
+        self.diagnose(room, element.position, FindingKind::NestingTooDeep, None);
         Action::Skip
       }
       STREAM_CODE if is_length(length, STREAM_BODY_LENGTH) => Action::Body,
       TITLE_CODE | COMPANION_CODE if is_at_most(length, MAXIMUM_TEXT_LENGTH) => Action::Body,
       TITLE_REFERENCE_CODE if is_length(length, DOUBLE_WORD_LENGTH) => Action::Reference,
-      PACKET_CODE if length >= u64::try_from(STREAM_NUMBER_LENGTH).unwrap_or(u64::MAX) => Action::Packet,
-      STREAM_CODE => self.bad_body(element, &[Part::Discovery]),
-      TITLE_CODE | TITLE_REFERENCE_CODE => self.bad_title(element),
+      PACKET_CODE if length >= widen(STREAM_NUMBER_LENGTH) => Action::Packet,
+      STREAM_CODE => self.bad_body(room, element, &[Part::Discovery]),
+      TITLE_CODE | TITLE_REFERENCE_CODE => self.bad_title(room, element),
       COMPANION_CODE => {
-        self.keep_header(element);
-        self.bad_body(element, &[])
+        self.keep_header(room, element);
+        self.bad_body(room, element, &[])
       }
-      PACKET_CODE => self.bad_body(element, &[]),
+      PACKET_CODE => self.bad_body(room, element, &[]),
       _ => {
-        self.diagnose(element.position, FindingKind::UnknownElement, None);
+        self.diagnose(room, element.position, FindingKind::UnknownElement, None);
         Action::Skip
       }
     }
   }
 
-  /// Passes over an element whose body does not have its code's form, which `parts` lack.
-  fn bad_body(&mut self, element: &Element, parts: &[Part]) -> Action {
-    self.diagnose(element.position, FindingKind::BadBody, None);
+  /// Passes over an element whose body does not have its code's form, which `parts` lack. The reason comes before
+  /// the diagnostic, as `navigation.rs` says.
+  fn bad_body(&mut self, room: &mut dyn Room, element: &Element, parts: &[Part]) -> Action {
     self.fall_short(parts, &Shortfall::DamagedStructure);
+    self.diagnose(room, element.position, FindingKind::BadBody, None);
     Action::Skip
   }
 
   /// Keeps what the header of `element` establishes where its body cannot be read, whether the input ended inside
-  /// it, the range left the window, a read of it failed or it does not have its code's form: a title element or a
-  /// reference gives a title without its text, and a companion element a companion without a name, as the review of
-  /// plan Phase 3, task 6, asked of a read that fails.
-  pub(crate) fn keep_header(&mut self, element: &Element) {
+  /// it, the range left the window, a limit refused the read, a read of it failed or it does not have its code's
+  /// form: a title element or a reference gives a title without its text, and a companion element a companion
+  /// without a name, as the review of plan Phase 3, task 6, asked of a read that fails.
+  pub(crate) fn keep_header(&mut self, room: &mut dyn Room, element: &Element) {
     match element.code {
-      TITLE_CODE | TITLE_REFERENCE_CODE => self.titles.push(None),
-      COMPANION_CODE => self.expect_companion(None),
+      TITLE_CODE | TITLE_REFERENCE_CODE => self.keep_title(room, None),
+      COMPANION_CODE => self.expect_companion(room, None),
       _ => {}
     }
   }
 
   /// Takes in a short body that was read as `filled`, and says whether the walk goes on: not where the input ended
-  /// inside it. A header already says what its element is, so what it establishes is kept before the truncation is
-  /// recorded.
-  pub(crate) fn take_body(&mut self, element: &Element, filled: Filled, body: &[u8]) -> bool {
+  /// inside it or a limit refused it. A header already says what its element is, so what it establishes is kept
+  /// before the shortfall is recorded.
+  pub(crate) fn take_body(&mut self, room: &mut dyn Room, element: &Element, filled: Filled, body: &[u8]) -> bool {
     if filled != Filled::Complete {
-      self.keep_header(element);
-      self.cut_short(element.position, filled);
+      self.keep_header(room, element);
+      self.cut_short(room, element.position, filled);
       return false;
     }
     match element.code {
-      STREAM_CODE => self.declare(element, body),
+      STREAM_CODE => self.declare(room, element, body),
       TITLE_CODE => {
-        self.titles.push(Some(String::from_utf8_lossy(body).into_owned()));
-        self.title_elements.push(element.position);
+        self.keep_title(room, Some(body));
+        self.keep_title_element(room, element.position);
       }
       COMPANION_CODE => {
         let identifier = validated(body);
         if identifier.is_none() {
-          self.diagnose(element.position, FindingKind::InvalidIdentifier, None);
+          self.diagnose(room, element.position, FindingKind::InvalidIdentifier, None);
         }
-        self.expect_companion(identifier);
+        self.expect_companion(room, identifier);
       }
       _ => {}
     }
-    true
-  }
-
-  /// Lists the companion that a validated `identifier` names, or one without a name, which the companions lack
-  /// while lookup is not enabled (plan Phase 14, task 1): their own reason, recorded once.
-  fn expect_companion(&mut self, identifier: Option<&str>) {
-    match identifier {
-      Some(identifier) => self.catalog.add(identifier),
-      None => self.catalog.add_unnamed(),
-    }
-    self.fall_short(&[Part::Companions], &Shortfall::CompanionsNotEnabled);
+    !self.ended
   }
 
   /// Declares a stream: its number, its framing mode, its representation and its codec. Another framing or
   /// representation is a bad body; a second declaration of a number is ignored; a declaration beyond the stream
   /// limit is counted, not kept (plan section 7.5).
-  fn declare(&mut self, element: &Element, body: &[u8]) {
+  fn declare(&mut self, room: &mut dyn Room, element: &Element, body: &[u8]) {
     // stream number, framing, representation (section 2.3)
     let Some((&[number, framing, representation], codec)) = body.split_first_chunk::<STREAM_HEAD_LENGTH>() else {
       return;
@@ -171,73 +173,69 @@ impl Walk {
       Representation::from_code(representation),
       <[u8; CODE_LENGTH]>::try_from(codec),
     ) else {
-      self.bad_body(element, &[Part::Discovery]);
+      self.bad_body(room, element, &[Part::Discovery]);
       return;
     };
     if self.declared.get(usize::from(number)) == Some(&true) {
       let stream = self.stream_index(number);
-      return self.diagnose(element.position, FindingKind::DuplicateStream, stream);
+      return self.diagnose(room, element.position, FindingKind::DuplicateStream, stream);
     }
     if let Some(slot) = self.declared.get_mut(usize::from(number)) {
       *slot = true;
     }
-    if u64::try_from(self.streams.len()).is_ok_and(|kept| kept < self.budget.limits().streams()) {
-      self.streams.push(DeclaredStream { number, codec });
-    } else {
-      self.omitted_declarations = self.omitted_declarations.saturating_add(1);
-      self.fall_short(&[Part::Discovery], &Shortfall::Limit(Limit::Streams));
-    }
+    self.keep_stream(room, number, codec);
   }
 
   /// Takes in the stream number of the packet at `element`, read as `filled`, and says whether the walk goes on. A
   /// stream that no declaration names gives a diagnostic. The header assembler of plan Phase 3, task 16, offers the
   /// payload to its stream.
-  pub(crate) fn take_packet(&mut self, element: &Element, filled: Filled, number: u8) -> bool {
+  pub(crate) fn take_packet(&mut self, room: &mut dyn Room, element: &Element, filled: Filled, number: u8) -> bool {
     if filled != Filled::Complete {
-      self.cut_short(element.position, filled);
+      self.cut_short(room, element.position, filled);
       return false;
     }
     if self.declared.get(usize::from(number)) != Some(&true) {
-      self.diagnose(element.position, FindingKind::UndeclaredStream, None);
+      self.diagnose(room, element.position, FindingKind::UndeclaredStream, None);
     }
-    true
+    !self.ended
   }
 
   /// Whether the reference at `element` names, at `offset`, a title element that the walk read before it. Any other
   /// target is a bad body, and nothing is read for it.
-  pub(crate) fn names_title(&mut self, element: &Element, offset: u64) -> bool {
-    let recorded = offset < element.position && self.title_elements.binary_search(&offset).is_ok();
+  pub(crate) fn names_title(&mut self, room: &mut dyn Room, element: &Element, offset: u64) -> bool {
+    let recorded = offset < element.position && self.title_elements.contains_sorted(&offset);
     if !recorded {
-      self.bad_title(element);
+      self.bad_title(room, element);
     }
     recorded
   }
 
   /// Takes in the text of the title that the reference at `element` gives, read as `filled`, and says whether the
-  /// walk goes on. A reference whose offset or target text the input cuts is a title without its text.
-  pub(crate) fn take_title(&mut self, element: &Element, filled: Filled, text: &[u8]) -> bool {
+  /// walk goes on. A reference whose offset or target text the input cuts, or a limit refuses, is a title without
+  /// its text.
+  pub(crate) fn take_title(&mut self, room: &mut dyn Room, element: &Element, filled: Filled, text: &[u8]) -> bool {
     if filled != Filled::Complete {
-      self.keep_header(element);
-      self.cut_short(element.position, filled);
+      self.keep_header(room, element);
+      self.cut_short(room, element.position, filled);
       return false;
     }
-    self.titles.push(Some(String::from_utf8_lossy(text).into_owned()));
-    true
+    self.keep_title(room, Some(text));
+    !self.ended
   }
 
   /// Takes in a title reference whose target has left a forward-only input's window: a title without its text, which
   /// the tags lack, and the walk goes on (D9; `docs/design/toy-format.md` section 5).
-  pub(crate) fn unreadable_title(&mut self, element: &Element) -> bool {
-    self.keep_header(element);
-    self.unavailable(element.position, &[Part::Tags]);
-    true
+  pub(crate) fn unreadable_title(&mut self, room: &mut dyn Room, element: &Element) -> bool {
+    self.keep_header(room, element);
+    self.unavailable(room, element.position, &[Part::Tags]);
+    !self.ended
   }
 
   /// Passes over a title element or a reference whose body does not have its code's form, or a reference whose
   /// target is no title element: a title without its text, and a bad body of the tags.
-  pub(crate) fn bad_title(&mut self, element: &Element) -> Action {
-    self.keep_header(element);
-    self.bad_body(element, &[Part::Tags])
+  pub(crate) fn bad_title(&mut self, room: &mut dyn Room, element: &Element) -> Action {
+    self.keep_header(room, element);
+    self.bad_body(room, element, &[Part::Tags])
   }
 }
 
@@ -247,10 +245,12 @@ mod tests {
 
   use cc_media_probe_testkit::builder::toy::ToyElement;
 
-  use super::super::tests::{DAMAGED, TRUNCATED, file, findings, firsts, titles, walked, walked_under};
+  use super::super::tests::{
+    DAMAGED, TRUNCATED, expected, file, findings, firsts, reasons, streams, titles, walked, walked_under,
+  };
   use super::super::{FindingKind, Shortfall, Walk, walk_file};
   use crate::completeness::Part;
-  use crate::input::{Delivery, Failure, InternalSource, Memory, poll_once};
+  use crate::input::{Budget, Delivery, Failure, InternalSource, Memory, poll_once};
   use crate::{Limits, Prober};
 
   /// A source whose bytes become `after` once the header at 12 is read a second time, as a file that changes
@@ -262,11 +262,16 @@ mod tests {
   }
 
   impl InternalSource for Rewritten {
-    fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = Result<Delivery, Failure>> {
-      std::future::ready(Ok(self.read_now(position, buffer).unwrap()))
+    fn read_at(
+      &mut self,
+      budget: &mut Budget,
+      position: u64,
+      buffer: &mut [u8],
+    ) -> impl Future<Output = Result<Delivery, Failure>> {
+      std::future::ready(Ok(self.read_now(budget, position, buffer).unwrap()))
     }
 
-    fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<Delivery> {
+    fn read_now(&mut self, budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Option<Delivery> {
       if position == 12 && buffer.len() == 8 {
         self.header_reads = self.header_reads.saturating_add(1);
       }
@@ -275,7 +280,7 @@ mod tests {
       } else {
         &self.before
       };
-      Memory::new(bytes).read_now(position, buffer)
+      Memory::new(bytes).read_now(budget, position, buffer)
     }
 
     fn delivered_before(&self, position: u64) -> bool {
@@ -312,7 +317,7 @@ mod tests {
       ToyElement::new(*b"PACK", &[]),
       ToyElement::packet(9, &[0]),
     ]);
-    assert_eq!(walk.streams, []);
+    assert_eq!(streams(&walk), []);
     assert_eq!(
       findings(&walk),
       [
@@ -372,7 +377,7 @@ mod tests {
       ToyElement::companion(&"z".repeat(256)),
       ToyElement::companion("nul"),
     ]);
-    assert_eq!(walk.catalog.expected(), [Some("first".to_owned()), None, None, None]);
+    assert_eq!(expected(&walk), [Some("first"), None, None, None]);
     assert_eq!(
       findings(&walk),
       [
@@ -381,14 +386,14 @@ mod tests {
         (FindingKind::InvalidIdentifier, 318),
       ]
     );
-    assert_eq!(walk.reasons, [(Part::Companions, Shortfall::CompanionsNotEnabled)]);
+    assert_eq!(reasons(&walk), [(Part::Companions, Shortfall::CompanionsNotEnabled)]);
   }
 
   #[test]
   fn expects_a_companion_whose_identifier_the_input_cuts_before_it_records_the_truncation() {
     let whole = file(vec![ToyElement::companion("abcde")]);
     let walk = walked_under(&whole[..22], &Limits::new());
-    assert_eq!(walk.catalog.expected(), [None]);
+    assert_eq!(expected(&walk), [None]);
     assert_eq!(findings(&walk), [(FindingKind::TruncatedElement, 12)]);
     assert_eq!(
       firsts(&walk),

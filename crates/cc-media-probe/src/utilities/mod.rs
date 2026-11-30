@@ -24,6 +24,8 @@
 //! between sizes and positions for the input layer, which only they compile until plan Phase 3, task 18.
 
 mod constants;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod decimal;
 mod exact_float;
 mod greatest_common_divisor;
 #[cfg(any(
@@ -41,6 +43,8 @@ mod hexadecimal;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod widths;
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use decimal::{decimal, decimal_length};
 pub(crate) use exact_float::{signed_to_float, unsigned_to_float};
 pub(crate) use greatest_common_divisor::greatest_common_divisor;
 #[cfg(feature = "serde")]

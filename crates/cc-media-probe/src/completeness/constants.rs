@@ -215,22 +215,30 @@ pub const LIMIT_RECORD_MESSAGE: &str = "the limit record names a limit or a part
 #[cfg(feature = "serde")]
 pub const UNSTOPPED_LIMIT_MESSAGE: &str = "a reason names a limit that its record does not say stopped a part";
 
-/// The message of a record that counts an omitted reason without a first reason or the exhausted retained
-/// data, which alone keeps a reason from being kept.
+/// The limits that keep a stored item from being stored, beside which an omitted count stands: the retained data,
+/// which holds what the report keeps, and the working memory, which holds the buffers that keep it on the way there,
+/// as the maintainer chose at the review of plan Phase 3, task 7 (plan section 7.5).
+#[cfg(feature = "serde")]
+pub const STORAGE_LIMITS: [crate::Limit; 2] = [crate::Limit::RetainedData, crate::Limit::WorkingMemory];
+
+/// The message of a record that counts an omitted reason without a first reason or the exhausted retained data or
+/// working memory, which alone keep a reason from being kept.
 #[cfg(feature = "serde")]
 pub const OMITTED_REASONS_MESSAGE: &str = "a limit record that counts an omitted reason has no first reason or has not \
-                                           exhausted the retained data";
+                                           exhausted the retained data or the working memory";
 
 /// The message of a record that counts an omitted reference without the first reason of a part that finds
-/// references and the retained data paired with the part that it stopped first (fifth review of the third slice's
-/// first part).
+/// references and the retained data or the working memory paired with the part that it stopped first (fifth review
+/// of the third slice's first part; review of plan Phase 3, task 7).
 #[cfg(feature = "serde")]
 pub const OMITTED_REFERENCES_MESSAGE: &str = "a limit record that counts an omitted reference does not say that the \
-                                              retained data stopped a part, or a part that finds references";
+                                              retained data or the working memory stopped a part, or a part that finds \
+                                              references";
 
 /// The message of a record that counts an omitted declaration without the first reason of discovery and the stream
-/// limit or retained data paired with the part that it stopped first, or an omitted diagnostic without the exhausted
-/// diagnostics or retained data (fourth and fifth reviews of the third slice's first part).
+/// limit, the retained data or the working memory paired with the part that it stopped first, or an omitted
+/// diagnostic without the exhausted diagnostics, retained data or working memory (fourth and fifth reviews of the
+/// third slice's first part; review of plan Phase 3, task 7).
 #[cfg(feature = "serde")]
 pub const OMITTED_STORAGE_MESSAGE: &str = "a limit record counts an omitted declaration or diagnostic without the \
                                            limit that kept it from being stored";

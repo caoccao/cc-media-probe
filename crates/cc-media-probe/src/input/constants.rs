@@ -15,20 +15,9 @@
 * limitations under the License.
 */
 
-//! The constants of the input layer: the flags of the budget's record of exhausted counters, a fixed-size value
-//! (plan section 7.5), and the internal sizes of the block cache and the forward-only window, which are no limits of
-//! `Limits`. The sizes are the I/O spike's, which G3.1 took as the starting points of plan Phase 3, tasks 5 to 7, on
-//! 2026-11-27 (plan Phase 3, task 2).
-
-use crate::Limit;
-
-/// Each counter that the budget keeps with its flag, in the order of `Limit`, which the record keeps.
-pub const COUNTER_FLAGS: [(Limit, u8); 4] = [
-  (Limit::WorkUnits, 0b0000_0001),
-  (Limit::NestingDepth, 0b0000_0010),
-  (Limit::Streams, 0b0000_0100),
-  (Limit::Diagnostics, 0b0000_1000),
-];
+//! The constants of the input layer: the internal sizes of the block cache and the forward-only window, which are no
+//! limits of `Limits`. The sizes are the I/O spike's, which G3.1 took as the starting points of plan Phase 3, tasks 5
+//! to 7, on 2026-11-27 (plan Phase 3, task 2).
 
 /// The bytes of one block of the block cache, 64 KiB, each block aligned to this size.
 pub const BLOCK_SIZE: usize = 65_536;

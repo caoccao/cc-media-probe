@@ -37,3 +37,4 @@ mod walker;
 
 pub(crate) use codec::{Context, Continuation, Framing, Input, Representation, parse};
 pub(crate) use probe::{detect_format, probe};
+pub(crate) use walker::Walk;

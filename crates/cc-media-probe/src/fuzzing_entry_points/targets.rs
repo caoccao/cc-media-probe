@@ -23,8 +23,7 @@ use super::constants::{INSUFFICIENT_DATA, NO_STREAM_INVENTORY, PENDING, REPORT, 
 use super::encoding::decode_codec;
 use super::reached::{Parser, Reached};
 use crate::input::{Memory, poll_once};
-use crate::source::PrimaryInput;
-use crate::toy::{Continuation, parse, probe};
+use crate::toy::{Continuation, Walk, parse, probe};
 use crate::{ErrorKind, Prober};
 
 /// The toy container's entry point: the input is a whole file, which detection must take for a toy file. Its
@@ -34,7 +33,7 @@ use crate::{ErrorKind, Prober};
 #[must_use]
 pub fn toy(input: &[u8]) -> Reached {
   let prober = Prober::new();
-  match poll_once(probe(&mut Memory::new(input), &prober, &PrimaryInput::default())) {
+  match poll_once(probe(&mut Memory::new(input), &prober, None, &mut Walk::new(&prober))) {
     Some(Ok(report)) => {
       let streams = report
         .streams()

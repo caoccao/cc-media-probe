@@ -1,0 +1,556 @@
+{
+  "async_source": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  },
+  "bytes": {
+    "attachments": [],
+    "chapter_editions": [],
+    "completeness": {
+      "attachments": "not_applicable",
+      "chapters": "not_applicable",
+      "companions": "not_enabled",
+      "detection": "complete",
+      "discovery": "incomplete",
+      "headers": "complete",
+      "reasons": [
+        {
+          "part": "discovery",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        },
+        {
+          "part": "tags",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        },
+        {
+          "part": "companions",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        },
+        {
+          "part": "companions",
+          "reason": {
+            "kind": "companions_not_enabled"
+          }
+        }
+      ],
+      "record": {
+        "exhausted": [
+          "working_memory"
+        ],
+        "first_reasons": [
+          {
+            "part": "discovery",
+            "reason": {
+              "kind": "limit_exhausted",
+              "limit": "working_memory"
+            }
+          },
+          {
+            "part": "tags",
+            "reason": {
+              "kind": "limit_exhausted",
+              "limit": "working_memory"
+            }
+          },
+          {
+            "part": "companions",
+            "reason": {
+              "kind": "limit_exhausted",
+              "limit": "working_memory"
+            }
+          }
+        ],
+        "first_stopped": [
+          {
+            "limit": "working_memory",
+            "part": "discovery"
+          }
+        ],
+        "omitted_declarations": "0",
+        "omitted_diagnostics": "0",
+        "omitted_reasons": "0",
+        "omitted_references": "1"
+      },
+      "tags": "incomplete",
+      "timing": "not_applicable"
+    },
+    "diagnostics": [],
+    "external_references": [],
+    "format": "toy",
+    "inventory_class": "declared",
+    "programs": [],
+    "schema_version": "1.0",
+    "sources": [
+      {
+        "identifier": "0",
+        "outcome": "opened",
+        "role": "primary"
+      }
+    ],
+    "streams": [],
+    "tag_sets": [],
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 768,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 1
+    }
+  },
+  "file": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  },
+  "futures_reader": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  },
+  "futures_stream": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  },
+  "reader": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  },
+  "source": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  },
+  "stream": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  },
+  "tokio_file": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  },
+  "tokio_reader": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  },
+  "tokio_stream": {
+    "candidates": [],
+    "cause_messages": [],
+    "kind": "format_not_determined",
+    "message": "the format could not be determined",
+    "offset": 0,
+    "reason": {
+      "kind": "limit_exhausted",
+      "limit": "working_memory"
+    },
+    "record": {
+      "exhausted": [
+        "working_memory"
+      ],
+      "first_reasons": [
+        {
+          "part": "detection",
+          "reason": {
+            "kind": "limit_exhausted",
+            "limit": "working_memory"
+          }
+        }
+      ],
+      "first_stopped": [
+        {
+          "limit": "working_memory",
+          "part": "detection"
+        }
+      ],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "schema_version": "1.0",
+    "source_identifier": "0",
+    "usage": {
+      "companion_requests": 0,
+      "decompressed_output": 0,
+      "retained_data": 0,
+      "retained_payloads": 0,
+      "sources_opened": 0,
+      "work_units": 0
+    }
+  }
+}

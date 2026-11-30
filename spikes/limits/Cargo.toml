@@ -1,0 +1,45 @@
+# Spike for Phase 3, task 7: the measurements of the toy walker that gate G3.3, the
+# default of every limit of plan section 7.5, rests on. Its own workspace and lock
+# file, excluded from the root workspace (plan section 7.1). It depends on the
+# library and the test kit by path and reaches the toy format through the
+# repository-only entry points, under the repository marker that the root's
+# `.cargo/config.toml` gives every build below it. See README.md.
+
+[package]
+name = "measurements"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+cc-media-probe = { path = "../../crates/cc-media-probe" }
+cc-media-probe-testkit = { path = "../../crates/cc-media-probe-testkit" }
+peak_alloc = "0.3.0"
+
+# One codegen unit, as the I/O spike's benchmark had it, so that the timing does
+# not move with the partition of the build.
+[profile.release]
+codegen-units = 1
+
+# The lint table of the root workspace.
+[lints.rust]
+warnings = { level = "deny", priority = -1 }
+unsafe_code = "forbid"
+missing_docs = "deny"
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(fuzzing)", "cfg(cc_media_probe_repository)"] }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+self_named_module_files = "deny"
+min_ident_chars = "deny"
+single_char_lifetime_names = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"

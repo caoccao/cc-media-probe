@@ -25,19 +25,27 @@
 //!   could not be checked, as the maintainer chose on 2026-11-29;
 //! - a walk stopped before the stream inventory is `NoStreamInventory` with the walk's reason and observations (R20).
 
+use std::path::Path;
+
 use super::constants::{IDENTIFIED_CONFIDENCE, UNCHECKED_CONFIDENCE};
 use super::detection::{Rejection, detect};
-use super::report::{completeness, diagnostic, reason, report};
+use super::report::{diagnostic, error_record, reason, report};
 use super::walker::{Walk, walk_file};
-use crate::completeness::{LimitRecord, Part, PartReason, Reason, ReasonKind};
+use crate::completeness::{LimitRecord, Omitted, Part, PartReason, Reason, ReasonKind};
 use crate::error::{CandidateCheck, Established, Observations};
-use crate::input::{Failure, InternalSource};
+use crate::input::{Budget, Failure, InternalSource, Refusal};
 use crate::model::{Confidence, Detection, Usage};
 use crate::source::{PrimaryInput, SourceEntry, SourceOutcome};
 use crate::{Error, Format, MediaReport, Prober};
 
-/// Probes the toy file that `source` holds, the primary input `primary`, with the options of `prober`: its report,
-/// or the error that ends the probe.
+/// Probes the toy file that `source` holds, the primary input, a file at `path` where the library opened one, with
+/// the options of `prober`, through `walk`, a walk with nothing found yet under those options, which keeps the budget
+/// for the caller to read after: the report, or the error that ends the probe. One budget covers detection and the
+/// walk; the path of the primary input is its first charge to the retained data once detection found the format,
+/// measured before its portable form is built, and a path that the limit cannot hold is left out of its entry, with
+/// the limit exhausted and no part stopped (plan section 7.5, "Paths"). The portable form moves into the one entry
+/// that the probe's ending builds. The source returns every charge of working memory by the end, however the probe
+/// ends.
 ///
 /// # Errors
 ///
@@ -45,42 +53,55 @@ use crate::{Error, Format, MediaReport, Prober};
 pub(crate) async fn probe<Source: InternalSource>(
   source: &mut Source,
   prober: &Prober,
-  primary: &PrimaryInput,
+  path: Option<&Path>,
+  walk: &mut Walk,
 ) -> Result<MediaReport, Error> {
-  let first_element = match detect(source).await {
+  let first_element = match detect(source, &mut walk.budget).await {
     Ok(Ok(first_element)) => first_element,
-    Ok(Err(rejection)) => return Err(rejected(rejection, prober, detection_usage(source))),
-    Err(failure) => return Err(failed_in_detection(failure, detection_usage(source))),
+    Ok(Err(rejection)) => {
+      source.release(&mut walk.budget);
+      return Err(rejected(rejection, prober, &mut walk.budget));
+    }
+    Err(failure) => {
+      source.release(&mut walk.budget);
+      return Err(failed_in_detection(failure, walk.budget.usage()));
+    }
   };
   source.end_detection();
-  let mut walk = Walk::new(prober);
-  walk.budget.count_retained(primary.charge());
-  let walked = walk_file(source, &mut walk, first_element).await;
-  walk.budget.count_read(source.bytes_read());
+  let kept_path = walk.budget.charge_retained(PrimaryInput::charge_of(path)).is_ok();
+  let primary = PrimaryInput::new(path.filter(|_| kept_path));
+  let walked = walk_file(source, walk, first_element).await;
   let bytes_read = source.bytes_read();
   if let Err(failure) = walked {
     walk.source_failed();
+    source.release(&mut walk.budget);
     let entry = primary.entry(SourceOutcome::Failed, bytes_read);
     let established = if walk.reached_inventory {
-      Established::Report(Box::new(report(&walk, None, entry)))
+      Established::Report(Box::new(report(walk, None, entry)))
     } else {
+      let record = error_record(walk);
+      let observations = observations(walk, entry);
       Established::Observed {
         format: Format::Toy,
-        observations: observations(&walk, entry),
+        observations,
         usage: walk.budget.usage(),
-        record: completeness(&walk).record().clone(),
+        record,
       }
     };
-    return Err(Error::source_failed(failure.cause, Some(failure.position), established));
+    return Err(Error::source_failed(failure.cause, failure.position, established));
   }
   if let Some(shortfall) = walk.stopped_before_inventory() {
+    let reason = reason(shortfall);
+    source.release(&mut walk.budget);
+    let record = error_record(walk);
+    let observations = observations(walk, primary.entry(SourceOutcome::Opened, bytes_read));
     return Err(Error::no_stream_inventory(
       Format::Toy,
-      reason(shortfall),
+      reason,
       walk.header_stop,
-      observations(&walk, primary.entry(SourceOutcome::Opened, bytes_read)),
+      observations,
       walk.budget.usage(),
-      completeness(&walk).record().clone(),
+      record,
     ));
   }
   // A length query that fails leaves the length that the reads observed, which the partial report keeps beside the
@@ -89,11 +110,12 @@ pub(crate) async fn probe<Source: InternalSource>(
     Ok(length) => (length, None),
     Err(cause) => (source.observed_length(), Some(cause)),
   };
-  let size = walk.take_length(length);
+  let size = walk.take_length(source, length);
+  source.release(&mut walk.budget);
   let Some(cause) = failed else {
-    return Ok(report(&walk, size, primary.entry(SourceOutcome::Opened, bytes_read)));
+    return Ok(report(walk, size, primary.entry(SourceOutcome::Opened, bytes_read)));
   };
-  let partial = report(&walk, size, primary.entry(SourceOutcome::Failed, bytes_read));
+  let partial = report(walk, size, primary.entry(SourceOutcome::Failed, bytes_read));
   Err(Error::source_failed(
     cause,
     None,
@@ -102,7 +124,7 @@ pub(crate) async fn probe<Source: InternalSource>(
 }
 
 /// Detects the toy format in `source` with the options of `prober`: identified by its header and its first element's
-/// code, or matching nothing, or with too few bytes to decide.
+/// code, or matching nothing, or with too few bytes to decide, for the input's end or a limit.
 ///
 /// # Errors
 ///
@@ -111,8 +133,10 @@ pub(crate) async fn detect_format<Source: InternalSource>(
   source: &mut Source,
   prober: &Prober,
 ) -> Result<Detection, Error> {
-  let detected = detect(source).await;
-  let usage = detection_usage(source);
+  let mut budget = Budget::new(prober.limits());
+  let detected = detect(source, &mut budget).await;
+  source.release(&mut budget);
+  let usage = budget.usage();
   match detected {
     Ok(Ok(_)) => Ok(Detection::of_format(
       Format::Toy,
@@ -122,11 +146,9 @@ pub(crate) async fn detect_format<Source: InternalSource>(
     Ok(Err(Rejection::Unknown)) => Ok(detection_unmatched(prober, usage)),
     // A forward-only input whose bytes would put the first element's code beyond its pinned prefix needs no length
     // that it can give, so it gives none.
-    Ok(Err(Rejection::InsufficientData { needed, .. })) => Ok(Detection::insufficient(
-      needed,
-      Some(Reason::of_kind(ReasonKind::TruncatedInput)),
-      usage,
-    )),
+    Ok(Err(Rejection::InsufficientData { needed, limit, .. })) => {
+      Ok(Detection::insufficient(needed, Some(insufficient_reason(limit)), usage))
+    }
     // The first element's code lies beyond the pinned prefix: no longer input decides, and no reason of an
     // insufficient detection names the unreadable range (`api.md` section 8).
     Ok(Err(Rejection::Unavailable { .. })) => Ok(Detection::insufficient(None, None, usage)),
@@ -134,9 +156,12 @@ pub(crate) async fn detect_format<Source: InternalSource>(
   }
 }
 
-/// The usage of a detection of `source`: the bytes that it read, and nothing charged.
-fn detection_usage<Source: InternalSource>(source: &Source) -> Usage {
-  Usage::counted(0, source.bytes_read(), 0)
+/// Why detection lacked data: the limit that refused a read, where one did, or else the input's end.
+fn insufficient_reason(limit: Option<Refusal>) -> Reason {
+  limit.map_or_else(
+    || Reason::of_kind(ReasonKind::TruncatedInput),
+    |refusal| Reason::exhausted(refusal.limit()),
+  )
 }
 
 /// The detection of bytes that match no format, with the hint of `prober`'s format option.
@@ -144,27 +169,33 @@ fn detection_unmatched(prober: &Prober, usage: Usage) -> Detection {
   crate::detect::detect(prober.format_hint(), usage)
 }
 
-/// The record of a probe that ended at detection, whose first reason of detection is `first`.
-fn detection_record(first: PartReason) -> LimitRecord {
-  LimitRecord::new(Vec::new(), Vec::new(), vec![first], 0, 0)
+/// The record of a probe that ended at detection, whose first reason of detection is `first`, with the limits that
+/// `budget` exhausted, each of which stopped detection.
+fn detection_record(first: PartReason, budget: &Budget) -> LimitRecord {
+  let exhausted = budget.exhausted();
+  let stopped = exhausted.iter().map(|limit| (limit.clone(), Part::Detection)).collect();
+  LimitRecord::new(exhausted, stopped, vec![first], Omitted::default())
 }
 
 /// The error of a probe whose detection found no toy file, for `rejection`. Too few bytes, and a code that cannot be
 /// checked, name where reading stopped, as the second review of plan Phase 3, task 6, asked, which read the four
-/// bytes `CCTo` without it.
-fn rejected(rejection: Rejection, prober: &Prober, usage: Usage) -> Error {
+/// bytes `CCTo` without it; a limit that refused a read is exhausted, and stopped detection.
+fn rejected(rejection: Rejection, prober: &Prober, budget: &mut Budget) -> Error {
   match rejection {
-    Rejection::Unknown => Error::unknown_format(&detection_unmatched(prober, usage)),
-    Rejection::InsufficientData { stop, .. } => {
-      let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
-      let record = detection_record(PartReason::new(Part::Detection, truncated.clone()));
-      Error::format_not_determined(Some(truncated), Vec::new(), Some(stop), usage, record)
+    Rejection::Unknown => Error::unknown_format(&detection_unmatched(prober, budget.usage())),
+    Rejection::InsufficientData { stop, limit, .. } => {
+      if let Some(refusal) = limit {
+        budget.exhaust(&refusal.limit());
+      }
+      let insufficient = insufficient_reason(limit);
+      let record = detection_record(PartReason::new(Part::Detection, insufficient.clone()), budget);
+      Error::format_not_determined(Some(insufficient), Vec::new(), Some(stop), budget.usage(), record)
     }
     Rejection::Unavailable { stop } => {
       let unavailable = Reason::of_kind(ReasonKind::RangeUnavailable);
-      let record = detection_record(PartReason::new(Part::Detection, unavailable.clone()));
+      let record = detection_record(PartReason::new(Part::Detection, unavailable.clone()), budget);
       let candidate = CandidateCheck::not_checkable(Format::Toy, Confidence::of(UNCHECKED_CONFIDENCE), unavailable);
-      Error::format_not_determined(None, vec![candidate], Some(stop), usage, record)
+      Error::format_not_determined(None, vec![candidate], Some(stop), budget.usage(), record)
     }
   }
 }
@@ -175,15 +206,16 @@ fn failed_in_detection(failure: Failure, usage: Usage) -> Error {
   let failed = PartReason::of_primary(Part::Detection, Reason::of_kind(ReasonKind::SourceFailed));
   let established = Established::Nothing {
     usage,
-    record: detection_record(failed),
+    record: LimitRecord::new(Vec::new(), Vec::new(), vec![failed], Omitted::default()),
   };
-  Error::source_failed(failure.cause, Some(failure.position), established)
+  Error::source_failed(failure.cause, failure.position, established)
 }
 
 /// What a walk that stopped before the stream inventory observed: its diagnostics, which name no stream, since none
-/// is declared before the inventory, and the primary input's `entry`.
-fn observations(walk: &Walk, entry: SourceEntry) -> Observations {
-  let diagnostics = walk.diagnostics.iter().map(diagnostic).collect();
+/// is declared before the inventory, and the primary input's `entry`, with the walk's storage then released.
+fn observations(walk: &mut Walk, entry: SourceEntry) -> Observations {
+  let diagnostics = walk.diagnostics.drain().map(|finding| diagnostic(&finding)).collect();
+  walk.release();
   Observations::new(diagnostics, vec![entry])
 }
 
@@ -193,14 +225,14 @@ mod tests {
 
   use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming};
 
-  use super::{detect_format, probe};
+  use super::{Walk, detect_format, probe};
   use crate::completeness::{Part, Reason, ReasonKind, SectionStatus};
   use crate::error::CheckState;
   use crate::input::tests::{Scripted, run};
-  use crate::input::{Delivery, Failure, Forward, InternalSource, Memory, Window, WindowSizes, poll_once};
+  use crate::input::{Budget, Delivery, Failure, Forward, InternalSource, Memory, Window, WindowSizes, poll_once};
   use crate::model::{DetectionOutcome, Hint, Tag};
   use crate::prober::{AttachmentHandling, SectionRequest};
-  use crate::source::{PositionalSource, PrimaryInput, SourceIdentifier, SourceOutcome};
+  use crate::source::{PositionalSource, SourceIdentifier, SourceOutcome};
   use crate::{Error, ErrorKind, Format, Limit, Limits, MediaReport, Prober};
 
   /// The file of a title and a stream, whose first element's header ends at 20.
@@ -214,7 +246,7 @@ mod tests {
 
   /// The probe of `source` with `prober`'s options, its error's record read back through the strict reader.
   fn probed<Source: InternalSource>(source: &mut Source, prober: &Prober) -> Result<MediaReport, Error> {
-    let (outcome, _) = run(probe(source, prober, &PrimaryInput::default()));
+    let (outcome, _) = run(probe(source, prober, None, &mut Walk::new(prober)));
     #[cfg(feature = "serde")]
     if let Err(error) = &outcome {
       let record = error.to_record();
@@ -274,18 +306,23 @@ mod tests {
   }
 
   impl InternalSource for Shrinking<'_> {
-    fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> impl Future<Output = Result<Delivery, Failure>> {
-      std::future::ready(Ok(self.read_now(position, buffer).unwrap()))
+    fn read_at(
+      &mut self,
+      budget: &mut Budget,
+      position: u64,
+      buffer: &mut [u8],
+    ) -> impl Future<Output = Result<Delivery, Failure>> {
+      std::future::ready(Ok(self.read_now(budget, position, buffer).unwrap()))
     }
 
-    fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<Delivery> {
+    fn read_now(&mut self, budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Option<Delivery> {
       let visible = if self.whole_reads > 0 {
         self.whole_reads = self.whole_reads.saturating_sub(1);
         self.bytes
       } else {
         &self.bytes[..self.kept]
       };
-      Memory::new(visible).read_now(position, buffer)
+      Memory::new(visible).read_now(budget, position, buffer)
     }
 
     fn delivered_before(&self, position: u64) -> bool {

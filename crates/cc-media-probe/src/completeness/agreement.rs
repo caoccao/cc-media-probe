@@ -42,7 +42,7 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
-use super::constants::{COMPANION_COUNTER_MESSAGE, PART_COUNT, REASONS_DISAGREE_MESSAGE};
+use super::constants::{COMPANION_COUNTER_MESSAGE, PART_COUNT, REASONS_DISAGREE_MESSAGE, STORAGE_LIMITS};
 use super::{CompanionStatus, Completeness, LimitRecord, Part, PartReason, Reason};
 use crate::Limit;
 use crate::constants::COMPANION_LIMITS;
@@ -140,22 +140,23 @@ fn first_reasons_not_kept(completeness: &Completeness) -> u64 {
   u64::try_from(not_kept).unwrap_or(u64::MAX)
 }
 
-/// Whether an omitted reference's reason, the retained data exhausted for a part that finds references, is neither
-/// kept nor first, so that it can only have been counted among the omitted reasons.
+/// Whether an omitted reference's reason, the retained data or the working memory exhausted for a part that finds
+/// references, is neither kept nor first, so that it can only have been counted among the omitted reasons.
 fn reference_reason_counted(completeness: &Completeness) -> bool {
   let omitted = completeness.record().omitted_references();
   counted(completeness, omitted, |reason| {
-    reason.part().finds_references() && names(reason, &[Limit::RetainedData])
+    reason.part().finds_references() && names(reason, &STORAGE_LIMITS)
   })
 }
 
-/// Whether an omitted declaration's reason, the stream limit or the retained data exhausted for discovery, is
-/// neither kept nor first (plan section 7.5), as the maintainer chose at the fourth review of the third slice's first
-/// part, which read a declaration omitted beside complete discovery.
+/// Whether an omitted declaration's reason, the stream limit, the retained data or the working memory exhausted for
+/// discovery, is neither kept nor first (plan section 7.5), as the maintainer chose at the fourth review of the third
+/// slice's first part, which read a declaration omitted beside complete discovery, and at the review of plan Phase 3,
+/// task 7, for the working memory.
 fn declaration_reason_counted(completeness: &Completeness) -> bool {
   let omitted = completeness.record().omitted_declarations();
   counted(completeness, omitted, |reason| {
-    *reason.part() == Part::Discovery && names(reason, &[Limit::Streams, Limit::RetainedData])
+    *reason.part() == Part::Discovery && (names(reason, &STORAGE_LIMITS) || names(reason, &[Limit::Streams]))
   })
 }
 

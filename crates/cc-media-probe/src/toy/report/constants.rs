@@ -18,6 +18,8 @@
 //! The diagnostic codes and messages of a toy report, and the texts that it names (`docs/design/toy-format.md`
 //! section 5).
 
+use crate::toy::constants::CODE_LENGTH;
+
 /// The code of an element of a code that this version does not know.
 pub const UNKNOWN_ELEMENT_CODE: &str = "toy.unknown_element";
 /// The message of an element of a code that this version does not know.
@@ -70,3 +72,6 @@ pub const LENGTH_INPUT: &str = "length";
 /// The name of a title tag, as the format writes it: the title element's code (`docs/design/toy-format.md` section
 /// 2.3).
 pub const TITLE_TAG_NAME: &str = "TITL";
+/// The hexadecimal digits of the raw identifier of a stream's codec code, two for each of its bytes
+/// (`json-output.md` section 5.6).
+pub const CODEC_CODE_DIGITS: usize = CODE_LENGTH * 2;

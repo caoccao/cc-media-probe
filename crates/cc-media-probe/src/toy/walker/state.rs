@@ -19,18 +19,23 @@
 //! the streams, the titles with the record of their elements, the companions, the diagnostics, the reasons that each
 //! part fell short in the order recorded, whether the walk reached the stream inventory, and where a header read
 //! stopped it. Its methods are plain code, and only the reads are in the traversal (`walk.rs`).
+//!
+//! What grows with the file is held in working memory as plan section 7.5 has it: the stack of open lists as a
+//! contiguous buffer, and every list that is only appended to in fixed-size segments. What the report will keep is
+//! charged to the retained data when the walk keeps it, at the stated charge of each entry that its mapping builds
+//! (`docs/design/limits.md` section 3), so that the limit stops the part that the thing belongs to where the walk
+//! finds it. A buffer that the walk requires and that does not fit ends the walk with the working memory named.
 
 use super::catalog::Catalog;
-use super::constants::{ELEMENT_WORK, STREAM_NUMBER_COUNT, WALKED_PARTS};
-use super::cursor::{Cursor, Header, OpenList, Skipped};
+use super::constants::{STREAM_NUMBER_COUNT, WALKED_PARTS};
+use super::cursor::OpenList;
 use super::findings::{Finding, FindingKind, Shortfall};
 use super::requests::Requests;
 use crate::completeness::Part;
 use crate::constants::LARGEST_EXACT;
-use crate::input::{Budget, Filled};
-use crate::toy::constants::{CODE_LENGTH, ELEMENT_HEADER_LENGTH};
-use crate::toy::element::Element;
-use crate::utilities::widen;
+use crate::input::{Budget, PART_REASON_CHARGE, Room, Segments};
+use crate::toy::constants::CODE_LENGTH;
+use crate::toy::report::exact_length_charge;
 use crate::{Limit, Prober};
 
 /// A stream that a declaration kept: its number and its codec code. Its framing mode and representation, which a
@@ -43,6 +48,30 @@ pub(crate) struct DeclaredStream {
   pub(crate) codec: [u8; CODE_LENGTH],
 }
 
+/// A reason that a part fell short, and whether the report's list of reasons keeps it, which the retained data
+/// decides; the record keeps each part's first reason whatever the list keeps (plan section 7.5).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RecordedReason {
+  /// The part that fell short.
+  pub(crate) part: Part,
+  /// Why it fell short.
+  pub(crate) shortfall: Shortfall,
+  /// Whether the report's list of reasons keeps it.
+  pub(crate) listing: Listing,
+}
+
+/// Whether the report's list of reasons keeps a reason.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Listing {
+  /// The list keeps it, charged to the retained data.
+  Kept,
+  /// The list cannot hold it, so the record counts it among the omitted reasons.
+  Omitted,
+  /// No list exists, since the probe ended with an error whose record keeps only each part's first reason, a fixed
+  /// size; it is neither kept nor counted, as the review of plan Phase 3, task 7, asked.
+  Forgone,
+}
+
 /// The state of one walk besides its source.
 #[derive(Debug)]
 pub(crate) struct Walk {
@@ -53,38 +82,43 @@ pub(crate) struct Walk {
   /// The stack of the lists that the cursor is inside, innermost last.
   pub(crate) lists: Vec<OpenList>,
   /// The streams kept, in the order of their declarations.
-  pub(crate) streams: Vec<DeclaredStream>,
+  pub(crate) streams: Segments<DeclaredStream>,
   /// Which stream numbers a declaration has named, kept or not.
   pub(crate) declared: [bool; STREAM_NUMBER_COUNT],
   /// The titles, read in place or through a reference, in walk order: one for each title element that the walk acts
   /// on, without its text where the input cuts it or the element's body is bad (`docs/design/toy-format.md` section
-  /// 5).
-  pub(crate) titles: Vec<Option<String>>,
+  /// 5), within the retained data.
+  pub(crate) titles: Segments<Option<String>>,
   /// The positions of the title elements read, in increasing order, which a title reference must name (section
   /// 2.4).
-  pub(crate) title_elements: Vec<u64>,
+  pub(crate) title_elements: Segments<u64>,
   /// The companions that the file expects.
   pub(crate) catalog: Catalog,
-  /// The diagnostics kept, within the diagnostics limit.
-  pub(crate) diagnostics: Vec<Finding>,
-  /// The diagnostics beyond the limit, counted and not kept.
+  /// The diagnostics kept, within the diagnostics limit and the retained data.
+  pub(crate) diagnostics: Segments<Finding>,
+  /// The diagnostics beyond the limit or the retained data, counted and not kept.
   pub(crate) omitted_diagnostics: u64,
-  /// The declarations beyond the stream limit, counted and not kept.
+  /// The declarations beyond the stream limit or the retained data, counted and not kept.
   pub(crate) omitted_declarations: u64,
+  /// The expected companions that the retained data could not list, counted and not kept.
+  pub(crate) omitted_references: u64,
   /// Each reason that a part that the walk finds fell short, in the order recorded. A cause is recorded against a
   /// part once, when it first strikes that part, so the list holds at most each part's causes, whatever the input.
-  pub(crate) reasons: Vec<(Part, Shortfall)>,
+  pub(crate) reasons: Vec<RecordedReason>,
   /// Each limit that stopped a part, with the first part that it stopped.
   pub(crate) stopped: Vec<(Limit, Part)>,
   /// Whether the walk reached the toy format's stream inventory: the header of the first element read whole and
   /// its work unit charged (`docs/design/toy-format.md` section 5).
   pub(crate) reached_inventory: bool,
   /// Where the read of an element's header ended the walk, where one did: the element whose work unit the limit
-  /// refused, or the end of the input that the read found. The error of kind `NoStreamInventory` gives it as its
-  /// offset, as the maintainer chose at the review of plan Phase 3, task 6.
+  /// refused, the end of the input that the read found, or the input's read that a limit refused, which a gap before
+  /// the header can hold, as the review of plan Phase 3, task 7, found. The error of kind
+  /// `NoStreamInventory` gives it as its offset, as the maintainer chose at the review of plan Phase 3, task 6.
   pub(crate) header_stop: Option<u64>,
   /// The input's length where it lies beyond the exact range, which the report's details keep (R24).
   pub(crate) exact_length: Option<u64>,
+  /// Whether a buffer that the walk requires did not fit, which ended the walk.
+  pub(crate) ended: bool,
 }
 
 impl Walk {
@@ -94,53 +128,45 @@ impl Walk {
       budget: Budget::new(prober.limits()),
       requests: Requests::of(prober),
       lists: Vec::new(),
-      streams: Vec::new(),
+      streams: Segments::default(),
       declared: [false; STREAM_NUMBER_COUNT],
-      titles: Vec::new(),
-      title_elements: Vec::new(),
+      titles: Segments::default(),
+      title_elements: Segments::default(),
       catalog: Catalog::default(),
-      diagnostics: Vec::new(),
+      diagnostics: Segments::default(),
       omitted_diagnostics: 0,
       omitted_declarations: 0,
+      omitted_references: 0,
       reasons: Vec::new(),
       stopped: Vec::new(),
       reached_inventory: false,
       header_stop: None,
       exact_length: None,
+      ended: false,
     }
   }
 
   /// The size of a report of an input of `length` bytes, where it knows one: the length within the exact range, and
-  /// beyond it none, with a diagnostic, and the length kept for the details, as the maintainer chose at the review of
-  /// plan Phase 3, task 6 (R24; `api.md` section 7).
-  pub(crate) fn take_length(&mut self, length: Option<u64>) -> Option<u64> {
+  /// beyond it none, with a diagnostic, and the length kept for the details within the retained data, as the
+  /// maintainer chose at the review of plan Phase 3, task 6 (R24; `api.md` section 7).
+  pub(crate) fn take_length(&mut self, room: &mut dyn Room, length: Option<u64>) -> Option<u64> {
     let beyond = length.filter(|length| *length > LARGEST_EXACT);
-    if beyond.is_some() {
-      self.exact_length = beyond;
-      self.record(None, FindingKind::SizeBeyondExactRange, None);
+    if let Some(exact) = beyond {
+      self.record(room, None, FindingKind::SizeBeyondExactRange, None);
+      self.exact_length = self
+        .budget
+        .charge_retained(exact_length_charge(exact))
+        .ok()
+        .map(|()| exact);
     }
     length.filter(|_| beyond.is_none())
   }
 
-  /// Records a diagnostic at `offset` within the diagnostics limit; beyond it, the diagnostic is counted and the
-  /// limit marked exhausted, without a part that it stopped (plan section 7.5).
-  pub(crate) fn diagnose(&mut self, offset: u64, kind: FindingKind, stream: Option<usize>) {
-    self.record(Some(offset), kind, stream);
-  }
-
-  /// Records a diagnostic at `offset`, or of the whole input, within the diagnostics limit.
-  fn record(&mut self, offset: Option<u64>, kind: FindingKind, stream: Option<usize>) {
-    if u64::try_from(self.diagnostics.len()).is_ok_and(|kept| kept < self.budget.limits().diagnostics()) {
-      self.diagnostics.push(Finding { offset, kind, stream });
-    } else {
-      self.omitted_diagnostics = self.omitted_diagnostics.saturating_add(1);
-      self.budget.exhaust(&Limit::Diagnostics);
-    }
-  }
-
   /// Records that `parts` fell short for `shortfall`, in the order of the parts, against each that it has not struck
   /// before and that the caller asked for, and pairs a limit with the first of them where the limit has stopped no
-  /// part before. Tags that were not requested lack nothing.
+  /// part before. Tags that were not requested lack nothing. The report's list keeps a reason within the retained
+  /// data; one that it cannot hold is counted, and the record keeps each part's first reason all the same. The
+  /// retained data is marked exhausted for it only once the report keeps the list, since an error keeps none.
   pub(crate) fn fall_short(&mut self, parts: &[Part], shortfall: &Shortfall) {
     let tags = self.requests.tags;
     let requested = move |part: &&Part| **part != Part::Tags || tags;
@@ -149,9 +175,22 @@ impl Walk {
       .filter(|part| parts.contains(part))
       .filter(requested)
     {
-      let reason = (part.clone(), shortfall.clone());
-      if !self.reasons.contains(&reason) {
-        self.reasons.push(reason);
+      let known = self
+        .reasons
+        .iter()
+        .any(|reason| reason.part == *part && reason.shortfall == *shortfall);
+      if !known {
+        let listing = if self.budget.try_charge_retained(PART_REASON_CHARGE).is_ok() {
+          Listing::Kept
+        } else {
+          Listing::Omitted
+        };
+        let (part, shortfall) = (part.clone(), shortfall.clone());
+        self.reasons.push(RecordedReason {
+          part,
+          shortfall,
+          listing,
+        });
       }
     }
     if let (Shortfall::Limit(limit), Some(first)) = (shortfall, parts.iter().find(requested))
@@ -162,176 +201,73 @@ impl Walk {
     }
   }
 
+  /// Ends the walk where a buffer that it requires did not fit, even once the sources gave back their optional
+  /// memory: every part that the walk finds lacks what follows (plan section 7.5, "Optional memory gives way").
+  pub(crate) fn out_of_memory(&mut self) {
+    self.ended = true;
+    self.fall_short(&WALKED_PARTS, &Shortfall::Limit(Limit::WorkingMemory));
+  }
+
   /// The first reason of each part that the walk finds, in the order of `WALKED_PARTS`.
   pub(crate) fn first_reasons(&self) -> [Option<&Shortfall>; WALKED_PARTS.len()] {
     WALKED_PARTS.each_ref().map(|part| {
       self
         .reasons
         .iter()
-        .find(|(recorded, _)| recorded == part)
-        .map(|(_, shortfall)| shortfall)
+        .find(|reason| reason.part == *part)
+        .map(|reason| &reason.shortfall)
     })
   }
 
+  /// The reasons that the report's list does not keep.
+  pub(crate) fn omitted_reasons(&self) -> u64 {
+    let omitted = self
+      .reasons
+      .iter()
+      .filter(|reason| reason.listing == Listing::Omitted)
+      .count();
+    u64::try_from(omitted).unwrap_or(u64::MAX)
+  }
+
+  /// Gives up the report's list of reasons, returning the charge of each that it kept: `Listing::Omitted` where
+  /// the list cannot be reserved, whose reasons the record then counts, or `Listing::Forgone` where the probe ends
+  /// with an error, which keeps no list, so that the retained data counts only what the error keeps.
+  pub(crate) fn forgo_reasons(&mut self, listing: Listing) {
+    for reason in &mut self.reasons {
+      if reason.listing == Listing::Kept {
+        self.budget.release_retained(PART_REASON_CHARGE);
+        reason.listing = listing;
+      } else if listing == Listing::Forgone {
+        reason.listing = listing;
+      }
+    }
+  }
+
   /// Why the walk stopped before the stream inventory, if it did: the first reason that it recorded, since only the
-  /// end of the input or the work units' limit can stop it there, and either records its reason. An input that
-  /// ends where the first element would start, as a source that shrank after detection read that element's code
-  /// does, is truncated too.
+  /// end of the input or a limit can stop it there, and either records its reason. An input that ends where the
+  /// first element would start, as a source that shrank after detection read that element's code does, is
+  /// truncated too.
   pub(crate) fn stopped_before_inventory(&self) -> Option<&Shortfall> {
     self
       .reasons
       .first()
-      .map(|(_, shortfall)| shortfall)
+      .map(|reason| &reason.shortfall)
       .filter(|_| !self.reached_inventory)
-  }
-
-  /// Records that a range that `parts` need, read for the element at `offset`, has left a forward-only input's
-  /// window (D9).
-  pub(crate) fn unavailable(&mut self, offset: u64, parts: &[Part]) {
-    self.diagnose(offset, FindingKind::RangeUnavailable, None);
-    self.fall_short(parts, &Shortfall::RangeUnavailable);
-  }
-
-  /// Records that a read for the element at `element` gave less than the whole range, as `filled` says: the input
-  /// ended inside the element, or the range has left a forward-only input's window, which no read of the walk ahead
-  /// of the window meets, so every part that the walk finds lacks what follows.
-  pub(crate) fn cut_short(&mut self, element: u64, filled: Filled) {
-    if matches!(filled, Filled::Unavailable(_)) {
-      self.unavailable(element, &WALKED_PARTS);
-    } else {
-      self.input_ended(Some(element));
-    }
-  }
-
-  /// Records that the input failed with an I/O error, which ends the probe: every part that the walk finds lacks what
-  /// follows (R19).
-  pub(crate) fn source_failed(&mut self) {
-    self.fall_short(&WALKED_PARTS, &Shortfall::SourceFailed);
-  }
-
-  /// Records that the walk's structure was damaged where `offset` starts, so that every part that it finds may lack
-  /// what the skipped bytes held.
-  pub(crate) fn damaged(&mut self, offset: u64, kind: FindingKind) {
-    self.diagnose(offset, kind, None);
-    self.fall_short(&WALKED_PARTS, &Shortfall::DamagedStructure);
-  }
-
-  /// The position of the next element header, after leaving every list that ends there and every list whose rest
-  /// is too short for a header, which is damaged: no header read reaches past its list. The cursor keeps each rest
-  /// that it skipped, which the input may end inside. A list is entered only where it ends within the list around
-  /// it, so the lists that end at the position are the innermost ones.
-  pub(crate) fn next_header(&mut self, cursor: &mut Cursor) -> u64 {
-    loop {
-      let position = cursor.position();
-      let still_open = self.lists.partition_point(|list| list.end > position);
-      self.lists.truncate(still_open);
-      let header_length = u64::try_from(ELEMENT_HEADER_LENGTH).unwrap_or(u64::MAX);
-      match self.lists.last() {
-        Some(list) if list.end.saturating_sub(position) < header_length => {
-          self.damaged(position, FindingKind::ElementOverrunsParent);
-          self.leave(cursor);
-        }
-        _ => return position,
-      }
-    }
-  }
-
-  /// Leaves the innermost list, whose rest is skipped.
-  pub(crate) fn leave(&mut self, cursor: &mut Cursor) {
-    if let Some(list) = self.lists.pop() {
-      cursor.leave(list);
-    }
-  }
-
-  /// Moves the cursor past `element`, the element just handled, inside the innermost open list.
-  pub(crate) fn advance(&self, cursor: &mut Cursor, element: &Element) {
-    cursor.advance(element, self.innermost_list());
-  }
-
-  /// The position of the innermost open list, if any.
-  fn innermost_list(&self) -> Option<u64> {
-    self.lists.last().map(|list| list.position)
-  }
-
-  /// What a read of an element's header at `position` gives: the element, the end of the walk at a truncated
-  /// element or the work units' limit, or the end of the input there. An element costs a work unit once its header
-  /// is read, so an allowance of exactly the elements present completes the walk. A read that gives nothing ends the
-  /// input cleanly only where `delivered_before` says that the byte before `position` was delivered; otherwise the
-  /// walker reads the ranges that the cursor skipped to tell a clean end from a jump past it.
-  pub(crate) fn element(
-    &mut self,
-    cursor: &mut Cursor,
-    filled: Filled,
-    header: [u8; ELEMENT_HEADER_LENGTH],
-    delivered_before: bool,
-  ) -> Header {
-    let position = cursor.position();
-    match filled {
-      Filled::Complete => {
-        cursor.forget_skipped();
-        if let Err(limit) = self.budget.charge_work(ELEMENT_WORK) {
-          self.header_stop = Some(position);
-          self.fall_short(&WALKED_PARTS, &Shortfall::Limit(limit));
-          return Header::Ended;
-        }
-        self.reached_inventory = true;
-        if let Some(element) = Element::parse(position, header) {
-          return Header::Element(element);
-        }
-        self.damaged(position, FindingKind::ElementOverrunsParent);
-        if self.lists.is_empty() {
-          return Header::Ended;
-        }
-        self.leave(cursor);
-        Header::Moved
-      }
-      Filled::End(0) if delivered_before => {
-        self.header_stop = Some(position);
-        self.input_ended(None);
-        Header::Ended
-      }
-      Filled::End(0) => Header::Confirm,
-      Filled::End(count) | Filled::Unavailable(count) => {
-        self.header_stop = Some(position.saturating_add(widen(count)));
-        self.cut_short(position, filled);
-        Header::Ended
-      }
-    }
-  }
-
-  /// Takes in the range that the cursor skipped and that the input ends inside, the first whose last byte is not
-  /// there: its element is truncated, with the innermost list that holds it, or else the list whose rest it is,
-  /// alone. Where every range is there, the input ends exactly at the position.
-  pub(crate) fn confirm_end(&mut self, ended_inside: Option<Skipped>) {
-    match ended_inside {
-      Some(range) => self.truncated(range.element, range.list),
-      None => self.input_ended(None),
-    }
-  }
-
-  /// The input ended: inside the element at `element` where one is given, which is truncated, and inside the
-  /// innermost open list, which is truncated too.
-  pub(crate) fn input_ended(&mut self, element: Option<u64>) {
-    self.truncated(element, self.innermost_list());
-  }
-
-  /// The input ended inside the element at `element` and the list at `list`, where each is given, which are
-  /// truncated. A walk that ends inside either leaves bytes unread, and so does one that ends before the stream
-  /// inventory, whose first element is missing.
-  fn truncated(&mut self, element: Option<u64>, list: Option<u64>) {
-    if let Some(position) = element {
-      self.diagnose(position, FindingKind::TruncatedElement, None);
-    }
-    if let Some(position) = list.filter(|list| Some(*list) != element) {
-      self.diagnose(position, FindingKind::TruncatedElement, None);
-    }
-    if element.is_some() || list.is_some() || !self.reached_inventory {
-      self.fall_short(&WALKED_PARTS, &Shortfall::TruncatedInput);
-    }
   }
 
   /// The index of the kept stream whose number is `number`.
   pub(crate) fn stream_index(&self, number: u8) -> Option<usize> {
     self.streams.iter().position(|stream| stream.number == number)
+  }
+
+  /// Releases the walk's working storage, with its charges: the stack of open lists, the record of title elements,
+  /// the catalog's set and the segments of what the report keeps, once the report took their contents.
+  pub(crate) fn release(&mut self) {
+    self.budget.free(std::mem::take(&mut self.lists));
+    self.streams.release(&mut self.budget);
+    self.titles.release(&mut self.budget);
+    self.title_elements.release(&mut self.budget);
+    self.catalog.release(&mut self.budget);
+    self.diagnostics.release(&mut self.budget);
   }
 }

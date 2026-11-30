@@ -25,7 +25,7 @@ use super::Reason;
 #[cfg(feature = "serde")]
 use super::constants::{
   DETECTION_LIMIT_MESSAGE, DIAGNOSTICS_LIMIT_MESSAGE, LIMIT_ORDER, LIMIT_RECORD_MESSAGE, OMITTED_REASONS_MESSAGE,
-  OMITTED_REFERENCES_MESSAGE, OMITTED_STORAGE_MESSAGE, PART_ORDER, UNSTOPPED_LIMIT_MESSAGE,
+  OMITTED_REFERENCES_MESSAGE, OMITTED_STORAGE_MESSAGE, PART_ORDER, STORAGE_LIMITS, UNSTOPPED_LIMIT_MESSAGE,
 };
 use super::{Part, PartReason};
 use crate::Limit;
@@ -196,24 +196,30 @@ impl LimitRecord {
   /// diagnostic that it kept from being stored, so beside an omitted diagnostic. As the maintainer chose at its
   /// seventh review, which read the companion requests paired with the tags, a limit that only one activity charges is
   /// paired only with a part of that activity (`Limit::can_stop`).
+  ///
+  /// As the maintainer chose at the review of plan Phase 3, task 7, which read a stream declaration, a diagnostic and
+  /// a companion that a probe read whole and then dropped, uncounted, where its own storage did not fit, the working
+  /// memory can keep an item from being stored too: an omitted reason, reference, declaration or diagnostic stands
+  /// beside it where the retained data would do, since a buffer that it cannot hold, the walk's or the report's,
+  /// ends the activity with the working memory named (plan section 7.5, "Charge before reserving").
   fn check_form(&self) -> Result<(), &'static str> {
     let (exhausted_set, parts): (HashSet<&Limit>, Vec<&Part>) = (
       self.exhausted.iter().collect(),
       self.first_reasons.iter().map(PartReason::part).collect(),
     );
     let stopping = self.stopping_limits();
-    if self.omitted_reasons > 0 && (self.first_reasons.is_empty() || !exhausted_set.contains(&Limit::RetainedData)) {
+    let storage_exhausted = STORAGE_LIMITS.iter().any(|limit| exhausted_set.contains(limit));
+    let storage_stopping = STORAGE_LIMITS.iter().any(|limit| stopping.contains(limit));
+    if self.omitted_reasons > 0 && (self.first_reasons.is_empty() || !storage_exhausted) {
       return Err(OMITTED_REASONS_MESSAGE);
     }
-    let references_belong =
-      stopping.contains(&Limit::RetainedData) && self.first_reasons.iter().any(|first| first.part().finds_references());
+    let references_belong = storage_stopping && self.first_reasons.iter().any(|first| first.part().finds_references());
     if self.omitted_references > 0 && !references_belong {
       return Err(OMITTED_REFERENCES_MESSAGE);
     }
-    let declarations_belong = parts.contains(&&Part::Discovery)
-      && (stopping.contains(&Limit::RetainedData) || stopping.contains(&Limit::Streams));
-    let diagnostics_belong =
-      exhausted_set.contains(&Limit::RetainedData) || exhausted_set.contains(&Limit::Diagnostics);
+    let declarations_belong =
+      parts.contains(&&Part::Discovery) && (storage_stopping || stopping.contains(&Limit::Streams));
+    let diagnostics_belong = storage_exhausted || exhausted_set.contains(&Limit::Diagnostics);
     if (self.omitted_declarations > 0 && !declarations_belong) || (self.omitted_diagnostics > 0 && !diagnostics_belong)
     {
       return Err(OMITTED_STORAGE_MESSAGE);
@@ -330,14 +336,13 @@ fn in_declared_order<Item: PartialEq>(items: &[Item], order: &[Item]) -> bool {
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 impl LimitRecord {
   /// The record of a probe: the limits exhausted, in their declared order; each limit that stopped a part with the
-  /// first part that it stopped; the first reason of each part that fell short, in the order of the parts; and the
-  /// diagnostics and the declarations counted and not kept. No reason is omitted, since every first reason is kept.
+  /// first part that it stopped; the first reason of each part that fell short, in the order of the parts; and what
+  /// was counted and not kept, `omitted`.
   pub(crate) fn new(
     exhausted: Vec<Limit>,
     first_stopped: Vec<(Limit, Part)>,
     first_reasons: Vec<PartReason>,
-    omitted_diagnostics: u64,
-    omitted_declarations: u64,
+    omitted: Omitted,
   ) -> LimitRecord {
     LimitRecord {
       exhausted,
@@ -346,12 +351,26 @@ impl LimitRecord {
         .map(|(limit, part)| StoppedLimit { limit, part })
         .collect(),
       first_reasons,
-      omitted_diagnostics,
-      omitted_declarations,
-      omitted_reasons: 0,
-      omitted_references: 0,
+      omitted_diagnostics: omitted.diagnostics,
+      omitted_declarations: omitted.declarations,
+      omitted_reasons: omitted.reasons,
+      omitted_references: omitted.references,
     }
   }
+}
+
+/// What a probe counted and did not keep, beyond a limit (plan section 7.5): the four counts of the record.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Omitted {
+  /// The diagnostics not stored.
+  pub(crate) diagnostics: u64,
+  /// The stream declarations seen and not retained.
+  pub(crate) declarations: u64,
+  /// The reasons not kept in the report's list of reasons.
+  pub(crate) reasons: u64,
+  /// The external references found and not kept.
+  pub(crate) references: u64,
 }
 
 #[cfg(test)]

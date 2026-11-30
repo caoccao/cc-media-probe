@@ -35,7 +35,15 @@ pub(crate) fn validated(body: &[u8]) -> Option<&str> {
 
 /// The name of the companion that a validated `identifier` names: the identifier with the fixed extension.
 pub(crate) fn companion_name(identifier: &str) -> String {
-  format!("{identifier}{EXTENSION_SEPARATOR}{COMPANION_EXTENSION}")
+  let length = identifier
+    .len()
+    .saturating_add(EXTENSION_SEPARATOR.len_utf8())
+    .saturating_add(COMPANION_EXTENSION.len());
+  let mut name = String::with_capacity(length);
+  name.push_str(identifier);
+  name.push(EXTENSION_SEPARATOR);
+  name.push_str(COMPANION_EXTENSION);
+  name
 }
 
 #[cfg(test)]

@@ -1,0 +1,277 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! `Budget`, the one account of a probe (D16, plan section 7.5): the read allowance, the working memory with its
+//! peak, the retained data and the work units, each held exactly to its limit, and the counters that a walk holds
+//! against their limits and marks here when one stops it, the nesting depth, the streams and the diagnostics.
+//!
+//! Plan Phase 3, task 7, grew it from the work units of task 5 and the counts of task 6. The retained payloads and
+//! the two counters of companion lookup join it with their first consumer, as the maintainer chose before the task
+//! on 2026-11-29, and the decompressed output with the inflater of task 14, so their usage is 0 until then.
+
+use super::Room;
+use super::constants::COUNTER_FLAGS;
+use crate::model::Usage;
+use crate::utilities::widen;
+use crate::{Limit, Limits};
+
+/// The budget of one probe. Every limit is exact: a read is clamped to the read allowance before it is issued, and a
+/// buffer is charged before it is reserved, with its real capacity read back after (plan section 7.5).
+///
+/// A charge of working memory is an attempt that marks nothing, since a cache block beyond the first is optional
+/// and one that does not fit stops nothing. A buffer that the probe requires is charged through `require`, which
+/// marks the working memory exhausted only when the buffer still does not fit once the sources gave back their
+/// optional memory ("Optional memory gives way").
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Budget {
+  limits: Limits,
+  bytes_read: u64,
+  working_memory: u64,
+  peak_working_memory: u64,
+  retained_data: u64,
+  work_units: u64,
+  /// Which counters ran out, one flag each of `COUNTER_FLAGS`: a fixed-size record, as section 7.5 asks.
+  exhausted: u16,
+}
+
+impl Budget {
+  /// A budget with nothing charged.
+  pub(crate) fn new(limits: &Limits) -> Budget {
+    let limits = limits.clone();
+    Budget {
+      limits,
+      ..Budget::default()
+    }
+  }
+
+  /// The limits of the probe.
+  pub(crate) fn limits(&self) -> &Limits {
+    &self.limits
+  }
+
+  /// The bytes of a read of `wanted` bytes that the read allowance still allows: all of them, fewer, or none, in
+  /// which case no read is issued ("Limits are exact").
+  pub(crate) fn allowance(&self, wanted: usize) -> usize {
+    let remaining = self.limits.bytes_read().saturating_sub(self.bytes_read);
+    usize::try_from(remaining).map_or(wanted, |remaining| remaining.min(wanted))
+  }
+
+  /// Counts `bytes` more bytes that a source delivered, which its allowance allowed.
+  pub(crate) fn count_read(&mut self, bytes: usize) {
+    self.bytes_read = self.bytes_read.saturating_add(widen(bytes));
+  }
+
+  /// Charges `units` work units, or marks them exhausted and names the limit when they would not fit, so that an
+  /// allowance of exactly the work present completes it.
+  pub(crate) fn charge_work(&mut self, units: u64) -> Result<(), Limit> {
+    let Some(total) = self
+      .work_units
+      .checked_add(units)
+      .filter(|total| *total <= self.limits.work_units())
+    else {
+      self.exhaust(&Limit::WorkUnits);
+      return Err(Limit::WorkUnits);
+    };
+    self.work_units = total;
+    Ok(())
+  }
+
+  /// Charges `bytes` of retained data, which the report or an error's partial data will keep, or marks it exhausted
+  /// and names the limit when they would not fit, since what they are for is then not kept.
+  pub(crate) fn charge_retained(&mut self, bytes: u64) -> Result<(), Limit> {
+    self.try_charge_retained(bytes).inspect_err(|limit| self.exhaust(limit))
+  }
+
+  /// Charges `bytes` of retained data, or names the limit when they would not fit, without marking it.
+  pub(crate) fn try_charge_retained(&mut self, bytes: u64) -> Result<(), Limit> {
+    let total = self
+      .retained_data
+      .checked_add(bytes)
+      .filter(|total| *total <= self.limits.retained_data())
+      .ok_or(Limit::RetainedData)?;
+    self.retained_data = total;
+    Ok(())
+  }
+
+  /// Returns a charge of retained data whose data was not kept after all.
+  pub(crate) fn release_retained(&mut self, bytes: u64) {
+    self.retained_data = self.retained_data.saturating_sub(bytes);
+  }
+
+  /// Charges `bytes` of working memory, or names the limit when they would not fit, without marking it.
+  pub(crate) fn try_charge_memory(&mut self, bytes: u64) -> Result<(), Limit> {
+    let total = self
+      .working_memory
+      .checked_add(bytes)
+      .filter(|total| *total <= self.limits.working_memory())
+      .ok_or(Limit::WorkingMemory)?;
+    self.working_memory = total;
+    self.peak_working_memory = self.peak_working_memory.max(total);
+    Ok(())
+  }
+
+  /// Returns a charge of working memory.
+  pub(crate) fn release_memory(&mut self, bytes: u64) {
+    self.working_memory = self.working_memory.saturating_sub(bytes);
+  }
+
+  /// The working memory charged now, which a probe returns whole by its end, as the tests check.
+  #[cfg(test)]
+  pub(crate) fn working_memory(&self) -> u64 {
+    self.working_memory
+  }
+
+  /// Runs `charge` for a buffer that the probe requires. Where the working memory refuses it and `room` gives back
+  /// optional memory, the charge runs once more; a charge that still fails, or whose reservation the allocator
+  /// refused, marks its limit exhausted (plan section 7.5, "Optional memory gives way").
+  pub(crate) fn require<Value>(
+    &mut self,
+    room: Option<&mut dyn Room>,
+    mut charge: impl FnMut(&mut Budget) -> Result<Value, Limit>,
+  ) -> Result<Value, Limit> {
+    let mut result = charge(self);
+    if matches!(result, Err(Limit::WorkingMemory))
+      && let Some(room) = room
+      && room.make_room(self)
+    {
+      result = charge(self);
+    }
+    if let Err(limit) = &result {
+      self.exhaust(limit);
+    }
+    result
+  }
+
+  /// Marks `limit` exhausted, one of the counters that the budget keeps; another limit is not this budget's to mark.
+  pub(crate) fn exhaust(&mut self, limit: &Limit) {
+    if let Some((_, flag)) = COUNTER_FLAGS.iter().find(|(counter, _)| counter == limit) {
+      self.exhausted |= flag;
+    }
+  }
+
+  /// The counters that ran out, in the order of `Limit`, which the record keeps.
+  pub(crate) fn exhausted(&self) -> Vec<Limit> {
+    COUNTER_FLAGS
+      .iter()
+      .filter(|(_, flag)| self.exhausted & flag != 0)
+      .map(|(limit, _)| limit.clone())
+      .collect()
+  }
+
+  /// The usage so far, with the peak of the working memory.
+  pub(crate) fn usage(&self) -> Usage {
+    Usage::counted(
+      self.bytes_read,
+      self.peak_working_memory,
+      self.retained_data,
+      self.work_units,
+    )
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::Budget;
+  use crate::input::Room;
+  use crate::{Limit, Limits};
+
+  /// Optional memory of `bytes` that a source can give back once.
+  struct Optional {
+    bytes: u64,
+  }
+
+  impl Room for Optional {
+    fn make_room(&mut self, budget: &mut Budget) -> bool {
+      budget.release_memory(self.bytes);
+      std::mem::take(&mut self.bytes) > 0
+    }
+  }
+
+  #[test]
+  fn charges_work_up_to_its_limit_exactly() {
+    let mut budget = Budget::new(&Limits::new().with_work_units(3));
+    assert_eq!(budget.charge_work(2), Ok(()));
+    assert_eq!(budget.charge_work(1), Ok(()));
+    assert_eq!(budget.exhausted(), []);
+    assert_eq!(budget.charge_work(1), Err(Limit::WorkUnits));
+    assert_eq!(budget.charge_work(u64::MAX), Err(Limit::WorkUnits));
+    assert_eq!(budget.usage().work_units(), 3);
+    assert_eq!(budget.exhausted(), [Limit::WorkUnits]);
+  }
+
+  #[test]
+  fn allows_reads_up_to_the_read_limit_exactly() {
+    let mut budget = Budget::new(&Limits::new().with_bytes_read(10));
+    assert_eq!(budget.allowance(4), 4);
+    budget.count_read(4);
+    assert_eq!(budget.allowance(64), 6);
+    budget.count_read(6);
+    assert_eq!((budget.allowance(1), budget.allowance(0)), (0, 0));
+    assert_eq!(budget.usage().bytes_read(), 10);
+    let unbounded = Budget::new(&Limits::new().with_bytes_read(u64::MAX));
+    assert_eq!(unbounded.allowance(usize::MAX), usize::MAX);
+    assert_eq!(unbounded.exhausted(), []);
+  }
+
+  #[test]
+  fn holds_the_retained_data_to_its_limit_and_returns_a_charge() {
+    let mut budget = Budget::new(&Limits::new().with_retained_data(10));
+    assert_eq!(budget.charge_retained(10), Ok(()));
+    assert_eq!(budget.exhausted(), []);
+    assert_eq!(budget.charge_retained(1), Err(Limit::RetainedData));
+    assert_eq!(budget.charge_retained(u64::MAX), Err(Limit::RetainedData));
+    budget.release_retained(4);
+    assert_eq!(budget.usage().retained_data(), 6);
+    assert_eq!(budget.exhausted(), [Limit::RetainedData]);
+  }
+
+  #[test]
+  fn keeps_the_peak_of_the_working_memory_and_marks_only_a_required_buffer() {
+    let mut budget = Budget::new(&Limits::new().with_working_memory(10));
+    assert_eq!(budget.try_charge_memory(8), Ok(()));
+    assert_eq!(budget.try_charge_memory(3), Err(Limit::WorkingMemory));
+    assert_eq!(budget.exhausted(), []);
+    budget.release_memory(8);
+    assert_eq!(budget.try_charge_memory(u64::MAX), Err(Limit::WorkingMemory));
+    assert_eq!((budget.working_memory(), budget.usage().peak_working_memory()), (0, 8));
+    // A required buffer takes back the optional memory before it names the limit.
+    assert_eq!(budget.try_charge_memory(6), Ok(()));
+    let mut optional = Optional { bytes: 6 };
+    let taken = budget.require(Some(&mut optional), |budget| budget.try_charge_memory(9));
+    assert_eq!((taken, budget.working_memory()), (Ok(()), 9));
+    assert_eq!(budget.exhausted(), []);
+    let refused = budget.require(Some(&mut optional), |budget| budget.try_charge_memory(2));
+    assert_eq!(refused, Err(Limit::WorkingMemory));
+    assert_eq!(budget.exhausted(), [Limit::WorkingMemory]);
+    assert_eq!(budget.require(None, |budget| budget.try_charge_memory(1)), Ok(()));
+  }
+
+  #[test]
+  fn keeps_the_exhausted_counters_in_the_order_of_the_record() {
+    let mut budget = Budget::new(&Limits::new());
+    budget.exhaust(&Limit::Diagnostics);
+    budget.exhaust(&Limit::NestingDepth);
+    budget.exhaust(&Limit::NestingDepth);
+    budget.exhaust(&Limit::BytesRead);
+    budget.exhaust(&Limit::SourcesOpened);
+    assert_eq!(
+      budget.exhausted(),
+      [Limit::BytesRead, Limit::NestingDepth, Limit::Diagnostics]
+    );
+    assert_eq!(budget.limits(), &Limits::new());
+  }
+}

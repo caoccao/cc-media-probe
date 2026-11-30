@@ -20,7 +20,7 @@
 
 use super::constants::{CODE_LENGTH, FILE_HEADER_LENGTH, KNOWN_CODES};
 use super::file_header::{first_element, is_header_prefix, least_first_element};
-use crate::input::{Failure, Filled, InternalSource, fill};
+use crate::input::{Budget, Failure, Filled, InternalSource, Refusal, fill};
 use crate::utilities::widen;
 
 /// Why detection found no toy file.
@@ -28,15 +28,18 @@ use crate::utilities::widen;
 pub(crate) enum Rejection {
   /// The bytes rule the toy format out.
   Unknown,
-  /// The input gave nothing more at `stop` while its bytes could still begin a toy file. `needed` is the least
-  /// length from its start that decides, the least that the bytes read still allow, and none where no longer input
-  /// decides, since the first element's code would lie beyond a forward-only input's pinned prefix, as the second
-  /// review of plan Phase 3, task 6, found. Plan Phase 3, task 7, adds a limit as the other reason.
+  /// The input gave nothing more at `stop`, or a limit kept the next read from being issued there, while its bytes
+  /// could still begin a toy file. `needed` is the least length from its start that decides, the least that the
+  /// bytes read still allow, and none where no longer input decides, since the first element's code would lie beyond
+  /// a forward-only input's pinned prefix, as the second review of plan Phase 3, task 6, found.
   InsufficientData {
     /// The length that decides, where one does.
     needed: Option<u64>,
-    /// Where reading stopped: the input's end, or a read beyond a gap that gave nothing.
+    /// Where reading stopped: the input's end, a read beyond a gap that gave nothing, or the input's read that a
+    /// limit refused.
     stop: u64,
+    /// The limit that refused the next read, where one did (plan section 7.5).
+    limit: Option<Refusal>,
   },
   /// The first element's code lies beyond a forward-only input's pinned prefix, wholly or in part, and the bytes of
   /// it inside the prefix can still begin a known code, so the toy format that the header names cannot be checked
@@ -54,16 +57,19 @@ pub(crate) enum Rejection {
 /// # Errors
 ///
 /// The failure of a read of `source`.
-pub(crate) async fn detect<Source: InternalSource>(source: &mut Source) -> Result<Result<u64, Rejection>, Failure> {
+pub(crate) async fn detect<Source: InternalSource>(
+  source: &mut Source,
+  budget: &mut Budget,
+) -> Result<Result<u64, Rejection>, Failure> {
   let reach = source.detection_reach();
   let mut header = [0_u8; FILE_HEADER_LENGTH];
-  let filled = fill!(source, 0, &mut header)?;
+  let filled = fill!(source, budget, 0, &mut header)?;
   let first_element = match judge_header(filled, &header, reach) {
     Ok(first_element) => first_element,
     Err(rejection) => return Ok(Err(rejection)),
   };
   let mut code = [0_u8; CODE_LENGTH];
-  let filled = fill!(source, first_element, &mut code)?;
+  let filled = fill!(source, budget, first_element, &mut code)?;
   Ok(judge_first_code(filled, code, first_element, reach).map(|()| first_element))
 }
 
@@ -112,21 +118,28 @@ fn judge_first_code(
 fn short_part(filled: Filled, bytes: &[u8]) -> Option<&[u8]> {
   match filled {
     Filled::Complete => None,
-    Filled::End(count) | Filled::Unavailable(count) => Some(bytes.get(..count).unwrap_or_default()),
+    Filled::End(count) | Filled::Unavailable(count) | Filled::Limited(count, _) => {
+      Some(bytes.get(..count).unwrap_or_default())
+    }
   }
 }
 
 /// Why a short read that stopped at `stop` found no toy file: bytes that `could_begin` one lack the rest, which the
-/// pinned prefix's end leaves unavailable, and the input's end insufficient, needing `deciding` bytes where they lie
-/// within `reach`; other bytes rule it out.
+/// pinned prefix's end leaves unavailable, and the input's end or a limit insufficient, needing `deciding` bytes
+/// where they lie within `reach`; other bytes rule it out, whatever stopped the read. A limit stopped reading where
+/// it refused the input's read, which can lie before the bytes that detection wanted, as a gap before the first
+/// element does, as the review of plan Phase 3, task 7, found.
 fn short_read(filled: Filled, could_begin: bool, deciding: u64, stop: u64, reach: Option<u64>) -> Rejection {
-  match filled {
-    _ if !could_begin => Rejection::Unknown,
-    Filled::Unavailable(_) => Rejection::Unavailable { stop },
-    _ => Rejection::InsufficientData {
-      needed: Some(deciding).filter(|deciding| reach.is_none_or(|reach| *deciding <= reach)),
-      stop,
-    },
+  let (limit, stop) = match filled {
+    _ if !could_begin => return Rejection::Unknown,
+    Filled::Unavailable(_) => return Rejection::Unavailable { stop },
+    Filled::Limited(_, refused) => (Some(refused.refusal), refused.position),
+    Filled::Complete | Filled::End(_) => (None, stop),
+  };
+  Rejection::InsufficientData {
+    needed: Some(deciding).filter(|deciding| reach.is_none_or(|reach| *deciding <= reach)),
+    stop,
+    limit,
   }
 }
 
@@ -135,18 +148,30 @@ mod tests {
   use std::io::{self, Cursor};
 
   use super::{Rejection, detect};
+  use crate::Limits;
   use crate::input::tests::{Scripted, run};
-  use crate::input::{Forward, Memory, Window, WindowSizes, poll_once};
+  use crate::input::{Budget, Forward, Memory, Refusal, Window, WindowSizes, poll_once};
 
   const HEADER: &[u8] = b"CCToy\x00\x01\x00\x00\x00\x00\x0c";
 
+  /// An unbounded budget.
+  fn unbounded() -> Budget {
+    Budget::new(&Limits::new())
+  }
+
   fn detected(bytes: &[u8]) -> Result<u64, Rejection> {
-    poll_once(detect(&mut Memory::new(bytes))).unwrap().unwrap()
+    poll_once(detect(&mut Memory::new(bytes), &mut unbounded()))
+      .unwrap()
+      .unwrap()
   }
 
   /// Too few bytes, which end at `stop`, where an input of `needed` bytes would decide.
   fn insufficient(needed: Option<u64>, stop: u64) -> Result<u64, Rejection> {
-    Err(Rejection::InsufficientData { needed, stop })
+    Err(Rejection::InsufficientData {
+      needed,
+      stop,
+      limit: None,
+    })
   }
 
   #[test]
@@ -207,15 +232,18 @@ mod tests {
         window: 64,
         chunk: 8,
       };
-      poll_once(detect(&mut Window::sized(Forward(Cursor::new(bytes.to_vec())), sizes)))
-        .unwrap()
-        .unwrap()
+      poll_once(detect(
+        &mut Window::sized(Forward(Cursor::new(bytes.to_vec())), sizes),
+        &mut unbounded(),
+      ))
+      .unwrap()
+      .unwrap()
     };
     // At the library's prefix of 64 KiB, `00 01` puts the first code beyond it, wherever the input goes on.
     let cut = b"CCToy\x00\x01\x00\x00\x01";
     let mut library = Window::new(Forward(Cursor::new(cut.to_vec())));
     assert_eq!(
-      poll_once(detect(&mut library)).unwrap().unwrap(),
+      poll_once(detect(&mut library, &mut unbounded())).unwrap().unwrap(),
       insufficient(None, 10)
     );
     // A code that ends exactly at the prefix's end is read whole; one that would cross it is not.
@@ -235,20 +263,75 @@ mod tests {
       chunk: 8,
     };
     let mut forward = Window::sized(Forward(Cursor::new(&padded)), sizes);
-    let checked = poll_once(detect(&mut forward)).unwrap().unwrap();
+    let checked = poll_once(detect(&mut forward, &mut unbounded())).unwrap().unwrap();
     assert_eq!(checked, Err(Rejection::Unavailable { stop: 18 }));
     let mut forward = Window::sized(Forward(Cursor::new(&padded)), WindowSizes { prefix: 20, ..sizes });
-    assert_eq!(poll_once(detect(&mut forward)).unwrap().unwrap(), Ok(16));
+    assert_eq!(
+      poll_once(detect(&mut forward, &mut unbounded())).unwrap().unwrap(),
+      Ok(16)
+    );
     // The two bytes of the code inside the prefix already rule out every known code.
     let ruled_out = [&padded[..16], b"XITL"].concat();
     let mut forward = Window::sized(Forward(Cursor::new(&ruled_out)), sizes);
     assert_eq!(
-      poll_once(detect(&mut forward)).unwrap().unwrap(),
+      poll_once(detect(&mut forward, &mut unbounded())).unwrap().unwrap(),
       Err(Rejection::Unknown)
     );
     let mut failing = Scripted::failing(&padded, 6, io::ErrorKind::TimedOut);
-    let (failed, _) = run(detect(&mut failing));
+    let (failed, _) = run(detect(&mut failing, &mut unbounded()));
     let failure = failed.unwrap_err();
-    assert_eq!((failure.position, failure.cause.kind()), (6, io::ErrorKind::TimedOut));
+    assert_eq!(
+      (failure.position, failure.cause.kind()),
+      (Some(6), io::ErrorKind::TimedOut)
+    );
+  }
+
+  #[test]
+  fn lacks_data_with_the_limit_that_refused_a_read_while_the_bytes_can_still_begin_a_toy_file() {
+    let file = [HEADER, b"TITL"].concat();
+    let under = |bytes: &[u8], allowance: u64| {
+      let mut budget = Budget::new(&Limits::new().with_bytes_read(allowance));
+      let detected = poll_once(detect(&mut Memory::new(bytes), &mut budget))
+        .unwrap()
+        .unwrap();
+      (detected, budget.usage().bytes_read())
+    };
+    let read_limit = Some(Refusal::BytesRead);
+    assert_eq!(
+      under(&file, 0),
+      (
+        Err(Rejection::InsufficientData {
+          needed: Some(16),
+          stop: 0,
+          limit: read_limit
+        }),
+        0
+      )
+    );
+    assert_eq!(
+      under(&file, 14),
+      (
+        Err(Rejection::InsufficientData {
+          needed: Some(16),
+          stop: 14,
+          limit: read_limit
+        }),
+        14
+      )
+    );
+    assert_eq!(under(&file, 16), (Ok(12), 16));
+    // One byte decides where no toy file begins with it, whatever stopped the read.
+    assert_eq!(under(b"XCToy", 1), (Err(Rejection::Unknown), 1));
+    assert_eq!(
+      under(b"CCToy", 1),
+      (
+        Err(Rejection::InsufficientData {
+          needed: Some(16),
+          stop: 1,
+          limit: read_limit
+        }),
+        1
+      )
+    );
   }
 }

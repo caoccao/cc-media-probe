@@ -3,7 +3,7 @@
     "/size": 65547,
     "/sources/0/bytes_read": 65547,
     "/usage/bytes_read": 65547,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 133472,
     "bytes_delivered": 65547,
     "read_calls": 3
   },
@@ -11,14 +11,14 @@
     "/size": 65547,
     "/sources/0/bytes_read": 27,
     "/usage/bytes_read": 27,
-    "/usage/peak_working_memory": 0
+    "/usage/peak_working_memory": 2400
   },
   "file": {
     "/size": 65547,
     "/sources/0/bytes_read": 65547,
     "/sources/0/path": "{folder}/first-element-beyond-prefix",
     "/usage/bytes_read": 65547,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 133472,
     "bytes_delivered": 65547,
     "read_calls": 3
   },
@@ -26,13 +26,13 @@
     "/size": 65547,
     "/sources/0/bytes_read": 65547,
     "/usage/bytes_read": 65547,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 133472,
     "bytes_delivered": 65547,
     "read_calls": 3
   },
   "futures_stream": {
     "/usage/bytes_read": 12,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 65536,
     "bytes_delivered": 12,
     "read_calls": 1
   },
@@ -40,7 +40,7 @@
     "/size": 65547,
     "/sources/0/bytes_read": 65547,
     "/usage/bytes_read": 65547,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 133472,
     "bytes_delivered": 65547,
     "read_calls": 3
   },
@@ -48,13 +48,13 @@
     "/size": 65547,
     "/sources/0/bytes_read": 65547,
     "/usage/bytes_read": 65547,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 133472,
     "bytes_delivered": 65547,
     "read_calls": 3
   },
   "stream": {
     "/usage/bytes_read": 12,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 65536,
     "bytes_delivered": 12,
     "read_calls": 1
   },
@@ -63,7 +63,7 @@
     "/sources/0/bytes_read": 65547,
     "/sources/0/path": "{folder}/first-element-beyond-prefix",
     "/usage/bytes_read": 65547,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 133472,
     "bytes_delivered": 65547,
     "read_calls": 3
   },
@@ -71,13 +71,13 @@
     "/size": 65547,
     "/sources/0/bytes_read": 65547,
     "/usage/bytes_read": 65547,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 133472,
     "bytes_delivered": 65547,
     "read_calls": 3
   },
   "tokio_stream": {
     "/usage/bytes_read": 12,
-    "/usage/peak_working_memory": 0,
+    "/usage/peak_working_memory": 65536,
     "bytes_delivered": 12,
     "read_calls": 1
   }

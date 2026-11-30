@@ -30,7 +30,6 @@ use crate::detect::detect;
 use crate::error::Established;
 use crate::input::{InternalSource, poll_once};
 use crate::model::Usage;
-use crate::source::PrimaryInput;
 use crate::{Detection, Error, MediaReport, toy};
 
 impl Prober {
@@ -70,7 +69,7 @@ impl Prober {
     path: Option<&Path>,
   ) -> Result<MediaReport, Error> {
     if self.has_toy_format() {
-      return toy::probe(source, self, &PrimaryInput::new(path)).await;
+      return toy::probe(source, self, path, &mut toy::Walk::new(self)).await;
     }
     Err(Error::unknown_format(&detect(self.format_hint(), Usage::unused())))
   }

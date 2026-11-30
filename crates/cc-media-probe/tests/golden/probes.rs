@@ -46,6 +46,7 @@ use serde_json::Value;
 use crate::common::conditions::{Conditions, Naming};
 use crate::common::memory::{AsyncMemory, Memory};
 use crate::common::pending::Pending;
+use crate::common::retained;
 use crate::common::round_trip::read_back;
 
 /// A probe of a fixture through one adapter.
@@ -69,9 +70,11 @@ pub struct Probed {
 /// A reader of the fixture's bytes, which it borrows, that delivers in the case's pieces and counts its reads.
 type Reader<'bytes> = CountingReader<FaultingReader<Cursor<&'bytes [u8]>>>;
 
-/// The record of a probe's result of fixture `name` in the JSON form, once its text reads back through the
-/// library's strict reader as the record that it is, or a failure that names the fixture.
+/// The record of a probe's result of fixture `name` in the JSON form, once its retained data is what its public
+/// accessors give (plan section 9.4) and its text reads back through the library's strict reader as the record that
+/// it is, or a failure that names the fixture.
 fn record(name: &str, result: Result<MediaReport, Error>) -> Value {
+  retained::check(&result).unwrap_or_else(|message| panic!("{name}: {message}"));
   let read = match result {
     Ok(report) => read_back(&report),
     Err(error) => read_back(&error.to_record()),

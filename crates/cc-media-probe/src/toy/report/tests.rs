@@ -28,8 +28,7 @@ use crate::completeness::{
 use crate::diagnostics::Severity;
 use crate::input::{Memory, poll_once};
 use crate::model::{CodecNamespace, Identifier, InventoryClass, ReferenceKind, Tag, TagKey, TagValue, TargetScope};
-use crate::source::PrimaryInput;
-use crate::toy::probe;
+use crate::toy::{Walk, probe};
 use crate::{Codec, Format, Limit, Limits, MediaReport, Prober, StreamKind};
 
 /// The report of the file of `elements` under `limits`, which reads back through the strict reader with `serde`.
@@ -40,7 +39,7 @@ fn reported(elements: Vec<ToyElement>, limits: &Limits) -> MediaReport {
     .build()
     .unwrap();
   let prober = Prober::new().with_limits(limits.clone());
-  let report = poll_once(probe(&mut Memory::new(&bytes), &prober, &PrimaryInput::default()))
+  let report = poll_once(probe(&mut Memory::new(&bytes), &prober, None, &mut Walk::new(&prober)))
     .unwrap()
     .unwrap();
   #[cfg(feature = "serde")]
@@ -237,7 +236,8 @@ fn a_truncated_or_damaged_file_names_its_reason() {
   let report = poll_once(probe(
     &mut Memory::new(&bytes[..30]),
     &Prober::new(),
-    &PrimaryInput::default(),
+    None,
+    &mut Walk::new(&Prober::new()),
   ))
   .unwrap()
   .unwrap();

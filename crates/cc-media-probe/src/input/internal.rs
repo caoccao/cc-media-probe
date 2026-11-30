@@ -19,23 +19,27 @@
 
 use std::io;
 
-use super::{Delivery, Failure};
+use super::{Budget, Delivery, Failure};
 
 /// The positional source that a walker reads, the same for every input (D8): bytes in memory, the block cache over
 /// a positional or seekable input, and the forward-only window over a sequential one. It has two read paths:
 /// `read_now` serves what the source holds at once, as plain code, and `read_at` makes a read that may wait. Over a
 /// blocking input every future completes at once, so the blocking entry points poll a walk once with a waker that
 /// does nothing (`poll_once`).
+///
+/// Every read is made under the probe's budget (plan section 7.5): each read of the input is clamped to the read
+/// allowance before it is issued and counted when it delivers, and each buffer of the source is charged to the
+/// working memory before it is reserved. A read that a limit keeps from being issued gives `Delivery::Limited`.
 pub(crate) trait InternalSource {
   /// Reads at most `buffer.len()` bytes at `position`, a read that may wait, and gives what it delivered: 0 bytes
   /// only at or past the end, for a buffer that is never empty. A short read is allowed; `fill!` asks again for the
   /// rest. The input's own error, other than `ErrorKind::Interrupted`, which is retried, is the read's, with the
   /// position that the input's read asked for, which can lie before `position` (`Failure`).
-  async fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> Result<Delivery, Failure>;
+  async fn read_at(&mut self, budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Result<Delivery, Failure>;
 
   /// Reads what the source holds at once, without a future and without asking its input: `None` where the read
   /// needs the input, which `read_at` then asks.
-  fn read_now(&mut self, position: u64, buffer: &mut [u8]) -> Option<Delivery>;
+  fn read_now(&mut self, budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Option<Delivery>;
 
   /// Whether the byte just before `position` was delivered and is still known, so that a read at `position` that
   /// gave nothing found the end exactly there: the length is `position` exactly when that byte was delivered, or
@@ -57,6 +61,13 @@ pub(crate) trait InternalSource {
     None
   }
 
+  /// The length that the source knows already, without a read or a query: the length that the input stated where
+  /// it was asked, and otherwise the one that the reads observed. Every byte before it is there, so a range that
+  /// ends within it needs no read to say so, as the review of plan Phase 3, task 7, found.
+  fn known_length(&self) -> Option<u64> {
+    self.observed_length()
+  }
+
   /// How far from the input's start detection can read: a forward-only input's pinned prefix, beyond which no range
   /// is available while detection runs (plan section 8.6), and no bound for any other input, which detection reads
   /// anywhere. So detection never asks for a length that no extension of a forward-only input can give, as the second
@@ -68,6 +79,16 @@ pub(crate) trait InternalSource {
   /// Ends detection: a forward-only input keeps the bytes that detection read pinned for the walk, which reads them
   /// first (plan section 8.6). Any other input has nothing to do.
   fn end_detection(&mut self) {}
+
+  /// Gives back the source's optional memory, with its charge, and says whether it gave any: a block cache's
+  /// blocks beyond the one used last, which it holds only to save reads (plan section 7.5, "Optional memory gives
+  /// way"). Any other source holds none.
+  fn reclaim(&mut self, _budget: &mut Budget) -> bool {
+    false
+  }
+
+  /// Releases every buffer of the source and returns its charge, at the end of the probe.
+  fn release(&mut self, _budget: &mut Budget) {}
 
   /// The bytes that the input delivered, which the source table's entry and the usage count (plan section 7.5).
   fn bytes_read(&self) -> u64;

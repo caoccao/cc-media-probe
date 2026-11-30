@@ -19,13 +19,15 @@
 //! maintainer chose on 2026-11-29: no type of its own beyond the hidden `Format::Toy`, `Codec::Toy` and
 //! `CodecNamespace::ToyCodecCode`.
 
+mod charges;
 mod completeness;
 mod constants;
 mod contents;
 mod diagnostics;
 mod streams;
 
-pub(crate) use completeness::{completeness, reason};
+pub(crate) use charges::{diagnostic_charge, exact_length_charge, reference_charge, stream_charge, title_charge};
+pub(crate) use completeness::{error_record, reason};
 pub(crate) use contents::report;
 pub(crate) use diagnostics::diagnostic;
 

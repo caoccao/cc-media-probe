@@ -215,6 +215,51 @@ fn native_data(path: &Path) -> String {
   crate::utilities::encode(path.as_os_str().encode_wide(), super::constants::UNIT_DIGITS)
 }
 
+/// The lengths of the display string and of the raw form's data that the portable form of `path`, which is not
+/// valid Unicode, holds, measured without building either, so that a path is charged before its allocation exists,
+/// as the review of plan Phase 3, task 7, asked: on a platform of bytes, the bytes read with U+FFFD for each sequence
+/// that is not UTF-8, and two digits for each byte.
+#[cfg(any(
+  unix,
+  target_os = "wasi",
+  target_os = "hermit",
+  target_os = "solid_asp3",
+  target_os = "xous"
+))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(super) fn lossy_lengths(path: &Path) -> (usize, usize) {
+  let bytes = path.as_os_str().as_bytes();
+  let data = bytes.len().saturating_mul(super::constants::BYTE_DIGITS);
+  (crate::input::lossy_length(bytes), data)
+}
+
+/// The lengths of the display string and of the raw form's data of `path` on Windows: each unpaired surrogate
+/// read as U+FFFD, and four digits for each 16-bit unit.
+#[cfg(windows)]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(super) fn lossy_lengths(path: &Path) -> (usize, usize) {
+  let display = char::decode_utf16(path.as_os_str().encode_wide())
+    .map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER).len_utf8())
+    .fold(0_usize, usize::saturating_add);
+  let units = path.as_os_str().encode_wide().count();
+  (display, units.saturating_mul(super::constants::UNIT_DIGITS))
+}
+
+/// The length of the display string of `path` on any other platform, whose portable form has no raw form: its
+/// encoded bytes read with U+FFFD for each sequence that is not UTF-8.
+#[cfg(not(any(
+  unix,
+  windows,
+  target_os = "wasi",
+  target_os = "hermit",
+  target_os = "solid_asp3",
+  target_os = "xous"
+)))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(super) fn lossy_lengths(path: &Path) -> (usize, usize) {
+  (crate::input::lossy_length(path.as_os_str().as_encoded_bytes()), 0)
+}
+
 /// The native path of the raw form with this encoding and data, on a platform of bytes, when the encoding is
 /// `UnixBytes`.
 #[cfg(any(

@@ -26,15 +26,17 @@
 //! into the error of kind `SourceFailed` with what the walk established (R19), the facts of a header whose body's
 //! read failed among them.
 
-use super::cursor::{Action, Cursor, Header, Skipped};
+use super::cursor::{Action, Cursor, Ending, Header};
 use super::element_action::title_target;
 use super::state::Walk;
-use crate::input::{Failure, Filled, InternalSource, fill};
+use crate::input::{Budget, Failure, Filled, InternalSource, fill};
 use crate::toy::constants::{DOUBLE_WORD_LENGTH, ELEMENT_HEADER_LENGTH, MAXIMUM_TEXT_LENGTH, STREAM_NUMBER_LENGTH};
 use crate::toy::element::Element;
 
 /// Walks the elements of the toy file that `source` holds, from its first element at `start`, or gives the failure of
-/// the read that ended it.
+/// the read that ended it. The walk ends where a buffer that it requires does not fit, and returns the charge of the
+/// cursor's storage however it ends. The loop stays in this one function, since one more `async fn` around a walk
+/// cost the I/O spike's walker a measurable share, as the development log's entry of G3.1 records.
 ///
 /// # Errors
 ///
@@ -47,63 +49,91 @@ pub(crate) async fn walk_file<Source: InternalSource>(
   let mut cursor = Cursor::new(start);
   let mut header = [0_u8; ELEMENT_HEADER_LENGTH];
   let mut body = [0_u8; MAXIMUM_TEXT_LENGTH];
-  loop {
-    let position = walk.next_header(&mut cursor);
-    let filled = fill!(source, position, &mut header)?;
+  let walked = loop {
+    let position = walk.next_header(source, &mut cursor);
+    if walk.ended {
+      break Ok(());
+    }
+    let filled = match fill!(source, &mut walk.budget, position, &mut header) {
+      Ok(filled) => filled,
+      Err(failure) => break Err(failure),
+    };
     let delivered_before = source.delivered_before(position);
-    let element = match walk.element(&mut cursor, filled, header, delivered_before) {
+    let element = match walk.element(source, &mut cursor, filled, header, delivered_before) {
       Header::Element(element) => element,
       Header::Moved => continue,
-      Header::Ended => break,
+      Header::Ended => break Ok(()),
       Header::Confirm => {
-        let ended_inside = ended_inside(source, &cursor).await?;
-        walk.confirm_end(ended_inside);
-        break;
+        break ended_inside(source, &mut walk.budget, &cursor)
+          .await
+          .map(|ending| walk.confirm_end(source, ending));
       }
     };
-    let goes_on = match walk.action(&mut cursor, &element) {
+    let goes_on = match walk.action(source, &mut cursor, &element) {
       Action::Moved => continue,
-      Action::Skip => true,
+      Action::Skip => Ok(true),
       Action::Body => {
         let target = text_part(&mut body, &element);
-        let filled = fill!(source, element.body_start, target).inspect_err(|_| walk.keep_header(&element))?;
-        walk.take_body(&element, filled, target)
+        match fill!(source, &mut walk.budget, element.body_start, target) {
+          Ok(filled) => Ok(walk.take_body(source, &element, filled, target)),
+          Err(failure) => {
+            walk.keep_header(source, &element);
+            Err(failure)
+          }
+        }
       }
       Action::Packet => {
         let mut number = [0_u8; STREAM_NUMBER_LENGTH];
-        let filled = fill!(source, element.body_start, &mut number)?;
+        let filled = fill!(source, &mut walk.budget, element.body_start, &mut number);
         let [number] = number;
-        walk.take_packet(&element, filled, number)
+        filled.map(|filled| walk.take_packet(source, &element, filled, number))
       }
       Action::Reference => follow(source, walk, &element, &mut body)
         .await
-        .inspect_err(|_| walk.keep_header(&element))?,
+        .inspect_err(|_| walk.keep_header(source, &element)),
     };
-    if !goes_on {
-      break;
+    match goes_on {
+      Ok(true) => walk.advance(source, &mut cursor, &element),
+      Ok(false) => break Ok(()),
+      Err(failure) => break Err(failure),
     }
-    walk.advance(&mut cursor, &element);
-  }
-  Ok(())
+    if walk.ended {
+      break Ok(());
+    }
+  };
+  cursor.release(&mut walk.budget);
+  walked
 }
 
-/// The range that the cursor skipped and that the input ends inside, where a read at the cursor gave nothing: the
-/// first in file order whose last byte is not there, which only a read tells where the source did not deliver it.
-/// None where each is there, so that the input ends exactly at the cursor. The reads go forward, one byte each.
+/// Where the input ended, past the ranges that the cursor skipped, where a read at the cursor gave nothing: inside
+/// the first in file order whose last byte is not there, which only a read tells where the source did not deliver
+/// it, or exactly at the cursor where each is there, or nowhere that the walk can tell where a limit refused a read.
+/// The reads go forward, one byte each. A length that the source knows already settles a range without a read,
+/// since every byte before it is there, so a used-up allowance does not hide where the input ended, as the review of
+/// plan Phase 3, task 7, found.
 async fn ended_inside<Source: InternalSource>(
   source: &mut Source,
+  budget: &mut Budget,
   cursor: &Cursor,
-) -> Result<Option<Skipped>, Failure> {
+) -> Result<Ending, Failure> {
   for range in cursor.skipped() {
+    if let Some(length) = source.known_length() {
+      if range.end > length {
+        return Ok(Ending::Inside(*range));
+      }
+      continue;
+    }
     if source.delivered_before(range.end) {
       continue;
     }
     let mut byte = [0_u8; 1];
-    if fill!(source, range.end.saturating_sub(1), &mut byte)? != Filled::Complete {
-      return Ok(Some(*range));
+    match fill!(source, budget, range.end.saturating_sub(1), &mut byte)? {
+      Filled::Complete => {}
+      Filled::Limited(_, refused) => return Ok(Ending::Limited(refused.refusal)),
+      Filled::End(_) | Filled::Unavailable(_) => return Ok(Ending::Inside(*range)),
     }
   }
-  Ok(None)
+  Ok(Ending::Exactly)
 }
 
 /// The part of `body` that the text of `element` fills: its whole body, which the check of its code held to the
@@ -124,29 +154,32 @@ async fn follow<Source: InternalSource>(
   body: &mut [u8; MAXIMUM_TEXT_LENGTH],
 ) -> Result<bool, Failure> {
   let mut target = [0_u8; DOUBLE_WORD_LENGTH];
-  let filled = fill!(source, element.body_start, &mut target)?;
+  let filled = fill!(source, &mut walk.budget, element.body_start, &mut target)?;
   if filled != Filled::Complete {
-    return Ok(walk.take_title(element, filled, &[]));
+    return Ok(walk.take_title(source, element, filled, &[]));
   }
   // offset of an earlier TITL element (section 2.3)
   let offset = u64::from_be_bytes(target);
-  if !walk.names_title(element, offset) {
-    return Ok(true);
+  if !walk.names_title(source, element, offset) {
+    return Ok(!walk.ended);
   }
   let mut header = [0_u8; ELEMENT_HEADER_LENGTH];
-  let filled = fill!(source, offset, &mut header)?;
+  let filled = fill!(source, &mut walk.budget, offset, &mut header)?;
   if matches!(filled, Filled::Unavailable(_)) {
-    return Ok(walk.unreadable_title(element));
+    return Ok(walk.unreadable_title(source, element));
+  }
+  if let Filled::Limited(..) = filled {
+    return Ok(walk.take_title(source, element, filled, &[]));
   }
   let referenced = title_target(element, offset, header).filter(|_| filled == Filled::Complete);
   let Some(referenced) = referenced else {
-    walk.bad_title(element);
-    return Ok(true);
+    walk.bad_title(source, element);
+    return Ok(!walk.ended);
   };
   let text = text_part(body, &referenced);
-  let filled = fill!(source, referenced.body_start, text)?;
+  let filled = fill!(source, &mut walk.budget, referenced.body_start, text)?;
   if matches!(filled, Filled::Unavailable(_)) {
-    return Ok(walk.unreadable_title(element));
+    return Ok(walk.unreadable_title(source, element));
   }
-  Ok(walk.take_title(element, filled, text))
+  Ok(walk.take_title(source, element, filled, text))
 }

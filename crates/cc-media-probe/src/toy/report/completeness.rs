@@ -18,16 +18,18 @@
 //! The completeness of a toy report (`docs/design/toy-format.md` section 5). Detection and the headers are
 //! complete, and the timing not applicable; the chapters and the attachments are not applicable unless the caller
 //! skipped them, and then not requested, as are skipped tags (`api.md` section 4.3). Discovery, the tags and the
-//! companions fall short with the reasons that the walk recorded for each: `reasons` keeps them in the order recorded, and the
-//! record each part's first. The companions are not enabled as soon as the file expects one, whatever reason came
-//! first. Every reason is kept, so the record and the kept reasons agree (`json-output.md` section 7.2). A source
-//! failure names the primary input, the one source that a toy probe reads.
+//! companions fall short with the reasons that the walk recorded for each: `reasons` keeps them in the order
+//! recorded, within the retained data, and the record each part's first, with the reasons that the retained data
+//! could not hold counted (`json-output.md` section 7.2). The companions are not enabled as soon as the file expects
+//! one, whatever reason came first, listed or not. A source failure names the primary input, the one source that a
+//! toy probe reads.
 
+use crate::Limit;
 use crate::completeness::{
-  CompanionStatus, Completeness, DetectionStatus, DiscoveryStatus, HeadersStatus, LimitRecord, Part, PartReason,
-  Reason, ReasonKind, SectionStatus, Statuses, TimingStatus,
+  CompanionStatus, Completeness, DetectionStatus, DiscoveryStatus, HeadersStatus, LimitRecord, Omitted, Part,
+  PartReason, Reason, ReasonKind, SectionStatus, Statuses, TimingStatus,
 };
-use crate::toy::walker::{Shortfall, WALKED_PARTS, Walk};
+use crate::toy::walker::{Listing, RecordedReason, Shortfall, WALKED_PARTS, Walk};
 
 /// The reason of a shortfall.
 pub(crate) fn reason(shortfall: &Shortfall) -> Reason {
@@ -55,16 +57,47 @@ fn requested_or(requested: bool, status: SectionStatus) -> SectionStatus {
   if requested { status } else { SectionStatus::NotRequested }
 }
 
-/// The completeness of `walk`.
-pub(crate) fn completeness(walk: &Walk) -> Completeness {
-  let firsts = walk.first_reasons();
-  let [discovery, tags, companions] = firsts;
+/// The completeness of `walk`, whose report keeps the list of reasons: reserved at exactly the reasons kept, and
+/// counted with them where it cannot be reserved. A reason that the retained data could not hold marks the limit
+/// exhausted now, since only a report keeps the list.
+pub(crate) fn completeness(walk: &mut Walk) -> Completeness {
+  if walk.omitted_reasons() > 0 {
+    walk.budget.exhaust(&Limit::RetainedData);
+  }
+  let kept = |reason: &&RecordedReason| reason.listing == Listing::Kept;
+  let count = walk.reasons.iter().filter(kept).count();
+  let reasons = match walk.budget.try_list(count) {
+    Ok(mut list) => {
+      let reasons = walk.reasons.iter().filter(kept);
+      list.extend(reasons.map(|reason| part_reason(&reason.part, &reason.shortfall)));
+      list
+    }
+    Err(limit) => {
+      walk.forgo_reasons(Listing::Omitted);
+      walk.budget.exhaust(&limit);
+      Vec::new()
+    }
+  };
+  Completeness::new(statuses(walk), reasons, record(walk))
+}
+
+/// The record of `walk`, whose probe ends with an error before its stream inventory: the error keeps the record
+/// alone, so the reasons that a report's list would keep are neither charged nor counted, as the review of plan
+/// Phase 3, task 7, asked (`api.md` section 10.2).
+pub(crate) fn error_record(walk: &mut Walk) -> LimitRecord {
+  walk.forgo_reasons(Listing::Forgone);
+  record(walk)
+}
+
+/// The statuses of the parts of `walk`.
+fn statuses(walk: &Walk) -> Statuses {
+  let [discovery, tags, companions] = walk.first_reasons();
   let companion_status = match (walk.catalog.is_empty(), companions) {
     (false, _) => CompanionStatus::NotEnabled,
     (true, Some(_)) => CompanionStatus::CutShort,
     (true, None) => CompanionStatus::NotApplicable,
   };
-  let statuses = Statuses {
+  Statuses {
     detection: DetectionStatus::Complete,
     discovery: if discovery.is_some() {
       DiscoveryStatus::Incomplete
@@ -81,26 +114,25 @@ pub(crate) fn completeness(walk: &Walk) -> Completeness {
     attachments: requested_or(walk.requests.attachments, SectionStatus::NotApplicable),
     timing: TimingStatus::NotApplicable,
     companions: companion_status,
-  };
-  let reasons = walk
-    .reasons
-    .iter()
-    .map(|(part, shortfall)| part_reason(part, shortfall))
-    .collect();
+  }
+}
+
+/// The fixed-size record of `walk`: its first reasons, its exhausted limits with the parts that they stopped first,
+/// and its counts of what was not kept.
+fn record(walk: &Walk) -> LimitRecord {
   let first_reasons = WALKED_PARTS
     .iter()
-    .zip(firsts)
+    .zip(walk.first_reasons())
     .filter_map(|(part, first)| Some(part_reason(part, first?)))
     .collect();
   let exhausted = walk.budget.exhausted();
   let mut stopped = walk.stopped.clone();
   stopped.sort_by_key(|(limit, _)| exhausted.iter().position(|known| known == limit));
-  let record = LimitRecord::new(
-    exhausted,
-    stopped,
-    first_reasons,
-    walk.omitted_diagnostics,
-    walk.omitted_declarations,
-  );
-  Completeness::new(statuses, reasons, record)
+  let omitted = Omitted {
+    diagnostics: walk.omitted_diagnostics,
+    declarations: walk.omitted_declarations,
+    reasons: walk.omitted_reasons(),
+    references: walk.omitted_references,
+  };
+  LimitRecord::new(exhausted, stopped, first_reasons, omitted)
 }

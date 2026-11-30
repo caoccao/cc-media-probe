@@ -63,7 +63,7 @@
   "usage": {
     "companion_requests": 0,
     "decompressed_output": 0,
-    "retained_data": 0,
+    "retained_data": 459,
     "retained_payloads": 0,
     "sources_opened": 0,
     "work_units": 1

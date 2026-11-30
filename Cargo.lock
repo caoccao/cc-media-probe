@@ -15,6 +15,7 @@ dependencies = [
  "cc-media-probe-testkit",
  "futures-io",
  "futures-lite",
+ "peak_alloc",
  "serde",
  "serde_json",
  "tokio",
@@ -88,6 +89,12 @@ name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba"
+
+[[package]]
+name = "peak_alloc"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ccc90935a8dd139fdf341762773687a1e361d3f54b396a55d9dd1f7001e484bb"
 
 [[package]]
 name = "pin-project-lite"
