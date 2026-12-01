@@ -20,7 +20,7 @@
 //! within the retained data, and the record each part's first reason, with the reasons that the retained data could
 //! not hold counted.
 
-use super::{Listing, RecordedReason, Shortfalls};
+use super::Shortfalls;
 use crate::completeness::{Completeness, LimitRecord, Omitted, Statuses};
 use crate::input::Budget;
 
@@ -34,9 +34,7 @@ impl Shortfalls {
     statuses: Statuses,
     omitted_diagnostics: u64,
   ) -> Completeness {
-    let kept = |recorded: &&RecordedReason| recorded.listing == Listing::Kept;
-    let count = self.reasons().iter().filter(kept).count();
-    let reasons = match budget.try_list(count) {
+    let reasons = match budget.try_list(self.kept()) {
       Ok(mut list) => {
         self.hand_over(&mut list);
         list
@@ -52,9 +50,15 @@ impl Shortfalls {
   /// The fixed-size record: the first reason of each part, which holds no detail, the limits that `budget` exhausted
   /// with the part that each stopped first, in the limits' order, and the counts of what was not kept,
   /// `omitted_diagnostics` among them. An error before the stream inventory keeps it alone, and its reasons were
-  /// pending, neither charged nor counted, as the review of plan Phase 3, task 7, asked (`api.md` section 10.2).
+  /// pending, neither charged nor counted, as the review of plan Phase 3, task 7, asked (`api.md` section 10.2); a
+  /// first reason that names a stream names none there, since the error's observations hold no stream, as the
+  /// maintainer chose at the third review of plan Phase 3, task 14.
   pub(crate) fn record(&self, budget: &Budget, omitted_diagnostics: u64) -> LimitRecord {
-    let first_reasons = self.first_reasons().cloned().collect();
+    let named = self.reached_inventory();
+    let first_reasons = self
+      .first_reasons()
+      .map(|first| first.clone().in_stream(first.stream().filter(|_| named)))
+      .collect();
     let exhausted = budget.exhausted();
     let mut stopped = self.stopped().to_vec();
     stopped.sort_by_key(|(limit, _)| exhausted.iter().position(|known| known == limit));

@@ -16,9 +16,9 @@
 */
 
 //! Builders (plan section 9.1, `docs/design/test-kit.md` section 5): a byte writer, a bit writer in either order of
-//! the bits in a byte, the escape of a NAL unit's payload against start-code emulation, and the toy format's
-//! builders in [`toy`] (plan Phase 3, task 5). The container builders, which compute each size, length, offset and
-//! checksum at `build()`, arrive with their formats.
+//! the bits in a byte, the escape of a NAL unit's payload against start-code emulation, the toy format's builders in
+//! [`toy`] (plan Phase 3, task 5), and zlib streams of stored blocks (plan Phase 3, task 14). The container
+//! builders, which compute each size, length, offset and checksum at `build()`, arrive with their formats.
 
 mod bit_writer;
 mod byte_writer;
@@ -26,8 +26,10 @@ mod constants;
 mod emulation_prevention;
 mod error;
 pub mod toy;
+mod zlib;
 
 pub use bit_writer::{BitOrder, BitWriter};
 pub use byte_writer::ByteWriter;
 pub use emulation_prevention::insert_emulation_prevention;
 pub use error::BuildError;
+pub use zlib::{adler32, zlib_stored, zlib_stored_with_window};

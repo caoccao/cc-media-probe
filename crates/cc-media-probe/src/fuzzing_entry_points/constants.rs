@@ -31,6 +31,10 @@ pub const REPORT: &str = "report";
 /// The outcome of a walk stopped before the format's stream inventory, the error kind's name (`json-output.md`
 /// section 4.4).
 pub const NO_STREAM_INVENTORY: &str = "no_stream_inventory";
+/// The outcome of a walk whose stream inventory a disabled feature holds, the error kind's name (`json-output.md`
+/// section 4.4), which only a build without the `zlib` feature gives.
+#[cfg(not(feature = "zlib"))]
+pub const FEATURE_DISABLED: &str = "feature_disabled";
 /// The outcome of a container input that detection rules out, detection's name for it (`api.md` section 8).
 pub const UNKNOWN: &str = "unknown";
 /// The outcome of a container input whose bytes end while they can still begin a file of the format, detection's

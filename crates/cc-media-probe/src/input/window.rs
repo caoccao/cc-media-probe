@@ -163,10 +163,7 @@ impl<Raw: RawSequential> Window<Raw> {
       };
       let at = widen(self.pinned);
       let count = retried!(self.raw.read(target).await)
-        .map_err(|cause| Failure {
-          position: Some(at),
-          cause,
-        })?
+        .map_err(|cause| Failure::new(Some(at), cause))?
         .min(allowed);
       self.pinned = self.pinned.saturating_add(count);
       self.delivered = self.delivered.saturating_add(widen(count));
@@ -194,10 +191,7 @@ impl<Raw: RawSequential> Window<Raw> {
       };
       let at = self.next;
       let count = retried!(self.raw.read(target).await)
-        .map_err(|cause| Failure {
-          position: Some(at),
-          cause,
-        })?
+        .map_err(|cause| Failure::new(Some(at), cause))?
         .min(allowed);
       self.delivered = self.delivered.saturating_add(widen(count));
       budget.count_read(count);

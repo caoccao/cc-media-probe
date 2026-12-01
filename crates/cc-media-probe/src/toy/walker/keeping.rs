@@ -142,19 +142,27 @@ impl Walk {
       self.shortfalls.omit_declarations(1);
       return self.fall_short(room, &[Part::Discovery], &Reason::exhausted(limit));
     }
+    let declared = DeclaredStream { number, codec };
     if self
       .streams
-      .push(
-        &mut self.budget,
-        &mut Rooms::new(room, &mut self.shortfalls),
-        DeclaredStream { number, codec },
-      )
+      .push(&mut self.budget, &mut Rooms::new(room, &mut self.shortfalls), declared)
       .is_err()
     {
       self.budget.release_retained(stream_charge(number));
       self.shortfalls.omit_declarations(1);
       self.out_of_memory();
     }
+  }
+
+  /// Records that the headers of the kept stream at `stream`, a `TCOD` stream whose packets are compressed, lack
+  /// what the `zlib` feature would read, a reason of the stream, in a build without the feature
+  /// (`docs/design/toy-format.md` section 5).
+  #[cfg(not(feature = "zlib"))]
+  pub(crate) fn header_unavailable(&mut self, room: &mut dyn Room, stream: usize) {
+    let unavailable = Reason::feature_disabled(crate::completeness::Feature::Zlib);
+    self
+      .shortfalls
+      .fall_short_in_stream(&mut self.budget, room, Part::Headers, stream, &unavailable);
   }
 
   /// Lists the companion that a validated `identifier` names, once, or one without a name, within the retained

@@ -35,6 +35,10 @@
 //! maintainer chose for plan Phase 3, task 12, on 2026-11-30; its decoders are compiled with the `serde` feature too,
 //! since the strict reader checks with them that an undecoded text read back does not decode, as the review of that
 //! task asked.
+//!
+//! Inflating is compiled with the `zlib` feature in repository builds and fuzzing, whose caller is the toy walker,
+//! which inflates the stream declarations of a compressed element, until a format of the published build inflates, as
+//! the maintainer chose for plan Phase 3, task 14, on 2026-12-01.
 
 mod constants;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -59,6 +63,8 @@ mod greatest_common_divisor;
   target_os = "xous"
 ))]
 mod hexadecimal;
+#[cfg(all(feature = "zlib", any(fuzzing, cc_media_probe_repository)))]
+mod inflate;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod natural;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -92,6 +98,8 @@ pub(crate) use hexadecimal::encode_bytes;
   target_os = "xous"
 ))]
 pub(crate) use hexadecimal::{decode_units, encode};
+#[cfg(all(feature = "zlib", any(fuzzing, cc_media_probe_repository)))]
+pub(crate) use inflate::{Inflater, Inflation, ZLIB_HEADER_LENGTH};
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use natural::Natural;
 #[cfg(feature = "serde")]

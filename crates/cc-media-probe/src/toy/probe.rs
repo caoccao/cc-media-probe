@@ -23,7 +23,9 @@
 //! - bytes that rule the format out are `UnknownFormat`, and too few bytes, or a first element's code beyond a
 //!   forward-only input's pinned prefix, `FormatNotDetermined`, the second with the toy format as a candidate that
 //!   could not be checked, as the maintainer chose on 2026-11-29;
-//! - a walk stopped before the stream inventory is `NoStreamInventory` with the walk's reason and observations (R20).
+//! - a walk stopped before the stream inventory is `NoStreamInventory` with the walk's reason and observations (R20),
+//!   and `FeatureDisabled` where compressed declarations hold the inventory in a build without the `zlib` feature
+//!   (plan Phase 3, task 14).
 
 use std::path::Path;
 
@@ -50,7 +52,8 @@ use crate::{Error, Format, MediaReport, Prober};
 ///
 /// # Errors
 ///
-/// `SourceFailed`, `UnknownFormat`, `FormatNotDetermined` or `NoStreamInventory`, as the module says.
+/// `SourceFailed`, `UnknownFormat`, `FormatNotDetermined`, `NoStreamInventory` or `FeatureDisabled`, as the module
+/// says.
 pub(crate) async fn probe<Source: InternalSource>(
   source: &mut Source,
   prober: &Prober,
@@ -102,7 +105,7 @@ pub(crate) async fn probe<Source: InternalSource>(
     source.release(&mut walk.budget);
     let observations = observations(walk, primary.entry(SourceOutcome::Opened, bytes_read));
     let record = error_record(walk);
-    return Err(Error::no_stream_inventory(
+    return Err(Error::stopped_before_inventory(
       Format::Toy,
       reason,
       walk.header_stop,

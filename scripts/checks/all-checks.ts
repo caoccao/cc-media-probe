@@ -50,6 +50,7 @@ import {
   SPECIFICATIONS_STEP,
   STEP_PREFIX,
   TARGETS_STEP,
+  WITHOUT_ZLIB_STEP,
 } from './messages.ts';
 import { checkNodeVersion } from './node-version.ts';
 import { checkPackages } from './packages/packages.ts';
@@ -66,6 +67,7 @@ import {
   FORMATTING_ARGUMENTS,
   JOINT_PACKAGING_ARGUMENTS,
   LINTS_ARGUMENTS,
+  LINTS_WITHOUT_ZLIB_ARGUMENTS,
   SCRIPT_DUPLICATES_CONFIGURATION,
   SCRIPT_DUPLICATES_CONFIGURATION_OPTION,
   SCRIPT_DUPLICATES_OPTIONS,
@@ -75,6 +77,7 @@ import {
   STRUCTURE_COMMAND,
   TARGETS_COMMAND,
   TESTS_ARGUMENTS,
+  TESTS_WITHOUT_ZLIB_ARGUMENTS,
   TYPE_CHECK_CONFIGURATION,
   TYPE_CHECK_OPTION,
   TYPE_CHECKER,
@@ -163,6 +166,11 @@ const STEPS: readonly Step[] = [
   },
   { description: DUPLICATES_STEP, run: (root) => runCommand(CARGO, DUPLICATES_ARGUMENTS, root) },
   { description: RUST_TESTS_STEP, run: (root) => runCommand(CARGO, TESTS_ARGUMENTS, root) },
+  {
+    description: WITHOUT_ZLIB_STEP,
+    run: (root) =>
+      runCommand(CARGO, LINTS_WITHOUT_ZLIB_ARGUMENTS, root) && runCommand(CARGO, TESTS_WITHOUT_ZLIB_ARGUMENTS, root),
+  },
   { description: COVERAGE_STEP, run: (root) => coverage(root) },
   { description: DOCUMENTATION_STEP, run: (root) => runCommand(CARGO, DOCUMENTATION_ARGUMENTS, root) },
   { description: TARGETS_STEP, run: (root) => runCommand(CARGO, [...CHECKS_ARGUMENTS, TARGETS_COMMAND], root) },

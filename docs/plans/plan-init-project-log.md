@@ -8584,3 +8584,385 @@ The maintainer reviewed revision 109 of task 13 as staged on 2026-12-01 and foun
 - a diagnostic's logical offset, for Phase 15;
 - the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
 - G3.6, the choices made without asking of tasks 5 to 13 and of the reviews of tasks 9, 10, 12 and 13, the second, third and fourth of task 13 among them.
+
+## 2026-12-01 — Phase 3, task 14: inflate integration
+
+The maintainer approved revision 110 at `6f919a1` on 2026-12-01 to proceed with task 14, and found no blocking issue in the plan, the public API, the command-line contract or the JSON protocol: the API already tells a disabled `zlib` feature that prevents stream discovery from one that leaves a stream's header unreadable, and the task implements both with the existing error, header status and usage. G3.1 to G3.4 have passed; G3.5 waits for task 17, after tasks 14 to 16, and G3.6 for the phase's exit evidence, so no gate awaited approval.
+
+**What the task found.** Before Phase 5 only the toy format walks a file, and the maintainer's choice at task 13 joined `FeatureDisabled` and `CompressionUnavailable` with task 14 as their first caller, so the inflater and both outcomes needed a construct of the toy format. A header state that is not final leaves the headers incomplete, which reading accepts only beside a first reason of the headers, and that reason names the stream: the reasons of a stream, which task 13 left to task 16, begin here for this one case.
+
+**Questions asked and the maintainer's answers, on 2026-12-01:**
+
+| Question | Answer |
+|---|---|
+| The toy construct that reaches the inflater, `FeatureDisabled` and `compression_unavailable`: two new codes, `ZDCL`, stream declarations compressed together, whose place as the first element keeps the file's inventory, and `ZSTR`, a stream whose packets are compressed; a compressed list whose inflated elements the walker walks, with a second space of offsets; or the compressed declarations alone, with `compression_unavailable` left to task 16 | Two new codes |
+| How the shared inflater hands over its output: through a window of the size that the zlib header states, with each step held to the decompressed output that remains; or the whole output in one contiguous buffer, reserved at a stated size or grown | Streaming window |
+| How the tests get zlib data, since the test kit depends on no library: stored blocks that the kit writes, with the library's own tests compressing with its inflater's crate; a kit that depends on `miniz_oxide`; or stored blocks and fixed-Huffman blocks written by the kit | Stored blocks in the kit |
+
+**Online check, on 2026-12-01.**
+- **The inflater.** `miniz_oxide` 0.9.1's documentation of `decompress_with_limit` (docs.rs) says that it "will stop when out_max bytes have been decompressed, or when out buffer is full, whichever comes first", and that of `decompress` that a wrapping output buffer's size "is required to be a power of 2" and that the decompressor "normally needs access to 32KiB of the previously decompressed data". So a step whose `out_max` is the decompressed output that remains holds the limit exactly, and a window of the size that `CINFO` states serves a stream that keeps its promise. The crate at the approved version refuses a header with `FDICT` set, a `CM` other than 8, or a window above 32 KiB or above the buffer, and checks the Adler-32 unless told not to, as RFC 1950 section 2.3 asks of "a compliant decompressor" where the format uses no preset dictionary.
+- **The two outcomes.** Apple's QuickTime File Format (2001) and its Atoms and Resources Reference describe a compressed movie resource: a `cmov` that holds `dcom`, the algorithm `zlib`, and `cmvd`, the uncompressed size and the compressed movie, whose contents must be decompressed before the movie atom can be parsed. That is the precedent of a toy file whose first element holds its inventory compressed. RFC 9559, section 5.1.4.1.31.6, defines `ContentCompAlgo` 0 as zlib, for a track's codec private data or its frames, with no uncompressed size: the precedent of a stream whose header alone is compressed.
+- **A scratch crate** on the approved version showed the decompressor's state at 10,504 bytes; an allowance of 0 with output pending giving `HasMoreOutput` with nothing written, and an empty stream `Done`; an Adler-32 mismatch, a stream cut short and bytes after the stream's end each told apart; and a stream of stored blocks written by hand inflating.
+
+**What was built.**
+- **The feature.** `zlib`, on by default, with `miniz_oxide` 0.9.1, no default features and `with-alloc`, as D5 and G1.3 approved; the lock file resolved it and `adler2` 2.0.1 with the checksums of the dossier's spike. `zlib` joined the golden target's required features.
+- **`utilities/inflate/`**, compiled with the feature in repository builds and fuzzing: `Inflater`, whose state, the one item of a list, and window, of the size that `CINFO` states, are buffers that the caller requires, charged to the working memory before they are reserved where the caller's room gives back optional memory first; each step writes at most the output that the decompressed output allows, counts it, and where the limit leaves no room while output remains writes nothing and marks the counter exhausted. `Inflation` names what a step gave: input needed, output to read, the stream's end, data that do not inflate, or the limit.
+- **The budget** counts the decompressed output (`output_allowance`, `count_output`), which the usage reports and the record's flags hold.
+- **The shared modules.** `Reason::feature_disabled`; `HeaderStatus::compression_unavailable`, with the reason `FeatureDisabled` naming `Zlib`; `PartReason::in_stream` and `Shortfalls::fall_short_in_stream`, a reason of one stream's headers; and `Error::stopped_before_inventory`, which `Error::no_stream_inventory` became, gives `FeatureDisabled` where the reason that stopped the walk is a disabled feature and `NoStreamInventory` otherwise.
+- **The toy format.** The codes `ZDCL` and `ZSTR`, which detection accepts as a first element among eight; the walker's compressed declarations (`toy/walker/compressed.rs`), each acted on as a `STRM`'s at the element's offset as soon as its seven bytes are inflated; a first `ZDCL` without the feature, which ends the walk before the inventory at the element; a later one, which leaves discovery short with `feature_disabled`; and a `TCOD` stream of a `ZSTR`, whose header is `compression_unavailable` without the feature, with its reason against the headers and the stream. The toy fuzz target names the outcome `feature_disabled`.
+- **The test kit.** `adler32`, `zlib_stored` and `zlib_stored_with_window`, from RFC 1950 section 2.2 and RFC 1951 sections 3.2.3 and 3.2.4; `ToyElement::compressed_stream` and `ToyElement::compressed_declarations`; and the fixtures `toy/compressed-inventory`, with a case under a decompressed output of 7 bytes, and `toy/compressed-packets`.
+- **The step without `zlib`.** `node scripts/check.ts` runs, after the tests, "library without zlib": `cargo clippy` with `--all-targets` and `cargo test`, each with `--locked --package cc-media-probe --no-default-features --features serde,tokio,futures-io`. `CLAUDE.md` and `CONTRIBUTING.md` name it.
+- **Tests.** The inflater's six, the walker's seven of compressed declarations, one of a `ZSTR`'s body, the detection of the two codes, and the three of the build without `zlib` in `src/toy/tests/without_zlib.rs`, which read the two fixtures' bytes and assert the error of kind `FeatureDisabled`, the state `compression_unavailable` with its reason of the stream, and the reasons that a stream limit leaves, each record and report read back through the strict reader where `serde` is on.
+
+**Changed output.** None. The toy's reports of revision 110 are byte-identical, the new fixtures' expectations are new, and a published build reports nothing new. `CHANGELOG.md` lists the `zlib` feature under "Added", since the published crate gains it.
+
+**Found while building.**
+- **A peak moved by a byte.** The first draft kept whether a stream's packets are compressed in the stream that the walk keeps, six bytes instead of five, which made a segment of 64 streams 64 bytes larger and moved the peak of every toy report. The walk's record of the declared numbers, which costs no working memory, keeps it instead, `Declaration`, and the reports are byte-identical again.
+- **What the step without `zlib` found at its first run.** A test of the fuzzing entry point's routes that needed the feature without saying so, since a fixture's route records the outcome under every feature, as the expectations do, now accepts `feature_disabled` in that build, where the fixture's own test asserts it; and the toy fuzz target named a disabled feature a source failure, through its catch-all, and now names it.
+- **A walk ended inside an inflate.** A declaration whose storage did not fit ended the walk, and the step's output went on being acted on, counting a second declaration as omitted. The walk now stops at the declaration that ended it, which a test of a working memory one byte below the peak shows.
+- **A duplicate (R36).** `Reason::feature_disabled` was an exact copy of `Reason::exhausted` once names were normalized, and a constructor shared by both a near copy of `StrictVisitor::new`; it now sets its member after `of_kind`.
+- **Code that only the build without `zlib` reaches.** The header status of a compressed stream, `HeaderStatus::compression_unavailable` and `Reason::feature_disabled` are gated by `cfg` attributes, so that coverage, which runs with every feature, leaves them out, as `docs/design/test-kit.md` section 4.3 says, rather than counting them as uncovered; an unreachable fallback of the inflater and a branch of the declarations that never fails became single expressions.
+- **The Adler-32 in a build for fuzzing.** The fuzzing copy's unit tests of an Adler-32 that differs failed with the `zlib` feature: under `cfg(fuzzing)`, which cargo-fuzz sets for every crate, `miniz_oxide` 0.9.1 skips the check, "so that random input from fuzzer would not be rejected early, before it has a chance to reach interesting parts of code", as its source says. The two tests expect that in such a build, and the inflater's rustdoc and `docs/design/toy-format.md` section 2.4 say so.
+- **The package's list of files** names the seven new source files.
+
+**Choices made without asking, open at G3.6.**
+- The names `ZDCL`, `ZSTR`, `Inflater`, `Inflation`, `Declaration`, `fall_short_in_stream` and `stopped_before_inventory`, and the step's name.
+- A `ZDCL` costs its one work unit whatever its declarations; the inflate's loop is bounded by the body and the decompressed output.
+- The decompressed output's limit leaves the rest of a `ZDCL` unread and the walk goes on with the next element, as the stream limit leaves a declaration, rather than ending the walk as a refused read does.
+- A `ZDCL` whose Adler-32 differs, which holds bytes after its zlib stream, or whose inflated bytes end inside a declaration, is a bad body after the declarations inflated before it, which RFC 1950 section 2.3's "error indication" becomes; a declaration is acted on as soon as it is inflated rather than once the stream checks out.
+- The window has the size that `CINFO` states, from 256 bytes, rather than always 32 KiB.
+- The stop of a first `ZDCL` without the feature is recorded against discovery, the tags and the companions, as every stop of the toy walk is; its error carries the observations and the element's offset, as a stop before the inventory does, which `api.md` section 5.1's table now says.
+- A later `ZDCL` without the feature gives discovery's reason and no diagnostic, since nothing is damaged.
+- A `ZSTR` of a codec that the toy format does not know keeps the final state `identified`, `unknown_codec`, with no reason of its headers.
+- The test kit's writer takes any `CINFO` from 0 to 15, so that a test can write one that no reader accepts.
+- A build for fuzzing keeps `miniz_oxide`'s skipped Adler-32, rather than a check of the library's own, so that a fuzzer reaches what a compressed stream holds; the seed check of task 20 runs in the tests' build, which checks it.
+
+**Shown by planted defects.** In a scratch copy of the working tree, each defect was planted alone, with every feature or without `zlib`, as it needs, and the tests that failed:
+
+| Defect | Build | Tests that failed |
+|---|---|---|
+| The inflater writing past the decompressed output's allowance | Every feature | the inflater's exact output; the walk's stop at the decompressed output |
+| A stop at the limit that leaves the counter unmarked | Every feature | the inflater's exact output |
+| The output left uncounted | Every feature | five: the inflater's Huffman-coded data and exact output, and the walk's declarations, its pieces and turns of a small window, and its stop at the limit |
+| A window of 32 KiB whatever the header states | Every feature | the inflater's windows and its window smaller than the output; the walk's window that does not fit |
+| The allowance ignoring the output already written | Every feature | the inflater's exact output; the walk's stop at the decompressed output |
+| The inflater's buffers kept after its element | Every feature | three of the walk's: its declarations, a declaration that does not fit, and the input's end and a failure inside the body |
+| Bytes after the zlib stream taken | Every feature | the walk's bodies that do not inflate |
+| A declaration that the stream's end cuts taken | Every feature | the walk's bodies that do not inflate |
+| The limit's reason left unrecorded | Every feature | the walk's stop at the decompressed output |
+| Declarations acted on after the walk ended | Every feature | the walk's declaration that does not fit |
+| A `ZSTR` declared as a plain stream | Every feature | the declaration of a stream of compressed packets |
+| An Adler-32 whose first sum starts at 0, in the test kit | Every feature | seven of the inflater's and the walk's, each of a stream of stored blocks |
+| A first `ZDCL` walked without the feature | Without `zlib` | the error of the disabled feature |
+| A stop for a disabled feature given as `NoStreamInventory` | Without `zlib` | the error of the disabled feature; the fuzzing routes of every toy fixture |
+| A compressed stream's header left pending without the feature | Without `zlib` | both tests of the header state |
+| No reason of the stream's headers | Without `zlib` | both tests of the header state |
+| A later `ZDCL` passed over with no reason | Without `zlib` | the report of compressed packets |
+| The toy fuzz target naming a disabled feature a source failure | Without `zlib` | the error of the disabled feature; the fuzzing routes of every toy fixture |
+
+Cargo stops at the first test target that fails, so the golden tests ran only where the library's own tests passed.
+
+**Plan revision 111.** Phase 3, task 14, its record with the maintainer's three choices; section 7.2, the inflater of `utilities/` and its compile condition; the status line; Appendix E.
+
+**Documents.** `docs/design/toy-format.md` sections 2.3, 2.4, 4, 5 and 6, the codes `ZDCL` and `ZSTR`; `docs/design/limits.md` sections 2 and 4, the decompressed output and the inflater's buffers; `docs/design/test-kit.md` sections 4.3 and 5, the step without `zlib` with its first tests and the writer of zlib streams; `docs/design/api.md` section 5.1, what a `FeatureDisabled` error carries, and section 16; `docs/design/dependency-dossier.md` section 6, the adoption of `miniz_oxide`; `CLAUDE.md` and `CONTRIBUTING.md`, the step; `CHANGELOG.md`.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed on the final tree with this entry, with the library's line coverage at 98.26% (was 98.25%), `input/` at 98.22% (was 98.21%) and `utilities/` at 97.83% (was 97.72%), the command line and `detect/` at 100%, and the new modules, `utilities/inflate/` at 100% and `toy/walker/compressed.rs` at 98.80%, whose one line uncovered closes a branch that never fails. Its earlier runs stopped at the lints (a cast in a test), at duplicate code (`Reason::feature_disabled`), at the step without `zlib` (the test of the routes and the fuzz target's outcome) and at formatting, each fixed then.
+- The workspace's tests in the check, 1,863 passing (were 1,846), and those of the library alone without `zlib`, 1,540, the golden tests skipped there by design.
+- The scripts' tests, 156, passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature, `zlib` alone and each other feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before, since the toy format and the inflater are not compiled there); the fuzzing copy's the same (549 to 601, were 545 to 587), once its tests expected the skipped Adler-32; and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none, with `serde` alone and with every feature but `zlib`, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The eighteen planted defects, each failing the tests of the table above.
+- `git diff --check`: clean. Nothing was staged or committed.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream beyond the headers that compression leaves unread, the header states other than `identified` and `compression_unavailable`, and a `ZSTR`'s packets inflated for the assembler, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.2, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, and where a diagnostic of inflated data points;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 14 and of the reviews of tasks 9, 10, 12 and 13, the second, third and fourth of task 13 among them.
+
+## 2026-12-01 — Phase 3, task 14: the review of inflate integration
+
+The maintainer reviewed task 14, revision 111 as staged, the same day and found nine issues, seven of priority 2 and two of priority 3. The review reproduced seven of them in a disposable copy of the staged tree, found the other two, the inflate's history before the start of its output and the fuzz route's accepted outcome, by inspection, and noted that `node scripts/check.ts` and `git diff --cached --check` passed. All nine hold and were fixed. No gate was recorded: G3.5 waits for task 17 and G3.6 for the phase's end.
+
+**Questions asked and the maintainer's answers, on 2026-12-01:**
+
+| Question | Answer |
+|---|---|
+| How to bound the reasons of streams that the recorder holds uncharged (finding 4) | The reasons of streams beyond the first of each cause stored apart past the stream inventory, in segments charged to the working memory, each with its place, so that the report's list keeps the order recorded (recommended). The alternatives were one list charged as it grows, which changes the peak of every toy report that records a reason, and the reasons built from the streams' header states once the report's list of streams is reserved, which changes the order recorded |
+| What the record says of the reasons of a list of streams that the report cannot keep (finding 3) | Forgotten with the list, each counted among the omitted reasons beside the limit that refused it (recommended), rather than forgotten uncounted |
+| What a read that fails inside a piece of compressed declarations does (finding 1) | The input layer's failure says how many bytes of the fill's range it filled before it, so that the walk inflates them and then returns the failure unchanged (recommended), rather than a failure that keeps only the declarations of earlier pieces |
+
+**Online check, on 2026-12-01.** RFC 1951 section 3.2.3 says that "a distance cannot refer past the beginning of the output stream", and RFC 1950 section 2.3 that "a compliant decompressor must check CMF, FLG, and ADLER32" and, where its format uses no preset dictionary, "must reject any stream in which the FDICT flag is set", both read in the committed copies of `docs/specs/rfc/`. `miniz_oxide`'s documentation on docs.rs says that `TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF` means "the output buffer should not wrap around" and that `decompress_with_limit` "will stop when out_max bytes have been decompressed, or when out buffer is full", and its source, read in the crate's registry copy and confirmed on GitHub and codebrowser.dev, compares a distance with the position written only in that mode and, in every mode, turns `NeedsMoreInput` into `HasMoreOutput` where the output buffer is full ("Make sure HasMoreOutput overrides NeedsMoreInput if the output buffer is full"), except while it waits for the Adler-32.
+
+**Findings and changes.** Each was shown first by a temporary test, or by a plant, in a copy of the staged tree, which then failed as the review describes.
+
+| # | Finding | Change | Shown on the staged tree |
+|---|---|---|---|
+| 1 | A short read inside a piece of a `ZDCL` threw away the bytes read (P2) | The bytes of a piece that a read gave before the input's end, a range that left the window, a limit or a failure are inflated before the walk records the stop; a failure says, with `zlib`, how many bytes of the fill it filled (`Failure::filled`, set by `fill!`), and the walk returns it unchanged | A file cut at 400 kept 35 declarations of the 53 that its bytes hold, and so did a read limit and a read that failed there |
+| 2 | A stream that ends at the decompressed output exactly named the limit where it needed only input (P2) | A step that writes nothing with no output allowed, took every byte of its input and has more to come asks for it, since `miniz_oxide` reports output remaining where its output is full and it only needs input; only a step that leaves input untaken, or that has the last of it, meets the limit | A stream of empty stored blocks over two pieces, at a limit of its 7 bytes of output, gave discovery the reason of the decompressed output |
+| 3 | A report whose list of streams was refused kept a reason of the stream 0 (P2) | `Shortfalls::forget_streams`: each reason that names a stream is forgotten with its charge and its text, counted among the omitted reasons, and a limit that it paired with a part is paired with the part of the next reason that names it, or with none | The strict reader refused the report without `zlib`: "the reasons of a completeness disagree with its statuses or its record", with a reason of the headers of stream 0 beside headers complete |
+| 4 | The reasons of 256 streams were held uncharged beside the report's list (P2) | `StreamReasons`: past the stream inventory, the reasons of streams beyond the first of each cause in 64-entry segments of the working memory, merged into the report's list by their places; one whose segment does not fit is counted as omitted, with the working memory exhausted. The walk's storage is released after the completeness is built, so that the list takes them. The measured peak probes files of compressed elements in every build | Without `zlib`, 256 compressed-packet streams and a companion peaked at 995,185 bytes against 924,025 charged, 71,160 above the charged sum and 5,624 beyond the 64 KiB overhead's allowance, the review's figure (this read "71,160 over the allowance" until the second review corrected it) |
+| 5 | A match before the start of the output read the window's first zeros (P2) | Until its output first fills the window, the inflater reads it as a buffer that does not wrap, in which `miniz_oxide` refuses such a distance | A literal and a match 5 back inflated to `41 00 00 00` with its Adler-32 and ended `Done` |
+| 6 | The window was reserved before the header's second byte was checked (P2) | `Inflater::window_size` takes both header bytes and checks `CM`, `CINFO`, `FCHECK` and `FDICT` before the state and window are reserved | A header whose check failed, under a working memory of 5,000 bytes, ended the walk at the working memory with no bad body and the title after it unread |
+| 7 | The finished inflater held its memory while the walk recorded a bad body (P2) | The inflater is released before the walk records how the body ended | A stream ending inside a declaration, under 44,000 bytes, left the bad body's diagnostic out and the title after it unread |
+| 8 | The test kit wrote a `CINFO` of 16 as 0 (P3) | `zlib_stored_with_window` writes a value above 15 as 15, so that every value above 7 gives a header that no reader accepts | `zlib_stored_with_window(b"", 16)` and `(b"", 0)` began `08 1d` both, and 23 and 7 alike |
+| 9 | The fuzz route test took `feature_disabled` of any fixture without `zlib` (P3) | `WITHOUT_ZLIB` names each fixture whose whole file reaches another outcome without the feature, with that outcome; every route is held to one outcome in each build, and each fixture named must record another | Planted in the fuzz target, a report of more than one stream given as `feature_disabled` without `zlib` passed the staged test; the fixed test fails it |
+
+**Found while fixing.**
+- The test of finding 5 first passed with the fix undone: a match 2 back from the first byte copies the byte that it just wrote, so the stream's checksum, written for three zeros, refused it anyway. The test now matches 4 back, whose three bytes a decoder that wraps from its first step takes all from the window's zeros, with their checksum, so that only the distance refuses it, as the review describes.
+- The existing walker test of the input's end asserted 35 declarations, the defect of finding 1; it now asserts 53, with the decompressed output of 373 bytes. A read limit of 400 bytes keeps 52, since detection reads 16 bytes and the element's header 8, so the test uses 404; and a failing source that reads two bytes at a time fills 126 bytes of the second piece, to 401.
+- The report released the walk's storage before it built the completeness, which would have freed the reasons stored apart before the report's list took them; it now builds the completeness first. No report changed.
+- `Failure::filled` is read only by the compressed declarations, so a build without `zlib` refused it as dead code: it and `Failure::after` are compiled with the feature, and `Failure::new` has one body for each build. The duplicate check had matched the first, single body, a struct-literal constructor with a field behind `cfg`, to `StrictVisitor::new`.
+- The structure check refused the literal 2 of the header's array (`HEADER_LENGTH`).
+- `HeaderBytesPerStream` has no counter in the budget yet, so it cannot be marked exhausted, and the recorder's test of a limit paired again uses the decompressed output.
+- The coverage report left three lines of the new code uncovered: a forgotten stream reason whose text waited for the inventory, the reasons stored apart given up with a refused list of reasons, and a short read whose bytes end the walk at the working memory. Each now has a test.
+- The tight probe of compressed packets passes the charged sum, within the overhead, by 1,216 bytes with `zlib` and 1,016 without, so `docs/design/limits.md` section 6 no longer says that every probe stayed below it.
+- `docs/design/limits.md` section 2 said nothing of an inflate at its limit that needs input, and section 4's window row said that the size is known at the first byte; both now follow the code.
+
+**Changed output.** The golden tests' expectations are unchanged, so the reports of the golden fixtures are byte-identical. The reports of the inputs that the findings describe changed, which only the library's own tests read: a `ZDCL` cut short inside its body keeps every declaration that the bytes read complete, 53 streams and 373 bytes of decompressed output for the cut at 400, where revision 111 kept 35 and 248; a stream of empty blocks that ends at the decompressed output exactly no longer names the limit; a match before the start of the output is a bad body rather than inflated from the window's zeros; a header whose check fails under a working memory too small for the window is a bad body, and the walk goes on, rather than ending at the working memory; a bad body under a working memory that the finished inflater filled keeps its diagnostic; and, without `zlib`, the reasons of a refused list's streams are counted among the omitted ones. `CHANGELOG.md` is unchanged. Until the second review corrected it, this paragraph said that every report of a build with `zlib` was byte-identical.
+
+**Choices made without asking, open at G3.6.**
+- The names `StreamReasons`, `Placed`, `forget_streams`, `kept`, `Failure::filled`, `Failure::after`, `Ending`, `Stop`, `start_inflate`, `end_inflate`, `HEADER_LENGTH`, `LARGEST_NIBBLE`, `WITHOUT_ZLIB` and the module `charging`.
+- A reason of a further stream whose segment does not fit is counted as omitted and the walk goes on, rather than ending it as a required buffer does, since the record keeps the first reason of its cause.
+- A reason of a stream before the stream inventory stays in the recorder's own list, since no stream exists before it.
+- Beside the stream index, a limit that a forgotten reason paired with a part is paired with the part of the next reason that names it, or with none.
+- A short read whose bytes show a bad body or meet the decompressed output records that ending, then the stop of the read; a first piece without the two bytes of a header records only the stop.
+- The inflater refuses `FDICT` before its window, as `miniz_oxide` would after it, since no format of this library uses a preset dictionary.
+- The inflater reads the window as a buffer that does not wrap until the output first fills it, rather than counting the output written and checking each distance itself.
+- A value of `CINFO` above 15 is written as 15, rather than refused, which the test kit could only do by a panic.
+- The measured peak's new probes: 256 compressed-packet streams and a companion under the default and the tight limits, through bytes, and compressed declarations of 256 streams between a title and a companion through a forward-only reader.
+
+**Shown by planted defects.** In a scratch copy of the working tree, each fix was undone alone, with every feature or without `zlib`, as it needs, and the tests that failed:
+
+| Defect | Build | Tests that failed |
+|---|---|---|
+| A short read's bytes not inflated | Every feature | the walk's declarations before the input's end, a limit or a failure; its bad body that the bytes before the end show |
+| A failure that counts no byte filled | Every feature | the fill's failed read; the walk's declarations before a failure |
+| The failure not returned after its bytes | Every feature | the walk's declarations before a failure |
+| A step that took all its input at the limit meeting the limit | Every feature | the inflater's input at the limit; the walk's stream of empty blocks |
+| The reasons of a refused list of streams kept | Without `zlib` | the toy's refused list of streams |
+| A limit kept with the part of a forgotten reason | Every feature | the recorder's forgotten reasons |
+| Every reason of a stream in the recorder's own list | Every feature, and without `zlib` | two of the recorder's tests of reasons stored apart; the measured peak |
+| The window wrapping from the first step | Every feature | the inflater's match before the start of the output |
+| Only `CM` and `CINFO` checked before the window | Every feature | the inflater's windows; the walk's header checked before the window |
+| The ending recorded before the inflater is released | Every feature | the walk's header checked before the window and inflater released before a bad body |
+| A `CINFO` above 15 shifted out in the test kit | Every feature | the inflater's windows; the writer's doc test |
+| A report of several streams given as `feature_disabled` without `zlib` | Without `zlib` | the fuzzing routes of every toy fixture |
+
+**Plan revision 112.** Phase 3, task 14, its record with the review and the maintainer's three choices at it; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/api.md` section 16 records the review; `docs/design/limits.md` sections 2, 3, 4, 6 and 9, the reasons of streams stored apart and those of a refused list of streams, an inflate at its limit that needs input, the header checked before the window, and the measured peak's files of compressed elements; `docs/design/toy-format.md` section 2.4, the compressed declarations of a short read or a failure, the header checked first and the inflater released first; `docs/design/test-kit.md` sections 5 and 6.3, the writer's values of `CINFO` and the fuzz route's outcome in each build; `docs/design/dependency-dossier.md` section 6, the flags that the library passes.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed on the final tree with this entry, with the library's line coverage at 98.28% (was 98.26%), `input/` at 98.24% (was 98.22%) and `utilities/` at 97.86% (was 97.83%), the command line and `detect/` at 100%. Its earlier runs stopped at the structure check (the literal 2) and at duplicate code (`Failure::new`), each fixed then.
+- The workspace's tests in the check, 1,874 passing (were 1,863), and those of the library alone without `zlib`, 1,546 (were 1,540).
+- The scripts' tests, 156, passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before); the fuzzing copy's the same (555 to 612, were 549 to 601), the inflater's refusal of a match before the output among them, which holds where the Adler-32 is skipped; and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none, with `serde` alone and with every feature but `zlib`, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The measured peak without `zlib`: 256 compressed-packet streams and a companion peaked at 953,929 bytes beside 52,672 of working memory and 920,617 of retained data, 19,360 below their sum without the overhead (was 71,160 above it without the overhead and 5,624 above it with, which this read as 71,160 with the overhead until the second review corrected it).
+- The twelve planted defects, each failing the tests of the table above.
+- `git diff --check`: clean. Nothing was staged or committed.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream beyond the headers that compression leaves unread, the header states other than `identified` and `compression_unavailable`, and a `ZSTR`'s packets inflated for the assembler, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.2, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, and where a diagnostic of inflated data points;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 14 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13 among them.
+
+## 2026-12-01 — Phase 3, task 14: the second review of inflate integration
+
+The maintainer reviewed revision 112 as staged the same day and found twelve issues, four of priority 2 and eight of priority 3: three in the runtime, two in the shared recorder, two in the tests and the test kit, and five in the documents. The review reproduced the three runtime issues in a disposable copy of the staged tree and noted that `node scripts/check.ts` and `git diff --cached --check` passed. All twelve hold and were fixed. No gate was recorded: G3.5 waits for task 17 and G3.6 for the phase's end.
+
+**Questions asked and the maintainer's answers, on 2026-12-01:**
+
+| Question | Answer |
+|---|---|
+| How a step with no output allowed tells output that remains from a stream that needs only input (finding 1), since `miniz_oxide` says that output remains for both where its output buffer is full | First, one byte that the step lets the decompressor write and neither counts nor gives (recommended), rather than the same question on a copy of the decompressor's state, a second 10,504 bytes of working memory. Asked again once the byte proved short of the review's second case, a stored block's header that ends a piece, whose bytes the decompressor needs before it can write one: the decompressor asked again with no input and without the flag of more input, which says that output remains only where its state holds output to write and that it cannot go on where it needs input (recommended), rather than the byte anyway, with that case left open, or both, which gives the same results as the question alone |
+| How a stream's reason is counted once where the working memory could not store it, and the recorder no longer knows it (finding 4) | Its caller records a stream's reason once, as the stream's header state takes it, and the walk goes on, as with a diagnostic that it cannot keep (recommended), rather than ending the walk where a stream's reason does not fit, as a declaration that does not fit does |
+| What a reason that names a stream before the stream inventory becomes (finding 5) | It stands against its part alone, without the stream (recommended), rather than recording nothing, which would let a part that fell short look complete |
+
+**Online check, on 2026-12-01.** `miniz_oxide`'s documentation on docs.rs says of `TINFLStatus::FailedCannotMakeProgress` "More input data was expected, but the caller indicated that there was no more data", of `NeedsMoreInput` "The decompressor needs more input data to continue decompressing", of `HasMoreOutput` "There is still pending data that didn't fit in the output buffer", and of `TINFL_FLAG_HAS_MORE_INPUT` "There will be more input that hasn't been given to the decompressor yet". The crate's source, read in its registry copy, documents that flag: "When `decompress()` reaches the end of the input without finding the end of the compressed stream, it will return `NeedsMoreInput` if this is set ... If not set, it will return `FailedCannotMakeProgress`". The same source turns only `NeedsMoreInput` into `HasMoreOutput` where the output buffer is full, ends a call at the input's end without moving its state, and returns `HasMoreOutput` from the states that hold a stored block's bytes, a decoded literal or a match to write. RFC 1950 section 2.2, in the committed copy, defines `CM` and `CINFO` in `CMF` alone: "CM = 8 denotes the "deflate" compression method" and "Values of CINFO above 7 are not allowed in this version of the specification".
+
+**Findings and changes.** Each runtime and recorder finding was shown first by a temporary test in a copy of the staged tree, which then failed as the review describes; the measured peak's by the review's plant there, and the test kit's example by a walk of it.
+
+| # | Finding | Change | Shown on the staged tree |
+|---|---|---|---|
+| 1 | A step that took the last byte of its input with output to write asked for more (P2) | Where a step with no output allowed writes nothing and the decompressor says that output remains, the inflater asks it again with no input and without the flag of more input: output remains where it still says so, which meets the limit, and a stream that cannot go on without input asks for the next bytes | A file cut 4 bytes into the body of compressed declarations of Huffman-coded data, which inflate one byte, under no decompressed output, recorded only the input's end; a stored block's header that ended the first piece of 255 bytes, at a decompressed output of its 243 bytes, read a second piece, which a read limit of 339 bytes refused, so the walk ended and lost the title after it |
+| 2 | A read refusal was dropped where the bytes before it ended the walk (P2) | The walk records how the reads stopped whether or not the bytes before the stop ended it, after the cause that ended it | A read limit of 499 bytes and a working memory of the walk's peak at 64 streams kept 64 streams with only the working memory exhausted and recorded |
+| 3 | A first header byte that rules a stream out gave only the input's end (P3) | `Inflater::starts_stream` checks `CM` and `CINFO` in `CMF`; a piece of one byte that no stream starts with is a bad body, and one that can start a stream waits for `FLG` | A body of `CMF` 0x79 cut after that byte gave only `toy.truncated_element` |
+| 4 | A stream's reason that the working memory could not store counted again when recorded again (P2) | The recorder's contract: a caller records a stream's reason once, as its header state takes it, since one that the working memory could not store is no longer known; the toy records it where it keeps the stream, once by the record of the declared numbers, which a test now holds | The streams 0, 1 and 1 recorded under no working memory counted two reasons omitted |
+| 5 | A reason of a stream before the stream inventory reached the error's record (P3) | Before the inventory, a reason that names a stream stands against its part alone; the recorder's own list so stays at each part's causes, and `forget_streams` finds no reason of a stream that waits with a text | A reason of the stream 0 before the inventory, and a stop, gave an error record that the strict reader refused: "observations name a stream, which no probe knows before its inventory" |
+| 6 | The measured peak did not show that the compressed files held what it measures (P3) | `Workload::Showing` with `Shown`: the streams, the decompressed output, the reasons that name a stream and those of the disabled feature, stated for each compressed probe in each build | With the compressed packets declared plain and the compressed declarations replaced by an element `JUNK`, the test passed with and without `zlib` |
+| 7 | The test kit's example put a `ZSTR` inside a `ZDCL` (P3) | The example declares the second stream with `stream` inside the `ZDCL` and a `ZSTR` as an element of its own after it, whose bytes it asserts; `compressed_declarations` says that a `compressed_stream` given to it gives its body alone | The example's file walked with stream 2 declared plain |
+| 8 | The error of a first `ZDCL` without `zlib` was said to name the tags whatever the request, and limits section 3 left this ending out (P3) | `toy-format.md` section 5 and its table: the tags where the caller asked for them; `limits.md` section 3 lists the ending among those before the inventory | By reading, as the review says |
+| 9 | The toy contract said that no reason is omitted (P3) | `toy-format.md` section 5 names the reasons that a report omits: one that the retained data cannot list, a stream's reason that the working memory cannot store, and those of a list of streams that the report cannot keep, and the headers' reasons of streams beyond each part's causes | By reading |
+| 10 | The toy report's module said that every header is final (P3) | `toy/report/completeness.rs`: a `TCOD` stream of compressed packets is `compression_unavailable` without `zlib`, which leaves the headers incomplete | By reading |
+| 11 | The first review's peak was stated 64 KiB too high (P3) | The peak of 995,185 bytes was 71,160 above the charged 924,025 and 5,624 beyond the 64 KiB overhead's allowance; `limits.md` sections 3 and 6, `stream_reasons.rs`, `measured.rs` and the first review's entry say so | By the first review's own figures |
+| 12 | The first review's entry said that every report of a build with `zlib` was byte-identical (P3) | Its "Changed output" now names the golden fixtures' reports as byte-identical and lists the reports of the inputs that the findings describe, which changed: a cut at 400 bytes keeps 53 streams and 373 bytes of decompressed output where revision 111 kept 35 and 248, among them | Revision 111's tree, kept in the scratch copy of the first review, gave 35 streams and 248 bytes for that cut and for a read limit of 404 bytes |
+
+**Found while fixing.**
+- **The byte that the maintainer first chose fell short.** A decompressor that holds a stored block's length with none of its bytes read writes nothing into a byte of room either: it stops for input, so the walk still read the second piece of the review's case. A copy of the staged tree with the byte in place of the question showed it, the review's case failing alone, and the maintainer chose the question then.
+- **The question changes nothing.** `miniz_oxide` stops at the input's end without a change of its state, and its output's checksum takes no byte of the question; the inflater's test of empty blocks at the limit, which inflates on to its end with its Adler-32 checked after a question at each step, holds that.
+- **The test of finding 4 needed room for what the walk keeps beside the reasons.** At the peak of a walk of one stream, 576 bytes, the duplicate's diagnostic did not fit, which ends the walk (task 13). At the peak of a stream and its duplicate, 3,232 bytes, the walk still ended there: the list of the store's segments had reserved a slot for the segment that did not fit, which it keeps, charged, until it is released. The test leaves 1,024 bytes beside that peak, far below the segment's 12 KiB.
+- **An existing test asserted finding 3's defect.** The walker's test of a bad body before the input's end expected the input's end alone for the first byte 0x79; it now expects the bad body too, and a first byte 0x78 cut there gives the input's end alone.
+- **The walk at the working memory now records the input's end.** The walker's test of a declaration that does not fit in the bytes before a cut at 495 expected no diagnostic; it now expects `toy.truncated_element`, the stop of finding 2, after the working memory.
+- `Shortfalls::forget_streams` freed the text of a reason of a stream that waited for the inventory; after finding 5 none does, so the branch went with the test that exercised it, which now tests finding 5.
+- `shortfalls.rs` reached 502 lines with the new documentation, beyond R31's 500; the documentation was tightened to 499.
+- The measured peak's `run` passed Clippy's 100 lines; the compressed files' probes moved to `measure_compressed`.
+- Under the tight limits the compressed packets' probe keeps 5 streams, and without `zlib` 5 reasons of their headers, 4 of them in the store's segment.
+
+**Changed output.** The golden tests' expectations are unchanged, so the reports of the golden fixtures are byte-identical. The reports of the inputs that the findings describe changed, which only the library's own tests read: a body of compressed declarations cut where its decompressor holds output to write, under a decompressed output that allows none, names the limit beside the input's end; a stored block's header that ends a piece, at the limit, names the limit without a read of the next piece, so a read limit that the read would have exhausted no longer ends the walk; a walk that a declaration's storage ended in the bytes before a read's stop records the stop too; and a body cut after a first byte that no stream starts with is a bad body. No toy input records a reason of a stream before the inventory, so finding 5 changed no toy output. `CHANGELOG.md` is unchanged.
+
+**Choices made without asking, open at G3.6.**
+- The names `starts_stream`, `measure_compressed`, `Shown` and `Workload::Showing`.
+- The question is asked only where a step wrote nothing and the decompressor says that output remains, and its answer that the stream cannot go on is read as a need for input only where more of it follows; a stream that needs input where none follows is a bad body, as before.
+- Every stop of the reads is recorded after the cause that ended the walk: the input's end and a range that left the window as well as the limit that the review named, as a walk that the bytes read before them did not end records them.
+- A piece of one byte whose `CMF` can start a stream waits for `FLG` where more of the body follows, as a piece of none does.
+- The test of the recorder's contract runs through the toy walk without `zlib`, where a duplicate declaration cannot record a stream's reason twice, rather than in the recorder, which would count it twice as the contract says.
+- The measured peak's evidence: the streams, the decompressed output, the reasons that name a stream and those of the disabled feature, for the three compressed probes, with the tight one's 5 streams.
+
+**Shown by planted defects.** In a scratch copy of the working tree, each fix was undone alone, with every feature or without `zlib`, as it needs, and the tests that failed:
+
+| Defect | Build | Tests that failed |
+|---|---|---|
+| No question: a step that writes nothing and says that output remains meets the limit | Every feature | the inflater's input where no output is allowed and the stream needs only input; the walk's stream of empty blocks at the decompressed output exactly |
+| The staged rule: a step that took all its input, with more to come, asks for more | Every feature | the inflater's limit where the input taken leaves output to write; the walk's decompressed output where the bytes read leave output to write |
+| The reads' stop dropped where the bytes before it ended the walk | Every feature | the walk at the working memory where a declaration that the bytes before a cut complete does not fit |
+| A first byte alone never a bad body | Every feature | the walk's bad body down to the header's first byte |
+| The toy records a stream's reason again for a duplicate declaration | Without `zlib` | the toy's reason of a stream recorded once |
+| A reason of a stream before the inventory keeps its stream | Every feature | the recorder's reason of a stream before the inventory |
+| The review's plant: the compressed packets declared plain, the compressed declarations an element `JUNK` | Every feature, and without `zlib` | the measured peak, at the compressed declarations with `zlib` and at the compressed packets without |
+
+The test kit's example writes the same bytes whether its second declaration is made with `stream` or `compressed_stream`, which is the finding, so no plant shows it; its doc test asserts the `ZSTR` that follows the `ZDCL`. The documents' findings are shown by reading.
+
+**Plan revision 113.** Phase 3, task 14, its record with the second review and the maintainer's three choices at it; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/api.md` section 16 records the review; `docs/design/limits.md` section 2, the inflate at its limit, section 3, the reason of a stream recorded once, one before the inventory, the toy's ending for a disabled feature and the first review's figures, section 6, what the compressed files' probes hold and the first review's figures, and section 9, the probes' evidence; `docs/design/toy-format.md` section 2.4, the reads' stop after a declaration that ended the walk, a header's first byte and the limit met without the next piece, and section 5, the error's tags and the reasons that a report omits; `docs/design/dependency-dossier.md` section 6, the call with no input; and the first review's entry above, its peak and its changed output.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed on the final tree with this entry, with the library's line coverage at 98.28% (as before), `input/` at 98.24% (as before) and `utilities/` at 97.88% (was 97.86%), the command line and `detect/` at 100%.
+- The workspace's tests in the check, 1,876 passing (were 1,874), and those of the library alone without `zlib`, 1,547 (were 1,546).
+- The scripts' tests, 156, passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before); the fuzzing copy's the same (556 to 614, were 555 to 612); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none, with `serde` alone and with every feature but `zlib`, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The measured peak, in both builds, with the compressed files' evidence of the table above.
+- The seven planted defects, each failing the tests of the table above.
+- `git diff --check`: clean. Nothing was staged or committed.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream beyond the headers that compression leaves unread, the header states other than `identified` and `compression_unavailable`, a `ZSTR`'s packets inflated for the assembler, and the header assembler recording each stream's reason once, as its header state takes it, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.2, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, and where a diagnostic of inflated data points;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 14 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13 and the second of task 14 among them.
+
+## 2026-12-01 — Phase 3, task 14: the third review of inflate integration
+
+The maintainer reviewed revision 113 as staged the same day and found six issues, four of priority 2 and two of priority 3. The review reproduced the first three in an isolated copy and noted that `node scripts/check.ts` and `git diff --cached --check` passed. All six hold and were fixed. No gate was recorded: G3.5 waits for task 17 and G3.6 for the phase's end.
+
+**Questions asked and the maintainer's answers, on 2026-12-01.** Before asking, each option was tried in a copy of the staged tree against the review's case and a sibling, as the second review's lesson asked.
+
+| Question | Answer |
+|---|---|
+| How the walker sizes the pieces of a compressed body, which it read 255 bytes at a time whatever the decompressed output allowed (finding 1) | Each piece of at most the output that the limit still allows and at least the bytes that the inflater needs next, the zlib header whole and then one, up to 255 (recommended), rather than a byte at a time only where no output is allowed, which kept the review's title but lost the title after a body under an output limit of one declaration and a read limit of 51 bytes |
+| How the recorder keeps a reason that names a stream before the stream inventory, which the second review's fix kept without its stream (finding 2) | It keeps its stream, one for each part and cause whatever the stream, until the record of a walk that stops before the inventory, which names no stream, so that a report lists it with its stream and forgets it with a refused list of streams (recommended), rather than recording nothing |
+| Whether each declaration of compressed declarations costs a work unit (finding 4) | Each costs one before it is acted on, as the `STRM` element whose body it is does, and one that the work units refuse ends the walk with them named (recommended), rather than an exception in plan section 7.5 that bounds them by the decompressed output |
+
+**Online check, on 2026-12-01.** Plan section 7.5 counts as work units "Elements, boxes, chunks, pages, packets and table entries visited, and bytes examined by codec parsers", and RFC 1950 section 2.2, in the committed copy, puts `CMF` and `FLG` first, two bytes that the inflater needs whole before any other. `miniz_oxide`'s documentation on docs.rs and its source, read in the second review, give the inflater's answers to a piece of any length, one byte included: "The decompressor needs more input data to continue decompressing".
+
+**Findings and changes.** Each but the sixth was shown first by a temporary test in a copy of the staged tree, which then failed as the review describes, or, for the fifth, timed it.
+
+| # | Finding | Change | Shown on the staged tree |
+|---|---|---|---|
+| 1 | Reading ahead in a compressed element could hide the next title (P2) | Each piece holds at most the output that the decompressed output still allows, and at least the bytes that the inflater needs next, the zlib header whole and then one (`ZLIB_HEADER_LENGTH`), up to 255 | A body of 100 declarations and a title, under a read limit of 64 bytes and no output allowed, lost the title and named the read limit, all 64 bytes read |
+| 2 | A header reason recorded before the inventory could make the final report unreadable (P2) | Before the inventory, a reason that names a stream keeps it, one for each part and cause whatever the stream; `Shortfalls::record` names no stream in the record of a walk that has not reached the inventory, and a report lists the reason with its stream, which `forget_streams` forgets with a refused list | A reason of the stream 0 recorded before the inventory, then the inventory and a refused list of streams, gave a completeness that the strict reader refused |
+| 3 | A reason that the retained data refused could exhaust the working memory too (P2) | `StreamReasons::record` counts a reason that the retained data cannot list at once, without a segment | Two compressed-packet streams without `zlib`, the retained data one reason short, under a working memory one byte below the walk's peak of 12,960 bytes, marked the working memory exhausted beside the retained data |
+| 4 | Compressed declarations bypassed the per-entry work budget (P2) | `DECLARATION_WORK`: each declaration costs a work unit before it is acted on, and one that the limit refuses ends the walk with the work units named | A title, compressed declarations of 256 streams and a companion cost 3 work units |
+| 5 | Recording distinct stream reasons took quadratic work (P3) | A reason of a further stream is compared with none of those stored apart, since its caller records it once; `StreamReasons::holds` is gone | 1,024 distinct reasons took 5.6 to 6.5 ms and 4,096 took 81 ms in the debug build, about 12 times as long for 4 times as many; the fixed recorder took 0.5 to 1.2 ms and 1.8 ms, on a machine with a load of about 16 |
+| 6 | The limits overview still listed decompressed output as unused (P3) | `docs/design/limits.md` section 1 dates its seven counters to G3.3 and names the decompressed output that task 14 added | By reading |
+
+**Found while fixing.**
+- **One byte at a time cannot start the inflater.** The walk starts the inflater from the first piece's two header bytes, so a first piece of one byte would leave `FLG` to the next piece, which would be read as another `CMF`; the first piece therefore holds the header whole.
+- **The sibling of finding 1.** Under an output limit of one declaration the walker still read a piece of 255 bytes, so a read limit of 51 bytes lost the title after the element; the pieces held to the output allowed keep it, reading 51 bytes exactly, and the review's case reads 44.
+- **A changed expectation.** The fixture `compressed-inventory`'s case `short-output`, under a decompressed output of 7 bytes, now reads 50 bytes instead of 61, since its pieces hold at most the output allowed.
+- **Two recorder tests asserted what the fixes change.** The test of reasons stored apart recorded the stream 1 twice, which the caller's contract now rules out, and the test of the second review's fix asserted a reason recorded without its stream; both now follow the fixes, the second split into the record of a walk stopped before the inventory and a report's refused list.
+- **A plant copy read the previous round's fixtures.** The test kit finds its fixtures through `env!("CARGO_MANIFEST_DIR")`, fixed when it is compiled, and the copy of the plants kept its files' times, so Cargo reused the previous round's build of the kit in the shared target folder, and the golden target read that round's expectations. Touching the copy's sources rebuilt the kit: the golden target then passed on the copy unplanted and failed with the plant of finding 4 on the copy's own `compressed-inventory` expectations, which the table below gives.
+- `shortfalls.rs` reached 501 lines with the new documentation; the documentation of `fall_short_in_stream` was tightened to 500.
+
+**Changed output.** The toy's reports change, which only repository builds hold, so the phase gate lists them (plan section 9.6): every walk that inflates a `ZDCL` counts a work unit more for each declaration, so the fixtures `compressed-inventory` (2 to 4), its case `short-output` (2 to 3, with bytes read 61 to 50) and `compressed-packets` (5 to 6) changed their expectations, and the measured peak's compressed declarations count 259 with `zlib` (were 3). A walk under a small decompressed output reads less of a `ZDCL`'s body. `CHANGELOG.md` is unchanged.
+
+**Choices made without asking, open at G3.6.**
+- The names `ZLIB_HEADER_LENGTH`, re-exported from the inflater's constants, and `DECLARATION_WORK`.
+- The first piece holds at least the zlib header's 2 bytes and every later one at least 1, the least that the inflater can take.
+- A declaration's work unit is charged before the declaration is acted on, as an element's is once its header is read, and a walk that it ends records how the reads stopped too.
+- The record of a walk that has not reached the inventory drops the stream of each first reason as it is built, rather than when the reason is recorded.
+
+**Shown by planted defects.** In a scratch copy of the working tree, each fix was undone alone, with every feature or without `zlib`, as it needs, and the tests that failed:
+
+| Defect | Build | Tests that failed |
+|---|---|---|
+| Pieces of 255 bytes whatever the output allowed | Every feature | the walk's body read no further than the output allowed, with no output allowed |
+| A byte at a time only where no output is allowed, the alternative not chosen | Every feature | the same test, under an output limit of one declaration |
+| A reason of a stream before the inventory recorded without its stream, the second review's fix | Every feature | the recorder's record of a walk stopped before the inventory; its refused list of streams, which the strict reader refused |
+| The record of a walk stopped before the inventory naming the stream | Every feature | the recorder's record of a walk stopped before the inventory |
+| Before the inventory, a reason of each stream of a cause | Every feature | the same test |
+| A reason that the retained data refused stored in a segment | Every feature, and without `zlib` | the recorder's reasons that the working memory or the retained data cannot hold; the toy's reason that the retained data refuses |
+| No work unit for a declaration | Every feature | the walk's work units of declarations; the golden tests; the measured peak, at the compressed declarations |
+
+Finding 5 changes how long the recorder takes and nothing that it records, so no test fails without it; the timings of the table above show it. Finding 6 is a document's.
+
+**Plan revision 114.** Phase 3, task 14, its record with the third review and the maintainer's three choices at it, the second of which replaces the second review's; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/api.md` section 16 records the review; `docs/design/limits.md` section 1, the decompressed output among the counters that the toy charges, section 2, the work units of compressed declarations and an inflate's pieces, section 3, a reason of a stream before the inventory and a reason of a further stream that the retained data refuses or that is compared with none, and section 9, this round's choices; `docs/design/toy-format.md` section 2.4, a `ZDCL`'s pieces and the work units of its declarations.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed on the final tree with this entry, with the library's line coverage at 98.27% (was 98.28%), `input/` at 98.24% (as before) and `utilities/` at 97.88% (as before), the command line and `detect/` at 100%.
+- The workspace's tests in the check, 1,879 passing (were 1,876), and those of the library alone without `zlib`, 1,549 (were 1,547).
+- The scripts' tests, 156, passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before); the fuzzing copy's the same (558 to 617, were 556 to 614); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none, with `serde` alone and with every feature but `zlib`, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The measured peak, in both builds, with the compressed declarations' 259 work units with `zlib`.
+- The seven planted defects, each failing the tests of the table above.
+- `git diff --check`: clean. Nothing was staged or committed.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream beyond the headers that compression leaves unread, the header states other than `identified` and `compression_unavailable`, a `ZSTR`'s packets inflated for the assembler, and the header assembler recording each stream's reason once, as its header state takes it, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.2, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 14 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13 and the second and third of task 14 among them.

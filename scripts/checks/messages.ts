@@ -52,6 +52,8 @@ export const DUPLICATES_STEP = 'duplicate code (R36)';
 export const SCRIPT_DUPLICATES_STEP = 'script duplicate code (R36)';
 /** Rust tests. */
 export const RUST_TESTS_STEP = 'tests';
+/** The step that lints and tests the library alone without `zlib` (plan Phase 3, task 14). */
+export const WITHOUT_ZLIB_STEP = 'library without zlib (test-kit.md section 4.3)';
 /** Coverage. */
 export const COVERAGE_STEP = 'coverage (R28)';
 /** Rust documentation. */

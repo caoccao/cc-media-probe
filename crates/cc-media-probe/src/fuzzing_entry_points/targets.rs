@@ -28,7 +28,8 @@ use crate::{ErrorKind, Prober};
 
 /// The toy container's entry point: the input is a whole file, which detection must take for a toy file. Its
 /// outcome is `report`, with each stream's header state; `no_stream_inventory` for a walk stopped before the
-/// inventory; or detection's outcome for an input that is no toy file. Bytes in memory never fail, so a source
+/// inventory; `feature_disabled`, in a build without the `zlib` feature, for a walk whose inventory compressed
+/// declarations hold; or detection's outcome for an input that is no toy file. Bytes in memory never fail, so a source
 /// failure has a name of its own only for completeness.
 #[must_use]
 pub fn toy(input: &[u8]) -> Reached {
@@ -44,6 +45,8 @@ pub fn toy(input: &[u8]) -> Reached {
     }
     Some(Err(error)) => match error.kind() {
       ErrorKind::NoStreamInventory => Reached::at(Parser::ToyContainer, NO_STREAM_INVENTORY, Vec::new()),
+      #[cfg(not(feature = "zlib"))]
+      ErrorKind::FeatureDisabled => Reached::at(Parser::ToyContainer, super::constants::FEATURE_DISABLED, Vec::new()),
       ErrorKind::UnknownFormat => Reached::rejected(UNKNOWN),
       ErrorKind::FormatNotDetermined => Reached::rejected(INSUFFICIENT_DATA),
       _ => Reached::rejected(SOURCE_FAILED),
@@ -86,6 +89,27 @@ mod tests {
   /// The later targets of `docs/design/test-kit.md` section 6.1, each with the phase that adds it, which no entry
   /// point runs yet. Task 20's seed check takes these lists over.
   const LATER_TARGETS: [(&str, u8); 2] = [("flac", 9), ("flac_codec", 4)];
+
+  /// The toy fixtures whose whole file reaches another outcome in a build without the `zlib` feature than the one
+  /// that its route records under every feature of the library, as the expectations are (`docs/design/test-kit.md`
+  /// section 4.3), with that outcome: a file whose first element holds compressed declarations keeps its stream
+  /// inventory there, which its toy probe's own tests assert by hand (`src/toy/tests/without_zlib.rs`).
+  const WITHOUT_ZLIB: [(&str, &str); 1] = [("toy/compressed-inventory", "feature_disabled")];
+
+  /// The outcome that `route` of the fixture `name`, of its whole file where `whole` says so, reaches in this build:
+  /// the route's own, or the one of `WITHOUT_ZLIB` in a build without the `zlib` feature, so that every route is held
+  /// to one outcome in each build, as the review of plan Phase 3, task 14, asked, which read the outcome
+  /// `feature_disabled` accepted of any fixture without the feature.
+  fn expected_outcome<'route>(name: &str, route: &'route Route, whole: bool) -> &'route str {
+    let without = WITHOUT_ZLIB
+      .iter()
+      .find(|(fixture, _)| whole && *fixture == name)
+      .map(|(_, outcome)| *outcome);
+    match without {
+      Some(outcome) if cfg!(not(feature = "zlib")) => outcome,
+      _ => route.outcome.as_str(),
+    }
+  }
 
   /// Whether `route`, a whole fixture's where `whole` says so, names a target that this module does not have and
   /// may pass over: one that the seed check runs in that scope, or a later target. A misspelled target is neither.
@@ -133,6 +157,8 @@ mod tests {
     }
   }
 
+  /// Each route reaches the outcome that it records, or, in a build without the `zlib` feature, the one of
+  /// `WITHOUT_ZLIB`, each of which names a toy fixture whose own outcome differs.
   #[test]
   fn each_toy_fixture_reaches_each_of_its_routes_with_its_outcome() {
     let toy_fixtures: Vec<String> = names()
@@ -145,6 +171,10 @@ mod tests {
         toy_fixtures.iter().any(|name| name == sample),
         "{sample}: {toy_fixtures:?}"
       );
+    }
+    for (name, outcome) in WITHOUT_ZLIB {
+      let route = Fixture::load(name).unwrap().header.route.unwrap();
+      assert_ne!(route.outcome, outcome, "{name}");
     }
     for name in toy_fixtures {
       let fixture = Fixture::load(&name).unwrap();
@@ -169,7 +199,7 @@ mod tests {
           Parser::ToyCodec
         };
         assert_eq!(reached.parser(), Some(parser), "{name}");
-        assert_eq!(reached.outcome(), route.outcome, "{name}");
+        assert_eq!(reached.outcome(), expected_outcome(&name, route, whole), "{name}");
       }
     }
   }

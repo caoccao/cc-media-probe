@@ -74,7 +74,7 @@ impl<Raw: RawPositional> BlockCache<Raw> {
     if let LengthAnswer::Stated(length) = self.length {
       return Ok(length);
     }
-    let length = retried!(self.raw.length().await).map_err(|cause| Failure { position: None, cause })?;
+    let length = retried!(self.raw.length().await).map_err(|cause| Failure::new(None, cause))?;
     self.length = LengthAnswer::Stated(length);
     Ok(length)
   }
@@ -109,10 +109,7 @@ impl<Raw: RawPositional> InternalSource for BlockCache<Raw> {
       let Some(target) = self.blocks.target(index, allowed) else {
         return Ok(Delivery::Bytes(0));
       };
-      let count = retried!(self.raw.read_at(at, target).await).map_err(|cause| Failure {
-        position: Some(at),
-        cause,
-      })?;
+      let count = retried!(self.raw.read_at(at, target).await).map_err(|cause| Failure::new(Some(at), cause))?;
       budget.count_read(count.min(allowed));
       self.blocks.complete(index, at, allowed, count);
     }

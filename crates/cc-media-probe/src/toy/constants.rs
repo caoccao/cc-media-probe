@@ -58,7 +58,11 @@ pub const TITLE_REFERENCE_CODE: [u8; CODE_LENGTH] = *b"TREF";
 pub const LIST_CODE: [u8; CODE_LENGTH] = *b"LIST";
 /// A companion file, named by an identifier (section 2.3).
 pub const COMPANION_CODE: [u8; CODE_LENGTH] = *b"CMPN";
-/// The codes that detection accepts as a first element: the six of section 2.3 (section 4).
+/// A stream declaration whose packets are each a zlib stream (section 2.3).
+pub const COMPRESSED_STREAM_CODE: [u8; CODE_LENGTH] = *b"ZSTR";
+/// Stream declarations compressed together in one zlib stream (section 2.3).
+pub const COMPRESSED_DECLARATIONS_CODE: [u8; CODE_LENGTH] = *b"ZDCL";
+/// The codes that detection accepts as a first element: the eight of section 2.3 (section 4).
 pub const KNOWN_CODES: [[u8; CODE_LENGTH]; KNOWN_CODE_COUNT] = [
   STREAM_CODE,
   PACKET_CODE,
@@ -66,9 +70,11 @@ pub const KNOWN_CODES: [[u8; CODE_LENGTH]; KNOWN_CODE_COUNT] = [
   TITLE_REFERENCE_CODE,
   LIST_CODE,
   COMPANION_CODE,
+  COMPRESSED_STREAM_CODE,
+  COMPRESSED_DECLARATIONS_CODE,
 ];
 /// The number of known codes.
-pub const KNOWN_CODE_COUNT: usize = 6;
+pub const KNOWN_CODE_COUNT: usize = 8;
 
 /// The codec code of the toy codec (section 3).
 pub const TOY_CODEC: [u8; CODE_LENGTH] = *b"TCOD";

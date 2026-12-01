@@ -1,0 +1,52 @@
+description: a file whose first element holds its two stream declarations compressed with zlib, and a title after it
+source: the toy format of this project, docs/design/toy-format.md sections 2 and 5, with RFC 1950 and RFC 1951
+target: toy
+outcome: report
+length: 57
+# Plan Phase 3, task 14: with the zlib feature, the ZDCL is inflated within the decompressed output, 14 bytes, and
+# each of its two declarations is acted on as a STRM's, at the element's offset. Without the feature, the file keeps
+# its stream inventory in the compressed element, as a compressed movie box holds every track, so no stream can be
+# enumerated: the probe ends with the error of kind feature_disabled at 12, which the library's tests of the build
+# without the feature assert by hand, since the golden tests require the feature. Under a decompressed output of 7
+# bytes, the first declaration is inflated and kept, the second is not, discovery lacks it with the limit named, and
+# the walk goes on to the title.
+case: short-output limit.decompressed_output=7
+---
+## Toy format (docs/design/toy-format.md section 2.1): the file header
+"CCToy" 00              # signature, "CCToy" and a zero byte
+01                      # version 1
+00                      # flags: none is defined
+00 00 00 0c             # offset of the first element: 12, right after the header
+
+## Toy format (section 2.3): the compressed declarations, element ZDCL, at offset 12
+"ZDCL"                  # code
+00 00 00 19             # length of the body: 25
+
+## RFC 1950 (section 2.2): the zlib stream's header
+78                      # CMF: CM 8, deflate, and CINFO 7, a window of 32 KiB
+01                      # FLG: FCHECK 1, which makes CMF * 256 + FLG a multiple of 31; no preset dictionary
+
+## RFC 1951 (section 3.2.4): one stored block, the last, of the two declarations
+01                      # BFINAL 1 and BTYPE 00, no compression
+0e 00                   # LEN 14, least-significant byte first
+f1 ff                   # NLEN, the one's complement of LEN
+
+## Toy format (section 2.3): the first declaration, a STRM's body
+01                      # stream number 1
+00                      # framing 0: packet mode
+00                      # representation 0: units with one-byte lengths
+"TCOD"                  # codec code: the toy codec
+
+## Toy format (section 2.3): the second declaration, a STRM's body
+02                      # stream number 2
+01                      # framing 1: stream mode
+01                      # representation 1: units with two-byte lengths
+"XCOD"                  # codec code: a codec that the toy format does not know
+
+## RFC 1950 (section 2.2): the Adler-32 of the 14 bytes inflated
+0e 61 02 5e             # ADLER32
+
+## Toy format (section 2.3): the title, element TITL, at offset 45
+"TITL"                  # code
+00 00 00 04             # length of the body: 4
+"Main"                  # the title

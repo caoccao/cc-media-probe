@@ -179,7 +179,16 @@ mod tests {
   fn identifies_a_header_and_a_known_first_code() {
     assert_eq!(detected(&[HEADER, b"TITL"].concat()), Ok(12));
     assert_eq!(detected(&[HEADER, b"STRM\x00"].concat()), Ok(12));
-    for code in [&b"STRM"[..], b"PACK", b"TITL", b"TREF", b"LIST", b"CMPN"] {
+    for code in [
+      &b"STRM"[..],
+      b"PACK",
+      b"TITL",
+      b"TREF",
+      b"LIST",
+      b"CMPN",
+      b"ZSTR",
+      b"ZDCL",
+    ] {
       let file = [HEADER, code, b"\x00\x00\x00\x00"].concat();
       assert_eq!(detected(&file), Ok(12));
     }
@@ -204,6 +213,12 @@ mod tests {
       Err(Rejection::Unknown)
     );
     assert_eq!(detected(&[HEADER, b"SX"].concat()), Err(Rejection::Unknown));
+    // the two codes of plan Phase 3, task 14, both begin with Z, and nothing else that does is a code
+    assert_eq!(detected(&[HEADER, b"ZX"].concat()), Err(Rejection::Unknown));
+    assert_eq!(
+      detected(&[HEADER, b"ZLIB\x00\x00\x00\x00"].concat()),
+      Err(Rejection::Unknown)
+    );
     assert_eq!(detected(b"CCX"), Err(Rejection::Unknown));
   }
 
@@ -213,6 +228,7 @@ mod tests {
     assert_eq!(detected(b"CCTo"), insufficient(Some(16), 4));
     assert_eq!(detected(HEADER), insufficient(Some(16), 12));
     assert_eq!(detected(&[HEADER, b"ST"].concat()), insufficient(Some(16), 14));
+    assert_eq!(detected(&[HEADER, b"ZD"].concat()), insufficient(Some(16), 14));
     // Reading stops where the read of the first code gave nothing, beyond a gap.
     assert_eq!(
       detected(b"CCToy\x00\x01\x00\x00\x00\x01\x00LIST"),

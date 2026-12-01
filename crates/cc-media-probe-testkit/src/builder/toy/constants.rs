@@ -47,6 +47,10 @@ pub const TITLE_REFERENCE_CODE: [u8; CODE_LENGTH] = *b"TREF";
 pub const LIST_CODE: [u8; CODE_LENGTH] = *b"LIST";
 /// A companion (section 2.3).
 pub const COMPANION_CODE: [u8; CODE_LENGTH] = *b"CMPN";
+/// A stream declaration whose packets are each a zlib stream (section 2.3).
+pub const COMPRESSED_STREAM_CODE: [u8; CODE_LENGTH] = *b"ZSTR";
+/// Stream declarations compressed together in one zlib stream (section 2.3).
+pub const COMPRESSED_DECLARATIONS_CODE: [u8; CODE_LENGTH] = *b"ZDCL";
 /// The length of a code.
 pub const CODE_LENGTH: usize = 4;
 /// The codec code of the toy codec (section 3).

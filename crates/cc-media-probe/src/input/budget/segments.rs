@@ -77,6 +77,11 @@ impl<Item> Segments<Item> {
     self.segments.iter().flatten()
   }
 
+  /// The items in order, each to change in place.
+  pub(crate) fn iter_mut(&mut self) -> impl Iterator<Item = &mut Item> {
+    self.segments.iter_mut().flatten()
+  }
+
   /// The items in order, moved out of the list, whose segments keep their storage and their charges until it is
   /// released, so that the peak of a move into the report is seen (plan section 7.5, "Changing owner"). The
   /// drain knows its length, so a list collected from it is reserved at exactly its length.

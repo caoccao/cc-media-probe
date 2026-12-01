@@ -16,9 +16,12 @@
 */
 
 //! The tests of the toy walker (`docs/design/toy-format.md` section 2.4), on files that the test kit's `ToyFile`
-//! builds: the walks, and the walker's memory, the texts of its reasons among it. What they share is `support`, which
+//! builds: the walks, the walker's memory, the texts of its reasons among it, and, with the `zlib` feature, its
+//! compressed declarations. What they share is `support`, which
 //! the tests of the walker's modules read too.
 
+#[cfg(feature = "zlib")]
+mod compressed;
 mod memory;
 mod support;
 mod walks;

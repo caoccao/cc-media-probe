@@ -26,5 +26,6 @@ mod listing;
 mod optional_memory;
 mod records;
 mod statuses;
+mod streams;
 mod support;
 mod texts;

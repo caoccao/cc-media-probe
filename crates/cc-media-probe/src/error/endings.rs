@@ -17,18 +17,20 @@
 
 //! The endings of the ordered procedure that every format's probe shares (`api.md` section 5.1), with what each
 //! carries: a source that failed, naming the source, before detection found a format or after; too few bytes to
-//! decide; a candidate that could not be checked; and a walk stopped before the stream inventory. Only the toy walker
+//! decide; a candidate that could not be checked; and a walk stopped before the stream inventory, for a disabled
+//! feature that holds the inventory or any other reason. Only the toy walker
 //! reads an input before the detection inventory of plan Phase 3, task 18, so they are compiled in repository builds
 //! and for fuzzing alone until then. The endings that no probe of this build reaches join with their first caller, as
-//! the maintainer chose at task 13, on 2026-12-01: `FeatureDisabled` with the inflate integration of task 14, and
-//! `UnsupportedFormat` with the detection of task 18.
+//! the maintainer chose at task 13, on 2026-12-01: `FeatureDisabled` with the inflate integration of task 14, which a
+//! walk reaches without the `zlib` feature where its inventory is compressed, and `UnsupportedFormat` with the
+//! detection of task 18.
 
 use std::io;
 
 use super::parts::ErrorParts;
 use super::{CandidateCheck, Error, ErrorKind, Observations};
 use crate::Format;
-use crate::completeness::{LimitRecord, Part, Reason, Shortfalls};
+use crate::completeness::{LimitRecord, Part, Reason, ReasonKind, Shortfalls};
 use crate::input::{Budget, Failure};
 use crate::model::{MediaReport, Usage};
 use crate::source::SourceIdentifier;
@@ -123,10 +125,11 @@ impl Error {
   }
 
   /// The error of a probe of `format` whose prober stopped before the stream inventory for `reason`, at `offset` of
-  /// the primary input where it is known, with what it observed: `NoStreamInventory` (R20). It names the primary
-  /// input and where reading stopped, so that a caller finds the stop without the diagnostics, as the review of plan
-  /// Phase 3, task 6, asked (`api.md` section 10.1).
-  pub(crate) fn no_stream_inventory(
+  /// the primary input where it is known, with what it observed: `FeatureDisabled` where the inventory lies behind a
+  /// disabled feature, which `reason` names, so that no stream can be enumerated, and `NoStreamInventory` for any
+  /// other reason (R20; `api.md` section 5.1). It names the primary input and where reading stopped, so that a caller
+  /// finds the stop without the diagnostics, as the review of plan Phase 3, task 6, asked (`api.md` section 10.1).
+  pub(crate) fn stopped_before_inventory(
     format: Format,
     reason: Reason,
     offset: Option<u64>,
@@ -134,7 +137,12 @@ impl Error {
     usage: Usage,
     record: LimitRecord,
   ) -> Error {
-    let mut parts = ErrorParts::new(ErrorKind::NoStreamInventory, usage);
+    let kind = if matches!(reason.kind(), ReasonKind::FeatureDisabled) {
+      ErrorKind::FeatureDisabled
+    } else {
+      ErrorKind::NoStreamInventory
+    };
+    let mut parts = ErrorParts::new(kind, usage);
     parts.format = Some(format);
     parts.reason = Some(reason);
     parts.source_identifier = Some(SourceIdentifier::primary());
@@ -181,10 +189,7 @@ mod tests {
 
   /// A read of the primary input that failed at 8.
   fn unplugged() -> Failure {
-    Failure {
-      position: Some(8),
-      cause: io::Error::other("unplugged"),
-    }
+    Failure::new(Some(8), io::Error::other("unplugged"))
   }
 
   /// What a probe records of detection under the default options, with nothing recorded yet.

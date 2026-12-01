@@ -28,9 +28,11 @@
 //! the companions that a resolver completes or cuts short with plan Phase 14.
 
 mod building;
+mod charging;
 mod detection;
 mod shortfalls;
 mod statuses;
+mod stream_reasons;
 
 pub(crate) use detection::insufficient_reason;
 pub(crate) use shortfalls::{Listing, RecordedReason, Shortfalls};

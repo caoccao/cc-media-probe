@@ -1,0 +1,85 @@
+description: a stream whose packets are compressed with zlib, and a later element of compressed declarations
+source: the toy format of this project, docs/design/toy-format.md sections 2 and 5, with RFC 1950 and RFC 1951
+target: toy
+outcome: report
+length: 108
+# Plan Phase 3, task 14: the ZSTR declares stream 2 as a STRM does, and its packets are each a zlib stream, which
+# the header assembler of task 16 will inflate, so its header is pending its parser with the zlib feature, as stream
+# 1's is. The ZDCL after the packet declares stream 3. Without the feature, which the library's tests of that build
+# assert by hand since the golden tests require it, stream 2's header is compression_unavailable with the reason
+# feature_disabled naming zlib, a reason of the stream's headers, and the ZDCL is passed over unread, so discovery
+# lacks stream 3 for the same reason, and the report is incomplete.
+---
+## Toy format (docs/design/toy-format.md section 2.1): the file header
+"CCToy" 00              # signature, "CCToy" and a zero byte
+01                      # version 1
+00                      # flags: none is defined
+00 00 00 0c             # offset of the first element: 12, right after the header
+
+## Toy format (section 2.3): the stream declaration, element STRM, at offset 12
+"STRM"                  # code
+00 00 00 07             # length of the body: 7
+01                      # stream number 1
+00                      # framing 0: packet mode
+00                      # representation 0: units with one-byte lengths
+"TCOD"                  # codec code: the toy codec
+
+## Toy format (section 2.3): the stream declaration with compressed packets, element ZSTR, at offset 27
+"ZSTR"                  # code
+00 00 00 07             # length of the body: 7
+02                      # stream number 2
+00                      # framing 0: packet mode
+00                      # representation 0: units with one-byte lengths
+"TCOD"                  # codec code: the toy codec
+
+## Toy format (section 2.3): the packet, element PACK, at offset 42
+"PACK"                  # code
+00 00 00 14             # length of the body: 20
+02                      # stream number 2
+
+## RFC 1950 (section 2.2): the packet's zlib stream's header
+78                      # CMF: CM 8, deflate, and CINFO 7, a window of 32 KiB
+01                      # FLG: FCHECK 1; no preset dictionary
+
+## RFC 1951 (section 3.2.4): one stored block, the last, of the codec header
+01                      # BFINAL 1 and BTYPE 00, no compression
+08 00                   # LEN 8
+f7 ff                   # NLEN, the one's complement of LEN
+
+## Toy codec (docs/design/toy-format.md section 3.1): the setup, kind 1, without parameters
+01                      # kind 1: setup
+06                      # length 6
+01 40                   # width 320
+00 f0                   # height 240
+00                      # parameter count 0, which completes the header
+00                      # flags: none
+
+## RFC 1950 (section 2.2): the Adler-32 of the 8 bytes inflated
+04 50 01 39             # ADLER32
+
+## Toy format (section 2.3): the compressed declarations, element ZDCL, at offset 70
+"ZDCL"                  # code
+00 00 00 12             # length of the body: 18
+
+## RFC 1950 (section 2.2): the zlib stream's header
+78                      # CMF: CM 8, deflate, and CINFO 7, a window of 32 KiB
+01                      # FLG: FCHECK 1; no preset dictionary
+
+## RFC 1951 (section 3.2.4): one stored block, the last, of the declaration
+01                      # BFINAL 1 and BTYPE 00, no compression
+07 00                   # LEN 7
+f8 ff                   # NLEN, the one's complement of LEN
+
+## Toy format (section 2.3): the declaration, a STRM's body
+03                      # stream number 3
+00                      # framing 0: packet mode
+00                      # representation 0: units with one-byte lengths
+"TCOD"                  # codec code: the toy codec
+
+## RFC 1950 (section 2.2): the Adler-32 of the 7 bytes inflated
+03 17 01 2e             # ADLER32
+
+## Toy format (section 2.3): the title, element TITL, at offset 96
+"TITL"                  # code
+00 00 00 04             # length of the body: 4
+"Main"                  # the title

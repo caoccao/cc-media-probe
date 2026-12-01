@@ -19,9 +19,11 @@
 //! length and, for a title reference, offset `ToyFile::build` computes.
 
 use super::constants::{
-  CODE_LENGTH, COMPANION_CODE, LIST_CODE, PACKET_CODE, STREAM_CODE, TITLE_CODE, TITLE_REFERENCE_CODE, TOY_CODEC,
+  CODE_LENGTH, COMPANION_CODE, COMPRESSED_DECLARATIONS_CODE, COMPRESSED_STREAM_CODE, LIST_CODE, PACKET_CODE,
+  STREAM_CODE, TITLE_CODE, TITLE_REFERENCE_CODE, TOY_CODEC,
 };
 use super::modes::{ToyFraming, ToyRepresentation};
+use crate::builder::zlib_stored;
 
 /// What an element holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,7 +50,21 @@ pub(crate) enum Content {
 /// an optional length that the build writes instead of the computed one.
 ///
 /// ```
-/// use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming};
+/// use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming, ToyRepresentation};
+///
+/// // Two declarations, compressed together in stored blocks: the zlib header, one block of their 14 bytes and the
+/// // Adler-32. A declaration inside holds a body alone, so a stream whose packets are compressed is a `ZSTR` of its
+/// // own, after them.
+/// let declarations = ToyElement::compressed_declarations(&[
+///   ToyElement::toy_stream(1, ToyFraming::Packet),
+///   ToyElement::stream(2, ToyFraming::Stream, ToyRepresentation::TwoByteLengths, *b"TCOD"),
+/// ]);
+/// let packets = ToyElement::compressed_stream(3, ToyFraming::Packet, ToyRepresentation::OneByteLengths, *b"TCOD");
+/// let compressed = ToyFile::new().element(declarations).element(packets).build().unwrap();
+/// assert_eq!(&compressed[12..20], b"ZDCL\0\0\0\x19");
+/// assert_eq!(&compressed[27..34], &[1, 0, 0, b'T', b'C', b'O', b'D']);
+/// assert_eq!(&compressed[34..41], &[2, 1, 1, b'T', b'C', b'O', b'D']);
+/// assert_eq!(&compressed[45..60], b"ZSTR\0\0\0\x07\x03\0\0TCOD");
 ///
 /// let file = ToyFile::new()
 ///   .element(ToyElement::toy_stream(1, ToyFraming::Packet))
@@ -95,6 +111,37 @@ impl ToyElement {
   ) -> ToyElement {
     let body = [&[number, framing.code(), representation.code()][..], &codec].concat();
     ToyElement::of(STREAM_CODE, Content::Body(body))
+  }
+
+  /// A stream declaration whose packets are each a zlib stream, `ZSTR`, with every field given, as `stream` has them.
+  #[must_use]
+  pub fn compressed_stream(
+    number: u8,
+    framing: ToyFraming,
+    representation: ToyRepresentation,
+    codec: [u8; CODE_LENGTH],
+  ) -> ToyElement {
+    let declaration = ToyElement::stream(number, framing, representation, codec);
+    ToyElement::of(COMPRESSED_STREAM_CODE, declaration.content)
+  }
+
+  /// Stream declarations compressed together, `ZDCL`: the bodies of `declarations`, made with `stream` or
+  /// `toy_stream`, one after another, in a zlib stream of stored blocks (`zlib_stored`). An element without a body
+  /// of its own adds nothing, and one made with `compressed_stream` gives its body alone, a plain declaration, since
+  /// a declaration inside holds no code: a stream whose packets are compressed is a `ZSTR` of its own, as the second
+  /// review of plan Phase 3, task 14, found of this example.
+  #[must_use]
+  pub fn compressed_declarations(declarations: &[ToyElement]) -> ToyElement {
+    let inflated: Vec<u8> = declarations
+      .iter()
+      .filter_map(|declaration| match &declaration.content {
+        Content::Body(body) => Some(body.as_slice()),
+        _ => None,
+      })
+      .flatten()
+      .copied()
+      .collect();
+    ToyElement::new(COMPRESSED_DECLARATIONS_CODE, &zlib_stored(&inflated))
   }
 
   /// A stream of the toy codec, whose units have one-byte lengths.

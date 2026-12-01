@@ -64,6 +64,9 @@ pub(crate) enum Action {
   Packet,
   /// Follow the title reference.
   Reference,
+  /// Inflate the stream declarations of a compressed element.
+  #[cfg(feature = "zlib")]
+  Declarations,
 }
 
 /// One open list: where its element starts and where its body ends.

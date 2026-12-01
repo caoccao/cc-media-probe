@@ -138,6 +138,10 @@ impl Walk {
           self.stop(&WALKED_PARTS, &Reason::exhausted(limit));
           return Header::Ended;
         }
+        #[cfg(not(feature = "zlib"))]
+        if self.holds_compressed_inventory(position, header) {
+          return Header::Ended;
+        }
         self.shortfalls.reach_inventory(&mut self.budget);
         if let Some(element) = Element::parse(position, header) {
           return Header::Element(element);
@@ -166,6 +170,22 @@ impl Walk {
         Header::Ended
       }
     }
+  }
+
+  /// Whether the element whose header `header` was read at `position`, before the stream inventory, holds compressed
+  /// declarations, which ends the walk without the `zlib` feature: a file whose first element is a `ZDCL` keeps its
+  /// stream inventory there, as a compressed movie box holds every track, so no stream can be enumerated, and the probe
+  /// ends with the error of kind `FeatureDisabled`, at the element (`docs/design/toy-format.md` section 5).
+  #[cfg(not(feature = "zlib"))]
+  fn holds_compressed_inventory(&mut self, position: u64, header: [u8; ELEMENT_HEADER_LENGTH]) -> bool {
+    let compressed = header.starts_with(&crate::toy::constants::COMPRESSED_DECLARATIONS_CODE);
+    if self.shortfalls.reached_inventory() || !compressed {
+      return false;
+    }
+    self.header_stop = Some(position);
+    let disabled = Reason::feature_disabled(crate::completeness::Feature::Zlib);
+    self.stop(&WALKED_PARTS, &disabled);
+    true
   }
 
   /// Takes in where the input ended, past the ranges that the cursor skipped, which ends the walk: inside the first

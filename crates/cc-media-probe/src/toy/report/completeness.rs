@@ -18,9 +18,11 @@
 //! The completeness of a toy report (`docs/design/toy-format.md` section 5), which the recording that every format's
 //! walk shares builds (`completeness::Shortfalls`) from what the walk recorded and what the toy format states: the
 //! tags complete where nothing cut them short, the chapters, the attachments and the timing not applicable, since
-//! the format has none, and the companions not enabled as soon as the file expects one. Detection is complete, and
-//! the headers are, since every toy stream's header state is final until the header assembler of plan Phase 3, task
-//! 16; a section that the caller skipped is not requested (`api.md` section 4.3).
+//! the format has none, and the companions not enabled as soon as the file expects one. Detection is complete. The
+//! headers follow the streams' header states, each final until the header assembler of plan Phase 3, task 16, but
+//! that of a `TCOD` stream whose packets are compressed, `compression_unavailable` without the `zlib` feature, which
+//! leaves the headers incomplete, as the second review of task 14 found this said otherwise. A section that the
+//! caller skipped is not requested (`api.md` section 4.3).
 
 use crate::completeness::{Baseline, Completeness, LimitRecord, SectionStatus, TimingStatus};
 use crate::model::Stream;

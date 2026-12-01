@@ -20,16 +20,20 @@
 //! limits that stopped a part, each with the first part that it stopped; whether the walk reached its format's stream
 //! inventory; and the declarations and references that it counted and did not keep (plan section 7.5).
 //!
-//! A cause is recorded against a part once, when it first strikes that part, whatever detail its reason carries, so
-//! the reasons are at most each part's causes, whatever the input. A reason after the stream inventory is charged to
-//! the retained data for the report's list, at its entry and its detail, or counted as omitted where the list cannot
-//! hold it. One before the inventory waits uncharged until the walk reaches the inventory, which charges it so; a walk
-//! that ends before the inventory ends the probe with an error whose record keeps each part's first reason alone, a
-//! fixed size without the detail (`docs/design/limits.md` section 3), so its reasons are never charged. The cause
-//! that ended the walk is kept apart from the reasons, since a reason that the walk went on after can come before it.
-//! The review of plan Phase 3, task 13, asked for each of these. A reason that the list cannot keep marks the limit
-//! that refused it exhausted as the omission becomes final, the retained data or the working memory, so that every
-//! record of the walk counts it beside that limit, as the third review of that task asked.
+//! A cause is recorded against a part once, when it first strikes that part, whatever detail its reason carries, so the
+//! reasons are at most each part's causes, whatever the input. Each stream's reason is a cause of its own, so past the
+//! stream inventory the reasons of streams beyond the first of each cause are stored apart, charged to the working
+//! memory (`StreamReasons`), as the review of plan Phase 3, task 14, asked. Before the inventory one reason of each
+//! part and cause is kept, whatever its stream, and the record of a walk that stops there names no stream, as the
+//! maintainer chose at the third review of that task. A reason after the stream inventory is charged to the retained data for the report's list, at its entry and
+//! its detail, or counted as omitted where the list cannot hold it. One before the inventory waits uncharged until the
+//! walk reaches the inventory, which charges it so; a walk that ends before the inventory ends the probe with an error
+//! whose record keeps each part's first reason alone, a fixed size without the detail (`docs/design/limits.md` section
+//! 3), so its reasons are never charged. The cause that ended the walk is kept apart from the reasons, since a reason
+//! that the walk went on after can come before it. The review of plan Phase 3, task 13, asked for each of these. A
+//! reason that the list cannot keep marks the limit that refused it exhausted as the omission becomes final, the
+//! retained data or the working memory, so that every record of the walk counts it beside that limit, as the third
+//! review of that task asked.
 //!
 //! What the recorder compares and keeps of a reason, its cause, holds no detail, and a detail's text is held only
 //! where a counter pays for it, as the second review of that task asked, which read a text of 256 KiB recorded against
@@ -51,10 +55,12 @@
 //! recorded last first (the recorder's `Room`). A text left out so marks the working memory exhausted, without a
 //! part that it stopped, as a path that the retained data cannot hold marks the retained data.
 
+use super::charging::{charge, held, listed, omitted, unlist};
+use super::stream_reasons::StreamReasons;
 use crate::Limit;
 use crate::completeness::constants::PART_ORDER;
 use crate::completeness::{Part, PartReason, Reason, ReasonKind};
-use crate::input::{Budget, NoOptionalMemory, PART_REASON_CHARGE, Room};
+use crate::input::{Budget, NoOptionalMemory, Room};
 use crate::prober::Requests;
 use crate::source::SourceIdentifier;
 use crate::utilities::widen;
@@ -99,8 +105,12 @@ pub(crate) struct Shortfalls {
   parts: &'static [Part],
   /// The sections that the caller asked for: a section that was not requested lacks nothing.
   requests: Requests,
-  /// Each reason that a part fell short, in the order recorded.
+  /// Each reason that a part fell short, in the order recorded, but for the reasons of streams past the stream
+  /// inventory beyond the first of each cause.
   reasons: Vec<RecordedReason>,
+  /// The reasons of streams past the stream inventory beyond the first of each cause, each with its place among
+  /// `reasons`.
+  in_streams: StreamReasons,
   /// Each limit that stopped a part, with the first part that it stopped.
   stopped: Vec<(Limit, Part)>,
   /// Whether the walk reached its format's stream inventory (plan section 8.3).
@@ -122,6 +132,7 @@ impl Shortfalls {
       parts,
       requests,
       reasons: Vec::new(),
+      in_streams: StreamReasons::default(),
       stopped: Vec::new(),
       reached_inventory: false,
       ended_by: None,
@@ -176,7 +187,26 @@ impl Shortfalls {
   /// inventory, its detail's text waits in the working memory, where `room`, the walk's sources, gives back its
   /// optional blocks before a text that does not fit is left out.
   pub(crate) fn fall_short(&mut self, budget: &mut Budget, room: &mut dyn Room, parts: &[Part], reason: &Reason) {
-    self.record_reason(budget, room, parts, reason, None);
+    self.record_reason(budget, room, parts, reason, (None, None));
+  }
+
+  /// Records that `part` of the report's stream at `stream` fell short for `reason`, as `record_reason` says: a
+  /// stream's headers, whose header state keeps its own reason, which the report's list keeps with the stream
+  /// (`api.md` sections 5.3 and 5.4). Each stream's reason is a cause of its own. Its first caller is the toy walk
+  /// of a build without the `zlib` feature, whose compressed packets leave a header unread (plan Phase 3, task 14),
+  /// until the header assembler of task 16 records the reasons of a stream in every build; the recorder's own tests
+  /// call it in every build. A caller records a stream's reason once, as its header state takes it, as the maintainer
+  /// chose at the second review of that task, since one that was not stored is no longer known.
+  #[cfg(any(test, not(feature = "zlib")))]
+  pub(crate) fn fall_short_in_stream(
+    &mut self,
+    budget: &mut Budget,
+    room: &mut dyn Room,
+    part: Part,
+    stream: usize,
+    reason: &Reason,
+  ) {
+    self.record_reason(budget, room, &[part], reason, (Some(stream), None));
   }
 
   /// Records that `parts` fell short for `reason`, which names no source and ended the walk, as `end` says.
@@ -211,7 +241,7 @@ impl Shortfalls {
     if !self.reached_inventory {
       self.release(budget);
     }
-    self.record_reason(budget, &mut NoOptionalMemory, parts, reason, source);
+    self.record_reason(budget, &mut NoOptionalMemory, parts, reason, (None, source));
   }
 
   /// The parts among `parts` that `reason` strikes, in the order of the parts: each that the walk finds, that the
@@ -227,10 +257,15 @@ impl Shortfalls {
       .filter(move |part| parts.contains(part) && requests.asks_for(part) && reason.can_stop(part))
   }
 
-  /// Records that `parts` fell short for `reason`, of `source` where it names one, in the order of the parts, against
-  /// each that it strikes (`affected`) and that the same cause has not struck before, whatever the details. A limit
-  /// that `reason` names is paired with the first of those parts in the order of the parts, where it has stopped no
-  /// part before, and marked exhausted, so a limit that interrupted detection names detection, which comes first. The
+  /// Records that `parts` fell short for `reason`, of the stream and the source that `place` names where it names
+  /// them, in the order of the parts, against each that it strikes (`affected`) and that the same cause has not struck
+  /// before, whatever the details. Past the stream inventory, a stream's reason whose cause already struck the part
+  /// for another stream is stored apart (`StreamReasons`), within the working memory that `room` makes, and never
+  /// compared with those stored, since its caller records it once, as the third review of plan Phase 3, task 14,
+  /// asked; before it, a reason of another stream of the same cause is the same, so the recorder's own list stays at
+  /// each part's causes, and keeps its stream for a report, which forgets it with a refused list of streams. A limit that `reason` names is paired with the first of those
+  /// parts in the order of the parts, where it has stopped no part before, and marked exhausted, so a limit that
+  /// interrupted detection names detection, which comes first. The
   /// report's list keeps a reason within the retained data, at its entry and its detail; one that it cannot hold is
   /// counted, with the limit that refused it marked exhausted, and the record keeps each part's first reason all the
   /// same. A reason before the stream inventory waits uncharged, as `Listing::Pending` says, with its text in the
@@ -246,13 +281,22 @@ impl Shortfalls {
     room: &mut dyn Room,
     parts: &[Part],
     reason: &Reason,
-    source: Option<SourceIdentifier>,
+    place: (Option<usize>, Option<SourceIdentifier>),
   ) {
     let cause = reason.without_detail();
     let waiting = reason.detail().filter(|_| self.ended_by.is_none());
+    let (stream, source) = place;
     for part in self.affected(parts, reason) {
-      let recorded = PartReason::at_source(part.clone(), cause.clone(), source);
-      if self.reasons.iter().any(|known| known.reason == recorded) {
+      let recorded = PartReason::at_source(part.clone(), cause.clone(), source).in_stream(stream);
+      let another_stream =
+        |known: &RecordedReason| known.reason.stream().is_some() && known.reason.clone().in_stream(stream) == recorded;
+      let of_another_stream = stream.is_some() && self.reasons.iter().any(another_stream);
+      if self.reasons.iter().any(|known| known.reason == recorded) || (of_another_stream && !self.reached_inventory) {
+        continue;
+      }
+      if of_another_stream {
+        let place = self.reasons.len();
+        self.in_streams.record(budget, room, place, recorded, reason.detail());
         continue;
       }
       let (listing, detail) = if self.reached_inventory {
@@ -288,9 +332,17 @@ impl Shortfalls {
     PART_ORDER.iter().filter_map(|part| self.first_reason(part))
   }
 
-  /// Each reason in the order recorded, with whether the report's list keeps it.
+  /// Each reason in the order recorded, with whether the report's list keeps it, but for the reasons of streams
+  /// stored apart, which the tests read.
+  #[cfg(test)]
   pub(crate) fn reasons(&self) -> &[RecordedReason] {
     &self.reasons
+  }
+
+  /// The reasons that the report's list keeps, those of streams stored apart among them.
+  pub(crate) fn kept(&self) -> usize {
+    let kept = self.reasons.iter().filter(|recorded| recorded.listing == Listing::Kept);
+    kept.count().saturating_add(self.in_streams.kept())
   }
 
   /// Moves each reason that the report's list keeps into `list`, in the order recorded, with its text, whose
@@ -298,12 +350,15 @@ impl Shortfalls {
   /// asked, which read a list that copied each text that the recorder still held (plan section 7.5, "Changing
   /// owner"). A report's list is built once, at the end of the walk.
   pub(crate) fn hand_over(&mut self, list: &mut Vec<PartReason>) {
-    let kept = self
-      .reasons
-      .iter_mut()
-      .filter(|recorded| recorded.listing == Listing::Kept);
-    for recorded in kept {
-      list.push(recorded.reason.clone().detailed(recorded.detail.take()));
+    let mut in_streams = self.in_streams.iter_mut().peekable();
+    for (index, recorded) in self.reasons.iter_mut().enumerate() {
+      while let Some(placed) = in_streams.next_if(|placed| placed.place == index) {
+        keep(list, &mut placed.recorded);
+      }
+      keep(list, recorded);
+    }
+    for placed in in_streams {
+      keep(list, &mut placed.recorded);
     }
   }
 
@@ -313,14 +368,15 @@ impl Shortfalls {
     &self.stopped
   }
 
-  /// The reasons that the report's list does not keep.
+  /// The reasons that the report's list does not keep, those of streams that were not stored or were forgotten
+  /// among them.
   pub(crate) fn omitted_reasons(&self) -> u64 {
     let omitted = self
       .reasons
       .iter()
       .filter(|recorded| recorded.listing == Listing::Omitted)
       .count();
-    u64::try_from(omitted).unwrap_or(u64::MAX)
+    widen(omitted).saturating_add(self.in_streams.omitted())
   }
 
   /// Gives up the report's list of reasons, which `limit` kept from being reserved: each reason that it kept is
@@ -328,16 +384,47 @@ impl Shortfalls {
   /// limit is marked exhausted.
   pub(crate) fn omit_reasons(&mut self, budget: &mut Budget, limit: &Limit) {
     for recorded in &mut self.reasons {
+      unlist(budget, recorded.listing, &mut recorded.detail);
       if recorded.listing == Listing::Kept {
-        budget.release_retained(charge(recorded.detail.take().as_ref()));
         recorded.listing = Listing::Omitted;
       }
     }
+    self.in_streams.omit(budget);
     budget.exhaust(limit);
   }
 
+  /// Forgets every reason that names a stream, as a report whose list of streams the retained data or the working
+  /// memory could not keep does, so that no reason names a stream that the report lacks (`api.md` section 6.2, "What
+  /// a report names exists in it"): each one's place in the report's list is given up, its charge returned with its
+  /// text, and each is counted among the omitted reasons, beside the limit that refused the list, as the maintainer
+  /// chose at the review of plan Phase 3, task 14, which read a report that the strict reader refused for a reason of
+  /// the stream 0 of a report of no streams. A limit that one of them paired with a part stands, after them, against
+  /// the part of the first reason that names it, or against none, as a limit that stopped no part does. A report is
+  /// built past the inventory, where no reason waits with a text.
+  pub(crate) fn forget_streams(&mut self, budget: &mut Budget) {
+    self.in_streams.forget(budget);
+    let mut forgotten = 0_u64;
+    self.reasons.retain_mut(|recorded| {
+      if recorded.reason.stream().is_none() {
+        return true;
+      }
+      unlist(budget, recorded.listing, &mut recorded.detail);
+      forgotten = forgotten.saturating_add(1);
+      false
+    });
+    self.in_streams.count_forgotten(forgotten);
+    let reasons = &self.reasons;
+    self.stopped.retain_mut(|(limit, part)| {
+      let first = reasons
+        .iter()
+        .find(|recorded| recorded.reason.reason().named_limit() == Some(&*limit));
+      first.map(|first| *part = first.reason.part().clone()).is_some()
+    });
+  }
+
   /// Frees the text of each reason that waits for the stream inventory, with its working memory, as a walk that ends
-  /// before the inventory does with its storage: its error keeps no list (plan section 7.5).
+  /// before the inventory does with its storage: its error keeps no list (plan section 7.5). The reasons of streams
+  /// stored apart are released too, once a report's list took what it keeps, and those omitted stay counted.
   pub(crate) fn release(&mut self, budget: &mut Budget) {
     for recorded in &mut self.reasons {
       if recorded.listing == Listing::Pending
@@ -346,6 +433,7 @@ impl Shortfalls {
         budget.free(text);
       }
     }
+    self.in_streams.release(budget);
   }
 
   /// Why the walk stopped before the stream inventory, if it did: the cause that ended it, which `stop` or
@@ -403,44 +491,10 @@ impl Room for Shortfalls {
   }
 }
 
-/// Whether the report's list keeps a reason whose detail is `detail`, with the text that it keeps: its entry is
-/// charged to the retained data first, and the text is copied, at exactly its length, only once its charge fits, so
-/// a reason that the list cannot hold is counted whole and holds no text, beside the limit that refused it: the
-/// retained data, or the working memory where the allocator refused the copy (plan section 7.5).
-fn listed(budget: &mut Budget, detail: Option<&str>) -> (Listing, Option<String>) {
-  let kept = budget.try_charge_retained(PART_REASON_CHARGE).and_then(|()| {
-    detail
-      .map(|text| budget.try_retain_copy(text))
-      .transpose()
-      .inspect_err(|_| budget.release_retained(PART_REASON_CHARGE))
-  });
-  kept.map_or_else(|limit| (omitted(budget, &limit), None), |text| (Listing::Kept, text))
-}
-
-/// A reason that the report's list cannot keep for `limit`, which is marked exhausted as the omission becomes final,
-/// so that every record of the walk, the one that a report's completeness keeps and one built without it, counts the
-/// reason beside the limit that refused it, as the third review of plan Phase 3, task 13, asked, which read a record
-/// built directly count a reason beside no limit exhausted, which reading refuses, and a text that the allocator
-/// refused counted against the retained data.
-fn omitted(budget: &mut Budget, limit: &Limit) -> Listing {
-  budget.exhaust(limit);
-  Listing::Omitted
-}
-
-/// A reason before the stream inventory, which waits with the text of `detail` in the working memory, copied at
-/// exactly its length once its charge fits. A text that does not fit takes back the optional blocks that `room`, the
-/// walk's sources, holds, as a buffer that the walk requires does (plan section 7.5, "Optional memory gives way"),
-/// as the fourth review of plan Phase 3, task 13, asked, which read a cache of two blocks leave out a text that one
-/// block kept. A text that the working memory cannot hold even then is left out, with the limit marked exhausted and
-/// no part stopped, as a path that the retained data cannot hold is (plan section 7.5, "Paths"), and the reason waits
-/// without it. Another text that waits is not taken back for it, so a text never takes the place of an earlier one.
-fn held(budget: &mut Budget, room: &mut dyn Room, detail: Option<&str>) -> (Listing, Option<String>) {
-  let text = detail.and_then(|text| budget.require(Some(room), |budget| budget.try_hold_copy(text)).ok());
-  (Listing::Pending, text)
-}
-
-/// The charge of a reason of the report's list: its entry and the capacity of its detail's text, which is held at
-/// exactly its length (`docs/design/limits.md` section 3), as the review of plan Phase 3, task 13, asked.
-fn charge(text: Option<&String>) -> u64 {
-  PART_REASON_CHARGE.saturating_add(text.map_or(0, |text| widen(text.capacity())))
+/// Moves `recorded` into `list` where the report's list keeps it, with its text, whose allocation and charge the list
+/// takes over rather than a copy.
+fn keep(list: &mut Vec<PartReason>, recorded: &mut RecordedReason) {
+  if recorded.listing == Listing::Kept {
+    list.push(recorded.reason.clone().detailed(recorded.detail.take()));
+  }
 }

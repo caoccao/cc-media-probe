@@ -85,7 +85,10 @@ pub(crate) async fn fill_rest<Source: InternalSource, Space: Room + ?Sized>(
   mut done: usize,
 ) -> Result<Filled, Failure> {
   while let Some(rest) = buffer.get_mut(done..).filter(|rest| !rest.is_empty()) {
-    let delivery = source.read_at(budget, advanced(position, done), rest).await?;
+    let delivery = source.read_at(budget, advanced(position, done), rest).await;
+    #[cfg(feature = "zlib")]
+    let delivery = delivery.map_err(|failure| failure.after(done));
+    let delivery = delivery?;
     if gives_way(delivery, budget, room) {
       continue;
     }
@@ -130,7 +133,8 @@ fn advanced(position: u64, done: usize) -> u64 {
 /// Fills `buffer` from `position` on, inside an async function, under the budget `$budget`, where the room `$room`
 /// gives back optional memory for a buffer that a read requires, and gives `Result<Filled, Failure>`: the reads that
 /// the source can give at once run as plain code, and only a read that must wait builds and awaits `fill_rest`. A
-/// failure gives the position of the input's read that failed, which the source knows (`Failure`).
+/// failure gives the position of the input's read that failed, which the source knows, and, with the `zlib` feature,
+/// the bytes of `buffer` filled before it (`Failure`).
 macro_rules! fill {
   ($source:expr, $budget:expr, $room:expr, $position:expr, $buffer:expr) => {
     match $crate::input::fill_now($source, $budget, $position, $buffer) {
@@ -236,6 +240,8 @@ mod tests {
     let (failed, _) = run(filled(&mut source, 0, &mut buffer));
     let failure = failed.unwrap_err();
     assert_eq!(failure.position, Some(2));
+    #[cfg(feature = "zlib")]
+    assert_eq!(failure.filled, 2);
     assert_eq!(failure.cause.kind(), io::ErrorKind::PermissionDenied);
     assert_eq!(&buffer[..2], b"ab");
     let mut source = Scripted::unavailable_from(b"abcd", 3);

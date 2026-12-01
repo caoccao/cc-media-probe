@@ -23,16 +23,24 @@
 //! together, plus the stated fixed overhead (plan section 9.4, "Measured heap peak"). The toy format exists in
 //! repository builds alone, as the entry points that reach it do.
 //!
+//! The files of compressed elements run in every build, the library's own tests with and without the `zlib` feature
+//! among them: with it, the inflater's state and window; without it, a reason of each stream whose packets are
+//! compressed, which the review of plan Phase 3, task 14, measured 71,160 bytes above the charged memory, 5,624 beyond
+//! the fixed overhead, when the recorder held them uncharged. Their reports must show what they hold: the streams and
+//! the output inflated with the feature, the reasons of the streams' headers without it, as the second review of that
+//! task asked, which read the probes pass with plain declarations and no compressed element.
+//!
 //! Each probe must also have done the work whose peak it measures: walked its file into a report of the titles and
 //! work units stated, or been stopped by the limit stated. An upper bound alone holds for a probe that does nothing,
 //! as the review of plan Phase 3, task 7, found with the toy format left out.
 
 use std::io::Cursor;
 
+use cc_media_probe::completeness::Feature;
 use cc_media_probe::model::Usage;
 use cc_media_probe::repository_entry_points::with_toy_format;
 use cc_media_probe::{Error, Limit, Limits, MediaReport, Prober};
-use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming};
+use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming, ToyRepresentation};
 use peak_alloc::PeakAlloc;
 
 #[global_allocator]
@@ -54,6 +62,38 @@ enum Workload {
   },
   /// A report or an error whose record holds this limit exhausted.
   Stopped(Limit),
+  /// The workload of the first, by a report that holds what the second says.
+  Showing(Box<Workload>, Shown),
+}
+
+/// What a report of a file of compressed elements holds, which shows that its probe held the allocations under
+/// measure.
+#[derive(Debug, PartialEq, Eq)]
+struct Shown {
+  /// The streams of the report.
+  streams: usize,
+  /// The output that the probe inflated.
+  decompressed_output: u64,
+  /// The reasons of the report's list that name a stream.
+  stream_reasons: usize,
+  /// The reasons of the report's list for the disabled `zlib` feature.
+  disabled: usize,
+}
+
+impl Shown {
+  /// What `report` holds.
+  fn of(report: &MediaReport) -> Shown {
+    let reasons = report.completeness().reasons();
+    Shown {
+      streams: report.streams().len(),
+      decompressed_output: report.usage().decompressed_output(),
+      stream_reasons: reasons.iter().filter(|reason| reason.stream().is_some()).count(),
+      disabled: reasons
+        .iter()
+        .filter(|reason| reason.reason().feature() == Some(&Feature::Zlib))
+        .count(),
+    }
+  }
 }
 
 impl Workload {
@@ -72,6 +112,10 @@ impl Workload {
         assert!(report.completeness().record().exhausted(limit), "{name}: {limit:?}");
       }
       (Workload::Stopped(limit), Err(error)) => assert!(error.record().exhausted(limit), "{name}: {error}"),
+      (Workload::Showing(workload, shown), _) => {
+        workload.check(name, outcome);
+        assert_eq!(outcome.as_ref().ok().map(Shown::of).as_ref(), Some(shown), "{name}");
+      }
     }
   }
 }
@@ -146,11 +190,91 @@ fn spread() -> Vec<u8> {
     .unwrap_or_default()
 }
 
+/// A file of 256 streams whose packets are compressed, the most that a stream number names, and a companion.
+fn compressed_packets() -> Vec<u8> {
+  let compressed =
+    |number| ToyElement::compressed_stream(number, ToyFraming::Packet, ToyRepresentation::OneByteLengths, *b"TCOD");
+  (0..=255)
+    .fold(ToyFile::new(), |file, number| file.element(compressed(number)))
+    .element(ToyElement::companion("subtitles"))
+    .build()
+    .unwrap_or_default()
+}
+
+/// A file of a title, compressed declarations of 256 streams and a companion.
+fn compressed_declarations() -> Vec<u8> {
+  let declarations: Vec<ToyElement> = (0..=255)
+    .map(|number| ToyElement::toy_stream(number, ToyFraming::Packet))
+    .collect();
+  ToyFile::new()
+    .element(ToyElement::title("Before"))
+    .element(ToyElement::compressed_declarations(&declarations))
+    .element(ToyElement::companion("subtitles"))
+    .build()
+    .unwrap_or_default()
+}
+
+/// Runs the probes of the files of compressed elements under `defaults` and `tight`, and checks what their reports
+/// hold: with the `zlib` feature, the streams declared and the output inflated; without it, the reason of each stream
+/// whose header compression left unread, and compressed declarations after the first element passed over unread.
+fn measure_compressed(defaults: &Limits, tight: &Limits) -> Vec<Measured> {
+  let (packets, declarations) = (compressed_packets(), compressed_declarations());
+  assert!(!packets.is_empty() && !declarations.is_empty(), "a file was not built");
+  let zlib = cfg!(feature = "zlib");
+  let unless_zlib = |count: usize| if zlib { 0 } else { count };
+  let packets_whole = Workload::Showing(
+    Box::new(Workload::Walked {
+      titles: 0,
+      work_units: 257,
+    }),
+    Shown {
+      streams: 256,
+      decompressed_output: 0,
+      stream_reasons: unless_zlib(256),
+      disabled: unless_zlib(256),
+    },
+  );
+  let packets_tight = Workload::Showing(
+    Box::new(Workload::Stopped(Limit::RetainedData)),
+    Shown {
+      streams: 5,
+      decompressed_output: 0,
+      stream_reasons: unless_zlib(5),
+      disabled: unless_zlib(5),
+    },
+  );
+  let declarations_whole = Workload::Showing(
+    // the title, the element and the companion, and with the feature each declaration, as plan section 7.5 has it
+    Box::new(Workload::Walked {
+      titles: 1,
+      work_units: if zlib { 259 } else { 3 },
+    }),
+    Shown {
+      streams: if zlib { 256 } else { 0 },
+      decompressed_output: if zlib { 1_792 } else { 0 },
+      stream_reasons: 0,
+      disabled: unless_zlib(1),
+    },
+  );
+  vec![
+    measure("compressed packets", defaults, &packets_whole, |prober| {
+      prober.probe_bytes(&packets)
+    }),
+    measure("compressed packets, tight", tight, &packets_tight, |prober| {
+      prober.probe_bytes(&packets)
+    }),
+    measure("compressed declarations", defaults, &declarations_whole, |prober| {
+      prober.probe_stream(Cursor::new(declarations.as_slice()))
+    }),
+  ]
+}
+
 /// Runs every probe and checks its workload and its measured peak. Under the default limits each walks its whole
 /// file: the crowded one's 15,321 elements with 5,001 titles, past the diagnostics limit, and the spread one's three.
 /// Under the tight limits the crowded file stops at the working memory and the retained data, and a forward-only
 /// reader of either file finds no room for its window's chunk, while a seekable reader of the spread file still
-/// walks it whole.
+/// walks it whole. The files of compressed elements walk whole under the default limits, and the one of compressed
+/// packets stops at the retained data under the tight ones, in every build.
 pub fn run() {
   let (crowded, spread) = (crowded(), spread());
   assert!(!crowded.is_empty() && !spread.is_empty(), "a file was not built");
@@ -199,6 +323,7 @@ pub fn run() {
       prober.probe_stream(Cursor::new(spread.as_slice()))
     }));
   }
+  measured.extend(measure_compressed(&defaults, &tight));
   for probe in &measured {
     let (usage, limits, name) = (&probe.usage, &probe.limits, probe.name);
     let sum = |values: [u64; 3]| values.into_iter().fold(0, u64::saturating_add);

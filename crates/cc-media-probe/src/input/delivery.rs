@@ -79,10 +79,45 @@ impl Refused {
 /// only the walker wanted (`api.md` section 10.1, "A failed range read gives the position it asked for"). A query of
 /// the input's length that fails, which the block cache asks once the read allowance is used up, has no position
 /// (`api.md` section 4.4).
+///
+/// With the `zlib` feature, a fill that a read failed inside says how many bytes of its range it filled before, which
+/// a caller can still act on, as the review of plan Phase 3, task 14, asked of compressed declarations whose piece a
+/// failure cut, and as the maintainer chose then: the failure itself stays the one that the input gave. Their walk is
+/// its one reader.
 #[derive(Debug)]
 pub(crate) struct Failure {
   /// The position of the read that failed, or none for the query of the input's length.
   pub(crate) position: Option<u64>,
   /// The input's error.
   pub(crate) cause: io::Error,
+  /// The bytes of the range of a fill that it filled before the read failed, from the range's start: 0 for a
+  /// failure outside a fill and for one at its first byte (`fill!`).
+  #[cfg(feature = "zlib")]
+  pub(crate) filled: usize,
+}
+
+impl Failure {
+  /// The read at `position`, or the query of the length where it is none, that failed with `cause`.
+  #[cfg(feature = "zlib")]
+  pub(crate) fn new(position: Option<u64>, cause: io::Error) -> Failure {
+    // no byte filled before it, outside a fill, until `after` says otherwise
+    let filled = 0;
+    Failure {
+      position,
+      cause,
+      filled,
+    }
+  }
+
+  /// The read at `position`, or the query of the length where it is none, that failed with `cause`.
+  #[cfg(not(feature = "zlib"))]
+  pub(crate) fn new(position: Option<u64>, cause: io::Error) -> Failure {
+    Failure { position, cause }
+  }
+
+  /// The failure of a fill that filled `filled` bytes of its range before it.
+  #[cfg(feature = "zlib")]
+  pub(crate) fn after(self, filled: usize) -> Failure {
+    Failure { filled, ..self }
+  }
 }

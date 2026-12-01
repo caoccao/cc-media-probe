@@ -25,6 +25,21 @@ export const FORMATTING_ARGUMENTS = ['fmt', '--all', '--check'];
 export const LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', '--workspace', '--all-targets', '--all-features'];
 /** Runs every test of every crate. */
 export const TESTS_ARGUMENTS = ['test', '--quiet', '--locked', '--workspace', '--all-features'];
+/** The library alone, without its default feature `zlib` and with every other feature, which a selected package
+ * that depends on the library with its default features would turn back on (`docs/design/test-kit.md` section 4.3). */
+const LIBRARY_WITHOUT_ZLIB = [
+  '--locked',
+  '--package',
+  'cc-media-probe',
+  '--no-default-features',
+  '--features',
+  'serde,tokio,futures-io',
+];
+/** Lints every target of the library without `zlib`, whose code only that build compiles (plan Phase 3, task 14). */
+export const LINTS_WITHOUT_ZLIB_ARGUMENTS = ['clippy', '--quiet', ...LIBRARY_WITHOUT_ZLIB, '--all-targets'];
+/** Runs every test of the library without `zlib`, the tests of the disabled behavior among them; Cargo skips the
+ * golden tests, which require the feature (plan Phase 3, task 14). */
+export const TESTS_WITHOUT_ZLIB_ARGUMENTS = ['test', '--quiet', ...LIBRARY_WITHOUT_ZLIB];
 /** Builds the documentation of every crate. */
 export const DOCUMENTATION_ARGUMENTS = ['doc', '--quiet', '--locked', '--workspace', '--no-deps', '--all-features'];
 /** Packages both published crates in one command, with their verification builds (Appendix C.2.1, step 3). The

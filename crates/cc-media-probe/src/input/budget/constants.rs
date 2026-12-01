@@ -30,10 +30,11 @@
 use crate::Limit;
 
 /// Each counter that the budget keeps with its flag, in the order of `Limit`, which the record keeps.
-pub const COUNTER_FLAGS: [(Limit, u16); 7] = [
+pub const COUNTER_FLAGS: [(Limit, u16); 8] = [
   (Limit::BytesRead, 0b0000_0000_0000_0001),
   (Limit::WorkingMemory, 0b0000_0000_0000_0010),
   (Limit::RetainedData, 0b0000_0000_0000_0100),
+  (Limit::DecompressedOutput, 0b0000_0000_1000_0000),
   (Limit::WorkUnits, 0b0000_0000_0000_1000),
   (Limit::NestingDepth, 0b0000_0000_0001_0000),
   (Limit::Streams, 0b0000_0000_0010_0000),

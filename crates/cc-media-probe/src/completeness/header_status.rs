@@ -165,6 +165,18 @@ impl HeaderStatus {
       reason: None,
     }
   }
+
+  /// A header compressed with zlib while the `zlib` feature is off, with the reason `FeatureDisabled` naming it: a
+  /// state that is not final, since enabling the feature would read the header (`api.md` section 5.4). Only a build
+  /// without the feature gives it.
+  #[cfg(not(feature = "zlib"))]
+  pub(crate) fn compression_unavailable() -> HeaderStatus {
+    HeaderStatus {
+      state: HeaderState::CompressionUnavailable,
+      identification: None,
+      reason: Some(Reason::feature_disabled(super::Feature::Zlib)),
+    }
+  }
 }
 
 #[cfg(test)]

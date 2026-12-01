@@ -23,14 +23,15 @@
 use super::constants::WALKED_PARTS;
 use super::cursor::{Action, Cursor, OpenList};
 use super::findings::FindingKind;
-use super::state::Walk;
+use super::state::{Declaration, Walk};
 use crate::Limit;
 use crate::completeness::{Part, Reason, ReasonKind};
 use crate::input::{Filled, Room, Rooms};
 use crate::toy::codec::{Framing, Representation};
 use crate::toy::constants::{
-  CODE_LENGTH, COMPANION_CODE, DOUBLE_WORD_LENGTH, ELEMENT_HEADER_LENGTH, LIST_CODE, MAXIMUM_TEXT_LENGTH, PACKET_CODE,
-  STREAM_BODY_LENGTH, STREAM_CODE, STREAM_HEAD_LENGTH, STREAM_NUMBER_LENGTH, TITLE_CODE, TITLE_REFERENCE_CODE,
+  CODE_LENGTH, COMPANION_CODE, COMPRESSED_DECLARATIONS_CODE, COMPRESSED_STREAM_CODE, DOUBLE_WORD_LENGTH,
+  ELEMENT_HEADER_LENGTH, LIST_CODE, MAXIMUM_TEXT_LENGTH, PACKET_CODE, STREAM_BODY_LENGTH, STREAM_CODE,
+  STREAM_HEAD_LENGTH, STREAM_NUMBER_LENGTH, TITLE_CODE, TITLE_REFERENCE_CODE,
 };
 use crate::toy::element::Element;
 use crate::toy::identifier::validated;
@@ -61,8 +62,9 @@ fn is_at_most(length: u64, maximum: usize) -> bool {
 impl Walk {
   /// What `element` asks of the walker. An element that runs beyond its list ends the list, which is damaged; a
   /// list deeper than the nesting limit is skipped whole, with the limit named; a title element or a reference is
-  /// passed over unread where the tags were not requested. The stack of open lists is a buffer that the walk
-  /// requires, so a list that it cannot hold ends the walk.
+  /// passed over unread where the tags were not requested; and compressed declarations are inflated with the `zlib`
+  /// feature, and without it passed over unread, which discovery lacks, with the feature named. The stack of open
+  /// lists is a buffer that the walk requires, so a list that it cannot hold ends the walk.
   pub(crate) fn action(&mut self, room: &mut dyn Room, cursor: &mut Cursor, element: &Element) -> Action {
     if self.lists.last().is_some_and(|list| element.body_end > list.end) {
       self.damaged(room, element.position, FindingKind::ElementOverrunsParent);
@@ -96,11 +98,22 @@ impl Walk {
         self.diagnose(room, element.position, FindingKind::NestingTooDeep, None);
         Action::Skip
       }
-      STREAM_CODE if is_length(length, STREAM_BODY_LENGTH) => Action::Body,
+      STREAM_CODE | COMPRESSED_STREAM_CODE if is_length(length, STREAM_BODY_LENGTH) => Action::Body,
+      #[cfg(feature = "zlib")]
+      COMPRESSED_DECLARATIONS_CODE => Action::Declarations,
+      #[cfg(not(feature = "zlib"))]
+      COMPRESSED_DECLARATIONS_CODE => {
+        self.fall_short(
+          room,
+          &[Part::Discovery],
+          &Reason::feature_disabled(crate::completeness::Feature::Zlib),
+        );
+        Action::Skip
+      }
       TITLE_CODE | COMPANION_CODE if is_at_most(length, MAXIMUM_TEXT_LENGTH) => Action::Body,
       TITLE_REFERENCE_CODE if is_length(length, DOUBLE_WORD_LENGTH) => Action::Reference,
       PACKET_CODE if length >= widen(STREAM_NUMBER_LENGTH) => Action::Packet,
-      STREAM_CODE => self.bad_body(room, element, &[Part::Discovery]),
+      STREAM_CODE | COMPRESSED_STREAM_CODE => self.bad_body(room, element, &[Part::Discovery]),
       TITLE_CODE | TITLE_REFERENCE_CODE => self.bad_title(room, element),
       COMPANION_CODE => {
         self.keep_header(room, element);
@@ -116,7 +129,7 @@ impl Walk {
 
   /// Passes over an element whose body does not have its code's form, which `parts` lack. The reason comes before
   /// the diagnostic, as `navigation.rs` says.
-  fn bad_body(&mut self, room: &mut dyn Room, element: &Element, parts: &[Part]) -> Action {
+  pub(crate) fn bad_body(&mut self, room: &mut dyn Room, element: &Element, parts: &[Part]) -> Action {
     self.fall_short(room, parts, &Reason::of_kind(ReasonKind::DamagedStructure));
     self.diagnose(room, element.position, FindingKind::BadBody, None);
     Action::Skip
@@ -144,7 +157,8 @@ impl Walk {
       return false;
     }
     match element.code {
-      STREAM_CODE => self.declare(room, element, body),
+      STREAM_CODE => self.declare(room, element, body, false),
+      COMPRESSED_STREAM_CODE => self.declare(room, element, body, true),
       TITLE_CODE => {
         self.keep_title(room, element.position, Some(body));
         self.keep_title_element(room, element.position);
@@ -161,10 +175,11 @@ impl Walk {
     !self.ended
   }
 
-  /// Declares a stream: its number, its framing mode, its representation and its codec. Another framing or
-  /// representation is a bad body; a second declaration of a number is ignored; a declaration beyond the stream
+  /// Declares a stream of the element `element`, of a `STRM` or a `ZSTR`, whose packets are `compressed`, or one of
+  /// the declarations of a `ZDCL`: its number, its framing mode, its representation and its codec. Another framing
+  /// or representation is a bad body; a second declaration of a number is ignored; a declaration beyond the stream
   /// limit is counted, not kept (plan section 7.5).
-  fn declare(&mut self, room: &mut dyn Room, element: &Element, body: &[u8]) {
+  pub(crate) fn declare(&mut self, room: &mut dyn Room, element: &Element, body: &[u8], compressed: bool) {
     // stream number, framing, representation (section 2.3)
     let Some((&[number, framing, representation], codec)) = body.split_first_chunk::<STREAM_HEAD_LENGTH>() else {
       return;
@@ -178,14 +193,26 @@ impl Walk {
       self.bad_body(room, element, &[Part::Discovery]);
       return;
     };
-    if self.declared.get(usize::from(number)) == Some(&true) {
-      let stream = self.stream_index(number);
-      return self.diagnose(room, element.position, FindingKind::DuplicateStream, stream);
-    }
-    if let Some(slot) = self.declared.get_mut(usize::from(number)) {
-      *slot = true;
+    let declaration = if compressed {
+      Declaration::Compressed
+    } else {
+      Declaration::Plain
+    };
+    match self.declared.get_mut(usize::from(number)) {
+      Some(slot) if *slot == Declaration::Undeclared => *slot = declaration,
+      _ => {
+        let stream = self.stream_index(number);
+        return self.diagnose(room, element.position, FindingKind::DuplicateStream, stream);
+      }
     }
     self.keep_stream(room, number, codec);
+    #[cfg(not(feature = "zlib"))]
+    if compressed
+      && codec == crate::toy::constants::TOY_CODEC
+      && let Some(stream) = self.stream_index(number)
+    {
+      self.header_unavailable(room, stream);
+    }
   }
 
   /// Takes in the stream number of the packet at `element`, read as `filled`, and says whether the walk goes on. A
@@ -196,7 +223,11 @@ impl Walk {
       self.cut_short(room, element.position, filled);
       return false;
     }
-    if self.declared.get(usize::from(number)) != Some(&true) {
+    if self
+      .declared
+      .get(usize::from(number))
+      .is_none_or(|slot| *slot == Declaration::Undeclared)
+    {
       self.diagnose(room, element.position, FindingKind::UndeclaredStream, None);
     }
     !self.ended
@@ -245,12 +276,12 @@ impl Walk {
 mod tests {
   use std::io;
 
-  use cc_media_probe_testkit::builder::toy::ToyElement;
+  use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFraming, ToyRepresentation};
 
   use super::super::tests::{
     damaged, expected, file, findings, firsts, reasons, streams, titles, truncated, walked, walked_under,
   };
-  use super::super::{FindingKind, Walk, walk_file};
+  use super::super::{Declaration, DeclaredStream, FindingKind, Walk, walk_file};
   use crate::completeness::{Part, Reason, ReasonKind};
   use crate::input::{Budget, Delivery, Failure, InternalSource, Memory, poll_once};
   use crate::{Limits, Prober};
@@ -329,6 +360,32 @@ mod tests {
         (FindingKind::BadBody, 56),
         (FindingKind::UndeclaredStream, 64),
       ]
+    );
+    assert_eq!(firsts(&walk), [Some(damaged()), None, None]);
+  }
+
+  #[test]
+  fn declares_a_stream_of_compressed_packets_as_a_declaration_does_and_refuses_another_length() {
+    let compressed =
+      |number| ToyElement::compressed_stream(number, ToyFraming::Packet, ToyRepresentation::OneByteLengths, *b"TCOD");
+    let walk = walked(vec![
+      compressed(1),
+      ToyElement::new(*b"ZSTR", &[2, 0, 0]),
+      compressed(1),
+      ToyElement::packet(1, &[0]),
+    ]);
+    assert_eq!(
+      streams(&walk),
+      [DeclaredStream {
+        number: 1,
+        codec: *b"TCOD"
+      }]
+    );
+    assert_eq!(walk.declared[1], Declaration::Compressed);
+    assert_eq!(walk.declared[2], Declaration::Undeclared);
+    assert_eq!(
+      findings(&walk),
+      [(FindingKind::BadBody, 27), (FindingKind::DuplicateStream, 38)]
     );
     assert_eq!(firsts(&walk), [Some(damaged()), None, None]);
   }

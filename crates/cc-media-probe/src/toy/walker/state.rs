@@ -29,7 +29,7 @@
 //! finds it. A buffer that the walk requires and that does not fit ends the walk with the working memory named.
 
 use super::catalog::Catalog;
-use super::constants::{STREAM_NUMBER_COUNT, WALKED_PARTS};
+use super::constants::{RECORDED_PARTS, STREAM_NUMBER_COUNT, WALKED_PARTS};
 use super::cursor::OpenList;
 use super::findings::FindingKind;
 use crate::completeness::{Part, Reason, Shortfalls};
@@ -43,13 +43,26 @@ use crate::toy::report::exact_length_charge;
 use crate::{Limit, Prober};
 
 /// A stream that a declaration kept: its number and its codec code. Its framing mode and representation, which a
-/// declaration states and the walk checks, join it with the header assembler of plan Phase 3, task 16.
+/// declaration states and the walk checks, join it with the header assembler of plan Phase 3, task 16, and whether
+/// its packets are compressed is the walk's `declared`, which costs a kept stream nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct DeclaredStream {
   /// The stream number, `stream number` of `docs/design/toy-format.md` section 2.3.
   pub(crate) number: u8,
   /// The codec code, `codec code` of section 2.3.
   pub(crate) codec: [u8; CODE_LENGTH],
+}
+
+/// What the declarations named of a stream number (`docs/design/toy-format.md` section 2.3).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Declaration {
+  /// No declaration named it.
+  #[default]
+  Undeclared,
+  /// A `STRM`, or a declaration of a `ZDCL`, named it: its packets hold their units as they are.
+  Plain,
+  /// A `ZSTR` named it: its packets are each a zlib stream.
+  Compressed,
 }
 
 /// The state of one walk besides its source.
@@ -61,8 +74,8 @@ pub(crate) struct Walk {
   pub(crate) lists: Vec<OpenList>,
   /// The streams kept, in the order of their declarations.
   pub(crate) streams: Segments<DeclaredStream>,
-  /// Which stream numbers a declaration has named, kept or not.
-  pub(crate) declared: [bool; STREAM_NUMBER_COUNT],
+  /// Which stream numbers a declaration has named, kept or not, and whether their packets are compressed.
+  pub(crate) declared: [Declaration; STREAM_NUMBER_COUNT],
   /// The titles, read in place or through a reference, in walk order: one for each title element that the walk acts
   /// on, without its text where the input cuts it or the element's body is bad (`docs/design/toy-format.md` section
   /// 5), within the retained data.
@@ -102,13 +115,13 @@ impl Walk {
       budget: Budget::new(prober.limits()),
       lists: Vec::new(),
       streams: Segments::default(),
-      declared: [false; STREAM_NUMBER_COUNT],
+      declared: [Declaration::Undeclared; STREAM_NUMBER_COUNT],
       titles: Segments::default(),
       undecoded_titles: Segments::default(),
       title_elements: Segments::default(),
       catalog: Catalog::default(),
       findings: Findings::new(SourceIdentifier::primary()),
-      shortfalls: Shortfalls::new(&WALKED_PARTS, Requests::of(prober)),
+      shortfalls: Shortfalls::new(&RECORDED_PARTS, Requests::of(prober)),
       header_stop: None,
       exact_length: None,
       ended: false,

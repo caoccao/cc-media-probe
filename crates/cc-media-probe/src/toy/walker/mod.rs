@@ -23,6 +23,8 @@
 //! the I/O spike's walker on that condition.
 
 mod catalog;
+#[cfg(feature = "zlib")]
+mod compressed;
 mod constants;
 mod cursor;
 mod element_action;
@@ -34,7 +36,7 @@ mod state;
 mod walk;
 
 pub(crate) use findings::FindingKind;
-pub(crate) use state::{DeclaredStream, Walk};
+pub(crate) use state::{Declaration, DeclaredStream, Walk};
 pub(crate) use walk::walk_file;
 
 #[cfg(test)]

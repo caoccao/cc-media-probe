@@ -16,12 +16,13 @@
 */
 
 //! `Budget`, the one account of a probe (D16, plan section 7.5): the read allowance, the working memory with its
-//! peak, the retained data and the work units, each held exactly to its limit, and the counters that a walk holds
-//! against their limits and marks here when one stops it, the nesting depth, the streams and the diagnostics.
+//! peak, the retained data, the decompressed output and the work units, each held exactly to its limit, and the
+//! counters that a walk holds against their limits and marks here when one stops it, the nesting depth, the streams
+//! and the diagnostics.
 //!
 //! Plan Phase 3, task 7, grew it from the work units of task 5 and the counts of task 6. The retained payloads and
 //! the two counters of companion lookup join it with their first consumer, as the maintainer chose before the task
-//! on 2026-11-29, and the decompressed output with the inflater of task 14, so their usage is 0 until then.
+//! on 2026-11-29, so their usage is 0 until then. The decompressed output joined it with the inflater of task 14.
 
 use super::Room;
 use super::constants::COUNTER_FLAGS;
@@ -43,6 +44,7 @@ pub(crate) struct Budget {
   working_memory: u64,
   peak_working_memory: u64,
   retained_data: u64,
+  decompressed_output: u64,
   work_units: u64,
   /// Which counters ran out, one flag each of `COUNTER_FLAGS`: a fixed-size record, as section 7.5 asks.
   exhausted: u16,
@@ -75,13 +77,25 @@ impl Budget {
   /// The bytes of a read of `wanted` bytes that the read allowance still allows: all of them, fewer, or none, in
   /// which case no read is issued ("Limits are exact").
   pub(crate) fn allowance(&self, wanted: usize) -> usize {
-    let remaining = self.limits.bytes_read().saturating_sub(self.bytes_read);
-    usize::try_from(remaining).map_or(wanted, |remaining| remaining.min(wanted))
+    left_of(self.limits.bytes_read(), self.bytes_read, wanted)
   }
 
   /// Counts `bytes` more bytes that a source delivered, which its allowance allowed.
   pub(crate) fn count_read(&mut self, bytes: usize) {
     self.bytes_read = self.bytes_read.saturating_add(widen(bytes));
+  }
+
+  /// The bytes of `wanted` bytes of output that the decompressed output still allows an inflate to write: all of
+  /// them, fewer, or none, in which case it writes nothing ("Limits are exact").
+  #[cfg(feature = "zlib")]
+  pub(crate) fn output_allowance(&self, wanted: usize) -> usize {
+    left_of(self.limits.decompressed_output(), self.decompressed_output, wanted)
+  }
+
+  /// Counts `bytes` more bytes that an inflate wrote, which its allowance allowed.
+  #[cfg(feature = "zlib")]
+  pub(crate) fn count_output(&mut self, bytes: usize) {
+    self.decompressed_output = self.decompressed_output.saturating_add(widen(bytes));
   }
 
   /// Charges `units` work units, or marks them exhausted and names the limit when they would not fit, so that an
@@ -220,9 +234,16 @@ impl Budget {
       self.bytes_read,
       self.peak_working_memory,
       self.retained_data,
+      self.decompressed_output,
       self.work_units,
     )
   }
+}
+
+/// The part of `wanted` that `used` leaves of `limit`: all of it, less, or nothing.
+fn left_of(limit: u64, used: u64, wanted: usize) -> usize {
+  let remaining = limit.saturating_sub(used);
+  usize::try_from(remaining).map_or(wanted, |remaining| remaining.min(wanted))
 }
 
 #[cfg(test)]

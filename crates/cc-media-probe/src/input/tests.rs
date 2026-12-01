@@ -113,10 +113,7 @@ impl Scripted<'_> {
   fn answer(&mut self, budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Result<Delivery, Failure> {
     if let Some((_, kind)) = self.failing.filter(|(from, _)| position >= *from) {
       let cause = io::Error::from(kind);
-      return Err(Failure {
-        position: Some(position),
-        cause,
-      });
+      return Err(Failure::new(Some(position), cause));
     }
     if self.unavailable.is_some_and(|from| position >= from) {
       return Ok(Delivery::Unavailable);

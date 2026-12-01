@@ -52,3 +52,24 @@ pub const UNALIGNED_END: &str = "the bits end inside a byte, after this many bit
 pub const UNKNOWN_LABEL: &str = "no element has the label";
 /// The message of a label that two elements have.
 pub const DUPLICATE_LABEL: &str = "two elements have the label";
+
+/// The modulus of the two sums of an Adler-32, "the largest prime smaller than 65536" (RFC 1950 sections 2.2 and 9).
+pub const ADLER_BASE: u32 = 65_521;
+/// The shift of an Adler-32's second sum, which is stored as `s2 * 65536 + s1` (RFC 1950 section 2.2).
+pub const ADLER_SHIFT: u32 = 16;
+/// `CM` 8, "deflate", in the low four bits of a zlib stream's `CMF` (RFC 1950 section 2.2).
+pub const DEFLATE_METHOD: u8 = 8;
+/// The largest `CINFO`, a window of 32 KiB (RFC 1950 section 2.2).
+pub const LARGEST_COMPRESSION_INFORMATION: u8 = 7;
+/// The bits of a nibble, the shift of `CINFO` in `CMF`.
+pub const ZLIB_BITS_PER_NIBBLE: u32 = 4;
+/// The largest value of a nibble, the largest `CINFO` that the four bits of `CMF` hold (RFC 1950 section 2.2).
+pub const LARGEST_NIBBLE: u8 = 0b0000_1111;
+/// What `CMF * 256 + FLG` is a multiple of (RFC 1950 section 2.2, `FCHECK`).
+pub const HEADER_CHECK_DIVISOR: u16 = 31;
+/// The largest stored block: `LEN` is a 16-bit count of its bytes (RFC 1951 section 3.2.4).
+pub const LARGEST_STORED_BLOCK: usize = 65_535;
+/// The first byte of a stored block that more blocks follow: `BFINAL` 0 and `BTYPE` 00 (RFC 1951 section 3.2.3).
+pub const STORED_BLOCK: u8 = 0b0000_0000;
+/// The first byte of the last stored block: `BFINAL` 1 and `BTYPE` 00 (RFC 1951 section 3.2.3).
+pub const FINAL_STORED_BLOCK: u8 = 0b0000_0001;

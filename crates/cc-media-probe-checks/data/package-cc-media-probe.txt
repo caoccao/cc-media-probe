@@ -40,15 +40,18 @@ src/completeness/reason.rs
 src/completeness/reason_kind.rs
 src/completeness/record.rs
 src/completeness/recording/building.rs
+src/completeness/recording/charging.rs
 src/completeness/recording/detection.rs
 src/completeness/recording/mod.rs
 src/completeness/recording/shortfalls.rs
 src/completeness/recording/statuses.rs
+src/completeness/recording/stream_reasons.rs
 src/completeness/recording/tests/listing.rs
 src/completeness/recording/tests/mod.rs
 src/completeness/recording/tests/optional_memory.rs
 src/completeness/recording/tests/records.rs
 src/completeness/recording/tests/statuses.rs
+src/completeness/recording/tests/streams.rs
 src/completeness/recording/tests/support.rs
 src/completeness/recording/tests/texts.rs
 src/completeness/statuses.rs
@@ -430,7 +433,10 @@ src/toy/report/diagnostics.rs
 src/toy/report/mod.rs
 src/toy/report/streams.rs
 src/toy/report/tests.rs
+src/toy/tests/mod.rs
+src/toy/tests/without_zlib.rs
 src/toy/walker/catalog.rs
+src/toy/walker/compressed.rs
 src/toy/walker/constants.rs
 src/toy/walker/cursor.rs
 src/toy/walker/element_action.rs
@@ -440,6 +446,7 @@ src/toy/walker/keeping.rs
 src/toy/walker/mod.rs
 src/toy/walker/navigation.rs
 src/toy/walker/state.rs
+src/toy/walker/tests/compressed.rs
 src/toy/walker/tests/memory.rs
 src/toy/walker/tests/mod.rs
 src/toy/walker/tests/support.rs
@@ -460,6 +467,9 @@ src/utilities/exact_fraction/text.rs
 src/utilities/four_character_code.rs
 src/utilities/greatest_common_divisor.rs
 src/utilities/hexadecimal.rs
+src/utilities/inflate/constants.rs
+src/utilities/inflate/inflater.rs
+src/utilities/inflate/mod.rs
 src/utilities/mod.rs
 src/utilities/natural/arithmetic.rs
 src/utilities/natural/constants.rs

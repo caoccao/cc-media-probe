@@ -259,7 +259,7 @@ fn ends_a_walk_only_with_a_cause_that_strikes_one_of_its_parts() {
   assert_eq!(shortfalls.stopped(), [(Limit::Streams, Part::Discovery)]);
   let observations = Observations::new(Vec::new(), vec![SourceEntry::sample()]);
   let record = shortfalls.record(&budget, 0);
-  let error = Error::no_stream_inventory(Format::Toy, streams, None, observations, Usage::sample(), record);
+  let error = Error::stopped_before_inventory(Format::Toy, streams, None, observations, Usage::sample(), record);
   #[cfg(feature = "serde")]
   {
     let written = error.to_record();

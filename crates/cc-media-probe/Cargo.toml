@@ -14,15 +14,18 @@ exclude = ["/tests/"]
 [lints]
 workspace = true
 
-# The features of `api.md` section 3.1. `zlib` joins in plan Phase 3, task 14, which first uses it.
+# The features of `api.md` section 3.1. `zlib`, on by default, joined in plan Phase 3, task 14, which first uses it.
 [features]
+default = ["zlib"]
 serde = ["dep:serde"]
 tokio = ["dep:tokio"]
 futures-io = ["dep:futures-io"]
+zlib = ["dep:miniz_oxide"]
 
 # The approved dependencies and settings of the dependency dossier, section 1.1.
 [dependencies]
 futures-io = { version = "0.3.34", default-features = false, features = ["std"], optional = true }
+miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"], optional = true }
 serde = { version = "1.0.229", default-features = false, features = ["std", "derive"], optional = true }
 tokio = { version = "1.54.1", default-features = false, features = ["fs"], optional = true }
 
@@ -44,11 +47,11 @@ required-features = ["serde"]
 # The golden tests of plan section 9.2: each hex fixture of the test kit in each of its cases through each
 # adapter, blocking and async, compared with its expectations in the JSON form (`docs/design/test-kit.md` section
 # 4). Expectations are compared and written under every feature of the library alone, so the target requires
-# them all, and a feature that the library gains joins the list in the change that declares it, `zlib` in plan
-# Phase 3, task 14 (section 4.3).
+# them all, and a feature that the library gains joins the list in the change that declares it, as `zlib` did in
+# plan Phase 3, task 14 (section 4.3).
 [[test]]
 name = "golden"
-required-features = ["serde", "tokio", "futures-io"]
+required-features = ["serde", "tokio", "futures-io", "zlib"]
 
 # The measured peak of plan section 7.5: toy probes under an allocation-tracking allocator, whose counters are
 # global, so the binary runs alone and without the test harness, whose threads would allocate beside its probes.

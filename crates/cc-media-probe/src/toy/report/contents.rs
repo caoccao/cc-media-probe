@@ -39,22 +39,22 @@ use crate::model::{
 use crate::source::SourceEntry;
 use crate::toy::constants::TITLE_CODE;
 use crate::toy::identifier::companion_name;
-use crate::toy::walker::{DeclaredStream, Walk};
+use crate::toy::walker::{Declaration, DeclaredStream, Walk};
 use crate::utilities::widen;
 use crate::{Format, MediaReport};
 
 /// The report of `walk`, a walk of an input of `size` bytes where the report holds it, whose primary input's entry
 /// is `primary`. What the walk kept for the report moves into it, each text handing over its allocation, whose
 /// charge the walk took when it kept it (plan section 7.5, "Changing owner"); the walk's working storage is then
-/// released.
+/// released, the reasons of streams that its recorder stored apart once the completeness took them (`Shortfalls`).
 pub(crate) fn report(walk: &mut Walk, size: Option<u64>, primary: SourceEntry) -> MediaReport {
   let tag_sets = tag_sets(walk);
   let external_references = references(walk);
   let streams = streams(walk);
   let diagnostics = walk.findings.diagnostics(&mut walk.budget, streams.len());
   let format_details = details(walk);
-  walk.release();
   let completeness = completeness(walk, &streams);
+  walk.release();
   MediaReport::new(ReportContents {
     format: Format::Toy,
     size,
@@ -124,11 +124,14 @@ fn references(walk: &mut Walk) -> Vec<ExternalReference> {
 
 /// The streams, which are counted as declarations not kept where their list cannot be reserved.
 fn streams(walk: &mut Walk) -> Vec<Stream> {
+  let declarations = walk.declared;
   let declared = walk.streams.drain().enumerate();
   let charge = |(_, declared): &(usize, DeclaredStream)| stream_charge(declared.number);
-  let listed = walk
-    .budget
-    .listed(declared, charge, |(index, declared)| stream(index, declared));
+  let compressed =
+    |declared: &DeclaredStream| declarations.get(usize::from(declared.number)) == Some(&Declaration::Compressed);
+  let listed = walk.budget.listed(declared, charge, |(index, declared)| {
+    stream(index, declared, compressed(&declared))
+  });
   listed.unwrap_or_else(|unlisted| unkept(walk, unlisted, &Omission::Declarations))
 }
 
@@ -141,7 +144,9 @@ enum Omission {
 }
 
 /// No list, for the entries of one that the report could not keep: they are counted in the record's count of
-/// `omission`, and the part that they belong to falls short with the limit that refused the list.
+/// `omission`, and the part that they belong to falls short with the limit that refused the list. The reasons of
+/// streams that the report does not keep are forgotten, each counted among the omitted reasons
+/// (`Shortfalls::forget_streams`), as the review of plan Phase 3, task 14, asked.
 fn unkept<Entry>(walk: &mut Walk, unlisted: Unlisted, omission: &Omission) -> Vec<Entry> {
   let part = match omission {
     Omission::References => {
@@ -150,6 +155,7 @@ fn unkept<Entry>(walk: &mut Walk, unlisted: Unlisted, omission: &Omission) -> Ve
     }
     Omission::Declarations => {
       walk.shortfalls.omit_declarations(unlisted.count);
+      walk.shortfalls.forget_streams(&mut walk.budget);
       Part::Discovery
     }
   };

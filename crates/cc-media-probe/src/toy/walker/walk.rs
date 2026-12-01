@@ -105,6 +105,8 @@ pub(crate) async fn walk_file<Source: InternalSource>(
       Action::Reference => follow(source, walk, &element, &mut body)
         .await
         .inspect_err(|_| walk.keep_header(source, &element)),
+      #[cfg(feature = "zlib")]
+      Action::Declarations => super::compressed::declarations(source, walk, &element, &mut body).await,
     };
     match goes_on {
       Ok(true) => walk.advance(source, &mut cursor, &element),

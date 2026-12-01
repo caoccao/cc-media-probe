@@ -234,6 +234,15 @@ impl Reason {
       ..Reason::of_kind(ReasonKind::LimitExhausted)
     }
   }
+
+  /// A reason of the kind `FeatureDisabled` that names this feature, which enabling would read what fell short. In
+  /// `0.1.0` only `zlib` is one, so only a build without it gives the reason, and the tests of every build.
+  #[cfg(any(test, not(feature = "zlib")))]
+  pub(crate) fn feature_disabled(feature: Feature) -> Reason {
+    let mut disabled = Reason::of_kind(ReasonKind::FeatureDisabled);
+    disabled.feature = Some(feature);
+    disabled
+  }
 }
 
 #[cfg(test)]
@@ -253,14 +262,6 @@ mod tests {
       }
     }
 
-    /// A reason of the kind `FeatureDisabled` that names this feature.
-    pub(crate) fn disabled(feature: Feature) -> Reason {
-      Reason {
-        feature: Some(feature),
-        ..Reason::sample(ReasonKind::FeatureDisabled)
-      }
-    }
-
     /// The same reason with this detail.
     pub(crate) fn with_detail(self, detail: &str) -> Reason {
       Reason {
@@ -277,7 +278,7 @@ mod tests {
     assert_eq!(limit.limit(), Some(&Limit::Streams));
     assert_eq!(limit.feature(), None);
     assert_eq!(limit.cause(), "stream limit");
-    let feature = Reason::disabled(Feature::Zlib);
+    let feature = Reason::feature_disabled(Feature::Zlib);
     assert_eq!(feature.feature(), Some(&Feature::Zlib));
     assert_eq!(feature.limit(), None);
     assert_eq!(feature.cause(), "a disabled feature");
