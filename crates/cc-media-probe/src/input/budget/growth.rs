@@ -120,7 +120,10 @@ impl Budget {
   ) -> Result<(), Limit> {
     let (charge, release) = counter.operations();
     charge(self, wanted)?;
-    let Some(real) = reserve() else {
+    let reserved = reserve();
+    #[cfg(test)]
+    let reserved = reserved.filter(|_| wanted == 0 || !self.takes_refusal(counter));
+    let Some(real) = reserved else {
       release(self, wanted);
       return Err(Limit::WorkingMemory);
     };
@@ -183,6 +186,7 @@ mod tests {
   use std::mem::size_of;
 
   use super::bytes_of;
+  use crate::completeness::PartReason;
   use crate::input::Budget;
   use crate::{Limit, Limits};
 
@@ -234,5 +238,22 @@ mod tests {
     assert_eq!(items, (0..8).collect::<Vec<u64>>());
     budget.free(items);
     assert_eq!(budget.working_memory(), 0);
+  }
+
+  /// The fourth review of plan Phase 3, task 13, read an empty list use up the refusal of the test hook, so that the
+  /// text after it was kept.
+  #[test]
+  fn has_the_allocator_refuse_only_a_retained_reservation_that_needs_an_allocation() {
+    let mut budget = Budget::new(&Limits::new());
+    budget.refuse_next_retained_reservation();
+    // Neither a list, empty or not, nor an empty text takes the refusal up.
+    assert_eq!(budget.try_list::<PartReason>(0).map(|list| list.capacity()), Ok(0));
+    assert_eq!(budget.try_list::<PartReason>(2).map(|list| list.capacity()), Ok(2));
+    assert_eq!(budget.try_retain_copy("").as_deref(), Ok(""));
+    // The text that needs an allocation is refused with its charge returned, and the next is kept.
+    let retained = budget.usage().retained_data();
+    assert_eq!(budget.try_retain_copy("bad field"), Err(Limit::WorkingMemory));
+    assert_eq!(budget.usage().retained_data(), retained);
+    assert_eq!(budget.try_retain_copy("bad field").as_deref(), Ok("bad field"));
   }
 }

@@ -38,7 +38,7 @@ pub(crate) trait InternalSource {
   async fn read_at(&mut self, budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Result<Delivery, Failure>;
 
   /// Reads what the source holds at once, without a future and without asking its input: `None` where the read
-  /// needs the input, which `read_at` then asks.
+  /// needs the input, which `read_at` then asks. What it holds needs no buffer of its own, so it never refuses one.
   fn read_now(&mut self, budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Option<Delivery>;
 
   /// Whether the byte just before `position` was delivered and is still known, so that a read at `position` that

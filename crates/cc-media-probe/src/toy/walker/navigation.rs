@@ -25,9 +25,10 @@
 
 use super::constants::{ELEMENT_WORK, WALKED_PARTS};
 use super::cursor::{Cursor, Ending, Header};
-use super::findings::{FindingKind, Shortfall};
+use super::findings::FindingKind;
 use super::state::Walk;
-use crate::input::{Filled, Room};
+use crate::completeness::{Part, Reason, ReasonKind};
+use crate::input::{Filled, Room, Rooms};
 use crate::toy::constants::ELEMENT_HEADER_LENGTH;
 use crate::toy::element::Element;
 use crate::utilities::widen;
@@ -35,33 +36,30 @@ use crate::utilities::widen;
 impl Walk {
   /// Records that a range that `parts` need, read for the element at `offset`, has left a forward-only input's
   /// window (D9).
-  pub(crate) fn unavailable(&mut self, room: &mut dyn Room, offset: u64, parts: &[crate::completeness::Part]) {
-    self.fall_short(parts, &Shortfall::RangeUnavailable);
+  pub(crate) fn unavailable(&mut self, room: &mut dyn Room, offset: u64, parts: &[Part]) {
+    self.fall_short(room, parts, &Reason::of_kind(ReasonKind::RangeUnavailable));
     self.diagnose(room, offset, FindingKind::RangeUnavailable, None);
   }
 
-  /// Records that a read for the element at `element` gave less than the whole range, as `filled` says: the input
-  /// ended inside the element, the range has left a forward-only input's window, which no read of the walk ahead of
-  /// the window meets, or a limit refused the rest, so every part that the walk finds lacks what follows. A limit
-  /// leaves the element unread, not damaged, so it gives no diagnostic.
+  /// Records that a read for the element at `element` gave less than the whole range, as `filled` says, which ends
+  /// the walk: the input ended inside the element, the range has left a forward-only input's window, which no read
+  /// of the walk ahead of the window meets, or a limit refused the rest, so every part that the walk finds lacks what
+  /// follows. A limit leaves the element unread, not damaged, so it gives no diagnostic.
   pub(crate) fn cut_short(&mut self, room: &mut dyn Room, element: u64, filled: Filled) {
     match filled {
-      Filled::Unavailable(_) => self.unavailable(room, element, &WALKED_PARTS),
-      Filled::Limited(_, refused) => self.fall_short(&WALKED_PARTS, &Shortfall::Limit(refused.refusal.limit())),
+      Filled::Unavailable(_) => {
+        self.stop(&WALKED_PARTS, &Reason::of_kind(ReasonKind::RangeUnavailable));
+        self.diagnose(room, element, FindingKind::RangeUnavailable, None);
+      }
+      Filled::Limited(_, refused) => self.stop(&WALKED_PARTS, &Reason::exhausted(refused.refusal.limit())),
       Filled::Complete | Filled::End(_) => self.input_ended(room, Some(element)),
     }
-  }
-
-  /// Records that the input failed with an I/O error, which ends the probe: every part that the walk finds lacks what
-  /// follows (R19).
-  pub(crate) fn source_failed(&mut self) {
-    self.fall_short(&WALKED_PARTS, &Shortfall::SourceFailed);
   }
 
   /// Records that the walk's structure was damaged where `offset` starts, so that every part that it finds may lack
   /// what the skipped bytes held.
   pub(crate) fn damaged(&mut self, room: &mut dyn Room, offset: u64, kind: FindingKind) {
-    self.fall_short(&WALKED_PARTS, &Shortfall::DamagedStructure);
+    self.fall_short(room, &WALKED_PARTS, &Reason::of_kind(ReasonKind::DamagedStructure));
     self.diagnose(room, offset, kind, None);
   }
 
@@ -88,7 +86,9 @@ impl Walk {
   /// Leaves the innermost list, whose rest is skipped; a cursor that cannot keep the rest ends the walk.
   pub(crate) fn leave(&mut self, room: &mut dyn Room, cursor: &mut Cursor) {
     if let Some(list) = self.lists.pop()
-      && cursor.leave(&mut self.budget, room, list).is_err()
+      && cursor
+        .leave(&mut self.budget, &mut Rooms::new(room, &mut self.shortfalls), list)
+        .is_err()
     {
       self.out_of_memory();
     }
@@ -98,7 +98,15 @@ impl Walk {
   /// keep the range ends the walk.
   pub(crate) fn advance(&mut self, room: &mut dyn Room, cursor: &mut Cursor, element: &Element) {
     let list = self.innermost_list();
-    if cursor.advance(&mut self.budget, room, element, list).is_err() {
+    if cursor
+      .advance(
+        &mut self.budget,
+        &mut Rooms::new(room, &mut self.shortfalls),
+        element,
+        list,
+      )
+      .is_err()
+    {
       self.out_of_memory();
     }
   }
@@ -127,10 +135,10 @@ impl Walk {
         cursor.forget_skipped();
         if let Err(limit) = self.budget.charge_work(ELEMENT_WORK) {
           self.header_stop = Some(position);
-          self.fall_short(&WALKED_PARTS, &Shortfall::Limit(limit));
+          self.stop(&WALKED_PARTS, &Reason::exhausted(limit));
           return Header::Ended;
         }
-        self.reached_inventory = true;
+        self.shortfalls.reach_inventory(&mut self.budget);
         if let Some(element) = Element::parse(position, header) {
           return Header::Element(element);
         }
@@ -160,15 +168,15 @@ impl Walk {
     }
   }
 
-  /// Takes in where the input ended, past the ranges that the cursor skipped: inside the first whose last byte is not
-  /// there, whose element is truncated, with the innermost list that holds it, or else the list whose rest it is,
-  /// alone; exactly at the position where every range is there; or nowhere that the walk can tell, where a limit
-  /// refused a read of a range's last byte.
+  /// Takes in where the input ended, past the ranges that the cursor skipped, which ends the walk: inside the first
+  /// whose last byte is not there, whose element is truncated, with the innermost list that holds it, or else the
+  /// list whose rest it is, alone; exactly at the position where every range is there; or nowhere that the walk can
+  /// tell, where a limit refused a read of a range's last byte.
   pub(crate) fn confirm_end(&mut self, room: &mut dyn Room, ending: Ending) {
     match ending {
       Ending::Inside(range) => self.truncated(room, range.element, range.list),
       Ending::Exactly => self.input_ended(room, None),
-      Ending::Limited(refusal) => self.fall_short(&WALKED_PARTS, &Shortfall::Limit(refusal.limit())),
+      Ending::Limited(refusal) => self.stop(&WALKED_PARTS, &Reason::exhausted(refusal.limit())),
     }
   }
 
@@ -180,11 +188,11 @@ impl Walk {
   }
 
   /// The input ended inside the element at `element` and the list at `list`, where each is given, which are
-  /// truncated. A walk that ends inside either leaves bytes unread, and so does one that ends before the stream
-  /// inventory, whose first element is missing.
+  /// truncated, and the walk with it. A walk that ends inside either leaves bytes unread, and so does one that ends
+  /// before the stream inventory, whose first element is missing.
   fn truncated(&mut self, room: &mut dyn Room, element: Option<u64>, list: Option<u64>) {
-    if element.is_some() || list.is_some() || !self.reached_inventory {
-      self.fall_short(&WALKED_PARTS, &Shortfall::TruncatedInput);
+    if element.is_some() || list.is_some() || !self.shortfalls.reached_inventory() {
+      self.stop(&WALKED_PARTS, &Reason::of_kind(ReasonKind::TruncatedInput));
     }
     if let Some(position) = element {
       self.diagnose(room, position, FindingKind::TruncatedElement, None);

@@ -91,6 +91,26 @@ impl Budget {
   pub(crate) fn retain_bytes(&mut self, bytes: &[u8], entry: u64) -> Result<Vec<u8>, Limit> {
     self.retain(entry, bytes.len(), |kept: &mut Vec<u8>| kept.extend_from_slice(bytes))
   }
+
+  /// A copy of `text` for the report to keep, such as a reason's detail: charged to the retained data at its real
+  /// capacity before it is reserved, at exactly its length, or the limit named, without marking it, where it does
+  /// not fit, so nothing is copied that no charge covers.
+  pub(crate) fn try_retain_copy(&mut self, text: &str) -> Result<String, Limit> {
+    self.copy_counted(Counter::RetainedData, text)
+  }
+
+  /// A copy of `text` that the walk holds until it knows whether a report keeps it, such as the detail of a reason
+  /// before the stream inventory: charged to the working memory as `try_retain_copy` charges the retained data.
+  pub(crate) fn try_hold_copy(&mut self, text: &str) -> Result<String, Limit> {
+    self.copy_counted(Counter::WorkingMemory, text)
+  }
+
+  /// A copy of `text`, charged to `counter` at its real capacity before it is reserved.
+  fn copy_counted(&mut self, counter: Counter, text: &str) -> Result<String, Limit> {
+    let mut copy: String = self.reserve_counted(counter, text.len())?;
+    copy.push_str(text);
+    Ok(copy)
+  }
 }
 
 #[cfg(test)]

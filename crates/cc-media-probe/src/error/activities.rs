@@ -61,7 +61,8 @@ pub(super) fn check_activities(parts: &ErrorParts) -> Result<(), &'static str> {
       .map(SourceEntry::role)
       .any(|role| !matches!(role, SourceRole::Primary))
   });
-  let fits =
-    parts.record.exhausted_limits_can_stop(&Part::Detection) && parts.usage.charges_no_prober() && !observed_companion;
+  let fits = parts.record.exhausted_limits_in_scope_of(&Part::Detection)
+    && parts.usage.charges_no_prober()
+    && !observed_companion;
   if fits { Ok(()) } else { Err(ACTIVITY_COUNTER_MESSAGE) }
 }

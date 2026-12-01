@@ -22,11 +22,11 @@
 
 use super::constants::WALKED_PARTS;
 use super::cursor::{Action, Cursor, OpenList};
-use super::findings::{FindingKind, Shortfall};
+use super::findings::FindingKind;
 use super::state::Walk;
 use crate::Limit;
-use crate::completeness::Part;
-use crate::input::{Filled, Room};
+use crate::completeness::{Part, Reason, ReasonKind};
+use crate::input::{Filled, Room, Rooms};
 use crate::toy::codec::{Framing, Representation};
 use crate::toy::constants::{
   CODE_LENGTH, COMPANION_CODE, DOUBLE_WORD_LENGTH, ELEMENT_HEADER_LENGTH, LIST_CODE, MAXIMUM_TEXT_LENGTH, PACKET_CODE,
@@ -71,12 +71,14 @@ impl Walk {
     }
     let length = element.body_length();
     match element.code {
-      TITLE_CODE | TITLE_REFERENCE_CODE if !self.requests.tags => Action::Skip,
+      TITLE_CODE | TITLE_REFERENCE_CODE if !self.shortfalls.requests().tags => Action::Skip,
       LIST_CODE if widen(self.lists.len()) < self.budget.limits().nesting_depth() => {
         let lists = &mut self.lists;
         if self
           .budget
-          .require(Some(room), |budget| budget.try_reserve_one(lists))
+          .require(Some(&mut Rooms::new(room, &mut self.shortfalls)), |budget| {
+            budget.try_reserve_one(lists)
+          })
           .is_err()
         {
           self.out_of_memory();
@@ -90,7 +92,7 @@ impl Walk {
         Action::Moved
       }
       LIST_CODE => {
-        self.fall_short(&WALKED_PARTS, &Shortfall::Limit(Limit::NestingDepth));
+        self.fall_short(room, &WALKED_PARTS, &Reason::exhausted(Limit::NestingDepth));
         self.diagnose(room, element.position, FindingKind::NestingTooDeep, None);
         Action::Skip
       }
@@ -115,7 +117,7 @@ impl Walk {
   /// Passes over an element whose body does not have its code's form, which `parts` lack. The reason comes before
   /// the diagnostic, as `navigation.rs` says.
   fn bad_body(&mut self, room: &mut dyn Room, element: &Element, parts: &[Part]) -> Action {
-    self.fall_short(parts, &Shortfall::DamagedStructure);
+    self.fall_short(room, parts, &Reason::of_kind(ReasonKind::DamagedStructure));
     self.diagnose(room, element.position, FindingKind::BadBody, None);
     Action::Skip
   }
@@ -246,10 +248,10 @@ mod tests {
   use cc_media_probe_testkit::builder::toy::ToyElement;
 
   use super::super::tests::{
-    DAMAGED, TRUNCATED, expected, file, findings, firsts, reasons, streams, titles, walked, walked_under,
+    damaged, expected, file, findings, firsts, reasons, streams, titles, truncated, walked, walked_under,
   };
-  use super::super::{FindingKind, Shortfall, Walk, walk_file};
-  use crate::completeness::Part;
+  use super::super::{FindingKind, Walk, walk_file};
+  use crate::completeness::{Part, Reason, ReasonKind};
   use crate::input::{Budget, Delivery, Failure, InternalSource, Memory, poll_once};
   use crate::{Limits, Prober};
 
@@ -328,7 +330,7 @@ mod tests {
         (FindingKind::UndeclaredStream, 64),
       ]
     );
-    assert_eq!(firsts(&walk), [DAMAGED, None, None]);
+    assert_eq!(firsts(&walk), [Some(damaged()), None, None]);
   }
 
   #[test]
@@ -346,7 +348,7 @@ mod tests {
     let bad: Vec<(FindingKind, u64)> = [44, 60, 76, 108].map(|offset| (FindingKind::BadBody, offset)).into();
     assert_eq!(findings(&walk)[0], (FindingKind::UnknownElement, 24));
     assert_eq!(findings(&walk)[1..], bad[..]);
-    assert_eq!(firsts(&walk), [None, DAMAGED, None]);
+    assert_eq!(firsts(&walk), [None, Some(damaged()), None]);
     let forward = walked(vec![
       ToyElement::title_reference("later"),
       ToyElement::title("Later").labeled("later"),
@@ -377,7 +379,7 @@ mod tests {
       .map(|(offset, data)| (*offset, data.as_slice()))
       .collect();
     assert_eq!(undecoded, [(539, &b"caf\xe9"[..])]);
-    assert_eq!(firsts(&walk), [None, DAMAGED, None]);
+    assert_eq!(firsts(&walk), [None, Some(damaged()), None]);
   }
 
   #[test]
@@ -398,7 +400,10 @@ mod tests {
         (FindingKind::InvalidIdentifier, 318),
       ]
     );
-    assert_eq!(reasons(&walk), [(Part::Companions, Shortfall::CompanionsNotEnabled)]);
+    assert_eq!(
+      reasons(&walk),
+      [(Part::Companions, Reason::of_kind(ReasonKind::CompanionsNotEnabled))]
+    );
   }
 
   #[test]
@@ -409,7 +414,11 @@ mod tests {
     assert_eq!(findings(&walk), [(FindingKind::TruncatedElement, 12)]);
     assert_eq!(
       firsts(&walk),
-      [TRUNCATED, TRUNCATED, Some(Shortfall::CompanionsNotEnabled)]
+      [
+        Some(truncated()),
+        Some(truncated()),
+        Some(Reason::of_kind(ReasonKind::CompanionsNotEnabled))
+      ]
     );
   }
 
@@ -419,7 +428,7 @@ mod tests {
     let walk = walked_under(&two_titles[..35], &Limits::new());
     assert_eq!(titles(&walk), [Some("First"), None]);
     assert_eq!(findings(&walk), [(FindingKind::TruncatedElement, 25)]);
-    assert_eq!(firsts(&walk), [TRUNCATED, TRUNCATED, TRUNCATED]);
+    assert_eq!(firsts(&walk), [Some(truncated()), Some(truncated()), Some(truncated())]);
     let reference = file(vec![
       ToyElement::title("Main").labeled("main"),
       ToyElement::title_reference("main"),
@@ -446,6 +455,6 @@ mod tests {
       findings(&walk),
       [(FindingKind::UnknownElement, 21), (FindingKind::BadBody, 329)]
     );
-    assert_eq!(firsts(&walk), [None, DAMAGED, None]);
+    assert_eq!(firsts(&walk), [None, Some(damaged()), None]);
   }
 }

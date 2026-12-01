@@ -15,10 +15,10 @@
 * limitations under the License.
 */
 
-//! What a walk finds besides the file's contents: a diagnostic at an element, and why a part fell short
-//! (`docs/design/toy-format.md` section 5).
-
-use crate::Limit;
+//! What a walk finds besides the file's contents: the kinds of its diagnostics (`docs/design/toy-format.md`
+//! section 5), which the diagnostics that every format's walk shares keep (`diagnostics::Findings`). A part that
+//! falls short records a reason of the library's own (`completeness::Shortfalls`), as the maintainer chose at plan
+//! Phase 3, task 13.
 
 /// What a diagnostic says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,32 +47,4 @@ pub(crate) enum FindingKind {
   /// A title whose bytes are not UTF-8, the encoding of the toy format's titles: the tag has no value, and the
   /// details keep the bytes (G3.4).
   UndecodedTitle,
-}
-
-/// A diagnostic at the element that starts at `offset` of the primary input, or of the whole input without one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Finding {
-  /// The offset of the element, absent for a finding of the whole input.
-  pub(crate) offset: Option<u64>,
-  /// What was found.
-  pub(crate) kind: FindingKind,
-  /// The stream that the finding concerns, by its index in the report.
-  pub(crate) stream: Option<usize>,
-}
-
-/// Why a part that the walk finds fell short.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Shortfall {
-  /// The input ended inside an element or a list.
-  TruncatedInput,
-  /// A limit stopped the walk, or kept something from being read or kept.
-  Limit(Limit),
-  /// An element overran its list, or a body that a part needs did not have its code's form.
-  DamagedStructure,
-  /// The file expects a companion, and companion lookup is not enabled: the companions' own shortfall.
-  CompanionsNotEnabled,
-  /// A range that a part needs has left a forward-only input's window (D9).
-  RangeUnavailable,
-  /// The input failed with an I/O error, which ends the probe (R19).
-  SourceFailed,
 }

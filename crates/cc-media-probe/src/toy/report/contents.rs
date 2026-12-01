@@ -22,26 +22,24 @@
 //!
 //! Each list is reserved at exactly the number of its entries (`Budget::listed`). One that cannot be reserved is not
 //! kept: its entries are counted where the record counts them, the part that they belong to falls short with the
-//! limit named, and their charges are returned, as the review of plan Phase 3, task 7, asked.
+//! limit named, and their charges are returned, as the review of plan Phase 3, task 7, asked. A report is built past
+//! the stream inventory, where no reason's text waits in the working memory, so such a reason takes back no optional
+//! memory (`NoOptionalMemory`).
 
-use super::charges::{
-  diagnostic_charge, exact_length_charge, reference_charge, stream_charge, title_charge, undecoded_title_charge,
-};
+use super::charges::{exact_length_charge, reference_charge, stream_charge, title_charge, undecoded_title_charge};
 use super::completeness::completeness;
 use super::constants::{LENGTH_INPUT, SIZE_FIELD, TITLE_TAG_NAME};
-use super::diagnostics::diagnostic;
 use super::streams::stream;
-use crate::completeness::Part;
+use crate::completeness::{Part, Reason};
 use crate::details::{ExactValue, FormatDetails, ToyDetails, ToyUndecodedTitle};
-use crate::diagnostics::Diagnostic;
-use crate::input::Unlisted;
+use crate::input::{NoOptionalMemory, Unlisted};
 use crate::model::{
   ExternalReference, Identifier, InventoryClass, ReportContents, Stream, Tag, TagKey, TagName, TagSet,
 };
 use crate::source::SourceEntry;
 use crate::toy::constants::TITLE_CODE;
 use crate::toy::identifier::companion_name;
-use crate::toy::walker::{DeclaredStream, Shortfall, Walk};
+use crate::toy::walker::{DeclaredStream, Walk};
 use crate::utilities::widen;
 use crate::{Format, MediaReport};
 
@@ -53,10 +51,10 @@ pub(crate) fn report(walk: &mut Walk, size: Option<u64>, primary: SourceEntry) -
   let tag_sets = tag_sets(walk);
   let external_references = references(walk);
   let streams = streams(walk);
-  let diagnostics = diagnostics(walk, streams.len());
+  let diagnostics = walk.findings.diagnostics(&mut walk.budget, streams.len());
   let format_details = details(walk);
   walk.release();
-  let completeness = completeness(walk);
+  let completeness = completeness(walk, &streams);
   MediaReport::new(ReportContents {
     format: Format::Toy,
     size,
@@ -95,7 +93,7 @@ fn tag_sets(walk: &mut Walk) -> Vec<TagSet> {
       sets
     }
     Err(unlisted) => {
-      walk.fall_short(&[Part::Tags], &Shortfall::Limit(unlisted.limit));
+      walk.fall_short(&mut NoOptionalMemory, &[Part::Tags], &Reason::exhausted(unlisted.limit));
       Vec::new()
     }
   }
@@ -134,40 +132,28 @@ fn streams(walk: &mut Walk) -> Vec<Stream> {
   listed.unwrap_or_else(|unlisted| unkept(walk, unlisted, &Omission::Declarations))
 }
 
-/// The diagnostics of a report of `streams` streams, or of an error's observations, which name none, which are
-/// counted as not kept where their list cannot be reserved.
-pub(crate) fn diagnostics(walk: &mut Walk, streams: usize) -> Vec<Diagnostic> {
-  let findings = walk.diagnostics.drain();
-  let listed = walk.budget.listed(
-    findings,
-    |finding| diagnostic_charge(finding.kind),
-    |finding| diagnostic(&finding, streams),
-  );
-  listed.unwrap_or_else(|unlisted| unkept(walk, unlisted, &Omission::Diagnostics))
-}
-
 /// The record's counts of what a list of the report did not keep.
 enum Omission {
   /// External references, which the companions lack.
   References,
   /// Stream declarations, which discovery lacks.
   Declarations,
-  /// Diagnostics, which no part lacks.
-  Diagnostics,
 }
 
 /// No list, for the entries of one that the report could not keep: they are counted in the record's count of
 /// `omission`, and the part that they belong to falls short with the limit that refused the list.
 fn unkept<Entry>(walk: &mut Walk, unlisted: Unlisted, omission: &Omission) -> Vec<Entry> {
-  let (count, part) = match omission {
-    Omission::References => (&mut walk.omitted_references, Some(Part::Companions)),
-    Omission::Declarations => (&mut walk.omitted_declarations, Some(Part::Discovery)),
-    Omission::Diagnostics => (&mut walk.omitted_diagnostics, None),
+  let part = match omission {
+    Omission::References => {
+      walk.shortfalls.omit_references(unlisted.count);
+      Part::Companions
+    }
+    Omission::Declarations => {
+      walk.shortfalls.omit_declarations(unlisted.count);
+      Part::Discovery
+    }
   };
-  *count = count.saturating_add(unlisted.count);
-  if let Some(part) = part {
-    walk.fall_short(&[part], &Shortfall::Limit(unlisted.limit));
-  }
+  walk.fall_short(&mut NoOptionalMemory, &[part], &Reason::exhausted(unlisted.limit));
   Vec::new()
 }
 
@@ -186,7 +172,7 @@ fn details(walk: &mut Walk) -> Option<FormatDetails> {
   let titles = match walk.budget.listed(undecoded, undecoded_title_charge, title) {
     Ok(titles) => titles,
     Err(unlisted) => {
-      walk.fall_short(&[Part::Tags], &Shortfall::Limit(unlisted.limit));
+      walk.fall_short(&mut NoOptionalMemory, &[Part::Tags], &Reason::exhausted(unlisted.limit));
       Vec::new()
     }
   };

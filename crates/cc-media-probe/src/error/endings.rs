@@ -15,17 +15,21 @@
 * limitations under the License.
 */
 
-//! The endings of the ordered procedure that a probe of the toy format reaches (`api.md` section 5.1), with what
-//! each carries: a source that failed, too few bytes to decide, a candidate that could not be checked, and a walk
-//! stopped before the stream inventory. Only the toy walker reads an input before the detection inventory of plan
-//! Phase 3, task 18, so they are compiled in repository builds and for fuzzing alone until then.
+//! The endings of the ordered procedure that every format's probe shares (`api.md` section 5.1), with what each
+//! carries: a source that failed, naming the source, before detection found a format or after; too few bytes to
+//! decide; a candidate that could not be checked; and a walk stopped before the stream inventory. Only the toy walker
+//! reads an input before the detection inventory of plan Phase 3, task 18, so they are compiled in repository builds
+//! and for fuzzing alone until then. The endings that no probe of this build reaches join with their first caller, as
+//! the maintainer chose at task 13, on 2026-12-01: `FeatureDisabled` with the inflate integration of task 14, and
+//! `UnsupportedFormat` with the detection of task 18.
 
 use std::io;
 
 use super::parts::ErrorParts;
 use super::{CandidateCheck, Error, ErrorKind, Observations};
 use crate::Format;
-use crate::completeness::{LimitRecord, Reason};
+use crate::completeness::{LimitRecord, Part, Reason, Shortfalls};
+use crate::input::{Budget, Failure};
 use crate::model::{MediaReport, Usage};
 use crate::source::SourceIdentifier;
 
@@ -55,9 +59,15 @@ pub(crate) enum Established {
 }
 
 impl Error {
-  /// The error of the primary input, which failed with `cause` at `offset`, where a read failed, after what the probe
-  /// `established`: `SourceFailed`, with the partial report's format, usage and record where there is one.
-  pub(crate) fn source_failed(cause: io::Error, offset: Option<u64>, established: Established) -> Error {
+  /// The error of `source`, which failed with `cause` at `offset` of that source, where a read failed, after what the
+  /// probe `established`: `SourceFailed`, with the partial report's format, usage and record where there is one. It
+  /// names the source that failed, as every part that the failure stopped names it (`api.md` sections 5.5 and 10.1).
+  pub(crate) fn source_failed(
+    source: SourceIdentifier,
+    cause: io::Error,
+    offset: Option<u64>,
+    established: Established,
+  ) -> Error {
     let mut parts = match established {
       Established::Nothing { usage, record } => {
         let mut parts = ErrorParts::new(ErrorKind::SourceFailed, usage);
@@ -84,9 +94,32 @@ impl Error {
         parts
       }
     };
-    parts.source_identifier = Some(SourceIdentifier::primary());
+    parts.source_identifier = Some(source);
     parts.offset = offset;
     Error::of_parts(parts, Some(cause))
+  }
+
+  /// The error of the primary input, which failed while detection read it, before it found a format, as `failure`
+  /// says, under `budget`: no prober ran, so the record is that of `detection`, what detection recorded of its checks
+  /// (`Shortfalls::of_detection`), with the source failure recorded against detection after them, beside the limits
+  /// that `budget` exhausted and the `omitted_diagnostics` that detection counted before the failure (plan section
+  /// 7.5; `api.md` section 10.2). The second review of plan Phase 3, task 13, read a diagnostic that detection
+  /// counted, and the diagnostics limit that it exhausted, dropped here, and its third the cause of an earlier check
+  /// that a limit stopped, with the limit's pair with detection, replaced by the failure. The cause of an earlier
+  /// check stays first whatever it is, as its fourth review asked section 5.3 to say.
+  pub(crate) fn failed_in_detection(
+    failure: Failure,
+    budget: &mut Budget,
+    detection: &mut Shortfalls,
+    omitted_diagnostics: u64,
+  ) -> Error {
+    let primary = SourceIdentifier::primary();
+    detection.fail_source(budget, &[Part::Detection], primary);
+    let established = Established::Nothing {
+      usage: budget.usage(),
+      record: detection.record(budget, omitted_diagnostics),
+    };
+    Error::source_failed(primary, failure.cause, failure.position, established)
   }
 
   /// The error of a probe of `format` whose prober stopped before the stream inventory for `reason`, at `offset` of
@@ -130,5 +163,126 @@ impl Error {
     parts.offset = offset;
     parts.record = record;
     Error::of_parts(parts, None)
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use std::io;
+
+  use super::Established;
+  use crate::completeness::{LimitRecord, Omitted, Part, PartReason, Reason, ReasonKind, Shortfalls};
+  use crate::error::Observations;
+  use crate::input::{Budget, Failure, NoOptionalMemory};
+  use crate::model::Usage;
+  use crate::prober::Requests;
+  use crate::source::SourceIdentifier;
+  use crate::{Error, ErrorKind, Format, Limit, Limits, Prober};
+
+  /// A read of the primary input that failed at 8.
+  fn unplugged() -> Failure {
+    Failure {
+      position: Some(8),
+      cause: io::Error::other("unplugged"),
+    }
+  }
+
+  /// What a probe records of detection under the default options, with nothing recorded yet.
+  fn detection() -> Shortfalls {
+    Shortfalls::of_detection(Requests::of(&Prober::new()))
+  }
+
+  /// `error`'s record, read back through the strict reader with `serde`.
+  fn reads_back(error: &Error) {
+    #[cfg(feature = "serde")]
+    {
+      let record = error.to_record();
+      let text = serde_json::to_string(&record).unwrap();
+      let read: crate::error::ErrorRecord =
+        serde_json::from_str(&text).unwrap_or_else(|error| panic!("{error}: {text}"));
+      assert_eq!(read, record);
+    }
+    #[cfg(not(feature = "serde"))]
+    let _ = error;
+  }
+
+  /// A companion that failed while the probe read it before the stream inventory, which the observations' source
+  /// table names, so that an error that named the primary input whatever failed fails, as the review of plan Phase 3,
+  /// task 13, asked, which found every test of a failing source naming the primary input. Its second review read this
+  /// test name a companion during detection, beside no table that holds it, which reading refuses.
+  #[test]
+  fn names_the_source_that_failed_where_it_failed() {
+    let companion = SourceIdentifier::sample(1);
+    let failed = Reason::of_kind(ReasonKind::SourceFailed);
+    let first = PartReason::at_source(Part::Discovery, failed, Some(companion));
+    let record = LimitRecord::new(Vec::new(), Vec::new(), vec![first.clone()], Omitted::default());
+    let established = Established::Observed {
+      format: Format::Matroska,
+      observations: Observations::of_a_failed_companion(),
+      usage: Usage::reading(6_144),
+      record,
+    };
+    let cause = io::Error::other("unplugged");
+    let error = Error::source_failed(companion, cause, Some(2_048), established);
+    assert_eq!(error.kind(), &ErrorKind::SourceFailed);
+    assert_eq!(
+      (error.source_identifier(), error.offset()),
+      (Some(companion), Some(2_048))
+    );
+    assert_eq!(error.record().first_reason(&Part::Discovery), Some(&first));
+    assert!(std::error::Error::source(&error).is_some());
+    reads_back(&error);
+  }
+
+  /// The second review of plan Phase 3, task 13, read a diagnostic that detection counted under a diagnostics limit
+  /// of 0, and the limit that it exhausted, dropped from the error of a source that failed after them.
+  #[test]
+  fn keeps_what_detection_recorded_before_its_source_failed() {
+    let mut budget = Budget::new(&Limits::new().with_diagnostics(0));
+    budget.exhaust(&Limit::Diagnostics);
+    let error = Error::failed_in_detection(unplugged(), &mut budget, &mut detection(), 1);
+    let record = error.record();
+    assert_eq!(
+      (record.omitted_diagnostics(), record.exhausted(&Limit::Diagnostics)),
+      (1, true)
+    );
+    let first = record.first_reason(&Part::Detection).map(PartReason::source_identifier);
+    assert_eq!(first, Some(Some(SourceIdentifier::primary())));
+    reads_back(&error);
+  }
+
+  /// The third review of plan Phase 3, task 13, read a check of detection that the read limit stopped, then a read
+  /// that failed, lose the check's cause, detection's first reason, and the limit's pair with detection to the
+  /// failure, since the error's record started afresh.
+  #[test]
+  fn keeps_the_cause_of_a_check_that_a_limit_stopped_before_detection_s_source_failed() {
+    let mut budget = Budget::new(&Limits::new());
+    let mut detection = detection();
+    let read_limit = Reason::exhausted(Limit::BytesRead);
+    detection.fall_short(&mut budget, &mut NoOptionalMemory, &[Part::Detection], &read_limit);
+    let error = Error::failed_in_detection(unplugged(), &mut budget, &mut detection, 0);
+    let record = error.record();
+    let first = record.first_reason(&Part::Detection).map(PartReason::reason);
+    assert_eq!(first, Some(&read_limit));
+    assert_eq!(record.first_stopped(&Limit::BytesRead), Some(&Part::Detection));
+    assert_eq!(error.source_identifier(), Some(SourceIdentifier::primary()));
+    reads_back(&error);
+  }
+
+  /// The fourth review of plan Phase 3, task 13, read `api.md` section 5.3 give detection's first reason to an earlier
+  /// check only where a limit stopped it, while a check whose cause names no limit keeps it as well: the first cause
+  /// recorded is first, and the failure only where no check recorded one.
+  #[test]
+  fn keeps_first_the_cause_of_an_earlier_check_that_names_no_limit() {
+    for kind in [ReasonKind::RangeUnavailable, ReasonKind::TruncatedInput] {
+      let mut budget = Budget::new(&Limits::new());
+      let mut detection = detection();
+      let cause = Reason::of_kind(kind);
+      detection.fall_short(&mut budget, &mut NoOptionalMemory, &[Part::Detection], &cause);
+      let error = Error::failed_in_detection(unplugged(), &mut budget, &mut detection, 0);
+      let first = error.record().first_reason(&Part::Detection).map(PartReason::reason);
+      assert_eq!((first, budget.exhausted()), (Some(&cause), vec![]));
+      reads_back(&error);
+    }
   }
 }

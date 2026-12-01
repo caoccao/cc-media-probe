@@ -19,8 +19,15 @@
 //! holds at once is read as plain code, and only a read that must wait builds and awaits a future: the I/O spike's
 //! measurement showed that an await where nothing waits costs more than a walker's own work, and G3.1 approved the
 //! walker on that condition (plan Phase 3, task 2).
+//!
+//! A buffer that a read requires, which the working memory refused, is asked for again once the caller's room gave
+//! back optional memory, a step at a time, as a buffer that the walk requires is (plan section 7.5, "Optional memory
+//! gives way"): the texts of the reasons that wait for the stream inventory, which the source cannot reach, as the
+//! fourth review of plan Phase 3, task 13, asked. The source refuses such a buffer before it reads, so the read
+//! asked again reads what the refused one would have. Only a read that asks the input can need one: what the source
+//! gives at once, it holds (`InternalSource::read_now`).
 
-use super::{Budget, Delivery, Failure, InternalSource, Refused};
+use super::{Budget, Delivery, Failure, InternalSource, Refusal, Refused, Room};
 use crate::utilities::widen;
 
 /// How far a range was filled.
@@ -67,21 +74,39 @@ pub(crate) fn fill_now<Source: InternalSource>(
   Progress::Done(Filled::Complete)
 }
 
-/// The rest of a fill, from `done` bytes on, through reads that may wait.
-pub(crate) async fn fill_rest<Source: InternalSource>(
+/// The rest of a fill, from `done` bytes on, through reads that may wait, where `room` gives back optional memory
+/// for a buffer that a read requires.
+pub(crate) async fn fill_rest<Source: InternalSource, Space: Room + ?Sized>(
   source: &mut Source,
   budget: &mut Budget,
+  room: &mut Space,
   position: u64,
   buffer: &mut [u8],
   mut done: usize,
 ) -> Result<Filled, Failure> {
   while let Some(rest) = buffer.get_mut(done..).filter(|rest| !rest.is_empty()) {
     let delivery = source.read_at(budget, advanced(position, done), rest).await?;
+    if gives_way(delivery, budget, room) {
+      continue;
+    }
     if let Some(filled) = settle(delivery, &mut done) {
       return Ok(filled);
     }
   }
   Ok(Filled::Complete)
+}
+
+/// Whether `delivery` is a read that the working memory refused a buffer for and `room` gave back optional memory,
+/// so that the read is asked again.
+fn gives_way<Space: Room + ?Sized>(delivery: Delivery, budget: &mut Budget, room: &mut Space) -> bool {
+  let refused = matches!(
+    delivery,
+    Delivery::Limited(Refused {
+      refusal: Refusal::WorkingMemory,
+      ..
+    })
+  );
+  refused && room.make_room(budget)
 }
 
 /// Counts a delivery into `done`, or gives the fill's end.
@@ -102,16 +127,16 @@ fn advanced(position: u64, done: usize) -> u64 {
   position.saturating_add(widen(done))
 }
 
-/// Fills `buffer` from `position` on, inside an async function, under the budget `$budget`, and gives
-/// `Result<Filled, Failure>`: the reads that the source can give at once run as plain code, and only a read that must
-/// wait builds and awaits `fill_rest`. A failure gives the position of the input's read that failed, which the
-/// source knows (`Failure`).
+/// Fills `buffer` from `position` on, inside an async function, under the budget `$budget`, where the room `$room`
+/// gives back optional memory for a buffer that a read requires, and gives `Result<Filled, Failure>`: the reads that
+/// the source can give at once run as plain code, and only a read that must wait builds and awaits `fill_rest`. A
+/// failure gives the position of the input's read that failed, which the source knows (`Failure`).
 macro_rules! fill {
-  ($source:expr, $budget:expr, $position:expr, $buffer:expr) => {
+  ($source:expr, $budget:expr, $room:expr, $position:expr, $buffer:expr) => {
     match $crate::input::fill_now($source, $budget, $position, $buffer) {
       $crate::input::Progress::Done(filled) => Ok(filled),
       $crate::input::Progress::Waiting(done) => {
-        $crate::input::fill_rest($source, $budget, $position, $buffer, done).await
+        $crate::input::fill_rest($source, $budget, $room, $position, $buffer, done).await
       }
     }
   };
@@ -124,16 +149,48 @@ mod tests {
   use std::io;
 
   use super::{Filled, Progress, fill_now};
-  use crate::Limits;
   use crate::input::tests::{Scripted, run};
-  use crate::input::{Budget, Failure, InternalSource, Memory, Refusal, Refused, poll_once};
+  use crate::input::{
+    BlockCache, Budget, Failure, InternalSource, Memory, NoOptionalMemory, Refusal, Refused, Room, Seekable, poll_once,
+  };
+  use crate::{Limit, Limits};
 
   async fn filled<Source: InternalSource>(
     source: &mut Source,
     position: u64,
     buffer: &mut [u8],
   ) -> Result<Filled, Failure> {
-    fill!(source, &mut Budget::new(&Limits::new()), position, buffer)
+    filled_under(
+      source,
+      &mut Budget::new(&Limits::new()),
+      &mut NoOptionalMemory,
+      position,
+      buffer,
+    )
+    .await
+  }
+
+  async fn filled_under<Source: InternalSource, Space: Room + ?Sized>(
+    source: &mut Source,
+    budget: &mut Budget,
+    room: &mut Space,
+    position: u64,
+    buffer: &mut [u8],
+  ) -> Result<Filled, Failure> {
+    fill!(source, budget, room, position, buffer)
+  }
+
+  /// Optional memory of `bytes` that the caller holds and gives back once, as a text that waits for the stream
+  /// inventory.
+  struct Waiting {
+    bytes: u64,
+  }
+
+  impl Room for Waiting {
+    fn make_room(&mut self, budget: &mut Budget) -> bool {
+      budget.release_memory(self.bytes);
+      std::mem::take(&mut self.bytes) > 0
+    }
   }
 
   #[test]
@@ -198,5 +255,27 @@ mod tests {
       Progress::Done(Filled::Limited(3, Refused::at(Refusal::BytesRead, 3)))
     );
     assert_eq!(&buffer[..3], &[1, 2, 3]);
+  }
+
+  /// The fourth review of plan Phase 3, task 13, read a text that waited for the stream inventory leave out a buffer
+  /// that the walk required; a read's buffer gives the caller's room the same chance.
+  #[test]
+  fn reads_again_once_the_room_gave_back_memory_for_a_buffer_that_the_read_requires() {
+    let mut buffer = [0; 2];
+    for (held, expected) in [
+      (8, Filled::Complete),
+      (0, Filled::Limited(0, Refused::at(Refusal::WorkingMemory, 0))),
+    ] {
+      let mut cache = BlockCache::sized(Seekable(std::io::Cursor::new(vec![1; 8])), 8, 2);
+      let mut budget = Budget::new(&Limits::new().with_working_memory(8));
+      budget.try_charge_memory(8).unwrap();
+      let mut room = Waiting { bytes: held };
+      let read = poll_once(filled_under(&mut cache, &mut budget, &mut room, 0, &mut buffer))
+        .unwrap()
+        .unwrap();
+      assert_eq!((read, budget.exhausted()), (expected, vec![Limit::WorkingMemory]));
+      cache.release(&mut budget);
+    }
+    assert_eq!(buffer, [1, 1]);
   }
 }

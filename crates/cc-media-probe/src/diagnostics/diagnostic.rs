@@ -160,12 +160,13 @@ crate::form::checked_form!(Diagnostic from DiagnosticForm);
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Diagnostic {
-  /// A diagnostic of the primary input at `offset`, or of the whole input without one, which concerns `stream` where
-  /// one is given.
-  pub(crate) fn of_primary(
+  /// A diagnostic of `source` at `offset`, or of the whole source without one, which concerns `stream` where one is
+  /// given. The offset in a stream that several files form joins with plan Phase 15, which first reads one.
+  pub(crate) fn new(
     severity: Severity,
     code: DiagnosticCode,
     message: &str,
+    source: SourceIdentifier,
     offset: Option<u64>,
     stream: Option<usize>,
   ) -> Diagnostic {
@@ -173,7 +174,7 @@ impl Diagnostic {
       severity,
       code,
       message: message.to_owned(),
-      source_identifier: SourceIdentifier::primary(),
+      source_identifier: source,
       offset,
       logical_offset: None,
       stream,

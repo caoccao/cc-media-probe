@@ -17,7 +17,7 @@
 
 //! `Reason`, why something fell short (`api.md` section 5.5).
 
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 use super::Part;
 use super::{Feature, ReasonKind};
 use crate::Limit;
@@ -120,8 +120,9 @@ impl Reason {
 
   /// The limit that a reason of the kind `limit_exhausted` or `companion_limited` names, and `None` for any other
   /// kind. The limit stopped the reason's part, so the record pairs it with the part that it stopped first
-  /// (`json-output.md` section 7.2; fifth review of the third slice's first part).
-  #[cfg(feature = "serde")]
+  /// (`json-output.md` section 7.2; fifth review of the third slice's first part). A probe pairs it so as it records
+  /// the reason (`Shortfalls`).
+  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn named_limit(&self) -> Option<&Limit> {
     match self.kind {
       ReasonKind::LimitExhausted | ReasonKind::CompanionLimited => self.limit.as_ref(),
@@ -131,8 +132,9 @@ impl Reason {
 
   /// Whether the limit that the reason names, where it names one, can stop `part` (`Limit::can_stop`): a reason
   /// stands against the part that it stopped, as the maintainer chose at the seventh review of the third slice's
-  /// first part, which read the companion requests paired with the tags.
-  #[cfg(feature = "serde")]
+  /// first part, which read the companion requests paired with the tags. A probe records a reason only against a part
+  /// that it can stop (`Shortfalls`), as the second review of plan Phase 3, task 13, asked.
+  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn can_stop(&self, part: &Part) -> bool {
     self.named_limit().is_none_or(|limit| limit.can_stop(part))
   }
@@ -192,6 +194,24 @@ impl Reason {
       self.kind,
       ReasonKind::CompanionNotFound | ReasonKind::CompanionDeclined | ReasonKind::CompanionLimited
     )
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Reason {
+  /// The cause that the reason states, without its detail, as the record keeps a part's first reason and a probe
+  /// compares its causes (`api.md` section 5.3). It is built from the kind, the limit and the feature, so the detail
+  /// is never copied, as the second review of plan Phase 3, task 13, found a copy of a reason made whole only to drop
+  /// its detail.
+  pub(crate) fn without_detail(&self) -> Reason {
+    let mut cause = Reason::of_kind(self.kind.clone());
+    (cause.limit, cause.feature) = (self.limit.clone(), self.feature.clone());
+    cause
+  }
+
+  /// The same reason with `detail`, whose text it takes over rather than copies (plan section 7.5, "Changing owner").
+  pub(crate) fn detailed(self, detail: Option<String>) -> Reason {
+    Reason { detail, ..self }
   }
 }
 

@@ -19,15 +19,14 @@
 //! of each entry that the mapping of `docs/design/toy-format.md` section 5 builds for it, beside the length of each
 //! string that the entry owns, every one held at exactly its length (`docs/design/limits.md` section 3). The walk
 //! charges it when it keeps the thing, so the limit stops the part that the thing belongs to where the walk finds it.
+//! A diagnostic is charged as every format's walk charges it (`diagnostics::Findings`).
 
 use super::constants::{CODEC_CODE_DIGITS, LENGTH_INPUT, SIZE_FIELD, TITLE_TAG_NAME};
-use super::diagnostics::description;
 use crate::input::{
-  DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE,
-  STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
+  EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE,
+  TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
 };
 use crate::toy::constants::{COMPANION_EXTENSION, EXTENSION_SEPARATOR, TITLE_CODE};
-use crate::toy::walker::FindingKind;
 use crate::utilities::{decimal_length, widen};
 
 /// The charge of the stream that a declaration of `number` keeps: its entry, its native identifier, the number in
@@ -60,14 +59,6 @@ pub(crate) fn reference_charge(identifier: Option<&str>) -> u64 {
     widen(identifier.len()).saturating_add(widen(location))
   });
   REFERENCE_CHARGE.saturating_add(named)
-}
-
-/// The charge of a diagnostic of `kind`: its entry, its code and its message.
-pub(crate) fn diagnostic_charge(kind: FindingKind) -> u64 {
-  let (_, code, message) = description(kind);
-  DIAGNOSTIC_CHARGE
-    .saturating_add(widen(code.len()))
-    .saturating_add(widen(message.len()))
 }
 
 /// The charge of the bytes of a title that are not UTF-8, `data`, which the details keep with the offset of its

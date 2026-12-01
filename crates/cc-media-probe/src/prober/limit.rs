@@ -80,17 +80,24 @@ string_enumeration! {
   }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 impl Limit {
-  /// Whether the limit can stop `part` (`super::constants::LIMIT_SCOPES`): a limit that only one activity charges
-  /// stops only the parts of that activity, and every other limit any part. A limit or a part of a newer version is
-  /// not checked.
-  pub(crate) fn can_stop(&self, part: &crate::completeness::Part) -> bool {
+  /// Whether the activity that finds `part` can charge the limit (`super::constants::LIMIT_SCOPES`): a limit that
+  /// only one activity charges is charged only where the parts of that activity are found, and every other limit
+  /// anywhere. A limit or a part of a newer version is not checked.
+  pub(crate) fn in_scope_of(&self, part: &crate::completeness::Part) -> bool {
     matches!(part, crate::completeness::Part::Unrecognized(_))
       || super::constants::LIMIT_SCOPES
         .iter()
         .find(|(limit, _)| limit == self)
         .is_none_or(|(_, parts)| parts.contains(part))
+  }
+
+  /// Whether the limit can stop `part`: one in its scope (`in_scope_of`), but never the diagnostics limit, which only
+  /// bounds the diagnostics stored and stops no part, whatever its version, as the third review of plan Phase 3, task
+  /// 13, asked, which read a probe record that limit as stopping discovery, which reading refuses.
+  pub(crate) fn can_stop(&self, part: &crate::completeness::Part) -> bool {
+    *self != Limit::Diagnostics && self.in_scope_of(part)
   }
 }
 

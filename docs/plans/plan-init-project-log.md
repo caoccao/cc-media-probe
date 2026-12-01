@@ -8178,3 +8178,409 @@ The maintainer asked for CI run 46494405951 of `4a1eede` to be fixed. Its two ma
 **Fix.** Both re-exports are compiled where a caller is, `cfg(not(windows))`; `retain_text` keeps calling the function in its own module on every platform. `cargo clippy` of the library's code and tests with every feature, with none and with `serde` alone, and of the workspace's libraries, tests, binaries and examples, is clean for `x86_64-pc-windows-msvc`, `aarch64-apple-darwin` and `x86_64-unknown-linux-gnu`, and `cargo doc` of the library for Windows too. The error reproduced locally for the Windows target before the fix.
 
 **Open:** the library's tests have not run on Windows since task 6, so the next CI run is the first of tasks 7 to 12 there; this machine builds for Windows but cannot run the tests.
+
+## 2026-12-01 — Phase 3, task 13: errors, diagnostics and completeness
+
+The maintainer approved revision 105 at `f19fc29` on 2026-12-01 to proceed with task 13; no gate awaited approval at that commit. The approval found no blocking issue in the public API, the command-line contract or the JSON protocol, and closed two items that this log had left open:
+- **Examples of methods.** `docs/design/api.md` section 3.4 already lets one example serve a type and its accessors (C-EXAMPLE), so a getter needs no example of its own; the question of the review of task 12 is answered by the approved rule.
+- **Windows.** All nine jobs of CI run 46518525675 of `f19fc29` passed, the Windows checks and tests among them, the first run of the library's tests on Windows since task 6.
+
+The approval also reported the 1,792 workspace tests passing with every feature, beside the macOS linker's warning of the size of its unwind table.
+
+**What the task found.** The public types of errors, diagnostics and completeness, their reading checks, `Display` and `source()` of `Error`, and the error record of plan section 8.8 were the skeleton's (Phase 2, task 11), and the toy probe of tasks 5 to 7 reached four of the six error endings, `SourceFailed`, `UnknownFormat`, `FormatNotDetermined` and `NoStreamInventory`. What every format needs to reach them lived inside `toy/`: the reasons that each part fell short with whether the report's list keeps them, the first reasons, the limits that stopped a part, the counts of what was not kept, the diagnostics within their limit, the statuses, the completeness and the record, and the sections that the caller asked for. No line of the plan or of this log deferred anything to the task. So the questions were what the task builds, and what becomes of the endings and states that no walk of this build reaches.
+
+**Questions asked and the maintainer's answers, on 2026-12-01:**
+
+| Question | Answer |
+|---|---|
+| What task 13 builds: the recording moved out of the toy walker into `completeness/`, `diagnostics/` and `error/`, format-independent, with the toy walker as its first caller and its reports byte-identical; the same with a trait of each format's prober through which `prober/` runs the three steps of the ordered procedure once; or the toy's own recording kept until Phase 5, with only the plan's tests that the toy reaches now | Shared recorder |
+| What becomes of `UnsupportedFormat`, `FeatureDisabled`, the header states other than `identified`, a timing other than not applicable and companions that a resolver completes or cuts short, which no walk of this build reaches: each joins with its first caller, task 14, 16 or 18 or Phase 14, with the shared builder taking them as inputs that the toy fixes; or all of them now, with a hidden fuzzing entry point as their caller, as the values' target of task 10 is | Join with first caller |
+
+**Online check, on 2026-12-01.** The Rust API Guidelines' C-GOOD-ERR asks that an error type implement `std::error::Error`, `Send` and `Sync`, and that its message be "lowercase without trailing punctuation, and typically concise"; the standard library's documentation of `std::error::Error` adds that "the underlying error should be either returned by the outer error's `Error::source()`, or rendered by the outer error's `Display` implementation, but not both". The skeleton's `Error` already does both: its `Display` writes the kind's message, with the byte where a source failed, and `source()` gives the I/O error, which the message does not repeat. Nothing of the task changed them.
+
+**What was built.**
+- **`completeness/recording/`**, compiled in repository builds and fuzzing: `Shortfalls`, which records each reason that a part fell short in the order recorded, against each part that the walk finds and that the caller asked for, once per cause, kept by the report's list within the retained data, counted where the list cannot hold it, and forgone before the stream inventory, as the toy walker did; a source failure names the source that failed in each part; a limit that a reason names is paired with the first part that it stopped and marked exhausted; and it counts the declarations and references not kept, and knows whether the walk reached its stream inventory and why it stopped before. `Baseline`, the statuses that a format's parts have where nothing cut them short, and `Shortfalls::statuses`, which gives each part its status from the reasons and the baseline: a skipped section not requested, a section, detection or discovery incomplete, the timing cut short, the companions not enabled where the input expects one, and the headers complete exactly when every stream's header state is final, as `api.md` section 5.3 has the library set it. `Shortfalls::completeness` and `Shortfalls::record`, the completeness with its list of reasons reserved at exactly their number, and the fixed-size record with the first reasons in the order of the parts and the stopped limits in the order of the limits. `insufficient_reason` and `detection_record`, what a probe that detection ends records.
+- **`diagnostics/findings.rs`**, compiled under the same condition: `Findings`, the diagnostics that a walk keeps within the diagnostics limit and the retained data, each a `Finding` that names its source, its offset and its stream, counted beyond either or where the walk's storage cannot hold it, and listed at exactly their number with a stream index only where the outcome holds the stream; and `Described`, through which a format gives each kind of its findings a severity, a code and a message of its constants module. `Diagnostic::new` takes the source and replaces `Diagnostic::of_primary`.
+- **`error/endings.rs`**: `Error::source_failed` names the source that failed, and `Error::failed_in_detection`, the failure of the primary input while detection read it, moved there from the toy probe. `PartReason::at_source` replaces `PartReason::of_primary`.
+- **`prober/requests.rs`**: `Requests`, moved from the toy walker, with `asks_for`, whether the caller asked for a part, which only a section can be skipped from.
+- **The toy format** keeps only its own: the parts that its walk finds, its `Baseline`, and its finding kinds, which implement `Described`. Its `Shortfall`, its `Finding`, its counts, its builders of the completeness and the record and its charge of a diagnostic are gone, and its walker records the library's own `Reason`.
+- `Reason::named_limit` and the parts' order `PART_ORDER` are compiled in repository builds and fuzzing as well as with `serde`.
+
+**Changed output.** Each finding kept now names its source, 8 bytes more of working memory, so a segment of 64 findings is 512 bytes larger: the expectations of three toy fixtures, `reference-behind-window`, `references-across-blocks` and `undecoded-title`, peak 512 bytes higher in 25 values of their adapters, and nothing else in any report changed. The toy format is in no published build, so `CHANGELOG.md` lists nothing; the change is recorded here for the phase gate (plan section 9.6).
+
+**Found while building.**
+- **A size that the tests corrected.** The first draft of `docs/design/limits.md` gave a finding 48 bytes, and the test that measures it gave 40: its kind of findings had one value, which takes no byte. A format's kind has several, so the test's kind has two now, and gives 48, 8 more than the toy's own finding before.
+- **A planted defect that no test caught.** The record keeps the limits that stopped a part in the order of the limits, which reading asks, but no test stopped two limits in the other order, so a record left in the order found passed every test. The recorder's test of that order stops the work units before the retained data.
+- **Lints.** Clippy's pedantic lints found an error mapped where it was only inspected, `Requests` passed by reference where a copy is smaller, and two test helpers that wrapped every result in `Some`.
+- **A duplicate (R36).** The default of `Findings` had the shape of the default of `Segments`; it binds its fields to locals first.
+- **The package's list of files.** `crates/cc-media-probe-checks/data/package-cc-media-probe.txt` names the eight new source files and no longer the moved one.
+
+**Choices made without asking, open at G3.6.**
+- The names `Shortfalls`, `Baseline`, `Findings`, `Finding`, `Described` and `Requests::asks_for`.
+- The recorder keeps the toy walker's rules as they were: a reason is recorded only against a part that the walk finds and the caller asked for, in the order of the walk's parts, and a limit is paired with the first of an event's parts that the caller asked for, in the order that the event gives them.
+- The reasons stay a plain list outside the working memory, as the toy's were, since a cause strikes a part once, so the list holds at most each part's causes. The reasons of a stream, whose number grows with the streams, join with task 16, which decides where they are kept.
+- A limit that a `companion_limited` reason names is paired and exhausted as one that `limit_exhausted` names is, since the record's rules hold it to the same (`api.md` section 5.3).
+- The headers status follows the streams alone, as reading checks it against them; a first reason of the headers beside streams whose states are all final would fail reading, so a format records one only beside a state that is not final.
+- The companions of an input that expects one are not enabled whatever befell them, since lookup ships in Phase 14, task 1, which gives the statuses `Complete` and `CutShort` of a resolver's answer.
+- Each finding names its source, at 8 bytes more of working memory, rather than one source for all the findings of a walk, which a companion's diagnostics in Phase 14 could not keep.
+- `Diagnostic::new` takes no logical offset, which joins with Phase 15, the first phase that reads a stream of several files.
+
+**Shown by planted defects.** In a scratch copy of the working tree, each defect was planted alone, with the tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| A cause recorded twice against a part | the recorder's cause recorded once; the toy report's reasons in the order recorded; the companions expected once; the walk's causes recorded once |
+| A limit paired again with a later part | the recorder's pairing of a limit; the fixed facts under a retained data of zero; the charge of an undecoded title; the declarations beyond the stream limit |
+| A skipped section recorded | the recorder's skipped section and its cause recorded once; the toy probe's skipped sections |
+| A reason before the stream inventory charged | the recorder's forgone reason; two tests of the retained data of an error before the inventory |
+| A source failure that names no source | the recorder's failing source; the toy probe's source failure |
+| The first reasons in the reverse of the parts' order | 23 tests, the golden tests and the recorder's completeness read back among them |
+| The headers complete whatever the streams | the recorder's header state that is not final |
+| A timing cut short left at its baseline | the recorder's statuses of the parts that fell short |
+| The stopped limits left in the order found | none, at first; the recorder's order of the stopped limits, written then, failed when the defect was planted again |
+| A diagnostic beyond the limit not counted | the collector's two tests of the limits; four tests of the retained data; the toy report's and the walk's counts of the diagnostics |
+| A diagnostic's stream kept beyond the outcome's streams | two tests of a refused list of streams |
+
+**Plan revision 106.** Phase 3, task 13, with the maintainer's two choices; section 7.2's module tree and the rule of the modules compiled in repository builds and fuzzing; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/api.md` section 16; `docs/design/limits.md` section 4, the finding that names its source; `docs/design/toy-format.md` section 6, the shared modules that the toy walker uses.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.23% (was 98.20%), `input/` at 98.14% and `utilities/` at 97.72%, both as before, the command line and `detect/` at 100%, and the new modules, `completeness/recording/`, `diagnostics/findings.rs`, `prober/requests.rs` and `error/endings.rs`, at 100%; the library's 559 tests with every feature (were 535), the golden tests, 53, and the serialization tests, 283, passing. Its first runs found the lints, the duplicate and the package's list of files above.
+- `cargo test --workspace --all-features`: 1,816 tests passing, 24 more than the 1,792 of the approval.
+- The scripts' tests, 156, passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature, each feature alone and every feature for the library, its binaries and its examples, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before, since the recording is not compiled there); the fuzzing copy's the same (513 to 557, were 490 to 532); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none and with `serde` alone, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The eleven planted defects, each failing the tests of the table above, the ninth only once the test of the stopped limits' order was written.
+- `git diff --check`: clean. Nothing was staged or committed.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- `FeatureDisabled` and the header state `CompressionUnavailable`, with the decompressed output, for task 14;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream and the header states other than `identified`, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, with the cases of section 5.2, for Phase 14, task 1;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 13 and of the reviews of tasks 9, 10 and 12.
+
+## 2026-12-01 — Phase 3, task 13: the review of errors, diagnostics and completeness
+
+The maintainer reviewed task 13 as staged on 2026-12-01 and found ten issues, seven P2 and three P3, with `node scripts/check.ts` and `git diff --cached --check` passing. The first changed a toy probe's result for the same input and limits, and several let the shared recorder build JSON that the strict reader refuses. Every finding holds. Each was reproduced first in a scratch copy of the staged tree, by a temporary test module of ten tests, all of which failed there, and two needed the maintainer's choice.
+
+**Questions asked and the maintainer's answers, on 2026-12-01:**
+
+| Question | Answer |
+|---|---|
+| How a kept diagnostic names its source, which task 13 had grown from 40 to 48 bytes of working memory: a list of findings that names one source for all of them, the finding 40 bytes again and the toy's reports and peaks those of revision 105; each finding keeping its source in 40 bytes, its offset stored as a plain number beside a flag rather than an `Option`; or the 48-byte finding kept, with the review's case as a regression test and the changed output listed | One source per list |
+| Which rule stands for the changelog, which plan section 9.6 and `docs/guide/stability.md` ask of every changed expectation file while this log had exempted the toy format's at tasks 6, 7 and 13: the changelog lists changes in what a published build reports, and a repository-only format's changed expectations go in the phase-gate summary alone; or every changed expectation listed under "Changed output", marked as of repository builds, with the toy changes of tasks 6 and 7 added | Published output only |
+
+**Online check, on 2026-12-01.** Keep a Changelog 1.1.0, whose format `CHANGELOG.md` follows, defines a changelog as "a curated, chronologically ordered list of notable changes for each version of a project", written because "the end users of software are human beings who care about what's in the software", and says that "the purpose of a changelog entry is to document the noteworthy difference". An expectation of the toy format records nothing that a user of a published crate receives, so the amended section 9.6 keeps its changes out of the changelog and in the phase-gate summary.
+
+**Findings, the changes and how each was shown.** "Staged" is the scratch copy of the staged tree with the temporary module; each of its tests failed as quoted.
+
+| Finding | Change | Shown |
+|---|---|---|
+| 1 (P2) The larger diagnostic entry can turn a complete probe into a partial one | `Finding` keeps no source; `Findings::new` takes the one source whose findings the list keeps and names it in each diagnostic, and the toy walk's list names the primary input. The expectations of the three toy fixtures are those of revision 105 again, byte for byte. The test of the finding's size gives 40 bytes, and a probe test keeps the review's case | Staged: one empty `PACK` element under a working memory of 3,000 bytes gave `(false, 0, 1)`, partial with no diagnostic kept and one omitted, where the test asks `(true, 1, 0)` |
+| 2 (P2) A limit can be paired with a part the walk never examined | The limit that a reason names is paired with the first of the event's parts that the walk finds and the caller asked for | Staged: a walk of discovery alone and a work-unit event over the timing and discovery; reading refused the completeness, "the limit record names … a stopped part without its first reason" |
+| 3 (P2) Reaching inventory loses earlier reportable reasons | A reason before the stream inventory is `Listing::Pending`, uncharged, and the walk's reaching the inventory charges each in the order recorded. `Shortfalls::stop` and `fail_source` keep the cause that ended the walk, the first of them, which `stopped_before_inventory` gives; the toy walker records each event that ends its walk through `Walk::stop`: a work unit or a read refused, the input's end inside an element or a list or before the first element, a range that left the window, and storage that does not fit | Staged: a reason of the tags before the inventory, then the inventory; reading refused the completeness, "the reasons of a completeness disagree with its statuses or its record". A damaged structure, then a work-unit event: the stop named the damaged structure |
+| 4 (P2) A source failure marks already completed parts incomplete | `fail_source` takes the parts that the failure cut short; the toy walk passes every part that it finds, since a toy walk completes none before its end. A test of the recorder and one of `Error::source_failed` name source 2 | Staged: a failure of source 2 after the inventory gave discovery the reason `SourceFailed` |
+| 5 (P2) Reason detail breaks deduplication and the fixed-size record | A cause is compared without its detail (`PartReason::same_apart_from_detail`, compiled now in repository builds and fuzzing too); the report's list charges a reason at its entry and its detail's length, and gives up the same; the record's first reasons, and detection's, drop the detail (`without_detail`) | Staged: two details recorded the cause twice, `2` where `1`; one first reason with a detail, refused by reading, "… or holds a first reason with a detail" |
+| 6 (P2) Detection turns storage exhaustion into a false stop | `detection_record` pairs with detection only the limit that its first reason names, which it marks exhausted itself, and counts the diagnostics that it is given; any other limit exhausted stopped no part. The toy probe gives 0, since detecting a toy file gives no diagnostic | Staged: the diagnostics limit at 0 with one diagnostic omitted; reading refused the record, "a limit record pairs the diagnostics limit with a part, or holds it as exhausted without an omitted diagnostic" |
+| 7 (P2) The header-status tests pass with invalid completeness records | The recorder's tests record the headers' shortfall, give each header state a reason that reading allows it, `NotAttempted` none, and the test of every part a stream whose header is not final; every completeness and record that they build reads back through the strict reader with `serde` | Staged: both tests' completeness, refused by reading, "the reasons of a completeness disagree with its statuses or its record" |
+| 8 (P3) The changed golden output is missing from the changelog | No output of the task changes now (finding 1). Plan section 9.6, `CLAUDE.md`, `CONTRIBUTING.md` and `docs/guide/stability.md` section 4.1 say that the changelog lists changes in what a published build reports, and a repository-only format's changed expectations go in the phase-gate summary alone | Reading: the three fixtures' diffs against revision 105, and the earlier entries of tasks 6 and 7 |
+| 9 (P3) The G3.6 open list drops the task 12 review decisions | Task 13's open list names the choices of the reviews of tasks 9, 10 and 12 for G3.6, and below | Reading: the open lists of the two entries |
+| 10 (P3) The collector documentation names the wrong exhausted limit | The module's and `record`'s documentation name the diagnostics limit beyond itself and the retained data beyond the retained data | Reading; the collector's test of the retained data already showed it |
+
+**Found while fixing.**
+- **An item dropped beside finding 9.** Task 13's open list had dropped the BSD 3-Clause notice in the documentation of any binary distribution too; it is back.
+- **A third test with a record that reading refuses.** Once every test of the recorder read its completeness back, the test of a list that cannot be reserved failed: it counted omitted declarations and references beside a damaged structure, where reading asks for the limits that stopped their parts. It records the stream limit against discovery and the retained data against the companions now.
+- **The end of a walk.** A stop kept apart needs every event that ends a walk to say so; recorded as a plain shortfall, ten tests failed, the toy probe's stops before the inventory among them. A walk that ends at a damaged first element after the inventory records no stop, since nothing reads the cause past the inventory.
+- **Detection's own exhaustion.** `detection_record` exhausts the limit that its reason names, which the toy probe's rejection did before it; left unexhausted, three tests failed.
+- **The recorder's tests.** With the new tests the file passed 500 lines, so it is a directory of three modules beside their shared `support.rs`, as `prober/tests/` is, and the package's list of files names the five.
+
+**Choices made without asking, open at G3.6.**
+- `Shortfalls::stop` as the way a walk says that an event ended it, keeping the first such cause, so that a diagnostic that the walk's storage cannot hold, recorded after the truncation that it reports, never takes the truncation's place, as the toy walker's rule since the review of task 7 has it; a source failure is a stop too.
+- A reason's detail is charged at its length, as its clone holds it, and a reason whose detail the retained data cannot hold is counted whole rather than kept without its detail.
+- `detection_record` takes the diagnostics that detection counted as a number, which the toy probe gives as 0.
+- `Findings::new` replaces the list's `Default`, so a list cannot be made without its source; a walk that reads several sources decides in Phase 14, task 1, whether it keeps one list for each, under one diagnostics limit, or findings with their own source.
+
+**Shown by planted defects.** In a scratch copy of the fixed tree, each defect was planted alone, with the tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| A finding 8 bytes larger | the finding's size; the probe of an empty packet under 3,000 bytes of working memory |
+| A limit paired with a part that the walk does not find | the recorder's pairing with a part that the walk finds |
+| A pending reason left uncharged at the inventory | the recorder's reason before the inventory |
+| The first reason named as the stop | the recorder's cause that ended a walk |
+| The toy walk's stops recorded as plain shortfalls | ten tests: the toy probe's two stops before the inventory and its observed details, the walker's stop before the inventory, the prober's four tests of an error's retained data and diagnostics and its truncation kept as the cause, and the fuzzing target's stopped walk |
+| A source failure against every part | the recorder's failing source |
+| A cause recorded again for another detail | the recorder's detail |
+| A detail kept uncharged | the recorder's detail |
+| A first reason with its detail | the recorder's detail |
+| Every exhausted limit stopping detection, no diagnostic counted | the record of a limit that only kept a diagnostic from being stored |
+| The limit of detection's reason not exhausted | the record of why detection lacked data; the prober's two tests of the read limit |
+
+**Plan revision 107.** Phase 3, task 13, its record with the review and the maintainer's two choices at it; section 9.6, the changelog's entries for a published build's output alone; the status line; Appendix E. `CLAUDE.md`'s quality bar of changed output changed with section 9.6, and `CONTRIBUTING.md`'s rule with it.
+
+**Documents.** `docs/design/api.md` section 16; `docs/guide/stability.md` section 4.1; `docs/design/limits.md` section 3, the pending reasons and the charge of a detail, and section 4, the finding without a source of its own; `docs/design/toy-format.md` section 6. The three toy fixtures' expectations are those of revision 105, and `CHANGELOG.md` is unchanged, since no published output changed. The package check's list of the library's files.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.23%, as before, `input/` at 98.14% and `utilities/` at 97.72%, both as before, the command line and `detect/` at 100%, and the changed modules of `completeness/recording/`, `diagnostics/findings.rs`, `error/endings.rs` and `prober/requests.rs` at 100%. The lines of the toy walker that no test reaches are those that none reached before: a header read past a forward-only input's window, which no read of the walk meets, a header that does not parse, and a limit that refused the check of the input's end. The library's 565 tests with every feature (were 559), the golden tests, 53, with the three fixtures' expectations as at revision 105, and the serialization tests, 283, passing.
+- `cargo test --workspace --all-features`: 1,822 tests passing (were 1,816).
+- The scripts' tests, 156, passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before, since the recording is not compiled there); the fuzzing copy's the same (521 to 563, were 513 to 557, two more without `serde`, whose two tests of the strict reader run in every build now and read back only with it); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none and with `serde` alone, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The eleven planted defects, each failing the tests of the table above.
+- `git diff --check`: clean. Nothing was staged or committed, and the index is as the maintainer staged it.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- `FeatureDisabled` and the header state `CompressionUnavailable`, with the decompressed output, for task 14;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream and the header states other than `identified`, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, and how a walk that reads several sources keeps their findings, with the cases of section 5.2, for Phase 14, task 1;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 13 and of the reviews of tasks 9, 10, 12 and 13.
+
+## 2026-12-01 — Phase 3, task 13: the second review of errors, diagnostics and completeness
+
+The maintainer reviewed revision 107 of task 13 as staged on 2026-12-01 and found nine issues, six P2 and three P3, with `node scripts/check.ts` and `git diff --cached --check` passing and the first review's probe of 3,000 bytes of working memory fixed. Every finding holds. The first eight were reproduced first in a scratch copy of the staged tree, by a temporary module of nine tests beside a counting allocator, all of which failed there; the ninth changes how often a walk scans its reasons and no result, so it was shown by reading. No question was needed: the review named each fix, and plan section 7.5 gives the rules for a text that a walk holds until a report takes it ("Charge before reserving", "Changing owner") and for data that a limit leaves out ("Paths").
+
+**Online check, on 2026-12-01.** The Rust standard library's documentation says that "a `String` is made up of three components: a pointer to some bytes, a length, and a capacity", so moving one hands over its buffer, and of `Option::take` that it "takes the value out of the option, leaving a None in its place", which is how the report's list now takes each kept text from the recorder without a copy. Of `String::try_reserve_exact` it says that "the allocator may give the collection more space than it requests", so a text is charged at the capacity read back after its reservation, as every buffer of the budget is.
+
+**Findings, the changes and how each was shown.** "Staged" is the scratch copy of the staged tree with the temporary module; each of its tests failed as quoted. "Fixed" is the same scenario in a scratch copy of the fixed tree, with the same allocator.
+
+| Finding | Change | Shown |
+|---|---|---|
+| 1 (P2) Omitted reason text remains allocated outside both budgets | What the recorder compares and keeps of a reason, its cause, holds no detail: `Reason::without_detail` builds it from the kind, the limit and the feature. A detail's text is copied only once a counter's charge fits, at exactly its length (`Budget::try_retain_copy`, `Budget::try_hold_copy`): the retained data pays for the text of a reason that the report's list keeps, and the working memory for one that waits for the stream inventory, which the inventory hands over to the retained data, checked first, and which a walk that ends before the inventory frees with its storage (`Shortfalls::release`, from `Walk::release`). A reason that the list cannot keep holds none, and neither does the cause that ended a walk, which an error keeps at a fixed size | Staged: a 256 KiB detail recorded against three parts under a retained data and a working memory of 0: the three omitted reasons held 786,432 bytes of text, 787,072 bytes live, as the review measured; a stop with that detail before the inventory held 786,432 bytes of waiting text, and its cause 262,144, beside no charge. Fixed: no text and 736 bytes live, the list of three reasons; the stop under limits of 0 holds nothing, and under the default limits its three texts are charged to the working memory, 786,432 bytes, which their release returns to 0 |
+| 2 (P2) Building the report duplicates charged reason text | `Shortfalls::hand_over` moves each kept reason into the report's list with its text, which `PartReason::detailed` takes over; the record's first reasons are the recorder's causes, which hold no detail, and `PartReason::without_detail` is gone | Staged: building the completeness of one reason with a 256 KiB detail allocated 524,440 bytes more at its peak, as the review measured, and the list's text was a copy. Fixed: 760 bytes more, and the list's text is the recorder's allocation |
+| 3 (P2) Event order can give detection's limit to another part | A limit that a reason names is paired with the first of the event's parts in the order of the parts, so detection, which comes first, takes it wherever the event named it | Staged: a work-unit event over discovery, then detection; reading refused the completeness, "a limit that stopped detection is recorded as stopping another part first" |
+| 4 (P2) The recorder accepts a scoped limit against an unrelated part | A reason that names a limit is recorded only against a part that the limit can stop (`Limit::can_stop`, with its table, compiled where the recorder runs too); the listing test reads its record back | Staged: the listing test's record, refused by reading, "a limit that only one activity charges stands against a part of another activity" |
+| 5 (P2) Detection loses limits named by later candidates | `detection_record` takes every check's cause that the error keeps, its reason and its candidates', and pairs with detection, in the order of the limits, each limit that one of them names; the toy probe passes them. `api.md` section 16 no longer says that only the first reason's limit is paired | Staged: an undetermined format whose first candidate could not be checked for an unavailable range and whose second was stopped by the read limit; reading refused the error, "an error record says that a limit of detection stopped another part first, or names a part that its probe never reached" |
+| 6 (P2) A detection I/O failure discards earlier omissions | `Error::failed_in_detection` takes the budget and the diagnostics that detection counted, and builds its record through `detection_record`, with the limits that the budget exhausted; the toy probe passes its budget and 0 | Staged: the collector counted one diagnostic under a diagnostics limit of 0 and exhausted the limit, then detection's source failed; the error's record gave 0 omitted and the limit not exhausted, `(0, false)`, where the budget held it exhausted |
+| 7 (P3) The companion-failure test constructs an unreadable error | The test names a failed companion that the observations' source table holds, during discovery, and reads the error back | Staged: reading refused the test's error, "a member names a source that its source table does not hold" |
+| 8 (P3) The header test round-trips only part of the promised report | The test's streams are numbered 0 and 1, and the report around the recorder's headers status is a fixture whose reasons of the headers name stream 1, read back whole, since a stream's reason joins the recording with the header assembler of task 16 | Staged: the recorder's completeness in a report of those two streams, refused by reading, "a reason that a report's records state is neither kept, first nor counted among the omitted reasons"; the same report with the stream named read back |
+| 9 (P3) Every toy element rescans reasons already processed | `reach_inventory` returns at once once the walk reached the inventory | Reading; the plant of the scan fails no test, as it changes no result |
+
+**Found while fixing.**
+- **The toy walk's release of the waiting texts.** Its plant failed no test, since a toy walk records no detail of its own; a walker test now gives one and checks that the walk's release returns its working memory.
+- **The comparison apart from the detail.** The recorder compares causes that hold no detail by equality, so `same_apart_from_detail` is the strict reader's alone again, compiled with `serde` as at revision 105.
+- **A rule stated wrongly twice.** The sentence of `api.md` section 16 that the fifth finding read also stood in the plan's record of task 13; both now say what the first review fixed, that detection pairs no limit that only kept a diagnostic from being stored.
+- **A text that the working memory leaves out.** Section 5.3 of `api.md` listed the counters that stop no part; it now names one that only kept a reason's detail out of its reason.
+
+**Choices made without asking, open at G3.6.**
+- A text that waits for the inventory is copied once for each part that its reason strikes, each copy charged, as the report's list keeps one for each; one that the working memory cannot hold is left out, with the limit exhausted and no part stopped, as a path is, and the reason waits without it, rather than ending the walk as storage that the working memory cannot hold does, or being counted whole at the inventory as a reason whose text the retained data cannot hold is.
+- A limit is paired with the first of an event's parts in the order of the parts for every event, rather than detection first and the event's order otherwise; the toy's events name their parts in that order, so no expectation changed.
+- `detection_record` pairs the limits of every check's cause rather than being scoped to one check, since the ambiguous detection of task 18 keeps several.
+- `Error::failed_in_detection` takes the budget and builds its record, rather than taking a record that its caller built.
+- A limit that can stop none of an event's parts is neither recorded nor paired by the recorder.
+- The header test's report is a fixture of the Matroska format with the sample usage and source entry of the model's tests.
+
+**Shown by planted defects.** In a scratch copy of the fixed tree, each defect was planted alone, with the tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| An omitted reason keeping its text | the recorder's reason that the list cannot keep |
+| The recorded reason keeping its detail | six: the recorder's moved detail and five of its texts |
+| The cause that ended a walk keeping its detail | the recorder's waiting text that no list keeps |
+| A waiting text held uncharged | the recorder's text handed over at the inventory and its waiting text that no list keeps |
+| A waiting text not freed at the end of a walk | the recorder's waiting text that no list keeps |
+| A waiting text not freed where the list cannot keep it | the recorder's waiting text that no list keeps |
+| The toy walk not freeing the waiting texts | the walker's release of a waiting text, added for it |
+| The list copying the text | the recorder's moved detail and its text handed over |
+| A limit paired in the order of the event | the recorder's pairing of detection whatever the order, and its pairing with a part that the walk finds |
+| A limit recorded against a part that it cannot stop | the recorder's pairing with the first part that the limit can stop |
+| Only the first reason's limit paired | the record of every limit that a check's cause names |
+| A detection failure without what detection recorded | the error's record of what detection recorded before its source failed |
+| Every element scanning the reasons again | none, as no result changes |
+
+**Plan revision 108.** Phase 3, task 13, its record with the second review; the status line; Appendix E.
+
+**Documents.** `docs/design/api.md` sections 5.3 and 16; `docs/design/limits.md` section 3, where a reason's text is held and charged, and section 4, the waiting text among the walk's buffers. The toy fixtures' expectations and `CHANGELOG.md` are unchanged, since no output changed. The package check's list of the library's files.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.23%, as before, `input/` at 98.16% (was 98.14%) and `utilities/` at 97.72%, as before, the command line and `detect/` at 100%, and the changed modules of `completeness/recording/`, `completeness/reason.rs`, `completeness/part_reason.rs`, `error/endings.rs`, `input/budget/text.rs` and `prober/limit.rs` at 100%. The library's 574 tests with every feature (were 565), the golden tests, 53, with every expectation as before, and the serialization tests, 283, passing.
+- `cargo test --workspace --all-features`: 1,831 tests passing (were 1,822).
+- The scripts' tests, 156, passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before); the fuzzing copy's the same (529 to 571, were 521 to 563); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none and with `serde` alone, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The thirteen planted defects, each failing the tests of the table above but the last, which changes no result.
+- `git diff --check`: clean. Nothing was staged or committed, and the index is as the maintainer staged it.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- `FeatureDisabled` and the header state `CompressionUnavailable`, with the decompressed output, for task 14;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream and the header states other than `identified`, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, and how a walk that reads several sources keeps their findings, with the cases of section 5.2, for Phase 14, task 1;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 13 and of the reviews of tasks 9, 10, 12 and 13, the second of task 13 among them.
+
+## 2026-12-01 — Phase 3, task 13: the third review of errors, diagnostics and completeness
+
+The maintainer reviewed revision 108 of task 13 as staged on 2026-12-01 and found six issues, three P2 and three P3, with `node scripts/check.ts` and `git diff --cached --check` passing. Every finding holds. Each was reproduced first in a scratch copy of the staged tree, by a temporary module of five tests of the recorder and one of the walker, all six of which failed there; the second needed the test hook of an allocator that refuses a reason's text, which the fix adds, installed in the copy too. No question was needed: the review named each fix, and plan section 7.5 gives the rule of a reservation that the allocator refuses after its charge fit, which names the working memory.
+
+**Online check, on 2026-12-01.** The Rust standard library's documentation says of `try_reserve_exact` that "if the capacity overflows, or the allocator reports a failure, then an error is returned", the refusal that the budget names as the working memory, and of `Option::take_if`, stable since Rust 1.80, that it "takes the value out of the option, but only if the predicate evaluates to `true`", which the unit tests' hook uses to refuse one reservation. The Rust reference says that "only the generic parameters listed in the `use<..>` bound will be captured" by a return-position `impl Trait`, which lets the recorder walk the parts that a reason strikes while it records them, since the edition of 2024 captures every lifetime in scope otherwise.
+
+**Findings, the changes and how each was shown.** "Staged" is the scratch copy of the staged tree with the temporary tests; each failed as quoted. "Fixed" is the same tests in a scratch copy of the fixed tree, where all six pass.
+
+| Finding | Change | Shown |
+|---|---|---|
+| 1 (P2) A terminal reason can crowd out the error's diagnostic | A cause that ends a walk before the stream inventory frees the text of each reason that waits for it, as it ends, since the walk's error keeps no list, and the walk holds no text of a reason recorded then or after (`Shortfalls::end`) | Staged: a walk under a working memory of 3,000 bytes stopped with a detail of 900 bytes against its three parts, then recorded a diagnostic: the stop held 2,700 bytes, and the diagnostic was counted and not kept, with the working memory exhausted, `(2700, 1, [WorkingMemory])`, where an empty detail left it kept. Fixed: the stop holds nothing, and the diagnostic is kept |
+| 2 (P2) An allocation failure is reported against the wrong limit | A reason that the list cannot keep marks the limit that refused it, the one that the failed charge or copy names: the working memory where the allocator refused its text (`listed`) | Staged, with the hook: a reason with a detail after the inventory under the default limits, whose text the allocator refused, was omitted beside no limit exhausted, and the completeness then marked the retained data, `([], 1, false, true)`. Fixed: `([WorkingMemory], 1, true, false)` |
+| 3 (P2) A detection I/O failure erases an earlier check's cause | Detection records through the shared recorder, `Shortfalls::of_detection`, whose one part is detection: a check's cause falls short against it, the cause that ends detection stops it, and `Error::failed_in_detection` takes that recorder and fails it, so the record keeps what detection recorded before the failure. `detection_record` is gone, and the toy probe passes the recorder to both of detection's endings | Staged: the read limit exhausted as an earlier check would have, then a failure: the record held the limit exhausted, paired it with no part and kept `SourceFailed` as detection's first reason, `(true, None, Some(SourceFailed))`. Fixed: the check's cause is detection's first reason, and the limit is paired with detection |
+| 4 (P3) Reading the fixed-size record directly can produce invalid JSON | The limit that refused a reason is marked exhausted as the omission becomes final: after the inventory, at it, and where the list is given up (`omitted`, `Shortfalls::omit_reasons`), rather than by `completeness` | Staged: a reason after the inventory under a retained data of 0, the record built directly: one reason omitted beside no limit exhausted, and reading refused it, "a limit record that counts an omitted reason has no first reason or has not exhausted the retained data or the working memory" |
+| 5 (P3) The recorder allows Diagnostics to stop discovery | `Limit::can_stop` refuses the diagnostics limit for every part, so the recorder records no reason of it; the scope of a limit, which the reader's check of a probe that never ran its prober reads, is `Limit::in_scope_of`, in which the diagnostics limit stays for every part | Staged: the diagnostics limit's reason against the toy's parts was recorded against discovery and paired with it, and reading refused the record, "a reason names the diagnostics limit, which stops no part" |
+| 6 (P3) A filtered-out limit can still become the terminal cause | A cause ends a walk only where it strikes one of its parts, as the record decides (`Shortfalls::affected`); one that strikes none records nothing and ends nothing | Staged: a stop of the stream limit against the companions before the inventory ended the walk with it, and reading refused the error of kind `NoStreamInventory`, "an error's limit reason names a limit that its record does not say stopped a part" |
+
+**Found while fixing.**
+- **The scope of a limit and what it stops.** The reader's check of an error whose probe never ran its prober held each exhausted limit to `Limit::can_stop`; with the diagnostics limit refused there, it would have refused the error of a source failure in detection beside a diagnostic counted, the second review's case. The scope moved to `Limit::in_scope_of`, which `LimitRecord::exhausted_limits_in_scope_of` reads.
+- **An allocator that refuses a reason's text in the unit tests.** The unit tests could have the allocator refuse a list alone; `Budget::refuse_next_retained_reservation` has the allocator refuse the next reservation charged to the retained data once its charge fits, on the real path of the charge, in the unit tests alone.
+- **Detection and the scope rule.** Through the shared recorder, a check's cause that names a limit which cannot stop detection, the stream limit or the diagnostics limit, is recorded against nothing, where `detection_record` paired it with detection, which reading refuses.
+- **The walk's release.** Since a walk's end frees the waiting texts, `Walk::release` frees only those of a walk that ended before the inventory with no cause recorded; its rustdoc says so, and its test records the text with `fall_short`, since a stop holds none now.
+
+**Choices made without asking, open at G3.6.**
+- A cause that strikes none of its parts records nothing and ends nothing, rather than ending the walk without a cause that an error could name; a walk that stops so is wrong, and each stop of the toy walk strikes discovery.
+- A walk that ended before the inventory holds no text of a reason recorded at its end or after it, by `stop`, `fail_source` or `fall_short`.
+- The limit that refused a reason is marked as the reason is omitted, rather than kept with each reason and marked when a record is built.
+- Detection records through a `Shortfalls` whose one part is detection, rather than a type of its own; the toy probe makes it before detection, and its one check stops it with its cause. A detection that finds a format frees the texts that its checks' causes hold, which the toy's never hold, since its one check records nothing before it ends.
+- With the detection of task 18, an undetermined format keeps each check's cause among its candidates in the order recorded, so that the first reason of detection, the first recorded, is the first candidate's cause, as reading asks.
+- `Limit::can_stop` refuses the diagnostics limit beside a part of a newer version too, while `in_scope_of` keeps every part in its scope.
+- The test hook refuses one reservation, the next that the retained data is charged for.
+
+**Shown by planted defects.** In a scratch copy of the fixed tree, each defect was planted alone, with the tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| A walk's end keeping the texts that wait | the recorder's waiting text that no list keeps |
+| A stop holding its own text | the recorder's waiting text that no list keeps, and the walker's diagnostic after a stop whose reason carries a detail |
+| An omission marking the retained data whatever refused it | the recorder's text that the allocator refuses |
+| The omission's limit marked by the completeness alone, as staged | the recorder's limit marked as the omission becomes final, its reason that the retained data cannot hold, and its text that the allocator refuses |
+| An omission at the inventory not marking its limit | the recorder's limit marked as the omission becomes final, and its reason pending until the walk reaches the inventory |
+| A list given up without its limit | four: the recorder's reason that the retained data cannot hold, its reasons counted where the list cannot be reserved, its texts given up with such a list, and the prober's reasons of a report whose list the allocator refuses |
+| The diagnostics limit able to stop a part | the recorder's part that the diagnostics limit stops none of |
+| The check of a probe that never ran its prober held to what a limit can stop | the error's record of what detection recorded before its source failed |
+| A cause that strikes no part ending the walk | the recorder's walk ended only by a cause that strikes one of its parts |
+| A detection failure starting its record afresh | the error's cause of a check that a limit stopped before detection's source failed |
+
+**Plan revision 109.** Phase 3, task 13, its record with the third review; the status line; Appendix E.
+
+**Documents.** `docs/design/api.md` section 5.3, the first reason of detection of a source failure while detection reads, and section 16; `docs/design/limits.md` section 3, the limit that an omitted reason marks and the texts that a walk's end frees. The toy fixtures' expectations and `CHANGELOG.md` are unchanged, since no output changed.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.24% (was 98.23%), `input/` at 98.18% (was 98.16%) and `utilities/` at 97.72%, as before, the command line and `detect/` at 100%, and the changed modules of `completeness/recording/`, `completeness/record.rs`, `error/activities.rs`, `error/endings.rs`, `prober/limit.rs`, `input/budget/account.rs` and the toy walk's state at 100%, and `input/budget/growth.rs` but for the three lines of a real capacity that differs from the charge, which no test reached before either. The library's 580 tests with every feature (were 574), the golden tests, 53, with every expectation as before, and the serialization tests, 283, passing.
+- The workspace's tests in the check, 1,837 passing (were 1,831).
+- The scripts' tests, 156, passing.
+- The six reproductions, failing in the copy of the staged tree as the table says, and passing in a copy of the fixed tree.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before); the fuzzing copy's the same (536 to 578, were 529 to 571); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none and with `serde` alone, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The ten planted defects, each failing the tests of the table above.
+- `git diff --check`: clean. Nothing was staged or committed, and the index is as the maintainer staged it.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- `FeatureDisabled` and the header state `CompressionUnavailable`, with the decompressed output, for task 14;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream and the header states other than `identified`, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, and how a walk that reads several sources keeps their findings, with the cases of section 5.2, for Phase 14, task 1;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 13 and of the reviews of tasks 9, 10, 12 and 13, the second and third of task 13 among them.
+
+## 2026-12-01 — Phase 3, task 13: the fourth review of errors, diagnostics and completeness
+
+The maintainer reviewed revision 109 of task 13 as staged on 2026-12-01 and found five issues, two P2 and three P3, with `node scripts/check.ts` and `git diff --cached --check` passing, and the staged output matching `HEAD` with the strict reader accepting every result across 18,209 toy-probe cases. Every finding holds. The first two concern the shared recorder where a walk records a reason with a detail before it reaches its stream inventory, which the toy walk never does, so they were reproduced through the recorder and the walker with a detail given by the test. A temporary module of four tests, three of the recorder and one of the walker, ran in a scratch copy of the staged tree: the tests of the first, second and fourth findings failed there, and that of the third passed, as the review found, since the third concerns `api.md` alone. No question was needed: the review named each fix, and plan section 7.5, "Optional memory gives way", gives the order in which optional memory gives way, a cache's blocks before what costs more to lose.
+
+**Online check, on 2026-12-01.** SQLite's documentation of its dynamic memory allocation, section 1, says that where an allocation fails, "SQLite will first attempt to free memory from unpinned cache pages then retry the allocation request", and section 3.5 that past its soft heap limit "SQLite will first attempt to free cache memory before continuing with the allocation request": optional memory is given back first and the request asked again, as `Budget::require` does. The Linux kernel's shrinker interface weighs what a cache gives back by `seeks`, the "relative cost to recreate one object", and trims harder what costs nothing to recreate ([kernel-internals.org, the shrinker API](https://kernel-internals.org/mm/shrinker/)): a cache block costs a read to take again and a reason's text costs its detail, so the blocks are given back first. Both confirm the order of the fix; neither decides which text goes first, which is a choice below.
+
+**Findings, the changes and how each was shown.** "Staged" is the scratch copy of the staged tree with the temporary tests, which take the staged signatures; "fixed" is the same tests in a scratch copy of the fixed tree, where all four pass.
+
+| Finding | Change | Shown |
+|---|---|---|
+| 1 (P2) Optional reason text can end an otherwise viable walk | A buffer that the walk requires takes back the texts of the reasons that wait for the stream inventory once the sources gave back their optional blocks, the one recorded last first, one at a time, with the charge asked again after each step (`Rooms`, the recorder's `Room`, `Budget::require`); a buffer that a read requires, which the source refuses before it reads, is asked for again once the walk gave back a text (`fill!`). A text given back marks the working memory exhausted without a part that it stopped, as a text left out at first does | Staged: a reason that the walk went on after, with a text of 900 bytes against the toy's three parts under a working memory of 3,000 bytes, held 2,700 bytes; the next diagnostic was counted and not kept, and the walk ended on the working memory, `(2700, 1, true, [WorkingMemory])`, where an empty detail kept the diagnostic and went on. Fixed: `(2700, 0, false, [WorkingMemory])`, the diagnostic kept, the walk going on and the three texts given back |
+| 2 (P2) A larger cache can remove detail from the report | A text that waits and does not fit takes back the source's optional blocks before it is left out, as a required buffer does (`held`, through `Budget::require` with the walk's source as its room), and never another text; `Shortfalls::fall_short` and the walker's `fall_short` take the room | Staged: a cache of 64-byte blocks under a working memory of 128 bytes that had read the ranges of two blocks: with one block, 64 bytes held, it kept `bad field`; with two, 128 bytes held, it left the text out and marked the working memory exhausted. Fixed: both keep it with nothing exhausted, the cache of two holding one block after |
+| 3 (P3) The detection contract omits earlier non-limit causes | `api.md` section 5.3: where the source fails while detection reads, the first reason of detection is the earliest check's cause, whatever it is, with a limit that it names paired with detection, and `SourceFailed` only where no check recorded a cause; the rustdoc of `Shortfalls::of_detection` and `Error::failed_in_detection` say so, and a test holds `RangeUnavailable` and `TruncatedInput` | No defect of the code: in the staged copy an earlier `RangeUnavailable` and an earlier `TruncatedInput` each stayed the first reason, and both records read back, as the review found |
+| 4 (P3) A zero-length list consumes the simulated allocation failure | The test hook fires only for a reservation charged at a size above 0 (`try_charge_capacity`): an empty text and a list, which is charged only for the room beyond its entries and which `refuse_lists_of` refuses, leave it for the next | Staged: after `refuse_next_retained_reservation`, `try_list::<PartReason>(0)` gave `WorkingMemory` and the copy of `bad field` after it was kept, `(Err(WorkingMemory), Ok(9))`. Fixed: `(Ok(0), Err(WorkingMemory))` |
+| 5 (P3) The working-memory diagram gives the wrong rule for optional text | The diagram of `docs/design/limits.md` section 4 asks which buffer did not fit: a cache block beyond the first, reused with nothing marked; a reason's text that waits, which takes back the sources' blocks and is otherwise left out with the working memory exhausted and nothing stopped; or a required buffer, which takes back the blocks, then the texts, the one recorded last first, before it stops the activity. A reservation that the allocator refuses joins the same question. The table's row says the same | Read: the row said that a text left out marks the working memory exhausted, while the diagram's only optional branch marked nothing. The new diagram rendered in headless Chromium with Mermaid 11.4.1, 12 nodes and no error |
+
+**Found while fixing.**
+- **The buffers that a read requires.** The cache's first block and the window's prefix, ring and chunk are required too, and each named the working memory without a room (`Budget::require(None, …)`), so a text that waits could end a walk at a read as it could at a buffer of the walk's own. The fill takes a room and asks for the read again once it gave back memory (`fill_rest`, `fill!`); a read that the source gives at once reads what it holds, which needs no buffer, as `InternalSource::read_now` now says, so only the reads that ask the input are asked again. The walk passes its recorder, and the toy's detection none, since its one check records its cause only once it read.
+- **`Budget::require` asked its room once.** A room that gives back in steps, the blocks and then each text, needs the charge asked again after each step; `require` now asks until the charge fits or the room gives no more. Each step gives back memory that the room held, so the steps end.
+- **The report's own reasons.** The reasons that the building of a report records come after the stream inventory, where no text waits, so they pass `NoOptionalMemory`, as the module's rustdoc says.
+- **A reference that the third review's sentence made ambiguous.** In `api.md` section 5.3, the sentence on a source failure in detection that revision 109 extended ends with the reviews of task 13, so the next sentence's "As the maintainer chose at that review" read as theirs; it named the fourth review of the third slice's first part, and now says so.
+- **The walker's tests at R31's limit.** `toy/walker/tests.rs`, 468 lines, could not take the new tests: it became `toy/walker/tests/`, with the helpers that the walker's modules' tests read in `support.rs`, the walks in `walks.rs` and the walker's memory in `memory.rs`, and the package list follows.
+
+**Choices made without asking, open at G3.6.**
+- The texts that wait are given back one at a time, the one recorded last first, and only as many as the buffer needs, rather than all at once or the largest first: the earliest causes keep their details, and a buffer a little short costs one text.
+- A text that waits takes back the sources' optional blocks but never another text, so a later text never takes the place of an earlier one.
+- A text given back marks the working memory exhausted without a part that it stopped, as a text left out at first does, since the report keeps the reason without its detail.
+- A buffer that a read requires is asked for again at the fill, with a room that the caller gives, rather than with a room inside each source; the source refuses before it reads, so the read asked again reads what the refused one would have. A source that takes back another source's optional blocks waits for Phase 14, which opens several.
+- The toy's detection gives its reads no room, since nothing that it records waits while it reads.
+- The test hook fires for a reservation charged at a size above 0, so no list takes it up, an empty one or not.
+
+**Shown by planted defects.** In a scratch copy of the fixed tree, each defect was planted alone, with the tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| A required buffer that asks its room once, as staged | the two rooms that give back in order, and the walker's texts given back to a buffer that it requires |
+| The walk's diagnostics taking back no text | the walker's texts given back to a buffer that it requires |
+| The text recorded first given back first | the recorder's texts given back the one recorded last first, and the walker's texts given back to a buffer that it requires |
+| A text given back marking nothing | the same two |
+| A buffer that a read requires asked for once | the fill's read asked again once the room gave back memory |
+| The texts given back before the source's blocks | the two rooms that give back in order, and the walker's blocks taken back before the texts |
+| A text that waits taking back no block, as staged | the recorder's text that takes back the cache's blocks, and its text that does not fit once they are given back |
+| A detection failure starting its record afresh | the error's two tests of an earlier check's cause, one that a limit stopped and one that names no limit |
+| The hook taken up by a reservation of nothing, as staged | the hook's test of a reservation that needs an allocation |
+
+**Plan revision 110.** Section 7.5, "Optional memory gives way": the text of a reason that waits for the stream inventory is optional memory, which takes back the sources' optional blocks before it is left out and which a required buffer takes back, the one recorded last first, before it stops the activity. Phase 3, task 13, its record with the fourth review; the status line; Appendix E.
+
+**Documents.** `docs/design/api.md` section 5.3, the first reason of detection of a source failure while detection reads, and section 16; `docs/design/limits.md` section 3, the texts that wait as optional memory, and section 4, the table of buffers, the diagram of the working memory and the buffers that a read requires; `docs/design/toy-format.md` section 3, the budget. The toy fixtures' expectations and `CHANGELOG.md` are unchanged, since no output changed.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed, three times, the last on the final tree with this entry, with the library's line coverage at 98.25% (was 98.24%), `input/` at 98.21% (was 98.18%) and `utilities/` at 97.72%, as before, the command line and `detect/` at 100%, and the same 213 lines uncovered as before: every new line is covered, and the uncovered lines of the changed modules are lines that no test reached before, three in `input/budget/growth.rs`, the default `observed_length` of `input/internal.rs`, and the toy walker's refusals of the allocator and its rarer endings. The first run found six lines uncovered that were covered before, where rustfmt had split one call of `fill!` over six lines and LCOV counted its untaken branch on each, and the retry in `fill_now`, which no source can reach; a local binding and the retry's removal from `fill_now` gave them back.
+- The workspace's tests in the check, 1,846 passing (were 1,837).
+- The scripts' tests, 156, passing.
+- The four reproductions: in the copy of the staged tree, the three of the first, second and fourth findings failing as the table says and the third passing, as the review found; in a copy of the fixed tree, all four passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before); the fuzzing copy's the same (545 to 587, were 536 to 578); and the compiler-only copy's four doc tests failing with E0659, by design.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none and with `serde` alone, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The nine planted defects, each failing the tests of the table above; the fifth was planted again in a copy of the final tree, after the retry left `fill_now`, and failed the same test.
+- The diagram of `docs/design/limits.md` section 4, rendered in headless Chromium with Mermaid 11.4.1: 12 nodes, no error, and no label over another.
+- `git diff --check`: clean. Nothing was staged or committed, and the index is as the maintainer staged it.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers' and the values' fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- `FeatureDisabled` and the header state `CompressionUnavailable`, with the decompressed output, for task 14;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream and the header states other than `identified`, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, for task 18;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.2, for Phase 14, task 1;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 13 and of the reviews of tasks 9, 10, 12 and 13, the second, third and fourth of task 13 among them.

@@ -17,9 +17,10 @@
 
 //! The toy container's walker (`docs/design/toy-format.md` section 2.4), written once as `async` code over the
 //! internal source (D8): one traversal in file order with an explicit stack, which declares the streams and keeps
-//! the titles, the companions, the diagnostics and the reasons that each part that the walk finds fell short. Its
-//! decisions are plain code in `Walk`, and only the reads are in the traversal, which awaits only a read that must
-//! wait, as G3.1 approved the I/O spike's walker on that condition.
+//! the titles, the companions, the diagnostics and the reasons that each part that the walk finds fell short, the
+//! last two through the recording that every format's walk shares (plan Phase 3, task 13). Its decisions are plain
+//! code in `Walk`, and only the reads are in the traversal, which awaits only a read that must wait, as G3.1 approved
+//! the I/O spike's walker on that condition.
 
 mod catalog;
 mod constants;
@@ -29,13 +30,11 @@ mod findings;
 mod identifier_set;
 mod keeping;
 mod navigation;
-mod requests;
 mod state;
 mod walk;
 
-pub(crate) use constants::WALKED_PARTS;
-pub(crate) use findings::{Finding, FindingKind, Shortfall};
-pub(crate) use state::{DeclaredStream, Listing, RecordedReason, Walk};
+pub(crate) use findings::FindingKind;
+pub(crate) use state::{DeclaredStream, Walk};
 pub(crate) use walk::walk_file;
 
 #[cfg(test)]

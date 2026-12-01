@@ -99,9 +99,11 @@ pub const DEFAULT_SOURCES_OPENED: u64 = 64;
 /// 13), as the maintainer chose at the seventh review of the third slice's first part, which read the companion
 /// requests paired with the tags and the stream limit with detection: the stream declarations stop discovery, the
 /// bytes held for one header a stream's headers or an attachment's image header, the attachment payloads the
-/// attachments, and the companion requests and the companion sources opened the companions. Every other limit can
-/// stop any part, and the diagnostics limit none, which the record checks on its own.
-#[cfg(feature = "serde")]
+/// attachments, and the companion requests and the companion sources opened the companions. Every other limit is
+/// charged by any activity and can stop any part, but the diagnostics limit, which stops none (`Limit::can_stop`). A
+/// probe records a limit's reason only against a part that the limit can stop (`completeness::Shortfalls`), as the
+/// second review of plan Phase 3, task 13, asked, and never the diagnostics limit's, as its third review asked.
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const LIMIT_SCOPES: [(super::Limit, &[crate::completeness::Part]); 5] = [
   (super::Limit::Streams, &[crate::completeness::Part::Discovery]),
   (

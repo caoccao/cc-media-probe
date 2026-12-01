@@ -92,7 +92,8 @@ fn waited() -> Error {
     usage: Usage::unused(),
     record: crate::completeness::LimitRecord::empty(),
   };
-  Error::source_failed(std::io::Error::from(std::io::ErrorKind::WouldBlock), None, nothing)
+  let cause = std::io::Error::from(std::io::ErrorKind::WouldBlock);
+  Error::source_failed(crate::source::SourceIdentifier::primary(), cause, None, nothing)
 }
 
 #[cfg(test)]

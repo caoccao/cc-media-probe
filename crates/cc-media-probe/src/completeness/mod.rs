@@ -16,7 +16,8 @@
 */
 
 //! What a probe established, what it did not, and why (`api.md` sections 5.3 to 5.5; R23): `Completeness`, the
-//! header status of a stream, the statuses, parts and reasons, and the fixed-size `LimitRecord`.
+//! header status of a stream, the statuses, parts and reasons, and the fixed-size `LimitRecord`; and, in repository
+//! builds and for fuzzing, the recording that every format's walk shares, from which they are built (`recording`).
 
 #[cfg(feature = "serde")]
 mod agreement;
@@ -29,6 +30,8 @@ mod part_reason;
 mod reason;
 mod reason_kind;
 mod record;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod recording;
 mod statuses;
 mod summary;
 
@@ -44,6 +47,8 @@ pub use reason_kind::ReasonKind;
 pub use record::LimitRecord;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use record::Omitted;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use recording::{Baseline, Shortfalls, insufficient_reason};
 pub use statuses::{CompanionStatus, DetectionStatus, DiscoveryStatus, HeadersStatus, SectionStatus, TimingStatus};
 pub use summary::Completeness;
 #[cfg(any(fuzzing, cc_media_probe_repository))]

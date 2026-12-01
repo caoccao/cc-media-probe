@@ -14,14 +14,18 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-//! `Requests`, the sections of a toy report that the caller asked for (`api.md` section 4.3): a skipped section is
-//! "not requested" and holds nothing, no reason names it, and the walker passes over the title elements of skipped
-//! tags without reading them, as the maintainer chose at the review of plan Phase 3, task 6.
+
+//! `Requests`, the sections of a report that the caller asked for (`api.md` section 4.3), which every format's walk
+//! reads: a skipped section is "not requested" and holds nothing, and no reason names it, as the maintainer chose at
+//! the review of plan Phase 3, task 6. The toy walker passes over the title elements of skipped tags without reading
+//! them. It moved here from the toy walker in plan Phase 3, task 13, with the recording of the parts that every
+//! format's walk shares (`completeness::Shortfalls`).
 
 use crate::Prober;
+use crate::completeness::Part;
 use crate::prober::{AttachmentHandling, SectionRequest};
 
-/// The sections that the caller asked for, of those that a toy report has.
+/// The sections that the caller asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Requests {
   /// Whether the tags are read.
@@ -44,12 +48,24 @@ impl Requests {
       attachments: listed(prober.attachments()) || listed(prober.cover_art()),
     }
   }
+
+  /// Whether the caller asked for `part`: a section only where it was not skipped, and every other part always,
+  /// since only a section can be skipped.
+  pub(crate) fn asks_for(self, part: &Part) -> bool {
+    match part {
+      Part::Tags => self.tags,
+      Part::Chapters => self.chapters,
+      Part::Attachments => self.attachments,
+      _ => true,
+    }
+  }
 }
 
 #[cfg(test)]
 mod tests {
   use super::Requests;
   use crate::Prober;
+  use crate::completeness::Part;
   use crate::prober::{AttachmentHandling, SectionRequest};
 
   #[test]
@@ -64,5 +80,30 @@ mod tests {
     assert!(!some.tags && !some.chapters && some.attachments);
     let none = Requests::of(&skipped.with_cover_art(AttachmentHandling::Skip));
     assert!(!none.attachments);
+  }
+
+  #[test]
+  fn asks_for_every_part_but_a_skipped_section() {
+    let none = Requests {
+      tags: false,
+      chapters: false,
+      attachments: false,
+    };
+    let asked: Vec<bool> = [
+      Part::Detection,
+      Part::Discovery,
+      Part::Headers,
+      Part::Tags,
+      Part::Chapters,
+      Part::Attachments,
+      Part::Timing,
+      Part::Companions,
+    ]
+    .iter()
+    .map(|part| none.asks_for(part))
+    .collect();
+    assert_eq!(asked, [true, true, true, false, false, false, true, true]);
+    let tags = Requests { tags: true, ..none };
+    assert!(tags.asks_for(&Part::Tags) && !tags.asks_for(&Part::Chapters));
   }
 }

@@ -51,7 +51,7 @@ pub(crate) use blocking::{BlockingPositional, Forward, Seekable};
 pub(crate) use budget::lossy_length;
 pub(crate) use budget::{
   Budget, DIAGNOSTIC_CHARGE, Drain, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, NoOptionalMemory, PART_REASON_CHARGE,
-  RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, Room, STREAM_CHARGE, Segments, TAG_CHARGE, TAG_SET_CHARGE,
+  RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, Room, Rooms, STREAM_CHARGE, Segments, TAG_CHARGE, TAG_SET_CHARGE,
   UNDECODED_TEXT_CHARGE, Unlisted, Workspace,
 };
 pub(crate) use cache::BlockCache;

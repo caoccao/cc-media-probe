@@ -50,6 +50,11 @@ pub(crate) struct Budget {
   /// refuses a list of a report's size, and the tests of a report whose list it refuses need one that does.
   #[cfg(test)]
   refused_lists: Option<std::any::TypeId>,
+  /// The counter whose next reservation the allocator is taken to refuse once its charge fits, in the unit tests
+  /// alone: no allocator refuses a reason's text of a report's size, and the tests of one that it refuses need one
+  /// that does.
+  #[cfg(test)]
+  refused_reservation: Option<super::growth::Counter>,
 }
 
 impl Budget {
@@ -145,26 +150,47 @@ impl Budget {
     self.refused_lists = Some(std::any::TypeId::of::<Entry>());
   }
 
+  /// Has the allocator refuse the next reservation charged to the retained data at a size above 0, once its charge
+  /// fits, as `try_retain_copy` asks it: a text or bytes that need an allocation. A reservation of nothing, such as
+  /// an empty text, and a list, which is charged only for the room beyond its entries and which `refuse_lists_of`
+  /// refuses, leave the refusal for the next, as the fourth review of plan Phase 3, task 13, asked, which read an
+  /// empty list use it up and the text after it kept.
+  #[cfg(test)]
+  pub(crate) fn refuse_next_retained_reservation(&mut self) {
+    self.refused_reservation = Some(super::growth::Counter::RetainedData);
+  }
+
+  /// Whether the allocator is taken to refuse this reservation charged to `counter`, which uses the refusal up.
+  #[cfg(test)]
+  pub(super) fn takes_refusal(&mut self, counter: super::growth::Counter) -> bool {
+    self
+      .refused_reservation
+      .take_if(|refused| *refused == counter)
+      .is_some()
+  }
+
   /// Whether the allocator is taken to refuse a list of `Entry`.
   #[cfg(test)]
   pub(crate) fn refuses_lists_of<Entry: 'static>(&self) -> bool {
     self.refused_lists == Some(std::any::TypeId::of::<Entry>())
   }
 
-  /// Runs `charge` for a buffer that the probe requires. Where the working memory refuses it and `room` gives back
-  /// optional memory, the charge runs once more; a charge that still fails, or whose reservation the allocator
-  /// refused, marks its limit exhausted (plan section 7.5, "Optional memory gives way").
+  /// Runs `charge` for a buffer that the probe requires. Where the working memory refuses it, `room` gives back
+  /// optional memory a step at a time, and the charge runs again after each step that gave some, until it fits or
+  /// the room gives no more, as the fourth review of plan Phase 3, task 13, asked, whose rooms give back in two
+  /// steps at the least (`Rooms`); a charge that still fails, or whose reservation the allocator refused, marks its
+  /// limit exhausted (plan section 7.5, "Optional memory gives way"). Each step gives back memory that the room
+  /// held, so the steps end.
   pub(crate) fn require<Value>(
     &mut self,
     room: Option<&mut dyn Room>,
     mut charge: impl FnMut(&mut Budget) -> Result<Value, Limit>,
   ) -> Result<Value, Limit> {
     let mut result = charge(self);
-    if matches!(result, Err(Limit::WorkingMemory))
-      && let Some(room) = room
-      && room.make_room(self)
-    {
-      result = charge(self);
+    if let Some(room) = room {
+      while matches!(result, Err(Limit::WorkingMemory)) && room.make_room(self) {
+        result = charge(self);
+      }
     }
     if let Err(limit) = &result {
       self.exhaust(limit);

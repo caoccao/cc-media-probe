@@ -19,90 +19,15 @@
 
 use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming, ToyRepresentation};
 
-use super::{DeclaredStream, Finding, FindingKind, Shortfall, Walk, walk_file};
-use crate::completeness::Part;
+use super::super::{DeclaredStream, FindingKind, Walk, walk_file};
+use super::support::{
+  damaged, diagnostics, expected, file, findings, first_title, firsts, reasons, streams, titles, truncated, walked,
+  walked_under,
+};
+use crate::completeness::{Part, Reason, ReasonKind};
+use crate::diagnostics::Finding;
 use crate::input::{Memory, poll_once};
-use crate::toy::detection::detect;
 use crate::{Limit, Limits, Prober};
-
-pub(super) const TRUNCATED: Option<Shortfall> = Some(Shortfall::TruncatedInput);
-pub(super) const DAMAGED: Option<Shortfall> = Some(Shortfall::DamagedStructure);
-
-/// The walk of `bytes`, a toy file, under `limits`.
-pub(super) fn walked_under(bytes: &[u8], limits: &Limits) -> Walk {
-  let mut source = Memory::new(bytes);
-  let mut walk = Walk::new(&Prober::new().with_limits(limits.clone()));
-  let first_element = poll_once(detect(&mut source, &mut walk.budget))
-    .unwrap()
-    .unwrap()
-    .unwrap();
-  poll_once(walk_file(&mut source, &mut walk, first_element))
-    .unwrap()
-    .unwrap();
-  walk
-}
-
-/// The walk of the file of `elements` under the default limits.
-pub(super) fn walked(elements: Vec<ToyElement>) -> Walk {
-  walked_under(&file(elements), &Limits::new())
-}
-
-/// The bytes of the file of `elements`.
-pub(super) fn file(elements: Vec<ToyElement>) -> Vec<u8> {
-  elements
-    .into_iter()
-    .fold(ToyFile::new(), ToyFile::element)
-    .build()
-    .unwrap()
-}
-
-/// The streams kept.
-pub(super) fn streams(walk: &Walk) -> Vec<DeclaredStream> {
-  walk.streams.iter().copied().collect()
-}
-
-/// The companions listed, each with its identifier where it has one.
-pub(super) fn expected(walk: &Walk) -> Vec<Option<&str>> {
-  walk.catalog.expected().map(Option::as_deref).collect()
-}
-
-/// The diagnostics kept.
-pub(super) fn diagnostics(walk: &Walk) -> Vec<Finding> {
-  walk.diagnostics.iter().copied().collect()
-}
-
-/// Each part's reasons in the order recorded, kept by the report's list or not.
-pub(super) fn reasons(walk: &Walk) -> Vec<(Part, Shortfall)> {
-  walk
-    .reasons
-    .iter()
-    .map(|reason| (reason.part.clone(), reason.shortfall.clone()))
-    .collect()
-}
-
-/// The diagnostics' kinds and offsets.
-pub(super) fn findings(walk: &Walk) -> Vec<(FindingKind, u64)> {
-  walk
-    .diagnostics
-    .iter()
-    .map(|finding| (finding.kind, finding.offset.unwrap()))
-    .collect()
-}
-
-/// The first reason of each part that the walk finds.
-pub(super) fn firsts(walk: &Walk) -> [Option<Shortfall>; 3] {
-  walk.first_reasons().map(Option::<&Shortfall>::cloned)
-}
-
-/// The text of each title, none for a title whose text the walk could not read.
-pub(super) fn titles(walk: &Walk) -> Vec<Option<&str>> {
-  walk.titles.iter().map(Option::as_deref).collect()
-}
-
-/// A title element of `text`, which the first stream's list holds.
-fn first_title() -> ToyElement {
-  ToyElement::title("Main").labeled("main")
-}
 
 #[test]
 fn walks_every_element_in_file_order_and_into_lists() {
@@ -134,7 +59,10 @@ fn walks_every_element_in_file_order_and_into_lists() {
   assert_eq!(titles(&walk), [Some("Main"), Some("Main")]);
   assert_eq!(expected(&walk), [Some("extra"), Some("subtitles")]);
   assert_eq!(diagnostics(&walk), []);
-  assert_eq!(firsts(&walk), [None, None, Some(Shortfall::CompanionsNotEnabled)]);
+  assert_eq!(
+    firsts(&walk),
+    [None, None, Some(Reason::of_kind(ReasonKind::CompanionsNotEnabled))]
+  );
   assert_eq!(walk.budget.usage().work_units(), 10);
   assert_eq!(walk.budget.exhausted(), []);
 }
@@ -167,9 +95,9 @@ fn skips_a_list_beyond_the_nesting_limit_with_the_limit_named() {
   assert_eq!(findings(&walk), [(FindingKind::NestingTooDeep, 20)]);
   assert_eq!(streams(&walk), []);
   assert_eq!(titles(&walk), [Some("After")]);
-  let limit = Some(Shortfall::Limit(Limit::NestingDepth));
+  let limit = Some(Reason::exhausted(Limit::NestingDepth));
   assert_eq!(firsts(&walk), [limit.clone(), limit.clone(), limit]);
-  assert_eq!(walk.stopped, [(Limit::NestingDepth, Part::Discovery)]);
+  assert_eq!(walk.shortfalls.stopped(), [(Limit::NestingDepth, Part::Discovery)]);
   assert_eq!(walk.budget.exhausted(), [Limit::NestingDepth]);
   let deep_enough = walked_under(&file(vec![nested]), &Limits::new().with_nesting_depth(2));
   assert_eq!(deep_enough.streams.len(), 1);
@@ -184,12 +112,12 @@ fn ends_a_list_at_a_child_that_overruns_it_or_a_rest_too_short_for_a_header() {
   let walk = walked(vec![overrun, ToyElement::title("After")]);
   assert_eq!(findings(&walk), [(FindingKind::ElementOverrunsParent, 20)]);
   assert_eq!(titles(&walk), [Some("After")]);
-  assert_eq!(firsts(&walk), [DAMAGED, DAMAGED, DAMAGED]);
+  assert_eq!(firsts(&walk), [Some(damaged()), Some(damaged()), Some(damaged())]);
   let stray = ToyElement::list(vec![ToyElement::title("In"), ToyElement::stray(&[1, 2, 3])]);
   let walk = walked(vec![stray, ToyElement::title("After")]);
   assert_eq!(findings(&walk), [(FindingKind::ElementOverrunsParent, 30)]);
   assert_eq!(titles(&walk), [Some("In"), Some("After")]);
-  assert_eq!(walk.stopped, []);
+  assert_eq!(walk.shortfalls.stopped(), []);
 }
 
 #[test]
@@ -204,7 +132,10 @@ fn truncates_the_element_and_the_list_inside_which_the_input_ends() {
     [(FindingKind::TruncatedElement, 32), (FindingKind::TruncatedElement, 12)]
   );
   assert_eq!(titles(&cut_in_a_body), [Some("Main"), None]);
-  assert_eq!(firsts(&cut_in_a_body), [TRUNCATED, TRUNCATED, TRUNCATED]);
+  assert_eq!(
+    firsts(&cut_in_a_body),
+    [Some(truncated()), Some(truncated()), Some(truncated())]
+  );
   let cut_in_a_header = walked_under(&whole[..36], &Limits::new());
   assert_eq!(
     findings(&cut_in_a_header),
@@ -212,7 +143,10 @@ fn truncates_the_element_and_the_list_inside_which_the_input_ends() {
   );
   let cut_at_a_boundary = walked_under(&whole[..32], &Limits::new());
   assert_eq!(findings(&cut_at_a_boundary), [(FindingKind::TruncatedElement, 12)]);
-  assert_eq!(firsts(&cut_at_a_boundary), [TRUNCATED, TRUNCATED, TRUNCATED]);
+  assert_eq!(
+    firsts(&cut_at_a_boundary),
+    [Some(truncated()), Some(truncated()), Some(truncated())]
+  );
 }
 
 #[test]
@@ -223,7 +157,7 @@ fn truncates_a_skipped_element_that_the_input_ends_inside() {
   ]);
   let walk = walked_under(&whole[..40], &Limits::new());
   assert_eq!(findings(&walk), [(FindingKind::TruncatedElement, 27)]);
-  assert_eq!(firsts(&walk), [TRUNCATED, TRUNCATED, TRUNCATED]);
+  assert_eq!(firsts(&walk), [Some(truncated()), Some(truncated()), Some(truncated())]);
   let clean = walked_under(&whole, &Limits::new());
   assert_eq!(diagnostics(&clean), []);
   assert_eq!(firsts(&clean), [None, None, None]);
@@ -240,9 +174,9 @@ fn completes_under_exactly_the_work_of_its_elements_and_stops_one_below() {
   assert_eq!(firsts(&exact), [None, None, None]);
   let short = walked_under(&file(elements), &Limits::new().with_work_units(2));
   assert_eq!(titles(&short), [Some("One")]);
-  let limit = Some(Shortfall::Limit(Limit::WorkUnits));
+  let limit = Some(Reason::exhausted(Limit::WorkUnits));
   assert_eq!(firsts(&short), [limit.clone(), limit.clone(), limit]);
-  assert_eq!(short.stopped, [(Limit::WorkUnits, Part::Discovery)]);
+  assert_eq!(short.shortfalls.stopped(), [(Limit::WorkUnits, Part::Discovery)]);
   assert_eq!(short.budget.exhausted(), [Limit::WorkUnits]);
 }
 
@@ -259,9 +193,9 @@ fn counts_the_declarations_beyond_the_stream_limit_and_knows_their_numbers() {
     &Limits::new().with_streams(1),
   );
   assert_eq!(walk.streams.len(), 1);
-  assert_eq!(walk.omitted_declarations, 2);
-  assert_eq!(firsts(&walk), [Some(Shortfall::Limit(Limit::Streams)), None, None]);
-  assert_eq!(walk.stopped, [(Limit::Streams, Part::Discovery)]);
+  assert_eq!(walk.shortfalls.omitted_declarations(), 2);
+  assert_eq!(firsts(&walk), [Some(Reason::exhausted(Limit::Streams)), None, None]);
+  assert_eq!(walk.shortfalls.stopped(), [(Limit::Streams, Part::Discovery)]);
   assert_eq!(findings(&walk), [(FindingKind::DuplicateStream, 67)]);
   assert_eq!(diagnostics(&walk)[0].stream, Some(0));
 }
@@ -279,9 +213,9 @@ fn counts_the_diagnostics_beyond_their_limit_without_a_part_that_they_stopped() 
       stream: None
     }]
   );
-  assert_eq!(walk.omitted_diagnostics, 2);
+  assert_eq!(walk.findings.omitted(), 2);
   assert_eq!(walk.budget.exhausted(), [Limit::Diagnostics]);
-  assert_eq!(walk.stopped, []);
+  assert_eq!(walk.shortfalls.stopped(), []);
   assert_eq!(firsts(&walk), [None, None, None]);
 }
 
@@ -295,9 +229,9 @@ fn keeps_the_first_reason_of_each_part_in_walk_order() {
     ]),
     &Limits::new().with_nesting_depth(1),
   );
-  let limit = Some(Shortfall::Limit(Limit::NestingDepth));
-  assert_eq!(firsts(&walk), [limit.clone(), DAMAGED, limit]);
-  assert_eq!(walk.stopped, [(Limit::NestingDepth, Part::Discovery)]);
+  let limit = Some(Reason::exhausted(Limit::NestingDepth));
+  assert_eq!(firsts(&walk), [limit.clone(), Some(damaged()), limit]);
+  assert_eq!(walk.shortfalls.stopped(), [(Limit::NestingDepth, Part::Discovery)]);
   assert_eq!(titles(&walk), [None, Some("Kept")]);
 }
 
@@ -312,7 +246,7 @@ fn truncates_the_innermost_list_that_a_skipped_element_ends_where_the_input_ends
     findings(&walk),
     [(FindingKind::TruncatedElement, 35), (FindingKind::TruncatedElement, 27)]
   );
-  assert_eq!(firsts(&walk), [TRUNCATED, TRUNCATED, TRUNCATED]);
+  assert_eq!(firsts(&walk), [Some(truncated()), Some(truncated()), Some(truncated())]);
   let two_lists = file(vec![
     ToyElement::toy_stream(1, ToyFraming::Packet),
     ToyElement::list(vec![ToyElement::list(vec![ToyElement::packet(1, &[0; 32])])]),
@@ -336,12 +270,12 @@ fn records_each_cause_once_against_each_part_in_the_order_found() {
   assert_eq!(
     reasons(&walk),
     [
-      (Part::Discovery, Shortfall::DamagedStructure),
-      (Part::Tags, Shortfall::DamagedStructure),
-      (Part::Companions, Shortfall::DamagedStructure),
+      (Part::Discovery, Reason::of_kind(ReasonKind::DamagedStructure)),
+      (Part::Tags, Reason::of_kind(ReasonKind::DamagedStructure)),
+      (Part::Companions, Reason::of_kind(ReasonKind::DamagedStructure)),
     ]
   );
-  assert_eq!(firsts(&walk), [DAMAGED, DAMAGED, DAMAGED]);
+  assert_eq!(firsts(&walk), [Some(damaged()), Some(damaged()), Some(damaged())]);
 }
 
 #[test]
@@ -392,7 +326,7 @@ fn truncates_what_holds_the_skipped_range_that_the_input_ends_inside() {
     let walk = walked_under(&packet[..cut], &Limits::new());
     assert_eq!(findings(&walk), [&read[..], &truncated].concat(), "{cut}");
     assert_eq!(
-      reasons(&walk).contains(&(Part::Tags, Shortfall::TruncatedInput)),
+      reasons(&walk).contains(&(Part::Tags, Reason::of_kind(ReasonKind::TruncatedInput))),
       cut < 63,
       "{cut}"
     );
@@ -409,8 +343,8 @@ fn stops_before_the_inventory_where_the_input_ends_at_or_before_the_first_elemen
   for (cut, start) in [(12, 12), (16, 20), (20, 20)] {
     let walk = walked_from(&padded[..cut], start);
     assert_eq!(
-      walk.stopped_before_inventory(),
-      Some(&Shortfall::TruncatedInput),
+      walk.shortfalls.stopped_before_inventory(),
+      Some(&Reason::of_kind(ReasonKind::TruncatedInput)),
       "{cut}"
     );
     assert_eq!(diagnostics(&walk), [], "{cut}");

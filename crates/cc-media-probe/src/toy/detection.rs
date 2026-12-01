@@ -20,7 +20,7 @@
 
 use super::constants::{CODE_LENGTH, FILE_HEADER_LENGTH, KNOWN_CODES};
 use super::file_header::{first_element, is_header_prefix, least_first_element};
-use crate::input::{Budget, Failure, Filled, InternalSource, Refusal, fill};
+use crate::input::{Budget, Failure, Filled, InternalSource, NoOptionalMemory, Refusal, fill};
 use crate::utilities::widen;
 
 /// Why detection found no toy file.
@@ -52,7 +52,8 @@ pub(crate) enum Rejection {
 
 /// Reads the file header and the first element's code, and gives the offset of the first element of a toy file,
 /// or why the input is none. The code identifies the format; the rest of the element's header is the walk's to
-/// read.
+/// read. Detection records the cause of its one check only once it read, so no reason's text waits while it reads,
+/// and a buffer that a read requires has no room to take back but the source's own.
 ///
 /// # Errors
 ///
@@ -63,13 +64,13 @@ pub(crate) async fn detect<Source: InternalSource>(
 ) -> Result<Result<u64, Rejection>, Failure> {
   let reach = source.detection_reach();
   let mut header = [0_u8; FILE_HEADER_LENGTH];
-  let filled = fill!(source, budget, 0, &mut header)?;
+  let filled = fill!(source, budget, &mut NoOptionalMemory, 0, &mut header)?;
   let first_element = match judge_header(filled, &header, reach) {
     Ok(first_element) => first_element,
     Err(rejection) => return Ok(Err(rejection)),
   };
   let mut code = [0_u8; CODE_LENGTH];
-  let filled = fill!(source, budget, first_element, &mut code)?;
+  let filled = fill!(source, budget, &mut NoOptionalMemory, first_element, &mut code)?;
   Ok(judge_first_code(filled, code, first_element, reach).map(|()| first_element))
 }
 

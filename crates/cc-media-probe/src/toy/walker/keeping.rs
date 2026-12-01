@@ -24,14 +24,15 @@
 //! as not kept then too, beside the working memory, as the maintainer chose at the review of plan Phase 3, task 7,
 //! which read a stream, a diagnostic and a companion read whole and dropped uncounted.
 
-use super::findings::{Finding, FindingKind, Shortfall};
+use super::findings::FindingKind;
 use super::state::{DeclaredStream, Walk};
 use crate::Limit;
-use crate::completeness::Part;
-use crate::input::{Room, UNDECODED_TEXT_CHARGE};
+use crate::completeness::{Part, Reason, ReasonKind};
+use crate::diagnostics::Finding;
+use crate::input::{Room, Rooms, UNDECODED_TEXT_CHARGE};
 use crate::model::TextEncoding;
 use crate::toy::constants::CODE_LENGTH;
-use crate::toy::report::{diagnostic_charge, reference_charge, stream_charge, title_charge};
+use crate::toy::report::{reference_charge, stream_charge, title_charge};
 use crate::utilities::{Decoding, byte_order_mark, decode_text, widen};
 
 impl Walk {
@@ -40,22 +41,16 @@ impl Walk {
     self.record(room, Some(offset), kind, stream);
   }
 
-  /// Records a diagnostic at `offset`, or of the whole input, within the diagnostics limit and the retained data;
-  /// beyond either, the diagnostic is counted and the limit marked exhausted, without a part that it stopped.
+  /// Records a diagnostic of the primary input at `offset`, or of the whole input, within the diagnostics limit and
+  /// the retained data; beyond either, the diagnostic is counted and the limit marked exhausted, without a part that
+  /// it stopped (`diagnostics::Findings`). One that the walk's storage cannot hold is counted too, and ends the walk.
   pub(crate) fn record(&mut self, room: &mut dyn Room, offset: Option<u64>, kind: FindingKind, stream: Option<usize>) {
-    let within = widen(self.diagnostics.len()) < self.budget.limits().diagnostics();
-    let charge = diagnostic_charge(kind);
-    if !within {
-      self.budget.exhaust(&Limit::Diagnostics);
-    }
-    if !within || self.budget.charge_retained(charge).is_err() {
-      self.omitted_diagnostics = self.omitted_diagnostics.saturating_add(1);
-      return;
-    }
     let finding = Finding { offset, kind, stream };
-    if self.diagnostics.push(&mut self.budget, room, finding).is_err() {
-      self.budget.release_retained(charge);
-      self.omitted_diagnostics = self.omitted_diagnostics.saturating_add(1);
+    if self
+      .findings
+      .record(&mut self.budget, &mut Rooms::new(room, &mut self.shortfalls), finding)
+      .is_err()
+    {
       self.out_of_memory();
     }
   }
@@ -75,15 +70,19 @@ impl Walk {
         None
       }
       Some((Err(Limit::WorkingMemory), _)) => return self.out_of_memory(),
-      Some((Err(limit), _)) => return self.fall_short(&[Part::Tags], &Shortfall::Limit(limit)),
+      Some((Err(limit), _)) => return self.fall_short(room, &[Part::Tags], &Reason::exhausted(limit)),
     };
     let text_charge = decoded.as_ref().map_or(0, |text| widen(text.capacity()));
     let entry = title_charge(self.titles.is_empty());
     if let Err(limit) = self.budget.charge_retained(entry) {
       self.budget.release_retained(text_charge);
-      return self.fall_short(&[Part::Tags], &Shortfall::Limit(limit));
+      return self.fall_short(room, &[Part::Tags], &Reason::exhausted(limit));
     }
-    if self.titles.push(&mut self.budget, room, decoded).is_err() {
+    if self
+      .titles
+      .push(&mut self.budget, &mut Rooms::new(room, &mut self.shortfalls), decoded)
+      .is_err()
+    {
       self.budget.release_retained(entry.saturating_add(text_charge));
       self.out_of_memory();
     }
@@ -103,12 +102,16 @@ impl Walk {
     let data = match self.budget.retain_bytes(bytes, UNDECODED_TEXT_CHARGE) {
       Ok(data) => data,
       Err(Limit::WorkingMemory) => return self.out_of_memory(),
-      Err(limit) => return self.fall_short(&[Part::Tags], &Shortfall::Limit(limit)),
+      Err(limit) => return self.fall_short(room, &[Part::Tags], &Reason::exhausted(limit)),
     };
     let charged = UNDECODED_TEXT_CHARGE.saturating_add(widen(data.capacity()));
     if self
       .undecoded_titles
-      .push(&mut self.budget, room, (offset, data))
+      .push(
+        &mut self.budget,
+        &mut Rooms::new(room, &mut self.shortfalls),
+        (offset, data),
+      )
       .is_err()
     {
       self.budget.release_retained(charged);
@@ -118,7 +121,11 @@ impl Walk {
 
   /// Keeps the position of a title element that the walk read, which a later reference may name.
   pub(crate) fn keep_title_element(&mut self, room: &mut dyn Room, position: u64) {
-    if self.title_elements.push(&mut self.budget, room, position).is_err() {
+    if self
+      .title_elements
+      .push(&mut self.budget, &mut Rooms::new(room, &mut self.shortfalls), position)
+      .is_err()
+    {
       self.out_of_memory();
     }
   }
@@ -132,16 +139,20 @@ impl Walk {
       Some(Limit::Streams)
     };
     if let Some(limit) = refused {
-      self.omitted_declarations = self.omitted_declarations.saturating_add(1);
-      return self.fall_short(&[Part::Discovery], &Shortfall::Limit(limit));
+      self.shortfalls.omit_declarations(1);
+      return self.fall_short(room, &[Part::Discovery], &Reason::exhausted(limit));
     }
     if self
       .streams
-      .push(&mut self.budget, room, DeclaredStream { number, codec })
+      .push(
+        &mut self.budget,
+        &mut Rooms::new(room, &mut self.shortfalls),
+        DeclaredStream { number, codec },
+      )
       .is_err()
     {
       self.budget.release_retained(stream_charge(number));
-      self.omitted_declarations = self.omitted_declarations.saturating_add(1);
+      self.shortfalls.omit_declarations(1);
       self.out_of_memory();
     }
   }
@@ -152,18 +163,27 @@ impl Walk {
   /// else the companion meets, as the review of plan Phase 3, task 7, found of a set that cannot grow. A set that
   /// cannot grow looked the identifier up first, so the companion is new, and it is counted as not listed.
   pub(crate) fn expect_companion(&mut self, room: &mut dyn Room, identifier: Option<&str>) {
-    match self.catalog.find(&mut self.budget, room, identifier) {
+    let found = self.catalog.find(
+      &mut self.budget,
+      &mut Rooms::new(room, &mut self.shortfalls),
+      identifier,
+    );
+    match found {
       Ok(true) => self.list_companion(room, identifier),
       Ok(false) => {}
       Err(_) => self.not_listed(),
     }
-    self.fall_short(&[Part::Companions], &Shortfall::CompanionsNotEnabled);
+    self.fall_short(
+      room,
+      &[Part::Companions],
+      &Reason::of_kind(ReasonKind::CompanionsNotEnabled),
+    );
   }
 
   /// Counts a companion that the file names for the first time and that the walk's storage cannot hold, which ends
   /// the walk.
   fn not_listed(&mut self) {
-    self.omitted_references = self.omitted_references.saturating_add(1);
+    self.shortfalls.omit_references(1);
     self.out_of_memory();
   }
 
@@ -171,12 +191,16 @@ impl Walk {
   fn list_companion(&mut self, room: &mut dyn Room, identifier: Option<&str>) {
     let charge = reference_charge(identifier);
     if let Err(limit) = self.budget.charge_retained(charge) {
-      self.omitted_references = self.omitted_references.saturating_add(1);
-      return self.fall_short(&[Part::Companions], &Shortfall::Limit(limit));
+      self.shortfalls.omit_references(1);
+      return self.fall_short(room, &[Part::Companions], &Reason::exhausted(limit));
     }
     if self
       .catalog
-      .list(&mut self.budget, room, identifier.map(str::to_owned))
+      .list(
+        &mut self.budget,
+        &mut Rooms::new(room, &mut self.shortfalls),
+        identifier.map(str::to_owned),
+      )
       .is_err()
     {
       self.budget.release_retained(charge);

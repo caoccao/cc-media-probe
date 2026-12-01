@@ -17,7 +17,8 @@
 
 //! `Prober` and its options (plan section 7.2; `api.md` sections 4.2 to 4.5): the builder, its blocking methods,
 //! the limits and the names of their counters, and the two option enums. The crate root re-exports `Prober`,
-//! `Limits` and `Limit`, and `model` the option enums.
+//! `Limits` and `Limit`, and `model` the option enums. Repository and fuzz builds also have `requests`, the
+//! sections that the caller asked for, which every format's walk reads (plan Phase 3, task 13).
 //!
 //! The procedure that every entry point ends in connects each input to the internal source in repository and fuzz
 //! builds, through `inputs`, and a published build, which reads no input before plan Phase 3, task 18, gives each
@@ -33,6 +34,8 @@ mod limit;
 mod limits;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod procedure;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod requests;
 mod section_request;
 #[cfg(not(any(fuzzing, cc_media_probe_repository)))]
 pub(crate) mod unconnected;
@@ -43,6 +46,8 @@ pub use builder::Prober;
 pub(crate) use inputs as connect;
 pub use limit::Limit;
 pub use limits::Limits;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use requests::Requests;
 pub use section_request::SectionRequest;
 #[cfg(not(any(fuzzing, cc_media_probe_repository)))]
 pub(crate) use unconnected as connect;

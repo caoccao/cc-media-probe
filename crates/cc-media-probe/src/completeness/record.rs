@@ -274,11 +274,12 @@ impl LimitRecord {
     !self.exhausted.iter().any(|limit| limits.contains(limit))
   }
 
-  /// Whether each limit that the record holds as exhausted can stop `part` (`Limit::can_stop`), as a probe that ran
-  /// no activity after it requires: none is a limit that only a later activity charges (seventh review of the third
-  /// slice's first part).
-  pub(crate) fn exhausted_limits_can_stop(&self, part: &Part) -> bool {
-    self.exhausted.iter().all(|limit| limit.can_stop(part))
+  /// Whether the activity that finds `part` can charge each limit that the record holds as exhausted
+  /// (`Limit::in_scope_of`), as a probe that ran no activity after it requires: none is a limit that only a later
+  /// activity charges (seventh review of the third slice's first part). The diagnostics limit is in the scope of
+  /// every part, though it stops none.
+  pub(crate) fn exhausted_limits_in_scope_of(&self, part: &Part) -> bool {
+    self.exhausted.iter().all(|limit| limit.in_scope_of(part))
   }
 
   /// Whether each limit that one of `reasons` names, of the kind `limit_exhausted` or `companion_limited`, stopped a
