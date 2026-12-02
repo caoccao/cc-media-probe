@@ -35,6 +35,8 @@ pub enum Parser {
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color
   /// code points, GUIDs and four-character codes.
   Values,
+  /// The skip over a leading ID3v2 tag.
+  Id3v2Skip,
 }
 
 /// The parser that an input reached, if any, and what it gave.

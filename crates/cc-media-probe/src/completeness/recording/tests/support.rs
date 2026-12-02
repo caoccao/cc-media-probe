@@ -16,17 +16,17 @@
 */
 
 //! What the recorder's tests share: the parts, the requests, the record of a walk past its stream inventory, a stream
-//! in a header state, a format's baseline, and the round trip through the strict reader.
+//! in a header state, a format's baseline, and the round trip through the strict reader, of a whole report too.
 
-use crate::Limits;
 use crate::completeness::recording::{Baseline, Listing, Shortfalls};
 use crate::completeness::{
   Completeness, HeaderStatus, LimitRecord, Part, Reason, ReasonKind, SectionStatus, Statuses, TimingStatus,
 };
 use crate::input::Budget;
-use crate::model::{CodecInformation, Stream, StreamKind};
+use crate::model::{CodecInformation, InventoryClass, MediaReport, ReportContents, Stream, StreamKind, Usage};
 use crate::prober::Requests;
-use crate::source::SourceIdentifier;
+use crate::source::{SourceEntry, SourceIdentifier};
+use crate::{Format, Limits};
 
 /// Every part, in the order of the parts.
 pub(super) const EVERY_PART: [Part; 8] = [
@@ -135,4 +135,28 @@ pub(super) fn record_reads_back(record: &LimitRecord) {
   }
   #[cfg(not(feature = "serde"))]
   let _ = record;
+}
+
+/// A report of `streams` beside `completeness`, read back through the strict reader with `serde`.
+pub(super) fn full_report(streams: Vec<Stream>, completeness: Completeness) -> MediaReport {
+  let report = MediaReport::new(ReportContents {
+    format: Format::Matroska,
+    size: None,
+    streams,
+    tag_sets: Vec::new(),
+    external_references: Vec::new(),
+    diagnostics: Vec::new(),
+    completeness,
+    inventory_class: InventoryClass::Declared,
+    usage: Usage::sample(),
+    sources: vec![SourceEntry::sample()],
+    format_details: None,
+  });
+  #[cfg(feature = "serde")]
+  {
+    let text = serde_json::to_string(&report).unwrap();
+    let read: MediaReport = serde_json::from_str(&text).unwrap_or_else(|error| panic!("{error}: {text}"));
+    assert_eq!(read, report);
+  }
+  report
 }

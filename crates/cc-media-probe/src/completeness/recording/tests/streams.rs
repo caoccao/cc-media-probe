@@ -31,22 +31,22 @@ use crate::source::SourceEntry;
 use crate::{Error, Format, Limit, Limits};
 
 /// The reason that a disabled `zlib` feature gives.
-fn disabled() -> Reason {
+pub(super) fn disabled() -> Reason {
   Reason::feature_disabled(Feature::Zlib)
 }
 
 /// Records that the headers of the stream at `stream` fell short for `reason`.
-fn short_in(shortfalls: &mut Shortfalls, budget: &mut Budget, stream: usize, reason: &Reason) {
+pub(super) fn short_in(shortfalls: &mut Shortfalls, budget: &mut Budget, stream: usize, reason: &Reason) {
   shortfalls.fall_short_in_stream(budget, &mut NoOptionalMemory, Part::Headers, stream, reason);
 }
 
 /// The reason of the headers of the stream at `stream`.
-fn headers(stream: usize, reason: &Reason) -> PartReason {
+pub(super) fn headers(stream: usize, reason: &Reason) -> PartReason {
   PartReason::new(Part::Headers, reason.clone()).in_stream(Some(stream))
 }
 
 /// `count` streams whose headers a disabled `zlib` feature left unread.
-fn unavailable(count: usize) -> Vec<Stream> {
+pub(super) fn unavailable(count: usize) -> Vec<Stream> {
   let status = || HeaderStatus::sample(HeaderState::CompressionUnavailable, Some(disabled()));
   (0..count)
     .map(|index| super::support::stream(index, status()))
@@ -183,19 +183,23 @@ fn gives_up_the_reasons_stored_apart_with_a_list_of_reasons_that_cannot_be_reser
 
 /// The second review of plan Phase 3, task 14, read a reason of the stream 0 recorded before the inventory stand
 /// in the record of a walk that stopped there, which reading refuses, since its observations hold no stream; the
-/// record names none, and one reason of each part and cause waits, whatever its stream.
+/// record names none. Each stream's reason waits with its text, as the maintainer's approval of plan revision 114
+/// asked, and the stop frees them, counting none.
 #[test]
 fn records_no_stream_in_the_record_of_a_walk_stopped_before_the_stream_inventory() {
   static PARTS: [Part; 2] = [Part::Discovery, Part::Headers];
   let (mut shortfalls, mut budget) = (Shortfalls::new(&PARTS, ALL), Budget::new(&Limits::new()));
-  for stream in [0, 1] {
-    short_in(&mut shortfalls, &mut budget, stream, &disabled().with_detail("waits"));
-  }
+  short_in(&mut shortfalls, &mut budget, 0, &disabled().with_detail("waits"));
+  assert_eq!(budget.working_memory(), 5);
+  short_in(&mut shortfalls, &mut budget, 1, &disabled().with_detail("waits"));
   assert_eq!(shortfalls.first_reason(&Part::Headers), Some(&headers(0, &disabled())));
-  assert_eq!((shortfalls.reasons().len(), budget.working_memory()), (1, 5));
+  // the second stream's reason waits apart, in a segment, with its text
+  assert_eq!(shortfalls.reasons().len(), 1);
+  assert!(budget.working_memory() > 10);
   let work = Reason::exhausted(Limit::WorkUnits);
   shortfalls.stop(&mut budget, &PARTS, &work);
   assert_eq!(budget.working_memory(), 0);
+  assert_eq!(shortfalls.omitted_reasons(), 0);
   let record = shortfalls.record(&budget, 0);
   let headers = PartReason::new(Part::Headers, disabled());
   assert_eq!(record.first_reason(&Part::Headers), Some(&headers));

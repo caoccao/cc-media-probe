@@ -37,7 +37,7 @@ pub(crate) use constants::{
 pub(crate) use limbs::Workspace;
 pub(crate) use lists::Unlisted;
 pub(crate) use room::{NoOptionalMemory, Room, Rooms};
-pub(crate) use segments::{Drain, Segments};
+pub(crate) use segments::{Cursor, Drain, Segments};
 #[cfg(not(windows))]
 pub(crate) use text::lossy_length;
 

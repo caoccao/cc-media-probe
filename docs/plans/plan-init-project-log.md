@@ -8966,3 +8966,227 @@ Finding 5 changes how long the recorder takes and nothing that it records, so no
 - a diagnostic's logical offset, for Phase 15;
 - the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
 - G3.6, the choices made without asking of tasks 5 to 14 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13 and the second and third of task 14 among them.
+
+## 2026-12-01 — Phase 3, task 14: the finding of revision 114's approval
+
+The maintainer approved revision 114, committed as `8b3da40`, on 2026-12-01 to proceed with Phase 3, task 15, the bounded skip over a leading ID3v2 tag, which fits the existing API and detection protocol; G3.1 to G3.4 have passed. No gate was recorded:
+
+| Gate | The maintainer's decision |
+|---|---|
+| G3.5, the detection inventory | Pending task 17. Its approval needs the proposed inventory, with how weak signatures are validated and how tied candidates are ordered, since those choices decide what `detect_*` returns. |
+| G3.6, the phase gate | Kept open. The phase's exit checks are ahead, and one issue of the report's contract needed resolving before the header assembler relies on the shared recorder. |
+
+**The finding.** Revision 114 kept one reason of each part and cause before the probe reached the stream inventory. The maintainer recorded the same header failure for two streams with a budget that could keep both. Recorded before the inventory, the report listed one reason, counted no omission, and failed the library's own strict reader. Recorded after it, the same report listed both reasons and read back. The approval asked to keep the JSON contract: where the probe reaches the inventory and reports both streams, each stream's reason is kept within the budget and each that a limit leaves out is counted, while an error that ends before the inventory still carries its fixed-size record. It can be resolved before task 16 without delaying task 15, and was fixed the same day, before task 15.
+
+No question was asked. The approval named the fix, and its one design point, where a reason of a further stream waits before the inventory, has the answer that the maintainer chose at the review of task 14 for the same bound past it: segments charged to the working memory.
+
+**Specification check.** `api.md` section 5.4 requires, inside a report, that the reason of a known header state "is kept among the reasons of the headers with the stream, is the first reason of the headers, or was counted among the omitted reasons". Plan section 7.5 makes the text of a reason that waits for the inventory optional memory, which a required buffer takes back "the one recorded last first", and counts a thing that the working memory cannot store "where the retained data's limit would count it, beside the working memory".
+
+| Finding | Change | Shown on revision 114 |
+|---|---|---|
+| A reason of a second stream's headers recorded before the stream inventory, of the cause of the first stream's, was left out of a report that lists both streams, beside no reason counted, which the strict reader refuses | Such a reason is stored as one past the inventory is, apart from the recorder's own list in segments charged to the working memory (`StreamReasons`), with its text waiting in the working memory as optional memory. A walk that reaches the inventory lists each reason that waited within the retained data, in the order recorded, those stored apart at their places, and counts each that a limit refused, among them one whose segment the working memory could not hold, beside the working memory. A walk that ends before the inventory frees them, counts none and keeps the fixed-size record | The test `lists_the_reason_of_each_stream_recorded_before_the_stream_inventory`, written first, failed on revision 114 with the stream 0's reason alone in the list. With the fix undone in a scratch copy, the whole report read back through the strict reader, as the review read it, listed one reason, counted none, and was refused: "a reason that a report's records state is neither kept, first nor counted among the omitted reasons" |
+
+**Found while fixing.**
+- **The texts that wait apart give way too.** A required buffer takes back the texts that wait, the one recorded last first (plan section 7.5), so the recorder's `Room` now looks in both lists, comparing a reason stored apart with the recorder's own by its place. Each such text is looked for from the last reason that may still hold one, which the store keeps, so that texts taken back one at a time look at each reason once, as the third review's finding on quadratic work asked of the reasons themselves.
+- **A walk that ended before the inventory.** A reason of a further stream recorded after such a walk ended would have taken a segment that nothing freed; it is no longer stored, as its error keeps no list.
+- **The second review's test.** `records_no_stream_in_the_record_of_a_walk_stopped_before_the_stream_inventory` asserted one reason waiting for two streams; it now asserts that both wait, each with its text, and that the stop frees them and counts none.
+- **An omitted reason given up again.** A reason that the retained data refused at the inventory now stays in its segment as omitted, which a report's list that cannot be reserved then gives up beside the others; a test asserts that it is counted once.
+- The settling of a waiting reason moved into `charging.rs` beside the other charges, so `shortfalls.rs` holds at 490 lines; the tests' whole-report round trip, `full_report`, moved into their shared support.
+
+**Changed output.** None. The toy walk reaches its inventory once the first element's header is read and records a stream's reason only past it, so the toy's reports are byte-identical, and a published build reports nothing new.
+
+**Choices made without asking, open at G3.6.**
+- A further stream's reason before the inventory is stored in its segment before its text is held, so that a text never takes the place of its reason.
+- The texts that wait apart are looked for from the last reason that may still hold one, with a bound that the store keeps.
+- A further stream's reason recorded after a walk ended before the inventory is not stored.
+
+**Shown by planted defects.** In a scratch copy of the working tree, each fix was undone alone, with every feature, and the recorder's tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| A further stream's reason before the inventory taken for the first one's, as revision 114 did | six: the review's case; the order within the retained data; a reason that the working memory cannot store, counted only in a report; one counted once when the list of reasons is given up; the texts given back in either list; and the second review's walk stopped before the inventory |
+| The reasons that waited settled with the recorder's own first, then those stored apart | the order within the retained data |
+| A reason whose segment does not fit before the inventory counted at once | the reason that the working memory cannot store, counted only in a report |
+| The texts that wait apart never given back | the texts given back in either list |
+| A further stream's reason stored after the walk ended before the inventory | no reason stored once the walk ended |
+| The texts that wait apart kept by a walk that ended | the second review's walk stopped before the inventory, which frees them |
+
+## 2026-12-01 — Phase 3, task 15: the ID3v2 skip
+
+Task 15 followed the maintainer's approval of revision 114, which the entry before this one records with its finding. Its plan text: "Recognition of a leading ID3v2 tag and a bounded skip over it from its header alone. Tag extraction is not part of this task (Phase 11). Used by detection now and by FLAC in Phase 9." Phase 3's test list adds "ID3v2 skip with tag sizes larger than the remaining input and larger than the budget".
+
+**What the task found.** Nothing reads an input's leading tag before detection, task 18, whose inventory waits for G3.5, so the skip had no caller in this build. The three versions of the specification describe one header layout and one pattern, and only version 4 adds a footer, so a skip from the header alone needs no frame and no version-specific parsing.
+
+**Questions asked and the maintainer's answers, on 2026-12-01:**
+
+| Question | Answer |
+|---|---|
+| What calls and exercises the skip until task 18: the routine in `utilities/`, with unit tests over bytes in memory, the block cache and the forward-only window under the budget, the plan's two tag sizes among them, and a fuzzing entry point that checks it against a model written apart; or a toy format that may start with a tag, which its detection and walk skip, with fixtures through every adapter | The routine and a fuzz target (recommended) |
+| Which headers are a tag: every header that the pattern matches, skipped by its size, with the footer added for version 4 alone, since version 2.4 section 3.1 tells software to "ignore the whole tag" of version five or higher; versions 2 to 4 alone; or a footer for version 4 and every later one | Every pattern match (recommended) |
+| How many leading tags are skipped: one, the specification's prepended tag; or consecutive tags, each from its header, each a work unit | One tag (recommended) |
+| What the skip reads to tell where the input ended for a tag that runs past it: the header alone, with a separate step that reads the tag's last byte, which a caller asks only where nothing follows the tag; or the last byte always | The header alone (recommended) |
+
+**Online and specification check, on 2026-12-01.** The stored copies of the three versions (`id3-v2-2`, `id3-v2-3`, `id3-v2-4-structure`), read in the scratchpad as text:
+- Section 3.1 of each gives the 10-byte header, `"ID3"`, the version's two bytes, the flags and the size in "4 * %0xxxxxxx", and the same pattern: "An ID3v2 tag can be detected with the following pattern: $49 44 33 yy yy xx zz zz zz zz Where yy is less than $FF, xx is the 'flags' byte and zz is less than $80."
+- The size: in version 2.2 "the size of the complete tag after unsychronisation, including padding, excluding the header (total tag size - 10)", in 2.3 the same "but not excluding the extended header", and in 2.4 "the sum of the byte length of the extended header, the padding and the frames after unsynchronisation. If a footer is present this equals to ('total size' - 20) bytes, otherwise ('total size' - 10) bytes". The worked example of 2.2 and 2.3: "a 257 bytes long tag is represented as $00 00 02 01".
+- The footer: flag "d - Footer present", bit 4, in 2.4 alone (section 3.4: "a copy of the header, but with a different identifier"); version 2.3's undefined flags "should be cleared". Version 2.2's compression flag asks a decoder to "ignore the entire tag", and 2.4 asks software that knows version 4 to "simply ignore the whole tag" of version five or higher: both are skipped whole by their size.
+- Location: 2.4 section 5's first step to find tags is "Look for a prepended tag using the pattern found in section 3.1", one tag at the start, with appended tags found from the back.
+- A web search for the version 2.4 structure's size rule found the specification itself and its mirrors, which state it as quoted above; no implementation was opened.
+
+**What was built.**
+- **`utilities/id3v2_skip/`**, compiled in repository builds and fuzzing, as `input/` is: `Id3v2Header`, which reads a header by the pattern, its size as a synchsafe integer, and gives the tag's length, with the footer for version 4 alone, and tells whether the bytes of a short read can begin a header; `leading_id3v2`, which reads the 10 bytes at a position and gives `Absent`, `Present` with the tag's extent, or `Short` with the fill where the bytes read can still begin a header; and `id3v2_ending`, which tells where the input ended where nothing follows a tag, from a known length, a delivered byte before the end, or a read of the tag's last byte: `Exactly`, `Inside` or `Limited`. The skip charges no work unit; a caller that visits the tag as a structure charges it.
+- **The fuzzing entry point** `id3v2_skip`, with `Parser::Id3v2Skip`: it skips a tag at the start of the input's bytes in memory under the default limits, reads a byte past it and asks where the input ended where none is there, and checks the outcome, the tag's end and its version against a model written apart, a rule for each byte of the pattern and a size that weighs each byte by its place; its outcomes are `no_tag`, `short`, `tag`, `cut_short` and `mismatch`. `Parser` joined its downstream list.
+- **Tests.** In `utilities/id3v2_skip/tests.rs`: the header of each version, with the specification's 257 bytes, the footer of version 4 alone, version 5, any flags and the largest size; the bytes that break the pattern, and those that can begin a header; the skip over bytes in memory, a block cache, a forward-only window, a source that serves nothing at once and a cache over an input that does not know its length; a tag larger than the remaining input, cut short over every source, beside tags that end with the input, one at a block's boundary; a tag larger than a read limit of 1,000 bytes, which every positional input moves past with 14 or 94 bytes read while a forward-only input reads through it to the limit; the largest tag, 256 MiB, four times the default read limit, skipped over a positional input generated as it is read; a short header ended by the input, by a limit or by a range that cannot be read; a failing read; and the limit named where the tag's last byte cannot be read. In the entry point's `tests.rs`: each outcome, the model's end and version, and 3,000 inputs, most of which start as a header does with a small size, without a `mismatch`.
+
+**Changed output.** None: the skip has no caller in a report yet, and a published build compiles none of it.
+
+**Found while building.**
+- **Clippy's `doc_markdown`** took "ID3v2" in prose for code. `clippy.toml`'s `doc-valid-idents` lists the proper names of formats that the documentation writes as commonly written (R32), and ID3v2 joined them.
+- **The generator's first draft** gave random size bytes, so every tag ran far past its input and the unit test never saw `tag`; the size's three high bytes are now 0 most of the time.
+- **The limit at the tag's last byte** is reachable where a read at the tag's end gave nothing and the read of the byte before it is refused; a test double that refuses every read shows it. (Corrected at the review of revision 115: this entry first said that no consistent source reaches it under the read limit, since a read past the end costs nothing. The review reached it through a block cache of 64-byte blocks under a read limit of 65 bytes, whose read of the tag's last byte reads its block's first byte and is refused at the next.)
+- **The bytes read** are the header's alone over bytes in memory and over a source that serves nothing at once, and a block over a cache, whose block holds the header; a forward-only window reads its chunk.
+- The package's list of files names the ten new files, and the recorder's new test file.
+
+**Choices made without asking, open at G3.6.**
+- The names `id3v2_skip`, `Id3v2Header`, `Id3v2Extent`, `LeadingId3v2`, `Id3v2Ending`, `leading_id3v2` and `id3v2_ending`, and the fuzz outcomes' names.
+- The skip charges no work unit, and its reads go through the caller's room.
+- A short read of no byte can begin a header, so an empty input is `Short`, as the pattern's first byte is still to come.
+- Flags other than version 4's footer are not read: a set flag that no version defines, or version 2.2's compression flag, leaves the tag's length to its size.
+- `id3v2_ending` settles from a known length or a delivered byte before the end without a read, as a walk does for a range that it skipped.
+- The fuzz target reads bytes in memory under the default limits, its input the bytes as they are, with no hint or limit in its encoding.
+
+**Shown by planted defects.** In the same scratch copy, each part of the skip was broken alone, with every feature, and the tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| A footer for every version | the header of each version; the target's outcomes and its 3,000 inputs, with `mismatch` |
+| No footer | the header of each version; the largest tag; the target's outcomes and its 3,000 inputs |
+| A revision of `$FF` taken | the bytes that break the pattern; those that can begin a header |
+| A size byte of `$80` or more taken | the bytes that break the pattern; those that can begin a header; the target's 3,000 inputs |
+| The size read as a plain integer, 8 bits a byte | the header of each version; the tag larger than the remaining input; the tag larger than the read limit; the largest tag; the target's 3,000 inputs |
+| Any short read taken for the start of a header | no tag or a short header; the target's outcomes and its 3,000 inputs |
+| A known length taken for an exact end | the tag larger than the remaining input; the target's outcomes and its 3,000 inputs |
+| The tag's last byte left unread, its end taken as exact | the tag larger than the remaining input, over the source that serves nothing at once; the failing read; the limit at the tag's last byte |
+
+The target's 3,000 inputs did not meet a revision of `$FF`, which the unit tests refuse; the fuzzer of task 20 reaches it as it reaches every byte.
+
+**Plan revision 115.** Section 7.2, the skip of `utilities/` and its compile condition; Phase 3, task 14, its record of the approval's finding, which replaces the part of the third review's second choice that kept one reason of each part and cause whatever the stream; Phase 3, task 15, its record with the maintainer's four choices; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/api.md` section 16 records the approval's finding; `docs/design/limits.md` sections 3, 4 and 9, the reasons of further streams stored apart before the inventory, in the table of the working memory's buffers too, the texts that wait apart taken back, and this round's choices; `docs/design/test-kit.md` sections 6.1 to 6.3, the ID3v2 skip's target and its input; `clippy.toml`, ID3v2 among the proper names.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed on the final tree with these two entries, with the library's line coverage at 98.33% (was 98.27%), `input/` at 98.54% (was 98.24%) and `utilities/` at 98.03% (was 97.88%), the command line and `detect/` at 100%, and the new modules, `utilities/id3v2_skip/` and the entry point's, at 100%; the recorder's one line uncovered closes a branch that a stored segment never takes. Its first run, before the coverage of the new arms, passed as well, with the end step's arm of a delivered last byte and an omitted reason given up again untested, which two tests now reach.
+- The workspace's tests in the check, 1,898 passing (were 1,879), and those of the library alone without `zlib`, 1,568 (were 1,549), the golden tests skipped there by design.
+- The scripts' tests, 156, passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before, since neither the recorder's walk nor the skip is compiled there); the fuzzing copy's the same (577 to 636, were 558 to 617); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none, with `serde` alone and with every feature but `zlib`, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The fourteen planted defects, each failing the tests of the two tables above, and the review's case read back through the strict reader with the fix undone, refused as the review read it.
+- `git diff --check`: clean. Nothing was staged or committed.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream beyond the headers that compression leaves unread, the header states other than `identified` and `compression_unavailable`, a `ZSTR`'s packets inflated for the assembler, and the header assembler recording each stream's reason once, as its header state takes it, through the recorder that now keeps each before the inventory too, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, and the skip of a leading ID3v2 tag where a format of the inventory allows one, with the least length that decides past a tag and a tag beyond a forward-only input's pinned prefix, for task 18;
+- the skip in the published build with detection, and its notice in a diagnostic with FLAC in Phase 9;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.2, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 15 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, and the approval of revision 114 among them.
+
+## 2026-12-01 — Phase 3, task 15: the review of revision 115
+
+The maintainer reviewed revision 115 as staged the same day and found eight issues, five of priority 2 and three of priority 3, and found the approval's two-stream finding fixed. The review verified its findings in an isolated copy and noted that `node scripts/check.ts` and `git diff --cached --check` passed. All eight hold and were fixed. No gate was recorded: G3.5 waits for task 17 and G3.6 for the phase's end.
+
+**Question asked and the maintainer's answer, on 2026-12-01.** The review offered two fixes for finding 1, and both were weighed against its two cases before asking.
+
+| Question | Answer |
+|---|---|
+| How the check of a header reads, which read the 10 bytes in one fill, so that a check that an input's first byte decides used the read allowance that the format's signature needed, and a failure of a later read ended it (finding 1) | One byte at a time, stopping at the first that breaks the pattern, with the API and task 15's choice of a skip that reads the header unchanged; bytes in memory, which count every copy, count again the bytes up to the one that decides where detection reads them, at most 10, while the cache, the window and its prefix hold them (recommended). The alternatives were the same reads with the bytes read handed over to detection in `Absent` and `Short`, which decides part of how task 18 reads its prefix before G3.5, and a check of the bytes that the caller read, which replaces the choice that the skip reads the header |
+
+**Online check, on 2026-12-01.** The standard library's documentation of `Vec`: `reserve` "Does nothing if capacity is already sufficient", so the items that `Segments::retain` moves into a segment's room, through `extend`, never reallocate it; `pop_if`, stable since 1.86.0, "Removes and returns the last element from a vector if the predicate returns `true`"; and `retain_mut` "Retains only the elements specified by the predicate, passing a mutable reference to it". The declared toolchain is 1.100.
+
+**Findings and changes.** Each but the eighth was shown first by a temporary test in a copy of the staged tree, which failed as the review describes, or, for the seventh, timed it; the eighth was shown by the review's own plant, which now fails.
+
+| # | Finding | Change | Shown on the staged tree |
+|---|---|---|---|
+| 1 | The ID3v2 check could spend the budget needed to identify the format (P2) | `leading_id3v2` reads the header's bytes one at a time and stops at the first that breaks the pattern, as the maintainer chose, so it reads no byte past the one that decides and no read past it can fail | Bytes in memory beginning with `fLaC` under a read limit of 5 bytes gave `Absent`, and the read of the 4-byte signature after it was refused at 0 with all 5 bytes read; a source that fails at byte 2 gave its failure, `BrokenPipe` at 2, rather than `Absent` |
+| 2 | Omitted stream reasons kept the working memory that the walk needed (P2) | At the stream inventory, `StreamReasons` counts the reasons that the retained data refused and gives them up: `Segments::retain` moves the reasons kept toward the store's start within its segments and releases each segment left empty, with the list of segments once none is left | Under a working memory of 13,000 bytes and no retained data, two reasons recorded before the inventory, both omitted, held 12,384 bytes, and a required allocation of 2,048 bytes was refused; recorded past it, they held 0 |
+| 3 | A cached length could hide a truncated tag (P2) | `id3v2_ending` settles without a read only from a known length that ends at the tag's end or before it; one beyond the end, which the read that found nothing there contradicts, settles nothing, and the tag's last byte tells | A block cache whose input stated 256 bytes and held 70 found nothing at the tag's end of 192 and gave `Exactly` |
+| 4 | The ending check dropped the offset of a refused read (P2) | `Id3v2Ending::Limited` carries the whole `Refused`, the limit and the position of the input's read that it refused | Blocks of 64 bytes, a read limit of 65 and a tag ending at 192 gave `Limited(BytesRead)` alone; the read was refused at 129 |
+| 5 | An unavailable last byte was reported as truncation (P2) | `Id3v2Ending::Unavailable`, for a last byte that can no longer be read | A source of unknown length whose read of the tag's last byte was unavailable gave `Inside` |
+| 6 | A tag end beyond the offsets was reported as exact (P3) | `Id3v2Extent::end` adds with `checked_add` and gives none for an end past the last position, and `id3v2_ending` gives `Inside` for it without a read, since no input holds such a tag whole | A header at `u64::MAX - 10` whose size counts one byte, on a source of length `u64::MAX`, gave the end 18,446,744,073,709,551,615 and `Exactly` |
+| 7 | Reclaiming the texts that wait apart traversed the same segments again (P3) | `Segments::before_mut` walks back from a `Cursor`, a segment and an item, which `StreamReasons` keeps, so each segment and each reason is passed once however many texts are taken back | 1,025 texts took 0.44 ms and 4,097 took 4.29 ms in the debug build, about 10 times as long for 4 times as many; the fixed recorder took 0.11 ms and 0.35 ms (the medians of three runs each, on a machine with a load of about 12) |
+| 8 | The fuzz check took a limit's refusal for a whole tag (P3) | The entry point's `skip` gives nothing to compare, which the target names `mismatch`, for an ending of `Unavailable` or `Limited`, which bytes in memory under the default limits never give, and for a tag that ends past the last position | By the review's own plant, below, which now fails the target's outcomes and its 3,000 inputs |
+
+**Found while fixing.**
+- **Two siblings of finding 8.** The target took any short header for one that the input's end cut, `Short` after a limit or an unavailable range too, and asked where the input ended after a read at the tag's end that a limit or an unavailable range stopped, as if nothing were there; both now give `mismatch`.
+- **The bytes that the check reads join the model**, those up to the first byte that breaks a rule, all of a short input's and a header's 10, so the target names a `mismatch` where the check reads past the byte that decides; the plant of finding 1 fails its 3,000 inputs.
+- **Two choices made without asking came back as findings:** task 15's "`id3v2_ending` settles from a known length ... without a read" (finding 3) and the approval's "the texts that wait apart are looked for from the last reason that may still hold one, with a bound that the store keeps" (finding 7), whose bound counted the reasons but still passed the segments before it.
+- **A claim of task 15's entry was wrong.** It said that no consistent source reaches a limit at the tag's last byte; the review reached it through a block cache (finding 4). The entry is corrected in place.
+- **An older test asserted what finding 2 changes.** `lists_the_reasons_that_waited_in_the_order_recorded_within_the_retained_data` asserted that the segment of an omitted reason stays; it now asserts that it is released where no reason kept holds it.
+- **The skip's tests passed 500 lines** with the new cases, so `utilities/id3v2_skip/tests.rs` became a `tests/` directory (`endings.rs`, `header.rs`, `reads.rs`, `skips.rs`, `support.rs`), moved with plain `mv`; the package's list of files follows. The input layer's shared test sources gained an unavailable range for `Scripted` (`unavailable_within`) and `LastBytes`, a source of the greatest length.
+- The existing skips read what they read before: 14 bytes over bytes in memory and over the source that serves nothing at once, 34 or 94 through a block.
+- **Two branches that no input takes any more**, which the coverage of the first full check showed: once the inventory gives up the omitted reasons, every reason stored apart is one that the list kept when a report's list is given up, so `StreamReasons::omit` marks each omitted without asking; and `Segments::push` puts an item into a new segment before it stores the segment, rather than looking the segment up again after storing it.
+
+**Changed output.** None. The toy walk records a stream's reason only past its inventory, so no omitted reason waits there to give up its segment, and its reports are byte-identical; the skip has no caller in a report yet; a published build compiles neither.
+
+**Choices made without asking, open at G3.6.**
+- The names `Cursor`, `Segments::end_cursor`, `Segments::before_mut`, `Segments::retain`, `Id3v2Ending::Unavailable`, `Scripted::unavailable_within` and `LastBytes`.
+- The reasons kept move toward the store's start at the inventory, so that no segment holds an omitted reason, rather than only the segments that hold omitted reasons alone released; the list of segments is released too once no reason is left in it.
+- The cursor of the texts that wait goes back to the store's start at the inventory, at a release and where the store forgets its reasons.
+- A known length that ends at the tag's end settles it as exact, and one before it as cut short, without a read; only one beyond it reads the last byte.
+- A header near the last position reads each byte at its position saturated at `u64::MAX`, as a fill does, where every input has ended.
+- The entry point's `skip` takes its source, budget and position, so that its tests reach each stop; the target reads bytes in memory at 0, and compares the bytes that the source delivered.
+
+**Shown by planted defects.** In a scratch copy of the working tree, each fix was undone alone, with every feature, and the tests that failed:
+
+| Defect | Tests that failed |
+|---|---|
+| The header read whole in one fill, as revision 115 did | the reads that stop at the byte that decides, and the read past it that could fail; the target's outcomes and its 3,000 inputs |
+| The reasons that the report omits kept in their segments at the inventory | the segments released at the inventory; the order within the retained data |
+| The items kept left in their segments, only the empty ones released | the segments' items kept toward the start |
+| A stated length that a read contradicts taken for the end | the tag's last byte read where a read contradicts the stated length |
+| The position of the refused read replaced by the position wanted | where the limit refused the read of the tag's last byte |
+| An unavailable last byte taken for one that is not there | the last byte that cannot be read; the target's stops |
+| The end saturated at the last position | the tag that ends past the last position; the target's stops |
+| An ending that no read told taken for a whole tag | the target's stops |
+| The review's plant: a limit's refusal for an exact end | the target's outcomes and its 3,000 inputs; the tag larger than the remaining input; the tag that ends at the last position |
+| Any short header taken for the input's end | the target's stops |
+| A read at the tag's end that stopped taken for nothing there | the target's stops |
+
+Finding 7 changes how long taking texts back takes and nothing that it takes, so no test fails without it; the timings of the table above show it.
+
+**Plan revision 116.** Phase 3, task 15, its record of the review and the maintainer's choice at it; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/limits.md` sections 3, 4 and 9, the reasons of further streams that the report omits giving up their segments at the inventory, the texts that wait apart taken back through a cursor, and this round's choices; `docs/design/test-kit.md` section 6.3, the bytes that the check of a header reads in the target's model and the stops that it names a mismatch. `docs/design/api.md` is unchanged, since no finding touches the report's contract.
+
+**Verification.** All on 2026-12-01, in the working tree:
+- `node scripts/check.ts`: all checks passed on the final tree with this entry, with the library's line coverage at 98.35% (was 98.33%), `input/` at 98.68% (was 98.54%) and `utilities/` at 98.05% (was 98.03%), the command line and `detect/` at 100%; the one line uncovered in the files that this round changed is the recorder's, which task 15's entry names. Its first run passed as well, with two more lines uncovered, the branches that no input takes any more, above.
+- The workspace's tests in the check, 1,909 passing (were 1,898), and those of the library alone without `zlib`, 1,579 (were 1,568), the golden tests skipped there by design.
+- The scripts' tests, 156, passing.
+- The three scratch copies outside the repository, on the final code: the copy without the marker clean under Clippy with no feature and each feature alone, its golden target with every feature failing to build by design, and its unit tests passing beside the marker's guard (215 to 252, as before, since neither the recorder's walk nor the skip is compiled there); the fuzzing copy's the same (588 to 647, were 577 to 636); and the compiler-only copy's four doc tests of `downstream` failing with E0659, by design, as before.
+- `cargo clippy` of the library's code and tests for `x86_64-pc-windows-msvc`, with every feature, with none, with `serde` alone and with every feature but `zlib`, and of the workspace's libraries, tests, binaries and examples with every feature: clean.
+- The eleven planted defects, each failing the tests of the table above, the review's own plant among them; the timings of finding 7 on both copies.
+- `git diff --check`: clean. Nothing was staged or committed.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the per-stream header bytes and the header assemblers' working memory, with the cases of `docs/design/deferred-cases.md` section 5.1, the reasons of a stream beyond the headers that compression leaves unread, the header states other than `identified` and `compression_unavailable`, a `ZSTR`'s packets inflated for the assembler, and the header assembler recording each stream's reason once, as its header state takes it, through the recorder that now keeps each before the inventory too, for task 16;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, and the skip of a leading ID3v2 tag where a format of the inventory allows one, with the least length that decides past a tag, a tag beyond a forward-only input's pinned prefix, and the bytes up to the one that decides a header's check, which bytes in memory count again where detection reads them, for task 18;
+- the skip in the published build with detection, and its notice in a diagnostic with FLAC in Phase 9;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.2, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 15 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the review of revision 115 among them.

@@ -28,15 +28,19 @@
 //! checksums, the readers' caller until a format of the published build reads with them, as the maintainer chose on
 //! 2026-11-30. Task 10 adds the values' target, which runs one of the conversions of the shared types and checks what
 //! it gives, their caller until a format of the published build uses them, as the maintainer chose the same day.
+//! Task 15 adds the ID3v2 skip's target, which skips a leading ID3v2 tag and checks the skip against a model of the
+//! tag's header, the skip's caller until detection skips a tag, as the maintainer chose on 2026-12-01.
 
 mod constants;
 mod encoding;
+mod id3v2_skip;
 mod prober;
 mod reached;
 mod readers;
 mod targets;
 mod values;
 
+pub use id3v2_skip::id3v2_skip;
 pub use prober::prober;
 pub use reached::{Parser, Reached};
 pub use readers::readers;

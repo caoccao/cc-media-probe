@@ -29,3 +29,4 @@ mod statuses;
 mod streams;
 mod support;
 mod texts;
+mod waiting_streams;

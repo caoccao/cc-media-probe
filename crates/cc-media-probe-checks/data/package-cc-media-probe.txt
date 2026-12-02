@@ -54,6 +54,7 @@ src/completeness/recording/tests/statuses.rs
 src/completeness/recording/tests/streams.rs
 src/completeness/recording/tests/support.rs
 src/completeness/recording/tests/texts.rs
+src/completeness/recording/tests/waiting_streams.rs
 src/completeness/statuses.rs
 src/completeness/summary.rs
 src/constants.rs
@@ -171,6 +172,11 @@ src/format/mod.rs
 src/format/support_level.rs
 src/fuzzing_entry_points/constants.rs
 src/fuzzing_entry_points/encoding.rs
+src/fuzzing_entry_points/id3v2_skip/constants.rs
+src/fuzzing_entry_points/id3v2_skip/entry.rs
+src/fuzzing_entry_points/id3v2_skip/mod.rs
+src/fuzzing_entry_points/id3v2_skip/model.rs
+src/fuzzing_entry_points/id3v2_skip/tests.rs
 src/fuzzing_entry_points/mod.rs
 src/fuzzing_entry_points/prober.rs
 src/fuzzing_entry_points/reached.rs
@@ -467,6 +473,16 @@ src/utilities/exact_fraction/text.rs
 src/utilities/four_character_code.rs
 src/utilities/greatest_common_divisor.rs
 src/utilities/hexadecimal.rs
+src/utilities/id3v2_skip/constants.rs
+src/utilities/id3v2_skip/header.rs
+src/utilities/id3v2_skip/mod.rs
+src/utilities/id3v2_skip/skip.rs
+src/utilities/id3v2_skip/tests/endings.rs
+src/utilities/id3v2_skip/tests/header.rs
+src/utilities/id3v2_skip/tests/mod.rs
+src/utilities/id3v2_skip/tests/reads.rs
+src/utilities/id3v2_skip/tests/skips.rs
+src/utilities/id3v2_skip/tests/support.rs
 src/utilities/inflate/constants.rs
 src/utilities/inflate/inflater.rs
 src/utilities/inflate/mod.rs

@@ -19,7 +19,7 @@
 //! charged to the retained data where the list keeps it, or the text held in the working memory while it waits for
 //! the stream inventory.
 
-use super::Listing;
+use super::{Listing, RecordedReason};
 use crate::Limit;
 use crate::input::{Budget, PART_REASON_CHARGE, Room};
 use crate::utilities::widen;
@@ -71,5 +71,31 @@ pub(super) fn charge(text: Option<&String>) -> u64 {
 pub(super) fn unlist(budget: &mut Budget, listing: Listing, detail: &mut Option<String>) {
   if listing == Listing::Kept {
     budget.release_retained(charge(detail.take().as_ref()));
+  }
+}
+
+/// Settles `recorded`, a reason that waited for the stream inventory, which the walk reached: the report's list keeps
+/// it within the retained data, which is checked first, and its text moves from the working memory to the retained
+/// data; one that the list cannot keep is counted, its text freed and the limit that refused it marked exhausted.
+pub(super) fn settle(budget: &mut Budget, recorded: &mut RecordedReason) {
+  let held = recorded.detail.as_ref().map_or(0, |text| widen(text.capacity()));
+  match budget.try_charge_retained(charge(recorded.detail.as_ref())) {
+    Ok(()) => {
+      budget.release_memory(held);
+      recorded.listing = Listing::Kept;
+    }
+    Err(limit) => {
+      free_waiting(budget, recorded);
+      recorded.listing = omitted(budget, &limit);
+    }
+  }
+}
+
+/// Frees the text of `recorded` where it waits for the stream inventory, with its working memory.
+pub(super) fn free_waiting(budget: &mut Budget, recorded: &mut RecordedReason) {
+  if recorded.listing == Listing::Pending
+    && let Some(text) = recorded.detail.take()
+  {
+    budget.free(text);
   }
 }

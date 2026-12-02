@@ -16,7 +16,8 @@
 */
 
 //! Helpers that several modules of the library use: checked arithmetic, exact conversions, hexadecimal text, the
-//! readers of bytes and bits that parsers share, CRC-32 checksums, and text decoding (plan section 7.2).
+//! readers of bytes and bits that parsers share, CRC-32 checksums, text decoding, inflating, and the skip over a
+//! leading ID3v2 tag (plan section 7.2).
 //!
 //! Hexadecimal text is the form of bytes in the report (`json-output.md` section 5.6), so it is compiled with the
 //! `serde` feature, and the exact form of a path uses it too, on a platform that has one (`api.md` section 6.15).
@@ -39,6 +40,10 @@
 //! Inflating is compiled with the `zlib` feature in repository builds and fuzzing, whose caller is the toy walker,
 //! which inflates the stream declarations of a compressed element, until a format of the published build inflates, as
 //! the maintainer chose for plan Phase 3, task 14, on 2026-12-01.
+//!
+//! The skip over a leading ID3v2 tag reads through the input layer, so it is compiled in repository builds and
+//! fuzzing, as that layer is, whose caller is the ID3v2 skip's fuzzing entry point until detection skips a tag in plan
+//! Phase 3, task 18, as the maintainer chose for task 15 on 2026-12-01.
 
 mod constants;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -63,6 +68,8 @@ mod greatest_common_divisor;
   target_os = "xous"
 ))]
 mod hexadecimal;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod id3v2_skip;
 #[cfg(all(feature = "zlib", any(fuzzing, cc_media_probe_repository)))]
 mod inflate;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
@@ -98,6 +105,8 @@ pub(crate) use hexadecimal::encode_bytes;
   target_os = "xous"
 ))]
 pub(crate) use hexadecimal::{decode_units, encode};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use id3v2_skip::{Id3v2Ending, LeadingId3v2, id3v2_ending, leading_id3v2};
 #[cfg(all(feature = "zlib", any(fuzzing, cc_media_probe_repository)))]
 pub(crate) use inflate::{Inflater, Inflation, ZLIB_HEADER_LENGTH};
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]

@@ -18,17 +18,15 @@
 //! The statuses that the recorder gives each part: its baseline where nothing fell short, its shortfall where one
 //! did, not requested where the caller skipped it, and the headers from the streams' header states.
 
-use super::support::{ALL, EVERY_PART, baseline, built, of, past_inventory, past_inventory_of, stream};
+use super::support::{ALL, EVERY_PART, baseline, built, full_report, of, past_inventory, past_inventory_of, stream};
 use crate::completeness::recording::{Baseline, Shortfalls};
 use crate::completeness::{
   CompanionStatus, Completeness, DetectionStatus, DiscoveryStatus, HeaderState, HeaderStatus, HeadersStatus,
   Identification, LimitRecord, Part, PartReason, Reason, ReasonKind, SectionStatus, TimingStatus,
 };
 use crate::input::{Budget, NoOptionalMemory};
-use crate::model::{InventoryClass, MediaReport, ReportContents, Stream, Usage};
 use crate::prober::Requests;
-use crate::source::SourceEntry;
-use crate::{Format, Limit, Limits};
+use crate::{Limit, Limits};
 
 /// The parts of a walk that finds the headers.
 static HEADED: [Part; 2] = [Part::Discovery, Part::Headers];
@@ -158,28 +156,4 @@ fn leaves_the_headers_incomplete_beside_a_header_state_that_is_not_final() {
     unrequested.statuses(baseline(), &parsed).headers,
     HeadersStatus::Complete
   );
-}
-
-/// A report of `streams` beside `completeness`, read back through the strict reader with `serde`.
-fn full_report(streams: Vec<Stream>, completeness: Completeness) -> MediaReport {
-  let report = MediaReport::new(ReportContents {
-    format: Format::Matroska,
-    size: None,
-    streams,
-    tag_sets: Vec::new(),
-    external_references: Vec::new(),
-    diagnostics: Vec::new(),
-    completeness,
-    inventory_class: InventoryClass::Declared,
-    usage: Usage::sample(),
-    sources: vec![SourceEntry::sample()],
-    format_details: None,
-  });
-  #[cfg(feature = "serde")]
-  {
-    let text = serde_json::to_string(&report).unwrap();
-    let read: MediaReport = serde_json::from_str(&text).unwrap_or_else(|error| panic!("{error}: {text}"));
-    assert_eq!(read, report);
-  }
-  report
 }

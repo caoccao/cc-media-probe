@@ -16,12 +16,13 @@
 */
 
 //! The sources that the input layer's tests share: an internal source that only reads through futures that wait,
-//! a raw input that is interrupted before each call and fails from a position on, and a raw input whose length is
-//! unknown or whose length query fails; and the optional blocks of a source's cache, which give their working memory
-//! back.
+//! a raw input that is interrupted before each call and fails from a position on, a raw input whose length is unknown
+//! or whose length query fails, and an internal source of the greatest length; and the optional blocks of a source's
+//! cache, which give their working memory back.
 
 use std::future::Future;
 use std::io;
+use std::ops::Range;
 use std::pin::{Pin, pin};
 use std::task::{Context, Poll, Waker};
 
@@ -70,12 +71,12 @@ impl<Value: Unpin> Future for PendingOnce<Value> {
 }
 
 /// An internal source of `bytes` that serves nothing at once: every read goes through a future that is pending once,
-/// gives at most `piece` bytes, fails from `failing` on, and is unavailable from `unavailable` on.
+/// gives at most `piece` bytes, fails from `failing` on, and is unavailable within `unavailable`.
 pub(crate) struct Scripted<'bytes> {
   bytes: &'bytes [u8],
   piece: usize,
   failing: Option<(u64, io::ErrorKind)>,
-  unavailable: Option<u64>,
+  unavailable: Option<Range<u64>>,
   delivered: u64,
 }
 
@@ -102,7 +103,13 @@ impl Scripted<'_> {
 
   /// Reads that are unavailable from `position` on.
   pub(crate) fn unavailable_from(bytes: &[u8], position: u64) -> Scripted<'_> {
-    let unavailable = Some(position);
+    Scripted::unavailable_within(bytes, position..u64::MAX)
+  }
+
+  /// Reads that are unavailable within `range`, such as the bytes behind a forward-only input's window, and that give
+  /// what `bytes` hold elsewhere, nothing past them.
+  pub(crate) fn unavailable_within(bytes: &[u8], range: Range<u64>) -> Scripted<'_> {
+    let unavailable = Some(range);
     Scripted {
       unavailable,
       ..Scripted::waiting(bytes)
@@ -115,7 +122,7 @@ impl Scripted<'_> {
       let cause = io::Error::from(kind);
       return Err(Failure::new(Some(position), cause));
     }
-    if self.unavailable.is_some_and(|from| position >= from) {
+    if self.unavailable.as_ref().is_some_and(|range| range.contains(&position)) {
       return Ok(Delivery::Unavailable);
     }
     let start = usize::try_from(position).unwrap().min(self.bytes.len());
@@ -251,5 +258,55 @@ impl RawPositional for Unmeasured<'_> {
 
   fn length(&mut self) -> impl Future<Output = io::Result<Option<u64>>> {
     std::future::ready(self.failing.map_or(Ok(None), |kind| Err(io::Error::from(kind))))
+  }
+}
+
+/// An internal source of the greatest length, `u64::MAX`, which it knows, whose last bytes are those of `.0` and whose
+/// bytes before them are 0, so that a range near the last position that an offset names can be read.
+pub(crate) struct LastBytes<'bytes>(pub(crate) &'bytes [u8]);
+
+impl LastBytes<'_> {
+  /// The bytes from `position` on, as many as `buffer` holds, up to the end.
+  fn serve(&self, position: u64, buffer: &mut [u8]) -> Delivery {
+    let start = u64::MAX.checked_sub(self.0.len() as u64).unwrap();
+    let mut count = 0_usize;
+    for (at, byte) in (position..u64::MAX).zip(buffer.iter_mut()) {
+      *byte = at
+        .checked_sub(start)
+        .map_or(0, |index| self.0[usize::try_from(index).unwrap()]);
+      count = count.checked_add(1).unwrap();
+    }
+    Delivery::Bytes(count)
+  }
+}
+
+impl InternalSource for LastBytes<'_> {
+  fn read_at(
+    &mut self,
+    _budget: &mut Budget,
+    position: u64,
+    buffer: &mut [u8],
+  ) -> impl Future<Output = Result<Delivery, Failure>> {
+    std::future::ready(Ok(self.serve(position, buffer)))
+  }
+
+  fn read_now(&mut self, _budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Option<Delivery> {
+    Some(self.serve(position, buffer))
+  }
+
+  fn delivered_before(&self, _position: u64) -> bool {
+    false
+  }
+
+  fn length(&mut self) -> impl Future<Output = io::Result<Option<u64>>> {
+    std::future::ready(Ok(Some(u64::MAX)))
+  }
+
+  fn observed_length(&self) -> Option<u64> {
+    Some(u64::MAX)
+  }
+
+  fn bytes_read(&self) -> u64 {
+    0
   }
 }

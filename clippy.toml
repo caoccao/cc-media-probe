@@ -7,4 +7,4 @@ allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 # Proper names of formats and codecs, which the documentation writes as commonly written rather than as code
 # (R32); ".." keeps Clippy's own list.
-doc-valid-idents = ["..", "QuickTime", "TrueHD", "VobSub", "WebM", "WebVTT"]
+doc-valid-idents = ["..", "ID3v2", "QuickTime", "TrueHD", "VobSub", "WebM", "WebVTT"]
