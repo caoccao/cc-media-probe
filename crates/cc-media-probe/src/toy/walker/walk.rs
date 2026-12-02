@@ -20,7 +20,9 @@
 //! source, so the same code serves every input (D8).
 //!
 //! The per-element path is one `async fn` whose only awaits are those of `fill!`, which awaits only a read that
-//! must wait; the decisions between the reads are plain code in `Walk`. Only the rare title reference, and the
+//! must wait; the decisions between the reads are plain code in `Walk`. A packet whose stream's header assembler
+//! waits is read in that path too, a piece at a time, into the room that the assembler gives (`packets.rs`), as
+//! the I/O spike's walker read it (plan Phase 3, task 16). Only the rare title reference, and the
 //! reads that tell where the input ended past skipped ranges, once a walk, have a future of their own, as in the
 //! I/O spike's walker that G3.1 approved. A read that fails ends the walk with its failure, which the probe turns
 //! into the error of kind `SourceFailed` with what the walk established (R19), the facts of a header whose body's
@@ -31,7 +33,7 @@ use super::cursor::{Action, Cursor, Ending, Header};
 use super::element_action::title_target;
 use super::state::Walk;
 use crate::completeness::Shortfalls;
-use crate::input::{Budget, Failure, Filled, InternalSource, fill};
+use crate::input::{Budget, Failure, Filled, InternalSource, Rooms, fill};
 use crate::toy::constants::{DOUBLE_WORD_LENGTH, ELEMENT_HEADER_LENGTH, MAXIMUM_TEXT_LENGTH, STREAM_NUMBER_LENGTH};
 use crate::toy::element::Element;
 
@@ -100,7 +102,27 @@ pub(crate) async fn walk_file<Source: InternalSource>(
           &mut number
         );
         let [number] = number;
-        filled.map(|filled| walk.take_packet(source, &element, filled, number))
+        match filled.map(|filled| walk.take_packet(source, &element, filled, number)) {
+          Ok(true) => match walk.packet(source, &element, number) {
+            None => Ok(true),
+            #[cfg(feature = "zlib")]
+            Some(packet) if packet.compressed => {
+              super::compressed::packet(source, walk, &element, packet, &mut body).await
+            }
+            Some(mut packet) => loop {
+              let room = Rooms::new(source, &mut walk.shortfalls);
+              let Some(piece) = packet.piece(&mut walk.assemblers, &mut walk.budget, room) else {
+                break Ok(walk.settle_header(source, Some(element.position), packet.stream, None));
+              };
+              let position = packet.position();
+              let filled = fill!(source, &mut walk.budget, &mut walk.shortfalls, position, piece);
+              if let Some(goes_on) = walk.take_piece(source, &element, &mut packet, filled) {
+                break goes_on;
+              }
+            },
+          },
+          other => other,
+        }
       }
       Action::Reference => follow(source, walk, &element, &mut body)
         .await

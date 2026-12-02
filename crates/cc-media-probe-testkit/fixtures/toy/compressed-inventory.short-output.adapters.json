@@ -3,7 +3,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 109224,
+    "/usage/peak_working_memory": 109416,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -11,14 +11,14 @@
     "/size": 57,
     "/sources/0/bytes_read": 50,
     "/usage/bytes_read": 50,
-    "/usage/peak_working_memory": 43688
+    "/usage/peak_working_memory": 43880
   },
   "file": {
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/sources/0/path": "{folder}/compressed-inventory",
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 109224,
+    "/usage/peak_working_memory": 109416,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -26,7 +26,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 109224,
+    "/usage/peak_working_memory": 109416,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -34,7 +34,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 1223336,
+    "/usage/peak_working_memory": 1223528,
     "bytes_delivered": 57,
     "read_calls": 4
   },
@@ -42,7 +42,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 109224,
+    "/usage/peak_working_memory": 109416,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -50,7 +50,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 109224,
+    "/usage/peak_working_memory": 109416,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -58,7 +58,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 1223336,
+    "/usage/peak_working_memory": 1223528,
     "bytes_delivered": 57,
     "read_calls": 4
   },
@@ -67,7 +67,7 @@
     "/sources/0/bytes_read": 57,
     "/sources/0/path": "{folder}/compressed-inventory",
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 109224,
+    "/usage/peak_working_memory": 109416,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -75,7 +75,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 109224,
+    "/usage/peak_working_memory": 109416,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -83,7 +83,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 1223336,
+    "/usage/peak_working_memory": 1223528,
     "bytes_delivered": 57,
     "read_calls": 4
   }

@@ -6,8 +6,8 @@ length: 1048674
 # waits for its parameters across a packet of 1 MiB of payload, while stream 2's only header, a setup without
 # parameters, passes in between. One traversal offers every packet to its stream's assembler as it is reached
 # (plan section 7.4), so stream 2's header is taken then, though it has left the forward-only window of 1 MiB by
-# the time stream 1's parameters arrive. The header assembler of plan Phase 3, task 16, offers the packets; until
-# then both headers are pending their parser. The file is longer than a fuzz input, so its seed is stream 2's
+# the time stream 1's parameters arrive. The header assembler of plan Phase 3, task 16, offers the packets, so both
+# headers are parsed, 320 by 240 and 800 by 600. The file is longer than a fuzz input, so its seed is stream 2's
 # header alone (docs/design/test-kit.md section 6.2).
 ---
 ## Toy format (docs/design/toy-format.md section 2.1): the file header

@@ -3,22 +3,22 @@
     "/size": 1048624,
     "/sources/0/bytes_read": 65584,
     "/usage/bytes_read": 65584,
-    "/usage/peak_working_memory": 131648,
+    "/usage/peak_working_memory": 145760,
     "bytes_delivered": 65584,
     "read_calls": 3
   },
   "bytes": {
     "/size": 1048624,
-    "/sources/0/bytes_read": 40,
-    "/usage/bytes_read": 40,
-    "/usage/peak_working_memory": 576
+    "/sources/0/bytes_read": 4136,
+    "/usage/bytes_read": 4136,
+    "/usage/peak_working_memory": 18784
   },
   "file": {
     "/size": 1048624,
     "/sources/0/bytes_read": 65584,
     "/sources/0/path": "{folder}/large-packet",
     "/usage/bytes_read": 65584,
-    "/usage/peak_working_memory": 131648,
+    "/usage/peak_working_memory": 145760,
     "bytes_delivered": 65584,
     "read_calls": 3
   },
@@ -26,7 +26,7 @@
     "/size": 1048624,
     "/sources/0/bytes_read": 65584,
     "/usage/bytes_read": 65584,
-    "/usage/peak_working_memory": 131648,
+    "/usage/peak_working_memory": 145760,
     "bytes_delivered": 65584,
     "read_calls": 3
   },
@@ -34,7 +34,7 @@
     "/size": 1048624,
     "/sources/0/bytes_read": 1048624,
     "/usage/bytes_read": 1048624,
-    "/usage/peak_working_memory": 1180224,
+    "/usage/peak_working_memory": 1198432,
     "bytes_delivered": 1048624,
     "read_calls": 20
   },
@@ -42,7 +42,7 @@
     "/size": 1048624,
     "/sources/0/bytes_read": 65584,
     "/usage/bytes_read": 65584,
-    "/usage/peak_working_memory": 131648,
+    "/usage/peak_working_memory": 145760,
     "bytes_delivered": 65584,
     "read_calls": 3
   },
@@ -50,7 +50,7 @@
     "/size": 1048624,
     "/sources/0/bytes_read": 65584,
     "/usage/bytes_read": 65584,
-    "/usage/peak_working_memory": 131648,
+    "/usage/peak_working_memory": 145760,
     "bytes_delivered": 65584,
     "read_calls": 3
   },
@@ -58,7 +58,7 @@
     "/size": 1048624,
     "/sources/0/bytes_read": 1048624,
     "/usage/bytes_read": 1048624,
-    "/usage/peak_working_memory": 1180224,
+    "/usage/peak_working_memory": 1198432,
     "bytes_delivered": 1048624,
     "read_calls": 20
   },
@@ -67,7 +67,7 @@
     "/sources/0/bytes_read": 65584,
     "/sources/0/path": "{folder}/large-packet",
     "/usage/bytes_read": 65584,
-    "/usage/peak_working_memory": 131648,
+    "/usage/peak_working_memory": 145760,
     "bytes_delivered": 65584,
     "read_calls": 3
   },
@@ -75,7 +75,7 @@
     "/size": 1048624,
     "/sources/0/bytes_read": 65584,
     "/usage/bytes_read": 65584,
-    "/usage/peak_working_memory": 131648,
+    "/usage/peak_working_memory": 145760,
     "bytes_delivered": 65584,
     "read_calls": 3
   },
@@ -83,7 +83,7 @@
     "/size": 1048624,
     "/sources/0/bytes_read": 1048624,
     "/usage/bytes_read": 1048624,
-    "/usage/peak_working_memory": 1180224,
+    "/usage/peak_working_memory": 1198432,
     "bytes_delivered": 1048624,
     "read_calls": 20
   }

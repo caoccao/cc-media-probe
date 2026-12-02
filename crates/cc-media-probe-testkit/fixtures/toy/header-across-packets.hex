@@ -6,7 +6,7 @@ length: 57
 # The setup is the whole payload of the first packet and the parameters of the second, so the codec gets the
 # header in two deliveries, whatever the reads, and parses the second only with the continuation of the first:
 # a continuation that is lost leaves the parameters without their setup, which is malformed. The header assembler
-# of plan Phase 3, task 16, offers the packets; until then the stream's header is pending its parser.
+# of plan Phase 3, task 16, offers the packets, and the header is parsed, 320 by 240.
 ---
 ## Toy format (docs/design/toy-format.md section 2.1): the file header
 "CCToy" 00              # signature, "CCToy" and a zero byte

@@ -25,15 +25,32 @@
 //! which read a stream, a diagnostic and a companion read whole and dropped uncounted.
 
 use super::findings::FindingKind;
-use super::state::{DeclaredStream, Walk};
+use super::state::{DeclaredStream, KeptStream, StreamHeader, Walk};
 use crate::Limit;
 use crate::completeness::{Part, Reason, ReasonKind};
 use crate::diagnostics::Finding;
 use crate::input::{Room, Rooms, UNDECODED_TEXT_CHARGE};
 use crate::model::TextEncoding;
-use crate::toy::constants::CODE_LENGTH;
+use crate::toy::codec::Input;
+use crate::toy::constants::{CODE_LENGTH, TOY_CODEC};
 use crate::toy::report::{reference_charge, stream_charge, title_charge};
 use crate::utilities::{Decoding, byte_order_mark, decode_text, widen};
+
+/// How the walk reads the header of a stream of `codec` that `input` states, whose packets are `compressed`: a
+/// `TCOD` stream waits for its first packet, but one whose compressed packets a build without the `zlib` feature
+/// cannot read, whose header is `CompressionUnavailable`, a state that is not final (`api.md` section 5.4), and a
+/// codec that the toy format does not know is identified only.
+fn stream_header(codec: [u8; CODE_LENGTH], input: Input, compressed: bool) -> StreamHeader {
+  if codec != TOY_CODEC {
+    return StreamHeader::UnknownCodec;
+  }
+  #[cfg(not(feature = "zlib"))]
+  if compressed {
+    return StreamHeader::CompressionUnavailable;
+  }
+  let _ = compressed;
+  StreamHeader::Waiting(input)
+}
 
 impl Walk {
   /// Records a diagnostic at `offset` within the diagnostics limit (plan section 7.5).
@@ -130,9 +147,18 @@ impl Walk {
     }
   }
 
-  /// Keeps the stream that a declaration of `number` and `codec` states, within the stream limit and the retained
-  /// data; beyond either, the declaration is counted and not kept, and discovery lacks it.
-  pub(crate) fn keep_stream(&mut self, room: &mut dyn Room, number: u8, codec: [u8; CODE_LENGTH]) {
+  /// Keeps the stream that a declaration of `number`, `codec` and `input`, its framing mode and representation,
+  /// states, whose packets are `compressed`, within the stream limit and the retained data; beyond either, the
+  /// declaration is counted and not kept, and discovery lacks it. A `TCOD` stream whose packets this build reads
+  /// waits for its first packet, which brings its header assembler (plan Phase 3, task 16).
+  pub(crate) fn keep_stream(
+    &mut self,
+    room: &mut dyn Room,
+    number: u8,
+    codec: [u8; CODE_LENGTH],
+    input: Input,
+    compressed: bool,
+  ) {
     let refused = if widen(self.streams.len()) < self.budget.limits().streams() {
       self.budget.charge_retained(stream_charge(number)).err()
     } else {
@@ -142,10 +168,14 @@ impl Walk {
       self.shortfalls.omit_declarations(1);
       return self.fall_short(room, &[Part::Discovery], &Reason::exhausted(limit));
     }
-    let declared = DeclaredStream { number, codec };
+    let kept = KeptStream {
+      declared: DeclaredStream { number, codec },
+      header: stream_header(codec, input, compressed),
+      header_recorded: false,
+    };
     if self
       .streams
-      .push(&mut self.budget, &mut Rooms::new(room, &mut self.shortfalls), declared)
+      .push(&mut self.budget, &mut Rooms::new(room, &mut self.shortfalls), kept)
       .is_err()
     {
       self.budget.release_retained(stream_charge(number));
@@ -162,7 +192,7 @@ impl Walk {
     let unavailable = Reason::feature_disabled(crate::completeness::Feature::Zlib);
     self
       .shortfalls
-      .fall_short_in_stream(&mut self.budget, room, Part::Headers, stream, &unavailable);
+      .fall_short_in_stream(&mut self.budget, room, Part::Headers, stream, &unavailable, None);
   }
 
   /// Lists the companion that a validated `identifier` names, once, or one without a name, within the retained

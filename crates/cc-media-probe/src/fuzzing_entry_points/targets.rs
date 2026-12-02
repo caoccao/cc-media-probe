@@ -205,7 +205,7 @@ mod tests {
   }
 
   #[test]
-  fn each_sample_routes_its_whole_file_to_the_walker_and_reaches_one_identified_stream() {
+  fn each_sample_routes_its_whole_file_to_the_walker_and_reaches_one_stream_whose_header_it_parses() {
     for name in SAMPLES {
       let fixture = Fixture::load(name).unwrap();
       let route = fixture.header.route.as_ref().unwrap();
@@ -216,7 +216,7 @@ mod tests {
       );
       let reached = reached_by(route, &fixture.body.bytes).unwrap();
       assert_eq!(reached.outcome(), "report", "{name}");
-      assert_eq!(reached.streams(), [HeaderState::Identified], "{name}");
+      assert_eq!(reached.streams(), [HeaderState::Parsed], "{name}");
     }
   }
 

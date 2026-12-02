@@ -68,7 +68,7 @@ pub(in crate::toy::walker) fn file(elements: Vec<ToyElement>) -> Vec<u8> {
 
 /// The streams kept.
 pub(in crate::toy::walker) fn streams(walk: &Walk) -> Vec<DeclaredStream> {
-  walk.streams.iter().copied().collect()
+  walk.streams.iter().map(|kept| kept.declared).collect()
 }
 
 /// The companions listed, each with its identifier where it has one.

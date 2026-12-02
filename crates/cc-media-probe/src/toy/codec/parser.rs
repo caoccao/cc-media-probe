@@ -34,13 +34,39 @@
 //! established, a setup read among it, is given beside it, for the assembler to report if no later call comes.
 
 use super::constants::{
-  KIND_LENGTH, NEEDS_DECODING_FLAG, PACKET_FINISHED, PACKET_UNFINISHED, PARAMETER_LENGTH, PARAMETERS_KIND,
-  PAYLOAD_KIND, SETUP_KIND, SETUP_LENGTH,
+  CONTINUATION_SIZE, KIND_LENGTH, NEEDS_DECODING_FLAG, PARAMETER_LENGTH, PARAMETERS_KIND, PAYLOAD_KIND, SETUP_KIND,
+  SETUP_LENGTH,
 };
-use super::types::{
-  Consumption, Context, Continuation, Framing, Header, Input, Outcome, ParseResult, Representation, Setup,
-};
+use super::types::{Continuation, Header, Input, Outcome, ParseResult, Representation, Setup};
+use crate::codecs::{Consumption, Context, Framing, HeaderParser, PACKET_FINISHED, PACKET_UNFINISHED};
 use crate::utilities::ByteReader;
+
+/// The toy codec's parser, which the header assembler drives (`codecs::HeaderParser`): a header is a setup and,
+/// unless its count is 0 or its flag is set, its parameters; a header is partially parsed by design with its setup
+/// alone, and a setup read is a field read.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ToyCodec;
+
+impl HeaderParser for ToyCodec {
+  type Input = Input;
+  type Continuation = Continuation;
+  type Header = Header;
+  type Partial = Setup;
+
+  const CONTINUATION_SIZE: usize = CONTINUATION_SIZE;
+
+  fn framing(input: Input) -> Framing {
+    input.framing
+  }
+
+  fn parse(input: Input, context: Context, bytes: &[u8], continuation: Continuation, ended: bool) -> ParseResult {
+    parse(input, context, bytes, continuation, ended)
+  }
+
+  fn has_fields(established: &Continuation) -> bool {
+    established.setup.is_some()
+  }
+}
 
 /// Parses the units of `bytes`: a packet's bytes so far in packet mode, or the bytes kept of the stream in stream
 /// mode. `ended` says that the packet's last piece, or the stream's last byte, is among them.

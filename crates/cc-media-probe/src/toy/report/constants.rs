@@ -58,6 +58,11 @@ pub const RANGE_UNAVAILABLE_CODE: &str = "toy.range_unavailable";
 /// The message of a range that a forward-only input's window no longer holds.
 pub const RANGE_UNAVAILABLE_MESSAGE: &str = "the range has left the window of the forward-only input, passed over";
 
+/// The code of a stream's codec header that its bytes contradict (`docs/design/toy-format.md` section 5).
+pub const MALFORMED_HEADER_CODE: &str = "toy.malformed_header";
+/// The message of a stream's codec header that its bytes contradict.
+pub const MALFORMED_HEADER_MESSAGE: &str = "a codec header that its bytes contradict, at the packet that shows it";
+
 /// The code of an input whose length lies beyond the range that a report's size holds exactly.
 pub const SIZE_BEYOND_EXACT_RANGE_CODE: &str = "toy.size_beyond_exact_range";
 /// The message of an input whose length lies beyond the range that a report's size holds exactly, true whether the

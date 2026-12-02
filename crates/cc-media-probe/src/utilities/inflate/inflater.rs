@@ -70,8 +70,8 @@ use crate::input::{Budget, Room};
 pub(crate) enum Inflation {
   /// The step took every byte of its input and needs the bytes that follow.
   NeedsInput,
-  /// The window is full, or the step wrote all the output that the limit allowed: the caller reads the output and
-  /// steps again with the input that the step did not take.
+  /// The window is full, or the step wrote all the output that the limit or the caller allowed it: the caller reads
+  /// the output and steps again with the input that the step did not take.
   HasOutput,
   /// The zlib stream ended with the input that the step took, its Adler-32 checked; a byte after it is no part of
   /// it.
@@ -163,15 +163,17 @@ impl Inflater {
   /// Inflates `input`, which more bytes of the stream follow where `more` says so, into the window after the last
   /// step's output, or at its start where that output filled it, from which on the window wraps, and counts the
   /// output against the decompressed output, which it never passes: where the limit leaves no room and the
-  /// decompressor, asked again with no input, still holds output to write, the step marks the limit exhausted.
-  pub(crate) fn step(&mut self, budget: &mut Budget, input: &[u8], more: bool) -> Step {
+  /// decompressor, asked again with no input, still holds output to write, the step marks the limit exhausted. The
+  /// step writes at most `most` bytes, at least 1, so that a caller that may want no more after them is not charged
+  /// for output beyond.
+  pub(crate) fn step(&mut self, budget: &mut Budget, input: &[u8], more: bool, most: usize) -> Step {
     let start = if self.output.end == self.window.len() {
       self.filled = true;
       0
     } else {
       self.output.end
     };
-    let allowed = budget.output_allowance(self.window.len().saturating_sub(start));
+    let allowed = budget.output_allowance(self.window.len().saturating_sub(start).min(most));
     let mut flags = TINFL_FLAG_PARSE_ZLIB_HEADER;
     if more {
       flags |= TINFL_FLAG_HAS_MORE_INPUT;
@@ -240,7 +242,7 @@ mod tests {
     let (mut output, mut taken) = (Vec::new(), 0_usize);
     let last = loop {
       let end = taken.saturating_add(piece).min(stream.len());
-      let Step { consumed, inflation } = inflater.step(budget, &stream[taken..end], end < stream.len());
+      let Step { consumed, inflation } = inflater.step(budget, &stream[taken..end], end < stream.len(), usize::MAX);
       taken = taken.saturating_add(consumed);
       output.extend_from_slice(inflater.output());
       match inflation {
@@ -371,6 +373,30 @@ mod tests {
   }
 
   #[test]
+  fn writes_at_most_the_output_that_the_caller_lets_one_step_give() {
+    // 20,000 zeros inflate from a few dozen bytes: each step gives at most 4,096 bytes, and only the output given is
+    // counted, so a caller that wants no more after a step was charged for no more.
+    let data = vec![0_u8; 20_000];
+    let stream = compress_to_vec_zlib(&data, 6);
+    let mut budget = Budget::new(&Limits::new());
+    let mut inflater = Inflater::new(&mut budget, &mut NoOptionalMemory, 32_768).unwrap();
+    let step = inflater.step(&mut budget, &stream, false, 4_096);
+    assert_eq!(step.inflation, Inflation::HasOutput);
+    assert_eq!(inflater.output(), &data[..4_096]);
+    assert_eq!(budget.usage().decompressed_output(), 4_096);
+    let (mut output, mut last, mut taken) = (inflater.output().to_vec(), step, step.consumed);
+    while last.inflation == Inflation::HasOutput {
+      last = inflater.step(&mut budget, &stream[taken..], false, 4_096);
+      taken += last.consumed;
+      assert!(inflater.output().len() <= 4_096);
+      output.extend_from_slice(inflater.output());
+    }
+    assert_eq!(last.inflation, Inflation::Done);
+    assert!(output == data);
+    inflater.release(&mut budget);
+  }
+
+  #[test]
   fn refuses_a_match_before_the_start_of_the_output_until_the_window_filled_once() {
     let mut budget = Budget::new(&Limits::new());
     // a literal, then 3 bytes 1 back, which the output holds, and 4 back, distance code 3, which it does not: the
@@ -432,7 +458,7 @@ mod tests {
     for (stream, taken) in [(&stored, 7), (&literal, 4)] {
       let mut budget = Budget::new(&Limits::new().with_decompressed_output(0));
       let mut inflater = Inflater::new(&mut budget, &mut NoOptionalMemory, 32_768).unwrap();
-      let step = inflater.step(&mut budget, &stream[..taken], true);
+      let step = inflater.step(&mut budget, &stream[..taken], true, usize::MAX);
       let limited = Step {
         consumed: taken,
         inflation: Inflation::Limited,
@@ -443,12 +469,12 @@ mod tests {
       let mut last = Budget::new(&Limits::new().with_decompressed_output(0));
       let mut inflater = Inflater::new(&mut last, &mut NoOptionalMemory, 32_768).unwrap();
       assert_eq!(
-        inflater.step(&mut last, &stream[..taken], false).inflation,
+        inflater.step(&mut last, &stream[..taken], false, usize::MAX).inflation,
         Inflation::Limited
       );
       let mut inflater = Inflater::new(&mut last, &mut NoOptionalMemory, 32_768).unwrap();
       assert_eq!(
-        inflater.step(&mut last, &stream[..2], false).inflation,
+        inflater.step(&mut last, &stream[..2], false, usize::MAX).inflation,
         Inflation::Malformed
       );
     }
@@ -482,7 +508,7 @@ mod tests {
     trailing.extend_from_slice(b"rest");
     let window = Inflater::window_size([trailing[0], trailing[1]]).unwrap();
     let mut inflater = Inflater::new(&mut budget, &mut NoOptionalMemory, window).unwrap();
-    let step = inflater.step(&mut budget, &trailing, false);
+    let step = inflater.step(&mut budget, &trailing, false, usize::MAX);
     assert_eq!(
       step,
       Step {

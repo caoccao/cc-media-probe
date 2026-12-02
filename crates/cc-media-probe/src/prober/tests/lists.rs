@@ -103,6 +103,7 @@ fn reads_back_each_report_whose_list_the_allocator_refuses() {
     vec![
       ToyElement::toy_stream(0, ToyFraming::Packet),
       ToyElement::toy_stream(0, ToyFraming::Stream),
+      ToyElement::packet(0, &[1, 6, 1, 64, 0, 240, 0, 0]),
       ToyElement::title("Main"),
       ToyElement::companion("subtitles"),
     ]

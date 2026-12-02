@@ -3,22 +3,22 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80232,
     "bytes_delivered": 57,
     "read_calls": 2
   },
   "bytes": {
     "/size": 57,
-    "/sources/0/bytes_read": 49,
-    "/usage/bytes_read": 49,
-    "/usage/peak_working_memory": 576
+    "/sources/0/bytes_read": 61,
+    "/usage/bytes_read": 61,
+    "/usage/peak_working_memory": 14696
   },
   "file": {
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/sources/0/path": "{folder}/header-across-packets",
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80232,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -26,7 +26,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80232,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -34,7 +34,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 1180224,
+    "/usage/peak_working_memory": 1194344,
     "bytes_delivered": 57,
     "read_calls": 4
   },
@@ -42,7 +42,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80232,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -50,7 +50,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80232,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -58,7 +58,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 1180224,
+    "/usage/peak_working_memory": 1194344,
     "bytes_delivered": 57,
     "read_calls": 4
   },
@@ -67,7 +67,7 @@
     "/sources/0/bytes_read": 57,
     "/sources/0/path": "{folder}/header-across-packets",
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80232,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -75,7 +75,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80232,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -83,7 +83,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 1180224,
+    "/usage/peak_working_memory": 1194344,
     "bytes_delivered": 57,
     "read_calls": 4
   }

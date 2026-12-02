@@ -3,22 +3,22 @@
     "/size": 48,
     "/sources/0/bytes_read": 48,
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80236,
     "bytes_delivered": 48,
     "read_calls": 2
   },
   "bytes": {
     "/size": 48,
-    "/sources/0/bytes_read": 40,
-    "/usage/bytes_read": 40,
-    "/usage/peak_working_memory": 576
+    "/sources/0/bytes_read": 52,
+    "/usage/bytes_read": 52,
+    "/usage/peak_working_memory": 14700
   },
   "file": {
     "/size": 48,
     "/sources/0/bytes_read": 48,
     "/sources/0/path": "{folder}/setup-and-parameters",
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80236,
     "bytes_delivered": 48,
     "read_calls": 2
   },
@@ -26,7 +26,7 @@
     "/size": 48,
     "/sources/0/bytes_read": 48,
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80236,
     "bytes_delivered": 48,
     "read_calls": 2
   },
@@ -34,7 +34,7 @@
     "/size": 48,
     "/sources/0/bytes_read": 48,
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 1180224,
+    "/usage/peak_working_memory": 1194348,
     "bytes_delivered": 48,
     "read_calls": 4
   },
@@ -42,7 +42,7 @@
     "/size": 48,
     "/sources/0/bytes_read": 48,
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80236,
     "bytes_delivered": 48,
     "read_calls": 2
   },
@@ -50,7 +50,7 @@
     "/size": 48,
     "/sources/0/bytes_read": 48,
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80236,
     "bytes_delivered": 48,
     "read_calls": 2
   },
@@ -58,7 +58,7 @@
     "/size": 48,
     "/sources/0/bytes_read": 48,
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 1180224,
+    "/usage/peak_working_memory": 1194348,
     "bytes_delivered": 48,
     "read_calls": 4
   },
@@ -67,7 +67,7 @@
     "/sources/0/bytes_read": 48,
     "/sources/0/path": "{folder}/setup-and-parameters",
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80236,
     "bytes_delivered": 48,
     "read_calls": 2
   },
@@ -75,7 +75,7 @@
     "/size": 48,
     "/sources/0/bytes_read": 48,
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 66112,
+    "/usage/peak_working_memory": 80236,
     "bytes_delivered": 48,
     "read_calls": 2
   },
@@ -83,7 +83,7 @@
     "/size": 48,
     "/sources/0/bytes_read": 48,
     "/usage/bytes_read": 48,
-    "/usage/peak_working_memory": 1180224,
+    "/usage/peak_working_memory": 1194348,
     "bytes_delivered": 48,
     "read_calls": 4
   }

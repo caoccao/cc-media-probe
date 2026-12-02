@@ -32,11 +32,14 @@ mod findings;
 mod identifier_set;
 mod keeping;
 mod navigation;
+mod packets;
 mod state;
 mod walk;
 
 pub(crate) use findings::FindingKind;
-pub(crate) use state::{Declaration, DeclaredStream, Walk};
+#[cfg(test)]
+pub(crate) use state::{Declaration, DeclaredStream};
+pub(crate) use state::{KeptStream, StreamHeader, ToyAssembler, Walk};
 pub(crate) use walk::walk_file;
 
 #[cfg(test)]

@@ -17,15 +17,17 @@
 
 //! The toy codec `TCOD` of `docs/design/toy-format.md` section 3: a pure parser over byte slices that follows the
 //! parsing contract of plan section 7.4 (D17), with a header of two units in which the second needs a fact of the
-//! first, in two representations. The walker declares its streams; the header assembler of plan Phase 3, task 16,
-//! offers it their packets.
+//! first, in two representations. The walker declares its streams and offers their packets to the header assembler
+//! (`codecs::Assembler`), which drives the parser (plan Phase 3, task 16).
 
 mod constants;
 mod parser;
 mod types;
 
-pub(crate) use parser::parse;
-pub(crate) use types::{Context, Continuation, Framing, Input, Representation};
+pub(crate) use parser::{ToyCodec, parse};
+pub(crate) use types::{Continuation, Input, Representation, framing_of_code};
+#[cfg(test)]
+pub(crate) use types::{Header, Setup};
 
 #[cfg(test)]
 mod tests;

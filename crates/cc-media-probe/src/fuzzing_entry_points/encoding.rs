@@ -20,7 +20,8 @@
 //! takes the file's bytes as they are. Plan Phase 3, task 20, adds the encoding of a seed, which the seed check uses.
 
 use super::constants::{PACKET_LENGTH_LENGTH, TOY_CODEC_CONTEXT_LENGTH};
-use crate::toy::{Context, Framing, Input, Representation};
+use crate::codecs::{Context, Framing};
+use crate::toy::{Input, Representation, framing_of_code};
 
 /// The input, context and bytes of a toy codec input, or `None` for one that its encoding rejects: an unknown
 /// representation or framing, or a context whose packet length is not the bytes' own in packet mode, where the entry
@@ -31,7 +32,7 @@ pub(crate) fn decode_codec(input: &[u8]) -> Option<(Input, Context, &[u8])> {
   let representation = Representation::from_code(code)?;
   let (context, payload) = rest.split_at_checked(TOY_CODEC_CONTEXT_LENGTH)?;
   let (&framing, length) = context.split_first()?;
-  let framing = Framing::from_code(framing)?;
+  let framing = framing_of_code(framing)?;
   let length: [u8; PACKET_LENGTH_LENGTH] = length.try_into().ok()?;
   let packet_length = usize::try_from(u32::from_be_bytes(length)).ok()?;
   let stated = match framing {
@@ -54,7 +55,8 @@ pub(crate) fn decode_codec(input: &[u8]) -> Option<(Input, Context, &[u8])> {
 #[cfg(test)]
 mod tests {
   use super::decode_codec;
-  use crate::toy::{Framing, Representation};
+  use crate::codecs::Framing;
+  use crate::toy::Representation;
 
   #[test]
   fn reads_a_whole_packet_or_a_stream() {

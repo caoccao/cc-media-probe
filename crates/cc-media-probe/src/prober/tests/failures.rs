@@ -89,7 +89,7 @@ fn failed_inputs(failing: u64) -> Vec<Error> {
 }
 
 /// The errors of each input of `file` whose reads fail from `failing` on.
-fn failed_inputs_of(file: &[u8], failing: u64) -> Vec<Error> {
+pub(super) fn failed_inputs_of(file: &[u8], failing: u64) -> Vec<Error> {
   let prober = toy_prober();
   let faulting =
     || FaultingReader::new(Cursor::new(file.to_vec())).with_error_at(failing, io::ErrorKind::PermissionDenied);

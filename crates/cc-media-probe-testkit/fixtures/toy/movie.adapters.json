@@ -3,22 +3,22 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 68000,
+    "/usage/peak_working_memory": 82120,
     "bytes_delivered": 57,
     "read_calls": 2
   },
   "bytes": {
     "/size": 57,
-    "/sources/0/bytes_read": 53,
-    "/usage/bytes_read": 53,
-    "/usage/peak_working_memory": 2464
+    "/sources/0/bytes_read": 61,
+    "/usage/bytes_read": 61,
+    "/usage/peak_working_memory": 16584
   },
   "file": {
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/sources/0/path": "{folder}/movie.toy",
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 68000,
+    "/usage/peak_working_memory": 82120,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -26,7 +26,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 68000,
+    "/usage/peak_working_memory": 82120,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -34,7 +34,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 1182112,
+    "/usage/peak_working_memory": 1196232,
     "bytes_delivered": 57,
     "read_calls": 4
   },
@@ -42,7 +42,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 68000,
+    "/usage/peak_working_memory": 82120,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -50,7 +50,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 68000,
+    "/usage/peak_working_memory": 82120,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -58,7 +58,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 1182112,
+    "/usage/peak_working_memory": 1196232,
     "bytes_delivered": 57,
     "read_calls": 4
   },
@@ -67,7 +67,7 @@
     "/sources/0/bytes_read": 57,
     "/sources/0/path": "{folder}/movie.toy",
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 68000,
+    "/usage/peak_working_memory": 82120,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -75,7 +75,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 68000,
+    "/usage/peak_working_memory": 82120,
     "bytes_delivered": 57,
     "read_calls": 2
   },
@@ -83,7 +83,7 @@
     "/size": 57,
     "/sources/0/bytes_read": 57,
     "/usage/bytes_read": 57,
-    "/usage/peak_working_memory": 1182112,
+    "/usage/peak_working_memory": 1196232,
     "bytes_delivered": 57,
     "read_calls": 4
   }

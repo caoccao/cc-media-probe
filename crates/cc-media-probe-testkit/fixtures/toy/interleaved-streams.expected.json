@@ -49,8 +49,7 @@
       },
       "disposition": {},
       "header_status": {
-        "identification": "pending_parser",
-        "state": "identified"
+        "state": "parsed"
       },
       "index": 0,
       "kind": "video",
@@ -58,6 +57,11 @@
       "native_identifier": "1",
       "titles": [],
       "video": {
+        "coded_size": {
+          "height": 240,
+          "width": 320
+        },
+        "coded_size_provenance": "bitstream",
         "frame_rate_mode": "unknown"
       }
     },
@@ -75,8 +79,7 @@
       },
       "disposition": {},
       "header_status": {
-        "identification": "pending_parser",
-        "state": "identified"
+        "state": "parsed"
       },
       "index": 1,
       "kind": "video",
@@ -84,6 +87,11 @@
       "native_identifier": "2",
       "titles": [],
       "video": {
+        "coded_size": {
+          "height": 600,
+          "width": 800
+        },
+        "coded_size_provenance": "bitstream",
         "frame_rate_mode": "unknown"
       }
     }
@@ -95,6 +103,6 @@
     "retained_data": 6802,
     "retained_payloads": 0,
     "sources_opened": 0,
-    "work_units": 6
+    "work_units": 27
   }
 }

@@ -17,9 +17,10 @@
 
 //! The toy codec's grammar (`docs/design/toy-format.md` section 3), call by call.
 
-use super::constants::PACKET_FINISHED;
-use super::types::{Consumption, Header, Outcome, ParseResult, Setup};
-use super::{Context, Continuation, Framing, Input, Representation, parse};
+use super::constants::CONTINUATION_SIZE;
+use super::types::{Header, Outcome, ParseResult, Setup};
+use super::{Continuation, Input, Representation, framing_of_code, parse};
+use crate::codecs::{Consumption, Context, Framing, PACKET_FINISHED};
 
 const PACKETS: Input = Input {
   framing: Framing::Packet,
@@ -60,6 +61,11 @@ fn whole_packet(bytes: &[u8]) -> ParseResult {
 
 fn whole_stream(bytes: &[u8]) -> ParseResult {
   parse(STREAM, Context::default(), bytes, Continuation::default(), true)
+}
+
+#[test]
+fn states_a_continuation_size_that_holds_the_continuation() {
+  assert!(size_of::<Continuation>() <= CONTINUATION_SIZE);
 }
 
 #[test]
@@ -205,9 +211,9 @@ fn names_each_outcome_and_reads_each_code() {
   for (outcome, name) in names {
     assert_eq!(outcome.name(), name);
   }
-  assert_eq!(Framing::from_code(0), Some(Framing::Packet));
-  assert_eq!(Framing::from_code(1), Some(Framing::Stream));
-  assert_eq!(Framing::from_code(2), None);
+  assert_eq!(framing_of_code(0), Some(Framing::Packet));
+  assert_eq!(framing_of_code(1), Some(Framing::Stream));
+  assert_eq!(framing_of_code(2), None);
   assert_eq!(Representation::from_code(0), Some(Representation::OneByteLengths));
   assert_eq!(Representation::from_code(1), Some(Representation::TwoByteLengths));
   assert_eq!(Representation::from_code(2), None);

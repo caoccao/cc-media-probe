@@ -37,7 +37,7 @@ pub(super) fn disabled() -> Reason {
 
 /// Records that the headers of the stream at `stream` fell short for `reason`.
 pub(super) fn short_in(shortfalls: &mut Shortfalls, budget: &mut Budget, stream: usize, reason: &Reason) {
-  shortfalls.fall_short_in_stream(budget, &mut NoOptionalMemory, Part::Headers, stream, reason);
+  shortfalls.fall_short_in_stream(budget, &mut NoOptionalMemory, Part::Headers, stream, reason, None);
 }
 
 /// The reason of the headers of the stream at `stream`.

@@ -5,8 +5,8 @@ outcome: report
 length: 57
 # The I/O spike's case of two packets delivered back to back (plan Phase 3, task 1): the packets stay two, so the
 # codec parses the parameters only with the continuation that the setup's packet left, and the assembler never
-# joins the two. The header assembler of plan Phase 3, task 16, offers the packets; until then the stream's header
-# is pending its parser.
+# joins the two. The header assembler of plan Phase 3, task 16, offers the packets, and the header is parsed: the
+# first packet ends at a unit boundary while the header waits, which is no end of the header.
 ---
 ## Toy format (docs/design/toy-format.md section 2.1): the file header
 "CCToy" 00              # signature, "CCToy" and a zero byte

@@ -63,7 +63,8 @@ fn walks_every_element_in_file_order_and_into_lists() {
     firsts(&walk),
     [None, None, Some(Reason::of_kind(ReasonKind::CompanionsNotEnabled))]
   );
-  assert_eq!(walk.budget.usage().work_units(), 10);
+  // Ten elements, and the setup's eight bytes, which the toy codec's parser examined (plan section 7.5).
+  assert_eq!(walk.budget.usage().work_units(), 18);
   assert_eq!(walk.budget.exhausted(), []);
 }
 

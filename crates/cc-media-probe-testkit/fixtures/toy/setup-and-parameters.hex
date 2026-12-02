@@ -5,8 +5,9 @@ outcome: report
 length: 48
 # Reads that end at byte 40, inside the codec header that starts at byte 36, and every 8 bytes after give what
 # reads that are not cut give, since the library joins short reads before its parsers see them; a header split
-# across deliveries to the codec is toy/header-across-packets. A header limit of 8 bytes is smaller than the
-# packet's 12.
+# across deliveries to the codec is toy/header-across-packets. A header limit of 8 bytes holds the continuation
+# value's 8 bytes alone, which count toward it, so no byte of the packet fits and no header is found, with the
+# per-stream header limit named (plan section 7.4, "Continuation").
 case: short-reads pieces=40,8
 case: small-header-limit limit.header_bytes_per_stream=8
 ---

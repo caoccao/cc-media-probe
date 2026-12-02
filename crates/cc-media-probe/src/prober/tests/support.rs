@@ -141,8 +141,8 @@ pub(super) fn beyond_exact_range() -> BlockCache<BlockingPositional<Stating>> {
 }
 
 /// An async positional source of known length that records every call, and answers `Poll::Pending` to every other
-/// call, starting with the first, after waking the call's waker at once (`docs/design/deferred-cases.md` section
-/// 5.1).
+/// call, starting with the first, after waking the call's waker at once, as the source protocol's case of
+/// `docs/design/deferred-cases.md` section 5 asked, which plan Phase 3, task 6, made a test.
 pub(super) struct Alternating {
   pub(super) data: Vec<u8>,
   pub(super) calls: Vec<Request>,

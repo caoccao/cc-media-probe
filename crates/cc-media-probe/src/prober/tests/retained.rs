@@ -39,6 +39,7 @@ use crate::{Error, ErrorKind, Limit, Limits, MediaReport};
 fn kept_file() -> Vec<u8> {
   ToyFile::new()
     .element(ToyElement::toy_stream(1, ToyFraming::Packet))
+    .element(ToyElement::packet(1, &[1, 6, 1, 64, 0, 240, 0, 0]))
     .element(ToyElement::title("Main"))
     .element(ToyElement::companion("movie"))
     .element(ToyElement::new(*b"JUNK", &[]))

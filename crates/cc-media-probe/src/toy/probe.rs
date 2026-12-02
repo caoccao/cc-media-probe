@@ -79,6 +79,8 @@ pub(crate) async fn probe<Source: InternalSource>(
   let bytes_read = source.bytes_read();
   if let Err(failure) = walked {
     walk.source_failed();
+    let failed = Reason::of_kind(ReasonKind::SourceFailed);
+    walk.end_headers(source, &failed, Some(SourceIdentifier::primary()));
     source.release(&mut walk.budget);
     let entry = primary.entry(SourceOutcome::Failed, bytes_read);
     let established = if walk.shortfalls.reached_inventory() {
@@ -101,6 +103,8 @@ pub(crate) async fn probe<Source: InternalSource>(
       established,
     ));
   }
+  let header_end = walk.header_end();
+  walk.end_headers(source, &header_end, None);
   if let Some(reason) = walk.shortfalls.stopped_before_inventory().cloned() {
     source.release(&mut walk.budget);
     let observations = observations(walk, primary.entry(SourceOutcome::Opened, bytes_read));
@@ -220,7 +224,7 @@ fn observations(walk: &mut Walk, entry: SourceEntry) -> Observations {
 mod tests {
   use std::io::{self, Cursor};
 
-  use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming};
+  use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming, ToyRepresentation};
 
   use super::{Walk, detect_format, probe};
   use crate::completeness::{Part, Reason, ReasonKind, SectionStatus};
@@ -734,7 +738,12 @@ mod tests {
       .element(ToyElement::title("Kept"))
       .element(ToyElement::title_reference_at(4))
       .element(ToyElement::new(*b"TITL", &[b'x'; 300]))
-      .element(ToyElement::toy_stream(1, ToyFraming::Packet))
+      .element(ToyElement::stream(
+        1,
+        ToyFraming::Packet,
+        ToyRepresentation::OneByteLengths,
+        *b"XCOD",
+      ))
       .build()
       .unwrap();
     let skipping = Prober::new()

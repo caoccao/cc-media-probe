@@ -15,7 +15,12 @@
 * limitations under the License.
 */
 
-//! The tests of a toy probe that need a build of their own: without the `zlib` feature, which the golden tests
-//! require, the disabled behavior that plan Phase 3, task 14, asserts by hand from the fixtures' bytes.
+//! The tests of a toy probe that need more than a fixture: the streams offered to their header assemblers (plan
+//! Phase 3, task 16), with compressed packets where the `zlib` feature is on, and, in a build without that feature,
+//! which the golden tests require, the disabled behavior that plan Phase 3, task 14, asserts by hand from the
+//! fixtures' bytes.
 
+#[cfg(feature = "zlib")]
+mod compressed_headers;
+mod headers;
 mod without_zlib;

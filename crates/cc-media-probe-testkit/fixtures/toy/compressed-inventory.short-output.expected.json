@@ -7,7 +7,7 @@
     "companions": "not_applicable",
     "detection": "complete",
     "discovery": "incomplete",
-    "headers": "complete",
+    "headers": "incomplete",
     "reasons": [
       {
         "part": "discovery",
@@ -15,6 +15,13 @@
           "kind": "limit_exhausted",
           "limit": "decompressed_output"
         }
+      },
+      {
+        "part": "headers",
+        "reason": {
+          "kind": "truncated_input"
+        },
+        "stream": 0
       }
     ],
     "record": {
@@ -28,6 +35,13 @@
             "kind": "limit_exhausted",
             "limit": "decompressed_output"
           }
+        },
+        {
+          "part": "headers",
+          "reason": {
+            "kind": "truncated_input"
+          },
+          "stream": 0
         }
       ],
       "first_stopped": [
@@ -72,8 +86,10 @@
       },
       "disposition": {},
       "header_status": {
-        "identification": "pending_parser",
-        "state": "identified"
+        "reason": {
+          "kind": "truncated_input"
+        },
+        "state": "not_found_within_budget"
       },
       "index": 0,
       "kind": "video",
@@ -113,7 +129,7 @@
   "usage": {
     "companion_requests": 0,
     "decompressed_output": 7,
-    "retained_data": 4053,
+    "retained_data": 4245,
     "retained_payloads": 0,
     "sources_opened": 0,
     "work_units": 3

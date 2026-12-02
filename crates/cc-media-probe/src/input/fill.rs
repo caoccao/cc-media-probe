@@ -86,9 +86,7 @@ pub(crate) async fn fill_rest<Source: InternalSource, Space: Room + ?Sized>(
 ) -> Result<Filled, Failure> {
   while let Some(rest) = buffer.get_mut(done..).filter(|rest| !rest.is_empty()) {
     let delivery = source.read_at(budget, advanced(position, done), rest).await;
-    #[cfg(feature = "zlib")]
-    let delivery = delivery.map_err(|failure| failure.after(done));
-    let delivery = delivery?;
+    let delivery = delivery.map_err(|failure| failure.after(done))?;
     if gives_way(delivery, budget, room) {
       continue;
     }
@@ -240,7 +238,6 @@ mod tests {
     let (failed, _) = run(filled(&mut source, 0, &mut buffer));
     let failure = failed.unwrap_err();
     assert_eq!(failure.position, Some(2));
-    #[cfg(feature = "zlib")]
     assert_eq!(failure.filled, 2);
     assert_eq!(failure.cause.kind(), io::ErrorKind::PermissionDenied);
     assert_eq!(&buffer[..2], b"ab");

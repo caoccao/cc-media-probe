@@ -324,6 +324,17 @@ impl VideoInformation {
       supplemental_alpha: None,
     }
   }
+
+  /// The information of a video stream whose codec header states its coded size alone, `size`, read from the
+  /// bitstream (plan section 8.4).
+  pub(crate) fn coded(size: Size) -> VideoInformation {
+    let (coded_size, coded_size_provenance) = (Some(size), Some(Provenance::Bitstream));
+    VideoInformation {
+      coded_size,
+      coded_size_provenance,
+      ..VideoInformation::unstated()
+    }
+  }
 }
 
 #[cfg(test)]

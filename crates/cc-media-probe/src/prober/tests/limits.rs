@@ -224,8 +224,11 @@ fn leaves_the_end_unobserved_where_the_allowance_ran_out_on_an_input_of_unknown_
     assert_eq!((exact.size(), exact.usage().bytes_read()), (None, limit));
     assert!(!exact.completeness().is_complete());
   }
-  // An input that states its length knows its end without the read that the allowance refuses.
-  let stated = reading(limit - 1).probe_bytes(&file).unwrap();
+  // An input that states its length knows its end without the read that the allowance refuses: bytes in memory
+  // under an allowance of exactly the copies that their walk makes, the payloads of the packets whose streams' headers
+  // wait among them, and a reader under one of its length, which its block cache reads once.
+  let copies = reading(u64::MAX).probe_bytes(&file).unwrap().usage().bytes_read();
+  let stated = reading(copies).probe_bytes(&file).unwrap();
   assert!(!stated.completeness().record().exhausted(&Limit::BytesRead));
   let mut reader = Cursor::new(file.clone());
   let seekable = reading(limit - 1).probe_reader(&mut reader).unwrap();

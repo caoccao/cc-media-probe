@@ -1,0 +1,152 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! The codec header parsing contract of plan section 7.4 (D17), which every codec parser follows and the header
+//! assembler drives: the framing mode that the container states, the context of one call, the outcome, the
+//! consumption and the result of a call, and `HeaderParser`, which a codec's parser implements. A parser is a pure
+//! function: the same bytes, context and continuation always give the same result, and the assembler owns every
+//! buffer, the stated total and the continuation value. The toy codec's parser of plan Phase 3, task 5, was its first;
+//! these types moved here from it with the assembler of task 16, as the maintainer chose then.
+
+use super::constants::{
+  MALFORMED_NAME, NEEDS_MORE_BYTES_NAME, NO_HEADER_PRESENT_NAME, PARSED_NAME, PARTIALLY_PARSED_BY_DESIGN_NAME,
+};
+
+/// How the container delivers a stream's bytes (plan section 7.4, "Framing mode").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Framing {
+  /// The container delivers packets, never concatenated, each in bounded pieces.
+  Packet,
+  /// The container delivers a byte stream cut at arbitrary points, concatenated in order.
+  Stream,
+}
+
+/// What the container knows of the bytes of one call (plan section 7.4, "Input": the context the container already
+/// knows).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Context {
+  /// In packet mode, the total length of the packet whose bytes are parsed, where the container knows it, of the
+  /// bytes that the parser reads: a packet whose bytes are inflated has none until its inflate ends, as the
+  /// maintainer's approval of plan revision 116 asked. A parser can then call a unit that runs past the packet
+  /// malformed on its first piece.
+  pub(crate) packet_length: Option<usize>,
+}
+
+/// The outcome of one call (plan section 7.4, "Outcome"), with the fields of a parsed header, `Header`, and of one
+/// partially parsed by design, `Partial`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Outcome<Header, Partial> {
+  /// Every field was read.
+  Parsed(Header),
+  /// Some fields were read, and the rest cannot be reached without decoding: a final state.
+  PartiallyParsedByDesign(Partial),
+  /// More of the same packet or stream is needed, at least `total` bytes where the parser knows it. In packet mode
+  /// with the packet finished, a later packet is needed.
+  NeedsMoreBytes {
+    /// The smallest total that the parser can make progress with, of the packet or of the bytes kept.
+    total: Option<usize>,
+  },
+  /// Well-formed data without a header; a later packet may carry it.
+  NoHeaderPresent,
+  /// The bytes contradict the syntax. Running out of bytes never gives this.
+  Malformed,
+}
+
+impl<Header, Partial> Outcome<Header, Partial> {
+  /// The outcome's name, as fixtures and fuzz targets record it (`docs/design/toy-format.md` section 3.1).
+  pub(crate) fn name(&self) -> &'static str {
+    match self {
+      Outcome::Parsed(_) => PARSED_NAME,
+      Outcome::PartiallyParsedByDesign(_) => PARTIALLY_PARSED_BY_DESIGN_NAME,
+      Outcome::NeedsMoreBytes { .. } => NEEDS_MORE_BYTES_NAME,
+      Outcome::NoHeaderPresent => NO_HEADER_PRESENT_NAME,
+      Outcome::Malformed => MALFORMED_NAME,
+    }
+  }
+}
+
+/// How much of its input the parser finished (plan section 7.4, "Consumption").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Consumption {
+  /// In packet mode: whether the packet is finished, so the container skips its rest.
+  Packet {
+    /// The parser needs nothing more of this packet.
+    finished: bool,
+  },
+  /// In stream mode: the leading bytes that never need to be offered again.
+  Stream {
+    /// The count of those bytes.
+    finished_bytes: usize,
+  },
+}
+
+/// What one call gives, with the fields of a parsed header, `Header`, of one partially parsed by design, `Partial`,
+/// and the continuation value, `Continuation`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ParseResult<Header, Partial, Continuation> {
+  /// The outcome.
+  pub(crate) outcome: Outcome<Header, Partial>,
+  /// How much of the input is finished.
+  pub(crate) consumption: Consumption,
+  /// What the next call is given: what was established, or, for a packet left unfinished, which is offered again
+  /// from its start, the continuation that the call was given (`docs/design/toy-format.md` section 3.2).
+  pub(crate) continuation: Continuation,
+  /// What the bytes established so far, this call's among them, the fields read too: the assembler reports a header
+  /// partially parsed for lack of bytes from it when no later call comes (plan section 7.4, "End of input, limits").
+  pub(crate) established: Continuation,
+  /// The bytes that the call examined, which the work counter is charged with, at most the bytes that it was given.
+  pub(crate) examined: usize,
+}
+
+/// A codec's header parser, which the header assembler drives (plan section 7.4): a pure function of what the
+/// container states for every call, the context of one call, the bytes, the continuation value and whether the
+/// packet or the stream has ended.
+pub(crate) trait HeaderParser {
+  /// What the container states for all of a stream's calls: its framing mode and the representation of its bytes.
+  type Input: Copy;
+  /// What the parser established so far, in a fixed-size form of its own, whose size counts toward the stream's
+  /// header limit (plan section 7.4, "Continuation").
+  type Continuation: Copy + Default;
+  /// The fields of a parsed header.
+  type Header: Copy;
+  /// The fields of a header partially parsed by design.
+  type Partial: Copy;
+
+  /// The size of the continuation value, at least the bytes that it takes, which counts toward the stream's header
+  /// limit (plan section 7.4, "Continuation"): fixed per codec and stated, since the layout that the compiler gives a
+  /// type "can be changed with each compilation" (the Rust Reference, "Type layout"), so that a limit decides the same
+  /// on every target.
+  const CONTINUATION_SIZE: usize;
+
+  /// The framing mode that `input` states.
+  fn framing(input: Self::Input) -> Framing;
+
+  /// Parses `bytes`: a packet's bytes so far in packet mode, or the bytes kept of the stream in stream mode, with the
+  /// continuation of the calls before. `ended` says that the packet's last piece, or the stream's last byte, is
+  /// among them.
+  fn parse(
+    input: Self::Input,
+    context: Context,
+    bytes: &[u8],
+    continuation: Self::Continuation,
+    ended: bool,
+  ) -> ParseResult<Self::Header, Self::Partial, Self::Continuation>;
+
+  /// Whether `established` holds a header field, so that a header that ends for lack of bytes is partially parsed
+  /// rather than not found (plan section 7.4, "End of input, limits").
+  fn has_fields(established: &Self::Continuation) -> bool;
+}

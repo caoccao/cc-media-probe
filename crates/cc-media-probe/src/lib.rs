@@ -205,6 +205,8 @@
 
 pub mod asynchronous;
 mod codec;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod codecs;
 pub mod completeness;
 mod constants;
 mod data_enumeration;

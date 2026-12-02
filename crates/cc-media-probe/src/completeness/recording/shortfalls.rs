@@ -174,14 +174,13 @@ impl Shortfalls {
     self.record_reason(budget, room, parts, reason, (None, None));
   }
 
-  /// Records that `part` of the report's stream at `stream` fell short for `reason`, as `record_reason` says: a
-  /// stream's headers, whose header state keeps its own reason, which the report's list keeps with the stream
-  /// (`api.md` sections 5.3 and 5.4). Each stream's reason is a cause of its own. Its first caller is the toy walk
-  /// of a build without the `zlib` feature, whose compressed packets leave a header unread (plan Phase 3, task 14),
-  /// until the header assembler of task 16 records the reasons of a stream in every build; the recorder's own tests
-  /// call it in every build. A caller records a stream's reason once, as its header state takes it, as the maintainer
-  /// chose at the second review of that task, since one that was not stored is no longer known.
-  #[cfg(any(test, not(feature = "zlib")))]
+  /// Records that `part` of the report's stream at `stream` fell short for `reason`, of `source` where a source
+  /// failed, as `record_reason` says: a stream's headers, whose header state keeps its own reason, which the report's
+  /// list keeps with the stream (`api.md` sections 5.3 and 5.4). Each stream's reason is a cause of its own. The toy
+  /// walk records the end of each stream's header search so, and, without the `zlib` feature, a header that its
+  /// compressed packets leave unread (plan Phase 3, tasks 14 and 16). A caller records a stream's reason once, as its
+  /// header state takes it, as the maintainer chose at the second review of task 14, since one that was not stored is
+  /// no longer known.
   pub(crate) fn fall_short_in_stream(
     &mut self,
     budget: &mut Budget,
@@ -189,8 +188,15 @@ impl Shortfalls {
     part: Part,
     stream: usize,
     reason: &Reason,
+    source: Option<SourceIdentifier>,
   ) {
-    self.record_reason(budget, room, &[part], reason, (Some(stream), None));
+    self.record_reason(budget, room, &[part], reason, (Some(stream), source));
+  }
+
+  /// The cause that ended the walk, where one did, without its detail: the first that `stop` or `fail_source`
+  /// recorded against a part.
+  pub(crate) fn ended_by(&self) -> Option<&Reason> {
+    self.ended_by.as_ref()
   }
 
   /// Records that `parts` fell short for `reason`, which names no source and ended the walk, as `end` says.

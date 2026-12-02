@@ -25,6 +25,7 @@
 mod asynchronous;
 mod blocking;
 mod failures;
+mod headers;
 mod limits;
 mod lists;
 mod memory;

@@ -30,7 +30,7 @@ use super::charges::{exact_length_charge, reference_charge, stream_charge, title
 use super::completeness::completeness;
 use super::constants::{LENGTH_INPUT, SIZE_FIELD, TITLE_TAG_NAME};
 use super::streams::stream;
-use crate::completeness::{Part, Reason};
+use crate::completeness::{Part, Reason, ReasonKind};
 use crate::details::{ExactValue, FormatDetails, ToyDetails, ToyUndecodedTitle};
 use crate::input::{NoOptionalMemory, Unlisted};
 use crate::model::{
@@ -39,7 +39,7 @@ use crate::model::{
 use crate::source::SourceEntry;
 use crate::toy::constants::TITLE_CODE;
 use crate::toy::identifier::companion_name;
-use crate::toy::walker::{Declaration, DeclaredStream, Walk};
+use crate::toy::walker::{KeptStream, Walk};
 use crate::utilities::widen;
 use crate::{Format, MediaReport};
 
@@ -124,13 +124,13 @@ fn references(walk: &mut Walk) -> Vec<ExternalReference> {
 
 /// The streams, which are counted as declarations not kept where their list cannot be reserved.
 fn streams(walk: &mut Walk) -> Vec<Stream> {
-  let declarations = walk.declared;
-  let declared = walk.streams.drain().enumerate();
-  let charge = |(_, declared): &(usize, DeclaredStream)| stream_charge(declared.number);
-  let compressed =
-    |declared: &DeclaredStream| declarations.get(usize::from(declared.number)) == Some(&Declaration::Compressed);
-  let listed = walk.budget.listed(declared, charge, |(index, declared)| {
-    stream(index, declared, compressed(&declared))
+  let kept = walk.streams.drain().enumerate();
+  let charge = |(_, kept): &(usize, KeptStream)| stream_charge(kept.declared.number);
+  // every stream that still waited had the walk's end, which sets its reason
+  let walk_end = Reason::of_kind(ReasonKind::TruncatedInput);
+  let (assemblers, header_end) = (&walk.assemblers, walk.header_end.as_ref().unwrap_or(&walk_end));
+  let listed = walk.budget.listed(kept, charge, |(index, kept)| {
+    stream(index, kept, assemblers, header_end)
   });
   listed.unwrap_or_else(|unlisted| unkept(walk, unlisted, &Omission::Declarations))
 }

@@ -27,7 +27,9 @@ use crate::completeness::{
 };
 use crate::diagnostics::Severity;
 use crate::input::{Memory, poll_once};
-use crate::model::{CodecNamespace, Identifier, InventoryClass, ReferenceKind, Tag, TagKey, TagValue, TargetScope};
+use crate::model::{
+  CodecNamespace, Identifier, InventoryClass, Provenance, ReferenceKind, Size, Tag, TagKey, TagValue, TargetScope,
+};
 use crate::toy::{Walk, probe};
 use crate::{Codec, Format, Limit, Limits, MediaReport, Prober, StreamKind};
 
@@ -70,6 +72,8 @@ fn reports_the_streams_titles_and_companions_of_a_whole_file() {
     vec![
       ToyElement::toy_stream(1, ToyFraming::Packet),
       ToyElement::stream(7, ToyFraming::Stream, ToyRepresentation::OneByteLengths, *b"XCOD"),
+      // A setup of 320 by 240 without parameters, a whole header (docs/design/toy-format.md section 3.1).
+      ToyElement::packet(1, &[1, 6, 1, 64, 0, 240, 0, 0]),
       ToyElement::title("Main").labeled("main"),
       ToyElement::title_reference("main"),
       ToyElement::companion("subtitles"),
@@ -78,7 +82,7 @@ fn reports_the_streams_titles_and_companions_of_a_whole_file() {
     &Limits::new(),
   );
   assert_eq!(report.format(), &Format::Toy);
-  assert_eq!(report.size(), Some(104));
+  assert_eq!(report.size(), Some(121));
   assert_eq!(report.inventory_class(), &InventoryClass::Declared);
   let [toy, other] = report.streams() else {
     panic!("two streams");
@@ -91,10 +95,11 @@ fn reports_the_streams_titles_and_companions_of_a_whole_file() {
     (raw.namespace(), raw.value()),
     (&CodecNamespace::ToyCodecCode, "54434f44")
   );
-  assert_eq!(toy.header_status().state(), &HeaderState::Identified);
+  assert_eq!(toy.header_status().state(), &HeaderState::Parsed);
+  let video = toy.video().unwrap();
   assert_eq!(
-    toy.header_status().identification(),
-    Some(&Identification::PendingParser)
+    (video.coded_size(), video.coded_size_provenance()),
+    (Size::new(320, 240), Some(&Provenance::Bitstream))
   );
   assert_eq!((other.index(), other.kind()), (1, &StreamKind::Unknown));
   assert_eq!(other.native_identifier().map(Identifier::as_str), Some("7"));
@@ -144,8 +149,9 @@ fn reports_the_streams_titles_and_companions_of_a_whole_file() {
     panic!("one diagnostic");
   };
   assert_eq!(invalid.code().as_str(), "toy.invalid_identifier");
-  assert_eq!((invalid.severity(), invalid.offset()), (&Severity::Warning, Some(87)));
-  assert_eq!(report.usage().work_units(), 6);
+  assert_eq!((invalid.severity(), invalid.offset()), (&Severity::Warning, Some(104)));
+  // Seven elements, and the setup's eight bytes, which the codec's parser examined.
+  assert_eq!(report.usage().work_units(), 15);
   assert_eq!(report.sources().len(), 1);
 }
 
@@ -154,7 +160,7 @@ fn a_file_without_companions_or_shortfalls_is_complete() {
   let report = reported(
     vec![
       ToyElement::toy_stream(1, ToyFraming::Stream),
-      ToyElement::packet(1, &[0, 0]),
+      ToyElement::packet(1, &[1, 6, 1, 64, 0, 240, 0, 0]),
     ],
     &Limits::new(),
   );
@@ -285,6 +291,7 @@ fn counts_the_declarations_and_diagnostics_that_its_limits_kept_out() {
     vec![
       ToyElement::toy_stream(1, ToyFraming::Packet),
       ToyElement::toy_stream(2, ToyFraming::Packet),
+      ToyElement::packet(1, &[1, 6, 1, 64, 0, 240, 0, 0]),
       ToyElement::new(*b"JUNK", &[]),
       ToyElement::new(*b"JUNK", &[]),
     ],

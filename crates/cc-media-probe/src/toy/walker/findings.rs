@@ -47,4 +47,7 @@ pub(crate) enum FindingKind {
   /// A title whose bytes are not UTF-8, the encoding of the toy format's titles: the tag has no value, and the
   /// details keep the bytes (G3.4).
   UndecodedTitle,
+  /// A stream's codec header that its bytes contradict, at the packet whose bytes decided it, with the stream (plan
+  /// Phase 3, task 16).
+  MalformedHeader,
 }

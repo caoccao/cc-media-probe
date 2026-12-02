@@ -15,16 +15,11 @@
 * limitations under the License.
 */
 
-//! The constants of the toy codec, which `docs/design/toy-format.md` section 3 defines, and the names of its
-//! outcomes as fixtures record them.
+//! The constants of the toy codec, which `docs/design/toy-format.md` section 3 defines.
 
-use super::types::{Consumption, Framing, Representation};
+use super::types::Representation;
+use crate::codecs::Framing;
 use crate::toy::constants::{ONE_BYTE_LENGTHS, PACKET_FRAMING, STREAM_FRAMING, TWO_BYTE_LENGTHS};
-
-/// The consumption of a packet that the parser needs nothing more of.
-pub const PACKET_FINISHED: Consumption = Consumption::Packet { finished: true };
-/// The consumption of a packet that the parser needs more of, which the assembler offers again from its start.
-pub const PACKET_UNFINISHED: Consumption = Consumption::Packet { finished: false };
 
 /// The length of a unit's kind byte, which comes first: a payload unit is known by it alone (section 3.1).
 pub const KIND_LENGTH: usize = 1;
@@ -48,6 +43,10 @@ pub const SETUP_LENGTH: usize = 6;
 pub const PARAMETER_LENGTH: usize = 2;
 /// The flag of the setup unit that says the parameters cannot be read without decoding, bit 0 (section 3.1).
 pub const NEEDS_DECODING_FLAG: u8 = 0b0000_0001;
+/// The stated size of the continuation value, which counts toward a stream's header limit (plan section 7.4): the
+/// setup's six bytes and whether it was read, at the setup's alignment of two bytes, at least the size of
+/// `Continuation`, as a test checks.
+pub const CONTINUATION_SIZE: usize = 8;
 
 /// Each framing mode with the byte that states it (`docs/design/toy-format.md` section 2.3).
 pub const FRAMINGS: [(Framing, u8); 2] = [(Framing::Packet, PACKET_FRAMING), (Framing::Stream, STREAM_FRAMING)];
@@ -66,14 +65,3 @@ pub const MAXIMUM_LENGTHS: [(usize, Representation); 2] = [
   (ONE_BYTE_MAXIMUM_LENGTH, Representation::OneByteLengths),
   (TWO_BYTE_MAXIMUM_LENGTH, Representation::TwoByteLengths),
 ];
-
-/// The name of `Outcome::Parsed`, as fixtures record it (section 3.1).
-pub const PARSED_NAME: &str = "parsed";
-/// The name of `Outcome::PartiallyParsedByDesign`.
-pub const PARTIALLY_PARSED_BY_DESIGN_NAME: &str = "partially_parsed_by_design";
-/// The name of `Outcome::NeedsMoreBytes`.
-pub const NEEDS_MORE_BYTES_NAME: &str = "needs_more_bytes";
-/// The name of `Outcome::NoHeaderPresent`.
-pub const NO_HEADER_PRESENT_NAME: &str = "no_header_present";
-/// The name of `Outcome::Malformed`.
-pub const MALFORMED_NAME: &str = "malformed";

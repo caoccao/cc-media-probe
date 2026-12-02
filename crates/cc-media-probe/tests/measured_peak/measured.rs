@@ -28,7 +28,11 @@
 //! compressed, which the review of plan Phase 3, task 14, measured 71,160 bytes above the charged memory, 5,624 beyond
 //! the fixed overhead, when the recorder held them uncharged. Their reports must show what they hold: the streams and
 //! the output inflated with the feature, the reasons of the streams' headers without it, as the second review of that
-//! task asked, which read the probes pass with plain declarations and no compressed element.
+//! task asked, which read the probes pass with plain declarations and no compressed element. Each stream of compressed
+//! packets has a packet that holds its header, which the header assembler of plan Phase 3, task 16, parses from the
+//! packet's inflated bytes with the feature, and the file of waiting streams keeps the assemblers of all 256 streams
+//! active at the same time, each holding a setup whose parameters a later packet brings (plan section 7.5,
+//! "Memory").
 //!
 //! Each probe must also have done the work whose peak it measures: walked its file into a report of the titles and
 //! work units stated, or been stopped by the limit stated. An upper bound alone holds for a probe that does nothing,
@@ -41,6 +45,7 @@ use cc_media_probe::model::Usage;
 use cc_media_probe::repository_entry_points::with_toy_format;
 use cc_media_probe::{Error, Limit, Limits, MediaReport, Prober};
 use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming, ToyRepresentation};
+use cc_media_probe_testkit::builder::zlib_stored;
 use peak_alloc::PeakAlloc;
 
 #[global_allocator]
@@ -190,13 +195,39 @@ fn spread() -> Vec<u8> {
     .unwrap_or_default()
 }
 
-/// A file of 256 streams whose packets are compressed, the most that a stream number names, and a companion.
+/// A setup of 320 by 240 with `count` parameters, a toy codec unit (`docs/design/toy-format.md` section 3.1).
+fn setup(count: u8) -> [u8; 8] {
+  [1, 6, 1, 64, 0, 240, count, 0]
+}
+
+/// A file of 256 streams whose packets are compressed, the most that a stream number names, each with a packet whose
+/// zlib stream holds a whole header, a setup without parameters, and a companion.
 fn compressed_packets() -> Vec<u8> {
   let compressed =
     |number| ToyElement::compressed_stream(number, ToyFraming::Packet, ToyRepresentation::OneByteLengths, *b"TCOD");
+  let streams = (0..=255).fold(ToyFile::new(), |file, number| file.element(compressed(number)));
   (0..=255)
-    .fold(ToyFile::new(), |file, number| file.element(compressed(number)))
+    .fold(streams, |file, number| {
+      file.element(ToyElement::packet(number, &zlib_stored(&setup(0))))
+    })
     .element(ToyElement::companion("subtitles"))
+    .build()
+    .unwrap_or_default()
+}
+
+/// A file of 256 streams in packet mode, then a packet of each whose setup counts one parameter, and then a packet of
+/// each with that parameter, so that the assemblers of all 256 streams wait at once, each with its setup.
+fn waiting_streams() -> Vec<u8> {
+  let streams = (0..=255).fold(ToyFile::new(), |file, number| {
+    file.element(ToyElement::toy_stream(number, ToyFraming::Packet))
+  });
+  let setups = (0..=255).fold(streams, |file, number| {
+    file.element(ToyElement::packet(number, &setup(1)))
+  });
+  (0..=255)
+    .fold(setups, |file, number| {
+      file.element(ToyElement::packet(number, &[2, 2, 0, 7]))
+    })
     .build()
     .unwrap_or_default()
 }
@@ -218,27 +249,34 @@ fn compressed_declarations() -> Vec<u8> {
 /// hold: with the `zlib` feature, the streams declared and the output inflated; without it, the reason of each stream
 /// whose header compression left unread, and compressed declarations after the first element passed over unread.
 fn measure_compressed(defaults: &Limits, tight: &Limits) -> Vec<Measured> {
-  let (packets, declarations) = (compressed_packets(), compressed_declarations());
-  assert!(!packets.is_empty() && !declarations.is_empty(), "a file was not built");
+  let (packets, declarations, waiting) = (compressed_packets(), compressed_declarations(), waiting_streams());
+  assert!(
+    !packets.is_empty() && !declarations.is_empty() && !waiting.is_empty(),
+    "a file was not built"
+  );
   let zlib = cfg!(feature = "zlib");
   let unless_zlib = |count: usize| if zlib { 0 } else { count };
+  // each declaration, packet and the companion, and with the feature the 8 bytes of each header that its parser
+  // examined
   let packets_whole = Workload::Showing(
     Box::new(Workload::Walked {
       titles: 0,
-      work_units: 257,
+      work_units: if zlib { 2_561 } else { 513 },
     }),
     Shown {
       streams: 256,
-      decompressed_output: 0,
+      decompressed_output: if zlib { 2_048 } else { 0 },
       stream_reasons: unless_zlib(256),
       disabled: unless_zlib(256),
     },
   );
   let packets_tight = Workload::Showing(
     Box::new(Workload::Stopped(Limit::RetainedData)),
+    // with the feature the inflated header of each stream that the report kept, which the packets of the others
+    // are not offered for
     Shown {
       streams: 5,
-      decompressed_output: 0,
+      decompressed_output: if zlib { 40 } else { 0 },
       stream_reasons: unless_zlib(5),
       disabled: unless_zlib(5),
     },
@@ -252,11 +290,28 @@ fn measure_compressed(defaults: &Limits, tight: &Limits) -> Vec<Measured> {
     Shown {
       streams: if zlib { 256 } else { 0 },
       decompressed_output: if zlib { 1_792 } else { 0 },
-      stream_reasons: 0,
+      // each stream declared, whose packets never come, without its header at the input's end
+      stream_reasons: if zlib { 256 } else { 0 },
       disabled: unless_zlib(1),
     },
   );
+  // each declaration and packet, and the 12 bytes of each header that its parser examined
+  let waiting_whole = Workload::Showing(
+    Box::new(Workload::Walked {
+      titles: 0,
+      work_units: 3_840,
+    }),
+    Shown {
+      streams: 256,
+      decompressed_output: 0,
+      stream_reasons: 0,
+      disabled: 0,
+    },
+  );
   vec![
+    measure("waiting streams", defaults, &waiting_whole, |prober| {
+      prober.probe_bytes(&waiting)
+    }),
     measure("compressed packets", defaults, &packets_whole, |prober| {
       prober.probe_bytes(&packets)
     }),

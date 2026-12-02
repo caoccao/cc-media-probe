@@ -27,7 +27,7 @@ use super::state::{Declaration, Walk};
 use crate::Limit;
 use crate::completeness::{Part, Reason, ReasonKind};
 use crate::input::{Filled, Room, Rooms};
-use crate::toy::codec::{Framing, Representation};
+use crate::toy::codec::{Input, Representation, framing_of_code};
 use crate::toy::constants::{
   CODE_LENGTH, COMPANION_CODE, COMPRESSED_DECLARATIONS_CODE, COMPRESSED_STREAM_CODE, DOUBLE_WORD_LENGTH,
   ELEMENT_HEADER_LENGTH, LIST_CODE, MAXIMUM_TEXT_LENGTH, PACKET_CODE, STREAM_BODY_LENGTH, STREAM_CODE,
@@ -185,8 +185,8 @@ impl Walk {
       return;
     };
     // codec code (section 2.3)
-    let (Some(_), Some(_), Ok(codec)) = (
-      Framing::from_code(framing),
+    let (Some(framing), Some(representation), Ok(codec)) = (
+      framing_of_code(framing),
       Representation::from_code(representation),
       <[u8; CODE_LENGTH]>::try_from(codec),
     ) else {
@@ -205,7 +205,11 @@ impl Walk {
         return self.diagnose(room, element.position, FindingKind::DuplicateStream, stream);
       }
     }
-    self.keep_stream(room, number, codec);
+    let input = Input {
+      framing,
+      representation,
+    };
+    self.keep_stream(room, number, codec, input, compressed);
     #[cfg(not(feature = "zlib"))]
     if compressed
       && codec == crate::toy::constants::TOY_CODEC
@@ -216,8 +220,8 @@ impl Walk {
   }
 
   /// Takes in the stream number of the packet at `element`, read as `filled`, and says whether the walk goes on. A
-  /// stream that no declaration names gives a diagnostic. The header assembler of plan Phase 3, task 16, offers the
-  /// payload to its stream.
+  /// stream that no declaration names gives a diagnostic. The walk then offers the payload to its stream's header
+  /// assembler where the stream waits (`packets.rs`).
   pub(crate) fn take_packet(&mut self, room: &mut dyn Room, element: &Element, filled: Filled, number: u8) -> bool {
     if filled != Filled::Complete {
       self.cut_short(room, element.position, filled);
@@ -383,10 +387,14 @@ mod tests {
     );
     assert_eq!(walk.declared[1], Declaration::Compressed);
     assert_eq!(walk.declared[2], Declaration::Undeclared);
-    assert_eq!(
-      findings(&walk),
-      [(FindingKind::BadBody, 27), (FindingKind::DuplicateStream, 38)]
-    );
+    // The packet's payload starts no zlib stream: with the `zlib` feature, a bad body at it, whose inflated bytes,
+    // none, end the packet at a unit boundary, so the header goes on (plan Phase 3, task 16); without it, no assembler
+    // reads the packet.
+    let mut expected = vec![(FindingKind::BadBody, 27), (FindingKind::DuplicateStream, 38)];
+    if cfg!(feature = "zlib") {
+      expected.push((FindingKind::BadBody, 53));
+    }
+    assert_eq!(findings(&walk), expected);
     assert_eq!(firsts(&walk), [Some(damaged()), None, None]);
   }
 

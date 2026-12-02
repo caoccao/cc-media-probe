@@ -32,25 +32,61 @@ use super::catalog::Catalog;
 use super::constants::{RECORDED_PARTS, STREAM_NUMBER_COUNT, WALKED_PARTS};
 use super::cursor::OpenList;
 use super::findings::FindingKind;
+use crate::codecs::Assembler;
 use crate::completeness::{Part, Reason, Shortfalls};
 use crate::constants::LARGEST_EXACT;
 use crate::diagnostics::Findings;
 use crate::input::{Budget, Room, Segments};
 use crate::prober::Requests;
 use crate::source::SourceIdentifier;
+use crate::toy::codec::{Input, ToyCodec};
 use crate::toy::constants::CODE_LENGTH;
 use crate::toy::report::exact_length_charge;
 use crate::{Limit, Prober};
 
-/// A stream that a declaration kept: its number and its codec code. Its framing mode and representation, which a
-/// declaration states and the walk checks, join it with the header assembler of plan Phase 3, task 16, and whether
-/// its packets are compressed is the walk's `declared`, which costs a kept stream nothing.
+/// A stream that a declaration kept: its number and its codec code. Whether its packets are compressed is the walk's
+/// `declared`, which costs a kept stream nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct DeclaredStream {
   /// The stream number, `stream number` of `docs/design/toy-format.md` section 2.3.
   pub(crate) number: u8,
   /// The codec code, `codec code` of section 2.3.
   pub(crate) codec: [u8; CODE_LENGTH],
+}
+
+/// The header assembler of a stream of the toy codec (plan section 7.4).
+pub(crate) type ToyAssembler = Assembler<ToyCodec>;
+
+/// How the walk reads a kept stream's header (plan Phase 3, task 16).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StreamHeader {
+  /// A `TCOD` stream whose packets this build reads and whose first packet has not come, with the framing mode and
+  /// the representation that its declaration states: its header assembler joins the walk's with that packet, so a
+  /// stream that no packet reaches holds none, and the walk's end gives it the walk's reason.
+  Waiting(Input),
+  /// A `TCOD` stream whose header assembler is the one at this index among the walk's, which holds at most one for
+  /// each of the 256 stream numbers.
+  Assembling(u8),
+  /// A `TCOD` stream whose search ended at its first packet with the per-stream header limit named, which holds no
+  /// byte beside the continuation value, before the walk reserved an assembler for it, as the review of plan
+  /// revision 118 asked.
+  Exceeded,
+  /// A codec that the toy format does not know, which is identified only.
+  UnknownCodec,
+  /// Without the `zlib` feature, a `TCOD` stream whose packets are compressed, whose header no assembler reads.
+  #[cfg(not(feature = "zlib"))]
+  CompressionUnavailable,
+}
+
+/// A stream that the walk keeps: its declaration, and how its header is read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct KeptStream {
+  /// The declaration.
+  pub(crate) declared: DeclaredStream,
+  /// How the header is read.
+  pub(crate) header: StreamHeader,
+  /// Whether the walk recorded how the search for the header ended, which it records once.
+  pub(crate) header_recorded: bool,
 }
 
 /// What the declarations named of a stream number (`docs/design/toy-format.md` section 2.3).
@@ -72,8 +108,13 @@ pub(crate) struct Walk {
   pub(crate) budget: Budget,
   /// The stack of the lists that the cursor is inside, innermost last.
   pub(crate) lists: Vec<OpenList>,
-  /// The streams kept, in the order of their declarations.
-  pub(crate) streams: Segments<DeclaredStream>,
+  /// The streams kept, in the order of their declarations, each with how its header is read.
+  pub(crate) streams: Segments<KeptStream>,
+  /// The header assemblers of the streams that a packet reached, in the order of their first packets, each charged
+  /// to the working memory as the walk's own storage (plan section 7.4).
+  pub(crate) assemblers: Segments<ToyAssembler>,
+  /// The reason that the walk's end gave every stream whose header still waited, once it ended.
+  pub(crate) header_end: Option<Reason>,
   /// Which stream numbers a declaration has named, kept or not, and whether their packets are compressed.
   pub(crate) declared: [Declaration; STREAM_NUMBER_COUNT],
   /// The titles, read in place or through a reference, in walk order: one for each title element that the walk acts
@@ -115,6 +156,8 @@ impl Walk {
       budget: Budget::new(prober.limits()),
       lists: Vec::new(),
       streams: Segments::default(),
+      assemblers: Segments::default(),
+      header_end: None,
       declared: [Declaration::Undeclared; STREAM_NUMBER_COUNT],
       titles: Segments::default(),
       undecoded_titles: Segments::default(),
@@ -176,7 +219,7 @@ impl Walk {
 
   /// The index of the kept stream whose number is `number`.
   pub(crate) fn stream_index(&self, number: u8) -> Option<usize> {
-    self.streams.iter().position(|stream| stream.number == number)
+    self.streams.iter().position(|stream| stream.declared.number == number)
   }
 
   /// Releases the walk's working storage, with its charges: the stack of open lists, the record of title elements,
@@ -186,6 +229,10 @@ impl Walk {
   pub(crate) fn release(&mut self) {
     self.budget.free(std::mem::take(&mut self.lists));
     self.streams.release(&mut self.budget);
+    for assembler in self.assemblers.iter_mut() {
+      assembler.release(&mut self.budget);
+    }
+    self.assemblers.release(&mut self.budget);
     self.titles.release(&mut self.budget);
     self.undecoded_titles.release(&mut self.budget);
     self.title_elements.release(&mut self.budget);

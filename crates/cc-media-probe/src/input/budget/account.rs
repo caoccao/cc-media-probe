@@ -17,8 +17,9 @@
 
 //! `Budget`, the one account of a probe (D16, plan section 7.5): the read allowance, the working memory with its
 //! peak, the retained data, the decompressed output and the work units, each held exactly to its limit, and the
-//! counters that a walk holds against their limits and marks here when one stops it, the nesting depth, the streams
-//! and the diagnostics.
+//! counters that a walk holds against their limits and marks here when one stops it, the per-stream header bytes,
+//! which each header assembler holds for its stream (plan Phase 3, task 16), the nesting depth, the streams and the
+//! diagnostics.
 //!
 //! Plan Phase 3, task 7, grew it from the work units of task 5 and the counts of task 6. The retained payloads and
 //! the two counters of companion lookup join it with their first consumer, as the maintainer chose before the task
@@ -96,6 +97,12 @@ impl Budget {
   #[cfg(feature = "zlib")]
   pub(crate) fn count_output(&mut self, bytes: usize) {
     self.decompressed_output = self.decompressed_output.saturating_add(widen(bytes));
+  }
+
+  /// The work units that the limit still allows, which a parser's call may examine at most (plan section 7.4, "Bound
+  /// on repeated work").
+  pub(crate) fn remaining_work(&self) -> u64 {
+    self.limits.work_units().saturating_sub(self.work_units)
   }
 
   /// Charges `units` work units, or marks them exhausted and names the limit when they would not fit, so that an

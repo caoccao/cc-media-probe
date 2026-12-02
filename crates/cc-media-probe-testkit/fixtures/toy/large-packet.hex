@@ -6,7 +6,7 @@ length: 1048624
 # Phase 3, task 1): the header assembler of plan Phase 3, task 16, offers the packet in bounded pieces, the codec
 # parses the header from the first, and the rest of the packet is never read on a seekable input, under a header
 # limit of 64 bytes as under the default. A forward-only input reads past it, holding no more than its window.
-# Until task 16 the stream's header is pending its parser. The file is longer than a fuzz input, so its seed is the
+# The header is parsed, 320 by 240. The file is longer than a fuzz input, so its seed is the
 # region of the codec header alone (docs/design/test-kit.md section 6.2).
 case: small-header-limit limit.header_bytes_per_stream=64
 ---

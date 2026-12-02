@@ -16,27 +16,52 @@
 */
 
 //! The streams of a toy report (`docs/design/toy-format.md` section 5): a `TCOD` stream has `Codec::Toy`, whose
-//! header the assembler of plan Phase 3, task 16, will parse, and whose header a build without the `zlib` feature
-//! cannot read where its packets are compressed; any other codec is one that the toy format does not know.
+//! header its header assembler searched for (plan Phase 3, task 16), with the setup's width and height as its coded
+//! size wherever the assembler read them and the header did not end malformed, as the maintainer chose at that task;
+//! a stream that no packet reached keeps the walk's reason, and one whose per-stream header limit holds no byte beside
+//! its continuation value has that limit, which ended it at its first packet; a build without the `zlib` feature
+//! cannot read the header of a stream whose packets are compressed; and any other codec is one that the toy format
+//! does not know.
 
-use crate::completeness::{HeaderStatus, Identification};
-use crate::model::{CodecInformation, CodecNamespace, Identifier, RawCodecIdentifier, VideoInformation};
+use crate::codecs::Assembled;
+use crate::completeness::{HeaderStatus, Identification, Reason};
+use crate::input::Segments;
+use crate::model::{CodecInformation, CodecNamespace, Identifier, RawCodecIdentifier, Size, VideoInformation};
 use crate::toy::constants::TOY_CODEC;
-use crate::toy::walker::DeclaredStream;
+use crate::toy::walker::{KeptStream, StreamHeader, ToyAssembler};
 use crate::utilities::{FourCharacterCode, decimal};
-use crate::{Codec, Stream, StreamKind};
+use crate::{Codec, Limit, Stream, StreamKind};
 
-/// The stream at `index` of the report, which `declared` states. A video stream has its video information, of which
-/// nothing is stated before its header is parsed. The header of a `TCOD` stream whose packets are `compressed` is
-/// `CompressionUnavailable` without the `zlib` feature, a state that is not final (`api.md` section 5.4).
-pub(crate) fn stream(index: usize, declared: DeclaredStream, compressed: bool) -> Stream {
-  let (codec, header) = if declared.codec == TOY_CODEC {
-    (Codec::Toy, toy_header(compressed))
+/// The stream at `index` of the report, which `kept` states, whose header assembler, where a packet brought one, is
+/// among `assemblers`, and whose header the walk's end, `header_end`, gave its reason where no packet reached it. A
+/// video stream has its video information, which states the coded size of a header whose setup the assembler read.
+pub(crate) fn stream(
+  index: usize,
+  kept: KeptStream,
+  assemblers: &Segments<ToyAssembler>,
+  header_end: &Reason,
+) -> Stream {
+  let declared = kept.declared;
+  let codec = if declared.codec == TOY_CODEC {
+    Codec::Toy
   } else {
-    (Codec::Unknown, HeaderStatus::identified(Identification::UnknownCodec))
+    Codec::Unknown
+  };
+  let (header, size) = match kept.header {
+    StreamHeader::Assembling(index) => {
+      let assembler = assemblers.iter().nth(usize::from(index));
+      let status = assembler.map_or_else(|| unexamined(header_end), ToyAssembler::status);
+      (status, assembler.and_then(coded_size))
+    }
+    StreamHeader::Waiting(_) => (unexamined(header_end), None),
+    StreamHeader::Exceeded => (unexamined(&Reason::exhausted(Limit::HeaderBytesPerStream)), None),
+    StreamHeader::UnknownCodec => (HeaderStatus::identified(Identification::UnknownCodec), None),
+    #[cfg(not(feature = "zlib"))]
+    StreamHeader::CompressionUnavailable => (HeaderStatus::compression_unavailable(), None),
   };
   let kind = codec.kind().unwrap_or(StreamKind::Unknown);
-  let video = (kind == StreamKind::Video).then(VideoInformation::unstated);
+  let video =
+    (kind == StreamKind::Video).then(|| size.map_or_else(VideoInformation::unstated, VideoInformation::coded));
   let raw_identifier = RawCodecIdentifier::new(
     CodecNamespace::ToyCodecCode,
     FourCharacterCode::new(declared.codec).hexadecimal(),
@@ -51,20 +76,27 @@ pub(crate) fn stream(index: usize, declared: DeclaredStream, compressed: bool) -
   )
 }
 
-/// The header status of a `TCOD` stream, which the header assembler of plan Phase 3, task 16, will parse, whatever
-/// its packets, which the `zlib` feature inflates.
-#[cfg(feature = "zlib")]
-fn toy_header(_: bool) -> HeaderStatus {
-  HeaderStatus::identified(Identification::PendingParser)
+/// The header status of a stream whose search ended for `reason` before any of its bytes was examined: one that no
+/// packet reached, which the walk's end gave its reason, or one whose per-stream header limit holds no byte beside its
+/// continuation value. It is not found within the budget, or not attempted where a source failed (`api.md` section
+/// 5.4).
+fn unexamined(reason: &Reason) -> HeaderStatus {
+  let ended: Assembled<(), ()> = Assembled::Ended {
+    reason: reason.clone(),
+    fields: false,
+    attempted: false,
+  };
+  ended.status()
 }
 
-/// The header status of a `TCOD` stream, which the header assembler of plan Phase 3, task 16, will parse, but where
-/// its packets are `compressed`, which a build without the `zlib` feature cannot read.
-#[cfg(not(feature = "zlib"))]
-fn toy_header(compressed: bool) -> HeaderStatus {
-  if compressed {
-    HeaderStatus::compression_unavailable()
-  } else {
-    HeaderStatus::identified(Identification::PendingParser)
-  }
+/// The coded size that the setup states, where the assembler read it and the header did not end malformed (`api.md`
+/// section 6.1).
+fn coded_size(assembler: &ToyAssembler) -> Option<Size> {
+  let setup = match assembler.ending()? {
+    Assembled::Parsed(header) => Some(header.setup),
+    Assembled::PartiallyParsedByDesign(setup) => Some(*setup),
+    Assembled::Malformed => None,
+    Assembled::Ended { .. } => assembler.established().setup,
+  };
+  setup.and_then(|setup| Size::new(u64::from(setup.width), u64::from(setup.height)))
 }

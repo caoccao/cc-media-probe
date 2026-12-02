@@ -172,7 +172,26 @@ impl Budget {
       return Ok(());
     }
     let wanted = items.capacity().saturating_mul(GROWTH_FACTOR).max(MINIMUM_CAPACITY);
-    let mut grown: Vec<Item> = self.try_allocate(wanted)?;
+    self.try_move_into(items, wanted)
+  }
+
+  /// Makes room in `items`, a contiguous buffer, for `wanted` items in all, as `try_reserve_one` does for one more:
+  /// a buffer that holds fewer moves into a new one of `GROWTH_FACTOR` times its capacity, held to `most`, and of
+  /// `wanted` items at least, so that a buffer that grows a piece at a time moves a number of times that is
+  /// logarithmic in its size, never past `most` where `wanted` is within it (plan section 7.5, "Growth is bounded by
+  /// design"). The header assemblers of plan Phase 3, task 16, hold their bytes so.
+  pub(crate) fn try_grow<Item>(&mut self, items: &mut Vec<Item>, wanted: usize, most: usize) -> Result<(), Limit> {
+    if wanted <= items.capacity() {
+      return Ok(());
+    }
+    let grown = items.capacity().saturating_mul(GROWTH_FACTOR).min(most).max(wanted);
+    self.try_move_into(items, grown)
+  }
+
+  /// Moves `items` into a new buffer of `capacity` items, charged at its real capacity while the old one is still
+  /// charged, and frees the old one after the move; a new buffer that does not fit leaves `items` as they were.
+  fn try_move_into<Item>(&mut self, items: &mut Vec<Item>, capacity: usize) -> Result<(), Limit> {
+    let mut grown: Vec<Item> = self.try_allocate(capacity)?;
     grown.append(items);
     let old = std::mem::replace(items, grown);
     self.free(old);

@@ -166,6 +166,15 @@ impl HeaderStatus {
     }
   }
 
+  /// The status that the header assembler gives a stream (plan section 7.4): `state`, which its parser's outcome or
+  /// the end of its search sets, with `reason` where the state has one (`codecs::Assembled`), and no identification,
+  /// which only an identified codec's state holds.
+  pub(crate) fn assembled(state: HeaderState, reason: Option<Reason>) -> HeaderStatus {
+    let mut status = HeaderStatus::identified(Identification::PendingParser);
+    (status.state, status.identification, status.reason) = (state, None, reason);
+    status
+  }
+
   /// A header compressed with zlib while the `zlib` feature is off, with the reason `FeatureDisabled` naming it: a
   /// state that is not final, since enabling the feature would read the header (`api.md` section 5.4). Only a build
   /// without the feature gives it.
@@ -195,7 +204,8 @@ mod tests {
       }
     }
 
-    /// A header in this state, with this reason.
+    /// A header in this state, with this reason, in every build, where `assembled` serves the builds that assemble
+    /// headers.
     pub(crate) fn sample(state: HeaderState, reason: Option<Reason>) -> HeaderStatus {
       HeaderStatus {
         state,
