@@ -9476,3 +9476,485 @@ The golden tests failed where the case `small-header-limit` of `toy/setup-and-pa
 - a diagnostic's logical offset, for Phase 15;
 - the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
 - G3.6, the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118 among them.
+
+## 2026-12-02 — Phase 3, task 16: the finding of revision 119's approval
+
+The maintainer approved revision 119, committed as `bf20c4e`, on 2026-12-02 to proceed with Phase 3, task 17. The approval found that the header assembler reports task 16's outcomes through the existing API and JSON schema, and that the one-byte lookahead settles the compressed packet: where the budget keeps the probe from establishing that a packet is malformed, it reports the limit that it reached. The maintainer ran the library's tests with every feature: 697 passed. No gate was recorded:
+
+| Gate | The maintainer's decision |
+|---|---|
+| G3.5, the detection inventory for `0.1.0` | Pending task 17. The six outcomes and the rank are defined; approval needs the inventory in release order, with the approved source of each signature, how weak or short prefixes are classified, and how each probed format is validated, since the order breaks ties that callers of `detect_*` see. |
+| G3.6, the phase gate | Kept open: detection across the input paths, the remaining test and fuzz work, the CLI skeleton and the phase-wide verification are ahead. |
+
+**The finding.** Phase 3's exit criteria required the coverage bar of R28 for both published crates and for `input/`, `utilities/` and `detect/`, while plan section 9.3 holds an area to the bar from the first change that gives it executable code, which `codecs/` received with task 16. The latest run already reported `codecs/` at 100%. No question was asked: the approval named the fix.
+
+| Finding | Change |
+|---|---|
+| The exit checklist leaves out `codecs/`, which R28 has held to the bar since task 16 | Phase 3's exit criteria hold to the bar both published crates and every area of the library that has executable code: `codecs/`, `detect/`, `input/` and `utilities/` |
+
+**Plan revision 120,** with task 17 (next entry).
+
+**Verification.** The coverage check of `node scripts/check.ts` reports each area that has executable code, `codecs/` among them, as it did for revision 119; the run of the next entry covers this change too.
+
+## 2026-12-02 — Phase 3, task 17: the proposal for G3.5
+
+After the approval of revision 119, the next step of Phase 3 is G3.5, which freezes the detection inventory of `0.1.0` before task 18 implements detection (plan section 4.4). The proposal is a new design document, [`docs/design/detection.md`](../design/detection.md), with the disposable spike `spikes/detection/` as its evidence. G3.5 stays open for the maintainer.
+
+**Questions asked and the maintainer's answers, on 2026-12-02,** each the recommended option:
+
+| Question | Answer |
+|---|---|
+| What evidence comes with the document: a spike that models the rules on a minimal fixture of each entry, near misses, every cut length and the matrix of fixtures against rules; the same also run on files that the test-file generator writes; or the document alone | Document plus spike |
+| Which confidence scale: four named levels (100, 80, 50, 25); two levels; or a score computed from the bits matched | Four levels |
+| What a weak signature's run cut short gives: the lower level where the input's end cut it and insufficient data where a limit or the pinned prefix did; the lower level always; or insufficient data always | The input's end the lower level, a limit insufficient data |
+| Which order breaks ties: release order; the most specific signature first; or alphabetical | Release order |
+
+**Online check, on 2026-12-02.**
+- The WHATWG MIME Sniffing Standard, section 6.2, matches its audio and video patterns "in a fixed order" and returns the first that matches; its rule for MP3 without ID3 checks a frame header at offset 0 and then the header "at the next frame's offset", two headers; its MP4 rule reads the `ftyp` box's brands for `mp4`. The proposal checks three frames and lists MP4's brands from the registration authority.
+- The freedesktop.org Shared MIME-info Database specification gives its magic rules a priority from 0 to 100, default 50, "Low numbers should be used for more generic types ... and higher values for specific subtypes": a scale of the same span, whose named levels the maintainer chose here.
+
+**Sources checked for the signatures.** Each signature of the inventory was read in its stored source before it was written down, and the sections are those of `detection.md` section 3. Four facts of the sources shaped the proposal:
+- **MLP has no approved source.** The Dolby TrueHD high-level bitstream description, section 1.2, says that "The FBB syntax as used in DVD-Audio applications is not described", and section 4.2 gives `format_sync` only for the FBA syntax, so an MLP stream of the FBB syntax is left out (`detection.md` section 11).
+- **The `dtshd` file header has no approved source.** ETSI TS 102 114 describes the core frames and the extension substream, not the chunked header of `dtshd` files, which give the hint-only outcome from their extension.
+- **ITU-R BS.2088-2 spells the BW64 identifier two ways.** Sections 2 and 3.1 give `BW64` in the first four bytes and in `BW64Chunk`, and the table of section 3.2 gives the array `{'b', 'w', '6', '4'}`; the proposal follows the prose and the structure.
+- **A 204-byte transport packet's sync byte can be inverted.** ETSI EN 300 421, section 4.4.1, inverts "the first transport packet in a group of eight" from `47` to `B8`, and section 4.4.2 keeps both through the Reed-Solomon coding, so the rule accepts `B8` in packets of 204 bytes.
+
+**The proposal,** `detection.md`:
+- **Fifty entries (section 3),** in release order: the eight formats that `0.1.0` probes; MicroDVD, VobButtons by its hint alone, and AMR, a post-1.0 candidate whose magic RFC 4867 gives; then the formats of Phases 9 to 15. Each has its signature, kind, source and gate, extensions, and whether it may follow a leading ID3v2 tag.
+- **The four levels (section 4)** as constants of `Confidence`, with where each applies.
+- **The prefix classes (section 5):** the input's end, a limit and the pinned prefix, with the outcome of a certain and of a weak signature under each, the least length that decides, a run that must hold a unit of some kind, and the five entries that read past a leading ID3v2 tag. A flowchart restates the outcome of the whole detection.
+- **The runs (section 6)** of the sixteen weak signatures, per representation; **the families (section 7)**; **the hints (section 8)**, one entry per extension; **the order and rank (section 9)**; **the validation checks (section 10)** of the formats that `0.1.0` probes; **what is left out (section 11)**; and **what approval would amend (section 13)**, the `Format` variants among it.
+
+**The spike, `spikes/detection/`,** with the standard library alone and the root's lint table, models every rule, the classes and the rank. Its 21 tests pass: each of the 49 fixtures is identified as its entry alone; the matrix of every fixture against every other rule and both families is empty, whether the input or a limit ended the bytes; every cut of every fixture, 10,289 in each of the three classes, keeps to the classes' table, never giving another entry or an ambiguous outcome; 49 near misses match nothing; and the cases of the tag, the families, the packet sizes, DTS's forms, the hints and the rank hold.
+
+**Found while writing.** The prefix classes found five defects of the first draft of the rules, each fixed in the spike before the proposal:
+- An AC-3 stream cut after its first syncframe was ambiguous between AC-3 and TrueHD at `LOW`, since TrueHD's rule, which accepts AC-3 syncframes among its access units, counted an access unit that it had only begun to read. It now counts valid ones, and a run that must hold an access unit and that the input's end cut short waits for it.
+- A text rule waited for a line to end in binary input under a limit, so the least length that decides fell to one byte past the bytes read. A line's start is now matched to a template, which rules a text format out at its first differing character.
+- A subtitle line that the input's end cut ruled its format out. A line that ends before its template does is now cut short where the bytes read end it, and ruled out only where a terminator ends it.
+- A USF prolog cut at `<!` ruled USF out, since `<!` begins both a comment and a declaration; it now waits.
+- An H.265 stream cut before its sequence parameter set ruled H.265 out; such a run now waits, as section 5.3 states.
+
+Two of the spike's own tests were wrong at first: a DTS extension substream one byte shorter than its `nuExtSSFsize`, and a tag's least length that ignored the 8 bytes with which the ISO base media rule decides. The structure check of `cc-media-probe-checks` flagged 31 names and a literal in the first draft: `SYNC`, `DOC`, `ID`, `INFO` and `NAL` are spelled `SYNCHRONIZATION`, `DOCUMENT`, `IDENTIFIER`, `INFORMATION` and `NETWORK_ABSTRACTION_UNIT`.
+
+**Choices made without asking,** each open at G3.5, are listed in `detection.md` section 14: the brands of MP4, the precedence of brands, QuickTime's first atoms, the run lengths and when a unit counts, no search for a first sync, which plan items share an entry, the entries that read past a tag, MPEG audio's Layer I and II lengths for MPEG-2, the inverted sync byte wherever it stands, the text encodings, a 64 KiB prefix on every source, and the validation checks. The spike's `clippy.toml` adds the proper names of the formats that its documentation writes to the root's list.
+
+**Plan revision 120:** Phase 3's exit criteria (previous entry); Phase 3, task 17, its record of the four choices and the proposal; the status line; Appendix E. No rule of `CLAUDE.md` changed. The amendments of plan sections 4.4 and 8.6 and of `api.md` that approval would make are listed in `detection.md` section 13, not made.
+
+**Documents updated:** the plan; `docs/design/detection.md`, new; the spike's README, new; this log.
+
+**Verification.**
+- In `spikes/detection/`: `cargo +1.100.0 fmt` leaves nothing to change, `cargo +1.100.0 clippy --all-targets` finds nothing, and `cargo +1.100.0 test` passes 21 tests.
+- The structure check of `cc-media-probe-checks` gives no finding on the repository, the spike included.
+- The diagram of `detection.md` section 5.5 renders in headless Chromium with mermaid.js, without an error.
+- `node scripts/check.ts`: all checks passed on the final tree, the hygiene and link checks over the new document and the spike included, with the library's line coverage at 98.40%, `codecs/` at 100%, `detect/` at 100%, `input/` at 98.70% and `utilities/` at 98.05%, as before, and the command line at 100%. The library's tests with every feature, 697, passing, as the maintainer's run of revision 119 found. This entry's verification was written after the run, a change of text alone.
+- `git diff --check`: clean. Nothing was staged or committed.
+
+**Open:**
+- G3.5: the proposal of `docs/design/detection.md`, with the amendments of its section 13; task 18 takes the approved proposal as its reference, and the commit that records G3.5 deletes the spike `spikes/detection/`;
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, and a route of the toy codec's target through the assembler, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, and the skip of a leading ID3v2 tag where a format of the inventory allows one, with the least length that decides past a tag, a tag beyond a forward-only input's pinned prefix, and the bytes up to the one that decides a header's check, which bytes in memory count again where detection reads them, for task 18;
+- the skip in the published build with detection, and its notice in a diagnostic with FLAC in Phase 9;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118 among them.
+
+## 2026-12-02 — Phase 3, task 17: the first review of the G3.5 proposal
+
+The maintainer's first review of the proposal held G3.5. The repository checks, the spike's 21 tests and `git diff --cached --check` passed on the staged tree, but further fixtures gave wrong public outcomes, and the 14-bit DTS path panicked on a short input. The review raised twenty-two findings, all of which hold and were fixed. Three needed a choice of the maintainer; the rest were fixed from the sources and the approved contracts. G3.5 stays open.
+
+**Questions asked and the maintainer's answers, on 2026-12-02,** each the recommended option:
+
+| Question | Answer |
+|---|---|
+| What bounds detection on a seekable source where a signature points past the first 64 KiB: the limits and each rule's structure, as plan section 8.6's "bounded later samples" and the toy format allow; 64 KiB on every source, a seekable one getting the pinned prefix's outcome; or single reads of named fields | The limits bound it |
+| What a probe emits where the pinned prefix kept detection from deciding: every waiting entry and family as a candidate `not_checkable` at 50 with `range_unavailable`, detect-only ones included; no candidate, the error's reason naming the range; or candidates for the probed entries alone | Every waiting entry |
+| What ends a walk over ISO top-level boxes, in detection and in the validation check: the limits alone; a cap of 64 boxes that validates; or one that rejects | The limits alone |
+
+**Sources read for the findings.** Each fix was read in its stored source first:
+- **TrueHD.** The Dolby description, section 3.1, puts the MLP sync from `mlp_sync` to `start`, the substream directory included. Section 4.1 makes "the exclusive-OR of all the 4-bit nibbles in the minor sync" `0xF`, a major sync's leaving out `major_sync_info()`. Sections 3.3, 4.2 and 4.5 give that structure's 28 bytes, with an extra channel meaning's words, its `substreams`, and an entry's `extra_substream_word`.
+- **DTS.** V1.2.1, section 5.3, stores the bitstream in the least significant 14 bits of each 16-bit word, and section 5.4.1 makes `FSIZE` + 1 the frame's bytes. A 14-bit frame therefore takes `ceil(8 × (FSIZE + 1) / 14)` words.
+- **204-byte packets.** EN 300 421, section 4.4.1, scrambles every byte after each sync byte, inverting the first of eight to `B8`. Section 4.4.2 codes the randomized packets. Plan Phase 10, task 1, reads the plain packet with its 16 parity bytes, so the randomized form is left out.
+- **3GPP brands.** TS 26.244 (release 19), sections 5.3.4 and 5.4, gives the profile brands and the pattern "3gLZ" for minor versions. The MP4 registration authority's list adds `3gmA`, `3gtv`, `3gvr`, `3vra`, `3vrb` and `3vrm` to 3GPP specifications.
+- **ISO boxes.** `iso-iec-14496-12.md` gives `size` 0 to the end of the file and 1 with a 64-bit `largesize`. The W3C ISO BMFF byte-stream format, sections 3 and 4, allows "pdin, free, and sidx" before the movie box and "valid top-level boxes" before a media segment. The live note of 09 November 2026 says the same as the stored copy, checked online the same day.
+- **USF.** XML 1.0, section 2.8, puts quoted literals and an internal subset with its own declarations, comments and processing instructions inside a document type declaration. Section 3.1 ends an empty-element tag with `/>`.
+- **VobSub.** The codec draft, section 5.1, writes the first line as `# VobSub index file, v7 (do not modify this line!)`.
+- **ADTS.** The description gives MPEG-2's reserved profile 3 and sample rate index 12, and names a protected frame's block positions, header CRC and per-block CRCs without their widths. `multimedia-wiki-adts` gives the CRC 16 bits.
+
+**The findings and what was done:**
+
+| Finding | Done |
+|---|---|
+| A seekable source stopped at 64 KiB before FLV's `PreviousTagSize0`, an ending that none of the classes described; a limit was said to prove that more bytes exist | The maintainer's choice: a seekable source is read wherever a rule's bytes lie, within the limits (`detection.md` section 5.1); a limit keeps detection from its next read, and whether the input goes on is not known. The spike reads FLV whose `DataOffset` is 70,000 |
+| `bytes_needed` gave the next read, 192 for a 188-byte packet, where the run decides at 756 | The least length that the bytes read allow, the whole signature at once: for a run, the full run's where a limit or the pinned prefix cut it and its first whole unit's where the input's end did, each unit not read at the least that a unit of its run can have (sections 5.2, 5.3 and 6). Fixed-size runs ask for exactly the deciding length |
+| `garbage` asked for 8 bytes; a byte that no sync starts with after one MPEG audio frame gave `LOW` | A field reader judges every bit that the bytes hold, a fixed value's leading bits included, so every rule rules itself out at the first contradicting byte; ISO box types are matched as prefixes |
+| The probe's candidates at the pinned prefix were undefined for detect-only entries and for a tag past the prefix | The maintainer's choice: every waiting entry and family, `not_checkable` at 50 with `RangeUnavailable` (section 5.6); the amendment of `api.md` section 5.1 is listed in section 13 |
+| The ISO check stopped at 64 boxes without a result | The maintainer's choice: the limits alone; the check validates at a `moov` or `moof` or where the chain ends at the input's end, and rejects a size smaller than its header (section 10) |
+| A format hint of a family had no place in the model | The format option names any format, a family included, which the hint-only outcome keeps (section 8) |
+| A short 14-bit DTS prefix panicked | The 14-bit path is rewritten without a search, and no input panics |
+| Three adjacent 14-bit markers were `HIGH`, and two whole frames at the input's end were unknown | The packed header's `FSIZE` gives the stored length, and a short next sync waits where a contradicting one rules out |
+| The TrueHD check covered four bytes | It covers the MLP sync through the substream directory, a major sync's information left out; the fixture's directory now has nibbles that do not cancel, and the first draft's form is a near miss |
+| An EBML `DocType` outside a one-byte header gave WebM | Every child's ID, size and data lie inside the header, and a header without room for the wanted `DocType` rules it out |
+| An extended-size `ftyp` was unknown, an eight-byte `moov` of size 1 was QuickTime, and the whole brand box was awaited | Sizes 0 and 1 are read, the `largesize` before the box is judged, and brands are read in precedence as they come |
+| A `free` box hid a later `styp` naming `mp42` | The walk skips `free`, `skip`, `wide`, `pdin` and `sidx` (section 7) |
+| `3gx!` was 3GPP | The 3GPP brands are the registration authority's list |
+| A NAL unit that the input's end ended did not count | The input's end ends the last NAL unit (annex B.2) |
+| 192-byte source packets were counted from the sync byte | Each packet is counted from its physical start, its header read 4 bytes in |
+| The 204-byte rule read a randomized header as plain | The plain form alone, the randomized one left out (section 11) |
+| MPEG-2 ADTS with profile 3 and index 12 was `HIGH`; a protected frame of several blocks took 9 bytes | Both reserved values refused for MPEG-2; a protected frame holds its header CRC and a CRC per block |
+| `RIFF` of size 0 followed by `AVI ` was AVI | The size must hold the form type |
+| A USF internal subset, `<USFSubtitles/>`, and an unfinished root at the input's end | The document type declaration is scanned with its literals and subset; `/` ends the name; the name's delimiter is needed also where the input ends |
+| SubRip cues without text were `HIGH` | A cue is whole once it holds a line of text |
+| `v70` was VobSub version 7 | The version token ends at a space, a tab, a line terminator or the input's end |
+| The sweep accepted any lower level and any length beyond the cut, primary fixtures alone, and the rank was tested on hand-built candidates | Each fixture states where its units become whole; every cut is held to that promise exactly, the other representations included; the review's ambiguous input is read end to end |
+
+**The revised spike** has 36 tests, which pass:
+- **Fixtures.** Sixty-three fixtures, the 49 primary ones and 14 other representations, each identified as its entry alone; the matrix is empty.
+- **Every cut.** 27,556 cuts in each class, each held to its fixture's promise, exactly the deciding length where 37 fixtures mark it.
+- **Near misses and cases.** 49 near misses match nothing; the cases now include the pinned-prefix candidates, a family hint, the ambiguous input and FLV past 64 KiB.
+- **The review's reports.** `tests/findings.rs` holds each input that the review reported.
+
+**Found while revising.** The exact promises found four more defects of the revision in their first run, each fixed:
+- Ogg, FLAC, WavPack and FLV asked for their magic alone while the bytes ended inside it, not the whole signature.
+- TrueHD asked for 8 bytes to tell a minor sync from a major one, where a minor sync of one substream decides at 6.
+- AV1's first unit was taken as one that could be its sequence header, which follows the temporal delimiter.
+- A TextST style segment's least length left out its 2-byte count.
+
+Two outcomes that the promises had not modeled are right by the sources, and the promises now state them:
+- A 204-byte stream cut after exactly 188 bytes is one whole 188-byte packet, at `LOW`.
+- An ISO file cut after its leading box matches nothing, since free space alone is no movie.
+
+The structure check flagged seven names and literals of the revision: `SYNC` and `sync` are spelled out, `nal` too, and a literal 2 became two steps of 1.
+
+**Choices made without asking,** each open at G3.5, are in `detection.md` section 14. The new ones:
+- the 3GPP brands from the registration authority's list;
+- the leading boxes, and a walk that ends after them matching nothing;
+- the least unit of each weak signature;
+- the plain 204-byte packet alone;
+- a 14-bit DTS frame's length from its `FSIZE`;
+- ADTS's protected frames counted by their CRCs;
+- the RIFF family decided on a whole form type;
+- USF's and VobSub's delimiters;
+- the families after the entries among the pinned-prefix candidates.
+
+The inverted sync byte accepted wherever it stands, a choice of the first draft, is withdrawn. Detection's 64 KiB prefix on every source is now the maintainer's answer, and no longer one of these choices.
+
+**Plan revision 121:** Phase 3, task 17, its record of the review and the three choices; the status line; Appendix E. No rule of `CLAUDE.md` changed. The amendments that approval would make, now with `api.md` section 5.1 and section 8.6's reading of a seekable source, are listed in `detection.md` section 13, not made.
+
+**Documents updated:** the plan; `docs/design/detection.md`; the spike and its README; this log.
+
+**Verification.**
+- In `spikes/detection/`: `cargo +1.100.0 fmt` leaves nothing to change, `cargo +1.100.0 clippy --all-targets` finds nothing, and `cargo +1.100.0 test` passes 36 tests.
+- The structure check of `cc-media-probe-checks` gives no finding on the repository, the spike included.
+- The two diagrams of `detection.md`, sections 5.5 and 7, render in headless Chromium with mermaid.js, without an error.
+- `node scripts/check.ts`: all checks passed on the final tree, with the library's line coverage at 98.40%, `codecs/` and `detect/` at 100%, `input/` at 98.70% and `utilities/` at 98.05%, as before, the command line at 100%, and the library's 697 tests passing. Only a sentence of `detection.md` section 5.6 changed while the check ran, which `git diff --check` covers.
+- `git diff --check`: clean. The maintainer's staged copy of the previous round is left as it was: the revision is in the working tree, and the spike's three new files, `src/fields.rs`, `src/tests/findings.rs` and `src/tests/fixtures/alternates.rs`, are untracked. Nothing was staged or committed.
+
+**Open:**
+- G3.5: the revised proposal of `docs/design/detection.md`, with the amendments of its section 13; task 18 takes the approved proposal as its reference, and the commit that records G3.5 deletes the spike `spikes/detection/`;
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, and a route of the toy codec's target through the assembler, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, and the skip of a leading ID3v2 tag where a format of the inventory allows one, with the least length that decides past a tag, a tag beyond a forward-only input's pinned prefix, and the bytes up to the one that decides a header's check, which bytes in memory count again where detection reads them, for task 18;
+- the skip in the published build with detection, and its notice in a diagnostic with FLAC in Phase 9;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118 among them.
+
+## 2026-12-03 — Phase 3, task 17: the second review of the G3.5 proposal
+
+The maintainer's second review of the proposal held G3.5 on revision 121. The repository checks, the spike's 36 staged tests and `git diff --cached --check` passed, but further fixtures exposed lengths that understated what the bytes read fix, outcomes that broke the sources, and evidence that did not show what it claimed. The review left the working tree and the index unchanged.
+
+**Questions asked and the maintainer's answers, on 2026-12-03,** each the recommended option:
+
+| Question | Answer |
+|---|---|
+| Whether detection is complete where it identified a format and a detect-only entry still waits at a limit or the pinned prefix: complete with the entry listed, incomplete for every waiting entry, or complete with the entry left out | Complete, the entry listed `not_checkable` with its cause in the diagnostic, no reason recorded and `--strict` exiting with 0; a waiting entry with a check leaves detection incomplete |
+| What a file without a file-type box reports whose deciding box is `moov` or `mdat`: ambiguous MP4 and QuickTime, the ISO family, or MP4 alone | Ambiguous, both at `MEDIUM`, ranked by the hints and then the inventory's order; `pnot` still QuickTime's alone |
+| How detection spends the read allowance on a seekable source: through each source's reader as it is, or exact samples that bypass the block cache's alignment | Each source's reader as it is |
+| GS.2: the source of the width of ADTS block positions: the patent US 7,039,850 B2, or GOST R 54713-2011 from a copy of the maintainer's own | The patent, a new `fetch` row `uspto-us-7039850`, class `descriptive` |
+
+**Sources read for the findings.** Each fix was read in its stored source, and the review's links online:
+- **Files without a file-type box.** `iso-iec-14496-12-2015`, section 4.3.1: "Files with no file‐type box should be read as if they contained an FTYP box with Major_brand='mp41', minor_version=0, and the single compatible brand 'mp41'." The QuickTime File Format makes the file type atom optional; the preview atom is its alone.
+- **The 64-bit RIFF forms.** ITU-R BS.2088-2, section 3.2: the BW64 `ckSize` "shall be set to 0xFFFFFFFF". EBU Tech 3306 version 1.1, section 2: "If the 32-bit value in the field is not "-1" (= FFFFFFFF hex) then this 32-bit value is used." `multimedia-wiki-wave64`: "The ChunkSize field includes the size of the marker and it's own size as well."
+- **ADTS block positions.** The ADTS description's link to GOST R 54713-2011 answers with a challenge page, and the Internet Archive holds no capture, so the site was not asked again. A search online found the syntax quoted in public texts; the patent US 7,039,850 B2 (Philips, 2006), fetched into `docs/specs/files/audio/uspto/` with its checksum recorded, gives in its columns 4 and 5 `adts_header_error_check()` with `raw_data_block_position(i)` of 16 bits for each block from the second, then a 16-bit `crc_check`.
+- **H.264.** Section 7.3.1 adds three bytes to `nalUnitHeaderBytes` for types 14, 20 and 21, or two for the 3D-AVC extension; table 7-1 makes types 19, 20 and 21 coded slices.
+- **H.265 and H.266.** Section 7.4.2.2 of each sets `TemporalId` 0 for IRAP slices, the parameter sets (H.266 adds OPI and DCI), and the ends of a sequence and of the bitstream; H.265 sets it above 0 for TSA slices, and for STSA slices of layer 0.
+- **AV1.** Section 4.10.5: "the value returned from the leb128 parsing process is less than or equal to (1 << 32) - 1."
+- **XML.** Section 2.3: `S ::= (#x20 | #x9 | #xD | #xA)+`; section 3.1: an empty-element tag ends with `/>`.
+- **DTS.** V1.2.1, section 5.3: each 16-bit word holds 14 bits, so a byte of a word holds part of the bitstream in the word order of its form.
+
+**The findings and what was done:**
+
+| Finding | Done |
+|---|---|
+| `bytes_needed` ignored lengths that the bytes read fix: 13 for a PGS segment whose size starts with `08`, 34 for a TrueHD unit that declares 128 bytes, one character more for an unfinished USF comment | A unit whose length field is read in part is at least what that field's bytes allow, followed by zeros, except the run's last; the same for E-AC-3, AC-3, DTS, MPEG audio, ADTS, AV1, EBML and ISO sizes; USF waits for the terminators still open and the root's start tag (2,061, 128 and 23) |
+| Section 5.1 claimed the same detection from every source within 64 KiB | Parity holds where detection holds the same bytes and knows the same of the bytes that it lacks; an allowance of exactly an input's length differs between a source that knows its length and a forward-only one, and reaching the pinned prefix shows nothing of what follows |
+| A detect-only entry waiting beside an identification made detection incomplete, against `api.md` section 5.1 | The maintainer's choice: complete and listed where the entry has no check, incomplete where it has one (section 5.5); modeled in `src/probe.rs` |
+| Section 13 left the JSON guide's candidate reason out | The exception to section 4.4's rule and a round-trip example of the `candidates`; the candidates are listed only where no other reason stands, as section 4.4 allows a reason or candidates |
+| The five tag entries were listed unconditionally, though `ID3` can begin a source packet's header | Qualified in sections 5.4 and 5.6; a case reads the source packets identified beside the waiting entries |
+| A leading `moov` or `mdat` was QuickTime alone | The maintainer's choice: ambiguous MP4 and QuickTime at `MEDIUM`; the fixture without a file type atom now starts with `pnot` |
+| A brand box of size 0 skipped its checks at the input's end | The input's end, where detection knows it, is held to the declared-size checks; where it does not, a brand decides once the minor version is read |
+| Incomplete ISO boxes lost their known sizes, and the input's end inside a leading box matched nothing | A size of 2 to 7 rules out at once; a known or partial size places the next box; the input's end inside a leading box waits for the deciding box (131,080 and 116 in the review's cases) |
+| EBML sizes narrowed to 32 bits, and a wait passed the header's end | Sizes keep 64 bits; every wait for a `DocType` lies inside the header, or the rule rules itself out |
+| Protected ADTS frames left out the block positions | The maintainer's GS.2 choice: 16 bits each, from `uspto-us-7039850`; the gap of section 11 is closed |
+| DTS dropped the odd last byte | Each byte counts in its form's word order, a half-known word's bits alone; a 14-bit header stored most significant byte first holds `FSIZE` in nine bytes |
+| An `obu_size` of 2^32 and a continued delimiter size | Values above 2^32 − 1 rule out, and a delimiter size whose bits read are not all 0 at once |
+| A coded slice extension before the SPS identified H.264 | Types 19 to 21 are slices, and types 14, 20 and 21 need their extension's bytes, which hold no start code |
+| An SPS of `TemporalId` 1 identified H.266 | The header's `TemporalId` rules of section 7.4.2.2 in H.266 and H.265 |
+| RF64, BW64 and Wave64 accepted sizes of 0 | RF64's size is -1 or holds `WAVE` and `ds64`, BW64's is `0xFFFFFFFF`, Wave64's at least 40 |
+| A partial UTF-8 byte order mark ruled WebVTT out; an odd UTF-16 byte was dropped | A partial mark waits; a half-read code unit rules out where every character it can be would, and a high byte other than 0 is outside ASCII |
+| `<USFSubtitles/` and `<USFSubtitles/no>` identified; a form feed was white space | `/` must be followed by `>`; XML's white space alone |
+| The seekable FLV case read one contiguous slice | A model of the three readers records each range asked for and delivered, and reads the far FLV, a long tag and one frame at its exact allowance on each source (`tests/sources.rs`) |
+| The exact-prefix tests checked the entry's own length alone | The outcome's length is exact too: the fixture's, or another signature's where the test's own derivation from the signatures gives a shorter one |
+
+**The revised spike** has 53 tests, which pass:
+- **Fixtures.** Sixty-three fixtures, each identified as its entry alone; the matrix is empty.
+- **Every cut.** 27,560 cuts in each class, each held to its fixture's promise; in the 37 exact fixtures' 4,166 cuts by the input's end and a limit, the outcome's length is exact, 211 of them another signature's.
+- **Sources.** Bytes in memory identify the far FLV after 99 bytes of allowance and the tagged frames after 110; a seekable source needs 70,004 for the FLV; a forward-only source waits at its pinned prefix.
+- **The reviews' reports.** `tests/findings.rs` and `tests/second_review.rs` hold each input that the two reviews reported.
+
+**Found while revising.** The tests found three defects of the revision in their first runs, each fixed:
+- With sparse reads, a run waited for the body of a unit that the input's length already showed whole, so one MPEG audio frame in memory never reached `LOW`; and a cut run took its reason from the end of the bytes held from the start, not from where the run lacked bytes.
+- The 14-bit DTS fixture stored most significant byte first promised its third header at ten bytes, where the odd-byte rule and V1.2.1 give nine.
+- The fixture of MP4 after free space can be decided by a movie box until the next box's type is read, so its exact length starts at that type's first byte, 13, not at 8.
+
+Three expectations of the new tests were wrong and were corrected from the sources: the UTF-16 byte order mark `FF FE` is also an MPEG audio sync, whose run legitimately waits, so the case reads SubStation Alpha's own rule; `12 81` can begin an ISO box, so the AV1 case reads AV1's own rule; and the Matroska case needed an element cut inside the header. Clippy flagged nine lines and the structure check one literal, all fixed.
+
+**Choices made without asking,** each open at G3.5, are in `detection.md` section 14. The new ones:
+- a brand box of size 0 whose end is not known decides once its minor version is read;
+- a partial byte order mark waits, and a half-read UTF-16 code unit rules out only where every character it can be would;
+- the order of detection's reads, and a rule's reason where it lacked bytes for several;
+- an entry's highest level for the rule beside an identification;
+- RF64's size, where it is not -1, holding the bytes that the rule reads inside the chunk;
+- the `TemporalId` rules of H.265 as of H.266, and H.264's extensions required whole with their reserved bits unchecked.
+
+ADTS's protected frames counted by their CRCs alone, a choice of the first revision, is withdrawn: the GS.2 source gives the positions.
+
+**GS.2.** The patent US 7,039,850 B2 is a new `fetch` row, `uspto-us-7039850`, class `descriptive`, approved on 2026-12-03 and stored; `docs/specs/coverage.tsv` cites its columns 4 and 5 for ADTS detection, and `docs/design/source-dossier.md` records it.
+
+**Plan revision 122:** Phase 3, task 17, its record of the review and the four choices; the status line; Appendix E. No rule of `CLAUDE.md` changed. The amendments that approval would make, now with the JSON guide's candidate reason and `api.md` section 5.1 for an entry that waits beside an identification, stay in `detection.md` section 13, not made.
+
+**Documents updated:** the plan; `docs/design/detection.md`; `docs/design/source-dossier.md`; `docs/specs/manifest.tsv` and `docs/specs/coverage.tsv`; the spike and its README; this log.
+
+**Verification.**
+- In `spikes/detection/`: `cargo +1.100.0 fmt` leaves nothing to change, `cargo +1.100.0 clippy --all-targets` finds nothing, and `cargo +1.100.0 test` passes 53 tests.
+- The structure check of `cc-media-probe-checks` gives no finding on the spike.
+- The three diagrams of `detection.md`, sections 5.1, 5.5 and 7, render in headless Chromium with mermaid.js, without an error.
+- `node scripts/fetch-specs.ts uspto-us-7039850` stored the patent and recorded its checksum; every stored document matches the manifest.
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.40%, `codecs/` and `detect/` at 100%, `input/` at 98.70% and `utilities/` at 98.05%, as before, the command line at 100%, and the library's 697 tests passing. Two assertions of `tests/sources.rs` on the exact allowances were added while it ran; the spike, which the root workspace excludes, was checked again afterwards as above.
+- `git diff --check`: clean. The maintainer's staged copy of revision 121 is left as it was: the revision is in the working tree, and the spike's five new files, `src/probe.rs`, `src/reading.rs`, `src/source.rs`, `src/tests/second_review.rs` and `src/tests/sources.rs`, are untracked, as is the patent's stored copy under the git-ignored `docs/specs/files/`.
+
+**Open:**
+- G3.5: the proposal of `docs/design/detection.md` as revised after its second review, with the amendments of its section 13; task 18 takes the approved proposal as its reference, and the commit that records G3.5 deletes the spike `spikes/detection/`;
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, and a route of the toy codec's target through the assembler, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, and the skip of a leading ID3v2 tag where a format of the inventory allows one, with the least length that decides past a tag, a tag beyond a forward-only input's pinned prefix, and the bytes up to the one that decides a header's check, which bytes in memory count again where detection reads them, for task 18;
+- the skip in the published build with detection, and its notice in a diagnostic with FLAC in Phase 9;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118 among them.
+
+## 2026-12-03 — Phase 3, task 17: the third review of the G3.5 proposal
+
+The maintainer's third review of the proposal held G3.5 on revision 122, with nineteen findings in three groups: five on the handling of sources, four on the probe's and the protocol's contracts, and ten on the rules and the lengths that they report. The spike's 53 staged tests, the repository checks and `git diff --cached --check` passed; the review reproduced its further cases in a temporary copy and left the staged tree unchanged.
+
+**Questions asked and the maintainer's answers, on 2026-12-03,** each the recommended option:
+
+| Question | Answer |
+|---|---|
+| What a probe gives where the winner has no check, a detect-only entry or the RIFF family, whose walker needs the type, and an entry with a check waits ahead at a limit or the pinned prefix, as MP4 does beside three MPEG audio frames whose first body begins `ftyp isom`, cut by a limit: `FormatNotDetermined`, `UnsupportedFormat` with the waiting entry's cause as detection's first reason, or `UnsupportedFormat` as the spike gave it | `FormatNotDetermined`, as `api.md` section 5.1 gives where no candidate validated and one could not be checked: the waiting entry `not_checkable` with its cause, the winner `not_checkable` without one, no reason of the error's own |
+| How detection keeps its passes linear, where each pass judged every rule from the input's start again: each rule resuming from a small fixed state, each visit charged as a work unit, or a rule that reads on to an unknown end asking for 64 KiB at once | Each rule resumes where its last pass stopped, the spike showing it with the ISO walk's count of box visits |
+
+The review's finding on an ISO family that a probe walks beside a waiting entry with a check (finding 7 below) took the second review's rule for an entry, so it needed no question; the first question came from a sibling of findings 6 and 7, which the reproduction found.
+
+**Sources read for the findings.**
+- **XML.** The stored `w3c-xml-1-0`: production 28, `doctypedecl ::= '<!DOCTYPE' S Name (S ExternalID)? S? ('[' intSubset ']' S?)? '>'`; production 22, `prolog ::= XMLDecl? Misc* (doctypedecl Misc*)?`, which allows one declaration; and production 4, `NameStartChar ::= ":" | [A-Z] | "_" | [a-z] | …`, whose other ranges lie outside ASCII.
+- **Short positional reads.** The library's block cache, `crates/cc-media-probe/src/input/blocks.rs`, asks for the rest of a block and serves the bytes asked once it holds them; a read that delivers nothing observes the end, and the stated length is asked only once the allowance is used up (`limits.md` section 5). The Rust documentation of `FileExt::read_at`: "it is not an error to return with a short read."
+- **Resuming between passes.** Streaming parsers met the same quadratic cost and fixed it by keeping where a scan stopped: ijson's pull request 192 ("resumes the search where the previous chunk ended") and CPython's gh-153030 for an unterminated construct across many `feed()` calls, which chose to accumulate input instead; the maintainer's choice is the first.
+- **MPEG audio.** `iso-iec-11172-3.md`: the frame's length from the bit rate, the sample rate and the padding, the header's first three bytes holding the version, the layer and the sample rate.
+- **DTS.** V1.2.1, section 5.3: a 16-bit word stored least significant byte first holds its second byte of bitstream first.
+
+**The findings and what was done:**
+
+| Finding | Shown on the staged spike | Done |
+|---|---|---|
+| A run took a cut unit's reason at its offset, so 193 bytes of 192-byte source packets were `LOW` from a seekable source and `TruncatedInput` asking for 776 in memory | 28 cuts of that fixture differed; no other fixture did | A unit cut short waits for the reason of the first byte that its header lacked, from the misses that its reads kept; every cut of every fixture, 27,623 with the whole inputs, now gives the whole input's outcome from bytes in memory and from a seekable source, a new test |
+| The model gave every seekable source its length | One frame at an allowance of exactly 417 was `LOW` | `Kind::Seekable { length_stated }`: a source that states none observes its end by a read that gives nothing, which needs a byte of allowance; 417 waits for the limit, 418 is `LOW` |
+| The 70,004 of section 5.1 assumed a reader that delivers whole blocks | By reading | `Source::delivering`: the cache reads until it holds the bytes asked, 4,563 bytes of allowance for a byte a read, 5,503 for 1,024; section 5.1 states 70,004 as the most |
+| The model charged the read allowance alone, and its limit named no counter | By reading | `Counter` in `Cut::Limit` and `Reason::LimitExhausted`; the window's prefix and the cache's first block reserved before the first read, so a working memory of 65,535 gives insufficient data naming it, and the probe `FormatNotDetermined` with that reason |
+| Each pass walked every ISO box again | 250, 500 and 1,000 free boxes in memory took 0.19, 0.90 and 5.1 seconds | The maintainer's choice: `src/progress.rs` keeps the walk's next box; 1,000 boxes take 98 ms, the walks visiting 7,006 boxes over 1,004 passes, a new test |
+| Two detect-only candidates were modeled as `UnsupportedFormat` | `beside` gave none for the `TTA1` source packets | `src/probe.rs` models the probe's `Ending`: several candidates without a check end with `FormatNotDetermined`, each without a cause |
+| The ISO family recorded nothing of an entry with a check waiting beside it | `moof` in place of `moov` gave the family, and `beside` none | A probe uses the ISO family, ranked after every entry, and records Matroska and WebM waiting, incomplete; the RIFF family ends with `UnsupportedFormat` |
+| The `--strict` exit of 0 ignored the rest of the report | By reading | Section 5.5 holds it to the rest of the report being complete (`cli.md` section 6.3) |
+| The JSON example named `Candidate::reason()` | By reading | `CandidateCheck` and its `reason()` (section 13) |
+| MPEG audio narrowed later frames only with the fourth header byte | A tag and `FF FB 90` under a limit asked for 455 | Narrowed once the version, layer and sample rate are read: 535 |
+| A little-endian substream header counted bitstream bytes | 209 bytes asked for 209 | The header's stored bytes, an even count where the least significant byte comes first: 210 |
+| A cut subtitle line asked for one character more | `{1234567890` asked for 12, a counter of 40 digits for 41 | `Fit::Prefix` counts the template's tokens not reached, and a unit's least length its rest: 15 and 70 |
+| A UTF-16 template dropped a low byte read alone | `{12345` and the low byte of `!` waited | The subtitle rules judge such a byte as its character and as one outside ASCII, and rule out where both do |
+| A cut character made the delimiter after a signature mandatory | `[Script Info]` cut at its 27th byte asked for 30; a partial UTF-8 mark before `WEBVTT`, 10 | The input's end decides right after the magic: 28 and 9 |
+| A cut child ID that cannot be `DocType` still waited | `1A 45 DF A3 87 41` asked for 12 | Another element of at least its ID and a size byte comes first, which leaves no room: unknown |
+| The inventory said every EBML child lies inside the header | By reading | Rows 1 and 2 say the children up to the `DocType`, the check of section 10 parsing the rest |
+| AV1 waited though its last OBU's type was read and no sequence header came | `12 00 2A 00 2A` asked for 6 | A run that must hold a unit of some kind is ruled out once its last unit is known to be of another: unknown |
+| A `largesize` of `u64::MAX` asked for `u64::MAX` | By the review's input | A box after which no header fits below 2^64 ends the walk, with checked sums: unknown |
+| `<!DOCTYPE>` and `<!DOCTYPEa>` identified USF | Both at `CERTAIN` | White space and a name's first character after the keyword, one declaration at most: unknown |
+
+Each "Shown" figure comes from a temporary test module run on the staged spike before any fix, and the same module after the fixes; it was removed, and the cases became the permanent tests of `tests/third_review.rs` and `tests/sources.rs`.
+
+**The revised spike** has 70 tests, which pass: the 53 before, twelve in `tests/third_review.rs` and five more in `tests/sources.rs`. The 63 fixtures, the matrix and the 27,560 cuts in each class keep their promises, with the same 4,166 exact cuts, 211 of them another signature's.
+
+**Found while revising.**
+- **Siblings of the review's findings.** Two H.265 access unit delimiters before a third's first byte waited for 18 bytes, like the review's AV1, and two AC-3 syncframes before a third whose reserved `strmtyp` rules E-AC-3 out waited for 518; both are ruled out now, each with a test, and TrueHD's rule marks an access unit that its bytes rule out the same way, without a case. Two document type declarations identified USF. A low byte read alone waited in SubRip, `1\n` then `a`, and in USF, `<` then `x`, which asked for 64 and 30 bytes. A winner without a check beside an entry with a check that waits, the first question, came from the TTA and `moof` cases.
+- **A unit's least length.** Making NAL units count their next start code where the bytes end inside a header, which an H.264 extension header needs, required the input's end to take that length less the start code, as it already did for the subtitles' terminators; the run now subtracts what the input's end replaces.
+- **A defect of this revision.** The first form of the EBML rule took a child ID of which no byte was read as another element, so Matroska and WebM cut right after a child asked for two bytes too many; the prefix tests caught it at four cuts, and an ID not read at all can still be `DocType`.
+- **A test that held a defect.** `tests/second_review.rs` expected 10 for the partial UTF-8 mark before `WEBVTT`, the length of finding 14; it now expects 9.
+- **Lookups.** Bytes in memory hold a range for each box header, and each lookup scanned them all; the input now finds a range by binary search.
+
+**Choices made without asking,** each open at G3.5, are in `detection.md` section 14. The new ones:
+- the ISO family ranked after every entry, at the confidence 50, among the entries that wait beside it;
+- where no candidate can be used, an entry with a check that waits counts at any rank, listed at the confidence 50, and one without a check is not listed in the error;
+- a run's last unit of another kind ruling out H.265, H.266, E-AC-3 and TrueHD runs as AV1's, and a unit's least length counting what the input's end can replace;
+- a low byte read alone judged by SubRip's and USF's rules too;
+- the model's cache serving the bytes asked once it holds them, its further blocks giving way at no cost to detection, and the two counters that detection's reads meet.
+
+**Plan revision 123:** Phase 3, task 17, its record of the review and the two choices; the status line; Appendix E. No rule of `CLAUDE.md` changed. The amendments that approval would make, now with `api.md` section 5.1 for a winner without a check and for the ISO family and plan section 8.6 for the rules' progress, stay in `detection.md` section 13, not made.
+
+**Documents updated:** the plan; `docs/design/detection.md`; the spike and its README; this log.
+
+**Verification.**
+- In `spikes/detection/`: `cargo +1.100.0 fmt` leaves nothing to change, `cargo +1.100.0 clippy --all-targets` finds nothing, and `cargo +1.100.0 test` passes 70 tests.
+- The structure check of `cc-media-probe-checks` gives no finding on the repository, the spike included.
+- The three diagrams of `detection.md`, sections 5.1, 5.5 and 7, render in headless Chromium with mermaid.js, without an error.
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.40%, `codecs/` and `detect/` at 100%, `input/` at 98.70% and `utilities/` at 98.05%, as before, the command line at 100%, and the library's 697 tests passing.
+- `git diff --check`: clean. The maintainer's staged copy of revision 122 is left as it was: the revision is in the working tree, and the spike's two new files, `src/progress.rs` and `src/tests/third_review.rs`, are untracked.
+
+**Open:**
+- G3.5: the proposal of `docs/design/detection.md` as revised after its third review, with the amendments of its section 13; task 18 takes the approved proposal as its reference, and the commit that records G3.5 deletes the spike `spikes/detection/`;
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, and a route of the toy codec's target through the assembler, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, and the skip of a leading ID3v2 tag where a format of the inventory allows one, with the least length that decides past a tag, a tag beyond a forward-only input's pinned prefix, and the bytes up to the one that decides a header's check, which bytes in memory count again where detection reads them, for task 18;
+- the skip in the published build with detection, and its notice in a diagnostic with FLAC in Phase 9;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118 among them.
+
+## 2026-12-03 — Phase 3, task 17: the fourth review of the G3.5 proposal
+
+The maintainer's fourth review of the proposal held G3.5 on revision 123, with fifteen findings in three groups: four on the handling of sources and performance, nine on detection's results and least lengths, and two on the probe's and the command line's contracts. The spike's 70 staged tests, the repository checks and `git diff --cached --check` passed; the review reproduced its further cases in a temporary copy and left the staged tree unchanged.
+
+**Questions asked and the maintainer's answers, on 2026-12-03,** each the recommended option:
+
+| Question | Answer |
+|---|---|
+| How far the spike shows that detection's passes are linear overall, where the six text rules converted 24.3 MB over 1,000 leading boxes of eight bytes and 96.5 MB over 2,000, all for rules that the first box ruled out: a rule ruled out not judged again, with the text counted beside the boxes and a text rule that still waits re-reading its text in the spike; or the spike's text rules keeping their own place too | A rule that the bytes read ruled out is not judged again, a test showing that no match is final at every cut of every fixture, the text counted beside the boxes; task 18 keeps a waiting text rule's place |
+| How much of XML 1.0's prolog USF detection checks, where `<??>` and `<!DOCTYPE a?b>` identified USF at `CERTAIN`: the prolog's productions with an internal subset's markup declarations by their keyword, quoted literals and `>`; every production, the internal subset's included; or the prolog's productions with an internal subset ruling USF out | The prolog's productions, an internal subset's markup declarations checked by keyword, quoted literals and closing `>` |
+
+The other thirteen findings named their fix or followed a source: `api.md` section 4.4 for the end that an empty read shows, the library's block cache for a block given up, and the specifications for the rest.
+
+**Sources read for the findings.**
+- **An empty read.** `api.md` section 4.4: a read that returns 0 at a position "says only that the source ends at or before" it, and "the length is `P` exactly when the source also delivered the byte at `P − 1`". POSIX gives the same for `pread`: "If the starting position is at or after the end-of-file, 0 shall be returned" ([the Open Group's `read`](https://pubs.opengroup.org/onlinepubs/007908799/xsh/read.html)). The library's `input/blocks.rs` keeps such a position as the end, exact once the furthest delivery reaches it.
+- **The block cache.** `input/blocks.rs` and `input/constants.rs`: at most `CACHED_BLOCKS`, eight, blocks of 64 KiB, the first required and each further one taken where the working memory holds it, the block used least recently reused otherwise, a reused block filled again from its start.
+- **NAL units.** H.264, annex B.2, step 3: `NumBytesInNALunit` ends before "a subsequent byte-aligned three-byte sequence equal to 0x000000" or "0x000001", and step 5 discards zero bytes up to the next `0x00000001`; section 7.4.1: "Within the NAL unit, the following three-byte sequences shall not occur at any byte-aligned position: 0x000000, 0x000001, 0x000002", nor a four-byte sequence that starts with 0x000003 other than 0x00000300 to 0x00000303. H.265, section 7.4.2, says the same.
+- **TrueHD.** The Dolby description, section 4.2.7: `substreams` "shall indicate the number of substreams syntactically present", with no least value, so the spike narrows only once it is read.
+- **XML.** The stored `w3c-xml-1-0`: productions 2, 3 to 5, 11 to 13, 15 to 17, 22 to 26, 28, 28a, 28b, 29, 32, 69, 75, 80 and 81, in sections 2.2, 2.3, 2.5, 2.6, 2.8, 2.9, 4.1, 4.2.2 and 4.3.3. Production 17, `PITarget ::= Name - (('X' | 'x') ('M' | 'm') ('L' | 'l'))`, makes `<?xml` other than at the document's start, and `<?XML`, ill-formed, which the XML Core Working Group read so in 2011 ([its thread](https://lists.w3.org/Archives/Public/public-xml-core-wg/2011Feb/0008.html)); `xml-stylesheet` remains a target.
+
+**The findings and what was done:**
+
+| Finding | Shown on the staged spike | Done |
+|---|---|---|
+| An empty read past a gap was a limit, and one at the input's end its length | A 110-byte FLV whose `DataOffset` is 70,000, from a source that states no length under a million bytes: `LimitExhausted(BytesRead)` with 110 spent; a 65,536-byte one read a byte at a time: length 65,536 after 95 bytes | The source keeps a read that gave nothing as a bound: a byte at or past it is past the input's end, and the length is known only where the furthest delivery reaches it; the first is truncated, asking for 70,004, the second has no length, and whole blocks give it, a new test |
+| The text scans made the passes quadratic | 24,261,738 bytes converted over 1,000 boxes of eight bytes, 96,525,738 over 2,000, counted by the counter that the fix adds, put in the staged spike first | The maintainer's choice: `Progress` keeps the rules ruled out, which `judge_entry` and `judge_family` no longer judge, and counts the text converted; 570 bytes at 1,000 and at 2,000 boxes, and the walks' visits 7,000 more for the 1,000 more, a new test; a test reads every cut of every fixture under a limit and finds each rule ruled out still ruled out one byte later and where the input ends there |
+| A block that the cache gave up cost nothing to read again | Reads at 0, 65,536 and 1 delivered all three bytes under an allowance of 3, a working memory of one block and a byte a read | The model holds the cache's blocks, up to eight, the one used least recently given up where the working memory holds no other, and a block filled again from its start, each byte charged; the third read now needs four bytes, and a working memory of two blocks three, a new test |
+| A forward-only reader delivered the whole prefix at once | One read delivered 0 to 10 for a reader that delivers a byte a read | The window fills a read's delivery at a time, a new test |
+| A start code that begins inside an H.264 extension header | `6E 80 00 00 01 68` after a sequence parameter set, then a slice: `HIGH` | A NAL unit's end is searched from its header's first byte, and one that begins inside the header rules the unit out: unknown |
+| A unit after a NAL unit that the input's end ended needed no start code | `00 00 00 01 40 01` asked for 8 | The run adds the start code before such a unit, and after a unit of another kind that the input's end cuts: 11 |
+| MPEG audio narrowed only from the third header byte | A tag and `FF FB`: 34 at the input's end, 62 under a limit | The least frame from whichever fields are read: 106 and 206 |
+| E-AC-3's other syntax took AC-3's six-byte header as its length | `0B 77 00 FF` asked for 6 | An AC-3 syncframe's least from table 4.13 and the fields read: 128 |
+| A byte-swapped `FSIZE` read in part lost its low bits | `FE 7F 01 80 3C FC D0` asked for 96 | `bits::Partial`: the least value of at least a minimum that agrees with every bit read, 109, a frame of 110 |
+| TrueHD's substream count came only with a whole unit, and the last unit's header stayed at four bytes | 33 bytes of the fixture under a limit asked for 136 | The count applies once the major sync's information is read, to the least unit and, through `Shape::narrow_last`, to the bytes that count the last: 140 |
+| A cut UTF-16 character was judged only where the text before it waited, with that text's length | `{1}{2}` and a line feed before the low byte of `!`: `LOW`; `{12345` before the low byte of `6`: 22 | Each completion is judged with the input ending after it where the input's end cut it; both ruling out rules out, and a wait takes the least that a completion left: unknown and 24 |
+| Malformed prologs identified USF | `<??>` and `<!DOCTYPE a?b>` before the root: `CERTAIN` | The maintainer's choice: `src/rules/xml.rs` matches the prolog's productions as templates of tokens, with the least completion of each cut: unknown |
+| A second document type declaration waited while begun | `<!DOCTYPE a><!D` asked for 38 | The prolog offers no second declaration once one was read: unknown |
+| A probe's unknown format dropped the hint | `garbage` with the format option naming MP4 ended as without it | `Ending::Unknown { hint }`, the hint of `Outcome::HintOnly` |
+| The second review's choice in `detection.md` section 2 promised `--strict` 0 | By reading | Qualified as section 5.5 is: 0 where the rest of the report is complete |
+
+Each "Shown" figure comes from a temporary test module run on the staged spike before any fix, which was then removed; its cases became the permanent tests of `tests/fourth_review.rs` and `tests/sources.rs`.
+
+**The revised spike** has 85 tests, which pass: the 70 before, eleven in `tests/fourth_review.rs` and four more in `tests/sources.rs`. The 63 fixtures, the matrix and the 27,560 cuts in each class keep their promises, with the same 4,166 exact cuts, and every cut gives the whole input's outcome from bytes in memory and from a seekable source.
+
+**Found while revising.** Each sibling below was run on a copy of the staged spike and on the revision.
+- **NAL units.** A NAL unit that holds 0x000002, one that holds 0x000003 before 0x04, and zero bytes after a unit before 0x05 each identified H.264 at `HIGH`; they match nothing now. An H.264 access unit delimiter and its byte at the input's end asked for 7, and an H.265 picture parameter set cut inside its header for 14, where the start code before the next unit makes 10 and 17.
+- **Fields read in part.** Ten bits of DTS's `FSIZE` read as zeros asked for 96 and match nothing now, since no `FSIZE` from 95 agrees; so does a protected ADTS frame whose `frame_length` read in part allows no nine bytes, which asked for 9. E-AC-3's `0B 77 00 00`, whose `frmsiz` of 0 rules its own syntax out, asked for 12 and asks for 134, an AC-3 syncframe of at least 128 and then an E-AC-3 header. MPEG audio's `FF FB` under a limit asked for 52 and asks for 196.
+- **XML.** Nine more malformed prologs identified USF at `CERTAIN`: a comment holding `--`, an XML declaration after white space, a second one, `<?XML`, version 2.0, a declaration without its version, a public identifier holding `<`, an unknown markup declaration in an internal subset, and a control character in a comment. `<?xml` asked for 21, which only the reserved target completes, and asks for 22.
+- **The plan.** Task 17's record of the second review's choices repeated the unqualified `--strict` 0 of finding 15; it is qualified there too.
+- **Tests that changed.** The second review's sources case of an H.264 NAL unit of type 13 in a movie box's `largesize` of 4,096 now reads a `largesize` without zero bytes, since those end the unit before bytes that no start code follows and rule H.264 out; the ISO walks visit 7,001 boxes, five fewer, since the last judgment no longer walks the entries that the brand ruled out. Two expectations of the new tests were wrong and were corrected from the signatures: `0B 77 00 FF` gives 8 as a whole detection, since a box header can begin it, so the case reads E-AC-3's and AC-3's own rules; and `<!DOCTYPE a><!-` asks for 33, a comment's `-`, `-->` and the root's start tag.
+
+**Choices made without asking,** each open at G3.5, are in `detection.md` section 14. The new ones:
+- the model's cache giving up the block used least recently, its further blocks taken where the working memory holds them, as the library's;
+- a rule whose start a leading ID3v2 tag's header read in part leaves open judged again at each pass;
+- zero bytes after a NAL unit leading to a start code, and the byte sequences that no NAL unit holds, beyond the review's start code; a unit whose last bytes are zeros at the input's end taken as one whose start code the input's end cut;
+- the start code before a unit after one that the input's end ended counted in every run that must hold a unit of some kind;
+- MPEG audio's least frame from any of its fields read, and the least agreeing value for every length field read in part that has a least value: ADTS, E-AC-3, TrueHD and DTS's substreams beside `FSIZE`;
+- TrueHD's last unit counted by the lesser of a minor sync's directory and an AC-3 header;
+- a cut UTF-16 character's completions judged with the input ending after them where the input's end cut it, a matching completion waiting for its high byte;
+- XML's control characters refused in the prolog, its declaration only at the text's first character, and a target that the bytes end after `xml` waiting for a longer name.
+
+**Plan revision 124:** Phase 3, task 17, its record of the review and the two choices, and the second review's choice restated with `--strict`'s status qualified; the status line; Appendix E. No rule of `CLAUDE.md` changed. The amendment that approval would make to plan section 8.6, now with the rules ruled out and an empty read that bounds the input's end, stays in `detection.md` section 13, not made.
+
+**Documents updated:** the plan; `docs/design/detection.md`; the spike and its README; this log.
+
+**Verification.**
+- In `spikes/detection/`: `cargo +1.100.0 fmt` leaves nothing to change, `cargo +1.100.0 clippy --all-targets` finds nothing, and `cargo +1.100.0 test` passes 85 tests.
+- The structure check of `cc-media-probe-checks` gives no finding on the repository, the spike included.
+- The three diagrams of `detection.md`, sections 5.1, 5.5 and 7, render in headless Chromium with mermaid.js, without an error.
+- `node scripts/check.ts`: all checks passed, with the library's line coverage at 98.40%, `codecs/` and `detect/` at 100%, `input/` at 98.70% and `utilities/` at 98.05%, as before, the command line at 100%, and the library's 697 tests passing.
+- `git diff --check`: clean. The maintainer's staged copy of revision 123 is left as it was: the revision is in the working tree, and the spike's new files, `src/constants/xml.rs`, `src/rules/xml.rs` and `src/tests/fourth_review.rs`, are untracked.
+
+**Open:**
+- G3.5: the proposal of `docs/design/detection.md` as revised after its fourth review, with the amendments of its section 13; task 18 takes the approved proposal as its reference, and the commit that records G3.5 deletes the spike `spikes/detection/`;
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, and a route of the toy codec's target through the assembler, for task 20;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- `UnsupportedFormat`, the candidates of an ambiguous detection with their diagnostic, each check's cause recorded through `Shortfalls::of_detection` and kept among the candidates in the order recorded, with the room of detection's reads where a check records a cause before detection ends, `input/` compiled in every build and `prober/unconnected.rs` removed, and the skip of a leading ID3v2 tag where a format of the inventory allows one, with the least length that decides past a tag, a tag beyond a forward-only input's pinned prefix, and the bytes up to the one that decides a header's check, which bytes in memory count again where detection reads them, for task 18;
+- the skip in the published build with detection, and its notice in a diagnostic with FLAC in Phase 9;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- G3.6, the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118 among them.

@@ -1,7 +1,7 @@
 key	status	release	gate	sources	fixture	confirmed
 detect.3gp-3g2	active	0.1.0		3gpp-ts-26244: 5.3.4; 3gpp2-c-s0050-b: 8.1.1		2026-11-21
 detect.aac-adif	active	0.1.0		loc-aac-adif: Self-documentation; iso-iec-13818-7.md: 3		2026-11-21
-detect.aac-adts	active	0.1.0		iso-iec-13818-7.md: 2		2026-11-21
+detect.aac-adts	active	0.1.0		iso-iec-13818-7.md: 2; uspto-us-7039850: columns 4 and 5		2026-11-21
 detect.aac-loas	deferred		G17.n			
 detect.ac3	active	0.1.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3		2026-11-21
 detect.aiff-aifc	deferred		G17.n			

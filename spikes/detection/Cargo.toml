@@ -1,0 +1,32 @@
+# Spike for Phase 3, task 17: the evidence for gate G3.5, the detection inventory of
+# 0.1.0, proposed in docs/design/detection.md. Its own workspace and lock file,
+# excluded from the root workspace (plan section 7.1), with the standard library
+# only. It is deleted with the record of G3.5 (plan section 1.2). See README.md.
+
+[package]
+name = "detection"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+# The lint table of the root workspace.
+[lints.rust]
+warnings = { level = "deny", priority = -1 }
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+self_named_module_files = "deny"
+min_ident_chars = "deny"
+single_char_lifetime_names = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
