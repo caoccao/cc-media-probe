@@ -189,6 +189,14 @@ pub fn least_big_endian(held: &[u8], width: usize) -> u64 {
   })
 }
 
+/// The little-endian number of a field of `width` bytes whose first bytes, its least significant, are `held`, those
+/// lacked taken as zeros: the least value that the bytes read allow, as the AVI check reads a cut chunk size.
+pub fn least_little_endian(held: &[u8], width: usize) -> u64 {
+  (0..width).rev().fold(0_u64, |value, at| {
+    value.checked_shl(u8::BITS).unwrap_or_default() | u64::from(held.get(at).copied().unwrap_or_default())
+  })
+}
+
 /// The little-endian number of `bytes`, at most four of them.
 pub fn little_endian(bytes: &[u8]) -> Option<u32> {
   let reversed: Vec<u8> = bytes.iter().rev().copied().collect();

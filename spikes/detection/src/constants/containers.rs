@@ -79,11 +79,16 @@ pub const THREE_GPP_BRANDS: [&[u8]; 26] = [
   b"3ge6", b"3ge7", b"3ge9", b"3gf9", b"3gg6", b"3gg9", b"3gh9", b"3gm9", b"3gmA", b"3gp4", b"3gp5", b"3gp6", b"3gp7",
   b"3gp8", b"3gp9", b"3gr6", b"3gr9", b"3gs6", b"3gs9", b"3gt8", b"3gt9", b"3gtv", b"3gvr", b"3vra", b"3vrb", b"3vrm",
 ];
+/// The movie box (`iso-iec-14496-12.md`).
+pub const MOVIE_BOX: &[u8] = b"moov";
 /// The movie and media data boxes, which a file without a file-type box may start with: a QuickTime file, whose "file
 /// type atom is optional" (QuickTime File Format), or a file of an earlier edition of the ISO base media file format,
 /// which readers take "as if they contained an FTYP box with `Major_brand`='mp41'" (`iso-iec-14496-12-2015`, section
 /// 4.3.1), so that both MP4 and QuickTime match, as the maintainer chose at the second review of the proposal.
-pub const MOVIE_BOXES: [&[u8]; 2] = [b"moov", b"mdat"];
+pub const MOVIE_BOXES: [&[u8]; 2] = [MOVIE_BOX, b"mdat"];
+/// The boxes at whose header the validation check of the family's probed formats validates its candidate: the movie
+/// box and the movie fragment box (section 10 of the proposal).
+pub const VALIDATING_BOXES: [&[u8]; 2] = [MOVIE_BOX, MOVIE_FRAGMENT];
 /// The preview atom, which the QuickTime File Format alone defines, and which makes a file without a file type atom
 /// QuickTime.
 pub const PREVIEW_ATOM: &[u8] = b"pnot";

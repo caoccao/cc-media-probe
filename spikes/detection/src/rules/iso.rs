@@ -32,7 +32,11 @@
 //! The walk resumes where its last pass stopped, past the boxes that it passed, as the maintainer chose at the third
 //! review of the proposal, which read 1,000 leading boxes in memory walked again from the first at each pass; and a
 //! box whose next box's header would end past the largest offset ends the walk, as that review asked, which read a
-//! `free` box whose `largesize` is `u64::MAX` ask for that many bytes.
+//! `free` box whose `largesize` is `u64::MAX` ask for that many bytes. A read that gives nothing at a position says only
+//! that the input ends there or before (`api.md` section 4.4; plan section 7.5): the sixth review read the validation
+//! check take a whole input from a positional source that states no length as cut where its chain ended at the end,
+//! and this walk did the same with a whole file of leading boxes, which bytes in memory give as unknown; as the
+//! maintainer chose there, the walk asks for the byte before such a position, which shows whether the input ends there.
 
 use crate::bits::least_big_endian;
 use crate::constants::containers::{
@@ -41,8 +45,10 @@ use crate::constants::containers::{
   PREVIEW_ATOM, QUICKTIME_BRAND, SEGMENT_TYPE, SMALLEST_BOX_SIZE, THREE_GPP_BRANDS, THREE_GPP2_BRANDS, TO_END_BOX_SIZE,
 };
 use crate::evaluation::Evaluation;
+use crate::input::Cut;
 use crate::level::Level;
 use crate::outcome::Family;
+use crate::progress::Walker;
 use crate::view::View;
 
 /// What a rule of the family looks for.
@@ -190,11 +196,16 @@ fn extent_of(view: &View, at: usize, size: &[u8]) -> Option<(usize, Extent)> {
 /// did not pass.
 fn walk(view: &View) -> Walk {
   let start = view.absolute(0);
-  let mut at = view.progress().resume(start);
+  let mut at = view.progress().resume(Walker::Boxes, start);
   loop {
     view.progress().visit();
     if at > 0 && view.length() == Some(at) {
       return Walk::Ended;
+    }
+    // Where a read that gave nothing at the next box only bounds the input's end, the byte before shows whether the
+    // walk ends there, which the rules ask for.
+    if at > 0 && view.length().is_none() && view.cut_at(at) == Cut::InputEnd {
+      view.available(at.saturating_sub(1), 1);
     }
     let header = view.available(at, BOX_HEADER_LENGTH);
     let name = header.get(BOX_SIZE_LENGTH..).unwrap_or_default();
@@ -236,7 +247,7 @@ fn walk(view: &View) -> Walk {
     match end {
       Some(next) if next.checked_add(BOX_HEADER_LENGTH).is_some() => {
         at = next;
-        view.progress().keep(start, next);
+        view.progress().keep(Walker::Boxes, start, next);
       }
       Some(_) | None => return Walk::Ended,
     }

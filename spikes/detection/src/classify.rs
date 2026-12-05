@@ -234,8 +234,9 @@ fn hinted(hints: &Hints) -> Outcome {
 }
 
 /// The key that ranks a candidate of `format` at `level`: a higher level first, then the format that the format option
-/// names, then the one that the file name names, then the inventory's order, the families after every entry
-/// (`api.md` section 5.1), so that no two candidates tie.
+/// names, a family as an entry, then the one that the file name names, then the inventory's order, at which alone the
+/// families come after every entry, as the fifth review of the proposal asked (`api.md` section 5.1), so that no two
+/// candidates tie.
 #[must_use]
 pub fn rank_key(format: Format, level: Level, hints: &Hints) -> (Reverse<Level>, bool, bool, usize) {
   let file_name = hints.file_name().and_then(entry_of_file_name).map(Format::Entry);

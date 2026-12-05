@@ -18,7 +18,11 @@
 //! What the rules keep between the passes of detection, as the maintainer chose at the third review of the proposal:
 //! each rule resumes where its last pass stopped, a small fixed state, so that a pass judges only the bytes that the
 //! last one added (section 5.1). The spike keeps the ISO walk's, the review's case, which read 1,000 leading boxes in
-//! memory walked again from the first box at each of 1,004 passes, and counts the boxes that the walks visit.
+//! memory walked again from the first box at each of 1,004 passes, and the walk of the EBML header's children, which
+//! the seventh review's sibling read walked again from the first child at each pass, 8,000 children from a
+//! forward-only source taking 1.1 seconds and four times as long for each doubling. It counts the boxes and elements
+//! that the walks visit, and the boxes, chunks and elements that the validation checks of section 10 visit, which
+//! resume where they stopped, as the seventh review asked.
 //!
 //! A rule that the bytes read ruled out stays ruled out, as the maintainer chose at the fourth review of the proposal,
 //! which counted 24,261,738 bytes that the text rules converted over 1,000 leading boxes of eight bytes, and four
@@ -36,37 +40,51 @@ pub enum RuleKey {
   Family(usize),
 }
 
+/// A walk that resumes where its last pass stopped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Walker {
+  /// The ISO walk of the top-level boxes, which the rules of the family share.
+  Boxes,
+  /// The walk of the EBML header's children up to the `DocType` that a rule wants, which needs room for it.
+  Header(&'static [u8]),
+}
+
 /// The progress of the rules.
 #[derive(Debug, Default)]
 pub struct Progress {
-  /// For each start of a walk, the offset from it of the first box that the walk has not passed yet.
-  resumes: RefCell<Vec<(usize, usize)>>,
+  /// For each walk and its start, the offset from that start of the first box or element that the walk has not
+  /// passed yet.
+  resumes: RefCell<Vec<(Walker, usize, usize)>>,
   /// The rules that the bytes read ruled out.
   ruled_out: RefCell<Vec<RuleKey>>,
-  /// The boxes that the walks visited.
+  /// The boxes, chunks and elements that the walks and the checks visited.
   visits: Cell<usize>,
   /// The bytes that the text rules converted.
   converted: Cell<usize>,
 }
 
 impl Progress {
-  /// The offset, from `start`, at which the walk from `start` resumes: the first box that it has not passed.
+  /// The offset, from `start`, at which `walker` from `start` resumes: the first box or element that it has not
+  /// passed.
   #[must_use]
-  pub fn resume(&self, start: usize) -> usize {
+  pub fn resume(&self, walker: Walker, start: usize) -> usize {
     self
       .resumes
       .borrow()
       .iter()
-      .find(|(from, _)| *from == start)
-      .map_or(0, |(_, at)| *at)
+      .find(|(kept, from, _)| *kept == walker && *from == start)
+      .map_or(0, |(_, _, at)| *at)
   }
 
-  /// Keeps that the walk from `start` passed every box before the offset `at` from it.
-  pub fn keep(&self, start: usize, at: usize) {
+  /// Keeps that `walker` from `start` passed every box or element before the offset `at` from it.
+  pub fn keep(&self, walker: Walker, start: usize, at: usize) {
     let mut resumes = self.resumes.borrow_mut();
-    match resumes.iter_mut().find(|(from, _)| *from == start) {
-      Some(kept) => kept.1 = kept.1.max(at),
-      None => resumes.push((start, at)),
+    match resumes
+      .iter_mut()
+      .find(|(kept, from, _)| *kept == walker && *from == start)
+    {
+      Some(kept) => kept.2 = kept.2.max(at),
+      None => resumes.push((walker, start, at)),
     }
   }
 
@@ -90,12 +108,12 @@ impl Progress {
     self.ruled_out.borrow().clone()
   }
 
-  /// Counts a box that a walk visited.
+  /// Counts a box, a chunk or an element that a walk or a check visited.
   pub fn visit(&self) {
     self.visits.set(self.visits.get().saturating_add(1));
   }
 
-  /// The boxes that the walks visited.
+  /// The boxes, chunks and elements that the walks and the checks visited.
   #[must_use]
   pub fn visits(&self) -> usize {
     self.visits.get()

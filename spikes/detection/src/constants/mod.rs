@@ -18,6 +18,7 @@
 //! The named constants of the spike (R33), by group.
 
 pub mod audio;
+pub mod checks;
 pub mod common;
 pub mod containers;
 pub mod levels;

@@ -21,8 +21,10 @@
 //! cut length of each fixture and the matrix of every fixture against every rule, which lists the pairs that tie.
 
 mod bits;
+mod check;
 mod classify;
 mod constants;
+mod ebml_string;
 mod entry;
 mod evaluation;
 mod fields;
@@ -42,6 +44,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
+pub use check::{Check, Checked, Enclosing, Position, State, iso};
 pub use classify::{
   Judgment, classify, entry_of_file_name, evaluate_entry, evaluate_family, judge_entry, judge_family, rank, rank_key,
 };
@@ -51,8 +54,8 @@ pub use input::{Counter, Cut, Hints, Input};
 pub use inventory::{FAMILIES, INVENTORY};
 pub use level::Level;
 pub use outcome::{Candidate, Family, Format, Hint, HintOrigin, Outcome, Reason};
-pub use probe::{Beside, Ending, Unchecked, Waiter, beside, ending, pinned_candidates, probed};
-pub use progress::{Progress, RuleKey};
-pub use reading::detect;
+pub use probe::{Beside, Ending, Unchecked, Waiter, beside, check_of, concluded, ending, pinned_candidates, probed};
+pub use progress::{Progress, RuleKey, Walker};
+pub use reading::{detect, probe_source};
 pub use source::{Kind, Read, Source};
 pub use view::Miss;

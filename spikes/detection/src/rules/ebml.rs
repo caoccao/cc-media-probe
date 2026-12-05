@@ -25,14 +25,20 @@
 //! A child whose ID the bytes read show is not `DocType` is another element, at least its ID and a size of one byte,
 //! and the `DocType` can only follow it, as the third review of the proposal asked, which read a child ID starting
 //! with `41` wait in a header of seven bytes. Detection reads the children up to the `DocType`; the validation check
-//! of section 10 of the proposal parses the rest.
+//! of section 10 of the proposal parses the rest. The walk resumes past the children that an earlier pass passed
+//! (section 5.1), as the maintainer chose at the seventh review of the proposal, whose sibling read 8,000 children
+//! from a forward-only source walked again from the first at each pass. The `DocType`'s value ends at its first null
+//! octet, past which RFC 8794, section 13, has the bytes ignored, as the eighth review of the proposal asked, which
+//! read "webm" followed by a null octet and another byte not match: the rule decides at the byte after the name.
 
 use crate::constants::containers::{
-  DOCUMENT_TYPE_IDENTIFIER, EBML_MAGIC, LONGEST_HEADER_IDENTIFIER, LONGEST_SIZE, NULL_OCTET, SMALLEST_ELEMENT,
+  DOCUMENT_TYPE_IDENTIFIER, EBML_MAGIC, LONGEST_HEADER_IDENTIFIER, LONGEST_SIZE, SMALLEST_ELEMENT,
 };
 use crate::constants::containers::{MATROSKA_DOCUMENT_TYPE, WEBM_DOCUMENT_TYPE};
+use crate::ebml_string::{agrees, deciding_length};
 use crate::evaluation::Evaluation;
 use crate::level::Level;
+use crate::progress::Walker;
 use crate::view::View;
 
 /// Matroska: an EBML header whose `DocType` is "matroska".
@@ -45,7 +51,7 @@ pub fn webm(view: &View) -> Evaluation {
   document_type_is(view, WEBM_DOCUMENT_TYPE)
 }
 
-fn document_type_is(view: &View, wanted: &[u8]) -> Evaluation {
+fn document_type_is(view: &View, wanted: &'static [u8]) -> Evaluation {
   document_type(view, wanted).map_or_else(|evaluation| evaluation, |()| Evaluation::Match(Level::Certain))
 }
 
@@ -75,9 +81,9 @@ fn least_document_type(view: &View, at: usize, end: usize, wanted: &[u8]) -> Eva
   }
 }
 
-/// Whether the EBML header at the view's start has the `DocType` `wanted`, without the null octets that may end a
-/// string (RFC 8794, section 7.4).
-fn document_type(view: &View, wanted: &[u8]) -> Result<(), Evaluation> {
+/// Whether the EBML header at the view's start has the `DocType` `wanted`, its value ending at its first null octet
+/// (RFC 8794, sections 7.4 and 13), its children walked from the first that an earlier pass did not pass.
+fn document_type(view: &View, wanted: &'static [u8]) -> Result<(), Evaluation> {
   let after_magic = EBML_MAGIC.len();
   match view.expect(0, EBML_MAGIC) {
     Err(Evaluation::Pending(_)) => {
@@ -101,9 +107,13 @@ fn document_type(view: &View, wanted: &[u8]) -> Result<(), Evaluation> {
       ));
     }
   };
-  let mut at = after_magic.saturating_add(size_length);
-  let end = at.saturating_add(size);
+  let first = after_magic.saturating_add(size_length);
+  let end = first.saturating_add(size);
+  let walker = Walker::Header(wanted);
+  let start = view.absolute(0);
+  let mut at = view.progress().resume(walker, start).max(first);
   while at < end {
+    view.progress().visit();
     // The header must still have room for the `DocType` after what was read of it.
     if let Evaluation::NoMatch = least_document_type(view, at, end, wanted) {
       return Err(Evaluation::NoMatch);
@@ -136,11 +146,12 @@ fn document_type(view: &View, wanted: &[u8]) -> Result<(), Evaluation> {
       Integer::Cut { length, least } => {
         let data = size_at.saturating_add(length);
         if document {
-          let needed = data.saturating_add(least.max(wanted.len()));
-          return Err(if needed > end {
+          // The element holds at least `wanted`, and the byte after it decides where the element holds more.
+          let least = least.max(wanted.len());
+          return Err(if data.saturating_add(least) > end {
             Evaluation::NoMatch
           } else {
-            Evaluation::pending(view.absolute(needed))
+            Evaluation::pending(view.absolute(data.saturating_add(deciding_length(least, wanted))))
           });
         }
         // The element ends no earlier than its least size allows, and the `DocType` can only follow it.
@@ -157,26 +168,20 @@ fn document_type(view: &View, wanted: &[u8]) -> Result<(), Evaluation> {
       return string_is(view, data, length, wanted);
     }
     at = after;
+    view.progress().keep(walker, start, after);
   }
   Err(Evaluation::NoMatch)
 }
 
-/// Whether the `length` bytes at `data` are `wanted` followed by null octets alone, each byte read compared.
+/// Whether the string of `length` bytes at `data` has the value `wanted`, each byte read that decides compared.
 fn string_is(view: &View, data: usize, length: usize, wanted: &[u8]) -> Result<(), Evaluation> {
-  if length < wanted.len() {
+  let deciding = deciding_length(length, wanted);
+  let read = view.available(data, deciding);
+  if !agrees(read, length, wanted) {
     return Err(Evaluation::NoMatch);
   }
-  let read = view.available(data, length);
-  let agrees = read.iter().enumerate().all(|(position, byte)| {
-    wanted
-      .get(position)
-      .map_or(*byte == NULL_OCTET, |expected| byte == expected)
-  });
-  if !agrees {
-    return Err(Evaluation::NoMatch);
-  }
-  if read.len() < length {
-    return Err(Evaluation::pending(view.absolute(data.saturating_add(length))));
+  if read.len() < deciding {
+    return Err(Evaluation::pending(view.absolute(data.saturating_add(deciding))));
   }
   Ok(())
 }

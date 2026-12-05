@@ -217,9 +217,16 @@ fn carries_the_hint_on_an_unknown_format() {
         format: mp4,
         origin: HintOrigin::FormatOption,
       }),
+      rejected: Vec::new(),
     }
   );
-  assert_eq!(ending(&input, &Hints::default()), Ending::Unknown { hint: None });
+  assert_eq!(
+    ending(&input, &Hints::default()),
+    Ending::Unknown {
+      hint: None,
+      rejected: Vec::new()
+    }
+  );
 }
 
 #[test]

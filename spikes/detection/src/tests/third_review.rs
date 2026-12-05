@@ -222,6 +222,7 @@ fn records_the_entries_that_wait_beside_the_iso_family() {
       format: Format::Family(Family::IsoBaseMedia),
       beside: Beside {
         listed: vec![waiter("Matroska"), waiter("WebM")],
+        unused: Vec::new(),
         complete: false,
       },
     }

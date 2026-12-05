@@ -18,6 +18,8 @@
 //! The tests of the spike, which are its evidence.
 
 mod cases;
+mod eighth_review;
+mod fifth_review;
 mod findings;
 mod fixtures;
 mod fourth_review;
@@ -26,6 +28,8 @@ mod matrix;
 mod near_misses;
 mod prefixes;
 mod second_review;
+mod seventh_review;
+mod sixth_review;
 mod sources;
 mod support;
 mod third_review;

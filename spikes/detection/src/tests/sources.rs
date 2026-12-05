@@ -26,8 +26,8 @@
 use super::fixtures::{boxed, fixture, mpeg_audio, tag};
 use super::support::{LIMIT, LIMIT_EXHAUSTED, SEEKABLE, entry};
 use crate::{
-  Beside, Counter, Cut, Ending, Format, Hints, Input, Kind, Level, Outcome, Read, Reason, Source, Waiter, beside,
-  detect, ending, pinned_candidates,
+  Beside, Counter, Cut, Ending, Format, Hints, Input, Kind, Level, Outcome, Read, Reason, Source, State, Waiter,
+  beside, detect, ending, pinned_candidates,
 };
 
 /// An FLV header whose `DataOffset` is 70,000, and zero bytes after it up to `length`.
@@ -170,6 +170,7 @@ fn keeps_detection_complete_beside_a_detect_only_entry_that_waits() {
       entry: entry("H.264"),
       cause: Cut::PinnedPrefix,
     }],
+    unused: vec![(Format::Entry(entry("QuickTime")), State::Outranked)],
     complete: true,
   };
   assert_eq!(beside(&pinned, &Hints::default()), Some(expected));
