@@ -25,6 +25,12 @@
 //! The review of the task's first part read the brands scanned from the major brand at each pass, so that an `ftyp`
 //! box of 4,000 unknown brands, which bytes in memory deliver one brand a pass, took about 14 times as long as one
 //! of 1,000.
+//!
+//! The runs of the weak signatures are judged again from their first unit at each pass, a few headers, as the
+//! maintainer chose before the task's second part, and what has no bound keeps its place: the search of a NAL unit for
+//! its end and the zero bytes before a start code, which the three NAL-unit rules share. The spike searched a unit
+//! from its first byte at each pass, so that a sequence parameter set before 16,000 bytes without a start code took
+//! 1,995 reads, one each eight bytes, and three times as long for each doubling.
 
 use std::cell::Cell;
 
@@ -62,6 +68,10 @@ pub(crate) enum Walker {
   Brands,
   /// The walk of the EBML header's children up to the `DocType` that a rule wants, which needs room for it.
   Header(&'static [u8]),
+  /// The search of a NAL unit's bytes for its end, from the unit's first byte, which the NAL-unit rules share.
+  Search,
+  /// The zero bytes from a start, which a NAL-unit stream's leading zero bytes and those after a unit are.
+  Zeros,
 }
 
 /// Where a walk from a start resumes: the walk, its start, and the offset from that start of the first box or element
@@ -76,7 +86,7 @@ pub(crate) struct Progress {
   resumes: [Cell<Option<Resume>>; RESUME_SLOTS],
   /// The rules that the bytes read ruled out, a bit each.
   ruled_out: Cell<u64>,
-  /// The boxes and elements that the walks visited.
+  /// The boxes and elements that the walks visited, and the bytes that the scans examined.
   visits: Cell<u64>,
 }
 
@@ -126,7 +136,14 @@ impl Progress {
     self.visits.set(self.visits.get().saturating_add(1));
   }
 
-  /// The boxes and elements that the walks visited.
+  /// Counts `count` bytes that a scan examined.
+  pub(crate) fn scan(&self, count: usize) {
+    self
+      .visits
+      .set(self.visits.get().saturating_add(crate::utilities::widen(count)));
+  }
+
+  /// The boxes and elements that the walks visited, and the bytes that the scans examined.
   #[cfg(test)]
   pub(crate) fn visits(&self) -> u64 {
     self.visits.get()

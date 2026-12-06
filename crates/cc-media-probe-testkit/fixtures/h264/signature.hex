@@ -1,0 +1,19 @@
+description: the minimal signature of H.264: a byte stream of a sequence parameter set, a picture parameter set and an IDR slice
+source: itu-t-h-264, annex B.1.1, sections 7.3.1 and 7.4.1, table 7-1
+target: detection
+outcome: identified
+---
+## itu-t-h-264 annex B.1.1 and section 7.3.1: the sequence parameter set
+00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
+67                      # forbidden_zero_bit, nal_ref_idc 3, nal_unit_type 7
+42 00 1e 95 a8 28 0f 64 # rbsp_byte
+
+## itu-t-h-264 annex B.1.1 and section 7.3.1: the picture parameter set
+00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
+68                      # forbidden_zero_bit, nal_ref_idc 3, nal_unit_type 8
+ce 3c 80                # rbsp_byte
+
+## itu-t-h-264 annex B.1.1 and section 7.3.1: the IDR slice
+00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
+65                      # forbidden_zero_bit, nal_ref_idc 3, nal_unit_type 5
+88 84 00 33 ff          # rbsp_byte

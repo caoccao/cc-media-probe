@@ -19,7 +19,9 @@
 //! section 5.1), as the second and third reviews of the task's first part read them: no range read for a rule that
 //! the bytes read ruled out, a segment whose bytes do not fit taken out of the table again, and a read joined to the
 //! bytes a few bytes before it, where a read can give the byte that it lacks, so that a larger working memory never
-//! gives less; and the limit that refused each rule's own range.
+//! gives less; the join of two segments that touch, which the pass loop asks for where a rule's range starts
+//! between them; and the limit that refused each rule's own range, a run's the one that refused the bytes that its
+//! decision lacks.
 
 use std::io::{self, Cursor};
 
@@ -27,7 +29,8 @@ use super::fixtures::{all, fixture};
 use super::support::{detected, identified};
 use crate::completeness::{Reason, ReasonKind};
 use crate::detect::held::{Cut, Held};
-use crate::input::{Budget, NoOptionalMemory, Refusal, Refused};
+use crate::detect::reading::read_rules;
+use crate::input::{Budget, Memory, NoOptionalMemory, Refusal, Refused, poll_once};
 use crate::model::{Confidence, DetectionOutcome};
 use crate::source::PositionalSource;
 use crate::{Detection, Format, Limit, Limits, Prober};
@@ -203,6 +206,20 @@ fn joins_segments_that_touch_once_a_rule_asks_for_the_bytes_after_them() {
   assert_eq!(both.insufficient_reason().unwrap().limit(), Some(&Limit::WorkingMemory));
   let allowance = in_memory(&bytes, Limits::new().with_bytes_read(22));
   assert_eq!(identified(&allowance), Some((Format::Adif, Confidence::CERTAIN)));
+  // the pass loop asks the store to join them for a rule whose range starts where they touch: a working memory that
+  // cannot hold them together names its refusal there, and the default one joins them
+  let input = [b"ADIF".as_slice(), &[0; 4]].concat();
+  for (limits, joined) in [(Limits::new().with_working_memory(0), false), (Limits::new(), true)] {
+    let mut held = Held::holding(b"ADIF", None, None);
+    held.hold(4, &[0; 4]);
+    let mut budget = Budget::new(&limits);
+    poll_once(read_rules(&mut Memory::new(&input), &mut budget, &mut held))
+      .unwrap()
+      .unwrap();
+    assert_eq!(held.end_held(0) == 8, joined);
+    let memory = Cut::Limit(Refusal::WorkingMemory);
+    assert_eq!(held.reason(4) == memory, !joined);
+  }
 }
 
 #[test]
@@ -239,5 +256,21 @@ fn names_the_limit_that_refused_the_range_of_a_rule_that_waits() {
     let reason = both.insufficient_reason().unwrap();
     assert_eq!(reason.limit(), Some(&Limit::BytesRead), "{format}");
     assert!(identified(&holding(&bytes, working)).is_some(), "{format}");
+  }
+}
+
+#[test]
+fn names_the_limit_that_refused_the_bytes_that_a_run_lacks() {
+  // three DTS core frames, whose extension substream alternative reads two bytes more of each frame's header than the
+  // core frame, which the working memory refused at the second frame, where the core frame was whole, while the
+  // allowance refused the third frame's header: the working memory alone identifies the frames, and the run waits for
+  // the allowance, where the second part of the task read the working memory named
+  let bytes = fixture(&Format::Dts);
+  assert!(identified(&holding(&bytes, 160)).is_some());
+  for (working, bytes_read) in [(160, 18), (160, 25), (166, 21)] {
+    let limits = Limits::new().with_working_memory(working).with_bytes_read(bytes_read);
+    let reason = in_memory(&bytes, limits).insufficient_reason().cloned();
+    let limit = reason.as_ref().and_then(Reason::limit);
+    assert_eq!(limit, Some(&Limit::BytesRead), "{working}, {bytes_read}");
   }
 }

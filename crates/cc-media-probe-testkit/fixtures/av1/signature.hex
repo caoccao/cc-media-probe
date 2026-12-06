@@ -1,0 +1,18 @@
+description: the minimal signature of AV1: OBUs of the low overhead format, a temporal delimiter, a sequence header and a frame
+source: aom-av1-specification, sections 5.2, 5.3 and 7.5
+target: detection
+outcome: identified
+---
+## aom-av1-specification sections 5.3.1 and 5.3.2: the temporal delimiter
+12                      # obu_forbidden_bit, obu_type 2, obu_extension_flag 0, obu_has_size_field 1, obu_reserved_1bit
+00                      # obu_size 0
+
+## aom-av1-specification sections 5.3.1 and 5.5: the sequence header
+0a                      # obu_forbidden_bit, obu_type 1, obu_extension_flag 0, obu_has_size_field 1, obu_reserved_1bit
+0b                      # obu_size 11
+00 00 00 02 af ff 9b 5f 30 08 10 # sequence_header_obu()
+
+## aom-av1-specification sections 5.3.1 and 5.9: the frame
+32                      # obu_forbidden_bit, obu_type 6, obu_extension_flag 0, obu_has_size_field 1, obu_reserved_1bit
+04                      # obu_size 4
+10 00 00 00             # frame_obu()

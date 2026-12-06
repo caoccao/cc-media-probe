@@ -64,6 +64,33 @@ impl Partial {
   pub(crate) fn floor(self) -> u32 {
     self.value
   }
+
+  /// Whether `value` agrees with every bit read.
+  pub(crate) fn agrees(self, value: u32) -> bool {
+    value & self.known == self.value
+  }
+
+  /// The least value of at least `minimum` that agrees with every bit read, none where no value does: the minimum
+  /// itself where it agrees, and otherwise the least value above it, which keeps the minimum's bits above the lowest
+  /// bit where the minimum has 0 and the field can have 1, sets that bit, and below it keeps the bits read and clears
+  /// the others.
+  pub(crate) fn least(self, minimum: u32) -> Option<u32> {
+    let all = mask_of(self.width);
+    if minimum > all {
+      return None;
+    }
+    if minimum & self.known == self.value {
+      return Some(minimum);
+    }
+    (0..self.width.min(LARGEST_FIELD_BITS)).find_map(|bit| {
+      let at = 1_u32.checked_shl(bit).unwrap_or_default();
+      let below = at.saturating_sub(1);
+      let above = all & !(at | below);
+      let free = minimum & at == 0 && (self.known & at == 0 || self.value & at != 0);
+      let agrees = minimum & self.known & above == self.value & above;
+      (free && agrees).then_some((minimum & above) | at | (self.value & below))
+    })
+  }
 }
 
 /// Reads fields of up to 32 bits from a slice, most significant bit first, with the bits that a mask marks known.
@@ -78,6 +105,14 @@ impl<'bytes> Bits<'bytes> {
   pub(crate) fn new(bytes: &'bytes [u8]) -> Self {
     let (known, position) = (None, 0);
     Self { bytes, known, position }
+  }
+
+  /// A reader at the first bit of `bytes`, whose bits that `known` sets are known.
+  pub(crate) fn masked(bytes: &'bytes [u8], known: &'bytes [u8]) -> Self {
+    Self {
+      known: Some(known),
+      ..Self::new(bytes)
+    }
   }
 
   /// The next bit, past which the reader moves unless the bytes have ended.

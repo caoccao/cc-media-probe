@@ -1,0 +1,27 @@
+description: the minimal signature of PGS: a display set of a presentation composition, a window definition and an end segment
+source: thescorpius-pgs, the segment header
+target: detection
+outcome: identified
+---
+## thescorpius-pgs: the presentation composition segment
+"PG"                    # Magic Number
+00 00 38 40             # Presentation Timestamp
+00 00 00 00             # Decoding Timestamp
+16                      # Segment Type 0x16
+00 13                   # Segment Size 19
+00 * 19                 # the segment's data
+
+## thescorpius-pgs: the window definition segment
+"PG"                    # Magic Number
+00 00 38 40             # Presentation Timestamp
+00 00 00 00             # Decoding Timestamp
+17                      # Segment Type 0x17
+00 0a                   # Segment Size 10
+00 * 10                 # the segment's data
+
+## thescorpius-pgs: the end of display set segment
+"PG"                    # Magic Number
+00 00 38 40             # Presentation Timestamp
+00 00 00 00             # Decoding Timestamp
+80                      # Segment Type 0x80
+00 00                   # Segment Size 0

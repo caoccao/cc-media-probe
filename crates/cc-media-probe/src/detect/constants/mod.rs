@@ -20,4 +20,6 @@
 pub(crate) mod audio;
 pub(crate) mod common;
 pub(crate) mod containers;
+pub(crate) mod segments;
+pub(crate) mod tables;
 pub(crate) mod video;

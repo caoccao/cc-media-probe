@@ -17,13 +17,21 @@
 
 //! The rule of each entry of the inventory, by the structure that it reads (`docs/design/detection.md` sections 3, 6
 //! and 7): the EBML header, the ISO base media boxes and brands, RIFF forms and their 64-bit relatives, fixed magics,
-//! the program stream's pack header, the ADIF header and the video sequence headers. The rules of the weak signatures
-//! and of the text formats join in the second and third parts of plan Phase 3, task 18.
+//! the program stream's pack header, the ADIF header and the video sequence headers; and the runs of the weak
+//! signatures: transport packets and DIF blocks, audio frames, AC-3 and E-AC-3 syncframes, DTS frames, TrueHD access
+//! units, NAL units, OBUs and subtitle segments. The rules of the text formats join in the third part of plan Phase 3,
+//! task 18.
 
+pub(crate) mod ac3;
+pub(crate) mod annex_b;
 pub(crate) mod audio_frames;
+pub(crate) mod dts;
 pub(crate) mod ebml;
 pub(crate) mod iso;
 pub(crate) mod magic;
+pub(crate) mod obu;
 pub(crate) mod riff;
+pub(crate) mod segments;
 pub(crate) mod streams;
+pub(crate) mod truehd;
 pub(crate) mod video;

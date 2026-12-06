@@ -129,6 +129,23 @@ pub(crate) const WAVE64_WAVE_GUID: &[u8] = &[
 /// The bytes of a Wave64 chunk's size.
 pub(crate) const WAVE64_SIZE_LENGTH: usize = 8;
 
+/// The packet forms of a transport stream: the length of each packet from its physical start, and where its header
+/// starts in it, after a source packet's 4-byte header (ITU-T H.222.0, section 2.4.3.2; BD-J application definition,
+/// section 4.1; ETSI EN 300 421, section 4.4.2, whose 16 parity bytes follow the packet).
+pub(crate) const PACKET_FORMS: [(usize, usize); 3] = [(188, 0), (192, 4), (204, 0)];
+/// The packets of a full run, a choice of the proposal.
+pub(crate) const TRANSPORT_RUN: usize = 5;
+/// The bytes of a transport packet's header.
+pub(crate) const TRANSPORT_HEADER_LENGTH: usize = 4;
+/// `sync_byte`, 0x47 (section 2.4.3.3).
+pub(crate) const TRANSPORT_SYNCHRONIZATION: u32 = 0x47;
+/// The bits from the `transport_error_indicator` to the `transport_scrambling_control`.
+pub(crate) const TRANSPORT_PREFIX_BITS: u32 = 18;
+/// The bits of `adaptation_field_control`.
+pub(crate) const ADAPTATION_BITS: u32 = 2;
+/// The reserved `adaptation_field_control`.
+pub(crate) const ADAPTATION_RESERVED: u32 = 0;
+
 /// `pack_start_code` (section 2.5.3.4).
 pub(crate) const PACK_START_CODE: &[u8] = &[0x00, 0x00, 0x01, 0xBA];
 /// The length of an MPEG-2 pack header without its stuffing (section 2.5.3.3).
@@ -149,6 +166,24 @@ pub(crate) const MPEG_ONE_PACK_MARKERS: [(usize, u8); 5] = [(4, 0x01), (6, 0x01)
 pub(crate) const START_CODE_PREFIX: &[u8] = &[0x00, 0x00, 0x01];
 /// The smallest stream identifier after a pack: the end code, 0xB9 (section 2.5.3.2).
 pub(crate) const SMALLEST_STREAM_IDENTIFIER: u8 = 0xB9;
+
+/// The length of a DIF block (`iec-61834-2.md`, section 2).
+pub(crate) const DIF_BLOCK_LENGTH: usize = 80;
+/// The length of a DIF block's ID.
+pub(crate) const DIF_IDENTIFIER_LENGTH: usize = 3;
+/// The bits of `SCT`.
+pub(crate) const DIF_SECTION_BITS: u32 = 3;
+/// The arbitrary bits of the ID's first byte.
+pub(crate) const DIF_ARBITRARY_BITS: u32 = 4;
+/// The bits of `Dseq`.
+pub(crate) const DIF_SEQUENCE_BITS: u32 = 4;
+/// The reserved bits after `FSC`.
+pub(crate) const DIF_CHANNEL_RESERVED_BITS: u32 = 3;
+/// Those bits, set ("Reserved bits are set to 1").
+pub(crate) const DIF_CHANNEL_RESERVED: u32 = 0b111;
+/// The section type and block number of a DIF sequence's first six blocks: the header, two subcode and three VAUX
+/// blocks.
+pub(crate) const DIF_FIRST_BLOCKS: [(u32, u32); 6] = [(0, 0), (1, 0), (1, 1), (2, 0), (2, 1), (2, 2)];
 
 /// The magic numbers of AMR, AMR-WB and their multichannel forms (RFC 4867, sections 5.1 and 5.2).
 pub(crate) const AMR_MAGICS: &[&[u8]] = &[b"#!AMR\n", b"#!AMR-WB\n", b"#!AMR_MC1.0\n", b"#!AMR-WB_MC1.0\n"];

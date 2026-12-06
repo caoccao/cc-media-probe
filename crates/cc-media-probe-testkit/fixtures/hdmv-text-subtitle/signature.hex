@@ -1,0 +1,15 @@
+description: the minimal signature of HDMV TextST: a dialog style segment, the number of dialog presentation segments, and one
+source: jpo-jp-5339002, figures 11 and 12
+target: detection
+outcome: identified
+---
+## jpo-jp-5339002 figures 11 and 12: the dialog style segment
+81                      # segment_type 0x81
+00 08                   # segment_length 8
+01 00 00 00 00 00 00 00 # dialog_style_set()
+00 01                   # number_of_dialog_presentation_segments 1
+
+## jpo-jp-5339002 figures 11 and 12: the dialog presentation segment
+82                      # segment_type 0x82
+00 06                   # segment_length 6
+00 00 00 00 00 00       # dialog_presentation_segment()

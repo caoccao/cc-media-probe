@@ -20,7 +20,7 @@
 //! rule over them, the rules of the inventory's entries and of the families, the judgment of each rule and the outcome
 //! of them all, with the hints and the rank, the reads over the internal source until a pass learns nothing, and what
 //! detection gives `detect_*` and a probe. Plan Phase 3, task 18, writes it in four parts, as the maintainer chose at
-//! G3.5: this first part has the engine and the certain signatures.
+//! G3.5: the first part has the engine and the certain signatures, and the second the runs of the weak signatures.
 
 mod bits;
 mod classify;
@@ -39,6 +39,7 @@ mod progress;
 mod reading;
 mod refusals;
 mod rules;
+mod run;
 mod view;
 
 pub(crate) use classify::Hints;

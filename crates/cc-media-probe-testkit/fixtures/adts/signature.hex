@@ -1,0 +1,22 @@
+description: the minimal signature of ADTS: a full run of three frames of 100 bytes, AAC LC at 44.1 kHz in two channels
+source: iso-iec-13818-7.md, section 2
+target: detection
+outcome: identified
+---
+## iso-iec-13818-7.md section 2: the first frame's adts_fixed_header and adts_variable_header
+ff f1                   # syncword, ID 0, layer 0, protection_absent 1
+50 80                   # profile 1, sampling_frequency_index 4, private_bit, channel_configuration 2, original_copy, home, the copyright bits
+0c 9f fc                # frame_length 100, adts_buffer_fullness 0x7FF, number_of_raw_data_blocks_in_frame 0
+00 * 93                 # raw_data_block()
+
+## iso-iec-13818-7.md section 2: the second frame's adts_fixed_header and adts_variable_header
+ff f1                   # syncword, ID 0, layer 0, protection_absent 1
+50 80                   # profile 1, sampling_frequency_index 4, private_bit, channel_configuration 2, original_copy, home, the copyright bits
+0c 9f fc                # frame_length 100, adts_buffer_fullness 0x7FF, number_of_raw_data_blocks_in_frame 0
+00 * 93                 # raw_data_block()
+
+## iso-iec-13818-7.md section 2: the third frame's adts_fixed_header and adts_variable_header
+ff f1                   # syncword, ID 0, layer 0, protection_absent 1
+50 80                   # profile 1, sampling_frequency_index 4, private_bit, channel_configuration 2, original_copy, home, the copyright bits
+0c 9f fc                # frame_length 100, adts_buffer_fullness 0x7FF, number_of_raw_data_blocks_in_frame 0
+00 * 93                 # raw_data_block()

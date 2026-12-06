@@ -28,6 +28,8 @@ pub(crate) enum Level {
   Low,
   /// A run of a weak signature that the input's end cut short, or a magic without its type field.
   Medium,
+  /// A weak signature confirmed by its full run of consecutive units.
+  High,
   /// A signature that only this format writes, read whole.
   Certain,
 }

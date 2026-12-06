@@ -22,12 +22,12 @@
 //! module (R33).
 //!
 //! Plan Phase 3, task 18, writes the rules in four parts, as the maintainer chose at G3.5: the certain signatures
-//! first, so that the rules of the weak signatures and of the text formats, which the second and third parts write,
+//! first, then the runs of the weak signatures, so that the rules of the text formats, which the third part writes,
 //! are not here yet, and their entries match nothing but their file names.
 
 use super::constants::common::{FAMILY_COUNT, INVENTORY_LENGTH};
 use super::entry::{Entry, Family, FamilyEntry};
-use super::rules::{audio_frames, ebml, iso, magic, riff, streams, video};
+use super::rules::{ac3, annex_b, audio_frames, dts, ebml, iso, magic, obu, riff, segments, streams, truehd, video};
 use crate::Format;
 
 /// The entries, in their order.
@@ -113,7 +113,7 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
   Entry {
     format: Format::MpegTransportStream,
     extensions: &["ts", "m2ts", "mts"],
-    rule: None,
+    rule: Some(streams::transport_stream),
     after_tag: false,
   },
   Entry {
@@ -155,13 +155,13 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
   Entry {
     format: Format::MpegAudio,
     extensions: &["mp2", "mp3"],
-    rule: None,
+    rule: Some(audio_frames::mpeg_audio),
     after_tag: true,
   },
   Entry {
     format: Format::Adts,
     extensions: &["aac"],
-    rule: None,
+    rule: Some(audio_frames::adts),
     after_tag: true,
   },
   Entry {
@@ -173,25 +173,25 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
   Entry {
     format: Format::Ac3,
     extensions: &["ac3"],
-    rule: None,
+    rule: Some(ac3::ac3),
     after_tag: false,
   },
   Entry {
     format: Format::EnhancedAc3,
     extensions: &["eac3", "ec3", "eb3"],
-    rule: None,
+    rule: Some(ac3::enhanced_ac3),
     after_tag: false,
   },
   Entry {
     format: Format::Dts,
     extensions: &["dts", "dtshd", "dtsma"],
-    rule: None,
+    rule: Some(dts::dts),
     after_tag: false,
   },
   Entry {
     format: Format::TrueHd,
     extensions: &["thd", "mlp", "thd+ac3"],
-    rule: None,
+    rule: Some(truehd::truehd),
     after_tag: false,
   },
   Entry {
@@ -209,25 +209,25 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
   Entry {
     format: Format::H264,
     extensions: &["264", "h264", "avc"],
-    rule: None,
+    rule: Some(annex_b::h264),
     after_tag: false,
   },
   Entry {
     format: Format::H265,
     extensions: &["265", "h265", "hevc"],
-    rule: None,
+    rule: Some(annex_b::h265),
     after_tag: false,
   },
   Entry {
     format: Format::H266,
     extensions: &["266", "vvc"],
-    rule: None,
+    rule: Some(annex_b::h266),
     after_tag: false,
   },
   Entry {
     format: Format::Av1,
     extensions: &["obu", "av1"],
-    rule: None,
+    rule: Some(obu::av1),
     after_tag: false,
   },
   Entry {
@@ -251,7 +251,7 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
   Entry {
     format: Format::Dv,
     extensions: &["dv"],
-    rule: None,
+    rule: Some(streams::digital_video),
     after_tag: false,
   },
   Entry {
@@ -317,13 +317,13 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
   Entry {
     format: Format::Pgs,
     extensions: &["sup"],
-    rule: None,
+    rule: Some(segments::pgs),
     after_tag: false,
   },
   Entry {
     format: Format::HdmvTextSubtitle,
     extensions: &["textst"],
-    rule: None,
+    rule: Some(segments::text_subtitle),
     after_tag: false,
   },
   Entry {

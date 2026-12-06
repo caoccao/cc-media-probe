@@ -1,0 +1,19 @@
+description: the minimal signature of H.266: a byte stream of a sequence and a picture parameter set and an IDR slice
+source: itu-t-h-266, annex B and sections 7.3.1.2 and 7.4.2.2, table 5
+target: detection
+outcome: identified
+---
+## itu-t-h-266 annex B.2 and section 7.3.1.2: the sequence parameter set
+00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
+00 79                   # forbidden_zero_bit, nuh_reserved_zero_bit, nuh_layer_id 0, nal_unit_type 15, nuh_temporal_id_plus1 1
+00 8d 02                # rbsp_byte
+
+## itu-t-h-266 annex B.2 and section 7.3.1.2: the picture parameter set
+00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
+00 81                   # forbidden_zero_bit, nuh_reserved_zero_bit, nuh_layer_id 0, nal_unit_type 16, nuh_temporal_id_plus1 1
+00 00 c0                # rbsp_byte
+
+## itu-t-h-266 annex B.2 and section 7.3.1.2: the IDR slice
+00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
+00 41                   # forbidden_zero_bit, nuh_reserved_zero_bit, nuh_layer_id 0, nal_unit_type 8, nuh_temporal_id_plus1 1
+f8 00                   # rbsp_byte

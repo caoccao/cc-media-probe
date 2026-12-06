@@ -29,9 +29,10 @@ pub(crate) const LAST_BIT_OF_BYTE: u32 = 7;
 pub(crate) const LARGEST_FIELD_BITS: u32 = 32;
 
 /// Each level of confidence with its confidence (`docs/design/detection.md` section 4).
-pub(crate) const LEVELS: [(Level, Confidence); 3] = [
+pub(crate) const LEVELS: [(Level, Confidence); 4] = [
   (Level::Low, Confidence::LOW),
   (Level::Medium, Confidence::MEDIUM),
+  (Level::High, Confidence::HIGH),
   (Level::Certain, Confidence::CERTAIN),
 ];
 
@@ -46,9 +47,10 @@ pub(crate) const FAMILY_COUNT: usize = 2;
 pub(crate) const RULE_COUNT: usize = INVENTORY_LENGTH + FAMILY_COUNT;
 /// The bits of the set of the rules that the bytes read ruled out, at least one a rule.
 pub(crate) const RULE_BITS: u32 = u64::BITS;
-/// The walks that keep where they resume: the ISO walk of the top-level boxes, the scan of a brand box's brands and
-/// the walk of the EBML header for each `DocType` that a rule wants, with room to spare.
-pub(crate) const RESUME_SLOTS: usize = 5;
+/// The walks and scans that keep where they resume: the ISO walk of the top-level boxes, the scan of a brand box's
+/// brands, the walk of the EBML header for each `DocType` that a rule wants, and the searches of a NAL-unit stream's
+/// first two units for their ends with the zero bytes before the stream's first three, with room to spare.
+pub(crate) const RESUME_SLOTS: usize = 12;
 /// The misses of one judgment that detection keeps to ask for in the next reads; one past them waits for a later
 /// pass, once the ranges before it are held.
 pub(crate) const MISS_SLOTS: usize = 8;

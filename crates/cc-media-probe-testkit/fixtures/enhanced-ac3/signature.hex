@@ -1,0 +1,25 @@
+description: the minimal signature of E-AC-3: a full run of three syncframes of 512 bytes, bsid 16
+source: etsi-ts-102366, annex E, sections E.1.2 and E.1.3.1
+target: detection
+outcome: identified
+---
+## etsi-ts-102366 annex E section E.1.2.2: the first syncframe's bsi
+0b 77                   # syncword
+00 ff                   # strmtyp 0, substreamid 0, frmsiz 255 (256 words)
+34                      # fscod 0, numblkscod 3, acmod 2, lfeon 0
+80                      # bsid 16, dialnorm
+00 * 506                # the rest of the syncframe
+
+## etsi-ts-102366 annex E section E.1.2.2: the second syncframe's bsi
+0b 77                   # syncword
+00 ff                   # strmtyp 0, substreamid 0, frmsiz 255 (256 words)
+34                      # fscod 0, numblkscod 3, acmod 2, lfeon 0
+80                      # bsid 16, dialnorm
+00 * 506                # the rest of the syncframe
+
+## etsi-ts-102366 annex E section E.1.2.2: the third syncframe's bsi
+0b 77                   # syncword
+00 ff                   # strmtyp 0, substreamid 0, frmsiz 255 (256 words)
+34                      # fscod 0, numblkscod 3, acmod 2, lfeon 0
+80                      # bsid 16, dialnorm
+00 * 506                # the rest of the syncframe

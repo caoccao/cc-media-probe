@@ -1,0 +1,40 @@
+description: the minimal signature of DV: the first six DIF blocks of a DIF sequence, a header, two subcode and three VAUX blocks
+source: iec-61834-2.md, section 2
+target: detection
+outcome: identified
+---
+## iec-61834-2.md section 2: the header DIF block
+1f                      # SCT 0 (header), a reserved bit, Arb
+07                      # Dseq 0, FSC 0, reserved bits
+00                      # DBN 0
+ff * 77                 # the block's data
+
+## iec-61834-2.md section 2: the first subcode DIF block
+3f                      # SCT 1 (subcode), a reserved bit, Arb
+07                      # Dseq 0, FSC 0, reserved bits
+00                      # DBN 0
+ff * 77                 # the block's data
+
+## iec-61834-2.md section 2: the second subcode DIF block
+3f                      # SCT 1 (subcode), a reserved bit, Arb
+07                      # Dseq 0, FSC 0, reserved bits
+01                      # DBN 1
+ff * 77                 # the block's data
+
+## iec-61834-2.md section 2: the first VAUX DIF block
+5f                      # SCT 2 (VAUX), a reserved bit, Arb
+07                      # Dseq 0, FSC 0, reserved bits
+00                      # DBN 0
+ff * 77                 # the block's data
+
+## iec-61834-2.md section 2: the second VAUX DIF block
+5f                      # SCT 2 (VAUX), a reserved bit, Arb
+07                      # Dseq 0, FSC 0, reserved bits
+01                      # DBN 1
+ff * 77                 # the block's data
+
+## iec-61834-2.md section 2: the third VAUX DIF block
+5f                      # SCT 2 (VAUX), a reserved bit, Arb
+07                      # Dseq 0, FSC 0, reserved bits
+02                      # DBN 2
+ff * 77                 # the block's data

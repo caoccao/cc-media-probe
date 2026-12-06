@@ -1,0 +1,22 @@
+description: the minimal signature of MPEG audio: a full run of three MPEG-1 Layer III frames at 128 kbit/s and 44.1 kHz
+source: iso-iec-11172-3.md, sections 2 to 5
+target: detection
+outcome: identified
+---
+## iso-iec-11172-3.md section 2: the first frame's header
+ff fb                   # syncword, ID 1, layer '01' (Layer III), protection_bit 1
+90                      # bitrate_index 9 (128 kbit/s), sampling_frequency 0 (44.1 kHz), padding_bit, private_bit
+40                      # mode '01', mode_extension, copyright, original/copy, emphasis
+00 * 413                # audio_data, to the frame's 417 bytes (section 5)
+
+## iso-iec-11172-3.md section 2: the second frame's header
+ff fb                   # syncword, ID 1, layer '01' (Layer III), protection_bit 1
+90                      # bitrate_index 9 (128 kbit/s), sampling_frequency 0 (44.1 kHz), padding_bit, private_bit
+40                      # mode '01', mode_extension, copyright, original/copy, emphasis
+00 * 413                # audio_data, to the frame's 417 bytes (section 5)
+
+## iso-iec-11172-3.md section 2: the third frame's header
+ff fb                   # syncword, ID 1, layer '01' (Layer III), protection_bit 1
+90                      # bitrate_index 9 (128 kbit/s), sampling_frequency 0 (44.1 kHz), padding_bit, private_bit
+40                      # mode '01', mode_extension, copyright, original/copy, emphasis
+00 * 413                # audio_data, to the frame's 417 bytes (section 5)

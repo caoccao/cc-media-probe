@@ -15,17 +15,25 @@
 * limitations under the License.
 */
 
-//! The tests of detection's first part (plan Phase 3, task 18): every fixture identified as its entry alone, through
-//! every reader; every cut of every fixture; the near misses of the certain signatures; and the outcomes of the hints,
-//! the families, an ambiguous detection, the pinned prefix, the working memory and the probe's endings; the reads of
-//! detection that the review of the first part read; and the store of the bytes read and the limits that keep the
-//! others, as the second review of the first part read them.
+//! The tests of detection's first and second parts (plan Phase 3, task 18): every fixture identified as its entry
+//! alone, through every reader, and matched by no other rule; every cut of every fixture held to its promise; the near
+//! misses of the certain and the weak signatures; and the outcomes of the hints, the families, an ambiguous detection,
+//! the pinned prefix, the working memory and the probe's endings; the reads of detection that the review of the first
+//! part read; the store of the bytes read and the limits that keep the others, as the second review of the first part
+//! read them; the units of the runs, the NAL units' ends and the scans that keep their place, which the second part
+//! reads; the units that the review of the second part read judged as soon as the bytes read decide them; and the
+//! boundaries of the units that the review of its fixes read.
 
+mod boundaries;
 mod cuts;
 mod fixtures;
+mod headers;
 mod identify;
 mod near_misses;
 mod outcomes;
 mod reading;
+mod runs;
+mod scans;
 mod store;
 mod support;
+mod units;

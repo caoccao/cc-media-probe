@@ -1,0 +1,25 @@
+description: the minimal signature of DTS: a full run of three core frames of 1,006 bytes in 16-bit words, most significant byte first
+source: etsi-ts-102114, section 5.4.2
+target: detection
+outcome: identified
+---
+## etsi-ts-102114 section 5.4.2: the first core frame's header
+7f fe 80 01             # SYNC
+fc 3c                   # FTYPE 1, SHORT 31, CPF 0, NBLKS 15
+3e d0                   # NBLKS, FSIZE 1005
+b5 e0                   # FSIZE, AMODE 2, SFREQ 13, RATE 15, the bits after it
+00 * 996                # the rest of the frame, FSIZE + 1 bytes in all
+
+## etsi-ts-102114 section 5.4.2: the second core frame's header
+7f fe 80 01             # SYNC
+fc 3c                   # FTYPE 1, SHORT 31, CPF 0, NBLKS 15
+3e d0                   # NBLKS, FSIZE 1005
+b5 e0                   # FSIZE, AMODE 2, SFREQ 13, RATE 15, the bits after it
+00 * 996                # the rest of the frame, FSIZE + 1 bytes in all
+
+## etsi-ts-102114 section 5.4.2: the third core frame's header
+7f fe 80 01             # SYNC
+fc 3c                   # FTYPE 1, SHORT 31, CPF 0, NBLKS 15
+3e d0                   # NBLKS, FSIZE 1005
+b5 e0                   # FSIZE, AMODE 2, SFREQ 13, RATE 15, the bits after it
+00 * 996                # the rest of the frame, FSIZE + 1 bytes in all

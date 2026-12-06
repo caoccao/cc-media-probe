@@ -16,7 +16,8 @@
 */
 
 //! Near misses: each fixture with the one field changed that its rule checks, which no entry then matches, or which
-//! a family then matches as its sources say (`docs/design/detection.md` section 12).
+//! a family then matches as its sources say (`docs/design/detection.md` section 12), the certain signatures' and the
+//! weak signatures' runs.
 
 use super::fixtures::fixture;
 use super::support::detected;
@@ -77,6 +78,56 @@ fn refuses_each_near_miss_of_a_certain_signature() {
     ("ASF of another GUID", changed(&Format::Asf, 15, &[0x6D])),
     ("DVD-Video of another identifier", changed(&Format::DvdVideo, 9, b"XYZ")),
     ("TTA of the TTA2 format in development", changed(&Format::Tta, 3, b"2")),
+  ];
+  for (description, bytes) in cases {
+    assert_eq!(detected(&bytes).outcome(), &DetectionOutcome::Unknown, "{description}");
+  }
+}
+
+#[test]
+fn refuses_each_near_miss_of_a_weak_signature() {
+  let mut second_frame_rate = fixture(&Format::MpegAudio);
+  second_frame_rate[419] = 0x94;
+  let mut mono_rate = fixture(&Format::MpegAudio);
+  for frame in 0..3 {
+    mono_rate[frame * 417 + 1] = 0xFD;
+    mono_rate[frame * 417 + 2] = 0xB0;
+    mono_rate[frame * 417 + 3] = 0xC0;
+  }
+  let mut slice_first = fixture(&Format::H264);
+  slice_first[4] = 0x65;
+  let mut broken_packet = fixture(&Format::MpegTransportStream);
+  broken_packet[3 * 188] = 0x48;
+  let cases: Vec<(&str, Vec<u8>)> = vec![
+    (
+      "MPEG audio whose second frame changes its sample rate",
+      second_frame_rate,
+    ),
+    ("MPEG-1 Layer II at 224 kbit/s in one channel", mono_rate),
+    ("MPEG 2.5 frames", changed(&Format::MpegAudio, 1, &[0xE3])),
+    ("ADTS of a reserved sample rate", changed(&Format::Adts, 2, &[0x74])),
+    ("AC-3 of bsid 9", changed(&Format::Ac3, 5, &[0x48])),
+    ("AC-3 of the reserved fscod", changed(&Format::Ac3, 4, &[0xC8])),
+    ("DTS of FSIZE 94", changed(&Format::Dts, 6, &[0x05, 0x7C])),
+    ("TrueHD with a wrong check nibble", changed(&Format::TrueHd, 0, &[0x00])),
+    ("TrueHD without its major sync", changed(&Format::TrueHd, 7, &[0xBB])),
+    ("H.264 with a slice before its sequence parameter set", slice_first),
+    ("H.265 whose VPS has a temporal ID", changed(&Format::H265, 5, &[0x02])),
+    ("H.266 with the reserved bit set", changed(&Format::H266, 4, &[0x40])),
+    (
+      "AV1 that starts with a sequence header",
+      changed(&Format::Av1, 0, &[0x0A, 0x00]),
+    ),
+    ("DV whose second block is VAUX", changed(&Format::Dv, 80, &[0x5F])),
+    ("a transport stream whose fourth packet has no sync byte", broken_packet),
+    (
+      "PGS whose first segment is a window",
+      changed(&Format::Pgs, 10, &[0x17]),
+    ),
+    (
+      "TextST that starts with a presentation segment",
+      changed(&Format::HdmvTextSubtitle, 0, &[0x82]),
+    ),
   ];
   for (description, bytes) in cases {
     assert_eq!(detected(&bytes).outcome(), &DetectionOutcome::Unknown, "{description}");

@@ -1,0 +1,66 @@
+{
+  "async_source": {
+    "/usage/bytes_read": 31,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 31,
+    "read_calls": 1
+  },
+  "bytes": {
+    "/usage/bytes_read": 38,
+    "/usage/peak_working_memory": 176
+  },
+  "file": {
+    "/usage/bytes_read": 31,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 31,
+    "read_calls": 1
+  },
+  "futures_reader": {
+    "/usage/bytes_read": 31,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 31,
+    "read_calls": 1
+  },
+  "futures_stream": {
+    "/usage/bytes_read": 26,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 26,
+    "read_calls": 5
+  },
+  "reader": {
+    "/usage/bytes_read": 31,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 31,
+    "read_calls": 1
+  },
+  "source": {
+    "/usage/bytes_read": 31,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 31,
+    "read_calls": 1
+  },
+  "stream": {
+    "/usage/bytes_read": 26,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 26,
+    "read_calls": 5
+  },
+  "tokio_file": {
+    "/usage/bytes_read": 31,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 31,
+    "read_calls": 1
+  },
+  "tokio_reader": {
+    "/usage/bytes_read": 31,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 31,
+    "read_calls": 1
+  },
+  "tokio_stream": {
+    "/usage/bytes_read": 26,
+    "/usage/peak_working_memory": 65712,
+    "bytes_delivered": 26,
+    "read_calls": 5
+  }
+}

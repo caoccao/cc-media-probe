@@ -16,22 +16,70 @@
 */
 
 //! A minimal fixture of every entry with a certain signature, built from the sources that its rule cites, as the spike
-//! `spikes/detection/` builds them, with the length at which its signature becomes whole; and the other
-//! representations that the first part of plan Phase 3, task 18, reads: QuickTime without a file type atom, MP4 after
-//! free space and with an extended size, and the entries that may follow a leading ID3v2 tag, after one.
+//! `spikes/detection/` builds them, with the length at which its signature becomes whole; the other representations
+//! that the first part of plan Phase 3, task 18, reads: QuickTime without a file type atom, MP4 after free space and
+//! with an extended size, and the entries that may follow a leading ID3v2 tag, after one; and the runs of the weak
+//! signatures, which the second part reads (`super::runs`). What each promises for its cuts is written out from the
+//! sources rather than read from the rules, so that the prefix classes test each cut's exact outcome, as the spike's
+//! do (the review of the G3.5 proposal, which read a sweep that accepted any lower level and any length beyond the
+//! cut).
 
+use super::runs;
 use crate::Format;
+use crate::detect::inventory::INVENTORY;
 use crate::model::Confidence;
 
-/// A fixture: the format that it shows, how, its bytes, its confidence whole, the length at which its signature
-/// becomes whole, and the lengths below it at which the input's end gives no insufficient detection but nothing.
+/// What a fixture's cuts give.
+#[derive(Clone, Debug)]
+pub(super) enum Promise {
+  /// A signature, whole at `decided` bytes.
+  Signature { decided: usize },
+  /// A run whose units are whole at the lengths `whole` where the input ends there, which is complete at
+  /// `complete`, and which holds the unit that it must hold from `held`.
+  Run {
+    whole: Vec<usize>,
+    complete: usize,
+    held: usize,
+  },
+}
+
+/// A fixture: the format that it shows, how, its bytes, its confidence whole, its promise, the length from which a cut
+/// asks for exactly the length that decides, where the bytes read fix it, and the lengths at which the input's end
+/// gives another outcome than the promise: the format at a confidence, by another of its representations, or nothing.
 pub(super) struct Fixture {
   pub(super) format: Format,
   pub(super) label: &'static str,
   pub(super) bytes: Vec<u8>,
   pub(super) confidence: Confidence,
-  pub(super) decided: usize,
-  pub(super) matches_nothing_at: Vec<usize>,
+  pub(super) promise: Promise,
+  pub(super) exact_from: Option<usize>,
+  pub(super) ends: Vec<(usize, Option<Confidence>)>,
+}
+
+impl Fixture {
+  /// The same fixture under another label.
+  pub(super) fn labeled(self, label: &'static str) -> Self {
+    Self { label, ..self }
+  }
+
+  /// The same fixture, whose cuts from `from` on ask for exactly the length that decides.
+  pub(super) fn exact_from(self, from: usize) -> Self {
+    Self {
+      exact_from: Some(from),
+      ..self
+    }
+  }
+
+  /// The same fixture, which the input's end at `length` gives at `confidence`, or nothing where it is none.
+  pub(super) fn ending(mut self, length: usize, confidence: Option<Confidence>) -> Self {
+    self.ends.push((length, confidence));
+    self
+  }
+
+  /// The index of the fixture's entry in the inventory.
+  pub(super) fn entry(&self) -> usize {
+    INVENTORY.iter().position(|entry| entry.format == self.format).unwrap()
+  }
 }
 
 /// A certain signature of `format` in `bytes`, whole at `decided` bytes.
@@ -41,8 +89,24 @@ fn signature(format: Format, bytes: Vec<u8>, decided: usize) -> Fixture {
     label: "primary",
     bytes,
     confidence: Confidence::CERTAIN,
-    decided,
-    matches_nothing_at: Vec::new(),
+    promise: Promise::Signature { decided },
+    exact_from: None,
+    ends: Vec::new(),
+  }
+}
+
+/// A run of `format` in `bytes`, at `HIGH` whole, whose units are whole at `whole`, complete at `complete`, and
+/// which holds the unit that it must hold from `held`.
+pub(super) fn run(format: Format, bytes: Vec<u8>, whole: &[usize], complete: usize, held: usize) -> Fixture {
+  let promise = Promise::Run {
+    whole: whole.to_vec(),
+    complete,
+    held,
+  };
+  Fixture {
+    confidence: Confidence::HIGH,
+    promise,
+    ..signature(format, bytes, 0)
   }
 }
 
@@ -107,9 +171,25 @@ pub(super) fn tag(size: usize) -> Vec<u8> {
   padded(bytes, size, 0)
 }
 
-/// The fixtures of the entries with a certain signature, in the inventory's order.
+/// The length from which a cut of `fixture`, a certain signature, asks for exactly the length that decides, as the
+/// spike gives it: from the first byte, but never for the EBML header, whose children's sizes, nor for MP4's brand box,
+/// whose brands, the bytes read do not fix, from its type for QuickTime's brand box, and from its form for the program
+/// stream's pack.
+fn exact(fixture: Fixture) -> Fixture {
+  match fixture.format {
+    Format::Matroska | Format::WebM | Format::Mp4 => fixture,
+    Format::QuickTime => fixture.exact_from(8),
+    Format::MpegProgramStream => fixture.exact_from(5),
+    _ => fixture.exact_from(0),
+  }
+}
+
+/// The fixtures of the entries with a rule, in the inventory's order.
 pub(super) fn primary() -> Vec<Fixture> {
-  containers().into_iter().chain(streams()).collect()
+  let certain = containers().into_iter().chain(streams()).map(exact);
+  let mut fixtures: Vec<Fixture> = certain.chain(runs::primary()).collect();
+  fixtures.sort_by_key(Fixture::entry);
+  fixtures
 }
 
 /// The fixtures of the container entries, in the inventory's order, up to the RIFF forms.
@@ -257,12 +337,26 @@ fn tta() -> Vec<u8> {
   .concat()
 }
 
-/// `fixture` after an ID3v2 tag of `size` bytes of frames, its decided length moved by the tag's length.
-fn tagged(fixture: Fixture, size: usize) -> Fixture {
+/// `fixture` after an ID3v2 tag of `size` bytes of frames, its promise moved by the tag's length.
+pub(super) fn tagged(fixture: Fixture, size: usize) -> Fixture {
   let tag = tag(size);
+  let moved = |length: usize| length.saturating_add(tag.len());
+  let promise = match fixture.promise {
+    Promise::Signature { decided } => Promise::Signature {
+      decided: moved(decided),
+    },
+    Promise::Run {
+      whole, complete, held, ..
+    } => Promise::Run {
+      whole: whole.into_iter().map(moved).collect(),
+      complete: moved(complete),
+      held: if held == 0 { 0 } else { moved(held) },
+    },
+  };
   Fixture {
     label: "after an ID3v2 tag",
-    decided: fixture.decided.saturating_add(tag.len()),
+    promise,
+    exact_from: None,
     bytes: [tag, fixture.bytes].concat(),
     ..fixture
   }
@@ -279,28 +373,31 @@ pub(super) fn alternates() -> Vec<Fixture> {
     .unwrap();
   vec![
     Fixture {
-      label: "no file type atom",
       confidence: Confidence::MEDIUM,
-      matches_nothing_at: vec![8],
       ..signature(Format::QuickTime, without_file_type, 16)
+        .labeled("no file type atom")
+        .exact_from(8)
+        .ending(8, None)
     },
-    Fixture {
-      label: "a segment type after free space",
-      matches_nothing_at: vec![8],
-      ..signature(
-        Format::Mp4,
-        [boxed(b"free", &[]), boxed(b"styp", &file_type_body)].concat(),
-        20,
-      )
-    },
-    Fixture {
-      label: "an extended size",
-      ..signature(Format::Mp4, extended, 20)
-    },
+    // Until the type's first byte rules a movie box out, the box after the free space can decide MP4 at `MEDIUM`.
+    signature(
+      Format::Mp4,
+      [boxed(b"free", &[]), boxed(b"styp", &file_type_body)].concat(),
+      20,
+    )
+    .labeled("a segment type after free space")
+    .exact_from(13)
+    .ending(8, None),
+    signature(Format::Mp4, extended, 20)
+      .labeled("an extended size")
+      .exact_from(8),
     tagged(signature(Format::Adif, adif(), 8), 300),
     tagged(signature(Format::Tta, tta(), 4), 300),
     tagged(flac, 300),
   ]
+  .into_iter()
+  .chain(runs::alternates())
+  .collect()
 }
 
 /// Every fixture.

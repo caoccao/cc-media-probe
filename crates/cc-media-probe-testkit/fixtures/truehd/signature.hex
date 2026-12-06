@@ -1,0 +1,36 @@
+description: the minimal signature of TrueHD: a full run of three access units of 128 bytes, the first with a major sync of one substream
+source: dolby-truehd-bitstream, sections 3.1, 3.3, 4.1, 4.2 and 4.5
+target: detection
+outcome: identified
+---
+## dolby-truehd-bitstream sections 3.1 and 3.3: the first access unit's MLP sync
+80 40                   # check_nibble 0x8, access_unit_length 64 words
+12 34                   # input_timing
+
+## dolby-truehd-bitstream sections 4.2 and 4.3: major_sync_info()
+f8 72 6f ba             # format_sync of the FBA syntax
+00 00 00 00             # format_info
+b7 52                   # signature
+00 00                   # flags
+00 00                   # reserved
+80 00                   # variable_rate 1, peak_data_rate
+10                      # substreams 1, reserved
+00                      # substream_info
+00 00 00 00 00 00 00 00 # channel_meaning(), extra_channel_meaning_present 0
+12 34                   # major_sync_info_CRC
+
+## dolby-truehd-bitstream section 4.5: the substream directory
+20 05                   # extra_substream_word 0, restart_nonexistent 0, crc_present 1, substream_end_ptr 5
+00 * 94                 # the substream's segment, to access_unit_length
+
+## dolby-truehd-bitstream sections 3.3, 4.1 and 4.5: the second access unit's minor sync and substream directory
+80 40                   # check_nibble 0x8, access_unit_length 64 words
+12 34                   # input_timing
+20 05                   # extra_substream_word 0, restart_nonexistent 0, crc_present 1, substream_end_ptr 5
+00 * 122                # the substream's segment, to access_unit_length
+
+## dolby-truehd-bitstream sections 3.3, 4.1 and 4.5: the third access unit's minor sync and substream directory
+80 40                   # check_nibble 0x8, access_unit_length 64 words
+12 34                   # input_timing
+20 05                   # extra_substream_word 0, restart_nonexistent 0, crc_present 1, substream_end_ptr 5
+00 * 122                # the substream's segment, to access_unit_length

@@ -96,12 +96,14 @@ impl Misses {
   }
 }
 
-/// The bytes held, seen from where a rule's format starts, with the end of the furthest bytes that the rule read.
+/// The bytes held, seen from where a rule's format starts, with the end of the furthest bytes that the rule read, and
+/// the reason that a run waits for, where one did.
 pub(crate) struct View<'held> {
   held: &'held Held,
   start: usize,
   misses: Cell<Misses>,
   furthest: Cell<usize>,
+  waiting: Cell<Option<Cut>>,
 }
 
 impl<'held> View<'held> {
@@ -112,6 +114,7 @@ impl<'held> View<'held> {
       start,
       misses: Cell::new(Misses::default()),
       furthest: Cell::new(start),
+      waiting: Cell::new(None),
     }
   }
 
@@ -191,8 +194,35 @@ impl<'held> View<'held> {
     rest
   }
 
+  /// The bytes held from `at` to the first byte lacked, which the rule reads on from until it decides: a miss of the
+  /// bytes after them, to the length that the rule waits for.
+  pub(crate) fn rest(&self, at: usize) -> &'held [u8] {
+    let rest = self.held(at);
+    let end = self.absolute(at).saturating_add(rest.len());
+    self.read_to(end);
+    self.miss(end, None);
+    rest
+  }
+
+  /// The bytes held from `at`, at most `length` of them, without a miss of the rest: a look at bytes that decide
+  /// nothing by their absence.
+  pub(crate) fn peek(&self, at: usize, length: usize) -> &'held [u8] {
+    let rest = self.held(at);
+    rest.get(..length).unwrap_or(rest)
+  }
+
+  /// Whether the input is known to hold the first `at` bytes from the view's start: by its length, where detection
+  /// knows it, and otherwise by the byte before them, which a read asks for where detection lacks it, since a read
+  /// that gives nothing bounds the input's end and leaves it exact only with that byte (`api.md` section 4.4).
+  pub(crate) fn input_holds(&self, at: usize) -> bool {
+    match self.length() {
+      Some(length) => at <= length,
+      None => at.checked_sub(1).is_none_or(|last| !self.available(last, 1).is_empty()),
+    }
+  }
+
   /// The number of bytes held from the view's start, up to the first byte lacked.
-  fn end(&self) -> usize {
+  pub(crate) fn end(&self) -> usize {
     self.held(0).len()
   }
 
@@ -234,10 +264,28 @@ impl<'held> View<'held> {
     self.misses.get()
   }
 
-  /// Why the rule waits: a limit where it kept any byte that the rule lacked, else the input's end where the rule
-  /// read past it, else the pinned prefix; the byte after those held where the rule kept no miss.
+  /// Why the rule waits: the reason of the bytes that a run's decision lacks, where a run waits (`wait_for`); else a
+  /// limit where it kept any byte that the rule lacked, else the input's end where the rule read past it, else the
+  /// pinned prefix; the byte after those held where the rule kept no miss.
   pub(crate) fn reason(&self) -> Cut {
-    self.reason_since(0).unwrap_or_else(|| self.cut())
+    self
+      .waiting
+      .get()
+      .unwrap_or_else(|| self.reason_since(0).unwrap_or_else(|| self.cut()))
+  }
+
+  /// Keeps that a run waits for `reason`, the reason of the bytes that its decision lacks, with that of any run of
+  /// the rule before it: a run reads units of either of two syntaxes, or headers of several forms, whose misses need
+  /// not keep it waiting, as the second part of plan Phase 3, task 18, found, which read DTS under a working memory of
+  /// 160 bytes and an allowance of 18 name the working memory, which refused the bytes of an extension substream's
+  /// header where a whole core frame stood, and not the allowance, which refused the third frame's header.
+  pub(crate) fn wait_for(&self, reason: Cut) {
+    self.waiting.set(Some(Cut::join(self.waiting.get(), reason)));
+  }
+
+  /// The number of misses kept so far, from which `reason_since` reads those kept after.
+  pub(crate) fn marked(&self) -> usize {
+    self.misses.get().count
   }
 
   /// Why detection lacks the bytes that the misses kept after `mark` lacked, as `reason` combines them; none where

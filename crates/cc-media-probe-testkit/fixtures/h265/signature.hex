@@ -1,0 +1,19 @@
+description: the minimal signature of H.265: a byte stream of a video, a sequence and a picture parameter set
+source: itu-t-h-265, annex B and sections 7.3.1.2 and 7.4.2.2, table 7-1
+target: detection
+outcome: identified
+---
+## itu-t-h-265 annex B.2 and section 7.3.1.2: the video parameter set
+00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
+40 01                   # forbidden_zero_bit, nal_unit_type 32, nuh_layer_id 0, nuh_temporal_id_plus1 1
+0c 01 ff ff             # rbsp_byte
+
+## itu-t-h-265 annex B.2 and section 7.3.1.2: the sequence parameter set
+00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
+42 01                   # forbidden_zero_bit, nal_unit_type 33, nuh_layer_id 0, nuh_temporal_id_plus1 1
+01 01 60 00             # rbsp_byte
+
+## itu-t-h-265 annex B.2 and section 7.3.1.2: the picture parameter set
+00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
+44 01                   # forbidden_zero_bit, nal_unit_type 34, nuh_layer_id 0, nuh_temporal_id_plus1 1
+c1 72 b4                # rbsp_byte

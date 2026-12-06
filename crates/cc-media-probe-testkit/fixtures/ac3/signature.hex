@@ -1,0 +1,25 @@
+description: the minimal signature of AC-3: a full run of three syncframes at 48 kHz of 256 bytes
+source: etsi-ts-102366, sections 4.4.1 and 4.4.2, table 4.13
+target: detection
+outcome: identified
+---
+## etsi-ts-102366 section 4.4.1: the first syncframe's syncinfo and bsi
+0b 77                   # syncword
+00 00                   # crc1
+08                      # fscod 0 (48 kHz), frmsizecod 8 (128 words, table 4.13)
+40                      # bsid 8, bsmod 0
+00 * 250                # the rest of the syncframe
+
+## etsi-ts-102366 section 4.4.1: the second syncframe's syncinfo and bsi
+0b 77                   # syncword
+00 00                   # crc1
+08                      # fscod 0 (48 kHz), frmsizecod 8 (128 words, table 4.13)
+40                      # bsid 8, bsmod 0
+00 * 250                # the rest of the syncframe
+
+## etsi-ts-102366 section 4.4.1: the third syncframe's syncinfo and bsi
+0b 77                   # syncword
+00 00                   # crc1
+08                      # fscod 0 (48 kHz), frmsizecod 8 (128 words, table 4.13)
+40                      # bsid 8, bsmod 0
+00 * 250                # the rest of the syncframe
