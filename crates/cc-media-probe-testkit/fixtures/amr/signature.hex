@@ -1,0 +1,10 @@
+description: the minimal signature of AMR: the magic of a single-channel AMR file, then frames
+source: RFC 4867, section 5.1
+target: detection
+outcome: identified
+---
+## RFC 4867 section 5.1: the magic number
+"#!AMR" 0a              # the AMR magic number, ending with a line feed
+
+## RFC 4867 section 5.3: the speech frames
+3c * 32                 # frame bytes

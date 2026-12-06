@@ -17,8 +17,8 @@
 
 //! The internal source of each input of the public API (D8, plan section 8.7): a positional or seekable input, a
 //! file among them, through the block cache; a forward-only input through the sliding window of D9; and bytes in
-//! memory in place. The published build, which reads no input before plan Phase 3, task 18, has the same names in
-//! `unconnected`, each giving its input back.
+//! memory in place, in every build from plan Phase 3, task 18, whose detection is the first published code that reads
+//! an input.
 
 use std::fs::File;
 use std::io::{Read, Seek};
@@ -83,12 +83,13 @@ pub(crate) fn tokio_forward<Reader>(reader: Reader) -> Window<TokioForward<Reade
   Window::new(TokioForward(reader))
 }
 
+/// A file that the Tokio module opened, through the block cache.
+#[cfg(feature = "tokio")]
+pub(crate) type TokioFile = BlockCache<TokioSeekable<Opened<::tokio::fs::File>>>;
+
 /// The file of the Tokio module's `probe_file` or `detect_file`, which `prober` opened, through the block cache.
 #[cfg(feature = "tokio")]
-pub(crate) fn tokio_file(
-  prober: &Prober,
-  file: ::tokio::fs::File,
-) -> BlockCache<TokioSeekable<Opened<::tokio::fs::File>>> {
+pub(crate) fn tokio_file(prober: &Prober, file: ::tokio::fs::File) -> TokioFile {
   BlockCache::new(TokioSeekable(opened(prober, file)))
 }
 

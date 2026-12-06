@@ -17,7 +17,6 @@
 
 //! `Reason`, why something fell short (`api.md` section 5.5).
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 use super::Part;
 use super::{Feature, ReasonKind};
 use crate::Limit;
@@ -122,7 +121,6 @@ impl Reason {
   /// kind. The limit stopped the reason's part, so the record pairs it with the part that it stopped first
   /// (`json-output.md` section 7.2; fifth review of the third slice's first part). A probe pairs it so as it records
   /// the reason (`Shortfalls`).
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn named_limit(&self) -> Option<&Limit> {
     match self.kind {
       ReasonKind::LimitExhausted | ReasonKind::CompanionLimited => self.limit.as_ref(),
@@ -134,7 +132,6 @@ impl Reason {
   /// stands against the part that it stopped, as the maintainer chose at the seventh review of the third slice's
   /// first part, which read the companion requests paired with the tags. A probe records a reason only against a part
   /// that it can stop (`Shortfalls`), as the second review of plan Phase 3, task 13, asked.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn can_stop(&self, part: &Part) -> bool {
     self.named_limit().is_none_or(|limit| limit.can_stop(part))
   }
@@ -197,7 +194,6 @@ impl Reason {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Reason {
   /// The cause that the reason states, without its detail, as the record keeps a part's first reason and a probe
   /// compares its causes (`api.md` section 5.3). It is built from the kind, the limit and the feature, so the detail
@@ -210,12 +206,12 @@ impl Reason {
   }
 
   /// The same reason with `detail`, whose text it takes over rather than copies (plan section 7.5, "Changing owner").
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn detailed(self, detail: Option<String>) -> Reason {
     Reason { detail, ..self }
   }
 }
 
-#[cfg(any(test, fuzzing, cc_media_probe_repository))]
 impl Reason {
   /// A reason of `kind`, without a limit, a feature or a detail.
   pub(crate) fn of_kind(kind: ReasonKind) -> Reason {
@@ -237,7 +233,7 @@ impl Reason {
 
   /// A reason of the kind `FeatureDisabled` that names this feature, which enabling would read what fell short. In
   /// `0.1.0` only `zlib` is one, so only a build without it gives the reason, and the tests of every build.
-  #[cfg(any(test, not(feature = "zlib")))]
+  #[cfg(any(test, all(not(feature = "zlib"), any(fuzzing, cc_media_probe_repository))))]
   pub(crate) fn feature_disabled(feature: Feature) -> Reason {
     let mut disabled = Reason::of_kind(ReasonKind::FeatureDisabled);
     disabled.feature = Some(feature);

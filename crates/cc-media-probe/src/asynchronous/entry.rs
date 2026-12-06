@@ -56,11 +56,18 @@ mod tests {
 
   #[test]
   fn probes_and_detects_with_the_default_options() {
-    let probed = block_on(probe_source(Box::pin(ReadyRanges::new(b"fLaC")))).err();
-    assert_eq!(probed.as_ref().map(Error::kind), Some(&ErrorKind::UnknownFormat));
-    let detected = block_on(detect_source(Box::pin(ReadyRanges::new(b"fLaC")))).ok();
+    let flac = b"fLaC\x80\x00\x00\x22";
+    let probed = block_on(probe_source(Box::pin(ReadyRanges::new(flac)))).err();
+    assert_eq!(probed.as_ref().map(Error::kind), Some(&ErrorKind::UnsupportedFormat));
+    assert_eq!(probed.as_ref().and_then(Error::format), Some(&crate::Format::Flac));
+    let detected = block_on(detect_source(Box::pin(ReadyRanges::new(flac)))).ok();
     assert_eq!(
       detected.as_ref().map(Detection::outcome),
+      Some(&DetectionOutcome::Identified)
+    );
+    let unknown = block_on(detect_source(Box::pin(ReadyRanges::new(b"garbage of no format")))).ok();
+    assert_eq!(
+      unknown.as_ref().map(Detection::outcome),
       Some(&DetectionOutcome::Unknown)
     );
   }

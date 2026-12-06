@@ -40,7 +40,9 @@
 //! needed. The texts that wait are taken back through a cursor, which passes each reason once, as that review asked
 //! too, which read a walk back that passed again the reasons already passed cost more with each text.
 
-use super::charging::{charge, free_waiting, held, listed, unlist};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::charging::unlist;
+use super::charging::{charge, free_waiting, held, listed};
 use super::{Listing, RecordedReason};
 use crate::completeness::PartReason;
 use crate::input::{Budget, Cursor, Room, Segments};
@@ -134,6 +136,7 @@ impl StreamReasons {
   }
 
   /// Each reason stored, in the order recorded.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(super) fn iter_mut(&mut self) -> impl Iterator<Item = &mut Placed> {
     self.placed.iter_mut()
   }
@@ -142,6 +145,7 @@ impl StreamReasons {
   /// and those that the retained data could not list then among the omitted ones, gives up the latter, and releases
   /// each segment that the reasons kept leave empty; the texts that waited have all moved by then, so none is looked
   /// for.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(super) fn reach_inventory(&mut self, budget: &mut Budget) {
     let unstored = std::mem::take(&mut self.unstored);
     self.dropped = self.omitted().saturating_add(unstored);
@@ -170,6 +174,7 @@ impl StreamReasons {
   }
 
   /// The reasons stored that the report's list keeps.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(super) fn kept(&self) -> usize {
     self
       .placed
@@ -191,6 +196,7 @@ impl StreamReasons {
   /// Gives up the report's list, which the limit that refused it marks: each reason stored, each of which the list
   /// kept, since the inventory gave up the others, is counted among the omitted ones, and its charge returned with its
   /// text.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(super) fn omit(&mut self, budget: &mut Budget) {
     for placed in self.placed.iter_mut() {
       let recorded = &mut placed.recorded;
@@ -200,12 +206,14 @@ impl StreamReasons {
   }
 
   /// Counts `count` reasons of streams that the recorder's own list forgot among the omitted ones.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(super) fn count_forgotten(&mut self, count: u64) {
     self.dropped = self.dropped.saturating_add(count);
   }
 
   /// Forgets every reason, as a list of streams that the report could not keep does: each kept one's charge is
   /// returned with its text, each is counted among the omitted reasons, and the segments are released.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(super) fn forget(&mut self, budget: &mut Budget) {
     for placed in self.placed.iter_mut() {
       unlist(budget, placed.recorded.listing, &mut placed.recorded.detail);

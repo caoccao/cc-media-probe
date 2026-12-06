@@ -163,7 +163,6 @@ impl Detection {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Detection {
   /// The detection that identified `format` at `confidence`.
   pub(crate) fn of_format(format: Format, confidence: Confidence, usage: Usage) -> Detection {
@@ -173,6 +172,27 @@ impl Detection {
       outcome,
       format,
       confidence,
+      ..Detection::unmatched(None, usage)
+    }
+  }
+
+  /// The detection of several candidates, `candidates`, in their rank (`api.md` section 5.1).
+  pub(crate) fn ambiguous(candidates: Vec<Candidate>, usage: Usage) -> Detection {
+    let outcome = DetectionOutcome::Ambiguous;
+    Detection {
+      outcome,
+      candidates,
+      ..Detection::unmatched(None, usage)
+    }
+  }
+
+  /// The detection certain of the family `family` alone, whose specific type no entry lists (plan section 8.6).
+  pub(crate) fn family_only(family: Format, usage: Usage) -> Detection {
+    let outcome = DetectionOutcome::FamilyOnly;
+    let format = Some(family);
+    Detection {
+      outcome,
+      format,
       ..Detection::unmatched(None, usage)
     }
   }

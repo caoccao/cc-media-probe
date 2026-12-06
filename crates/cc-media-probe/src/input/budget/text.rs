@@ -22,11 +22,14 @@
 //! (G3.4); a text read as UTF-8 with U+FFFD is kept at the length that a lossy read gives it.
 
 use super::Budget;
-use super::growth::{Counter, Storage};
+use super::growth::Counter;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::growth::Storage;
 use crate::Limit;
 
 /// The length of `bytes` read as text with U+FFFD for each sequence that is not UTF-8, as
 /// `String::from_utf8_lossy` reads them: the display string of a path that is not Unicode (`api.md` section 6.15).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) fn lossy_length(bytes: &[u8]) -> usize {
   bytes
     .utf8_chunks()
@@ -45,6 +48,7 @@ impl Budget {
   /// An empty text or byte buffer with room for exactly `length` bytes, charged to the retained data at its real
   /// capacity before it is reserved. Where the charge does not fit, the limit is named and marked; an allocator that
   /// refuses the reservation names the working memory, and the charge is returned either way.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn reserve_kept<Buffer: Storage<Item = u8>>(&mut self, length: usize) -> Result<Buffer, Limit> {
     self
       .reserve_counted(Counter::RetainedData, length)
@@ -52,6 +56,7 @@ impl Budget {
   }
 
   /// An empty text with room for exactly `length` bytes, charged as `reserve_kept` charges it.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn reserve_text(&mut self, length: usize) -> Result<String, Limit> {
     self.reserve_kept(length)
   }
@@ -60,6 +65,7 @@ impl Budget {
   /// is reserved, beside `entry` bytes for what keeps it. Where a charge does not fit, nothing is kept and the limit
   /// is named and marked; an allocator that refuses the reservation names the working memory, and every charge is
   /// returned either way.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn retain<Buffer: Storage<Item = u8>>(
     &mut self,
     entry: u64,
@@ -76,6 +82,7 @@ impl Budget {
 
   /// The text of `bytes`, with U+FFFD for each sequence that is not UTF-8, kept as `retain` keeps it beside `entry`
   /// bytes.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn retain_text(&mut self, bytes: &[u8], entry: u64) -> Result<String, Limit> {
     self.retain(entry, lossy_length(bytes), |text: &mut String| {
       for chunk in bytes.utf8_chunks() {
@@ -88,6 +95,7 @@ impl Budget {
   }
 
   /// The bytes `bytes`, kept as `retain` keeps them beside `entry` bytes, such as an undecoded text's.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn retain_bytes(&mut self, bytes: &[u8], entry: u64) -> Result<Vec<u8>, Limit> {
     self.retain(entry, bytes.len(), |kept: &mut Vec<u8>| kept.extend_from_slice(bytes))
   }

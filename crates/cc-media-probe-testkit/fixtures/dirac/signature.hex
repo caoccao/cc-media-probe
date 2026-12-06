@@ -1,0 +1,11 @@
+description: the minimal signature of Dirac: a parse info header of a sequence header
+source: smpte-st-2042-1, section 10.5.1
+target: detection
+outcome: identified
+---
+## smpte-st-2042-1 section 10.5.1: parse_info()
+"BBCD"                  # parse_info_prefix
+00                      # parse_code: a sequence header
+00 00 00 18             # next_parse_offset: 24
+00 00 00 00             # previous_parse_offset: 0
+00 * 11                 # the sequence header's first bytes

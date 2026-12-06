@@ -1,0 +1,13 @@
+description: the minimal signature of the Core Audio Format: the file header, then a chunk
+source: apple-caf-specification, the CAF file header
+target: detection
+outcome: identified
+---
+## apple-caf-specification: the CAF file header
+"caff"                  # mFileType
+00 01                   # mFileVersion: 1
+00 00                   # mFileFlags: 0
+
+## apple-caf-specification: a chunk
+"desc"                  # mChunkType
+00 * 40                 # mChunkSize and the chunk data

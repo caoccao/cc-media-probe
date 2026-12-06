@@ -1,0 +1,13 @@
+description: the minimal signature of TTA: the TTA1 header
+source: tausoft-tta, the TTA1 header
+target: detection
+outcome: identified
+---
+## tausoft-tta: the TTA1 header, little-endian
+"TTA1"                  # the signature
+01 00                   # audio format: 1
+02 00                   # number of channels: 2
+10 00                   # bits per sample: 16
+44 ac 00 00             # sample rate: 44100
+00 00 01 00             # data length
+00 00 00 00             # header CRC32

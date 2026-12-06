@@ -1,0 +1,8 @@
+description: the minimal signature of ADIF: the ADIF header without a copyright identifier
+source: iso-iec-13818-7.md, section 3
+target: detection
+outcome: identified
+---
+## iso-iec-13818-7.md section 3: adif_header()
+"ADIF"                  # adif_id
+00 00 7d 00 00 00 00 00 # copyright_id_present 0, original_copy, home, bitstream_type, bitrate, num_program_config_elements and the fields after them

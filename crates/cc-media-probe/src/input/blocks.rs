@@ -181,6 +181,7 @@ impl Blocks {
   }
 
   /// The bytes that the input delivered.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn delivered(&self) -> u64 {
     self.delivered
   }
@@ -197,6 +198,12 @@ impl Blocks {
   /// establishes none.
   pub(crate) fn observed_length(&self) -> Option<u64> {
     self.end.filter(|_| self.exact_end)
+  }
+
+  /// The position at or before which the input ends, as a read that gave nothing showed it or the input stated it,
+  /// whether or not it is the length.
+  pub(crate) fn end_bound(&self) -> Option<u64> {
+    self.end
   }
 
   /// Whether the byte just before `position` was delivered, so that a read at `position` that gave nothing found

@@ -25,7 +25,7 @@ use crate::source::PositionalSource;
 use crate::{Detection, Error, Prober};
 
 /// Detects the format of the file at `path` with the default options. Its final component is the file-name hint,
-/// which detection consults from plan gate G3.5 on, as [`Prober::with_file_name_hint`] says.
+/// which detection consults as [`Prober::with_file_name_hint`] says.
 ///
 /// # Errors
 ///
@@ -121,16 +121,19 @@ mod tests {
     let missing = detect_file(directory.join("movie.mkv"));
     assert!(missing.is_err());
     let outcomes = [
-      detect_reader(Cursor::new(b"RIFF")).ok(),
-      detect_stream(io::empty()).ok(),
-      detect_bytes(b"").ok(),
-      detect_source(Ranges::new(b"OggS")).ok(),
+      (
+        detect_reader(Cursor::new(b"RIFF")).ok(),
+        DetectionOutcome::InsufficientData,
+      ),
+      (detect_stream(io::empty()).ok(), DetectionOutcome::InsufficientData),
+      (detect_bytes(b"DVDVIDEO-VTS").ok(), DetectionOutcome::Identified),
+      (
+        detect_source(Ranges::new(b"garbage of no format")).ok(),
+        DetectionOutcome::Unknown,
+      ),
     ];
-    for detection in outcomes {
-      assert_eq!(
-        detection.as_ref().map(Detection::outcome),
-        Some(&DetectionOutcome::Unknown)
-      );
+    for (detection, outcome) in outcomes {
+      assert_eq!(detection.as_ref().map(Detection::outcome), Some(&outcome));
     }
     Ok(())
   }

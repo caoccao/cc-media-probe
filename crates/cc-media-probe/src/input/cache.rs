@@ -123,6 +123,7 @@ impl<Raw: RawPositional> InternalSource for BlockCache<Raw> {
     }
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn delivered_before(&self, position: u64) -> bool {
     self.blocks.delivered_before(position)
   }
@@ -144,6 +145,10 @@ impl<Raw: RawPositional> InternalSource for BlockCache<Raw> {
     }
   }
 
+  fn end_bound(&self) -> Option<u64> {
+    self.known_length().into_iter().chain(self.blocks.end_bound()).min()
+  }
+
   fn reclaim(&mut self, budget: &mut Budget) -> bool {
     self.blocks.reclaim(budget)
   }
@@ -152,6 +157,7 @@ impl<Raw: RawPositional> InternalSource for BlockCache<Raw> {
     self.blocks.release(budget);
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn bytes_read(&self) -> u64 {
     self.blocks.delivered()
   }

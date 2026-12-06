@@ -73,11 +73,13 @@ impl<Item> Segments<Item> {
   }
 
   /// The number of items.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn len(&self) -> usize {
     self.length
   }
 
   /// Whether the list holds no item.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn is_empty(&self) -> bool {
     self.length == 0
   }
@@ -130,6 +132,7 @@ impl<Item> Segments<Item> {
   /// left, so that the list holds the segments that a list of the kept items alone would, as the review of plan
   /// revision 115 asked, which read the segments of the reasons that a report omits held after the walk needed the
   /// memory. Every segment before the last stays full.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn retain(&mut self, budget: &mut Budget, mut keep: impl FnMut(&mut Item) -> bool) {
     // the segment that the items kept are moved into: those before it are full, and those after it empty
     let (mut filling, mut index) = (0_usize, 0_usize);
@@ -157,6 +160,7 @@ impl<Item> Segments<Item> {
   /// The items in order, moved out of the list, whose segments keep their storage and their charges until it is
   /// released, so that the peak of a move into the report is seen (plan section 7.5, "Changing owner"). The
   /// drain knows its length, so a list collected from it is reserved at exactly its length.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn drain(&mut self) -> Drain<'_, Item> {
     let remaining = std::mem::take(&mut self.length);
     Drain {
@@ -176,12 +180,14 @@ impl<Item> Segments<Item> {
 
 /// The items of a list in segments, moved out in order.
 #[derive(Debug)]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) struct Drain<'list, Item> {
   segments: std::slice::IterMut<'list, Vec<Item>>,
   current: Option<std::vec::Drain<'list, Item>>,
   remaining: usize,
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl<Item> Iterator for Drain<'_, Item> {
   type Item = Item;
 
@@ -200,12 +206,14 @@ impl<Item> Iterator for Drain<'_, Item> {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl<Item> ExactSizeIterator for Drain<'_, Item> {}
 
 impl<Item: Ord> Segments<Item> {
   /// Whether the list, whose items rise in order, holds `item`: a binary search of the segments' last items finds
   /// the one segment whose range can hold it, and a second searches that segment, so a lookup stays logarithmic
   /// in the list's length and the work that it costs stays bounded, as the review of plan Phase 3, task 7, asked.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn contains_sorted(&self, item: &Item) -> bool {
     let index = self
       .segments

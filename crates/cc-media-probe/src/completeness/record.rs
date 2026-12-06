@@ -334,7 +334,6 @@ fn in_declared_order<Item: PartialEq>(items: &[Item], order: &[Item]) -> bool {
   ranks.is_sorted()
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl LimitRecord {
   /// The record of a probe: the limits exhausted, in their declared order; each limit that stopped a part with the
   /// first part that it stopped; the first reason of each part that fell short, in the order of the parts; and what
@@ -361,7 +360,6 @@ impl LimitRecord {
 }
 
 /// What a probe counted and did not keep, beyond a limit (plan section 7.5): the four counts of the record.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Omitted {
   /// The diagnostics not stored.

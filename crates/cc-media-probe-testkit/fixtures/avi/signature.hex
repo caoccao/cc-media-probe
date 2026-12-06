@@ -1,0 +1,14 @@
+description: the minimal signature of AVI: the RIFF header, its form type and a first chunk
+source: microsoft-riff-mci-1-0, chapter 2; microsoft-avi-riff-reference, "AVI RIFF Form"
+target: detection
+outcome: identified
+---
+## microsoft-riff-mci-1-0, chapter 2: the RIFF chunk's header and form type
+"RIFF"                  # ckID
+24 00 00 00             # ckSize
+"AVI "                  # form type
+
+## microsoft-riff-mci-1-0, chapter 2: a chunk
+"LIST"                  # ckID
+10 00 00 00             # ckSize: 16
+00 * 16                 # ckData

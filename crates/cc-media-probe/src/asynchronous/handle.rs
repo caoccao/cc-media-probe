@@ -49,7 +49,8 @@ use crate::{Detection, Error, MediaReport, Prober};
 /// # }
 /// let prober = Prober::new().with_format_hint(Format::Matroska);
 /// let detection = futures_lite::future::block_on(prober.asynchronous().detect_source(Object))?;
-/// assert!(matches!(detection.outcome(), DetectionOutcome::HintOnly));
+/// // an empty object holds too few bytes for any signature, whatever the hint
+/// assert!(matches!(detection.outcome(), DetectionOutcome::InsufficientData));
 /// # Ok(())
 /// # }
 /// ```
@@ -78,7 +79,7 @@ impl AsynchronousProber<'_> {
     &self,
     source: Source,
   ) -> Result<MediaReport, Error> {
-    self.prober.probe_async(connect::async_positional(source), None).await
+    self.prober.run_awaited(connect::async_positional(source), None).await
   }
 
   /// Detects the format of the caller's own async positional source. Pass `&mut source` to keep it, or
@@ -89,7 +90,7 @@ impl AsynchronousProber<'_> {
   ///
   /// `SourceFailed` for a source that fails, and nothing else.
   pub async fn detect_source<Source: AsyncPositionalSource + Unpin>(&self, source: Source) -> Result<Detection, Error> {
-    self.prober.detect_async(connect::async_positional(source)).await
+    self.prober.run_awaited(connect::async_positional(source), None).await
   }
 }
 
@@ -112,10 +113,10 @@ mod tests {
   fn probes_and_detects_a_source_with_the_options() {
     let prober = Prober::new().with_format_hint(Format::WebM);
     let handle = prober.asynchronous();
-    let mut boxed = Box::pin(ReadyRanges::new(b"OggS"));
+    let mut boxed = Box::pin(ReadyRanges::new(b"garbage of no format"));
     let ended = block_on(handle.probe_source(boxed.as_mut())).err();
     assert_eq!(ended.as_ref().map(Error::kind), Some(&ErrorKind::UnknownFormat));
-    let pinned = pin!(ReadyRanges::new(b"OggS"));
+    let pinned = pin!(ReadyRanges::new(b"garbage of no format"));
     let detection = block_on(handle.clone().detect_source(pinned)).ok();
     assert_eq!(
       detection.as_ref().map(Detection::outcome),

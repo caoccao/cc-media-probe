@@ -15,9 +15,35 @@
 * limitations under the License.
 */
 
-//! Detection (plan section 8.6; `api.md` section 8). Until plan Phase 3 approves the detection inventory at G3.5,
-//! this build has no signature, so the bytes of every input match nothing.
+//! Detection (plan section 8.6; `api.md` section 8), from the inventory that G3.5 approved on 2026-12-06
+//! (`docs/design/detection.md`): the bytes that detection holds and the reason for each that it lacks, the view of a
+//! rule over them, the rules of the inventory's entries and of the families, the judgment of each rule and the outcome
+//! of them all, with the hints and the rank, the reads over the internal source until a pass learns nothing, and what
+//! detection gives `detect_*` and a probe. Plan Phase 3, task 18, writes it in four parts, as the maintainer chose at
+//! G3.5: this first part has the engine and the certain signatures.
 
-mod unmatched;
+mod bits;
+mod classify;
+mod constants;
+mod ebml_string;
+mod entry;
+mod evaluation;
+mod fields;
+mod held;
+mod id3v2;
+mod inventory;
+mod judgment;
+mod level;
+mod outcome;
+mod progress;
+mod reading;
+mod refusals;
+mod rules;
+mod view;
 
-pub(crate) use unmatched::detect;
+pub(crate) use classify::Hints;
+pub(crate) use outcome::{detection_of, probe_ending};
+pub(crate) use reading::detect;
+
+#[cfg(test)]
+mod tests;

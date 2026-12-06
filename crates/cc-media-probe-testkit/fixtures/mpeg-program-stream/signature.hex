@@ -1,0 +1,15 @@
+description: the minimal signature of an MPEG program stream: an MPEG-2 pack header, then a system header's start code
+source: itu-t-h-222-0, sections 2.5.3.3 and 2.5.3.4
+target: detection
+outcome: identified
+---
+## itu-t-h-222-0 section 2.5.3.3: the pack header
+00 00 01 ba             # pack_start_code
+44 00 04 00 04 01       # '01', system_clock_reference with its marker bits
+01 89 c3                # program_mux_rate, marker_bit, marker_bit
+f8                      # reserved, pack_stuffing_length: 0
+
+## itu-t-h-222-0 section 2.5.3.5: the system header
+00 00 01 bb             # system_header_start_code
+00 0c                   # header_length: 12
+ff * 12                 # the rest of the system header

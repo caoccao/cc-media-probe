@@ -18,21 +18,26 @@
 //! The endings of the ordered procedure that every format's probe shares (`api.md` section 5.1), with what each
 //! carries: a source that failed, naming the source, before detection found a format or after; too few bytes to
 //! decide; a candidate that could not be checked; and a walk stopped before the stream inventory, for a disabled
-//! feature that holds the inventory or any other reason. Only the toy walker
-//! reads an input before the detection inventory of plan Phase 3, task 18, so they are compiled in repository builds
-//! and for fuzzing alone until then. The endings that no probe of this build reaches join with their first caller, as
-//! the maintainer chose at task 13, on 2026-12-01: `FeatureDisabled` with the inflate integration of task 14, which a
-//! walk reaches without the `zlib` feature where its inventory is compressed, and `UnsupportedFormat` with the
-//! detection of task 18.
+//! feature that holds the inventory or any other reason. The detection inventory of plan Phase 3, task 18, reads an
+//! input in every build, so the endings that detection gives are compiled in every build, `UnsupportedFormat` among
+//! them, which joined with it; those that only a walk reaches, before or after its stream inventory, are compiled in
+//! repository builds and for fuzzing alone, whose toy walker reaches them, until a format of the published build
+//! walks a file, as the maintainer chose at task 13, on 2026-12-01.
 
 use std::io;
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::Observations;
 use super::parts::ErrorParts;
-use super::{CandidateCheck, Error, ErrorKind, Observations};
+use super::{CandidateCheck, Error, ErrorKind};
 use crate::Format;
-use crate::completeness::{LimitRecord, Part, Reason, ReasonKind, Shortfalls};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::completeness::ReasonKind;
+use crate::completeness::{LimitRecord, Part, Reason, Shortfalls};
 use crate::input::{Budget, Failure};
-use crate::model::{MediaReport, Usage};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::model::MediaReport;
+use crate::model::Usage;
 use crate::source::SourceIdentifier;
 
 /// What a probe that a source failed had established, which its error carries beside the cause (R19).
@@ -46,6 +51,7 @@ pub(crate) enum Established {
     record: LimitRecord,
   },
   /// The format, and what the probe observed before its stream inventory.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Observed {
     /// The format that detection found.
     format: Format,
@@ -57,6 +63,7 @@ pub(crate) enum Established {
     record: LimitRecord,
   },
   /// The report built so far, once the stream inventory was reached, boxed as the error keeps it.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Report(Box<MediaReport>),
 }
 
@@ -76,6 +83,7 @@ impl Error {
         parts.record = record;
         parts
       }
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
       Established::Observed {
         format,
         observations,
@@ -88,6 +96,7 @@ impl Error {
         parts.record = record;
         parts
       }
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
       Established::Report(report) => {
         let mut parts = ErrorParts::new(ErrorKind::SourceFailed, report.usage().clone());
         parts.format = Some(report.format().clone());
@@ -129,6 +138,7 @@ impl Error {
   /// disabled feature, which `reason` names, so that no stream can be enumerated, and `NoStreamInventory` for any
   /// other reason (R20; `api.md` section 5.1). It names the primary input and where reading stopped, so that a caller
   /// finds the stop without the diagnostics, as the review of plan Phase 3, task 6, asked (`api.md` section 10.1).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn stopped_before_inventory(
     format: Format,
     reason: Reason,
@@ -148,6 +158,17 @@ impl Error {
     parts.source_identifier = Some(SourceIdentifier::primary());
     parts.offset = offset;
     parts.observations = Some(observations);
+    parts.record = record;
+    Error::of_parts(parts, None)
+  }
+
+  /// The error of a probe whose detection found `format`, a format or a family, that this build cannot walk:
+  /// `UnsupportedFormat`, which names it (R20; `api.md` section 5.1), with the usage and the record of detection. Until
+  /// a format of the published build has a walker, every format that detection identifies ends here (plan Phase 3,
+  /// task 18).
+  pub(crate) fn unsupported(format: Format, usage: Usage, record: LimitRecord) -> Error {
+    let mut parts = ErrorParts::new(ErrorKind::UnsupportedFormat, usage);
+    parts.format = Some(format);
     parts.record = record;
     Error::of_parts(parts, None)
   }

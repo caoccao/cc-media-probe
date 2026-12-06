@@ -25,7 +25,7 @@ use crate::source::PositionalSource;
 use crate::{Error, MediaReport, Prober};
 
 /// Probes the file at `path` with the default options, and opens no other file (R18). Its final component is the
-/// file-name hint, which detection consults from plan gate G3.5 on, as [`Prober::with_file_name_hint`] says.
+/// file-name hint, which detection consults as [`Prober::with_file_name_hint`] says.
 /// [`Prober::probe_file`] takes the options of a builder.
 ///
 /// # Errors
@@ -129,17 +129,17 @@ mod tests {
       probe_file(directory.join("movie.mkv")).err(),
       probe_reader(Cursor::new(b"RIFF")).err(),
       probe_stream(io::empty()).err(),
-      probe_bytes(b"").err(),
-      probe_source(Ranges::new(b"OggS")).err(),
+      probe_bytes(b"DVDVIDEO-VMG").err(),
+      probe_source(Ranges::new(b"garbage of no format")).err(),
     ];
     let kinds: Vec<Option<&ErrorKind>> = outcomes.iter().map(|error| error.as_ref().map(Error::kind)).collect();
     assert_eq!(
       kinds,
       [
         Some(&ErrorKind::SourceFailed),
-        Some(&ErrorKind::UnknownFormat),
-        Some(&ErrorKind::UnknownFormat),
-        Some(&ErrorKind::UnknownFormat),
+        Some(&ErrorKind::FormatNotDetermined),
+        Some(&ErrorKind::FormatNotDetermined),
+        Some(&ErrorKind::UnsupportedFormat),
         Some(&ErrorKind::UnknownFormat),
       ]
     );

@@ -29,6 +29,7 @@ use crate::utilities::widen;
 
 /// The entries of a list that the report could not keep: the limit that refused the list, and their number.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) struct Unlisted {
   /// The limit that refused the list: the working memory where the allocator refused it, or the retained data
   /// where it could not hold the room beyond the entries that the allocator handed out.
@@ -43,6 +44,7 @@ impl Budget {
   /// section 7.5 asks of a reservation refused after its charge fit. Every entry of a report is owned, so `Entry` is
   /// `'static`, which lets the unit tests name the lists that the allocator is taken to refuse: each that would
   /// allocate, since an empty list allocates nothing, as the review of plan Phase 3, task 9, found.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn try_list<Entry: 'static>(&mut self, count: usize) -> Result<Vec<Entry>, Limit> {
     #[cfg(test)]
     if bytes_of::<Entry>(count) > 0 && self.refuses_lists_of::<Entry>() {
@@ -58,6 +60,7 @@ impl Budget {
 
   /// Drops a list reserved for `count` entries that the report does not keep after all, and returns the charge of
   /// the room beyond them.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn drop_list<Entry>(&mut self, list: Vec<Entry>, count: usize) {
     self.release_retained(bytes_of::<Entry>(list.capacity().saturating_sub(count)));
     drop(list);
@@ -65,6 +68,7 @@ impl Budget {
 
   /// The entries that `entry` makes of `items`, each charged at what `charge` gives, in a list reserved at exactly
   /// their number; or, where it cannot be reserved, none of them, as `unlisted` says.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn listed<Item, Entry: 'static>(
     &mut self,
     items: impl ExactSizeIterator<Item = Item>,
@@ -82,6 +86,7 @@ impl Budget {
 
   /// Gives up `items`, which a list that `limit` refused would have held: each item's charge, which `charge` gives,
   /// is returned and the limit is marked exhausted, since it kept them from being stored.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn unlisted<Item>(
     &mut self,
     items: impl ExactSizeIterator<Item = Item>,

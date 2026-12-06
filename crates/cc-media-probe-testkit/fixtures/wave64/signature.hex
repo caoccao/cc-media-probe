@@ -1,0 +1,12 @@
+description: the minimal signature of Wave64: the riff GUID, the size, the wave GUID
+source: multimedia-wiki-wave64
+target: detection
+outcome: identified
+---
+## multimedia-wiki-wave64: the riff chunk, each GUID stored as a little-endian GUID
+72 69 66 66 2e 91 cf 11 # the riff GUID 66666972-912E-11CF-A5D6-28DB04C10000, first 8 bytes
+a5 d6 28 db 04 c1 00 00 # the riff GUID, last 8 bytes
+64 00 00 00 00 00 00 00 # size: 100, counting the GUID and the size themselves
+77 61 76 65 f3 ac d3 11 # the wave GUID 65766177-ACF3-11D3-8CD1-00C04F8EDB8A, first 8 bytes
+8c d1 00 c0 4f 8e db 8a # the wave GUID, last 8 bytes
+00 * 16                 # the start of the next chunk

@@ -50,22 +50,31 @@ pub const MINIMUM_CAPACITY: usize = 4;
 pub const SEGMENT_LENGTH: usize = 64;
 
 /// The stated charge of a stream entry, `Stream`, 3,304 bytes on a 64-bit target with `serde`, 3,240 without.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const STREAM_CHARGE: u64 = 3_328;
 /// The stated charge of a raw codec identifier, `RawCodecIdentifier`, 48 bytes on a 64-bit target.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const RAW_CODEC_IDENTIFIER_CHARGE: u64 = 64;
 /// The stated charge of a tag set, `TagSet`, 192 bytes on a 64-bit target.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const TAG_SET_CHARGE: u64 = 192;
 /// The stated charge of a tag, `Tag`, 256 bytes on a 64-bit target.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const TAG_CHARGE: u64 = 256;
 /// The stated charge of an external reference, `ExternalReference`, 168 bytes on a 64-bit target.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const REFERENCE_CHARGE: u64 = 192;
 /// The stated charge of a diagnostic, `Diagnostic`, 128 bytes on a 64-bit target.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const DIAGNOSTIC_CHARGE: u64 = 128;
 /// The stated charge of a reason of the report's list of reasons, `PartReason`, 152 bytes on a 64-bit target.
 pub const PART_REASON_CHARGE: u64 = 192;
 /// The stated charge of an exact value of the format's details, `ExactValue`, 168 bytes on a 64-bit target.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const EXACT_VALUE_CHARGE: u64 = 192;
 /// The stated charge of one input of an exact value, `ExactInput`, 48 bytes on a 64-bit target.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const EXACT_INPUT_CHARGE: u64 = 64;
 /// The stated charge of an undecoded text of a format's details, `UndecodedText`, 72 bytes on a 64-bit target.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const UNDECODED_TEXT_CHARGE: u64 = 128;

@@ -187,12 +187,10 @@ pub const LIMIT_ORDER: [crate::Limit; 12] = [
 ];
 
 /// The one part that detection finds, which a probe's record of detection holds (`Shortfalls::of_detection`).
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const DETECTION_PARTS: [super::Part; 1] = [super::Part::Detection];
 
 /// The parts in the order of `api.md` section 5.3, which the record keeps, and in which a probe records its parts'
 /// first reasons.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const PART_ORDER: [super::Part; 8] = [
   super::Part::Detection,
   super::Part::Discovery,

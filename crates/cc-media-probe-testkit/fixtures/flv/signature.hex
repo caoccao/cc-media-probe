@@ -1,0 +1,14 @@
+description: the minimal signature of FLV: the FLV header and the first previous tag size
+source: adobe-flv-f4v-10-1, annex E.2 and E.3
+target: detection
+outcome: identified
+---
+## adobe-flv-f4v-10-1 annex E.2: the FLV header
+"FLV"                   # Signature
+01                      # Version: 1
+05                      # TypeFlagsReserved, TypeFlagsAudio, TypeFlagsReserved, TypeFlagsVideo
+00 00 00 09             # DataOffset: 9
+
+## adobe-flv-f4v-10-1 annex E.3: the FLV file body
+00 00 00 00             # PreviousTagSize0: 0
+12 * 11                 # the first tag's header: TagType 18, a script data tag, and the bytes after it

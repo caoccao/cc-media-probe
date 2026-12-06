@@ -52,6 +52,7 @@ impl Room for NoOptionalMemory {
 /// "Optional memory gives way"): a walk's sources, whose optional blocks cost only reads to take again, before the
 /// texts of the reasons that wait for the stream inventory, which cost their details, as the fourth review of plan
 /// Phase 3, task 13, asked, which read a text that waited end a walk whose diagnostic its working memory left out.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) struct Rooms<'room> {
   /// The room that gives back first.
   first: &'room mut dyn Room,
@@ -59,13 +60,16 @@ pub(crate) struct Rooms<'room> {
   then: &'room mut dyn Room,
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl<'room> Rooms<'room> {
   /// The rooms `first` and `then`, which give back in that order.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn new(first: &'room mut dyn Room, then: &'room mut dyn Room) -> Rooms<'room> {
     Rooms { first, then }
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Room for Rooms<'_> {
   fn make_room(&mut self, budget: &mut Budget) -> bool {
     self.first.make_room(budget) || self.then.make_room(budget)

@@ -1,0 +1,10 @@
+description: the minimal signature of WavPack: the header of a block of version 0x410
+source: wavpack-5-file-format, section 2.0
+target: detection
+outcome: identified
+---
+## wavpack-5-file-format section 2.0: the block header
+"wvpk"                  # ckID
+18 00 00 00             # ckSize: 24
+10 04                   # version: 0x410
+00 * 26                 # block_index_u8, total_samples_u8, total_samples, block_index, block_samples, flags, crc and the block's first bytes

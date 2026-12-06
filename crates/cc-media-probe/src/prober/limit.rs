@@ -80,7 +80,6 @@ string_enumeration! {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 impl Limit {
   /// Whether the activity that finds `part` can charge the limit (`super::constants::LIMIT_SCOPES`): a limit that
   /// only one activity charges is charged only where the parts of that activity are found, and every other limit

@@ -1,0 +1,16 @@
+description: the minimal signature of 3GPP: a file type box whose brands name it, then a movie box's header
+source: iso-iec-14496-12.md, the box header and the ftyp row; 3gpp-ts-26244, section 5.4, 3gp6
+target: detection
+outcome: identified
+---
+## iso-iec-14496-12.md, the box header and the FileTypeBox (ftyp)
+00 00 00 18             # size: 24
+"ftyp"                  # type
+"3gp6"                  # major_brand
+00 00 02 00             # minor_version
+"3gp6"                  # compatible_brands
+"isom"                  # compatible_brands
+
+## iso-iec-14496-12.md, the box header: the MovieBox
+00 00 00 08             # size: 8
+"moov"                  # type

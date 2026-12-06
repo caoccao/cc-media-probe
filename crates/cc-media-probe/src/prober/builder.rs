@@ -104,9 +104,9 @@ impl Prober {
   /// The builder with the file-name hint `name`, which orders the candidates as the format hint does, after it.
   /// The name is never opened. Without it, `probe_file` and `detect_file` take the final component of their path.
   ///
-  /// The detection inventory of plan gate G3.5 fixes the role of file-name hints. Until then, detection keeps this
-  /// hint but consults neither it nor the final component of a path, so only the format hint gives the outcome
-  /// `HintOnly`.
+  /// Detection compares the name's last extension, without regard to ASCII case, with those of each format of its
+  /// inventory, and takes the first that lists it: the hint ranks the candidates that the bytes allow, and gives the
+  /// outcome `HintOnly` where they allow none and the format hint names nothing. It never overrides a signature.
   #[must_use]
   pub fn with_file_name_hint(mut self, name: impl Into<OsString>) -> Prober {
     self.file_name_hint = Some(name.into());

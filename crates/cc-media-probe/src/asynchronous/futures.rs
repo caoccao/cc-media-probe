@@ -94,7 +94,7 @@ pub async fn detect_stream<Reader: AsyncRead + Unpin>(reader: Reader) -> Result<
 #[cfg(test)]
 mod tests {
   use futures_lite::future::block_on;
-  use futures_lite::io::{Cursor, empty};
+  use futures_lite::io::Cursor;
 
   use super::{detect_reader, detect_stream, probe_reader, probe_stream};
   use crate::model::DetectionOutcome;
@@ -108,15 +108,15 @@ mod tests {
   #[test]
   fn probes_every_futures_input_with_the_default_options() {
     let probed = [
-      block_on(probe_reader(Cursor::new(b"RIFF"))).err(),
-      block_on(probe_stream(empty())).err(),
+      block_on(probe_reader(Cursor::new(b"garbage of no format"))).err(),
+      block_on(probe_stream(Cursor::new(b"garbage of no format"))).err(),
     ];
     for error in probed {
       assert_eq!(error.as_ref().map(Error::kind), Some(&ErrorKind::UnknownFormat));
     }
     let detected = [
-      block_on(detect_reader(Cursor::new(b"RIFF"))).ok(),
-      block_on(detect_stream(empty())).ok(),
+      block_on(detect_reader(Cursor::new(b"garbage of no format"))).ok(),
+      block_on(detect_stream(Cursor::new(b"garbage of no format"))).ok(),
     ];
     for detection in detected {
       assert_eq!(
@@ -130,16 +130,21 @@ mod tests {
   fn keeps_the_options_of_the_prober() {
     let prober = Prober::new().with_format_hint(Format::Avi);
     let handle = prober.futures();
-    let mut cursor = Cursor::new(vec![0_u8; 8]);
+    let mut cursor = Cursor::new(b"garbage of no format".to_vec());
     let detection = block_on(handle.detect_reader(&mut cursor)).ok();
     assert_eq!(
       detection.as_ref().map(Detection::outcome),
       Some(&DetectionOutcome::HintOnly)
     );
-    assert_eq!(cursor.position(), 0);
-    let stream = block_on(handle.clone().detect_stream(Box::pin(empty()))).ok();
+    assert_eq!(cursor.position(), 20);
+    let stream = block_on(
+      handle
+        .clone()
+        .detect_stream(Box::pin(Cursor::new(b"garbage of no format"))),
+    )
+    .ok();
     assert!(stream.is_some_and(|detection| detection.hint().is_some()));
-    let ended = block_on(handle.probe_stream(&b"RIFF"[..])).err();
+    let ended = block_on(handle.probe_stream(&b"garbage of no format"[..])).err();
     assert!(ended.is_some_and(|error| error.hint().is_some()));
     let future = handle.probe_reader(Cursor::new(Vec::new()));
     assert!(is_send(&future));

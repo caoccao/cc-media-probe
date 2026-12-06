@@ -1,0 +1,95 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! Near misses: each fixture with the one field changed that its rule checks, which no entry then matches, or which
+//! a family then matches as its sources say (`docs/design/detection.md` section 12).
+
+use super::fixtures::fixture;
+use super::support::detected;
+use crate::Format;
+use crate::model::DetectionOutcome;
+
+/// The fixture of `format` with the bytes at `at` replaced by `bytes`.
+fn changed(format: &Format, at: usize, bytes: &[u8]) -> Vec<u8> {
+  let mut fixture = fixture(format);
+  fixture[at..at.saturating_add(bytes.len())].copy_from_slice(bytes);
+  fixture
+}
+
+#[test]
+fn refuses_each_near_miss_of_a_certain_signature() {
+  let cases: Vec<(&str, Vec<u8>)> = vec![
+    ("another DocType", changed(&Format::Matroska, 29, b"b")),
+    ("Ogg of version 1", changed(&Format::Ogg, 4, &[1])),
+    ("Ogg's first page continuing a packet", changed(&Format::Ogg, 5, &[3])),
+    ("FLAC whose first block is padding", changed(&Format::Flac, 4, &[0x81])),
+    ("RF64 without ds64", changed(&Format::Rf64, 12, b"fmt ")),
+    ("CAF of version 2", changed(&Format::CoreAudioFormat, 4, &[0, 2])),
+    ("CAF with a flag", changed(&Format::CoreAudioFormat, 6, &[0, 1])),
+    ("WavPack of version 0x401", changed(&Format::WavPack, 8, &[0x01, 0x04])),
+    ("AMR's magic without its line feed", changed(&Format::Amr, 5, b" ")),
+    (
+      "an MPEG-2 pack without a marker",
+      changed(&Format::MpegProgramStream, 6, &[0]),
+    ),
+    (
+      "a pack followed by no start code",
+      changed(&Format::MpegProgramStream, 16, &[2]),
+    ),
+    (
+      "a pack followed by a slice",
+      changed(&Format::MpegProgramStream, 17, &[1]),
+    ),
+    ("MPEG video of aspect code 0", changed(&Format::MpegVideo, 7, &[0x03])),
+    (
+      "MPEG video of frame rate code 9",
+      changed(&Format::MpegVideo, 7, &[0x39]),
+    ),
+    (
+      "MPEG video without its marker bit",
+      changed(&Format::MpegVideo, 10, &[0xC0]),
+    ),
+    ("VC-1 of the main profile", changed(&Format::Vc1, 4, &[0x9A])),
+    ("VC-1 of a reserved level", changed(&Format::Vc1, 4, &[0xEA])),
+    (
+      "Dirac whose first parse code ends the sequence",
+      changed(&Format::Dirac, 4, &[0x10]),
+    ),
+    ("IVF of version 1", changed(&Format::Ivf, 4, &[1])),
+    ("FLV with a reserved flag", changed(&Format::Flv, 4, &[0x0D])),
+    ("FLV whose first tag size is not 0", changed(&Format::Flv, 12, &[1])),
+    ("RealMedia of object version 2", changed(&Format::RealMedia, 9, &[2])),
+    ("RealAudio of version 2", changed(&Format::RealAudio, 5, &[2])),
+    ("ASF of another GUID", changed(&Format::Asf, 15, &[0x6D])),
+    ("DVD-Video of another identifier", changed(&Format::DvdVideo, 9, b"XYZ")),
+    ("TTA of the TTA2 format in development", changed(&Format::Tta, 3, b"2")),
+  ];
+  for (description, bytes) in cases {
+    assert_eq!(detected(&bytes).outcome(), &DetectionOutcome::Unknown, "{description}");
+  }
+}
+
+#[test]
+fn gives_the_family_where_no_entry_lists_the_type() {
+  let unknown_brand = detected(&changed(&Format::Mp4, 23, b"0"));
+  assert_eq!(unknown_brand.outcome(), &DetectionOutcome::FamilyOnly);
+  assert_eq!(unknown_brand.format(), Some(&Format::IsoBaseMedia));
+  assert_eq!(unknown_brand.confidence(), None);
+  let unknown_form = detected(&changed(&Format::Avi, 8, b"CDXA"));
+  assert_eq!(unknown_form.outcome(), &DetectionOutcome::FamilyOnly);
+  assert_eq!(unknown_form.format(), Some(&Format::Riff));
+}

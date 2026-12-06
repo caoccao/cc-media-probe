@@ -26,7 +26,11 @@ no_exhaustive_match! {
   Codec { H264, H265, H266, Av1, Vp8, Vp9, Mpeg1Video, Mpeg2Video, Aac, MpegAudio, Ac3, EnhancedAc3, Ac4, Dts, TrueHd,
     MeridianLosslessPacking, Flac, Opus, Vorbis, Pcm, WebVtt, Pgs, Unknown, Unrecognized(..);
     if any(fuzzing, cc_media_probe_repository) => Toy }
-  Format { Matroska, WebM, Mp4, ThreeGpp, ThreeGpp2, F4v, QuickTime, Avi, IsoBaseMedia, Riff, Unrecognized(..);
+  Format { Matroska, WebM, Mp4, ThreeGpp, ThreeGpp2, F4v, QuickTime, Avi, MicroDvd, VobButtons, Amr, Ogg, Flac,
+    MpegTransportStream, MpegProgramStream, Wave, Rf64, Bw64, Wave64, CoreAudioFormat, MpegAudio, Adts, Adif, Ac3,
+    EnhancedAc3, Dts, TrueHd, Tta, WavPack, H264, H265, H266, Av1, MpegVideo, Vc1, Dirac, Dv, Ivf, Flv, RealMedia,
+    RealAudio, Asf, SubRip, SubStationAlpha, WebVtt, Usf, VobSub, Pgs, HdmvTextSubtitle, DvdVideo, IsoBaseMedia, Riff,
+    Unrecognized(..);
     if any(fuzzing, cc_media_probe_repository) => Toy }
   Limit { BytesRead, WorkingMemory, HeaderBytesPerStream, RetainedData, RetainedPayloads, DecompressedOutput,
     WorkUnits, NestingDepth, Streams, Diagnostics, CompanionRequests, SourcesOpened, Unrecognized(..) }

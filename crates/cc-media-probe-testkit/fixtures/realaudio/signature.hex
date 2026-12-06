@@ -1,0 +1,10 @@
+description: the minimal signature of RealAudio: the header of version 4
+source: multimedia-wiki-realmedia, RealAudio
+target: detection
+outcome: identified
+---
+## multimedia-wiki-realmedia: the RealAudio header
+2e 72 61 fd             # ".ra" and 0xFD
+00 04                   # version: 4
+00 00                   # unused
+".ra4"                  # the version 4 signature

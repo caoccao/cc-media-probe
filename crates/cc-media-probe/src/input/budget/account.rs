@@ -37,7 +37,8 @@ use crate::{Limit, Limits};
 /// A charge of working memory is an attempt that marks nothing, since a cache block beyond the first is optional
 /// and one that does not fit stops nothing. A buffer that the probe requires is charged through `require`, which
 /// marks the working memory exhausted only when the buffer still does not fit once the sources gave back their
-/// optional memory ("Optional memory gives way").
+/// optional memory ("Optional memory gives way"), or through `giving_way`, which marks nothing, where its refusal
+/// stops no activity.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Budget {
   limits: Limits,
@@ -71,6 +72,7 @@ impl Budget {
   }
 
   /// The limits of the probe.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn limits(&self) -> &Limits {
     &self.limits
   }
@@ -89,24 +91,28 @@ impl Budget {
   /// The bytes of `wanted` bytes of output that the decompressed output still allows an inflate to write: all of
   /// them, fewer, or none, in which case it writes nothing ("Limits are exact").
   #[cfg(feature = "zlib")]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn output_allowance(&self, wanted: usize) -> usize {
     left_of(self.limits.decompressed_output(), self.decompressed_output, wanted)
   }
 
   /// Counts `bytes` more bytes that an inflate wrote, which its allowance allowed.
   #[cfg(feature = "zlib")]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn count_output(&mut self, bytes: usize) {
     self.decompressed_output = self.decompressed_output.saturating_add(widen(bytes));
   }
 
   /// The work units that the limit still allows, which a parser's call may examine at most (plan section 7.4, "Bound
   /// on repeated work").
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn remaining_work(&self) -> u64 {
     self.limits.work_units().saturating_sub(self.work_units)
   }
 
   /// Charges `units` work units, or marks them exhausted and names the limit when they would not fit, so that an
   /// allowance of exactly the work present completes it.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn charge_work(&mut self, units: u64) -> Result<(), Limit> {
     let Some(total) = self
       .work_units
@@ -122,6 +128,7 @@ impl Budget {
 
   /// Charges `bytes` of retained data, which the report or an error's partial data will keep, or marks it exhausted
   /// and names the limit when they would not fit, since what they are for is then not kept.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn charge_retained(&mut self, bytes: u64) -> Result<(), Limit> {
     self.try_charge_retained(bytes).inspect_err(|limit| self.exhaust(limit))
   }
@@ -205,6 +212,22 @@ impl Budget {
   pub(crate) fn require<Value>(
     &mut self,
     room: Option<&mut dyn Room>,
+    charge: impl FnMut(&mut Budget) -> Result<Value, Limit>,
+  ) -> Result<Value, Limit> {
+    let result = self.giving_way(room, charge);
+    if let Err(limit) = &result {
+      self.exhaust(limit);
+    }
+    result
+  }
+
+  /// Runs `charge` as `require` does, `room` giving back optional memory a step at a time while the working memory
+  /// refuses it, but marks nothing where it still fails: for a buffer whose refusal stops no activity, as detection's
+  /// store of the bytes that it read, which then only lacks the bytes that the buffer would have held, and whose
+  /// outcome names the limit where those bytes decide (plan section 7.5, "Optional memory gives way").
+  pub(crate) fn giving_way<Value>(
+    &mut self,
+    room: Option<&mut dyn Room>,
     mut charge: impl FnMut(&mut Budget) -> Result<Value, Limit>,
   ) -> Result<Value, Limit> {
     let mut result = charge(self);
@@ -212,9 +235,6 @@ impl Budget {
       while matches!(result, Err(Limit::WorkingMemory)) && room.make_room(self) {
         result = charge(self);
       }
-    }
-    if let Err(limit) = &result {
-      self.exhaust(limit);
     }
     result
   }

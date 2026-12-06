@@ -1,0 +1,14 @@
+description: the minimal signature of RealMedia: the file header of object version 0
+source: realnetworks-rmff, the RealMedia file header; multimedia-wiki-realmedia for the byte order
+target: detection
+outcome: identified
+---
+## realnetworks-rmff: the RealMedia file header, big-endian
+".RMF"                  # object_id
+00 00 00 12             # size: 18
+00 00                   # object_version: 0
+00 00 00 00             # file_version
+00 00 00 04             # num_headers: 4
+
+## realnetworks-rmff: the properties header
+"PROP"                  # object_id

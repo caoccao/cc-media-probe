@@ -18,10 +18,10 @@
 //! The skip over a leading ID3v2 tag (plan Phase 3, task 15; plan section 7.2): the recognition of a tag's header by
 //! the pattern of section 3.1 of each version of the specification (`id3-v2-2`, `id3-v2-3` and
 //! `id3-v2-4-structure`), and a bounded skip over the tag from its header alone, which reads none of its frames.
-//! Reading the tag is plan Phase 11's. Detection skips a leading tag where a format allows one from plan Phase 3, task
-//! 18, and FLAC from plan Phase 9; until then the skip is compiled in repository builds and fuzzing alone, as the
-//! input layer that it reads is, and its caller is the ID3v2 skip's fuzzing entry point, as the maintainer chose at
-//! task 15 on 2026-12-01.
+//! Reading the tag is plan Phase 11's. Detection reads a leading tag's header where a format allows one from plan
+//! Phase 3, task 18, so the header's reader is compiled in every build; the skip, which reads through the input
+//! layer, waits for FLAC in plan Phase 9, and until then it is compiled in repository builds and fuzzing alone, its
+//! caller the ID3v2 skip's fuzzing entry point, as the maintainer chose at task 15 on 2026-12-01.
 //!
 //! As the maintainer chose then, every header that the pattern matches is a tag, whatever its major version, whose
 //! size bounds it, and the footer of version 4 alone adds its 10 bytes; one tag is skipped, the one at the position
@@ -31,8 +31,12 @@
 
 mod constants;
 mod header;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod skip;
 
+pub(crate) use constants::HEADER_LENGTH as ID3V2_HEADER_LENGTH;
+pub(crate) use header::Id3v2Header;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use skip::{Id3v2Ending, LeadingId3v2, id3v2_ending, leading_id3v2};
 
 #[cfg(test)]

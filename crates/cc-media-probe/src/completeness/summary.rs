@@ -189,8 +189,8 @@ impl fmt::Display for Completeness {
 }
 
 /// The status of each part of a completeness, which a walker sets before the reasons and the record are added.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[derive(Clone, Debug)]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) struct Statuses {
   /// Whether detection ran in full.
   pub(crate) detection: DetectionStatus,
@@ -210,10 +210,10 @@ pub(crate) struct Statuses {
   pub(crate) companions: CompanionStatus,
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Completeness {
   /// The completeness of these statuses, kept reasons and record, which the caller makes agree (`json-output.md`
   /// section 7.2).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn new(statuses: Statuses, reasons: Vec<PartReason>, record: LimitRecord) -> Completeness {
     let Statuses {
       detection,

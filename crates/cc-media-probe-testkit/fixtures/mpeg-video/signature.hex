@@ -1,0 +1,14 @@
+description: the minimal signature of MPEG-1/2 video: a sequence header, then a sequence extension's start
+source: itu-t-h-262, sections 6.2.2.1 and 6.3.3
+target: detection
+outcome: identified
+---
+## itu-t-h-262 section 6.2.2.1: sequence_header()
+00 00 01 b3             # sequence_header_code
+2d 02 40                # horizontal_size_value: 720; vertical_size_value: 576
+33                      # aspect_ratio_information: 3; frame_rate_code: 3
+ff ff e0 18             # bit_rate_value, marker_bit, vbv_buffer_size_value, constrained_parameters_flag, load_intra_quantiser_matrix, load_non_intra_quantiser_matrix
+
+## itu-t-h-262 section 6.2.2.3: sequence_extension()
+00 00 01 b5             # extension_start_code
+14 8a                   # extension_start_code_identifier and the fields after it

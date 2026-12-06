@@ -260,6 +260,7 @@ impl<Raw: RawSequential> InternalSource for Window<Raw> {
   }
 
   /// Every byte that the input gave was delivered, in order from position 0.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn delivered_before(&self, position: u64) -> bool {
     position <= self.delivered
   }
@@ -279,6 +280,7 @@ impl<Raw: RawSequential> InternalSource for Window<Raw> {
     Some(widen(self.sizes.prefix))
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn end_detection(&mut self) {
     self.detecting = false;
     self.prefix.truncate(self.pinned);
@@ -293,6 +295,7 @@ impl<Raw: RawSequential> InternalSource for Window<Raw> {
     self.pinned = 0;
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn bytes_read(&self) -> u64 {
     self.delivered
   }

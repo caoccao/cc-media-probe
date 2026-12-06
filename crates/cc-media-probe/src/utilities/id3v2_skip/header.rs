@@ -60,21 +60,29 @@ impl Id3v2Header {
   }
 
   /// Whether `bytes`, those that a short read gave, can begin a header: each matches the pattern where it stands.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn can_begin(bytes: &[u8]) -> bool {
+    Id3v2Header::least(bytes).is_some()
+  }
+
+  /// The header whose first bytes are `bytes`, at most a header's length, with each byte that they lack at its least,
+  /// where they match the pattern: a tag at least that long, as detection reads a header that its bytes end inside
+  /// (`docs/design/detection.md` section 5.4).
+  pub(crate) fn least(bytes: &[u8]) -> Option<Id3v2Header> {
     let mut header = LEAST_HEADER;
-    let Some(start) = header.get_mut(..bytes.len()) else {
-      return false;
-    };
+    let start = header.get_mut(..bytes.len())?;
     start.copy_from_slice(bytes);
-    Id3v2Header::read(&header).is_some()
+    Id3v2Header::read(&header)
   }
 
   /// The major version.
+  #[cfg(any(test, fuzzing, cc_media_probe_repository))]
   pub(crate) fn major_version(self) -> u8 {
     self.major_version
   }
 
   /// The revision number.
+  #[cfg(any(test, fuzzing, cc_media_probe_repository))]
   pub(crate) fn revision(self) -> u8 {
     self.revision
   }

@@ -117,7 +117,6 @@ impl PartReason {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl PartReason {
   /// The reason that `part` fell short, of no stream and no source in particular.
   pub(crate) fn new(part: Part, reason: Reason) -> PartReason {
@@ -146,6 +145,7 @@ impl PartReason {
 
   /// The same reason with `detail`, whose text it takes over rather than copies (plan section 7.5, "Changing
   /// owner"): `None` drops the detail, as the record keeps a part's first reason (`api.md` section 5.3).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn detailed(mut self, detail: Option<String>) -> PartReason {
     self.reason = self.reason.detailed(detail);
     self

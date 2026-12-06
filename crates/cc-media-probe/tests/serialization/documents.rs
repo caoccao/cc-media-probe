@@ -30,7 +30,8 @@ use serde_json::{Value, json};
 
 use crate::fixtures::{document, entry, error_record, generator, reads_document, report, usage, with, without};
 
-/// The entries of an empty input and of bytes that match nothing, each an error record of this version's probe.
+/// The entries of an empty input, which detection cannot decide, and of bytes that match nothing, each an error record
+/// of this version's probe.
 fn error_entries() -> Vec<DocumentEntry> {
   [&b""[..], &b"not media"[..]]
     .into_iter()
@@ -68,14 +69,15 @@ fn a_document_read_back_gives_its_entries() {
     assert_eq!(entry.input().display(), "input.bin");
     assert_eq!(entry.outcome(), &EntryOutcome::Error);
     assert!(entry.report().is_none() && entry.detection().is_none());
-    assert_eq!(entry.error().unwrap().kind().as_str(), "unknown_format");
+    let kind = ["format_not_determined", "unknown_format"][index];
+    assert_eq!(entry.error().unwrap().kind().as_str(), kind);
   }
 }
 
 #[test]
 fn a_document_has_its_members_in_the_order_of_section_3() {
   // Written as text, since `serde_json::Value` orders a map's members by name. An absent member is omitted.
-  let entry = error_entries().swap_remove(0);
+  let entry = error_entries().swap_remove(1);
   let text = serde_json::to_string(&Document::from_results(Generator::new("catalog", "1"), vec![entry])).unwrap();
   let start = concat!(
     r#"{"schema_version":"1.0","generator":{"name":"catalog","version":"1"},"results":["#,

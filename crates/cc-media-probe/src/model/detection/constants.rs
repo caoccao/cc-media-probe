@@ -35,6 +35,19 @@ pub const FILE_NAME_NAME: &str = "file_name";
 /// The serialized name of `HintOrigin::FormatOption`.
 pub const FORMAT_OPTION_NAME: &str = "format_option";
 
+/// The confidence of a signature that only its format writes, read whole (`docs/design/detection.md` section 4).
+pub const CERTAIN_CONFIDENCE: u8 = 100;
+/// The confidence of a weak signature confirmed by its full run of consecutive units (`docs/design/detection.md`
+/// section 4).
+pub const HIGH_CONFIDENCE: u8 = 80;
+/// The confidence of a weak signature's run that the input's end cut short after two whole units or more, of a box or
+/// atom without the brand that names its format, and of an entry that a probe's error lists where its rule waits
+/// (`docs/design/detection.md` section 4).
+pub const MEDIUM_CONFIDENCE: u8 = 50;
+/// The confidence of a single whole unit of a weak signature, after which the input ended (`docs/design/detection.md`
+/// section 4).
+pub const LOW_CONFIDENCE: u8 = 25;
+
 /// The largest confidence (`api.md` section 8).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const LARGEST_CONFIDENCE: u8 = 100;

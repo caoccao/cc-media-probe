@@ -1,0 +1,16 @@
+description: the minimal signature of IVF: the file header of a VP8 stream
+source: multimedia-wiki-ivf
+target: detection
+outcome: identified
+---
+## multimedia-wiki-ivf: the file header, little-endian
+"DKIF"                  # signature
+00 00                   # version: 0
+20 00                   # length of header: 32
+"VP80"                  # codec FourCC
+40 01                   # width: 320
+f0 00                   # height: 240
+1e 00 00 00             # frame rate: 30
+01 00 00 00             # time scale: 1
+01 00 00 00             # number of frames: 1
+00 00 00 00             # unused

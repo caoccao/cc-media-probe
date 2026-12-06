@@ -1,8 +1,9 @@
 {
   "candidates": [],
   "cause_messages": [],
-  "kind": "unknown_format",
-  "message": "the format is unknown",
+  "format": "flac",
+  "kind": "unsupported_format",
+  "message": "the format is not supported",
   "record": {
     "exhausted": [],
     "first_reasons": [],

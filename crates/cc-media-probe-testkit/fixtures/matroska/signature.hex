@@ -1,0 +1,22 @@
+description: the minimal signature of Matroska: an EBML header whose DocType is "matroska", then a Segment's element header
+source: RFC 8794, sections 4, 8.1 and 11.2; RFC 9559, sections 4.3 and 5.1
+target: detection
+outcome: identified
+---
+## RFC 8794 section 11.2.1: the EBML header element
+1a 45 df a3             # EBML Element ID
+a3                      # EBML Element Data Size, a VINT of one octet
+
+## RFC 8794 sections 11.2.2 to 11.2.8: the children of the EBML header
+42 86 81 01             # EBMLVersion: 1
+42 f7 81 01             # EBMLReadVersion: 1
+42 f2 81 04             # EBMLMaxIDLength: 4
+42 f3 81 08             # EBMLMaxSizeLength: 8
+42 82 88                # DocType's ID and size: 8 octets
+"matroska"              # DocType
+42 87 81 04             # DocTypeVersion: 4
+42 85 81 02             # DocTypeReadVersion: 2
+
+## RFC 9559 section 5.1 and RFC 8794 section 6.2: the Segment element
+18 53 80 67             # Segment Element ID
+01 ff ff ff ff ff ff ff # Element Data Size: unknown, every data bit set

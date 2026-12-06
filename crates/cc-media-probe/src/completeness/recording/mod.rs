@@ -21,8 +21,9 @@
 //! the `Baseline` that a format states; the completeness and the fixed-size record that a report or an error keeps;
 //! and what a probe records of detection, with the same recorder.
 //!
-//! The toy format's walker is its first caller, and the only one until a format of the published build walks a file,
-//! so it is compiled in repository builds and for fuzzing alone until then, as the input layer is. A part, a state
+//! The toy format's walker is its first caller, and detection, whose errors keep what it recorded, the first in the
+//! published build, from plan Phase 3, task 18; what only the toy walker records stays compiled for repository builds
+//! and fuzzing alone until a format of the published build walks a file. A part, a state
 //! or an ending that no walk of this build reaches joins with its first caller, as the maintainer chose the same day:
 //! the reasons of a stream and the header states other than `identified` with the header assembler of task 16, and
 //! the companions that a resolver completes or cuts short with plan Phase 14.
@@ -30,12 +31,16 @@
 mod building;
 mod charging;
 mod detection;
+mod recorded;
 mod shortfalls;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod statuses;
 mod stream_reasons;
 
 pub(crate) use detection::insufficient_reason;
-pub(crate) use shortfalls::{Listing, RecordedReason, Shortfalls};
+pub(crate) use recorded::{Listing, RecordedReason};
+pub(crate) use shortfalls::Shortfalls;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use statuses::Baseline;
 
 #[cfg(test)]

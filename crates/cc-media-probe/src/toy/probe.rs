@@ -36,7 +36,7 @@ use super::walker::{Walk, walk_file};
 use crate::completeness::{Part, Reason, ReasonKind, Shortfalls, insufficient_reason};
 use crate::error::{CandidateCheck, Established, Observations};
 use crate::input::{Budget, InternalSource};
-use crate::model::{Confidence, Detection, Usage};
+use crate::model::{Confidence, Detection};
 use crate::prober::Requests;
 use crate::source::{PrimaryInput, SourceEntry, SourceIdentifier, SourceOutcome};
 use crate::{Error, Format, MediaReport, Prober};
@@ -63,9 +63,17 @@ pub(crate) async fn probe<Source: InternalSource>(
   let mut detection = Shortfalls::of_detection(Requests::of(prober));
   let first_element = match detect(source, &mut walk.budget).await {
     Ok(Ok(first_element)) => first_element,
+    // Bytes that rule the toy format out are the detection inventory's to judge, under the same budget.
+    Ok(Err(Rejection::Unknown)) => {
+      return Err(
+        prober
+          .probe_inventory(source, path, &mut walk.budget, &mut detection)
+          .await,
+      );
+    }
     Ok(Err(rejection)) => {
       source.release(&mut walk.budget);
-      return Err(rejected(rejection, prober, &mut walk.budget, &mut detection));
+      return Err(rejected(rejection, &mut walk.budget, &mut detection));
     }
     Err(failure) => {
       source.release(&mut walk.budget);
@@ -139,8 +147,9 @@ pub(crate) async fn probe<Source: InternalSource>(
   ))
 }
 
-/// Detects the toy format in `source` with the options of `prober`: identified by its header and its first element's
-/// code, or matching nothing, or with too few bytes to decide, for the input's end or a limit.
+/// Detects the toy format in `source`, the file at `path` where the library opened one, with the options of `prober`:
+/// identified by its header and its first element's code, or with too few bytes to decide, for the input's end or a
+/// limit; bytes that rule it out are the detection inventory's to judge, under the same budget.
 ///
 /// # Errors
 ///
@@ -148,9 +157,13 @@ pub(crate) async fn probe<Source: InternalSource>(
 pub(crate) async fn detect_format<Source: InternalSource>(
   source: &mut Source,
   prober: &Prober,
+  path: Option<&Path>,
 ) -> Result<Detection, Error> {
   let mut budget = Budget::new(prober.limits());
   let detected = detect(source, &mut budget).await;
+  if matches!(detected, Ok(Err(Rejection::Unknown))) {
+    return prober.detect_inventory(source, path, &mut budget).await;
+  }
   source.release(&mut budget);
   let usage = budget.usage();
   match detected {
@@ -159,15 +172,15 @@ pub(crate) async fn detect_format<Source: InternalSource>(
       Confidence::of(IDENTIFIED_CONFIDENCE),
       usage,
     )),
-    Ok(Err(Rejection::Unknown)) => Ok(detection_unmatched(prober, usage)),
     // A forward-only input whose bytes would put the first element's code beyond its pinned prefix needs no length
     // that it can give, so it gives none.
     Ok(Err(Rejection::InsufficientData { needed, limit, .. })) => {
       Ok(Detection::insufficient(needed, Some(insufficient_reason(limit)), usage))
     }
-    // The first element's code lies beyond the pinned prefix: no longer input decides, and no reason of an
-    // insufficient detection names the unreadable range (`api.md` section 8).
-    Ok(Err(Rejection::Unavailable { .. })) => Ok(Detection::insufficient(None, None, usage)),
+    // The first element's code lies beyond the pinned prefix, or the bytes rule the toy format out, which the
+    // inventory judged above: no longer input decides, and no reason of an insufficient detection names the
+    // unreadable range (`api.md` section 8).
+    Ok(Err(Rejection::Unavailable { .. } | Rejection::Unknown)) => Ok(Detection::insufficient(None, None, usage)),
     Err(failure) => {
       let mut detection = Shortfalls::of_detection(Requests::of(prober));
       Err(Error::failed_in_detection(failure, &mut budget, &mut detection, 0))
@@ -175,38 +188,38 @@ pub(crate) async fn detect_format<Source: InternalSource>(
   }
 }
 
-/// The detection of bytes that match no format, with the hint of `prober`'s format option.
-fn detection_unmatched(prober: &Prober, usage: Usage) -> Detection {
-  crate::detect::detect(prober.format_hint(), usage)
-}
-
 /// The error of a probe whose detection found no toy file, for `rejection`, with the record of `detection`, what
 /// detection recorded of its checks, which the cause of the one check of the toy format's detection stops. Too few
 /// bytes, and a code that cannot be checked, name where reading stopped, as the second review of plan Phase 3, task
 /// 6, asked, which read the four bytes `CCTo` without it; a limit that refused a read is exhausted, and stopped
 /// detection, as the record's pairs say of each check's cause that the error keeps. Detection of a toy file gives no
-/// diagnostic, so its record counts none.
-fn rejected(rejection: Rejection, prober: &Prober, budget: &mut Budget, detection: &mut Shortfalls) -> Error {
+/// diagnostic, so its record counts none. Bytes that rule the toy format out reach the detection inventory before
+/// this, so they end where a code cannot be checked, which no probe reaches.
+fn rejected(rejection: Rejection, budget: &mut Budget, detection: &mut Shortfalls) -> Error {
   match rejection {
-    Rejection::Unknown => Error::unknown_format(&detection_unmatched(prober, budget.usage())),
     Rejection::InsufficientData { stop, limit, .. } => {
       let insufficient = insufficient_reason(limit);
       detection.stop(budget, &[Part::Detection], &insufficient);
       let record = detection.record(budget, 0);
       Error::format_not_determined(Some(insufficient), Vec::new(), Some(stop), budget.usage(), record)
     }
-    Rejection::Unavailable { stop } => {
-      let unavailable = Reason::of_kind(ReasonKind::RangeUnavailable);
-      detection.stop(budget, &[Part::Detection], &unavailable);
-      let record = detection.record(budget, 0);
-      let candidates = vec![CandidateCheck::not_checkable(
-        Format::Toy,
-        Confidence::of(UNCHECKED_CONFIDENCE),
-        unavailable,
-      )];
-      Error::format_not_determined(None, candidates, Some(stop), budget.usage(), record)
-    }
+    Rejection::Unavailable { stop } => unavailable(Some(stop), budget, detection),
+    Rejection::Unknown => unavailable(None, budget, detection),
   }
+}
+
+/// The error of a probe whose first element's code lies beyond a forward-only input's pinned prefix, where reading
+/// stopped at `stop`: the toy format a candidate that could not be checked.
+fn unavailable(stop: Option<u64>, budget: &mut Budget, detection: &mut Shortfalls) -> Error {
+  let unavailable = Reason::of_kind(ReasonKind::RangeUnavailable);
+  detection.stop(budget, &[Part::Detection], &unavailable);
+  let record = detection.record(budget, 0);
+  let candidates = vec![CandidateCheck::not_checkable(
+    Format::Toy,
+    Confidence::of(UNCHECKED_CONFIDENCE),
+    Some(unavailable),
+  )];
+  Error::format_not_determined(None, candidates, stop, budget.usage(), record)
 }
 
 /// What a walk that stopped before the stream inventory observed: its diagnostics, which name no stream, since none
@@ -369,7 +382,9 @@ mod tests {
     let unknown = probed(&mut Memory::new(b"RIFF\0\0\0\0WAVE"), &hinted).unwrap_err();
     assert_eq!(unknown.kind(), &ErrorKind::UnknownFormat);
     assert_eq!(unknown.hint().map(Hint::format), Some(&Format::Avi));
-    assert_eq!(unknown.usage().bytes_read(), 12);
+    // The toy format's detection copies the 12 bytes, and the detection inventory, which they leave to judge, copies
+    // the first eight again from bytes in memory, whose size of 0 rules every RIFF form out before its form type.
+    assert_eq!(unknown.usage().bytes_read(), 20);
     let short = probed(&mut Memory::new(b"CCTo"), &hinted).unwrap_err();
     assert_eq!(short.kind(), &ErrorKind::FormatNotDetermined);
     assert_eq!(short.reason().map(Reason::kind), Some(&ReasonKind::TruncatedInput));
@@ -450,13 +465,21 @@ mod tests {
   #[test]
   fn detects_each_outcome_and_fails_with_its_source() {
     let prober = Prober::new();
-    let detected = |bytes: &[u8]| poll_once(detect_format(&mut Memory::new(bytes), &prober)).unwrap();
+    let detected = |bytes: &[u8]| poll_once(detect_format(&mut Memory::new(bytes), &prober, None)).unwrap();
     let identified = detected(&titled()).unwrap();
     assert_eq!(identified.outcome(), &DetectionOutcome::Identified);
     assert_eq!(identified.format(), Some(&Format::Toy));
     assert_eq!(identified.confidence().map(|confidence| confidence.value()), Some(100));
     assert_eq!(identified.usage().bytes_read(), 16);
-    assert_eq!(detected(b"RIFF").unwrap().outcome(), &DetectionOutcome::Unknown);
+    // bytes that rule the toy format out are the inventory's to judge: a RIFF header that the input's end cut
+    assert_eq!(
+      detected(b"RIFF").unwrap().outcome(),
+      &DetectionOutcome::InsufficientData
+    );
+    assert_eq!(
+      detected(b"garbage of no format").unwrap().outcome(),
+      &DetectionOutcome::Unknown
+    );
     let short = detected(b"CCToy").unwrap();
     assert_eq!(
       (short.outcome(), short.bytes_needed()),
@@ -469,20 +492,20 @@ mod tests {
       chunk: 8,
     };
     let mut forward = Window::sized(Forward(Cursor::new(&padded)), sizes);
-    let unchecked = poll_once(detect_format(&mut forward, &prober)).unwrap().unwrap();
+    let unchecked = poll_once(detect_format(&mut forward, &prober, None)).unwrap().unwrap();
     assert_eq!(unchecked.outcome(), &DetectionOutcome::InsufficientData);
     assert_eq!(
       (unchecked.bytes_needed(), unchecked.insufficient_reason()),
       (None, None)
     );
     let mut failing = Scripted::failing(&padded, 2, io::ErrorKind::TimedOut);
-    let (failed, _) = run(detect_format(&mut failing, &prober));
+    let (failed, _) = run(detect_format(&mut failing, &prober, None));
     assert_eq!(failed.unwrap_err().kind(), &ErrorKind::SourceFailed);
     // `00 01` as the offset's first bytes put the first code beyond a forward-only input's prefix of 64 KiB, so no
     // length that the input could give decides, while the same bytes in memory need 65,540.
     let cut = b"CCToy\0\x01\0\0\x01";
     let mut forward = Window::new(Forward(Cursor::new(cut)));
-    let beyond = poll_once(detect_format(&mut forward, &prober)).unwrap().unwrap();
+    let beyond = poll_once(detect_format(&mut forward, &prober, None)).unwrap().unwrap();
     assert_eq!(
       (beyond.outcome(), beyond.bytes_needed()),
       (&DetectionOutcome::InsufficientData, None)
@@ -785,7 +808,9 @@ mod tests {
       file.resize(65_535, 0);
       file.extend_from_slice(code);
       let mut forward = Window::new(Forward(Cursor::new(file)));
-      poll_once(detect_format(&mut forward, &Prober::new())).unwrap().unwrap()
+      poll_once(detect_format(&mut forward, &Prober::new(), None))
+        .unwrap()
+        .unwrap()
     };
     assert_eq!(crossing(b"XXXX\0\0\0\0").outcome(), &DetectionOutcome::Unknown);
     let unchecked = crossing(b"TITL\0\0\0\0");

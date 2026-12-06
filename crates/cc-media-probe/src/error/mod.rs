@@ -28,7 +28,6 @@ mod candidates;
 mod constants;
 #[cfg(feature = "serde")]
 mod detection_stops;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod endings;
 mod input_output_kind;
 mod input_output_kinds;
@@ -46,7 +45,6 @@ mod references;
 
 pub use crate::completeness::Reason;
 pub use candidate_check::{CandidateCheck, CheckState};
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use endings::Established;
 pub use kind::ErrorKind;
 pub use live::Error;

@@ -1,0 +1,14 @@
+description: the minimal signature of BW64: the BW64 header, its form type and a first chunk
+source: itu-r-bs-2088-2, sections 3.1 and 3.2
+target: detection
+outcome: identified
+---
+## itu-r-bs-2088-2, sections 3.1 and 3.2: the BW64 chunk's header and form type
+"BW64"                  # ckID
+ff ff ff ff             # ckSize
+"WAVE"                  # form type
+
+## microsoft-riff-mci-1-0, chapter 2: a chunk
+"ds64"                  # ckID
+10 00 00 00             # ckSize: 16
+00 * 16                 # ckData

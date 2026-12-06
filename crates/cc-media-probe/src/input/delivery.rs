@@ -93,6 +93,7 @@ pub(crate) struct Failure {
   pub(crate) cause: io::Error,
   /// The bytes of the range of a fill that it filled before the read failed, from the range's start: 0 for a
   /// failure outside a fill and for one at its first byte (`fill!`).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) filled: usize,
 }
 
@@ -100,15 +101,19 @@ impl Failure {
   /// The read at `position`, or the query of the length where it is none, that failed with `cause`.
   pub(crate) fn new(position: Option<u64>, cause: io::Error) -> Failure {
     // no byte filled before it, outside a fill, until `after` says otherwise
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     let filled = 0;
     Failure {
       position,
       cause,
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
       filled,
     }
   }
 
-  /// The failure of a fill that filled `filled` bytes of its range before it.
+  /// The failure of a fill that filled `filled` bytes of its range before it, which only the toy walker reads until
+  /// a format of the published build keeps the bytes before a failure.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn after(self, filled: usize) -> Failure {
     Failure { filled, ..self }
   }

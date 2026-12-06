@@ -1,0 +1,14 @@
+description: the minimal signature of RF64: the RF64 header, its form type and a first chunk
+source: ebu-tech-3306-v1-1, section 2 and annex A.2
+target: detection
+outcome: identified
+---
+## ebu-tech-3306-v1-1, section 2 and annex A.2: the RF64 chunk's header and form type
+"RF64"                  # ckID
+ff ff ff ff             # ckSize
+"WAVE"                  # form type
+
+## microsoft-riff-mci-1-0, chapter 2: a chunk
+"ds64"                  # ckID
+10 00 00 00             # ckSize: 16
+00 * 16                 # ckData

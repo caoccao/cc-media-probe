@@ -190,8 +190,11 @@ fn reads_no_byte_past_any_allowance_from_any_input_and_names_the_limit_where_it_
 #[test]
 fn judges_the_one_byte_that_an_allowance_of_one_gives_a_forward_only_input() {
   let file = typical_file();
-  let unknown = reading(1).detect_stream(Cursor::new(b"XCToy".to_vec())).unwrap();
-  assert_eq!(unknown.outcome(), &DetectionOutcome::Unknown);
+  // The one byte rules the toy format out, and the detection inventory needs more than the allowance gives.
+  let ruled_out = reading(1).detect_stream(Cursor::new(b"XCToy".to_vec())).unwrap();
+  assert_eq!(ruled_out.outcome(), &DetectionOutcome::InsufficientData);
+  let limit = ruled_out.insufficient_reason().and_then(|reason| reason.limit());
+  assert_eq!((limit, ruled_out.usage().bytes_read()), (Some(&Limit::BytesRead), 1));
   let insufficient = reading(1).detect_stream(Cursor::new(file)).unwrap();
   assert_eq!(insufficient.outcome(), &DetectionOutcome::InsufficientData);
   let reason = insufficient.insufficient_reason().and_then(|reason| reason.limit());

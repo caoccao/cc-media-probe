@@ -44,6 +44,11 @@ form_record! {
 }
 
 impl Candidate {
+  /// The candidate of `format` at `confidence`.
+  pub(crate) fn new(format: Format, confidence: Confidence) -> Candidate {
+    Candidate { format, confidence }
+  }
+
   /// The candidate's format.
   #[must_use]
   pub fn format(&self) -> &Format {

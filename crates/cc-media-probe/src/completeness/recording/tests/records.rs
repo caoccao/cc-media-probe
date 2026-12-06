@@ -184,8 +184,12 @@ fn pairs_with_detection_each_limit_that_a_check_s_cause_names() {
   let mut budget = Budget::new(&Limits::new());
   let unavailable = of(ReasonKind::RangeUnavailable);
   let candidates = vec![
-    CandidateCheck::not_checkable(Format::Toy, Confidence::of(90), unavailable.clone()),
-    CandidateCheck::not_checkable(Format::Mp4, Confidence::of(80), Reason::exhausted(Limit::BytesRead)),
+    CandidateCheck::not_checkable(Format::Toy, Confidence::of(90), Some(unavailable.clone())),
+    CandidateCheck::not_checkable(
+      Format::Mp4,
+      Confidence::of(80),
+      Some(Reason::exhausted(Limit::BytesRead)),
+    ),
   ];
   let mut detection = Shortfalls::of_detection(ALL);
   for cause in candidates.iter().filter_map(CandidateCheck::reason) {

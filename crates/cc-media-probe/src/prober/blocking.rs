@@ -28,8 +28,7 @@ use crate::{Detection, Error, MediaReport};
 
 impl Prober {
   /// Probes the file at `path`, and opens no other file (R18). Its final component is the file-name hint unless
-  /// the builder sets one; detection consults that hint from plan gate G3.5 on, as
-  /// [`Prober::with_file_name_hint`] says.
+  /// the builder sets one, which detection consults as [`Prober::with_file_name_hint`] says.
   ///
   /// # Errors
   ///
@@ -48,9 +47,8 @@ impl Prober {
   /// # }
   /// ```
   pub fn probe_file(&self, path: impl AsRef<Path>) -> Result<MediaReport, Error> {
-    let path = path.as_ref();
-    let file = File::open(path).map_err(Error::not_opened)?;
-    self.probe_blocking(connect::file(self, file), Some(path))
+    let file = File::open(path.as_ref()).map_err(Error::not_opened)?;
+    self.run_blocking(connect::file(self, file), Some(path.as_ref()))
   }
 
   /// Probes a seekable reader, the whole input from its byte 0, wherever the reader stands. Pass `&mut reader` to
@@ -60,7 +58,7 @@ impl Prober {
   ///
   /// As [`Prober::probe_file`], with `SourceFailed` for a reader that fails.
   pub fn probe_reader<Reader: Read + Seek>(&self, reader: Reader) -> Result<MediaReport, Error> {
-    self.probe_blocking(connect::seekable(reader), None)
+    self.run_blocking(connect::seekable(reader), None)
   }
 
   /// Probes a forward-only reader, such as standard input, from where it stands, through the sliding window of
@@ -70,7 +68,7 @@ impl Prober {
   ///
   /// As [`Prober::probe_file`], with `SourceFailed` for a reader that fails.
   pub fn probe_stream<Reader: Read>(&self, reader: Reader) -> Result<MediaReport, Error> {
-    self.probe_blocking(connect::forward(reader), None)
+    self.run_blocking(connect::forward(reader), None)
   }
 
   /// Probes bytes in memory, from their position 0. The report owns copies of what it keeps.
@@ -79,7 +77,7 @@ impl Prober {
   ///
   /// As [`Prober::probe_file`], without `SourceFailed`, since bytes in memory never fail.
   pub fn probe_bytes(&self, bytes: &[u8]) -> Result<MediaReport, Error> {
-    self.probe_blocking(connect::memory(bytes), None)
+    self.run_blocking(connect::memory(bytes), None)
   }
 
   /// Probes the caller's own positional source, from its position 0. Pass `&mut source` to keep it.
@@ -89,11 +87,11 @@ impl Prober {
   /// As [`Prober::probe_file`], with `SourceFailed` for a source that fails, in a read or in `length()`, with an
   /// error other than `ErrorKind::Interrupted`, which keeps that error as its cause.
   pub fn probe_source<Source: PositionalSource>(&self, source: Source) -> Result<MediaReport, Error> {
-    self.probe_blocking(connect::positional(source), None)
+    self.run_blocking(connect::positional(source), None)
   }
 
   /// Detects the format of the file at `path`, whose final component is the file-name hint unless the builder
-  /// sets one; detection consults that hint from plan gate G3.5 on, as [`Prober::with_file_name_hint`] says.
+  /// sets one, which detection consults as [`Prober::with_file_name_hint`] says.
   /// Detection never opens a companion.
   ///
   /// # Errors
@@ -109,8 +107,8 @@ impl Prober {
   /// # }
   /// ```
   pub fn detect_file(&self, path: impl AsRef<Path>) -> Result<Detection, Error> {
-    let file = File::open(path).map_err(Error::not_opened)?;
-    self.detect_blocking(connect::file(self, file))
+    let file = File::open(path.as_ref()).map_err(Error::not_opened)?;
+    self.run_blocking(connect::file(self, file), Some(path.as_ref()))
   }
 
   /// Detects the format of a seekable reader, from its byte 0 as [`Prober::probe_reader`] reads it. Pass
@@ -120,7 +118,7 @@ impl Prober {
   ///
   /// `SourceFailed` for a reader that fails, and nothing else.
   pub fn detect_reader<Reader: Read + Seek>(&self, reader: Reader) -> Result<Detection, Error> {
-    self.detect_blocking(connect::seekable(reader))
+    self.run_blocking(connect::seekable(reader), None)
   }
 
   /// Detects the format of a forward-only reader, from where it stands, reading only the pinned prefix. Pass
@@ -130,7 +128,7 @@ impl Prober {
   ///
   /// `SourceFailed` for a reader that fails, and nothing else.
   pub fn detect_stream<Reader: Read>(&self, reader: Reader) -> Result<Detection, Error> {
-    self.detect_blocking(connect::forward(reader))
+    self.run_blocking(connect::forward(reader), None)
   }
 
   /// Detects the format of bytes in memory.
@@ -150,7 +148,7 @@ impl Prober {
   /// # }
   /// ```
   pub fn detect_bytes(&self, bytes: &[u8]) -> Result<Detection, Error> {
-    self.detect_blocking(connect::memory(bytes))
+    self.run_blocking(connect::memory(bytes), None)
   }
 
   /// Detects the format of the caller's own positional source, from its position 0. Pass `&mut source` to keep it.
@@ -159,7 +157,7 @@ impl Prober {
   ///
   /// `SourceFailed` for a source that fails, and nothing else.
   pub fn detect_source<Source: PositionalSource>(&self, source: Source) -> Result<Detection, Error> {
-    self.detect_blocking(connect::positional(source))
+    self.run_blocking(connect::positional(source), None)
   }
 }
 
@@ -173,29 +171,36 @@ mod tests {
   use crate::{Detection, Error, ErrorKind, Format, Prober};
 
   #[test]
-  fn ends_every_blocking_probe_with_an_unknown_format() {
+  fn ends_every_blocking_probe_at_detection() {
     let prober = Prober::new();
-    let mut cursor = Cursor::new(vec![0_u8; 16]);
+    let mut cursor = Cursor::new(b"garbage of no format".to_vec());
     let outcomes = [
-      prober.probe_reader(&mut cursor).err(),
-      prober.probe_stream(io::empty()).err(),
-      prober.probe_bytes(b"\x1a\x45\xdf\xa3").err(),
-      prober.probe_source(Ranges::new(b"data")).err(),
+      (prober.probe_reader(&mut cursor).err(), ErrorKind::UnknownFormat),
+      (prober.probe_stream(io::empty()).err(), ErrorKind::FormatNotDetermined),
+      (
+        prober.probe_bytes(b"\x1a\x45\xdf\xa3").err(),
+        ErrorKind::FormatNotDetermined,
+      ),
+      (
+        prober.probe_source(Ranges::new(b"DVDVIDEO-VMG")).err(),
+        ErrorKind::UnsupportedFormat,
+      ),
     ];
-    for error in outcomes {
-      assert_eq!(error.as_ref().map(Error::kind), Some(&ErrorKind::UnknownFormat));
+    for (error, kind) in outcomes {
+      assert_eq!(error.as_ref().map(Error::kind), Some(&kind));
     }
-    assert_eq!(cursor.position(), 0);
+    // the seekable path read the input from its start, through the block cache
+    assert_eq!(cursor.position(), 20);
   }
 
   #[test]
-  fn detects_nothing_in_every_blocking_input() {
+  fn gives_the_hint_of_bytes_that_match_nothing_in_every_blocking_input() {
     let prober = Prober::new().with_format_hint(Format::Matroska);
     let outcomes = [
-      prober.detect_reader(Cursor::new([0_u8; 4])).ok(),
-      prober.detect_stream(io::empty()).ok(),
-      prober.detect_bytes(&[]).ok(),
-      prober.detect_source(Ranges::new(b"")).ok(),
+      prober.detect_reader(Cursor::new(b"garbage of no format")).ok(),
+      prober.detect_stream(Cursor::new(b"garbage of no format")).ok(),
+      prober.detect_bytes(b"garbage of no format").ok(),
+      prober.detect_source(Ranges::new(b"garbage of no format")).ok(),
     ];
     for detection in outcomes {
       assert_eq!(
@@ -209,7 +214,7 @@ mod tests {
   fn opens_the_file_before_it_detects() -> io::Result<()> {
     let directory = TemporaryDirectory::new()?;
     let path = directory.join("movie.bin");
-    std::fs::write(&path, b"RIFF")?;
+    std::fs::write(&path, b"garbage of no format")?;
     let probed = Prober::new().probe_file(&path).err();
     let detected = Prober::new().detect_file(&path).ok();
     assert_eq!(probed.as_ref().map(Error::kind), Some(&ErrorKind::UnknownFormat));
@@ -217,6 +222,15 @@ mod tests {
       detected.as_ref().map(Detection::outcome),
       Some(&DetectionOutcome::Unknown)
     );
+    // the file's name is a hint where its bytes match nothing
+    let named = directory.join("movie.mkv");
+    std::fs::write(&named, b"garbage of no format")?;
+    let hinted = Prober::new().detect_file(&named).ok();
+    let hint = hinted
+      .as_ref()
+      .and_then(Detection::hint)
+      .map(crate::model::Hint::format);
+    assert_eq!(hint, Some(&Format::Matroska));
     Ok(())
   }
 

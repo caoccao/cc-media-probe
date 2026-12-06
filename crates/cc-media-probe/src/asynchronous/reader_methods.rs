@@ -38,7 +38,7 @@ macro_rules! reader_methods {
         reader: Reader,
       ) -> Result<MediaReport, Error> {
         let source = $crate::prober::connect::$seekable(reader);
-        self.prober.probe_async(source, None).await
+        self.prober.run_awaited(source, None).await
       }
 
       /// Probes a forward-only reader from where it stands, as [`Prober::probe_stream`] probes a blocking one. Pass
@@ -51,7 +51,7 @@ macro_rules! reader_methods {
       /// As [`Prober::probe_stream`].
       pub async fn probe_stream<Reader: AsyncRead + Unpin>(&self, reader: Reader) -> Result<MediaReport, Error> {
         let source = $crate::prober::connect::$forward(reader);
-        self.prober.probe_async(source, None).await
+        self.prober.run_awaited(source, None).await
       }
 
       /// Detects the format of a seekable reader, from its byte 0. Pass `&mut reader` to keep it, or
@@ -67,7 +67,7 @@ macro_rules! reader_methods {
       ) -> Result<Detection, Error> {
         self
           .prober
-          .detect_async($crate::prober::connect::$seekable(reader))
+          .run_awaited($crate::prober::connect::$seekable(reader), None)
           .await
       }
 
@@ -82,7 +82,7 @@ macro_rules! reader_methods {
       pub async fn detect_stream<Reader: AsyncRead + Unpin>(&self, reader: Reader) -> Result<Detection, Error> {
         self
           .prober
-          .detect_async($crate::prober::connect::$forward(reader))
+          .run_awaited($crate::prober::connect::$forward(reader), None)
           .await
       }
     }

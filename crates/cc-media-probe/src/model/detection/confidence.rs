@@ -40,6 +40,48 @@ impl Confidence {
   }
 }
 
+impl Confidence {
+  /// 100, the confidence of a signature that only its format writes, read whole, such as the EBML header of a
+  /// Matroska file (`docs/design/detection.md` section 4).
+  ///
+  /// ```
+  /// use cc_media_probe::model::Confidence;
+  ///
+  /// assert_eq!(Confidence::CERTAIN.value(), 100);
+  /// ```
+  pub const CERTAIN: Confidence = Confidence(super::constants::CERTAIN_CONFIDENCE);
+
+  /// 80, the confidence of a weak signature confirmed by its full run of consecutive units, such as three MPEG audio
+  /// frames whose headers agree.
+  ///
+  /// ```
+  /// use cc_media_probe::model::Confidence;
+  ///
+  /// assert!(Confidence::HIGH < Confidence::CERTAIN);
+  /// ```
+  pub const HIGH: Confidence = Confidence(super::constants::HIGH_CONFIDENCE);
+
+  /// 50, the confidence of a weak signature's run that the input's end cut short after two whole units or more, of a
+  /// box or atom without the brand that names its format, and of an entry that a probe's error lists where its rule
+  /// waits, which detection did not decide.
+  ///
+  /// ```
+  /// use cc_media_probe::model::Confidence;
+  ///
+  /// assert_eq!(Confidence::MEDIUM.to_string(), "50");
+  /// ```
+  pub const MEDIUM: Confidence = Confidence(super::constants::MEDIUM_CONFIDENCE);
+
+  /// 25, the confidence of a single whole unit of a weak signature, after which the input ended.
+  ///
+  /// ```
+  /// use cc_media_probe::model::Confidence;
+  ///
+  /// assert!(Confidence::LOW < Confidence::MEDIUM);
+  /// ```
+  pub const LOW: Confidence = Confidence(super::constants::LOW_CONFIDENCE);
+}
+
 impl fmt::Display for Confidence {
   /// Writes the number.
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

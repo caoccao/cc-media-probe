@@ -68,6 +68,7 @@ pub(super) fn charge(text: Option<&String>) -> u64 {
 
 /// Gives up the place of `detail`'s reason in the report's list, which kept it where `listing` says so: its charge,
 /// the entry's and the text's, is returned with the text.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) fn unlist(budget: &mut Budget, listing: Listing, detail: &mut Option<String>) {
   if listing == Listing::Kept {
     budget.release_retained(charge(detail.take().as_ref()));
@@ -77,6 +78,7 @@ pub(super) fn unlist(budget: &mut Budget, listing: Listing, detail: &mut Option<
 /// Settles `recorded`, a reason that waited for the stream inventory, which the walk reached: the report's list keeps
 /// it within the retained data, which is checked first, and its text moves from the working memory to the retained
 /// data; one that the list cannot keep is counted, its text freed and the limit that refused it marked exhausted.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) fn settle(budget: &mut Budget, recorded: &mut RecordedReason) {
   let held = recorded.detail.as_ref().map_or(0, |text| widen(text.capacity()));
   match budget.try_charge_retained(charge(recorded.detail.as_ref())) {

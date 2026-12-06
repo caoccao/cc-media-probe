@@ -21,9 +21,20 @@ use std::fmt;
 
 use super::SupportLevel;
 use super::constants::{
-  AVI_NAME, AVI_TITLE, F4V_NAME, F4V_TITLE, ISO_BASE_MEDIA_NAME, ISO_BASE_MEDIA_TITLE, MATROSKA_NAME, MATROSKA_TITLE,
-  MP4_NAME, MP4_TITLE, QUICKTIME_NAME, QUICKTIME_TITLE, RIFF_NAME, RIFF_TITLE, THREE_GPP_NAME, THREE_GPP_TITLE,
-  THREE_GPP2_NAME, THREE_GPP2_TITLE, WEBM_NAME, WEBM_TITLE,
+  AC3_NAME, AC3_TITLE, ADIF_NAME, ADIF_TITLE, ADTS_NAME, ADTS_TITLE, AMR_NAME, AMR_TITLE, ASF_NAME, ASF_TITLE,
+  AV1_NAME, AV1_TITLE, AVI_NAME, AVI_TITLE, BW64_NAME, BW64_TITLE, CORE_AUDIO_FORMAT_NAME, CORE_AUDIO_FORMAT_TITLE,
+  DIRAC_NAME, DIRAC_TITLE, DTS_NAME, DTS_TITLE, DV_NAME, DV_TITLE, DVD_VIDEO_NAME, DVD_VIDEO_TITLE, ENHANCED_AC3_NAME,
+  ENHANCED_AC3_TITLE, F4V_NAME, F4V_TITLE, FLAC_NAME, FLAC_TITLE, FLV_NAME, FLV_TITLE, H264_NAME, H264_TITLE,
+  H265_NAME, H265_TITLE, H266_NAME, H266_TITLE, HDMV_TEXT_SUBTITLE_NAME, HDMV_TEXT_SUBTITLE_TITLE, ISO_BASE_MEDIA_NAME,
+  ISO_BASE_MEDIA_TITLE, IVF_NAME, IVF_TITLE, MATROSKA_NAME, MATROSKA_TITLE, MICRODVD_NAME, MICRODVD_TITLE, MP4_NAME,
+  MP4_TITLE, MPEG_AUDIO_NAME, MPEG_AUDIO_TITLE, MPEG_PROGRAM_STREAM_NAME, MPEG_PROGRAM_STREAM_TITLE,
+  MPEG_TRANSPORT_STREAM_NAME, MPEG_TRANSPORT_STREAM_TITLE, MPEG_VIDEO_NAME, MPEG_VIDEO_TITLE, OGG_NAME, OGG_TITLE,
+  PGS_NAME, PGS_TITLE, QUICKTIME_NAME, QUICKTIME_TITLE, REALAUDIO_NAME, REALAUDIO_TITLE, REALMEDIA_NAME,
+  REALMEDIA_TITLE, RF64_NAME, RF64_TITLE, RIFF_NAME, RIFF_TITLE, SUBRIP_NAME, SUBRIP_TITLE, SUBSTATION_ALPHA_NAME,
+  SUBSTATION_ALPHA_TITLE, THREE_GPP_NAME, THREE_GPP_TITLE, THREE_GPP2_NAME, THREE_GPP2_TITLE, TRUEHD_NAME,
+  TRUEHD_TITLE, TTA_NAME, TTA_TITLE, USF_NAME, USF_TITLE, VC1_NAME, VC1_TITLE, VOB_BUTTONS_NAME, VOB_BUTTONS_TITLE,
+  VOBSUB_NAME, VOBSUB_TITLE, WAVE_NAME, WAVE_TITLE, WAVE64_NAME, WAVE64_TITLE, WAVPACK_NAME, WAVPACK_TITLE, WEBM_NAME,
+  WEBM_TITLE, WEBVTT_NAME, WEBVTT_TITLE,
 };
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::constants::{TOY_NAME, TOY_TITLE};
@@ -74,6 +85,90 @@ string_enumeration! {
     QuickTime => QUICKTIME_NAME, QUICKTIME_TITLE,
     /// AVI, of the RIFF family.
     Avi => AVI_NAME, AVI_TITLE,
+    /// MicroDVD, subtitle lines that start with their first and last frame numbers.
+    MicroDvd => MICRODVD_NAME, MICRODVD_TITLE,
+    /// VobButtons, a file of DVD menu buttons, which only a file-name hint names (R22).
+    VobButtons => VOB_BUTTONS_NAME, VOB_BUTTONS_TITLE,
+    /// AMR and AMR-WB speech in their storage format (RFC 4867).
+    Amr => AMR_NAME, AMR_TITLE,
+    /// Ogg (RFC 3533).
+    Ogg => OGG_NAME, OGG_TITLE,
+    /// Native FLAC (RFC 9639).
+    Flac => FLAC_NAME, FLAC_TITLE,
+    /// The MPEG-2 transport stream (ITU-T H.222.0), in packets of 188 bytes, source packets of 192 and packets of 204.
+    MpegTransportStream => MPEG_TRANSPORT_STREAM_NAME, MPEG_TRANSPORT_STREAM_TITLE,
+    /// The MPEG-2 program stream (ITU-T H.222.0) and the MPEG-1 system stream (ISO/IEC 11172-1).
+    MpegProgramStream => MPEG_PROGRAM_STREAM_NAME, MPEG_PROGRAM_STREAM_TITLE,
+    /// WAVE, of the RIFF family.
+    Wave => WAVE_NAME, WAVE_TITLE,
+    /// RF64 (EBU Tech 3306).
+    Rf64 => RF64_NAME, RF64_TITLE,
+    /// BW64 (ITU-R BS.2088).
+    Bw64 => BW64_NAME, BW64_TITLE,
+    /// Wave64, a relative of WAVE with 64-bit sizes and GUIDs for its chunk identifiers.
+    Wave64 => WAVE64_NAME, WAVE64_TITLE,
+    /// The Core Audio Format.
+    CoreAudioFormat => CORE_AUDIO_FORMAT_NAME, CORE_AUDIO_FORMAT_TITLE,
+    /// A stream of MPEG-1 or MPEG-2 audio frames, Layers I to III (ISO/IEC 11172-3 and 13818-3).
+    MpegAudio => MPEG_AUDIO_NAME, MPEG_AUDIO_TITLE,
+    /// AAC in ADTS frames (ISO/IEC 13818-7).
+    Adts => ADTS_NAME, ADTS_TITLE,
+    /// AAC after an ADIF header (ISO/IEC 13818-7).
+    Adif => ADIF_NAME, ADIF_TITLE,
+    /// An AC-3 stream (ETSI TS 102 366).
+    Ac3 => AC3_NAME, AC3_TITLE,
+    /// An E-AC-3 stream (ETSI TS 102 366, annex E).
+    EnhancedAc3 => ENHANCED_AC3_NAME, ENHANCED_AC3_TITLE,
+    /// A DTS stream, DTS-HD included (ETSI TS 102 114).
+    Dts => DTS_NAME, DTS_TITLE,
+    /// A TrueHD stream.
+    TrueHd => TRUEHD_NAME, TRUEHD_TITLE,
+    /// TTA, the True Audio format.
+    Tta => TTA_NAME, TTA_TITLE,
+    /// WavPack.
+    WavPack => WAVPACK_NAME, WAVPACK_TITLE,
+    /// An H.264 byte stream (ITU-T H.264, annex B).
+    H264 => H264_NAME, H264_TITLE,
+    /// An H.265 byte stream (ITU-T H.265, annex B).
+    H265 => H265_NAME, H265_TITLE,
+    /// An H.266 byte stream (ITU-T H.266, annex B).
+    H266 => H266_NAME, H266_TITLE,
+    /// AV1 OBUs in the low overhead bitstream format.
+    Av1 => AV1_NAME, AV1_TITLE,
+    /// An MPEG-1 or MPEG-2 video stream (ISO/IEC 11172-2; ITU-T H.262).
+    MpegVideo => MPEG_VIDEO_NAME, MPEG_VIDEO_TITLE,
+    /// A VC-1 stream of the advanced profile (SMPTE ST 421).
+    Vc1 => VC1_NAME, VC1_TITLE,
+    /// A Dirac stream (SMPTE ST 2042-1).
+    Dirac => DIRAC_NAME, DIRAC_TITLE,
+    /// A DV stream of DIF sequences (IEC 61834-2).
+    Dv => DV_NAME, DV_TITLE,
+    /// IVF.
+    Ivf => IVF_NAME, IVF_TITLE,
+    /// FLV.
+    Flv => FLV_NAME, FLV_TITLE,
+    /// RealMedia.
+    RealMedia => REALMEDIA_NAME, REALMEDIA_TITLE,
+    /// RealAudio of the `.ra` header.
+    RealAudio => REALAUDIO_NAME, REALAUDIO_TITLE,
+    /// ASF, the structure of WMV and WMA files.
+    Asf => ASF_NAME, ASF_TITLE,
+    /// SubRip subtitles.
+    SubRip => SUBRIP_NAME, SUBRIP_TITLE,
+    /// SubStation Alpha and Advanced SubStation Alpha subtitles.
+    SubStationAlpha => SUBSTATION_ALPHA_NAME, SUBSTATION_ALPHA_TITLE,
+    /// WebVTT (W3C).
+    WebVtt => WEBVTT_NAME, WEBVTT_TITLE,
+    /// The Universal Subtitle Format.
+    Usf => USF_NAME, USF_TITLE,
+    /// A VobSub index file.
+    VobSub => VOBSUB_NAME, VOBSUB_TITLE,
+    /// Presentation graphic stream subtitles.
+    Pgs => PGS_NAME, PGS_TITLE,
+    /// HDMV text subtitles.
+    HdmvTextSubtitle => HDMV_TEXT_SUBTITLE_NAME, HDMV_TEXT_SUBTITLE_TITLE,
+    /// A DVD-Video information file of the video manager or a title set.
+    DvdVideo => DVD_VIDEO_NAME, DVD_VIDEO_TITLE,
     /// The ISO base media family (ISO/IEC 14496-12), when no known brand names its type.
     IsoBaseMedia => ISO_BASE_MEDIA_NAME, ISO_BASE_MEDIA_TITLE,
     /// The RIFF family, when its form type is not one that this version lists.
@@ -87,21 +182,34 @@ string_enumeration! {
 
 impl Format {
   /// Whether this version probes the format or only detects it, or `None` for a format that a newer version
-  /// wrote. The family `Riff` is detect-only: its walker depends on the specific type, so a probe of the family
-  /// alone ends with the error of kind `UnsupportedFormat` (`api.md` section 5.1).
+  /// wrote. Version `0.1.0` probes Matroska, WebM, the ISO base media family and its formats, and AVI; it detects
+  /// the others, each of which a later release probes (`docs/design/detection.md` section 3). The family `Riff` is
+  /// detect-only: its walker depends on the specific type, so a probe of the family alone ends with the error of
+  /// kind `UnsupportedFormat` (`api.md` section 5.1).
   ///
   /// ```
   /// use cc_media_probe::Format;
   /// use cc_media_probe::model::SupportLevel;
   ///
   /// assert_eq!(Format::Riff.support(), Some(SupportLevel::DetectOnly));
+  /// assert_eq!(Format::Flac.support(), Some(SupportLevel::DetectOnly));
   /// ```
   #[must_use]
   pub fn support(&self) -> Option<SupportLevel> {
     match self {
-      Format::Riff => Some(SupportLevel::DetectOnly),
+      Format::Matroska
+      | Format::WebM
+      | Format::Mp4
+      | Format::ThreeGpp
+      | Format::ThreeGpp2
+      | Format::F4v
+      | Format::QuickTime
+      | Format::Avi
+      | Format::IsoBaseMedia => Some(SupportLevel::Probed),
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
+      Format::Toy => Some(SupportLevel::Probed),
       Format::Unrecognized(_) => None,
-      _ => Some(SupportLevel::Probed),
+      _ => Some(SupportLevel::DetectOnly),
     }
   }
 
@@ -126,6 +234,7 @@ impl Format {
   /// use cc_media_probe::Format;
   ///
   /// assert_eq!(Format::Avi.family(), Some(Format::Riff));
+  /// assert_eq!(Format::Wave.family(), Some(Format::Riff));
   /// assert_eq!(Format::Matroska.family(), None);
   /// ```
   #[must_use]
@@ -134,7 +243,7 @@ impl Format {
       Format::Mp4 | Format::ThreeGpp | Format::ThreeGpp2 | Format::F4v | Format::QuickTime => {
         Some(Format::IsoBaseMedia)
       }
-      Format::Avi => Some(Format::Riff),
+      Format::Avi | Format::Wave => Some(Format::Riff),
       _ => None,
     }
   }
@@ -174,6 +283,58 @@ mod tests {
       (Format::F4v, "f4v", "F4V", Some(Format::IsoBaseMedia)),
       (Format::QuickTime, "quicktime", "QuickTime", Some(Format::IsoBaseMedia)),
       (Format::Avi, "avi", "AVI", Some(Format::Riff)),
+      (Format::MicroDvd, "microdvd", "MicroDVD", None),
+      (Format::VobButtons, "vob_buttons", "VobButtons", None),
+      (Format::Amr, "amr", "AMR", None),
+      (Format::Ogg, "ogg", "Ogg", None),
+      (Format::Flac, "flac", "FLAC", None),
+      (
+        Format::MpegTransportStream,
+        "mpeg_transport_stream",
+        "MPEG Transport Stream",
+        None,
+      ),
+      (
+        Format::MpegProgramStream,
+        "mpeg_program_stream",
+        "MPEG Program Stream",
+        None,
+      ),
+      (Format::Wave, "wave", "WAVE", Some(Format::Riff)),
+      (Format::Rf64, "rf64", "RF64", None),
+      (Format::Bw64, "bw64", "BW64", None),
+      (Format::Wave64, "wave64", "Wave64", None),
+      (Format::CoreAudioFormat, "core_audio_format", "Core Audio Format", None),
+      (Format::MpegAudio, "mpeg_audio", "MPEG Audio", None),
+      (Format::Adts, "adts", "ADTS", None),
+      (Format::Adif, "adif", "ADIF", None),
+      (Format::Ac3, "ac3", "AC-3", None),
+      (Format::EnhancedAc3, "enhanced_ac3", "E-AC-3", None),
+      (Format::Dts, "dts", "DTS", None),
+      (Format::TrueHd, "truehd", "TrueHD", None),
+      (Format::Tta, "tta", "TTA", None),
+      (Format::WavPack, "wavpack", "WavPack", None),
+      (Format::H264, "h264", "H.264", None),
+      (Format::H265, "h265", "H.265", None),
+      (Format::H266, "h266", "H.266", None),
+      (Format::Av1, "av1", "AV1", None),
+      (Format::MpegVideo, "mpeg_video", "MPEG-1/2 Video", None),
+      (Format::Vc1, "vc1", "VC-1", None),
+      (Format::Dirac, "dirac", "Dirac", None),
+      (Format::Dv, "dv", "DV", None),
+      (Format::Ivf, "ivf", "IVF", None),
+      (Format::Flv, "flv", "FLV", None),
+      (Format::RealMedia, "realmedia", "RealMedia", None),
+      (Format::RealAudio, "realaudio", "RealAudio", None),
+      (Format::Asf, "asf", "ASF", None),
+      (Format::SubRip, "subrip", "SubRip", None),
+      (Format::SubStationAlpha, "substation_alpha", "SSA/ASS", None),
+      (Format::WebVtt, "webvtt", "WebVTT", None),
+      (Format::Usf, "usf", "USF", None),
+      (Format::VobSub, "vobsub", "VobSub", None),
+      (Format::Pgs, "pgs", "PGS", None),
+      (Format::HdmvTextSubtitle, "hdmv_text_subtitle", "HDMV TextST", None),
+      (Format::DvdVideo, "dvd_video", "DVD-Video", None),
       (Format::IsoBaseMedia, "iso_base_media", "ISO base media", None),
       (Format::Riff, "riff", "RIFF", None),
     ];
@@ -191,9 +352,29 @@ mod tests {
 
   #[test]
   fn tells_probed_formats_from_detected_ones() {
-    assert_eq!(Format::Matroska.support(), Some(SupportLevel::Probed));
-    assert_eq!(Format::IsoBaseMedia.support(), Some(SupportLevel::Probed));
-    assert_eq!(Format::Riff.support(), Some(SupportLevel::DetectOnly));
+    let probed = [
+      Format::Matroska,
+      Format::WebM,
+      Format::Mp4,
+      Format::ThreeGpp,
+      Format::ThreeGpp2,
+      Format::F4v,
+      Format::QuickTime,
+      Format::Avi,
+      Format::IsoBaseMedia,
+    ];
+    for format in probed {
+      assert_eq!(format.support(), Some(SupportLevel::Probed), "{format}");
+    }
+    for format in [
+      Format::Riff,
+      Format::MicroDvd,
+      Format::Flac,
+      Format::Wave,
+      Format::DvdVideo,
+    ] {
+      assert_eq!(format.support(), Some(SupportLevel::DetectOnly), "{format}");
+    }
   }
 
   #[test]

@@ -1,0 +1,19 @@
+description: the minimal signature of Ogg: a first page that begins a logical bitstream
+source: RFC 3533, section 6
+target: detection
+outcome: identified
+---
+## RFC 3533 section 6: the page header
+"OggS"                  # capture_pattern
+00                      # stream_structure_version: 0
+02                      # header_type_flag: the first page of a logical bitstream
+00 * 8                  # absolute granule position
+01 00 00 00             # stream serial number
+00 00 00 00             # page sequence number
+00 00 00 00             # page checksum
+01                      # page_segments: 1
+13                      # segment_table: one segment of 19 bytes
+
+## RFC 3533 section 6: the segment
+"OpusHead"              # the packet's first bytes
+01 * 11                 # the rest of the packet

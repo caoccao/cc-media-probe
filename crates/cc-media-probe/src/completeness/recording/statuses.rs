@@ -31,6 +31,7 @@ use crate::model::Stream;
 /// `NotAvailableByDesign` or `NotApplicable`; and whether the input expects a companion. Companion lookup ships in
 /// plan Phase 14, so the companions of an input that expects one are `NotEnabled`, whatever else befell them.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) struct Baseline {
   /// The status of the tags where they were requested and nothing cut them short.
   pub(crate) tags: SectionStatus,
@@ -50,6 +51,7 @@ impl Shortfalls {
   /// section `NotRequested` where the caller skipped it, `Incomplete` where it fell short, and its baseline otherwise;
   /// the timing `CutShort` where it fell short; and the companions `NotEnabled` where the input expects one,
   /// `CutShort` where they fell short otherwise, and `NotApplicable` where neither holds.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn statuses(&self, baseline: Baseline, streams: &[Stream]) -> Statuses {
     let short = |part: &Part| self.first_reason(part).is_some();
     let requests = self.requests();

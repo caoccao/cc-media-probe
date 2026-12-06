@@ -1,0 +1,8 @@
+description: the minimal signature of DVD-Video: the identifier of a video title set's information file
+source: dvdinfo-ifo-vts
+target: detection
+outcome: identified
+---
+## dvdinfo-ifo-vts: the video title set information
+"DVDVIDEO-VTS"          # identifier
+00 * 20                 # the fields after it

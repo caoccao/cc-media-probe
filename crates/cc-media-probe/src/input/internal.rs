@@ -44,6 +44,7 @@ pub(crate) trait InternalSource {
   /// Whether the byte just before `position` was delivered and is still known, so that a read at `position` that
   /// gave nothing found the end exactly there: the length is `position` exactly when that byte was delivered, or
   /// `position` is 0 (plan section 7.5, "The end of the input is observed").
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn delivered_before(&self, position: u64) -> bool;
 
   /// The input's length where it states one or a read observed it, which an input asks once: bytes in memory know
@@ -68,6 +69,15 @@ pub(crate) trait InternalSource {
     self.observed_length()
   }
 
+  /// The position at or before which the reads showed the input to end, without a read or a query: the length that
+  /// the source knows, or else the position of a read that gave nothing, which bounds the end without being its
+  /// length where the byte before it was not delivered (`api.md` section 4.4). A read past such a position gives
+  /// nothing without asking the input, so detection takes the end from here, as the second review of plan Phase 3,
+  /// task 18, asked, which read a probe's error give a position that the input was never asked for.
+  fn end_bound(&self) -> Option<u64> {
+    self.known_length()
+  }
+
   /// How far from the input's start detection can read: a forward-only input's pinned prefix, beyond which no range
   /// is available while detection runs (plan section 8.6), and no bound for any other input, which detection reads
   /// anywhere. So detection never asks for a length that no extension of a forward-only input can give, as the second
@@ -78,6 +88,7 @@ pub(crate) trait InternalSource {
 
   /// Ends detection: a forward-only input keeps the bytes that detection read pinned for the walk, which reads them
   /// first (plan section 8.6). Any other input has nothing to do.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn end_detection(&mut self) {}
 
   /// Gives back the source's optional memory, with its charge, and says whether it gave any: a block cache's
@@ -91,5 +102,6 @@ pub(crate) trait InternalSource {
   fn release(&mut self, _budget: &mut Budget) {}
 
   /// The bytes that the input delivered, which the source table's entry and the usage count (plan section 7.5).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn bytes_read(&self) -> u64;
 }

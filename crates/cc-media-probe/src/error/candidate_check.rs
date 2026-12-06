@@ -140,15 +140,15 @@ string_enumeration! {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl CandidateCheck {
-  /// A candidate of `format` at `confidence` whose check could not run for `reason`.
-  pub(crate) fn not_checkable(format: Format, confidence: Confidence, reason: Reason) -> CandidateCheck {
+  /// A candidate of `format` at `confidence` whose check could not run, for `reason` where it has one: none for a
+  /// candidate without a check of its own, or one whose check this build does not run yet (`api.md` section 5.1).
+  pub(crate) fn not_checkable(format: Format, confidence: Confidence, reason: Option<Reason>) -> CandidateCheck {
     CandidateCheck {
       format,
       confidence,
       state: CheckState::NotCheckable,
-      reason: Some(reason),
+      reason,
     }
   }
 }

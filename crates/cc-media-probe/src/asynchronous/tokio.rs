@@ -57,8 +57,8 @@ reader_methods!(TokioProber, tokio_seekable, tokio_forward);
 
 impl TokioProber<'_> {
   /// Opens the file at `path` with Tokio's `File` and probes it as a seekable reader. Its final component is the
-  /// file-name hint unless the builder sets one; detection consults that hint from plan gate G3.5 on, as
-  /// [`Prober::with_file_name_hint`] says. Dropping the future stops the probe, but an open or a read already
+  /// file-name hint unless the builder sets one, which detection consults as [`Prober::with_file_name_hint`] says.
+  /// Dropping the future stops the probe, but an open or a read already
   /// handed to Tokio's blocking pool runs to its end there, as
   /// [the rule of cancellation](crate::asynchronous#cancellation) says.
   ///
@@ -71,15 +71,13 @@ impl TokioProber<'_> {
   /// When the future is polled outside a Tokio runtime: Tokio runs file operations on the blocking pool of the
   /// runtime, and panics without one.
   pub async fn probe_file(&self, path: impl AsRef<Path>) -> Result<MediaReport, Error> {
-    let path = path.as_ref();
-    let file = File::open(path).await.map_err(Error::not_opened)?;
-    let source = crate::prober::connect::tokio_file(self.prober, file);
-    self.prober.probe_async(source, Some(path)).await
+    let source = self.open(path.as_ref()).await?;
+    self.prober.run_awaited(source, Some(path.as_ref())).await
   }
 
   /// Opens the file at `path` with Tokio's `File` and detects its format as a seekable reader's. Its final
-  /// component is the file-name hint unless the builder sets one; detection consults that hint from plan gate G3.5
-  /// on, as [`Prober::with_file_name_hint`] says. It never fails for a recognized detect-only format. Dropping the
+  /// component is the file-name hint unless the builder sets one, which detection consults as
+  /// [`Prober::with_file_name_hint`] says. It never fails for a recognized detect-only format. Dropping the
   /// future stops the detection, with what [`TokioProber::probe_file`] says of an operation on the blocking pool.
   ///
   /// # Errors
@@ -90,11 +88,14 @@ impl TokioProber<'_> {
   ///
   /// When the future is polled outside a Tokio runtime, as [`TokioProber::probe_file`] says.
   pub async fn detect_file(&self, path: impl AsRef<Path>) -> Result<Detection, Error> {
+    let source = self.open(path.as_ref()).await?;
+    self.prober.run_awaited(source, Some(path.as_ref())).await
+  }
+
+  /// The file at `path`, opened through Tokio and connected to the internal source.
+  async fn open(&self, path: &Path) -> Result<crate::prober::connect::TokioFile, Error> {
     let file = File::open(path).await.map_err(Error::not_opened)?;
-    self
-      .prober
-      .detect_async(crate::prober::connect::tokio_file(self.prober, file))
-      .await
+    Ok(crate::prober::connect::tokio_file(self.prober, file))
   }
 }
 
@@ -197,15 +198,15 @@ mod tests {
   async fn probes_every_tokio_input_with_the_default_options() -> io::Result<()> {
     let directory = TemporaryDirectory::new()?;
     let path = directory.join("movie.bin");
-    std::fs::write(&path, b"ftyp")?;
+    std::fs::write(&path, b"garbage of no format")?;
     let probed = [
-      probe_reader(Cursor::new(b"ftyp")).await.err(),
-      probe_stream(tokio::io::empty()).await.err(),
+      probe_reader(Cursor::new(b"garbage of no format")).await.err(),
+      probe_stream(Cursor::new(b"garbage of no format")).await.err(),
       probe_file(&path).await.err(),
     ];
     let detected = [
-      detect_reader(Cursor::new(b"ftyp")).await.ok(),
-      detect_stream(tokio::io::empty()).await.ok(),
+      detect_reader(Cursor::new(b"garbage of no format")).await.ok(),
+      detect_stream(Cursor::new(b"garbage of no format")).await.ok(),
       detect_file(&path).await.ok(),
     ];
     for error in probed {
@@ -224,16 +225,20 @@ mod tests {
   async fn keeps_the_options_of_the_prober() {
     let prober = Prober::new().with_format_hint(Format::Mp4);
     let handle = prober.tokio();
-    let mut cursor = Cursor::new(vec![0_u8; 8]);
+    let mut cursor = Cursor::new(b"garbage of no format".to_vec());
     let detection = handle.detect_reader(&mut cursor).await.ok();
     assert_eq!(
       detection.as_ref().map(Detection::outcome),
       Some(&DetectionOutcome::HintOnly)
     );
-    assert_eq!(cursor.position(), 0);
-    let stream = handle.clone().detect_stream(Box::pin(tokio::io::empty())).await.ok();
+    assert_eq!(cursor.position(), 20);
+    let stream = handle
+      .clone()
+      .detect_stream(Box::pin(Cursor::new(b"garbage of no format")))
+      .await
+      .ok();
     assert!(stream.is_some_and(|detection| detection.hint().is_some()));
-    let ended = handle.probe_stream(&b"ftyp"[..]).await.err();
+    let ended = handle.probe_stream(&b"garbage of no format"[..]).await.err();
     assert!(ended.is_some_and(|error| error.hint().is_some()));
     let future = handle.probe_reader(Cursor::new(Vec::new()));
     assert!(is_send(&future));

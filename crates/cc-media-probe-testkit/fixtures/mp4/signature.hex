@@ -1,0 +1,16 @@
+description: the minimal signature of MP4: a file type box whose brands name it, then a movie box's header
+source: iso-iec-14496-12.md, the box header and the ftyp row; mp4ra-brands, mp41
+target: detection
+outcome: identified
+---
+## iso-iec-14496-12.md, the box header and the FileTypeBox (ftyp)
+00 00 00 18             # size: 24
+"ftyp"                  # type
+"isom"                  # major_brand
+00 00 02 00             # minor_version
+"isom"                  # compatible_brands
+"mp41"                  # compatible_brands
+
+## iso-iec-14496-12.md, the box header: the MovieBox
+00 00 00 08             # size: 8
+"moov"                  # type

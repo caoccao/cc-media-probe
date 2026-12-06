@@ -21,9 +21,9 @@
 //!
 //! Hexadecimal text is the form of bytes in the report (`json-output.md` section 5.6), so it is compiled with the
 //! `serde` feature, and the exact form of a path uses it too, on a platform that has one (`api.md` section 6.15).
-//! Repository builds and fuzzing compile its bytes for the toy report's raw codec code too, and the conversions
-//! between sizes and positions for the input layer, which only they compile until plan Phase 3, task 18. They compile
-//! the readers and the checksums too, whose callers until a format of the published build reads with them are the toy
+//! Repository builds and fuzzing compile its bytes for the toy report's raw codec code too; every build compiles the
+//! conversions between sizes and positions, which the input layer and detection use from plan Phase 3, task 18. They
+//! compile the readers and the checksums too, whose callers until a format of the published build reads with them are the toy
 //! format's walker and codec and the readers' fuzzing entry point, as the maintainer chose on 2026-11-30.
 //!
 //! The exact fractions, whose parts are naturals of any width, and the four-character codes are compiled in
@@ -41,9 +41,10 @@
 //! which inflates the stream declarations of a compressed element, until a format of the published build inflates, as
 //! the maintainer chose for plan Phase 3, task 14, on 2026-12-01.
 //!
-//! The skip over a leading ID3v2 tag reads through the input layer, so it is compiled in repository builds and
-//! fuzzing, as that layer is, whose caller is the ID3v2 skip's fuzzing entry point until detection skips a tag in plan
-//! Phase 3, task 18, as the maintainer chose for task 15 on 2026-12-01.
+//! The ID3v2 header's reader is compiled in every build, since detection reads a leading tag's header from plan Phase
+//! 3, task 18 (`docs/design/detection.md` section 5.4). The skip over the tag, which reads through the input layer,
+//! is compiled in repository builds and fuzzing, whose caller is the ID3v2 skip's fuzzing entry point until FLAC skips
+//! a tag in plan Phase 9, as the maintainer chose for task 15 on 2026-12-01.
 
 mod constants;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -68,7 +69,6 @@ mod greatest_common_divisor;
   target_os = "xous"
 ))]
 mod hexadecimal;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod id3v2_skip;
 #[cfg(all(feature = "zlib", any(fuzzing, cc_media_probe_repository)))]
 mod inflate;
@@ -78,7 +78,6 @@ mod natural;
 mod readers;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod text;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod widths;
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -105,6 +104,7 @@ pub(crate) use hexadecimal::encode_bytes;
   target_os = "xous"
 ))]
 pub(crate) use hexadecimal::{decode_units, encode};
+pub(crate) use id3v2_skip::{ID3V2_HEADER_LENGTH, Id3v2Header};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use id3v2_skip::{Id3v2Ending, LeadingId3v2, id3v2_ending, leading_id3v2};
 #[cfg(all(feature = "zlib", any(fuzzing, cc_media_probe_repository)))]
@@ -124,5 +124,4 @@ pub(crate) use readers::{
 pub(crate) use text::decodes;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use text::{Decoding, TextFinding, byte_order_mark, decode_text, decode_undeclared};
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use widths::{narrow, widen};

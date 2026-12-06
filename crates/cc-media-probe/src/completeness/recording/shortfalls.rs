@@ -56,8 +56,11 @@
 //! recorded last first (the recorder's `Room`). A text left out so marks the working memory exhausted, without a
 //! part that it stopped, as a path that the retained data cannot hold marks the retained data.
 
-use super::charging::{free_waiting, held, listed, settle, unlist};
+use super::charging::{free_waiting, held, listed};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::charging::{settle, unlist};
 use super::stream_reasons::StreamReasons;
+use super::{Listing, RecordedReason};
 use crate::Limit;
 use crate::completeness::constants::PART_ORDER;
 use crate::completeness::{Part, PartReason, Reason, ReasonKind};
@@ -65,39 +68,6 @@ use crate::input::{Budget, NoOptionalMemory, Room};
 use crate::prober::Requests;
 use crate::source::SourceIdentifier;
 use crate::utilities::widen;
-
-/// A reason that a part fell short, with its detail's text where a counter pays for it, and whether the report's
-/// list of reasons keeps it, which the retained data decides; the record keeps each part's first reason whatever the
-/// list keeps (plan section 7.5).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct RecordedReason {
-  /// The part that fell short, why, without the detail, and the source that failed where a source failure is why.
-  pub(crate) reason: PartReason,
-  /// The text of the reason's detail: charged to the retained data where the list keeps the reason, or to the
-  /// working memory while it waits for the inventory, and none where the list does not keep it or a limit could not
-  /// hold the text.
-  pub(crate) detail: Option<String>,
-  /// Whether the report's list of reasons keeps it.
-  pub(crate) listing: Listing,
-}
-
-/// Whether the report's list of reasons keeps a reason.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Listing {
-  /// The list keeps it, charged to the retained data.
-  Kept,
-  /// The list cannot hold it, so the record counts it among the omitted reasons.
-  Omitted,
-  /// No list exists yet: the reason came before the stream inventory. A walk that reaches the inventory charges it
-  /// then, as the review of plan Phase 3, task 13, asked, which read a reason recorded before the inventory left out
-  /// of the report that the walk went on to build, beside its first reason and no reason counted. A walk that ends
-  /// before the inventory ends the probe with an error whose record keeps only each part's first reason, a fixed
-  /// size, so the reason is neither charged nor counted, as the review of task 7 asked, and charged at no point, as
-  /// the second review of task 9 found a reason charged for a report that the probe never returns, which left the
-  /// error's diagnostic out under a larger retained data. Its detail's text waits in the working memory until the
-  /// walk reaches the inventory or ends.
-  Pending,
-}
 
 /// What a walk records of the parts that it finds.
 #[derive(Debug)]
@@ -143,6 +113,7 @@ impl Shortfalls {
   }
 
   /// The sections that the caller asked for.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn requests(&self) -> Requests {
     self.requests
   }
@@ -158,6 +129,7 @@ impl Shortfalls {
   /// is counted, and the segments that the reasons of streams that the list omits leave empty are released, as the
   /// review of plan revision 115 asked. Only the first call finds a reason waiting, so a walk that says so at every
   /// element scans the reasons once, as the second review of plan Phase 3, task 13, asked.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn reach_inventory(&mut self, budget: &mut Budget) {
     if self.reached_inventory {
       return;
@@ -170,6 +142,7 @@ impl Shortfalls {
   /// Records that `parts` fell short for `reason`, which names no source, as `record_reason` says: before the stream
   /// inventory, its detail's text waits in the working memory, where `room`, the walk's sources, gives back its
   /// optional blocks before a text that does not fit is left out.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn fall_short(&mut self, budget: &mut Budget, room: &mut dyn Room, parts: &[Part], reason: &Reason) {
     self.record_reason(budget, room, parts, reason, (None, None));
   }
@@ -181,6 +154,7 @@ impl Shortfalls {
   /// compressed packets leave unread (plan Phase 3, tasks 14 and 16). A caller records a stream's reason once, as its
   /// header state takes it, as the maintainer chose at the second review of task 14, since one that was not stored is
   /// no longer known.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn fall_short_in_stream(
     &mut self,
     budget: &mut Budget,
@@ -195,6 +169,7 @@ impl Shortfalls {
 
   /// The cause that ended the walk, where one did, without its detail: the first that `stop` or `fail_source`
   /// recorded against a part.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn ended_by(&self) -> Option<&Reason> {
     self.ended_by.as_ref()
   }
@@ -333,6 +308,7 @@ impl Shortfalls {
   }
 
   /// The reasons that the report's list keeps, those of streams stored apart among them.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn kept(&self) -> usize {
     let kept = self.reasons.iter().filter(|recorded| recorded.listing == Listing::Kept);
     kept.count().saturating_add(self.in_streams.kept())
@@ -342,11 +318,13 @@ impl Shortfalls {
   /// allocation and charge the list takes over rather than a copy, as the second review of plan Phase 3, task 13,
   /// asked, which read a list that copied each text that the recorder still held (plan section 7.5, "Changing
   /// owner"). A report's list is built once, at the end of the walk.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn hand_over(&mut self, list: &mut Vec<PartReason>) {
     self.in_order(|recorded| keep(list, recorded));
   }
 
   /// Visits each reason in the order recorded, those of streams stored apart at their places.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn in_order(&mut self, mut visit: impl FnMut(&mut RecordedReason)) {
     let mut in_streams = self.in_streams.iter_mut().peekable();
     for (index, recorded) in self.reasons.iter_mut().enumerate() {
@@ -380,6 +358,7 @@ impl Shortfalls {
   /// Gives up the report's list of reasons, which `limit` kept from being reserved: each reason that it kept is
   /// counted among the omitted ones, which the record then counts, and its charge returned with its text, and the
   /// limit is marked exhausted.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn omit_reasons(&mut self, budget: &mut Budget, limit: &Limit) {
     for recorded in &mut self.reasons {
       unlist(budget, recorded.listing, &mut recorded.detail);
@@ -399,6 +378,7 @@ impl Shortfalls {
   /// the stream 0 of a report of no streams. A limit that one of them paired with a part stands, after them, against
   /// the part of the first reason that names it, or against none, as a limit that stopped no part does. A report is
   /// built past the inventory, where no reason waits with a text.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn forget_streams(&mut self, budget: &mut Budget) {
     self.in_streams.forget(budget);
     let mut forgotten = 0_u64;
@@ -436,16 +416,19 @@ impl Shortfalls {
   /// as the reason of
   /// an error is fixed-size (plan section 7.5), where the second review of that task read an error of a walk stopped
   /// before the inventory carry a text of 256 KiB beside no charge.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn stopped_before_inventory(&self) -> Option<&Reason> {
     self.ended_by.as_ref().filter(|_| !self.reached_inventory)
   }
 
   /// Counts `count` declarations that the walk saw and did not keep.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn omit_declarations(&mut self, count: u64) {
     self.omitted_declarations = self.omitted_declarations.saturating_add(count);
   }
 
   /// Counts `count` external references that the walk found and did not keep.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn omit_references(&mut self, count: u64) {
     self.omitted_references = self.omitted_references.saturating_add(count);
   }
@@ -490,6 +473,7 @@ impl Room for Shortfalls {
 
 /// Moves `recorded` into `list` where the report's list keeps it, with its text, whose allocation and charge the list
 /// takes over rather than a copy.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 fn keep(list: &mut Vec<PartReason>, recorded: &mut RecordedReason) {
   if recorded.listing == Listing::Kept {
     list.push(recorded.reason.clone().detailed(recorded.detail.take()));

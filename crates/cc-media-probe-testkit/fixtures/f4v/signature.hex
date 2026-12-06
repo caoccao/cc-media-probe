@@ -1,0 +1,17 @@
+description: the minimal signature of F4V: a file type box whose brands name it, then a movie box's header
+source: iso-iec-14496-12.md, the box header and the ftyp row; adobe-flv-f4v-10-1, section 2.1
+target: detection
+outcome: identified
+---
+## iso-iec-14496-12.md, the box header and the FileTypeBox (ftyp)
+00 00 00 1c             # size: 28
+"ftyp"                  # type
+"f4v "                  # major_brand
+00 00 02 00             # minor_version
+"isom"                  # compatible_brands
+"mp42"                  # compatible_brands
+"m4v "                  # compatible_brands
+
+## iso-iec-14496-12.md, the box header: the MovieBox
+00 00 00 08             # size: 8
+"moov"                  # type
