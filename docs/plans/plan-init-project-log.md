@@ -11125,3 +11125,34 @@ Four plants did not compile at first, since each left an import or a method unus
 - a diagnostic's logical offset, for Phase 15;
 - the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
 - G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, and its third part and its review among them.
+
+## 2026-12-07 — Gate review of revision 138
+
+**Phase 3, task 18, third part — approved at `de424aa`.** The six subtitle formats use the outcomes and confidence levels approved at G3.5. Their results fit the existing [Rust detection API](../design/api.md#8-detection) and [JSON detection record](../guide/json-output.md#43-detection). Proceed to part 4, which checks ambiguous probe candidates in rank order.
+
+All 89 detection tests passed in this review. They cover the two findings from revision 137. In UTF-8 and UTF-16, USF accepts a middle dot after the first character of an XML name and rejects it at the start. SubRip rejects a fourth millisecond digit and accepts coordinates separated from the end time by whitespace.
+
+**G3.6 — pending Phase 3 delivery.** Task 18 still owes ordered candidate validation. Tasks 19–21 still owe the truncation and mutation harness, fuzz targets and seeds, a benchmark, and the CLI. The gate also needs the architecture document, the detection specification map, and the final resource and coverage results. Review the deferred question of a second NAL access-unit delimiter before the first coded slice at G3.6. See the [Phase 3 exit criteria](plan-init-project.md#phase-3--core-infrastructure).
+
+## 2026-12-07 — GS.1: `pin-project-lite` 0.2.19 in place of the yanked 0.2.17 [CONFIRM]
+
+**Approved.** CI's job "Licenses, advisories and allow-list" failed on every push from 2026-12-04 on, those of `e5b644b`, `d205219`, `0bc2926`, `bb15b4b` and `de424aa`: `cargo deny --locked check` refused `pin-project-lite` 0.2.17 in the lock file, `error[yanked]: detected yanked crate`, under the `yanked = "deny"` of `deny.toml`, while its bans, licenses and sources passed. No other job of the first four runs failed. `node scripts/check.ts` runs no `cargo deny`, so the local checks of those changes passed. The crate comes into the graph through `tokio` 1.54.1, which asks for `^0.2.11`, and through the development dependency `futures-lite` 2.6.1, which asks for `^0.2.0`. The dependency dossier sends every version change through GS.1.
+
+| Question | Answer |
+|---|---|
+| How the yanked version is cleared: the lock file moved to 0.2.19, with the dossier and this log, the spikes' lock files kept; the yanked 0.2.17 ignored in `deny.toml`; or nothing changed, CI failing | 0.2.19 |
+
+**Basis, checked online on 2026-12-07.**
+- crates.io's API: the publisher released 0.2.19 on 2026-12-02 and yanked 0.2.7 to 0.2.18 the same day. Of the crate's 33 versions, 0.2.19, 0.2.6, 0.2.5 and 0.1.12 are not yanked; the other 17 were yanked earlier, their last change dated 2021-03-02. Its license, Apache-2.0 OR MIT, and its declared Rust version, 1.37, are those of 0.2.17.
+- The crate's changelog: 0.2.19 "fixes bugs on parsing where the pin-project-lite incorrectly accepts syntaxes that pin-project rejects", among them `project_replace` and `PinnedDrop` accepted together, and each of 0.2.7 to 0.2.18 "has been yanked due to a bug fixed in 0.2.19". Its preamble: "Releases may yanked if there is a security bug, a soundness bug, or a regression."
+- The OSV database, which includes the RustSec advisories, lists no vulnerability for any version of the crate.
+
+**Changed.**
+- `Cargo.lock`: `pin-project-lite` from 0.2.17 to 0.2.19, by `cargo update -p pin-project-lite --precise 0.2.19`, which the workspace's cooldown of 3 days admits, 0.2.19 having been published on 2026-12-02 at 16:29 UTC. Its checksum is the one crates.io lists. No other entry and no manifest changed.
+- The crate still has a library target and no build script, and its two dependencies, `build-context` and `static_assertions`, are its own development dependencies, so the graph keeps the same crates and D4's list of build scripts is unchanged.
+- `docs/design/dependency-dossier.md`: its status, resolution, evidence and advisories, the note on section 2's releases, and the crate's row there, version 0.2.19, released on 2026-12-02, 4 releases not yanked.
+- The lock files of `spikes/dependency-graph/` and `spikes/tokio-file-access/` keep 0.2.17, the evidence of G1.3 and of the GS.1 of 2026-11-22; CI audits neither. The plan names no version of the crate and is unchanged.
+
+**Verification.**
+- `cargo deny --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok.
+- `node scripts/check.ts`: all checks passed.

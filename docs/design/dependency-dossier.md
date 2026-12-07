@@ -2,10 +2,10 @@
 
 The evidence for gate G1.3 of the [development plan](../plans/plan-init-project.md): every crate and tool proposed in D5 to D7, and the pure-Rust verification of D4 for the graph of the two published crates. The choices come from the maintainer's answers of 2026-11-21, and the approval followed the same day; both are recorded in the [development log](../plans/plan-init-project-log.md).
 
-- **Status:** approved at G1.3 on 2026-11-21. Each manifest gains its dependencies in the phase that first uses them; until then no manifest of the workspace names any of these crates. Any other crate, tool or version change goes through GS.1, and this document is updated with it. The GitHub Actions of section 1.7 were approved through GS.1 on 2026-11-21. The Linux and Windows results of sections 3.3 and 3.4 were added from CI on 2026-11-22. `cargo-dupes` and `jscpd`, the duplicate-code checks of R36, were approved through GS.1 on 2026-11-22. Tokio's `fs` feature (section 1.1) and the test-file tools of section 1.8 were approved through GS.1 on 2026-11-22. `mkfifo`, the host utility of one Unix test of the test kit (section 1.9), was approved through GS.1 on 2026-11-29.
-- **Resolved:** 2026-11-21, by Cargo 1.100.0 with the workspace's dependency cooldown of 3 days. Every version below is the newest release that the cooldown admits.
-- **Evidence:** the spike [`spikes/dependency-graph/`](../../spikes/dependency-graph/README.md). It copies the two published crates with exactly the dependencies and features approved here, together with the development and fuzzing dependencies. Its lock file pins every version in this document.
-- **Advisories:** none. On 2026-11-21 the OSV database, which includes the RustSec advisories, listed no vulnerability for any of the 78 crate versions in the spike's lock file, or for the three npm packages of section 6.
+- **Status:** approved at G1.3 on 2026-11-21. Each manifest gains its dependencies in the phase that first uses them; until then no manifest of the workspace names any of these crates. Any other crate, tool or version change goes through GS.1, and this document is updated with it. The GitHub Actions of section 1.7 were approved through GS.1 on 2026-11-21. The Linux and Windows results of sections 3.3 and 3.4 were added from CI on 2026-11-22. `cargo-dupes` and `jscpd`, the duplicate-code checks of R36, were approved through GS.1 on 2026-11-22. Tokio's `fs` feature (section 1.1) and the test-file tools of section 1.8 were approved through GS.1 on 2026-11-22. `mkfifo`, the host utility of one Unix test of the test kit (section 1.9), was approved through GS.1 on 2026-11-29. `pin-project-lite` 0.2.19 (section 2), in place of 0.2.17, which its publisher yanked on 2026-12-02, was approved through GS.1 on 2026-12-07.
+- **Resolved:** 2026-11-21, by Cargo 1.100.0 with the workspace's dependency cooldown of 3 days. Every version below is the newest release that the cooldown admits. `pin-project-lite` was resolved again on 2026-12-07, by the same Cargo and cooldown.
+- **Evidence:** the spike [`spikes/dependency-graph/`](../../spikes/dependency-graph/README.md). It copies the two published crates with exactly the dependencies and features approved here, together with the development and fuzzing dependencies. Its lock file pins every version approved at G1.3, `pin-project-lite` 0.2.17 among them; the workspace's lock file has pinned 0.2.19 since 2026-12-07.
+- **Advisories:** none. On 2026-11-21 the OSV database, which includes the RustSec advisories, listed no vulnerability for any of the 78 crate versions in the spike's lock file, or for the three npm packages of section 6. On 2026-12-07 it listed none for any version of `pin-project-lite`.
 
 ## 1. What was approved
 
@@ -117,7 +117,7 @@ The maintainer approved through GS.1 on 2026-11-29 the one host utility that a t
 
 ## 2. The published graph
 
-These are the normal and build dependencies of the two published crates with all features, on every target. `cargo tree --locked -p cc-media-probe -p cc-media-probe-cli --all-features -e normal,build --target all` lists exactly these 20 crates. "Releases" counts the versions on crates.io that are not yanked.
+These are the normal and build dependencies of the two published crates with all features, on every target. `cargo tree --locked -p cc-media-probe -p cc-media-probe-cli --all-features -e normal,build --target all` lists exactly these 20 crates. "Releases" counts the versions on crates.io that are not yanked, on 2026-11-21, and for `pin-project-lite` on 2026-12-07.
 
 | Crate | Version | License | Rust | Released | Releases | Build | Depends on |
 |---|---|---|---|---|---|---|---|
@@ -130,7 +130,7 @@ These are the normal and build dependencies of the two published crates with all
 | `itoa` | 1.0.19 | MIT OR Apache-2.0 | 1.68 | 2026-11-09 | 38 | — | — |
 | `memchr` | 2.8.3 | Unlicense OR MIT | 1.61 | 2026-07-08 | 46 | — | — |
 | `miniz_oxide` | 0.9.1 | MIT OR Zlib OR Apache-2.0 | — | 2026-03-13 | 41 | — | `adler2` |
-| `pin-project-lite` | 0.2.17 | Apache-2.0 OR MIT | 1.37 | 2026-02-27 | 15 | — | — |
+| `pin-project-lite` | 0.2.19 | Apache-2.0 OR MIT | 1.37 | 2026-12-02 | 4 | — | — |
 | `proc-macro2` | 1.0.107 | MIT OR Apache-2.0 | 1.71 | 2026-07-19 | 161 | build script | `unicode-ident` |
 | `quote` | 1.0.47 | MIT OR Apache-2.0 | 1.71 | 2026-07-19 | 95 | build script | `proc-macro2` |
 | `serde` | 1.0.229 | MIT OR Apache-2.0 | 1.56 | 2026-07-18 | 313 | build script | `serde_core`, `serde_derive` |
