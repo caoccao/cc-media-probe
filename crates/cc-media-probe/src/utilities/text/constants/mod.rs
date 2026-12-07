@@ -16,12 +16,12 @@
 */
 
 //! The constants of text decoding (plan D22 and G3.4), by group: the widths that the decoders read by, which the
-//! strict reader's check of an undecoded text needs too, and the byte-order marks and the codes of the findings,
-//! which only the formats that decode text use.
+//! strict reader's check of an undecoded text needs too, the byte-order marks, and the codes of the findings, which
+//! only the formats that decode text use. The marks of UTF-8 and UTF-16 and the width of a UTF-16 code unit are
+//! compiled in every build, since detection's text rules read them (plan Phase 3, task 18).
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod findings;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod marks;
 mod units;
 
@@ -29,4 +29,7 @@ mod units;
 pub(crate) use findings::{ENCODING_ASSUMED_CODE, ENCODING_UNSUPPORTED_CODE, NOT_DECODED_CODE, UTF8};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use marks::BYTE_ORDER_MARKS;
-pub(crate) use units::{UPPER_HALF_LENGTH, UPPER_HALF_START, UTF16_UNIT_LENGTH, UTF32_UNIT_LENGTH};
+pub(crate) use marks::{UTF8_BYTE_ORDER_MARK, UTF16_BIG_ENDIAN_BYTE_ORDER_MARK, UTF16_LITTLE_ENDIAN_BYTE_ORDER_MARK};
+pub(crate) use units::UTF16_UNIT_LENGTH;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) use units::{UPPER_HALF_LENGTH, UPPER_HALF_START, UTF32_UNIT_LENGTH};

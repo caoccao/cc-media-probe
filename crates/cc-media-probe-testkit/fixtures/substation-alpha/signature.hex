@@ -1,0 +1,9 @@
+description: the minimal signature of SubStation Alpha: the line "[Script Info]" first, then the script's first lines
+source: kotus-ssa-v4-plus, section 4
+target: detection
+outcome: identified
+---
+## kotus-ssa-v4-plus section 4: the first line
+"[Script Info]" 0d 0a   # the line that must be the first line
+"; A script" 0d 0a      # a comment
+"ScriptType: v4.00+" 0d 0a # the script's version

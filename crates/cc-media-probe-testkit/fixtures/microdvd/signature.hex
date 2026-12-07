@@ -1,0 +1,19 @@
+description: the minimal signature of MicroDVD: a full run of three lines, each with its start and end frames in braces
+source: multimedia-wiki-microdvd
+target: detection
+outcome: identified
+---
+## multimedia-wiki-microdvd: the first line
+"{1}{25}"               # {START_FRAME}{END_FRAME}
+"Hello|there"           # the line's text, a | between its lines
+0a                      # the line feed
+
+## multimedia-wiki-microdvd: the second line
+"{26}{50}"              # {START_FRAME}{END_FRAME}
+"World"                 # the line's text
+0a                      # the line feed
+
+## multimedia-wiki-microdvd: the third line
+"{51}{75}"              # {START_FRAME}{END_FRAME}
+"Bye"                   # the line's text
+0a                      # the line feed

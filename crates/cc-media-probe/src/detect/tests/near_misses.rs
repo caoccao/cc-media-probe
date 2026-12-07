@@ -16,8 +16,8 @@
 */
 
 //! Near misses: each fixture with the one field changed that its rule checks, which no entry then matches, or which
-//! a family then matches as its sources say (`docs/design/detection.md` section 12), the certain signatures' and the
-//! weak signatures' runs.
+//! a family then matches as its sources say (`docs/design/detection.md` section 12), the certain signatures', the text
+//! formats' first lines among them, and the weak signatures' runs, the subtitle lines and cues among them.
 
 use super::fixtures::fixture;
 use super::support::detected;
@@ -78,6 +78,17 @@ fn refuses_each_near_miss_of_a_certain_signature() {
     ("ASF of another GUID", changed(&Format::Asf, 15, &[0x6D])),
     ("DVD-Video of another identifier", changed(&Format::DvdVideo, 9, b"XYZ")),
     ("TTA of the TTA2 format in development", changed(&Format::Tta, 3, b"2")),
+    ("WebVTT followed by a letter", changed(&Format::WebVtt, 6, b"X")),
+    (
+      "SubStation Alpha's first line continued",
+      changed(&Format::SubStationAlpha, 13, b" "),
+    ),
+    ("USF of another root", changed(&Format::Usf, 107, b"X")),
+    (
+      "USF whose document type's name starts with a character that only continues a name",
+      changed(&Format::Usf, 71, "·".as_bytes()),
+    ),
+    ("VobSub of version 6", changed(&Format::VobSub, 22, b"6")),
   ];
   for (description, bytes) in cases {
     assert_eq!(detected(&bytes).outcome(), &DetectionOutcome::Unknown, "{description}");
@@ -128,6 +139,15 @@ fn refuses_each_near_miss_of_a_weak_signature() {
       "TextST that starts with a presentation segment",
       changed(&Format::HdmvTextSubtitle, 0, &[0x82]),
     ),
+    (
+      "SubRip with a time line of a period",
+      changed(&Format::SubRip, 11, b"."),
+    ),
+    (
+      "SubRip whose end time holds a fourth digit",
+      changed(&Format::SubRip, 32, b"0"),
+    ),
+    ("MicroDVD with one brace", changed(&Format::MicroDvd, 2, b"x")),
   ];
   for (description, bytes) in cases {
     assert_eq!(detected(&bytes).outcome(), &DetectionOutcome::Unknown, "{description}");

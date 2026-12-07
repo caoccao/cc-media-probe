@@ -48,9 +48,11 @@ pub(crate) const RULE_COUNT: usize = INVENTORY_LENGTH + FAMILY_COUNT;
 /// The bits of the set of the rules that the bytes read ruled out, at least one a rule.
 pub(crate) const RULE_BITS: u32 = u64::BITS;
 /// The walks and scans that keep where they resume: the ISO walk of the top-level boxes, the scan of a brand box's
-/// brands, the walk of the EBML header for each `DocType` that a rule wants, and the searches of a NAL-unit stream's
-/// first two units for their ends with the zero bytes before the stream's first three, with room to spare.
-pub(crate) const RESUME_SLOTS: usize = 12;
+/// brands, the walk of the EBML header for each `DocType` that a rule wants, the searches of a NAL-unit stream's
+/// first two units for their ends with the zero bytes before the stream's first three, and the scans of the text rules,
+/// of which a SubRip run uses the most at once, 18 for its first two cues and the third's counter and time line, with
+/// room to spare.
+pub(crate) const RESUME_SLOTS: usize = 32;
 /// The misses of one judgment that detection keeps to ask for in the next reads; one past them waits for a later
 /// pass, once the ranges before it are held.
 pub(crate) const MISS_SLOTS: usize = 8;

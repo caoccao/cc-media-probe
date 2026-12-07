@@ -19,12 +19,13 @@
 //! `spikes/detection/` builds them, with the length at which its signature becomes whole; the other representations
 //! that the first part of plan Phase 3, task 18, reads: QuickTime without a file type atom, MP4 after free space and
 //! with an extended size, and the entries that may follow a leading ID3v2 tag, after one; and the runs of the weak
-//! signatures, which the second part reads (`super::runs`). What each promises for its cuts is written out from the
+//! signatures, which the second part reads (`super::runs`), and the subtitle formats of text, which the third part reads
+//! (`super::texts`). What each promises for its cuts is written out from the
 //! sources rather than read from the rules, so that the prefix classes test each cut's exact outcome, as the spike's
 //! do (the review of the G3.5 proposal, which read a sweep that accepted any lower level and any length beyond the
 //! cut).
 
-use super::runs;
+use super::{runs, texts};
 use crate::Format;
 use crate::detect::inventory::INVENTORY;
 use crate::model::Confidence;
@@ -32,8 +33,9 @@ use crate::model::Confidence;
 /// What a fixture's cuts give.
 #[derive(Clone, Debug)]
 pub(super) enum Promise {
-  /// A signature, whole at `decided` bytes.
-  Signature { decided: usize },
+  /// A signature, whole at `decided` bytes, and at `ended` where the input ends there, as a text format's first line is
+  /// whole without the character after its magic.
+  Signature { decided: usize, ended: usize },
   /// A run whose units are whole at the lengths `whole` where the input ends there, which is complete at
   /// `complete`, and which holds the unit that it must hold from `held`.
   Run {
@@ -44,8 +46,9 @@ pub(super) enum Promise {
 }
 
 /// A fixture: the format that it shows, how, its bytes, its confidence whole, its promise, the length from which a cut
-/// asks for exactly the length that decides, where the bytes read fix it, and the lengths at which the input's end
-/// gives another outcome than the promise: the format at a confidence, by another of its representations, or nothing.
+/// asks for exactly the length that decides, where the bytes read fix it, the lengths at which the input's end gives
+/// another outcome than the promise: the format at a confidence, by another of its representations, or nothing; and
+/// the length of the byte order mark before its text and the bytes of each character, where it is text.
 pub(super) struct Fixture {
   pub(super) format: Format,
   pub(super) label: &'static str,
@@ -54,6 +57,7 @@ pub(super) struct Fixture {
   pub(super) promise: Promise,
   pub(super) exact_from: Option<usize>,
   pub(super) ends: Vec<(usize, Option<Confidence>)>,
+  pub(super) characters: (usize, usize),
 }
 
 impl Fixture {
@@ -83,15 +87,19 @@ impl Fixture {
 }
 
 /// A certain signature of `format` in `bytes`, whole at `decided` bytes.
-fn signature(format: Format, bytes: Vec<u8>, decided: usize) -> Fixture {
+pub(super) fn signature(format: Format, bytes: Vec<u8>, decided: usize) -> Fixture {
   Fixture {
     format,
     label: "primary",
     bytes,
     confidence: Confidence::CERTAIN,
-    promise: Promise::Signature { decided },
+    promise: Promise::Signature {
+      decided,
+      ended: decided,
+    },
     exact_from: None,
     ends: Vec::new(),
+    characters: (0, 1),
   }
 }
 
@@ -187,7 +195,7 @@ fn exact(fixture: Fixture) -> Fixture {
 /// The fixtures of the entries with a rule, in the inventory's order.
 pub(super) fn primary() -> Vec<Fixture> {
   let certain = containers().into_iter().chain(streams()).map(exact);
-  let mut fixtures: Vec<Fixture> = certain.chain(runs::primary()).collect();
+  let mut fixtures: Vec<Fixture> = certain.chain(runs::primary()).chain(texts::primary()).collect();
   fixtures.sort_by_key(Fixture::entry);
   fixtures
 }
@@ -342,8 +350,9 @@ pub(super) fn tagged(fixture: Fixture, size: usize) -> Fixture {
   let tag = tag(size);
   let moved = |length: usize| length.saturating_add(tag.len());
   let promise = match fixture.promise {
-    Promise::Signature { decided } => Promise::Signature {
+    Promise::Signature { decided, ended } => Promise::Signature {
       decided: moved(decided),
+      ended: moved(ended),
     },
     Promise::Run {
       whole, complete, held, ..
@@ -397,6 +406,7 @@ pub(super) fn alternates() -> Vec<Fixture> {
   ]
   .into_iter()
   .chain(runs::alternates())
+  .chain(texts::alternates())
   .collect()
 }
 

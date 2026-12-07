@@ -1,0 +1,21 @@
+description: the minimal signature of SubRip: a full run of three cues, each a counter, a time line, a line of text and a blank line
+source: loc-subrip
+target: detection
+outcome: identified
+---
+## loc-subrip: the first cue
+"1" 0d 0a               # the counter
+"00:00:01,000 --> 00:00:02,000" 0d 0a # the time line
+"Hello" 0d 0a           # the text
+0d 0a                   # the blank line
+
+## loc-subrip: the second cue
+"2" 0d 0a               # the counter
+"00:00:03,000 --> 00:00:04,000" 0d 0a # the time line
+"World" 0d 0a           # the text
+0d 0a                   # the blank line
+
+## loc-subrip: the third cue
+"3" 0d 0a               # the counter
+"00:00:05,000 --> 00:00:06,000" 0d 0a # the time line
+"Bye" 0d 0a             # the text

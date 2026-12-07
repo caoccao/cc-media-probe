@@ -19,8 +19,8 @@
 //! and 7): the EBML header, the ISO base media boxes and brands, RIFF forms and their 64-bit relatives, fixed magics,
 //! the program stream's pack header, the ADIF header and the video sequence headers; and the runs of the weak
 //! signatures: transport packets and DIF blocks, audio frames, AC-3 and E-AC-3 syncframes, DTS frames, TrueHD access
-//! units, NAL units, OBUs and subtitle segments. The rules of the text formats join in the third part of plan Phase 3,
-//! task 18.
+//! units, NAL units, OBUs and subtitle segments; and the subtitle formats of text, which the third part of plan Phase 3,
+//! task 18, writes: their first lines, the runs of their lines and cues, and USF's XML prolog.
 
 pub(crate) mod ac3;
 pub(crate) mod annex_b;
@@ -33,5 +33,7 @@ pub(crate) mod obu;
 pub(crate) mod riff;
 pub(crate) mod segments;
 pub(crate) mod streams;
+pub(crate) mod text;
 pub(crate) mod truehd;
 pub(crate) mod video;
+pub(crate) mod xml;

@@ -48,7 +48,7 @@ fn has_a_fixture_for_every_entry_with_a_rule() {
     .collect();
   let fixtures: Vec<Format> = primary().into_iter().map(|fixture| fixture.format).collect();
   assert_eq!(fixtures.iter().collect::<Vec<_>>(), with_rules);
-  assert_eq!(with_rules.len(), 43);
+  assert_eq!(with_rules.len(), 49);
 }
 
 #[test]
@@ -70,10 +70,8 @@ fn finds_no_fixture_that_another_rule_matches_whether_the_input_ends_or_a_limit_
   let mut crossings = Vec::new();
   for fixture in all() {
     let length = fixture.bytes.len();
-    for held in [
-      Held::holding(&fixture.bytes, Some(length), None),
-      Held::holding(&fixture.bytes, None, None),
-    ] {
+    for known in [Some(length), None] {
+      let held = Held::holding(&fixture.bytes, known, None);
       for other in (0..INVENTORY.len()).filter(|other| *other != fixture.entry()) {
         let judged = judge_entry(other, &held).map(|judgment| judgment.evaluation);
         if matches!(judged, Some(Evaluation::Match(_))) {

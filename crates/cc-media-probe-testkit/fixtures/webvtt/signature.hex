@@ -1,0 +1,12 @@
+description: the minimal signature of WebVTT: the file magic, a blank line and one cue
+source: w3c-webvtt, section 4.1
+target: detection
+outcome: identified
+---
+## w3c-webvtt section 4.1: the file magic
+"WEBVTT"                # the string "WEBVTT"
+0a 0a                   # two line terminators
+
+## w3c-webvtt section 4.1: a cue
+"00:00.000 --> 00:01.000" 0a # the cue timings
+"Hello" 0a              # the cue's text

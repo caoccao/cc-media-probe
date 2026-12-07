@@ -20,11 +20,14 @@
 
 /// The bytes of a UTF-16 code unit, 16 bits (the Unicode Standard 18.0.0, section 3.9, D91).
 pub const UTF16_UNIT_LENGTH: usize = 2;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 /// The bytes of a UTF-32 code unit, 32 bits (the Unicode Standard 18.0.0, section 3.9, D90).
 pub const UTF32_UNIT_LENGTH: usize = 4;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 /// The first byte that a single-byte encoding's index maps: the decoder takes "the index code point for byte − 0x80"
 /// of every byte that is not ASCII (the WHATWG Encoding Standard, section 9.1).
 pub const UPPER_HALF_START: u8 = 0x80;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 /// The bytes from 0x80 to 0xFF, the entries of a single-byte encoding's index (the WHATWG Encoding Standard, sections 9
 /// and 9.1, "index single-byte").
 pub const UPPER_HALF_LENGTH: usize = 128;

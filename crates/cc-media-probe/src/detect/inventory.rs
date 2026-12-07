@@ -22,11 +22,13 @@
 //! module (R33).
 //!
 //! Plan Phase 3, task 18, writes the rules in four parts, as the maintainer chose at G3.5: the certain signatures
-//! first, then the runs of the weak signatures, so that the rules of the text formats, which the third part writes,
-//! are not here yet, and their entries match nothing but their file names.
+//! first, then the runs of the weak signatures, then the rules of the text formats; VobButtons alone matches nothing
+//! but its file name (R22).
 
 use super::constants::common::{FAMILY_COUNT, INVENTORY_LENGTH};
 use super::entry::{Entry, Family, FamilyEntry};
+use super::rules::text::{first_line, microdvd, subrip};
+use super::rules::xml::usf;
 use super::rules::{ac3, annex_b, audio_frames, dts, ebml, iso, magic, obu, riff, segments, streams, truehd, video};
 use crate::Format;
 
@@ -83,7 +85,7 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
   Entry {
     format: Format::MicroDvd,
     extensions: &[],
-    rule: None,
+    rule: Some(microdvd::microdvd),
     after_tag: false,
   },
   Entry {
@@ -287,31 +289,31 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
   Entry {
     format: Format::SubRip,
     extensions: &["srt"],
-    rule: None,
+    rule: Some(subrip::subrip),
     after_tag: false,
   },
   Entry {
     format: Format::SubStationAlpha,
     extensions: &["ssa", "ass"],
-    rule: None,
+    rule: Some(first_line::substation_alpha),
     after_tag: false,
   },
   Entry {
     format: Format::WebVtt,
     extensions: &["vtt"],
-    rule: None,
+    rule: Some(first_line::webvtt),
     after_tag: false,
   },
   Entry {
     format: Format::Usf,
     extensions: &["usf"],
-    rule: None,
+    rule: Some(usf::usf),
     after_tag: false,
   },
   Entry {
     format: Format::VobSub,
     extensions: &["idx", "sub"],
-    rule: None,
+    rule: Some(first_line::vobsub),
     after_tag: false,
   },
   Entry {

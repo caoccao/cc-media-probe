@@ -41,7 +41,7 @@ fn parameter_set() -> Vec<u8> {
 }
 
 /// The visits of detection's walks and the bytes that its scans examined over `bytes` in memory.
-fn visits_over(bytes: &[u8]) -> u64 {
+pub(super) fn visits_over(bytes: &[u8]) -> u64 {
   let mut source = Memory::new(bytes);
   let mut budget = Budget::new(&Limits::new());
   let mut held = Held::new(None);

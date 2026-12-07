@@ -91,11 +91,12 @@ fn holds_on(label: &str, limits: impl Iterator<Item = u64>, detect: impl Fn(u64)
 
 #[test]
 fn gives_no_less_under_a_larger_working_memory() {
-  // in memory and through the cache, where the review read WavPack identified at 134 bytes and not at 136
+  // in memory and through the cache, where the review read WavPack identified at 134 bytes and not at 136; SubRip's
+  // fixture in UTF-16 is identified from 710 bytes in memory, and from as many beside the cache's block
   for fixture in all() {
     let label = format!("{} ({})", fixture.format, fixture.label);
-    holds_on(&label, 100..=600, |limit| holding(&fixture.bytes, limit));
-    let cache = (65_536..=66_200).step_by(4);
+    holds_on(&label, 100..=800, |limit| holding(&fixture.bytes, limit));
+    let cache = (65_536..=66_400).step_by(4);
     holds_on(&label, cache, |limit| cached(&fixture.bytes, limit));
   }
 }
@@ -166,7 +167,7 @@ fn reads_no_gap_before_a_byte_that_no_read_can_give() {
   let mut bounded = Held::holding(&[0; 9], None, None);
   bounded.bound_at(20);
   let pinned = Held::holding(&[0; 9], None, Some(20));
-  for held in [bounded, pinned] {
+  for held in [&bounded, &pinned] {
     assert_eq!((held.read_from(15), held.read_from(20)), (9, 20));
   }
   // an FLV of 20 bytes whose `DataOffset` is 20, which shows the input cut, where the third review read its bytes from

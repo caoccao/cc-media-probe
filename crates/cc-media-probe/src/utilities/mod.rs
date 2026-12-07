@@ -35,7 +35,8 @@
 //! decodes its titles, and the values' fuzzing entry point until a format of the published build decodes text, as the
 //! maintainer chose for plan Phase 3, task 12, on 2026-11-30; its decoders are compiled with the `serde` feature too,
 //! since the strict reader checks with them that an undecoded text read back does not decode, as the review of that
-//! task asked.
+//! task asked. The byte-order marks of UTF-8 and UTF-16 and the width of a UTF-16 code unit are compiled in every
+//! build, since detection's text rules read them from plan Phase 3, task 18 (`docs/design/detection.md` section 3).
 //!
 //! Inflating is compiled with the `zlib` feature in repository builds and fuzzing, whose caller is the toy walker,
 //! which inflates the stream declarations of a compressed element, until a format of the published build inflates, as
@@ -76,7 +77,6 @@ mod inflate;
 mod natural;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod readers;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod text;
 mod widths;
 
@@ -124,4 +124,7 @@ pub(crate) use readers::{
 pub(crate) use text::decodes;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use text::{Decoding, TextFinding, byte_order_mark, decode_text, decode_undeclared};
+pub(crate) use text::{
+  UTF8_BYTE_ORDER_MARK, UTF16_BIG_ENDIAN_BYTE_ORDER_MARK, UTF16_LITTLE_ENDIAN_BYTE_ORDER_MARK, UTF16_UNIT_LENGTH,
+};
 pub(crate) use widths::{narrow, widen};

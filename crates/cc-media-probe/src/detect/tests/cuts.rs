@@ -133,7 +133,10 @@ fn of_classified(classified: Classified) -> Seen {
 /// The confidence at which the promise of `fixture` decides a cut of `length` bytes that `class` ended, if it does.
 fn promised(fixture: &Fixture, class: Class, length: usize) -> Option<Confidence> {
   match &fixture.promise {
-    Promise::Signature { decided } => (length >= *decided).then_some(fixture.confidence),
+    Promise::Signature { decided, ended } => {
+      let decides = if class == Class::InputEnd { ended } else { decided };
+      (length >= *decides).then_some(fixture.confidence)
+    }
     Promise::Run { whole, complete, held } => {
       if length >= *complete {
         return Some(fixture.confidence);
@@ -210,6 +213,27 @@ fn elsewhere(bytes: &[u8], class: Class) -> Option<u64> {
   least.into_iter().min()
 }
 
+/// What is wrong with the outcome of `fixture`'s first `length` bytes that the input's end cut inside a character of its
+/// text, if anything: the characters before it keep what they decide, at most what the promise gives them where the
+/// input ends after them, and otherwise the text waits for the rest of the character at least (`docs/design/detection.md`
+/// section 5.3).
+fn breach_inside(fixture: &Fixture, length: usize, seen: &Seen) -> Option<String> {
+  let (mark, width) = fixture.characters;
+  let inside = length.saturating_sub(mark).checked_rem(width).unwrap();
+  let before = length.saturating_sub(inside);
+  let ceiling = u64::try_from(before.saturating_add(width)).unwrap();
+  let fits = match seen {
+    Seen::Identified(format, confidence) => {
+      *format == fixture.format && promised(fixture, Class::InputEnd, before).is_some_and(|most| *confidence <= most)
+    }
+    Seen::Insufficient(Some(needed), Some(Why::Truncated)) => {
+      *needed >= ceiling && *needed <= deciding(fixture, Class::InputEnd, length)
+    }
+    Seen::Insufficient(..) | Seen::Unknown | Seen::Other(_) => false,
+  };
+  (!fits).then(|| format!("{seen:?} inside a character"))
+}
+
 /// What is wrong with the outcome of `fixture`'s first `length` bytes that `class` cut, if anything.
 fn breach(fixture: &Fixture, class: Class, length: usize) -> Option<String> {
   let prefix = &fixture.bytes[..length];
@@ -223,6 +247,10 @@ fn breach(fixture: &Fixture, class: Class, length: usize) -> Option<String> {
     Class::InputEnd => of_detection(&detected(prefix)),
     Class::Limit | Class::Pinned => of_classified(classify(&held, &Hints::default())),
   };
+  let (mark, width) = fixture.characters;
+  if class == Class::InputEnd && length > mark && length.saturating_sub(mark).checked_rem(width) != Some(0) {
+    return breach_inside(fixture, length, &seen);
+  }
   let ending = fixture.ends.iter().find(|(end, _)| *end == length);
   if let Some((_, confidence)) = ending.filter(|_| class == Class::InputEnd) {
     let expected = confidence.map_or(Seen::Unknown, |confidence| {

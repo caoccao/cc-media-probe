@@ -1,0 +1,19 @@
+description: the minimal signature of USF: an XML prolog of a declaration, a comment and a document type declaration, then the root element
+source: titlevision-usf; w3c-xml-1-0, sections 2.5, 2.8 and 3.1
+target: detection
+outcome: identified
+---
+## w3c-xml-1-0 section 2.8: the XML declaration
+"<?xml version=" 22 "1.0" 22 # VersionInfo
+" encoding=" 22 "UTF-8" 22 # EncodingDecl
+"?>" 0a                 # the declaration's end
+
+## w3c-xml-1-0 section 2.5: a comment
+"<!-- made by hand -->" 0a # Comment
+
+## w3c-xml-1-0 section 2.8: the document type declaration
+"<!DOCTYPE USFSubtitles SYSTEM " 22 "USFV100.dtd" 22 ">" 0a # doctypedecl with its ExternalID
+
+## titlevision-usf: the root element
+"<USFSubtitles version=" 22 "1.0" 22 ">" 0a # the start tag of USFSubtitles
+"</USFSubtitles>" 0a    # its end tag

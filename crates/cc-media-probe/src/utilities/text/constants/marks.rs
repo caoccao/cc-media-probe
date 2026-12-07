@@ -18,6 +18,7 @@
 //! The byte-order marks of the Unicode encoding schemes, which a format looks for where its rules allow one (plan
 //! Phase 3, task 12).
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::model::TextEncoding;
 
 /// The byte-order mark of the UTF-8 encoding scheme, U+FEFF serialized: "its presence does not affect conformance to
@@ -31,12 +32,15 @@ pub const UTF16_BIG_ENDIAN_BYTE_ORDER_MARK: [u8; 2] = [0xfe, 0xff];
 /// The byte-order mark of little-endian UTF-16, `<FF FE>` (the Unicode Standard 18.0.0, section 3.10, D98; RFC 2781
 /// section 3.2).
 pub const UTF16_LITTLE_ENDIAN_BYTE_ORDER_MARK: [u8; 2] = [0xff, 0xfe];
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 /// The byte-order mark of big-endian UTF-32, `<00 00 FE FF>` (the Unicode Standard 18.0.0, section 3.10, D101).
 pub const UTF32_BIG_ENDIAN_BYTE_ORDER_MARK: [u8; 4] = [0x00, 0x00, 0xfe, 0xff];
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 /// The byte-order mark of little-endian UTF-32, `<FF FE 00 00>` (the Unicode Standard 18.0.0, section 3.10, D101),
 /// which begins with the little-endian mark of UTF-16, so it is looked for first where a field allows both.
 pub const UTF32_LITTLE_ENDIAN_BYTE_ORDER_MARK: [u8; 4] = [0xff, 0xfe, 0x00, 0x00];
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 /// The five byte-order marks with the encodings that they name, the marks of UTF-32 before those of UTF-16, so that
 /// the first of a field's encodings that a text begins with is the longest (the Unicode Standard 18.0.0, section
 /// 3.10, D98 and D101).

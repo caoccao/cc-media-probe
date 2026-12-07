@@ -1,0 +1,8 @@
+description: the minimal signature of VobSub: the index file's first line and the line after it
+source: ietf-draft-cellar-codec, section 5.1
+target: detection
+outcome: identified
+---
+## ietf-draft-cellar-codec section 5.1: the index file's first lines
+"# VobSub index file, v7 (do not modify this line!)" 0a # the first line
+"size: 720x480" 0a      # the frame size
