@@ -209,6 +209,28 @@ pub(crate) fn least_little_endian(held: &[u8], width: usize) -> u64 {
   })
 }
 
+/// The least value of at least `minimum` of a little-endian field of `width` bytes whose first bytes, its least
+/// significant, are `held`: the value of the bytes held where it reaches the minimum, and otherwise that value with
+/// the least multiple of the range of the bytes held that reaches it, which the bytes lacked add; none where no value
+/// of the field does, as the AVI check reads a cut list's size, which the list's least size bounds below.
+pub(crate) fn least_little_endian_reaching(held: &[u8], width: usize, minimum: u64) -> Option<u64> {
+  let known = held.len().min(width);
+  let value = least_little_endian(held, known);
+  if value >= minimum {
+    return Some(value);
+  }
+  let bits = |count: usize| u32::try_from(count).ok()?.checked_mul(u8::BITS);
+  let range = |count: usize| bits(count).and_then(|bits| 1_u64.checked_shl(bits));
+  let step = range(known).filter(|_| known < width)?;
+  let least = minimum
+    .saturating_sub(value)
+    .div_ceil(step)
+    .checked_mul(step)?
+    .checked_add(value)?;
+  let greatest = range(width).map_or(u64::MAX, |range| range.saturating_sub(1));
+  (least <= greatest).then_some(least)
+}
+
 /// The little-endian number of `bytes`, at most four of them.
 pub(crate) fn little_endian(bytes: &[u8]) -> Option<u32> {
   let reversed: Vec<u8> = bytes.iter().rev().copied().collect();

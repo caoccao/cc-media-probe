@@ -26,6 +26,8 @@
 //! part of it decides anything, so that a read that fails past a byte that decides cannot replace what that byte
 //! decides, as the review of plan Phase 3, task 18's fourth part asked, which read a box's size field of 3, and a
 //! chunk's ID whose first byte is neither `JUNK`'s nor `LIST`'s, end a probe with the failure of the read after them.
+//! Where several IDs remain, the shortest bounds the bytes asked for, as its fourth review asked, which read a `Void`
+//! element's ID 3 bytes before the largest offset left not checkable, since the `Segment`'s, of 4 bytes, passed it.
 //!
 //! A check resumes at the structure where it stopped, and inside an enclosing structure that it walks, the EBML header,
 //! with what it found of that one, its end and whether its `DocType` came before, as the seventh review asked, which
@@ -44,6 +46,16 @@ pub(crate) enum State {
   NotCheckable(Option<Cut>),
   /// A candidate ranked ahead validated, so this one's check never ran.
   Outranked,
+}
+
+impl State {
+  /// What stopped the check, where it could not finish for a reason; none in every other state.
+  pub(crate) fn cause(self) -> Option<Cut> {
+    match self {
+      Self::NotCheckable(cause) => cause,
+      Self::Validated | Self::Rejected | Self::Outranked => None,
+    }
+  }
 }
 
 /// An enclosing structure that a check walks, the EBML header: its end, and whether the check found the child that it
@@ -129,6 +141,15 @@ pub(crate) fn ended(step: Step<Checked>) -> Checked {
   }
 }
 
+/// The end of `length` bytes from `from`, or the check not checkable at the structure at `at` for the input's end,
+/// where they pass the largest offset, which no input holds.
+pub(crate) fn reachable_end(at: usize, from: usize, length: usize) -> Step<usize> {
+  match from.checked_add(length) {
+    Some(end) => Ok(end),
+    None => stop(State::NotCheckable(Some(Cut::InputEnd)), at),
+  }
+}
+
 /// The `length` bytes from `from` in `held`, or where detection lacks some, the check not checkable at the structure
 /// at `at`, for the reason of its first byte lacked, asking for that byte alone, since each byte held is judged as
 /// soon as it is; where they pass the largest offset, which no input holds, for the input's end.
@@ -143,11 +164,10 @@ pub(crate) fn whole(held: &Held, at: usize, from: usize, length: usize) -> Step<
 }
 
 /// The `length` bytes from `from` in `held`, or the check not checkable at the structure at `at`, asking for the
-/// bytes lacked up to the field's end where `whole` says so, and for the first alone otherwise.
-fn asked(held: &Held, at: usize, from: usize, length: usize, whole: bool) -> Step<&[u8]> {
-  let Some(to) = from.checked_add(length) else {
-    return stop(State::NotCheckable(Some(Cut::InputEnd)), at);
-  };
+/// bytes lacked up to the field's end where `whole` says so, where no part of the field decides anything, and for the
+/// first alone otherwise (`bytes` and `whole`).
+pub(crate) fn asked(held: &Held, at: usize, from: usize, length: usize, whole: bool) -> Step<&[u8]> {
+  let to = reachable_end(at, from, length)?;
   held.range(from, to).ok_or_else(|| {
     let first = held.end_held(from);
     let state = State::NotCheckable(Some(held.reason(first)));
@@ -158,7 +178,10 @@ fn asked(held: &Held, at: usize, from: usize, length: usize, whole: bool) -> Ste
 
 /// Which of `wanted`, none the start of another, the bytes from `from` in `held` are: a rejection of the candidate at
 /// the structure at `at` as soon as the bytes held contradict each of them, and otherwise the bytes that tell them
-/// apart, each asked for alone, since any of them can contradict every one.
+/// apart, each asked for alone, since any of them can contradict every one. Where several remain, each holds the byte
+/// after those held, which tells them apart, so the shortest of them bounds the bytes asked for, and a longer one that
+/// passes the largest offset cannot keep that byte from being asked for; once one remains, it is asked for whole, and
+/// where it passes the largest offset, the candidate holds the input's end.
 pub(crate) fn one_of(held: &Held, at: usize, from: usize, wanted: &[&'static [u8]]) -> Step<&'static [u8]> {
   let run = held.run(from);
   let agrees = |candidate: &&[u8]| {
@@ -169,11 +192,7 @@ pub(crate) fn one_of(held: &Held, at: usize, from: usize, wanted: &[&'static [u8
   let Some(first) = possible.next() else {
     return stop(State::Rejected, at);
   };
-  let length = if possible.next().is_some() {
-    wanted.iter().map(|candidate| candidate.len()).max().unwrap_or_default()
-  } else {
-    first.len()
-  };
+  let length = possible.fold(first.len(), |shortest, other| shortest.min(other.len()));
   bytes(held, at, from, length)?;
   Ok(first)
 }

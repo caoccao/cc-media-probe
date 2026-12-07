@@ -389,10 +389,12 @@ fn resumes_at_the_child_of_the_header_where_it_stopped() {
 
 #[test]
 fn rejects_a_box_whose_header_cannot_hold_its_fields() {
-  // A `largesize` of `u64::MAX`: the next header would pass the largest offset, which holds the input's end.
+  // A `largesize` of `u64::MAX` ends the first box at the largest offset, at which every input ends or before: where
+  // the input ends before it, the next header holds the input's end; where a limit kept the bytes after those held,
+  // the byte before the largest offset, which shows whether the input ends there, is asked for.
   let large = [box_header(1, b"mdat"), u64::MAX.to_be_bytes().to_vec()].concat();
   for cut in [Cut::InputEnd, LIMIT] {
-    assert_eq!(probe(&large, cut), undetermined(Cut::InputEnd));
+    assert_eq!(probe(&large, cut), undetermined(cut));
   }
   // A `uuid` box holds its 16-byte `usertype`: 24 bytes at least, or 32 with a `largesize`.
   let media = box_header(8, b"mdat");

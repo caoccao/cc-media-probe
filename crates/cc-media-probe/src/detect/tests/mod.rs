@@ -27,7 +27,12 @@
 //! of an XML document decoded as Unicode, which the review of the third part asked for; the validation checks of the
 //! formats that a probe reads, the procedure of its candidates and its endings, which the fourth part adds; and the
 //! checks that ask for no byte past the first that decides them, a chunk's pad byte, a second `DocType` and an Element
-//! ID that a shorter encoding holds, which the review of the fourth part read.
+//! ID that a shorter encoding holds, which the review of the fourth part read; and where reading stopped, a list's
+//! least size and the sizes held in part near the largest offset, which its second review read; and the structures
+//! that the bytes held already give no room, which its third review read; and the last bytes before the largest
+//! offset, a chain that ends there, the IDs at the root and a box smaller than its header, which its fourth review
+//! read, and a box's type asked for only while it can still be `uuid`, and the largest offset as where reading
+//! stopped once the input holds the byte before it, which its fifth review read.
 
 mod boundaries;
 mod checks;
@@ -35,9 +40,11 @@ mod cuts;
 mod deciding;
 mod decoding;
 mod endings;
+mod extents;
 mod fixtures;
 mod headers;
 mod identify;
+mod last_bytes;
 mod near_misses;
 mod outcomes;
 mod probes;

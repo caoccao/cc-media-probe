@@ -83,10 +83,10 @@ pub(super) fn ended(bytes: &[u8], cut: Cut, hints: &Hints) -> Ended {
   while let Some((slot, check)) = procedure.next() {
     procedure.settle(slot, check.run(&held, Position::default()).state);
   }
-  match procedure.ending(hints) {
+  match procedure.ending(hints, &held) {
     Ending::Uses(named, listing) => Ended::Uses(named.format(), seen(&listing)),
     Ending::Unsupported(named) => Ended::Unsupported(named.format()),
-    Ending::NotDetermined(listing) => Ended::NotDetermined(seen(&listing)),
+    Ending::NotDetermined(listing, _) => Ended::NotDetermined(seen(&listing)),
     Ending::Rejected(listing) => Ended::Rejected(seen(&listing)),
   }
 }
@@ -104,6 +104,19 @@ pub(super) fn medium(format: Format, state: State) -> Seen {
 /// A box header of size `size` and type `name`.
 pub(super) fn box_header(size: u32, name: &[u8]) -> Vec<u8> {
   [&size.to_be_bytes()[..], name].concat()
+}
+
+/// A `free` box, then a box whose size field of 1 and `largesize` end it at `end`: a first box of size 1 would begin
+/// with a start code, after which the rules read a sparse source's zeros up to the limits, for most of a minute in a
+/// debug build, as the fifth review of plan Phase 3, task 18's fourth part read two tests do.
+pub(super) fn first_boxes(end: usize) -> Vec<u8> {
+  let large = u64::try_from(end).unwrap().checked_sub(8).unwrap();
+  [
+    box_header(8, b"free"),
+    box_header(1, b"mdat"),
+    large.to_be_bytes().to_vec(),
+  ]
+  .concat()
 }
 
 /// The ending that uses `first` of MP4 and QuickTime at `Medium`, the other outranked.

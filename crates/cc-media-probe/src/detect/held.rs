@@ -24,7 +24,10 @@
 //!
 //! A read that gives nothing at a position says only that the input ends there or before (`api.md` section 4.4), so
 //! the store keeps that bound apart from the input's length, which it knows only where the source knows it: a byte at
-//! or past the bound is past the input's end, whatever the length.
+//! or past the bound is past the input's end, whatever the length. The byte before the largest offset, once held,
+//! shows the input to end there, since every input ends there or before, as the fifth review of plan Phase 3, task
+//! 18's fourth part asked, which read a box at the input's last 4 bytes, whose end passed the largest offset, give
+//! where reading stopped only where the source stated the input's length.
 //!
 //! Each buffer that the store requires first takes back the optional blocks of the source's cache, as plan section
 //! 7.5 has a required buffer do ("Optional memory gives way"), and one that still does not fit leaves its bytes lacked
@@ -159,7 +162,7 @@ impl Held {
 
   /// Why detection lacks the byte at `offset`.
   pub(crate) fn reason(&self, offset: usize) -> Cut {
-    if self.length.or(self.bound).is_some_and(|end| offset >= end) {
+    if self.end().is_some_and(|end| offset >= end) {
       Cut::InputEnd
     } else if self.reach.is_some_and(|reach| offset >= reach) {
       Cut::PinnedPrefix
@@ -174,17 +177,26 @@ impl Held {
   /// bytes cut short.
   pub(crate) fn stop(&self, cut: Cut) -> Option<u64> {
     let stop = match cut {
-      Cut::InputEnd => self.length.or(self.bound),
+      Cut::InputEnd => self.end(),
       Cut::Limit(refusal) => return self.refusals.stop(refusal),
       Cut::PinnedPrefix => self.reach,
     };
     stop.map(widen)
   }
 
+  /// Where detection knows the input to end, or to end at the latest: at its length, where detection knows it; at or
+  /// before a position at which a read gave nothing; and at the largest offset, where detection holds the byte before
+  /// it, since every input ends there or before.
+  fn end(&self) -> Option<usize> {
+    let last = usize::MAX.saturating_sub(1);
+    let ends = self.range(last, usize::MAX).is_some();
+    self.length.or(self.bound).or(ends.then_some(usize::MAX))
+  }
+
   /// The first offset that no read can give: the input's end, where detection knows it or a read bounded it, or the
   /// end of the pinned prefix, whichever comes first.
   pub(crate) fn readable_end(&self) -> usize {
-    let end = self.length.or(self.bound).unwrap_or(usize::MAX);
+    let end = self.end().unwrap_or(usize::MAX);
     self.reach.map_or(end, |reach| reach.min(end))
   }
 
@@ -195,7 +207,7 @@ impl Held {
 
   /// Whether detection knows that the input ends at or before `offset`.
   pub(crate) fn ended_by(&self, offset: usize) -> bool {
-    self.length.or(self.bound).is_some_and(|end| offset >= end)
+    self.end().is_some_and(|end| offset >= end)
   }
 
   /// Whether `offset` lies past a forward-only source's pinned prefix.

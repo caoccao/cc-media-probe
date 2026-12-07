@@ -18,7 +18,7 @@
 //! The constants of the validation checks of the formats that `0.1.0` probes (`docs/design/detection.md` section
 //! 10), each with the section of its source.
 
-use super::containers::{CHUNK_HEADER_LENGTH, FORM_TYPE_LENGTH, MOVIE_BOX, MOVIE_FRAGMENT};
+use super::containers::{BOX_HEADER_LENGTH, CHUNK_HEADER_LENGTH, FORM_TYPE_LENGTH, MOVIE_BOX, MOVIE_FRAGMENT};
 use crate::Format;
 use crate::detect::checks::Check;
 use crate::detect::level::Level;
@@ -46,6 +46,9 @@ pub(crate) const USER_TYPE_BOX: &[u8] = b"uuid";
 /// The length of a box's `usertype`, 128 bits, which follows `largesize` where both are present
 /// (`iso-iec-14496-12.md`, section 2).
 pub(crate) const USER_TYPE_LENGTH: usize = 16;
+/// The longest header of a box whose compact size, neither 0 nor 1, gives its size: its size field and type, and a
+/// `usertype` (`iso-iec-14496-12.md`, section 2). No type makes a size of at least this long smaller than its header.
+pub(crate) const LONGEST_COMPACT_HEADER: usize = BOX_HEADER_LENGTH + USER_TYPE_LENGTH;
 
 /// The identifier of a chunk whose contents are ignored, which aligns data ("Data can be aligned in an AVI file by
 /// inserting 'JUNK' chunks as needed", AVI RIFF File Reference, "Other Data Chunks").
@@ -62,6 +65,9 @@ pub(crate) const MAIN_HEADER_CHUNK: &[u8] = b"avih";
 pub(crate) const LEAST_HEADER_LIST_SIZE: usize = FORM_TYPE_LENGTH + CHUNK_HEADER_LENGTH;
 /// The least room that the RIFF form leaves for the header list: its chunk header and its least size.
 pub(crate) const HEADER_LIST_ROOM: usize = CHUNK_HEADER_LENGTH + LEAST_HEADER_LIST_SIZE;
+/// The least room that the RIFF form leaves for a `JUNK` chunk before the header list: its chunk header, with no
+/// data, and the room that the list needs after it.
+pub(crate) const JUNK_CHUNK_ROOM: usize = CHUNK_HEADER_LENGTH + HEADER_LIST_ROOM;
 /// The alignment of a chunk: one whose size is odd is followed by a pad byte (Multimedia Programming Interface and
 /// Data Specifications 1.0, chapter 2).
 pub(crate) const CHUNK_ALIGNMENT: usize = 2;

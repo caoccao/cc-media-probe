@@ -115,7 +115,7 @@ pub(crate) async fn probe_detection<Source: InternalSource>(
       let classified = classify(&held, hints);
       match Procedure::new(&classified, &held, hints) {
         Some(mut procedure) => match run_checks(source, budget, &mut held, &mut procedure).await {
-          Ok(()) => Probed::Checked(procedure.ending(hints)),
+          Ok(()) => Probed::Checked(procedure.ending(hints, &held)),
           Err(failure) => Probed::Failed(failure, Some(procedure)),
         },
         None => Probed::Detected(classified),

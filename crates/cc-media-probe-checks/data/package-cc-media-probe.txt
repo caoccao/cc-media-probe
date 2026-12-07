@@ -161,9 +161,11 @@ src/detect/tests/cuts.rs
 src/detect/tests/deciding.rs
 src/detect/tests/decoding.rs
 src/detect/tests/endings.rs
+src/detect/tests/extents.rs
 src/detect/tests/fixtures.rs
 src/detect/tests/headers.rs
 src/detect/tests/identify.rs
+src/detect/tests/last_bytes.rs
 src/detect/tests/mod.rs
 src/detect/tests/near_misses.rs
 src/detect/tests/outcomes.rs

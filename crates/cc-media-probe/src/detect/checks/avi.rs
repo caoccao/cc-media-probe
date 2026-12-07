@@ -34,16 +34,23 @@
 //! lies inside the RIFF size with its pad byte, which that size counts, a size held in part judged with the pad byte of
 //! its least value, whose parity its first byte held fixes; and it read a chunk's ID whose first byte is neither
 //! `JUNK`'s nor `LIST`'s, delivered before a read that failed, end the probe with the failure, so the check asks for
-//! each byte alone, and for the `avih` size, which decides nothing, whole.
+//! each byte alone, and for the `avih` size, which decides nothing, whole. Its second review read a list's size held in
+//! part whose least value was below the list's least size, where every value of at least that size that agrees with
+//! the bytes held ended the list past the RIFF size, leave the candidate not checkable for the input's end, so a list's
+//! size held in part is judged by the least of those values, and rejects the candidate where none agrees. Its third
+//! review read a chunk's ID whose first byte, `J`, was held where the form left fewer bytes than a `JUNK` chunk's
+//! header and the list's room leave the candidate not checkable for the input's end, so a chunk there can only be the
+//! list.
 
 use super::state::{Checked, State, Step, bytes, ended, one_of, stop, whole};
-use crate::detect::bits::{least_little_endian, little_endian};
+use crate::detect::bits::{least_little_endian_reaching, little_endian};
 use crate::detect::constants::checks::{
-  BEFORE_HEADER_LIST, CHUNK_ALIGNMENT, HEADER_LIST, HEADER_LIST_ROOM, JUNK_CHUNK, LEAST_HEADER_LIST_SIZE,
-  MAIN_HEADER_CHUNK,
+  BEFORE_HEADER_LIST, CHUNK_ALIGNMENT, HEADER_LIST, HEADER_LIST_ROOM, JUNK_CHUNK, JUNK_CHUNK_ROOM,
+  LEAST_HEADER_LIST_SIZE, LIST_CHUNK, MAIN_HEADER_CHUNK,
 };
 use crate::detect::constants::containers::{CHUNK_HEADER_LENGTH, FIELD_LENGTH, FORM_TYPE_LENGTH, RIFF_MAGIC};
 use crate::detect::held::Held;
+use crate::utilities::widen;
 
 /// The AVI check over `held`, from the chunk at `from`, the first chunk where `from` is 0, or one that an earlier run
 /// of the check reached.
@@ -74,11 +81,18 @@ fn walk(held: &Held, from: usize) -> Step<Checked> {
   let mut at = from.max(first_chunk);
   loop {
     held.progress().visit();
-    // The form must have room for the header list after the chunks before it.
-    if form_end.checked_sub(at).is_none_or(|room| room < HEADER_LIST_ROOM) {
+    // The form must have room for the header list after the chunks before it, and for a `JUNK` chunk's header before
+    // that room, or the chunk can only be the list, which its first byte held then shows.
+    let room = form_end.saturating_sub(at);
+    if room < HEADER_LIST_ROOM {
       return stop(State::Rejected, at);
     }
-    let identifier = one_of(held, at, at, &BEFORE_HEADER_LIST)?;
+    let allowed: &[&[u8]] = if room < JUNK_CHUNK_ROOM {
+      &[LIST_CHUNK]
+    } else {
+      &BEFORE_HEADER_LIST
+    };
+    let identifier = one_of(held, at, at, allowed)?;
     let size_at = at.saturating_add(identifier.len());
     let data = at.saturating_add(CHUNK_HEADER_LENGTH);
     // A size whose least value, its bytes lacked taken as zeros, already ends the chunk past the form, or a `JUNK`
@@ -89,19 +103,27 @@ fn walk(held: &Held, from: usize) -> Step<Checked> {
     } else {
       form_end
     };
-    // The least value keeps the parity of the size, whose least significant byte comes first, once a byte is held.
-    let least = usize::try_from(least_little_endian(held.run(size_at), FIELD_LENGTH)).unwrap_or(usize::MAX);
-    let Some(after) = padded_end(data, least).filter(|after| *after <= room_end) else {
+    // The list holds its type and the header of the main AVI header's chunk, whose size is read and not judged, so
+    // its size is judged by its least value of at least that size that agrees with the bytes held, none where no
+    // value does. The least value keeps the parity of the size, whose least significant byte comes first, once a byte
+    // is held.
+    let minimum = if identifier == JUNK_CHUNK {
+      0
+    } else {
+      LEAST_HEADER_LIST_SIZE
+    };
+    let least = least_little_endian_reaching(held.run(size_at), FIELD_LENGTH, widen(minimum));
+    let least = least.map(|least| usize::try_from(least).unwrap_or(usize::MAX));
+    let Some(after) = least
+      .and_then(|least| padded_end(data, least))
+      .filter(|after| *after <= room_end)
+    else {
       return stop(State::Rejected, at);
     };
-    let size = size_of(bytes(held, at, size_at, FIELD_LENGTH)?);
+    bytes(held, at, size_at, FIELD_LENGTH)?;
     if identifier == JUNK_CHUNK {
       at = after;
       continue;
-    }
-    // The list holds its type and the header of the main AVI header's chunk, whose size is read and not judged.
-    if size < LEAST_HEADER_LIST_SIZE {
-      return stop(State::Rejected, at);
     }
     one_of(held, at, data, &[HEADER_LIST])?;
     let main_header = data.saturating_add(FORM_TYPE_LENGTH);

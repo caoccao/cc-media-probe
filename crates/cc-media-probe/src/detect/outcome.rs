@@ -25,7 +25,9 @@
 //! the reason, or, where only a forward-only source's pinned prefix kept the rules, with every entry and family whose
 //! rule waits there as a candidate, not checkable at the confidence 50 with `RangeUnavailable`, in their rank (section
 //! 5.6); and a hint or nothing with `UnknownFormat`. An error of too few bytes gives where reading stopped, as the
-//! review of the task's first part asked, which read `OggS` cut short at its fourth byte without an offset. Each
+//! review of the task's first part asked, which read `OggS` cut short at its fourth byte without an offset, and so
+//! does one whose candidates' checks could not finish, for the strongest of their causes, as the second review of the
+//! task's fourth part asked, which read a media data box of 16 bytes in an input of 8 without its offset of 8. Each
 //! candidate's cause joins the record of detection in the order of the candidates, so that the record's first reason
 //! of detection is the first cause in their rank (`api.md` section 5.3).
 
@@ -99,12 +101,13 @@ pub(crate) fn detection_of(classified: Classified, hints: &Hints, usage: Usage) 
 /// not finish, or that kept an entry waiting, recorded against detection in that order, under `budget`.
 fn checks_of(listed: &[Listed], budget: &mut Budget, detection: &mut Shortfalls) -> Vec<CandidateCheck> {
   let check = |listed: &Listed| {
-    let (state, cause) = match listed.state {
-      State::Validated => (CheckState::Validated, None),
-      State::Rejected => (CheckState::Rejected, None),
-      State::NotCheckable(cut) => (CheckState::NotCheckable, cut.map(cause_of)),
-      State::Outranked => (CheckState::Outranked, None),
+    let state = match listed.state {
+      State::Validated => CheckState::Validated,
+      State::Rejected => CheckState::Rejected,
+      State::NotCheckable(_) => CheckState::NotCheckable,
+      State::Outranked => CheckState::Outranked,
     };
+    let cause = listed.state.cause().map(cause_of);
     if let Some(cause) = &cause {
       detection.fall_short(budget, &mut NoOptionalMemory, &[Part::Detection], cause);
     }
@@ -133,7 +136,7 @@ pub(crate) fn probe_ending(probed: Probed, hints: &Hints, budget: &mut Budget, d
 /// record of `detection`.
 fn checked_ending(ending: &Ending, budget: &mut Budget, detection: &mut Shortfalls) -> Error {
   let listed = match ending {
-    Ending::Uses(_, listing) | Ending::NotDetermined(listing) | Ending::Rejected(listing) => listing.as_slice(),
+    Ending::Uses(_, listing) | Ending::NotDetermined(listing, _) | Ending::Rejected(listing) => listing.as_slice(),
     Ending::Unsupported(_) => &[],
   };
   let candidates = checks_of(listed, budget, detection);
@@ -143,7 +146,7 @@ fn checked_ending(ending: &Ending, budget: &mut Budget, detection: &mut Shortfal
     Ending::Uses(named, _) | Ending::Unsupported(named) => {
       Error::unsupported(named.format(), candidates, usage, record)
     }
-    Ending::NotDetermined(_) => Error::format_not_determined(None, candidates, None, usage, record),
+    Ending::NotDetermined(_, stop) => Error::format_not_determined(None, candidates, *stop, usage, record),
     Ending::Rejected(_) => Error::rejected(candidates, usage, record),
   }
 }

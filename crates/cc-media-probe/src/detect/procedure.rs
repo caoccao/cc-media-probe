@@ -23,8 +23,11 @@
 //! entries with a check that a limit or the pinned prefix keeps waiting beside the candidate used, where their highest
 //! level could rank them ahead of it (section 5.5); `UnsupportedFormat` for a detect-only entry or the RIFF family, or
 //! `FormatNotDetermined` beside an entry with a check that waits; `FormatNotDetermined` where no candidate validated
-//! and one could not be checked, beside every entry with a check that waits, at any rank; and `UnknownFormat` where
-//! every check rejected its candidate.
+//! and one could not be checked, beside every entry with a check that waits, at any rank, with where reading stopped
+//! for the strongest of their causes, as detection's ending of too few bytes gives it, a limit, then the input's end,
+//! then the pinned prefix, as the maintainer chose on 2026-12-07, after the second review of plan Phase 3, task 18's
+//! fourth part, which read a media data box of 16 bytes in an input of 8 end without that offset; and
+//! `UnknownFormat` where every check rejected its candidate.
 //!
 //! No format of this build has a walker yet (plan Phase 3, task 18), so a probe that uses a candidate ends with
 //! `UnsupportedFormat` naming it, as the maintainer chose on 2026-12-07, before the task's fourth part, carrying what a
@@ -102,6 +105,13 @@ impl Listing {
     self.list.get(..self.count).unwrap_or_default()
   }
 
+  /// Where reading stopped for the strongest cause of the formats listed, over `held` (`Held::stop`), where one has a
+  /// cause and detection knows where (`api.md` section 10.1).
+  fn stop(&self, held: &Held) -> Option<u64> {
+    let causes = self.as_slice().iter().filter_map(|listed| listed.state.cause());
+    causes.reduce(Cut::stronger).and_then(|cause| held.stop(cause))
+  }
+
   /// Puts the formats listed in their rank with `hints`, each at the level at which it is listed.
   fn rank(&mut self, hints: &Hints) {
     if let Some(list) = self.list.get_mut(..self.count) {
@@ -118,8 +128,9 @@ pub(crate) enum Ending {
   Uses(Named, Listing),
   /// `UnsupportedFormat`, naming a detect-only entry or the RIFF family, whose walker depends on the type.
   Unsupported(Named),
-  /// `FormatNotDetermined`, with its candidates, each not checkable, in their rank.
-  NotDetermined(Listing),
+  /// `FormatNotDetermined`, with its candidates, each not checkable, in their rank, and where reading stopped, where
+  /// detection knows it.
+  NotDetermined(Listing, Option<u64>),
   /// `UnknownFormat`, with the candidates that every check rejected, in their rank, each at the level at which
   /// detection matched it.
   Rejected(Listing),
@@ -274,11 +285,11 @@ impl Procedure {
     each.filter_map(|(index, cause)| cause.map(|cause| (index, cause)))
   }
 
-  /// How the probe ends with `hints`, once every candidate is settled.
-  pub(crate) fn ending(&self, hints: &Hints) -> Ending {
+  /// How the probe ends with `hints`, over the bytes `held`, once every candidate is settled.
+  pub(crate) fn ending(&self, hints: &Hints, held: &Held) -> Ending {
     match (0..self.count).find(|slot| self.state(*slot) == Some(State::Validated)) {
       Some(used) => self.uses(used, hints),
-      None => self.unused(hints),
+      None => self.unused(hints, held),
     }
   }
 
@@ -312,8 +323,8 @@ impl Procedure {
   /// The ending where no candidate validated: every entry with a check that waits, at any rank, at `Medium`, beside
   /// the candidates that were not checkable, at the levels at which detection matched them, in their rank;
   /// `UnsupportedFormat` for a single candidate that nothing waits beside; and the candidates that every check
-  /// rejected otherwise.
-  fn unused(&self, hints: &Hints) -> Ending {
+  /// rejected otherwise. Where it is not determined, reading stopped for the strongest of their causes over `held`.
+  fn unused(&self, hints: &Hints, held: &Held) -> Ending {
     let mut listing = Listing::new();
     for (entry, cause) in self.waiting() {
       listing.push(Listed::waiting(entry, cause));
@@ -334,6 +345,7 @@ impl Procedure {
       return Ending::Rejected(listing);
     }
     listing.rank(hints);
-    Ending::NotDetermined(listing)
+    let stop = listing.stop(held);
+    Ending::NotDetermined(listing, stop)
   }
 }

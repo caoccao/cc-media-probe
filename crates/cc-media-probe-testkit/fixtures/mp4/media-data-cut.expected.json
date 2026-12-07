@@ -20,6 +20,7 @@
   "cause_messages": [],
   "kind": "format_not_determined",
   "message": "the format could not be determined",
+  "offset": 8,
   "record": {
     "exhausted": [],
     "first_reasons": [

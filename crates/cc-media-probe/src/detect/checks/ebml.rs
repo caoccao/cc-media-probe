@@ -44,16 +44,24 @@
 //! shorter encoding holds, so the check rejects such an ID as soon as the bytes held show it; and, as its case of a
 //! box's size field of 3 followed by a read that failed showed of the ISO check, a check asks for the bytes that it
 //! lacks one at a time, each judged as soon as it is held, so that a read that fails past a byte that decides cannot
-//! replace what that byte decides.
+//! replace what that byte decides. Its second review read an ISO box's size held in part that already ended the box
+//! past the largest offset wait for its other bytes; an element at the root had the same gap, so its size held in part
+//! ends it there from its least value, where the bytes held rule out the size of unknown length. Its third review read
+//! a `Void` element at the root whose size of eight bytes passed the largest offset reject the candidate, since the
+//! root was bounded as an element that ends there, so a field at the root, which no element encloses, that passes the
+//! largest offset holds the input's end, where one that passes the end of the element that encloses it still rejects
+//! the candidate. Its fourth review read a `Void` element of unknown size 3 bytes before the largest offset left not
+//! checkable, since the `Segment`'s ID, of 4 bytes, passed it before the byte that tells the two apart was read, so the
+//! shortest of the IDs that the bytes held allow bounds the bytes asked for.
 
-use super::state::{Checked, Enclosing, Position, State, Step, bytes, ended, one_of, stop};
+use super::state::{Checked, Enclosing, Position, State, Step, bytes, ended, one_of, reachable_end, stop};
 use crate::detect::bits::{greatest_big_endian, least_big_endian};
 use crate::detect::constants::checks::{AFTER_HEADER, SEGMENT_IDENTIFIER, SHORTEST_ELEMENT_HEADER};
 use crate::detect::constants::containers::{
   DOCUMENT_TYPE_IDENTIFIER, EBML_MAGIC, LONGEST_HEADER_IDENTIFIER, LONGEST_SIZE, SMALLEST_ELEMENT,
 };
 use crate::detect::ebml_string::{agrees, deciding_length};
-use crate::detect::held::{Cut, Held};
+use crate::detect::held::Held;
 
 /// The check of Matroska or WebM, whose `DocType` is `wanted`, over `held`, from its start where `from` is the default
 /// position, from the child of the EBML header that `from` names, or from the element at the root at `from`, where an
@@ -82,11 +90,12 @@ fn all_set(length: usize) -> u64 {
   1_u64.checked_shl(width).unwrap_or_default().saturating_sub(1)
 }
 
-/// The length of the EBML variable-size integer of `field` at `from`, inside `end`, read for the structure at `at`
-/// from its first byte: a rejection where it starts at `end`, and where that byte gives a length longer than the
-/// field's or one that passes `end`.
-fn length_of(held: &Held, at: usize, from: usize, end: usize, field: Field) -> Step<usize> {
-  if from >= end {
+/// The length of the EBML variable-size integer of `field` at `from`, read for the structure at `at` from its first
+/// byte, inside `end`, the end of the element that encloses it, where one does: a rejection where that byte gives a
+/// length longer than the field's, and where it starts at `end` or that byte gives a length that passes `end`; at the
+/// root, which no element encloses, the input's end where that length passes the largest offset, which no input holds.
+fn length_of(held: &Held, at: usize, from: usize, end: Option<usize>, field: Field) -> Step<usize> {
+  if end.is_some_and(|end| from >= end) {
     return stop(State::Rejected, at);
   }
   let first = bytes(held, at, from, 1)?.first().copied().unwrap_or_default();
@@ -101,7 +110,10 @@ fn length_of(held: &Held, at: usize, from: usize, end: usize, field: Field) -> S
   if length > longest {
     return stop(State::Rejected, at);
   }
-  inside(at, from, length, end)?;
+  match end {
+    Some(end) => inside(at, from, length, end)?,
+    None => reachable_end(at, from, length)?,
+  };
   Ok(length)
 }
 
@@ -137,8 +149,9 @@ fn value_of(held: &Held, at: usize, from: usize, length: usize, field: Field) ->
   Ok(usize::try_from(kept).unwrap_or(usize::MAX))
 }
 
-/// The EBML variable-size integer of `field` at `from`, inside `end`, and its length, read for the structure at `at`.
-fn integer(held: &Held, at: usize, from: usize, end: usize, field: Field) -> Step<(usize, usize)> {
+/// The EBML variable-size integer of `field` at `from`, inside `end` where an element encloses it, and its length,
+/// read for the structure at `at`.
+fn integer(held: &Held, at: usize, from: usize, end: Option<usize>, field: Field) -> Step<(usize, usize)> {
   let length = length_of(held, at, from, end, field)?;
   Ok((value_of(held, at, from, length, field)?, length))
 }
@@ -159,6 +172,21 @@ fn may_be_document(held: &Held, at: usize, length: usize) -> bool {
   u16::try_from(DOCUMENT_TYPE_IDENTIFIER)
     .map(u16::to_be_bytes)
     .is_ok_and(|identifier| identifier.len() == length && identifier.starts_with(run))
+}
+
+/// The end of the element at the root at `at`, which is no `Segment`, whose size starts at `from`: the input's end
+/// where the size's least value, its bytes lacked taken as zeros, already ends the element past the largest offset,
+/// before the bytes lacked are asked for, where the bytes held rule out the size of unknown length, all ones, which
+/// rejects the candidate instead.
+fn element_end(held: &Held, at: usize, from: usize) -> Step<usize> {
+  let length = length_of(held, at, from, None, Field::Size)?;
+  let data = from.saturating_add(length);
+  let every_bit = all_set(length);
+  if greatest_big_endian(held.run(from), length) & every_bit != every_bit {
+    reachable_end(at, data, least_size(held, from, length))?;
+  }
+  // Once the size is whole, its least value is the size, so the end that it gives lies inside the largest offset.
+  Ok(data.saturating_add(value_of(held, at, from, length, Field::Size)?))
 }
 
 /// The child of the EBML header at `at`, inside `header`: where it ends, and whether it is the `DocType`, whose value
@@ -185,7 +213,7 @@ fn child(held: &Held, at: usize, header: Enclosing, wanted: &[u8]) -> Step<(usiz
   } else {
     header.end.saturating_sub(document_room)
   };
-  let identifier_length = length_of(held, at, at, header.end, Field::Identifier)?;
+  let identifier_length = length_of(held, at, at, Some(header.end), Field::Identifier)?;
   let size_at = at.saturating_add(identifier_length);
   let end = if may_be_document(held, at, identifier_length) {
     header.end
@@ -200,7 +228,7 @@ fn child(held: &Held, at: usize, header: Enclosing, wanted: &[u8]) -> Step<(usiz
     return stop(State::Rejected, at);
   }
   let end = if document { header.end } else { other_end };
-  let size_length = length_of(held, at, size_at, end, Field::Size)?;
+  let size_length = length_of(held, at, size_at, Some(end), Field::Size)?;
   let data = size_at.saturating_add(size_length);
   let least = least_size(held, size_at, size_length);
   inside(at, data, if document { least.max(wanted.len()) } else { least }, end)?;
@@ -224,11 +252,9 @@ fn header_end(held: &Held, from: Position, wanted: &[u8]) -> Step<usize> {
     (from.at, header)
   } else {
     one_of(held, 0, 0, &[EBML_MAGIC])?;
-    let (size, size_length) = integer(held, 0, EBML_MAGIC.len(), usize::MAX, Field::Size)?;
+    let (size, size_length) = integer(held, 0, EBML_MAGIC.len(), None, Field::Size)?;
     let first = EBML_MAGIC.len().saturating_add(size_length);
-    let Some(end) = first.checked_add(size) else {
-      return stop(State::NotCheckable(Some(Cut::InputEnd)), 0);
-    };
+    let end = reachable_end(0, first, size)?;
     (first, Enclosing { end, found: false })
   };
   while at < header.end {
@@ -256,13 +282,9 @@ fn check(held: &Held, from: Position, wanted: &[u8]) -> Step<Checked> {
     let identifier = one_of(held, at, at, &AFTER_HEADER)?;
     let size_at = at.saturating_add(identifier.len());
     if identifier == SEGMENT_IDENTIFIER {
-      integer(held, at, size_at, usize::MAX, Field::SegmentSize)?;
+      integer(held, at, size_at, None, Field::SegmentSize)?;
       return Ok(Checked::finished(State::Validated, at));
     }
-    let (size, size_length) = integer(held, at, size_at, usize::MAX, Field::Size)?;
-    let Some(next) = size_at.checked_add(size_length).and_then(|data| data.checked_add(size)) else {
-      return stop(State::NotCheckable(Some(Cut::InputEnd)), at);
-    };
-    at = next;
+    at = element_end(held, at, size_at)?;
   }
 }
