@@ -1,0 +1,49 @@
+{
+  "candidates": [
+    {
+      "confidence": 50,
+      "format": "mp4",
+      "reason": {
+        "kind": "truncated_input"
+      },
+      "state": "not_checkable"
+    },
+    {
+      "confidence": 50,
+      "format": "quicktime",
+      "reason": {
+        "kind": "truncated_input"
+      },
+      "state": "not_checkable"
+    }
+  ],
+  "cause_messages": [],
+  "kind": "format_not_determined",
+  "message": "the format could not be determined",
+  "record": {
+    "exhausted": [],
+    "first_reasons": [
+      {
+        "part": "detection",
+        "reason": {
+          "kind": "truncated_input"
+        }
+      }
+    ],
+    "first_stopped": [],
+    "omitted_declarations": "0",
+    "omitted_diagnostics": "0",
+    "omitted_reasons": "0",
+    "omitted_references": "0"
+  },
+  "schema_version": "1.0",
+  "source_identifier": "0",
+  "usage": {
+    "companion_requests": 0,
+    "decompressed_output": 0,
+    "retained_data": 0,
+    "retained_payloads": 0,
+    "sources_opened": 0,
+    "work_units": 0
+  }
+}

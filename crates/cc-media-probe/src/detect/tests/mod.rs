@@ -15,25 +15,32 @@
 * limitations under the License.
 */
 
-//! The tests of detection's first three parts (plan Phase 3, task 18): every fixture identified as its entry
-//! alone, through every reader, and matched by no other rule; every cut of every fixture held to its promise; the near
-//! misses of the certain and the weak signatures; and the outcomes of the hints, the families, an ambiguous detection,
-//! the pinned prefix, the working memory and the probe's endings; the reads of detection that the review of the first
-//! part read; the store of the bytes read and the limits that keep the others, as the second review of the first part
-//! read them; the units of the runs, the NAL units' ends and the scans that keep their place, which the second part
-//! reads; the units that the review of the second part read judged as soon as the bytes read decide them; the
-//! boundaries of the units that the review of its fixes read; and the subtitle formats of text, which the third part
-//! reads, their fixtures in each encoding, the cases of the spike's reviews and the scans that keep their place; and
-//! the characters of an XML document decoded as Unicode, which the review of the third part asked for.
+//! The tests of detection's four parts (plan Phase 3, task 18): every fixture identified as its entry alone, through
+//! every reader, and matched by no other rule; every cut of every fixture held to its promise; the near misses of the
+//! certain and the weak signatures; and the outcomes of the hints, the families, an ambiguous detection, the pinned
+//! prefix, the working memory and the probe's endings; the reads of detection that the review of the first part read;
+//! the store of the bytes read and the limits that keep the others, as the second review of the first part read them;
+//! the units of the runs, the NAL units' ends and the scans that keep their place, which the second part reads; the
+//! units that the review of the second part read judged as soon as the bytes read decide them; the boundaries of the
+//! units that the review of its fixes read; and the subtitle formats of text, which the third part reads, their
+//! fixtures in each encoding, the cases of the spike's reviews and the scans that keep their place; and the characters
+//! of an XML document decoded as Unicode, which the review of the third part asked for; the validation checks of the
+//! formats that a probe reads, the procedure of its candidates and its endings, which the fourth part adds; and the
+//! checks that ask for no byte past the first that decides them, a chunk's pad byte, a second `DocType` and an Element
+//! ID that a shorter encoding holds, which the review of the fourth part read.
 
 mod boundaries;
+mod checks;
 mod cuts;
+mod deciding;
 mod decoding;
+mod endings;
 mod fixtures;
 mod headers;
 mod identify;
 mod near_misses;
 mod outcomes;
+mod probes;
 mod reading;
 mod runs;
 mod scans;

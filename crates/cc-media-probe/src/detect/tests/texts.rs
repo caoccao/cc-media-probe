@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 //! A minimal fixture of every subtitle format of text, built from the sources that its rule cites, as the spike
-//! `spikes/detection/` builds them, which the third part of plan Phase 3, task 18, reads: MicroDVD's lines and SubRip's
+//! of G3.5 built them, which the third part of plan Phase 3, task 18, reads: MicroDVD's lines and SubRip's
 //! cues, runs of three, and the first lines of SubStation Alpha, WebVTT and VobSub, whole at their magic where the input
 //! ends there and one character later where it goes on, and USF's prolog and root; and each of them after a byte order
 //! mark of UTF-8, and in UTF-16 stored most significant byte first, after its byte order mark, but WebVTT, which is

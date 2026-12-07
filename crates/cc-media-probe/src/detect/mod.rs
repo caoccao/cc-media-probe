@@ -20,9 +20,12 @@
 //! rule over them, the rules of the inventory's entries and of the families, the judgment of each rule and the outcome
 //! of them all, with the hints and the rank, the reads over the internal source until a pass learns nothing, and what
 //! detection gives `detect_*` and a probe. Plan Phase 3, task 18, writes it in four parts, as the maintainer chose at
-//! G3.5: the first part has the engine and the certain signatures, and the second the runs of the weak signatures.
+//! G3.5: the first part has the engine and the certain signatures, the second the runs of the weak signatures, the
+//! third the text rules, and the fourth the validation checks of the probed formats with the procedure of a probe's
+//! candidates.
 
 mod bits;
+mod checks;
 mod classify;
 mod constants;
 mod ebml_string;
@@ -35,16 +38,18 @@ mod inventory;
 mod judgment;
 mod level;
 mod outcome;
+mod procedure;
 mod progress;
 mod reading;
 mod refusals;
 mod rules;
 mod run;
+mod slots;
 mod view;
 
 pub(crate) use classify::Hints;
 pub(crate) use outcome::{detection_of, probe_ending};
-pub(crate) use reading::detect;
+pub(crate) use reading::{detect, probe_detection};
 
 #[cfg(test)]
 mod tests;

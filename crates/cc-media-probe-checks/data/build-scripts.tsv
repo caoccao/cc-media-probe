@@ -8,5 +8,5 @@ proc-macro2	1.0.107	the Rust compiler named by RUSTC (behind RUSTC_WRAPPER and R
 quote	1.0.47	the Rust compiler named by RUSTC: --version	rustc-cfg, rustc-check-cfg, rerun-if-changed
 serde	1.0.229	the Rust compiler named by RUSTC: --version; writes the Rust module private.rs into OUT_DIR	rustc-cfg, rustc-check-cfg, rerun-if-changed
 serde_core	1.0.229	the Rust compiler named by RUSTC: --version; writes the Rust module private.rs into OUT_DIR	rustc-cfg, rustc-check-cfg, rerun-if-changed
-serde_json	1.0.154	no program; reads CARGO_CFG_TARGET_ARCH and CARGO_CFG_TARGET_POINTER_WIDTH	rustc-cfg, rustc-check-cfg, rerun-if-changed
+serde_json	1.0.157	no program; reads CARGO_CFG_TARGET_ARCH and CARGO_CFG_TARGET_POINTER_WIDTH; writes the Rust modules private.rs and private_test.rs into OUT_DIR	rustc-cfg, rustc-check-cfg, rerun-if-changed
 zmij	1.0.23	the Rust compiler named by RUSTC: --version; reads OPT_LEVEL	rustc-cfg, rustc-check-cfg, rerun-if-changed

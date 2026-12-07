@@ -28,7 +28,7 @@ use std::path::Path;
 
 use super::{Prober, Requests};
 use crate::completeness::Shortfalls;
-use crate::detect::{Hints, detect, detection_of, probe_ending};
+use crate::detect::{Hints, detect, detection_of, probe_detection, probe_ending};
 use crate::error::Established;
 use crate::input::{Budget, InternalSource, poll_once};
 use crate::model::Usage;
@@ -62,8 +62,9 @@ impl Prober {
   }
 
   /// The probe of `source` by the detection inventory, the file at `path` where the library opened one, under `budget`,
-  /// with `detection`, what the probe recorded of detection so far: the error that ends it, since no format of this
-  /// build has a walker yet. The source gives back its buffers once detection read.
+  /// with `detection`, what the probe recorded of detection so far: detection, then the validation checks of its
+  /// candidates, and the error that ends it, since no format of this build has a walker yet. The source gives back its
+  /// buffers once detection and the checks read.
   pub(crate) async fn probe_inventory<Source: InternalSource>(
     &self,
     source: &mut Source,
@@ -72,12 +73,9 @@ impl Prober {
     detection: &mut Shortfalls,
   ) -> Error {
     let hints = self.hints(path);
-    let detected = detect(source, budget, &hints).await;
+    let probed = probe_detection(source, budget, &hints).await;
     source.release(budget);
-    match detected {
-      Ok(classified) => probe_ending(classified, &hints, budget, detection),
-      Err(failure) => Error::failed_in_detection(failure, budget, detection, 0),
-    }
+    probe_ending(probed, &hints, budget, detection)
   }
 
   /// The detection of `source` by the detection inventory, the file at `path` where the library opened one, under

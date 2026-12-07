@@ -16,7 +16,7 @@
 */
 
 //! A minimal fixture of every entry with a certain signature, built from the sources that its rule cites, as the spike
-//! `spikes/detection/` builds them, with the length at which its signature becomes whole; the other representations
+//! of G3.5 built them, with the length at which its signature becomes whole; the other representations
 //! that the first part of plan Phase 3, task 18, reads: QuickTime without a file type atom, MP4 after free space and
 //! with an extended size, and the entries that may follow a leading ID3v2 tag, after one; and the runs of the weak
 //! signatures, which the second part reads (`super::runs`), and the subtitle formats of text, which the third part reads

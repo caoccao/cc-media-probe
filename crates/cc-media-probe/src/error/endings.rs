@@ -163,12 +163,30 @@ impl Error {
   }
 
   /// The error of a probe whose detection found `format`, a format or a family, that this build cannot walk:
-  /// `UnsupportedFormat`, which names it (R20; `api.md` section 5.1), with the usage and the record of detection. Until
-  /// a format of the published build has a walker, every format that detection identifies ends here (plan Phase 3,
-  /// task 18).
-  pub(crate) fn unsupported(format: Format, usage: Usage, record: LimitRecord) -> Error {
+  /// `UnsupportedFormat`, which names it (R20; `api.md` section 5.1), with `candidates`, the usage and the record of
+  /// detection. Until a format of the published build has a walker, every format that a probe would walk ends here,
+  /// with the candidates that a report's diagnostic will list once it walks one, as the maintainer chose before the
+  /// fourth part of plan Phase 3, task 18: an ambiguous detection's candidates in their states, the one used validated,
+  /// and the entries with a check that wait beside it, each with its cause, which the record names first.
+  pub(crate) fn unsupported(
+    format: Format,
+    candidates: Vec<CandidateCheck>,
+    usage: Usage,
+    record: LimitRecord,
+  ) -> Error {
     let mut parts = ErrorParts::new(ErrorKind::UnsupportedFormat, usage);
     parts.format = Some(format);
+    parts.candidates = candidates;
+    parts.record = record;
+    Error::of_parts(parts, None)
+  }
+
+  /// The error of a probe whose every candidate its validation check rejected: `UnknownFormat`, carrying `candidates`,
+  /// each at the confidence at which detection matched it (`api.md` sections 5.1 and 10.1), with the usage and the
+  /// record of detection.
+  pub(crate) fn rejected(candidates: Vec<CandidateCheck>, usage: Usage, record: LimitRecord) -> Error {
+    let mut parts = ErrorParts::new(ErrorKind::UnknownFormat, usage);
+    parts.candidates = candidates;
     parts.record = record;
     Error::of_parts(parts, None)
   }

@@ -2,10 +2,10 @@
 
 The evidence for gate G1.3 of the [development plan](../plans/plan-init-project.md): every crate and tool proposed in D5 to D7, and the pure-Rust verification of D4 for the graph of the two published crates. The choices come from the maintainer's answers of 2026-11-21, and the approval followed the same day; both are recorded in the [development log](../plans/plan-init-project-log.md).
 
-- **Status:** approved at G1.3 on 2026-11-21. Each manifest gains its dependencies in the phase that first uses them; until then no manifest of the workspace names any of these crates. Any other crate, tool or version change goes through GS.1, and this document is updated with it. The GitHub Actions of section 1.7 were approved through GS.1 on 2026-11-21. The Linux and Windows results of sections 3.3 and 3.4 were added from CI on 2026-11-22. `cargo-dupes` and `jscpd`, the duplicate-code checks of R36, were approved through GS.1 on 2026-11-22. Tokio's `fs` feature (section 1.1) and the test-file tools of section 1.8 were approved through GS.1 on 2026-11-22. `mkfifo`, the host utility of one Unix test of the test kit (section 1.9), was approved through GS.1 on 2026-11-29. `pin-project-lite` 0.2.19 (section 2), in place of 0.2.17, which its publisher yanked on 2026-12-02, was approved through GS.1 on 2026-12-07.
-- **Resolved:** 2026-11-21, by Cargo 1.100.0 with the workspace's dependency cooldown of 3 days. Every version below is the newest release that the cooldown admits. `pin-project-lite` was resolved again on 2026-12-07, by the same Cargo and cooldown.
-- **Evidence:** the spike [`spikes/dependency-graph/`](../../spikes/dependency-graph/README.md). It copies the two published crates with exactly the dependencies and features approved here, together with the development and fuzzing dependencies. Its lock file pins every version approved at G1.3, `pin-project-lite` 0.2.17 among them; the workspace's lock file has pinned 0.2.19 since 2026-12-07.
-- **Advisories:** none. On 2026-11-21 the OSV database, which includes the RustSec advisories, listed no vulnerability for any of the 78 crate versions in the spike's lock file, or for the three npm packages of section 6. On 2026-12-07 it listed none for any version of `pin-project-lite`.
+- **Status:** approved at G1.3 on 2026-11-21. Each manifest gains its dependencies in the phase that first uses them; until then no manifest of the workspace names any of these crates. Any other crate, tool or version change goes through GS.1, and this document is updated with it. The GitHub Actions of section 1.7 were approved through GS.1 on 2026-11-21. The Linux and Windows results of sections 3.3 and 3.4 were added from CI on 2026-11-22. `cargo-dupes` and `jscpd`, the duplicate-code checks of R36, were approved through GS.1 on 2026-11-22. Tokio's `fs` feature (section 1.1) and the test-file tools of section 1.8 were approved through GS.1 on 2026-11-22. `mkfifo`, the host utility of one Unix test of the test kit (section 1.9), was approved through GS.1 on 2026-11-29. `pin-project-lite` 0.2.19 (section 2), in place of 0.2.17, which its publisher yanked on 2026-12-02, was approved through GS.1 on 2026-12-07, and `serde_json` 1.0.157, in place of 1.0.154, against which two advisories were published that day, was approved through GS.1 the same day, past the cooldown.
+- **Resolved:** 2026-11-21, by Cargo 1.100.0 with the workspace's dependency cooldown of 3 days. Every version below is the newest release that the cooldown admits. `pin-project-lite` was resolved again on 2026-12-07, by the same Cargo and cooldown, and `serde_json` the same day at 1.0.157, published six hours before, which the maintainer admitted past the cooldown.
+- **Evidence:** the spike [`spikes/dependency-graph/`](../../spikes/dependency-graph/README.md). It copies the two published crates with exactly the dependencies and features approved here, together with the development and fuzzing dependencies. Its lock file pins every version approved at G1.3, `pin-project-lite` 0.2.17 among them; the workspace's lock file has pinned 0.2.19 since 2026-12-07, and `serde_json` 1.0.157 in place of the spike's 1.0.154 since the same day.
+- **Advisories:** none. On 2026-11-21 the OSV database, which includes the RustSec advisories, listed no vulnerability for any of the 78 crate versions in the spike's lock file, or for the three npm packages of section 6. On 2026-12-07 RustSec published RUSTSEC-2026-0649 and RUSTSEC-2026-0650 against `serde_json` before 1.0.157, a `RawValue` deserialized from a map unchecked and a nested `RawValue` token that overflows the stack, both in code behind its `raw_value` feature, which no crate of the graph enables; the workspace moved to 1.0.157 the same day. On 2026-12-07 the OSV database listed none for any version of `pin-project-lite`.
 
 ## 1. What was approved
 
@@ -24,7 +24,7 @@ The evidence for gate G1.3 of the [development plan](../plans/plan-init-project.
 |---|---|---|---|---|
 | `cc-media-probe` | `=` the workspace version | path dependency, with `serde` | Apache-2.0 | The library (plan section 7.1). |
 | `clap` | 4.6.8 | no default features; `std`, `error-context` | MIT OR Apache-2.0 | Argument parsing with the builder API. No color, no terminal detection and no suggestions, so the output that section 8.9 compares byte for byte does not depend on the terminal. The CLI writes its own help, usage and error messages (G2.3). |
-| `serde_json` | 1.0.154 | default features | MIT OR Apache-2.0 | The JSON document (R21). |
+| `serde_json` | 1.0.157 | default features | MIT OR Apache-2.0 | The JSON document (R21). |
 
 ### 1.3 Development dependencies of the library
 
@@ -32,7 +32,7 @@ Cargo keeps registry development dependencies in the published manifest, so all 
 
 | Crate | Version | Settings | License | What it is for | Crates it adds |
 |---|---|---|---|---|---|
-| `serde_json` | 1.0.154 | default features | MIT OR Apache-2.0 | Serialization tests and archived JSON (plan section 8.8). | 10, shared with the CLI |
+| `serde_json` | 1.0.157 | default features | MIT OR Apache-2.0 | Serialization tests and archived JSON (plan section 8.8). | 10, shared with the CLI |
 | `proptest` | 1.12.0 | no default features; `std` | MIT OR Apache-2.0 | Property tests (plan section 9.2). | 15 |
 | `criterion` | 0.8.2 | no default features | Apache-2.0 OR MIT | Benchmarks. It depends on `alloca`, whose build script compiles C with `cc`, so `cargo bench` needs a C compiler, as fuzzing does (R15). | 49 |
 | `tokio` | 1.54.1 | `rt`, `macros`, `fs`, `io-util` | MIT | The executor and files for async tests and the Tokio example. | 7 |
@@ -117,7 +117,7 @@ The maintainer approved through GS.1 on 2026-11-29 the one host utility that a t
 
 ## 2. The published graph
 
-These are the normal and build dependencies of the two published crates with all features, on every target. `cargo tree --locked -p cc-media-probe -p cc-media-probe-cli --all-features -e normal,build --target all` lists exactly these 20 crates. "Releases" counts the versions on crates.io that are not yanked, on 2026-11-21, and for `pin-project-lite` on 2026-12-07.
+These are the normal and build dependencies of the two published crates with all features, on every target. `cargo tree --locked -p cc-media-probe -p cc-media-probe-cli --all-features -e normal,build --target all` lists exactly these 20 crates. "Releases" counts the versions on crates.io that are not yanked, on 2026-11-21, and for `pin-project-lite` and `serde_json` on 2026-12-07.
 
 | Crate | Version | License | Rust | Released | Releases | Build | Depends on |
 |---|---|---|---|---|---|---|---|
@@ -136,7 +136,7 @@ These are the normal and build dependencies of the two published crates with all
 | `serde` | 1.0.229 | MIT OR Apache-2.0 | 1.56 | 2026-07-18 | 313 | build script | `serde_core`, `serde_derive` |
 | `serde_core` | 1.0.229 | MIT OR Apache-2.0 | 1.56 | 2026-07-18 | 10 | build script | `serde_derive` |
 | `serde_derive` | 1.0.229 | MIT OR Apache-2.0 | 1.71 | 2026-07-18 | 270 | proc macro | `proc-macro2`, `quote`, `syn` |
-| `serde_json` | 1.0.154 | MIT OR Apache-2.0 | 1.71 | 2026-10-11 | 184 | build script | `itoa`, `memchr`, `serde`, `serde_core`, `zmij` |
+| `serde_json` | 1.0.157 | MIT OR Apache-2.0 | 1.71 | 2026-12-07 | 187 | build script | `itoa`, `memchr`, `serde`, `serde_core`, `zmij` |
 | `syn` | 3.0.10 | MIT OR Apache-2.0 | 1.71 | 2026-11-09 | 346 | — | `proc-macro2`, `quote`, `unicode-ident` |
 | `tokio` | 1.54.1 | MIT | 1.85 | 2026-10-21 | 195 | — | `pin-project-lite` |
 | `unicode-ident` | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | 1.71 | 2026-10-12 | 27 | — | — |
@@ -174,10 +174,10 @@ Each script was read in full from the packaged source of the version in the spik
 | `quote` | 1.0.47 | 32 | `$RUSTC --version` | Reads `RUSTC`. | `rustc-cfg`, `rustc-check-cfg`, `rerun-if-changed` | Passes. |
 | `serde` | 1.0.229 | 69 | `$RUSTC --version` | Reads `RUSTC`, `OUT_DIR` and `CARGO_PKG_VERSION_PATCH`. Writes `private.rs`, a Rust module of five lines, into `OUT_DIR`. | `rustc-cfg`, `rustc-check-cfg`, `rerun-if-changed` | Passes: the written file is Rust source generated from a constant. |
 | `serde_core` | 1.0.229 | 113 | `$RUSTC --version` | Reads `RUSTC`, `OUT_DIR`, `TARGET` and `CARGO_PKG_VERSION_PATCH`. Writes `private.rs`, a Rust module, into `OUT_DIR`. | `rustc-cfg`, `rustc-check-cfg`, `rerun-if-changed` | Passes. |
-| `serde_json` | 1.0.154 | 30 | No program. | Reads `CARGO_CFG_TARGET_ARCH` and `CARGO_CFG_TARGET_POINTER_WIDTH`. | `rustc-cfg`, `rustc-check-cfg`, `rerun-if-changed` | Passes. |
+| `serde_json` | 1.0.157 | 53 | No program. | Reads `OUT_DIR`, `CARGO_PKG_VERSION_PATCH`, `CARGO_CFG_TARGET_ARCH` and `CARGO_CFG_TARGET_POINTER_WIDTH`. Writes `private.rs` and `private_test.rs`, Rust modules of six and two lines, into `OUT_DIR`. | `rustc-cfg`, `rustc-check-cfg`, `rerun-if-changed` | Passes: the written files are Rust source generated from constants, as `serde`'s is. |
 | `zmij` | 1.0.23 | 45 | `$RUSTC --version` | Reads `RUSTC` and `OPT_LEVEL`. | `rustc-cfg`, `rustc-check-cfg`, `rerun-if-changed` | Passes. |
 
-The spike's draft list holds these six rows. On approval it becomes `crates/cc-media-probe-checks/data/build-scripts.tsv`. A changed version in the lock file makes the first layer fail until the script is read again (plan section 6).
+The spike's draft list holds these six rows. On approval it becomes `crates/cc-media-probe-checks/data/build-scripts.tsv`. A changed version in the lock file makes the first layer fail until the script is read again (plan section 6). `serde_json`'s row was read again on 2026-12-07 at 1.0.157, from the packaged source that the workspace's lock file names; its script at 1.0.154, which the spike's lock file keeps, was 30 lines that read the two target values alone.
 
 ### 3.3 Layer 3: build inspection
 

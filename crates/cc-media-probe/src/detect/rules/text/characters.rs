@@ -36,7 +36,7 @@
 //! character asked for 16 bytes of an input of 17, where the same line stored least significant byte first asks for
 //! 18. Where one completion alone is left, it is the character.
 //!
-//! The spike `spikes/detection/` converted every byte held into a buffer of characters at each judgment; the text here
+//! The spike of G3.5, deleted with the fourth part of the task, converted every byte held into a buffer of characters at each judgment; the text here
 //! decodes each character from the bytes held when a rule asks for it, a small fixed state that needs no buffer, as
 //! the other rules read their units, and counts it among the work that the rules do (`Progress::scan`).
 

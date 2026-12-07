@@ -1,0 +1,24 @@
+description: a tie that reaches the validation checks: a RIFF form whose size spells a movie box's type, so that AVI, MP4 and QuickTime match, and AVI's check validates at its header list
+source: microsoft-riff-mci-1-0, chapter 2; microsoft-avi-riff-reference, "AVI RIFF Form" and "AVI Main Header"; iso-iec-14496-12.md, the box header
+target: detection
+outcome: ambiguous
+---
+# docs/design/detection.md, sections 9 and 10, which the sixth review of the proposal built: the RIFF chunk's
+# identifier is also a box's size, and its size field spells the type of a movie box, so detection is ambiguous, AVI
+# at CERTAIN, then MP4 and QuickTime at MEDIUM. AVI's check reaches the hdrl list and the avih chunk's header, so the
+# probe uses AVI and lists MP4 and QuickTime outranked; no format of this build has a walker yet, so it ends with
+# unsupported_format naming AVI (plan Phase 3, task 18).
+
+## microsoft-riff-mci-1-0, chapter 2: the RIFF chunk's header and form type
+"RIFF"                  # ckID; as a box, its size: 1,380,533,830
+"moov"                  # ckSize: 1,987,014,509; as a box, its type
+"AVI "                  # form type
+
+## microsoft-avi-riff-reference, "AVI RIFF Form": the header list
+"LIST"                  # ckID
+0c 00 00 00             # ckSize: 12
+"hdrl"                  # list type
+
+## microsoft-avi-riff-reference, "AVI Main Header": the main AVI header's chunk header
+"avih"                  # ckID
+38 00 00 00             # ckSize: 56

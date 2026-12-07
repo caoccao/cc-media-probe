@@ -141,8 +141,17 @@ string_enumeration! {
 }
 
 impl CandidateCheck {
+  /// A candidate of `format` at `confidence` in `state`, with `reason`, the cause that kept a candidate that is
+  /// not checkable from its check, where it has one: none for a candidate without a check of its own, and none in
+  /// another state (`api.md` section 5.1).
+  pub(crate) fn of_state(format: Format, confidence: Confidence, state: CheckState, reason: Option<Reason>) -> Self {
+    let mut check = CandidateCheck::not_checkable(format, confidence, reason);
+    check.state = state;
+    check
+  }
+
   /// A candidate of `format` at `confidence` whose check could not run, for `reason` where it has one: none for a
-  /// candidate without a check of its own, or one whose check this build does not run yet (`api.md` section 5.1).
+  /// candidate without a check of its own (`api.md` section 5.1).
   pub(crate) fn not_checkable(format: Format, confidence: Confidence, reason: Option<Reason>) -> CandidateCheck {
     CandidateCheck {
       format,

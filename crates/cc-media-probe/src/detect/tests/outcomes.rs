@@ -112,15 +112,26 @@ fn ends_a_probe_at_detection() {
     (family.kind(), family.format()),
     (&ErrorKind::UnsupportedFormat, Some(&Format::IsoBaseMedia))
   );
+  // the fourth part's checks: the movie box's header validates MP4, which the probe uses, QuickTime outranked
   let ambiguous = Prober::new().probe_bytes(&boxed(b"moov", &[])).unwrap_err();
-  assert_eq!(ambiguous.kind(), &ErrorKind::FormatNotDetermined);
+  assert_eq!(
+    (ambiguous.kind(), ambiguous.format()),
+    (&ErrorKind::UnsupportedFormat, Some(&Format::Mp4))
+  );
   assert_eq!((ambiguous.reason(), ambiguous.offset()), (None, None));
-  for (candidate, format) in ambiguous.candidates().iter().zip([Format::Mp4, Format::QuickTime]) {
+  let states = [CheckState::Validated, CheckState::Outranked];
+  for ((candidate, format), state) in ambiguous
+    .candidates()
+    .iter()
+    .zip([Format::Mp4, Format::QuickTime])
+    .zip(states)
+  {
     assert_eq!(
       (candidate.format(), candidate.state(), candidate.reason()),
-      (&format, &CheckState::NotCheckable, None)
+      (&format, &state, None)
     );
   }
+  assert_eq!(ambiguous.candidates().len(), 2);
   let cut = Prober::new().probe_bytes(&ebml(b"matroska")[..20]).unwrap_err();
   assert_eq!(cut.kind(), &ErrorKind::FormatNotDetermined);
   assert_eq!(cut.reason().map(Reason::kind), Some(&ReasonKind::TruncatedInput));

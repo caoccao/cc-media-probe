@@ -14,24 +14,31 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-
-//! What detection gives its callers (`api.md` sections 5.1 and 8; `docs/design/detection.md` sections 5.5 and 5.6):
-//! the `Detection` of `detect_*`, and the error that ends a probe at detection. A probe whose detection identified a
-//! format, or a family, ends with `UnsupportedFormat` naming it, since no format of this build has a walker yet (plan
-//! Phase 3, task 18); an ambiguous one ends with `FormatNotDetermined`, its candidates not checkable without a cause
-//! until the validation checks of the task's fourth part; too few bytes end with `FormatNotDetermined` and the
-//! reason, or, where only a forward-only source's pinned prefix kept the rules, with every entry and family whose rule
-//! waits there as a candidate, not checkable at the confidence 50 with `RangeUnavailable`, in their rank (section
+//! What detection gives its callers (`api.md` sections 5.1 and 8; `docs/design/detection.md` sections 5.5, 5.6 and
+//! 10): the `Detection` of `detect_*`, and the error that ends a probe at detection and the validation checks of its
+//! candidates (`procedure.rs`). No format of this build has a walker yet (plan Phase 3, task 18), so a probe that uses
+//! a candidate ends with `UnsupportedFormat` naming it, beside the candidates and the entries that wait that a
+//! report's diagnostic will list, as the maintainer chose before the task's fourth part; a detect-only entry or the
+//! RIFF family ends with `UnsupportedFormat` too, or with `FormatNotDetermined` beside an entry with a check that
+//! waits; an ambiguous detection whose candidates no check validated ends with `FormatNotDetermined`, or with
+//! `UnknownFormat` carrying them where every check rejected its own; too few bytes end with `FormatNotDetermined` and
+//! the reason, or, where only a forward-only source's pinned prefix kept the rules, with every entry and family whose
+//! rule waits there as a candidate, not checkable at the confidence 50 with `RangeUnavailable`, in their rank (section
 //! 5.6); and a hint or nothing with `UnknownFormat`. An error of too few bytes gives where reading stopped, as the
-//! review of the task's first part asked, which read `OggS` cut short at its fourth byte without an offset.
+//! review of the task's first part asked, which read `OggS` cut short at its fourth byte without an offset. Each
+//! candidate's cause joins the record of detection in the order of the candidates, so that the record's first reason
+//! of detection is the first cause in their rank (`api.md` section 5.3).
 
+use super::checks::State;
 use super::classify::{Classified, Hinted, Hints, Named, rank_key};
 use super::constants::common::RULE_COUNT;
 use super::held::Cut;
 use super::level::Level;
+use super::procedure::{Ending, Listed};
+use super::reading::Probed;
 use crate::completeness::{Part, Reason, ReasonKind, Shortfalls, insufficient_reason};
-use crate::error::CandidateCheck;
-use crate::input::Budget;
+use crate::error::{CandidateCheck, CheckState};
+use crate::input::{Budget, NoOptionalMemory};
 use crate::model::{Candidate, Confidence, Detection, Hint, HintOrigin, Usage};
 use crate::{Error, Format};
 
@@ -48,6 +55,12 @@ fn reason_of(cut: Cut) -> Option<Reason> {
     Cut::Limit(refusal) => Some(insufficient_reason(Some(refusal))),
     Cut::PinnedPrefix => None,
   }
+}
+
+/// The cause that `cut` gives a candidate that it kept from its check, or an entry that it kept from deciding: the
+/// input's end, the limit by name, or the range past the pinned prefix (`api.md` section 5.1).
+fn cause_of(cut: Cut) -> Reason {
+  reason_of(cut).unwrap_or_else(|| Reason::of_kind(ReasonKind::RangeUnavailable))
 }
 
 /// The hint of a hint-only outcome, from `hints`.
@@ -82,33 +95,64 @@ pub(crate) fn detection_of(classified: Classified, hints: &Hints, usage: Usage) 
   }
 }
 
-/// The error that ends a probe whose detection gave `classified`, with `hints`, under `budget`, with the record of
-/// `detection`, what detection recorded, which a cause that stopped it joins.
-pub(crate) fn probe_ending(
-  classified: Classified,
-  hints: &Hints,
-  budget: &mut Budget,
-  detection: &mut Shortfalls,
-) -> Error {
+/// The candidates of `listed`, in their order, each in its state at its level, the cause of each that a check could
+/// not finish, or that kept an entry waiting, recorded against detection in that order, under `budget`.
+fn checks_of(listed: &[Listed], budget: &mut Budget, detection: &mut Shortfalls) -> Vec<CandidateCheck> {
+  let check = |listed: &Listed| {
+    let (state, cause) = match listed.state {
+      State::Validated => (CheckState::Validated, None),
+      State::Rejected => (CheckState::Rejected, None),
+      State::NotCheckable(cut) => (CheckState::NotCheckable, cut.map(cause_of)),
+      State::Outranked => (CheckState::Outranked, None),
+    };
+    if let Some(cause) = &cause {
+      detection.fall_short(budget, &mut NoOptionalMemory, &[Part::Detection], cause);
+    }
+    CandidateCheck::of_state(listed.named.format(), listed.level.confidence(), state, cause)
+  };
+  listed.iter().map(check).collect()
+}
+
+/// The error that ends a probe whose detection gave `probed`, with `hints`, under `budget`, with the record of
+/// `detection`, what detection recorded, which a cause that stopped it joins. A read that failed during a check ends
+/// with the source's failure after the causes of the checks that finished, which stay first (plan Phase 3, task 13).
+pub(crate) fn probe_ending(probed: Probed, hints: &Hints, budget: &mut Budget, detection: &mut Shortfalls) -> Error {
+  match probed {
+    Probed::Detected(classified) => detected_ending(classified, hints, budget, detection),
+    Probed::Checked(ending) => checked_ending(&ending, budget, detection),
+    Probed::Failed(failure, procedure) => {
+      if let Some(procedure) = procedure {
+        checks_of(procedure.settled().as_slice(), budget, detection);
+      }
+      Error::failed_in_detection(failure, budget, detection, 0)
+    }
+  }
+}
+
+/// The error that ends a probe with `ending`, which the procedure of its candidates gave, under `budget`, with the
+/// record of `detection`.
+fn checked_ending(ending: &Ending, budget: &mut Budget, detection: &mut Shortfalls) -> Error {
+  let listed = match ending {
+    Ending::Uses(_, listing) | Ending::NotDetermined(listing) | Ending::Rejected(listing) => listing.as_slice(),
+    Ending::Unsupported(_) => &[],
+  };
+  let candidates = checks_of(listed, budget, detection);
+  let record = detection.record(budget, 0);
+  let usage = budget.usage();
+  match ending {
+    Ending::Uses(named, _) | Ending::Unsupported(named) => {
+      Error::unsupported(named.format(), candidates, usage, record)
+    }
+    Ending::NotDetermined(_) => Error::format_not_determined(None, candidates, None, usage, record),
+    Ending::Rejected(_) => Error::rejected(candidates, usage, record),
+  }
+}
+
+/// The error that ends a probe whose detection gave `classified`, an outcome that names no candidate, with `hints`,
+/// under `budget`, with the record of `detection`. An outcome that names candidates reaches the procedure instead, so
+/// it ends as no outcome does here.
+fn detected_ending(classified: Classified, hints: &Hints, budget: &mut Budget, detection: &mut Shortfalls) -> Error {
   match classified {
-    Classified::Identified((entry, _)) => {
-      let record = detection.record(budget, 0);
-      Error::unsupported(format_of(entry), budget.usage(), record)
-    }
-    Classified::FamilyOnly(family) => {
-      let record = detection.record(budget, 0);
-      Error::unsupported(family.format(), budget.usage(), record)
-    }
-    Classified::Ambiguous(candidates) => {
-      let unchecked = candidates
-        .ranked(hints)
-        .as_slice()
-        .iter()
-        .map(|(entry, level)| CandidateCheck::not_checkable(format_of(*entry), level.confidence(), None))
-        .collect();
-      let record = detection.record(budget, 0);
-      Error::format_not_determined(None, unchecked, None, budget.usage(), record)
-    }
     Classified::Insufficient {
       reason: Some(cut),
       stop,
@@ -143,6 +187,8 @@ pub(crate) fn probe_ending(
     Classified::HintOnly(hinted) => {
       Error::unknown_format(&Detection::unmatched(hint_of(hinted, hints), budget.usage()))
     }
-    Classified::Unknown => Error::unknown_format(&Detection::unmatched(None, budget.usage())),
+    Classified::Unknown | Classified::Identified(_) | Classified::Ambiguous(_) | Classified::FamilyOnly(_) => {
+      Error::unknown_format(&Detection::unmatched(None, budget.usage()))
+    }
   }
 }

@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 //! The rules of the subtitle formats of text, which the third part of plan Phase 3, task 18, writes
-//! (`docs/design/detection.md` sections 3, 5.3 and 6): the cases of the reviews of the G3.5 proposal that the spike
-//! `spikes/detection/` holds for them, and the scans that keep their place between passes, as the maintainer chose
+//! (`docs/design/detection.md` sections 3, 5.3 and 6): the cases of the reviews of the G3.5 proposal that its spike
+//! held for them, and the scans that keep their place between passes, as the maintainer chose
 //! before the task's second part, so that the work of detection grows with the input as the spike's did not.
 
 use super::scans::visits_over;

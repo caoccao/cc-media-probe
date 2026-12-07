@@ -18,6 +18,7 @@
 //! The named constants of detection (R33), by group.
 
 pub(crate) mod audio;
+pub(crate) mod checks;
 pub(crate) mod common;
 pub(crate) mod containers;
 pub(crate) mod segments;

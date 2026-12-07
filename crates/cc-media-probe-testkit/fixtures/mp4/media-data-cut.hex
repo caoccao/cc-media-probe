@@ -1,0 +1,13 @@
+description: a tie whose validation checks the input's end stops: the header of a media data box that declares 16 bytes, so that MP4 and QuickTime match and neither is checkable
+source: iso-iec-14496-12.md, the box header; apple-quicktime-file-format, the file type atom
+target: detection
+outcome: ambiguous
+---
+# docs/design/detection.md, sections 5.5, 7 and 10, which the fifth review of the proposal read: a file without a
+# file type box whose first box is a media data box names MP4 and QuickTime at MEDIUM, and the ISO check of each
+# meets the input's end inside that box, so no candidate validates and the probe ends with format_not_determined,
+# both candidates not_checkable with truncated_input, MP4 first.
+
+## iso-iec-14496-12.md, the box header: the MediaDataBox
+00 00 00 10             # size: 16
+"mdat"                  # type

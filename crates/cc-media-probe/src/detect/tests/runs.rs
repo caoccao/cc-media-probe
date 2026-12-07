@@ -16,7 +16,7 @@
 */
 
 //! A minimal fixture of every entry with a weak signature, its full run, built from the sources that its rule cites, as
-//! the spike `spikes/detection/` builds them, with where each unit becomes whole; and the other representations that
+//! the spike of G3.5 built them, with where each unit becomes whole; and the other representations that
 //! the second part of plan Phase 3, task 18, reads: the transport stream's other packet sizes, DTS in every form and
 //! with an extension substream, and MPEG audio and ADTS after a leading ID3v2 tag.
 

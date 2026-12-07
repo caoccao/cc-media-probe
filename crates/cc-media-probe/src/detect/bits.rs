@@ -182,10 +182,29 @@ pub(crate) fn big_endian(bytes: &[u8]) -> Option<u32> {
   Bits::new(bytes).read(u32::try_from(bytes.len().checked_mul(BITS_PER_BYTE)?).ok()?)
 }
 
+/// The big-endian number of a field of `width` bytes whose first bytes are `held`, each byte lacked taken as `lacked`.
+fn completed_big_endian(held: &[u8], width: usize, lacked: u8) -> u64 {
+  (0..width).fold(0_u64, |value, at| {
+    value.checked_shl(u8::BITS).unwrap_or_default() | u64::from(held.get(at).copied().unwrap_or(lacked))
+  })
+}
+
 /// The big-endian number of a field of `width` bytes whose first bytes are `held`, those lacked taken as zeros: the
 /// least value that the bytes read allow, as the toy format reads a cut offset.
 pub(crate) fn least_big_endian(held: &[u8], width: usize) -> u64 {
-  (0..width).fold(0_u64, |value, at| {
+  completed_big_endian(held, width, 0)
+}
+
+/// The big-endian number of a field of `width` bytes whose first bytes are `held`, those lacked taken with every bit
+/// set: the greatest value that the bytes read allow, as the Matroska check reads an Element ID held in part.
+pub(crate) fn greatest_big_endian(held: &[u8], width: usize) -> u64 {
+  completed_big_endian(held, width, u8::MAX)
+}
+
+/// The little-endian number of a field of `width` bytes whose first bytes, its least significant, are `held`, those
+/// lacked taken as zeros: the least value that the bytes read allow, as the AVI check reads a cut chunk size.
+pub(crate) fn least_little_endian(held: &[u8], width: usize) -> u64 {
+  (0..width).rev().fold(0_u64, |value, at| {
     value.checked_shl(u8::BITS).unwrap_or_default() | u64::from(held.get(at).copied().unwrap_or_default())
   })
 }

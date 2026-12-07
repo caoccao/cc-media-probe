@@ -30,6 +30,7 @@ use super::held::{Cut, Held};
 use super::inventory::{FAMILIES, INVENTORY};
 use super::judgment::{judge_entry, judge_family};
 use super::level::Level;
+use super::slots::put;
 use crate::Format;
 
 /// The hints of a detection: the format option, which names any format, a family included, and the file name, either
@@ -118,9 +119,7 @@ impl Matched {
 
   /// Adds the entry at `entry`, matched at `level`.
   fn add(&mut self, entry: usize, level: Level) {
-    if let Some(slot) = self.levels.get_mut(entry) {
-      *slot = Some(level);
-    }
+    put(&mut self.levels, entry, Some(level));
   }
 
   /// The entries, in their rank with `hints`.
@@ -157,10 +156,8 @@ impl Candidates {
 
   /// Adds the entry at `entry`, matched at `level`.
   fn push(&mut self, entry: usize, level: Level) {
-    if let Some(slot) = self.list.get_mut(self.count) {
-      *slot = (entry, level);
-      self.count = self.count.saturating_add(1);
-    }
+    let pushed = put(&mut self.list, self.count, (entry, level));
+    self.count = self.count.saturating_add(usize::from(pushed));
   }
 
   /// The candidates, in their rank.

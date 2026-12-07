@@ -1,0 +1,29 @@
+description: a tie that reaches the validation checks: an EBML header whose size spells a movie box's type after the magic, so that Matroska, MP4 and QuickTime match, and Matroska's check validates at the Segment's element header
+source: RFC 8794, sections 4, 5, 11.2 and 11.3.2; RFC 9559, section 5.1; iso-iec-14496-12.md, the box header
+target: detection
+outcome: ambiguous
+---
+# docs/design/detection.md, sections 9 and 10, which the sixth review of the proposal built: the EBML magic is also a
+# box's size, and the header's size with its first child's ID spells the type of a movie box, so detection is
+# ambiguous, Matroska at CERTAIN, then MP4 and QuickTime at MEDIUM. Matroska's check reads every child of the header
+# inside it, then the Segment's element header, so the probe uses Matroska and lists MP4 and QuickTime outranked; no
+# format of this build has a walker yet, so it ends with unsupported_format naming Matroska (plan Phase 3, task 18).
+
+## RFC 8794 section 11.2.1: the EBML header element
+1a 45 df a3             # EBML Element ID; as a box, its size: 440,786,851
+6d 6f                   # EBML Element Data Size: 11,631, a VINT of two octets; as a box, the type's first half
+
+## RFC 8794 sections 5 and 11.2: the children of the EBML header
+6f 76                   # an Element ID of two octets, 0x6F76; as a box, the type's second half
+80                      # Element Data Size: 0
+42 82 88                # DocType's ID and size: 8 octets
+"matroska"              # DocType
+
+## RFC 8794 section 11.3.2: a Void element that fills the header
+ec                      # Void Element ID
+6d 5e                   # Element Data Size: 11,614, a VINT of two octets
+00 * 11614              # Void's data
+
+## RFC 9559 section 5.1 and RFC 8794 section 6.2: the Segment element
+18 53 80 67             # Segment Element ID
+01 ff ff ff ff ff ff ff # Element Data Size: unknown, every data bit set

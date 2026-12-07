@@ -44,10 +44,12 @@
 //! pass forgets the reads that a limit refused in the last, so that the pass that learns nothing, which asks for every
 //! range that a rule still lacks, keeps the limit that refused each (`Refusals`).
 
+use super::checks::{Check, Position, State};
 use super::classify::{Classified, Hints, classify};
 use super::evaluation::Evaluation;
 use super::held::Held;
 use super::judgment::{Judgment, judge_rule, rules};
+use super::procedure::{Ending, Procedure};
 use super::view::Miss;
 use crate::input::{Budget, Failure, Filled, InternalSource, NoOptionalMemory, Refusal, Refused, fill};
 use crate::utilities::{narrow, widen};
@@ -85,6 +87,92 @@ pub(crate) async fn detect<Source: InternalSource>(
   let classified = classify(&held, hints);
   held.release(budget);
   read.map(|()| classified)
+}
+
+/// What a probe's detection gives (plan section 8.3): its outcome where it names no candidate, the ending that the
+/// candidates' checks gave where it names some, or the failure of a read, after the checks that the procedure settled,
+/// where it has candidates, so that the cause of a check that finished before the failure stays first.
+pub(crate) enum Probed {
+  /// Detection's outcome, which names no candidate: insufficient data, a hint or nothing.
+  Detected(Classified),
+  /// The ending that the procedure of the candidates gave.
+  Checked(Ending),
+  /// A read of the source failed, with the procedure of the candidates where detection named some.
+  Failed(Failure, Option<Procedure>),
+}
+
+/// Detects the format of `source` for a probe with `hints`, under `budget`, then runs the validation checks of the
+/// candidates that need one in their rank, over the same bytes held, which each check reads on as the rules read theirs
+/// (`docs/design/detection.md` section 10). The store is released with its charge however the probe's detection ends.
+pub(crate) async fn probe_detection<Source: InternalSource>(
+  source: &mut Source,
+  budget: &mut Budget,
+  hints: &Hints<'_>,
+) -> Probed {
+  let mut held = Held::new(source.detection_reach());
+  let probed = match read_rules(source, budget, &mut held).await {
+    Ok(()) => {
+      let classified = classify(&held, hints);
+      match Procedure::new(&classified, &held, hints) {
+        Some(mut procedure) => match run_checks(source, budget, &mut held, &mut procedure).await {
+          Ok(()) => Probed::Checked(procedure.ending(hints)),
+          Err(failure) => Probed::Failed(failure, Some(procedure)),
+        },
+        None => Probed::Detected(classified),
+      }
+    }
+    Err(failure) => Probed::Failed(failure, None),
+  };
+  held.release(budget);
+  probed
+}
+
+/// Runs the check of each candidate of `procedure` that needs one, in their rank, over `source` into `held`, under
+/// `budget`, until every candidate is settled.
+///
+/// # Errors
+///
+/// The failure of a read of `source`.
+async fn run_checks<Source: InternalSource>(
+  source: &mut Source,
+  budget: &mut Budget,
+  held: &mut Held,
+  procedure: &mut Procedure,
+) -> Result<(), Failure> {
+  while let Some((slot, check)) = procedure.next() {
+    let state = checked(source, budget, held, check).await?;
+    procedure.settle(slot, state);
+  }
+  Ok(())
+}
+
+/// The state that `check` gives over `source`, into `held`, under `budget`: each pass runs it over the bytes held,
+/// from the structure where the last stopped, and reads the bytes that it lacked there, within the limits, until a read
+/// learns nothing, after which it runs once more, so that its state names the reason that the read gave, the limit
+/// that refused it, the input's end that it found or the pinned prefix (section 10). Each pass forgets the reads that
+/// a limit refused in the last, as each pass of the rules does.
+///
+/// # Errors
+///
+/// The failure of a read of `source`.
+pub(super) async fn checked<Source: InternalSource>(
+  source: &mut Source,
+  budget: &mut Budget,
+  held: &mut Held,
+  check: Check,
+) -> Result<State, Failure> {
+  let mut position = Position::default();
+  loop {
+    held.forget_refusals();
+    let stopped = check.run(held, position);
+    position = stopped.position();
+    let Some((from, to)) = stopped.lacked else {
+      return Ok(stopped.state);
+    };
+    if !read_range(source, budget, held, from, to).await? {
+      return Ok(check.run(held, position).state);
+    }
+  }
 }
 
 /// Detects over `source` into `held`, under `budget`: the length that the source states, then passes until one learns

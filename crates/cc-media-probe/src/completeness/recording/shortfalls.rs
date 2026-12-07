@@ -142,7 +142,6 @@ impl Shortfalls {
   /// Records that `parts` fell short for `reason`, which names no source, as `record_reason` says: before the stream
   /// inventory, its detail's text waits in the working memory, where `room`, the walk's sources, gives back its
   /// optional blocks before a text that does not fit is left out.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn fall_short(&mut self, budget: &mut Budget, room: &mut dyn Room, parts: &[Part], reason: &Reason) {
     self.record_reason(budget, room, parts, reason, (None, None));
   }
