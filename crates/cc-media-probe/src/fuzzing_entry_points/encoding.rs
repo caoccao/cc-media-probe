@@ -15,13 +15,43 @@
 * limitations under the License.
 */
 
-//! The input encoding of the toy codec's target (`docs/design/test-kit.md` section 6.2): one byte that names the
-//! representation, then a context of the framing and the packet's known length, then the bytes. A container target
-//! takes the file's bytes as they are. Plan Phase 3, task 20, adds the encoding of a seed, which the seed check uses.
+//! The decoding of the targets' input encodings (`docs/design/test-kit.md` section 6.2):
+//! - the toy codec's target takes one byte that names the representation, then a context of the framing and the
+//!   packet's known length, then the bytes;
+//! - the targets of detection and of the full public probe take one byte that gives the length of a file-name hint,
+//!   0 for none, then the hint, then the bytes. On Unix, where the fuzz runs, the hint's bytes are the native name as
+//!   they stand, so a name that is not UTF-8 reaches the library as the final component of such a path would;
+//!   elsewhere such a hint is rejected, since no other platform's native name is a string of bytes.
+//!
+//! A container target takes the file's bytes as they are. Plan Phase 3, task 20, added the hint's decoding and the
+//! encoding of a seed, which the seed check uses (`seeds.rs`).
+
+use std::ffi::OsString;
 
 use super::constants::{PACKET_LENGTH_LENGTH, TOY_CODEC_CONTEXT_LENGTH};
 use crate::codecs::{Context, Framing};
 use crate::toy::{Input, Representation, framing_of_code};
+
+/// The file-name hint and the bytes of a detection or probe input, or `None` for one whose hint runs beyond it, or,
+/// on a platform whose native names are not bytes, is not UTF-8.
+pub(crate) fn decode_named(input: &[u8]) -> Option<(Option<OsString>, &[u8])> {
+  let (&length, rest) = input.split_first()?;
+  let (name, payload) = rest.split_at_checked(usize::from(length))?;
+  if name.is_empty() {
+    return Some((None, payload));
+  }
+  // On Unix, the native name of the bytes as they stand.
+  #[cfg(unix)]
+  let hint = {
+    use std::os::unix::ffi::OsStringExt;
+
+    OsString::from_vec(name.to_vec())
+  };
+  // Where names are not bytes, their text, where they are UTF-8.
+  #[cfg(not(unix))]
+  let hint = OsString::from(String::from_utf8(name.to_vec()).ok()?);
+  Some((Some(hint), payload))
+}
 
 /// The input, context and bytes of a toy codec input, or `None` for one that its encoding rejects: an unknown
 /// representation or framing, or a context whose packet length is not the bytes' own in packet mode, where the entry
@@ -54,7 +84,7 @@ pub(crate) fn decode_codec(input: &[u8]) -> Option<(Input, Context, &[u8])> {
 
 #[cfg(test)]
 mod tests {
-  use super::decode_codec;
+  use super::{decode_codec, decode_named};
   use crate::codecs::Framing;
   use crate::toy::Representation;
 
@@ -82,5 +112,32 @@ mod tests {
     ] {
       assert!(decode_codec(refused).is_none(), "{refused:02x?}");
     }
+  }
+
+  #[test]
+  fn a_hint_of_utf_8_is_that_name_and_one_beyond_the_input_is_rejected() {
+    let (hint, payload) = decode_named(b"\x09movie.mkvdata").unwrap();
+    assert_eq!(hint.as_deref(), Some("movie.mkv".as_ref()));
+    assert_eq!(payload, b"data");
+    assert_eq!(decode_named(b"\x00data").unwrap(), (None, &b"data"[..]));
+    assert_eq!(decode_named(b"\x09movie"), None);
+    assert_eq!(decode_named(b""), None);
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn a_hint_that_is_not_utf_8_is_the_native_name_as_it_stands_on_unix() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let (hint, _) = decode_named(b"\x05m\xffkv.data").unwrap();
+    let hint = hint.unwrap();
+    assert_eq!(hint.as_bytes(), b"m\xffkv.");
+    assert_eq!(hint.to_str(), None);
+  }
+
+  #[cfg(not(unix))]
+  #[test]
+  fn a_hint_that_is_not_utf_8_is_rejected_where_names_are_not_bytes() {
+    assert_eq!(decode_named(b"\x05m\xffkv.data"), None);
   }
 }

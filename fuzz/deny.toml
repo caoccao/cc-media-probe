@@ -1,0 +1,45 @@
+# cargo-deny configuration of the fuzz workspace (plan D4 and G1.3), which the dependency dossier, section 2, gives
+# a configuration of its own: it adds NCSA, the license of LLVM's libFuzzer, which `libfuzzer-sys` compiles, in
+# conjunction with MIT OR Apache-2.0. CI runs `cargo deny --manifest-path fuzz/Cargo.toml --locked check` with the
+# version that the dossier pins (plan Phase 3, task 20), which finds this file beside the manifest that it is given;
+# its `check` takes no `--config`, as the review of task 20 found. Any other crate, license or source fails the check
+# and goes through GS.1.
+
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+# Every license expression in the fuzz workspace's graph can be satisfied with these.
+allow = ["Apache-2.0", "MIT", "NCSA"]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+allow-workspace = true
+# Only these crates may appear in the graph of the fuzz workspace (dossier, sections 2 and 4).
+allow = [
+  # The library, a path dependency outside this workspace, and the graph of its default features.
+  "cc-media-probe",
+  "adler2",
+  "miniz_oxide",
+  # The fuzz workspace's own crates and their graph.
+  "arbitrary",
+  "cc",
+  "cfg-if",
+  "find-msvc-tools",
+  "getrandom",
+  "jobserver",
+  "libc",
+  "libfuzzer-sys",
+  "r-efi",
+  "shlex",
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

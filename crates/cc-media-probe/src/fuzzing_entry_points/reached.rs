@@ -18,10 +18,10 @@
 //! What a target's entry point reached (`docs/design/test-kit.md` section 6.3): the parser that the seed check asks
 //! for, its outcome by name, and for a container each stream's header state.
 
-use super::constants::REJECTED;
+use super::constants::{MISMATCH, REJECTED};
 use crate::completeness::HeaderState;
 
-/// A parser that an entry point can reach. Plan Phase 3, task 20, adds detection and the full public probe, so the
+/// A parser that an entry point can reach. Plan Phase 3, task 20, added detection and the full public probe, so the
 /// enum is non-exhaustive, as every public enum is, which the second review of plan Phase 3, task 6, found it was not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -37,13 +37,17 @@ pub enum Parser {
   Values,
   /// The skip over a leading ID3v2 tag.
   Id3v2Skip,
+  /// Detection, through the public API.
+  Detection,
+  /// The full public probe, through the public API.
+  PublicProbe,
 }
 
 /// The parser that an input reached, if any, and what it gave.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reached {
   parser: Option<Parser>,
-  outcome: &'static str,
+  outcome: String,
   streams: Vec<HeaderState>,
 }
 
@@ -52,7 +56,7 @@ impl Reached {
   pub(crate) fn rejected(outcome: &'static str) -> Reached {
     Reached {
       parser: None,
-      outcome,
+      outcome: outcome.to_owned(),
       streams: Vec::new(),
     }
   }
@@ -64,11 +68,21 @@ impl Reached {
 
   /// An input that reached `parser` with `outcome`, and for a container these streams' header states.
   pub(crate) fn at(parser: Parser, outcome: &'static str, streams: Vec<HeaderState>) -> Reached {
+    Reached::named(parser, outcome.to_owned()).with_streams(streams)
+  }
+
+  /// An input that reached `parser` with `outcome`, a name that the public API gives, such as an error kind's.
+  pub(crate) fn named(parser: Parser, outcome: String) -> Reached {
     Reached {
       parser: Some(parser),
       outcome,
-      streams,
+      streams: Vec::new(),
     }
+  }
+
+  /// The same, with these streams' header states.
+  fn with_streams(self, streams: Vec<HeaderState>) -> Reached {
+    Reached { streams, ..self }
   }
 
   /// The parser, or `None` for an input rejected before any parser.
@@ -80,13 +94,44 @@ impl Reached {
   /// The outcome, as fixtures record it: `rejected` for an input that its encoding rejects, and detection's outcome
   /// for one that a container target's detection rejects.
   #[must_use]
-  pub fn outcome(&self) -> &'static str {
-    self.outcome
+  pub fn outcome(&self) -> &str {
+    &self.outcome
   }
 
   /// For a container, each declared stream's header state, in the order of the report's streams.
   #[must_use]
   pub fn streams(&self) -> &[HeaderState] {
     &self.streams
+  }
+
+  /// Whether the target's code and its model disagreed on the input, the outcome `mismatch`, which a fuzz target
+  /// reports as a failure (section 6.3).
+  #[must_use]
+  pub fn is_mismatch(&self) -> bool {
+    self.outcome == MISMATCH
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::{Parser, Reached};
+  use crate::completeness::HeaderState;
+
+  #[test]
+  fn keeps_the_parser_the_outcome_and_the_streams_and_tells_a_mismatch() {
+    let rejected = Reached::malformed_input();
+    assert_eq!(
+      (rejected.parser(), rejected.outcome(), rejected.streams()),
+      (None, "rejected", &[][..])
+    );
+    let walked = Reached::at(Parser::ToyContainer, "report", vec![HeaderState::Parsed]);
+    assert_eq!(walked.streams(), [HeaderState::Parsed]);
+    assert!(!walked.is_mismatch());
+    assert!(Reached::at(Parser::Values, "mismatch", Vec::new()).is_mismatch());
+    let named = Reached::named(Parser::PublicProbe, "unknown_format".to_owned());
+    assert_eq!(
+      (named.parser(), named.outcome()),
+      (Some(Parser::PublicProbe), "unknown_format")
+    );
   }
 }

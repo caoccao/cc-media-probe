@@ -28,8 +28,6 @@ pub(super) const SHORT: &str = "short";
 pub(super) const TAG: &str = "tag";
 /// The outcome of an input that begins with an ID3v2 tag that its end cuts short.
 pub(super) const CUT_SHORT: &str = "cut_short";
-/// The outcome of an input on which the skip and its model disagree, which the fuzz target reports as a failure.
-pub(super) const MISMATCH: &str = "mismatch";
 
 /// The rule of each byte of a header, in order: "ID3", two bytes of the version below `$FF`, the flags, and four
 /// bytes of the size below `$80` ("$49 44 33 yy yy xx zz zz zz zz", section 3.1 of each version).

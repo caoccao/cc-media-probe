@@ -43,9 +43,13 @@ length: 108
 01                      # FLG: FCHECK 1; no preset dictionary
 
 ## RFC 1951 (section 3.2.4): one stored block, the last, of the codec header
+# The stored block's header is a seed of the readers' target too, read least significant bit first as RFC 1951
+# section 3.1.1 packs it: BFINAL, BTYPE of 2 bits, the 5 bits to the byte's end skipped, then LEN and NLEN of 16.
+@seed target=readers representation=bits_least_significant_first context=00000102020501100110 outcome=read
 01                      # BFINAL 1 and BTYPE 00, no compression
 08 00                   # LEN 8
 f7 ff                   # NLEN, the one's complement of LEN
+@end
 
 ## Toy codec (docs/design/toy-format.md section 3.1): the setup, kind 1, without parameters
 01                      # kind 1: setup

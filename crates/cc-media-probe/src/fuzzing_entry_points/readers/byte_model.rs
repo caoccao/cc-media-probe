@@ -19,6 +19,7 @@
 //! end, which a field past the bytes needs, and an integer is built from them one byte after another, shifted in
 //! from the end that its byte order names, a signed one extended from its highest bit.
 
+use super::compared::Position;
 use super::constants::TWENTY_FOUR_BIT_LENGTH;
 use crate::utilities::{FOUR_CHARACTER_CODE_LENGTH, FixedPoint, ReadError};
 
@@ -38,6 +39,12 @@ pub(super) struct ByteModel<'bytes> {
   bytes: &'bytes [u8],
   /// The index of the next byte.
   position: usize,
+}
+
+impl Position for ByteModel<'_> {
+  fn has_moved(&self) -> bool {
+    self.position > 0
+  }
 }
 
 impl<'bytes> ByteModel<'bytes> {

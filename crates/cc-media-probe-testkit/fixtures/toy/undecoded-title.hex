@@ -18,7 +18,10 @@ length: 56
 ## Toy format (section 2.3): the title, element TITL, at offset 12
 "TITL"                  # code
 00 00 00 04             # length of the body: 4
+# The body is a seed of the values' target too, a text in UTF-8, the mode 0, which these bytes are not.
+@seed target=values representation=text context=00 outcome=refused
 "caf" e9                # "café" in ISO 8859-1, which is not UTF-8
+@end
 
 ## Toy format (section 2.3): the title reference, element TREF, at offset 24
 "TREF"                  # code
@@ -28,5 +31,9 @@ length: 56
 ## Toy format (section 2.3): the title, element TITL, at offset 40
 "TITL"                  # code
 00 00 00 08             # length of the body: 8
+# The body is a seed of the values' target too, a text after the byte-order mark that names its encoding, the mode
+# 11, among the encodings that the next byte permits, UTF-8 alone, its bit 0.
+@seed target=values representation=text context=0b01 outcome=converted
 ef bb bf                # the UTF-8 byte-order mark
 "caf" c3 a9             # "café" in UTF-8
+@end

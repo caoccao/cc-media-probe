@@ -19,13 +19,14 @@
 //! of which decodes its target's input encoding and runs a private walker or parser over bytes in memory, under the
 //! default limits.
 
+use super::assembled::assembled_agrees;
 use super::constants::{
-  INSUFFICIENT_DATA, NO_STREAM_INVENTORY, PENDING, REPORT, SOURCE_FAILED, UNKNOWN, UNSUPPORTED_FORMAT,
+  INSUFFICIENT_DATA, MISMATCH, NO_STREAM_INVENTORY, PENDING, REPORT, SOURCE_FAILED, UNKNOWN, UNSUPPORTED_FORMAT,
 };
 use super::encoding::decode_codec;
 use super::reached::{Parser, Reached};
 use crate::input::{Memory, poll_once};
-use crate::toy::{Continuation, Walk, parse, probe};
+use crate::toy::{Continuation, ToyCodec, Walk, parse, probe};
 use crate::{ErrorKind, Prober};
 
 /// The toy container's entry point: the input is a whole file, which detection must take for a toy file. Its
@@ -59,14 +60,23 @@ pub fn toy(input: &[u8]) -> Reached {
 }
 
 /// The toy codec's entry point: the input is a representation's code, the context, and the bytes of one whole
-/// packet, of the length that the context states, or of a stream to its end, whose context states 0.
+/// packet, of the length that the context states, or of a stream to its end, whose context states 0. The parser
+/// reads them in one call, whose outcome by name is the target's; the same bytes then go to the header assembler one
+/// byte a delivery, under limits that no input reaches, and an assembler that ends otherwise than the one call
+/// implies, a limit ending included, gives `mismatch` (`assembled.rs`), as the maintainer chose at the review of plan
+/// Phase 3, task 20, and at its second review.
 #[must_use]
 pub fn toy_codec(input: &[u8]) -> Reached {
   let Some((codec_input, context, payload)) = decode_codec(input) else {
     return Reached::malformed_input();
   };
   let result = parse(codec_input, context, payload, Continuation::default(), true);
-  Reached::at(Parser::ToyCodec, result.outcome.name(), Vec::new())
+  let outcome = if assembled_agrees::<ToyCodec>(codec_input, context, payload, &result) {
+    result.outcome.name()
+  } else {
+    MISMATCH
+  };
+  Reached::at(Parser::ToyCodec, outcome, Vec::new())
 }
 
 #[cfg(test)]
@@ -76,27 +86,16 @@ mod tests {
 
   use super::{toy, toy_codec};
   use crate::completeness::HeaderState;
-  use crate::fuzzing_entry_points::constants::TOY_CODEC_CONTEXT_LENGTH;
-  use crate::fuzzing_entry_points::{Parser, Reached};
+  use crate::fuzzing_entry_points::{Parser, Reached, Target, encode, run};
 
   /// The two samples of `docs/design/toy-format.md`, each a file of one stream of the toy codec.
   const SAMPLES: [&str; 2] = ["toy/header-across-packets", "toy/setup-and-parameters"];
 
-  /// The targets besides this module's that a whole fixture's route may name, which the seed check of plan Phase 3,
-  /// task 20, runs (`docs/design/test-kit.md` section 6.1). Never `probe`: every fixture is already its seed.
-  const WHOLE_SEED_CHECK_TARGETS: [&str; 1] = ["detection"];
-
-  /// The targets besides this module's that a region's route may name, which the seed check runs.
-  const REGION_SEED_CHECK_TARGETS: [&str; 2] = ["probe", "detection"];
-
-  /// The later targets of `docs/design/test-kit.md` section 6.1, each with the phase that adds it, which no entry
-  /// point runs yet. Task 20's seed check takes these lists over.
-  const LATER_TARGETS: [(&str, u8); 2] = [("flac", 9), ("flac_codec", 4)];
-
   /// The toy fixtures whose whole file reaches another outcome in a build without the `zlib` feature than the one
   /// that its route records under every feature of the library, as the expectations are (`docs/design/test-kit.md`
   /// section 4.3), with that outcome: a file whose first element holds compressed declarations keeps its stream
-  /// inventory there, which its toy probe's own tests assert by hand (`src/toy/tests/without_zlib.rs`).
+  /// inventory there, which its toy probe's own tests assert by hand (`src/toy/tests/without_zlib.rs`). The seed
+  /// check, in the golden tests' target, runs under every feature alone, so this test holds the other build.
   const WITHOUT_ZLIB: [(&str, &str); 1] = [("toy/compressed-inventory", "feature_disabled")];
 
   /// The outcome that `route` of the fixture `name`, of its whole file where `whole` says so, reaches in this build:
@@ -114,57 +113,12 @@ mod tests {
     }
   }
 
-  /// Whether `route`, a whole fixture's where `whole` says so, names a target that this module does not have and
-  /// may pass over: one that the seed check runs in that scope, or a later target. A misspelled target is neither.
-  fn passed_over(route: &Route, whole: bool) -> bool {
-    let target = route.target.as_str();
-    let seed_check: &[&str] = if whole {
-      &WHOLE_SEED_CHECK_TARGETS
-    } else {
-      &REGION_SEED_CHECK_TARGETS
-    };
-    seed_check.contains(&target) || LATER_TARGETS.iter().any(|(later, _)| *later == target)
-  }
-
-  /// Whether the members of `route` are those of its target, for the targets that this module has: none beside
-  /// the toy container, and a representation with a context of exactly its five bytes beside the toy codec, so that
-  /// no byte of a route's context is taken for the codec's input.
-  fn fits_its_target(route: &Route) -> bool {
-    match route.target.as_str() {
-      "toy" => route.representation.is_none() && route.context.is_empty(),
-      "toy_codec" => route.representation.is_some() && route.context.len() == TOY_CODEC_CONTEXT_LENGTH,
-      _ => true,
-    }
-  }
-
-  /// The code of a representation that a route names, as the codec's input encoding writes it.
-  fn representation_code(name: &str) -> u8 {
-    match name {
-      "one_byte_lengths" => 0,
-      "two_byte_lengths" => 1,
-      other => panic!("no representation {other}"),
-    }
-  }
-
-  /// What the entry point of `route`'s target reaches with `bytes`, for the targets that this module has, whose
-  /// members the route must fit.
-  fn reached_by(route: &Route, bytes: &[u8]) -> Option<Reached> {
-    assert!(fits_its_target(route), "{route:?}");
-    match route.target.as_str() {
-      "toy" => Some(toy(bytes)),
-      "toy_codec" => {
-        let representation = representation_code(route.representation.as_deref().unwrap());
-        Some(toy_codec(&[&[representation][..], &route.context, bytes].concat()))
-      }
-      _ => None,
-    }
-  }
-
-  /// Each seed of each toy fixture, by the name that the test kit gives it (plan Phase 3, task 19), reaches the
-  /// outcome that its route records, or, in a build without the `zlib` feature, the one of `WITHOUT_ZLIB`, each of
-  /// which names a toy fixture whose own outcome differs.
+  /// Each seed of each toy fixture routed to the toy container or the toy codec, encoded for its target as the seed
+  /// check encodes it, reaches the target's parser with the outcome that its route records, or, in a build without
+  /// the `zlib` feature, the one of `WITHOUT_ZLIB`, each of which names a toy fixture whose own outcome differs. The
+  /// seed check runs every other route.
   #[test]
-  fn each_toy_fixture_reaches_each_of_its_routes_with_its_outcome() {
+  fn each_toy_fixture_reaches_each_of_its_toy_routes_with_its_outcome_in_each_build() {
     let toy_fixtures: Vec<String> = names()
       .unwrap()
       .into_iter()
@@ -180,33 +134,41 @@ mod tests {
       let route = Fixture::load(name).unwrap().header.route.unwrap();
       assert_ne!(route.outcome, outcome, "{name}");
     }
+    let mut reached_toy_targets = 0;
     for name in toy_fixtures {
       let fixture = Fixture::load(&name).unwrap();
       for seed in fixture.seeds() {
-        let (route, whole) = (seed.route, seed.region.is_none());
-        let Some(reached) = reached_by(route, seed.bytes) else {
-          assert!(
-            passed_over(route, whole),
-            "{}: no target {} here",
-            seed.name,
-            route.target
-          );
+        let route = seed.route;
+        let Some(target) =
+          Target::from_name(&route.target).filter(|target| matches!(target, Target::Toy | Target::ToyCodec))
+        else {
           continue;
         };
-        let parser = if route.target == "toy" {
-          Parser::ToyContainer
-        } else {
-          Parser::ToyCodec
-        };
-        assert_eq!(reached.parser(), Some(parser), "{}", seed.name);
+        let input = encode(
+          target,
+          route.representation.as_deref(),
+          &route.context,
+          seed.file_name,
+          seed.bytes,
+        )
+        .unwrap();
+        let reached = run(target, &input);
+        assert!(
+          !reached.is_mismatch(),
+          "{}: the fuzz binary fails on a mismatch",
+          seed.name
+        );
+        assert_eq!(reached.parser(), Some(target.parser()), "{}", seed.name);
         assert_eq!(
           reached.outcome(),
-          expected_outcome(&name, route, whole),
+          expected_outcome(&name, route, seed.region.is_none()),
           "{}",
           seed.name
         );
+        reached_toy_targets += 1;
       }
     }
+    assert!(reached_toy_targets >= SAMPLES.len());
   }
 
   #[test]
@@ -219,43 +181,10 @@ mod tests {
         ("toy", "report"),
         "{name}"
       );
-      let reached = reached_by(route, &fixture.body.bytes).unwrap();
+      let reached = toy(&fixture.body.bytes);
       assert_eq!(reached.outcome(), "report", "{name}");
       assert_eq!(reached.streams(), [HeaderState::Parsed], "{name}");
     }
-  }
-
-  #[test]
-  fn checks_each_route_in_its_scope_and_by_the_members_of_its_target() {
-    let route = |target: &str, representation: Option<&str>, context: &[u8]| Route {
-      target: target.to_owned(),
-      representation: representation.map(str::to_owned),
-      context: context.to_vec(),
-      outcome: "parsed".to_owned(),
-    };
-    let detection = route("detection", None, &[]);
-    assert!(passed_over(&detection, true) && passed_over(&detection, false));
-    let probe = route("probe", None, &[]);
-    assert!(!passed_over(&probe, true) && passed_over(&probe, false));
-    for later in ["flac", "flac_codec"] {
-      assert!(passed_over(&route(later, None, &[]), true), "{later}");
-      assert!(
-        passed_over(&route(later, Some("metadata_blocks"), &[]), false),
-        "{later}"
-      );
-    }
-    assert!(!passed_over(&route("toy_codex", None, &[]), false));
-    let context = [1, 0, 0, 0, 0];
-    assert!(fits_its_target(&route("toy_codec", Some("one_byte_lengths"), &context)));
-    assert!(!fits_its_target(&route(
-      "toy_codec",
-      Some("one_byte_lengths"),
-      &[1, 0, 0, 0, 0, 0, 0]
-    )));
-    assert!(!fits_its_target(&route("toy_codec", None, &context)));
-    assert!(fits_its_target(&route("toy", None, &[])));
-    assert!(!fits_its_target(&route("toy", Some("one_byte_lengths"), &[])));
-    assert!(!fits_its_target(&route("toy", None, &[0])));
   }
 
   #[test]

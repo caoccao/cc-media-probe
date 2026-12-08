@@ -22,27 +22,38 @@
 //!
 //! Plan Phase 3, task 4, gave it the one prober of the default case. Task 5 adds the entry points of the toy
 //! container and the toy codec, which reach the toy walker and the codec's parser over bytes in memory with their
-//! input encodings of section 6.2, and what an input reached, as the maintainer chose on 2026-11-29. Task 20 adds
-//! the rest: the targets by name, the encoding of a seed, the detection and probe targets, and the configuration.
-//! Task 9 adds the readers' target, which runs a script of reads with the readers of `utilities` and their CRC-32
-//! checksums, the readers' caller until a format of the published build reads with them, as the maintainer chose on
-//! 2026-11-30. Task 10 adds the values' target, which runs one of the conversions of the shared types and checks what
-//! it gives, their caller until a format of the published build uses them, as the maintainer chose the same day.
-//! Task 15 adds the ID3v2 skip's target, which skips a leading ID3v2 tag and checks the skip against a model of the
-//! tag's header, the skip's caller until detection skips a tag, as the maintainer chose on 2026-12-01.
+//! input encodings of section 6.2, and what an input reached, as the maintainer chose on 2026-11-29. Task 9 adds the
+//! readers' target, which runs a script of reads with the readers of `utilities` and their CRC-32 checksums, the
+//! readers' caller until a format of the published build reads with them, as the maintainer chose on 2026-11-30.
+//! Task 10 adds the values' target, which runs one of the conversions of the shared types and checks what it gives,
+//! their caller until a format of the published build uses them, as the maintainer chose the same day. Task 15 adds
+//! the ID3v2 skip's target, which skips a leading ID3v2 tag and checks the skip against a model of the tag's header,
+//! the skip's caller until detection skips a tag, as the maintainer chose on 2026-12-01. Task 20 adds the rest: the
+//! targets by name with `run`, the encoding of a seed, the targets of detection and of the full public probe, and the
+//! configuration of the build, which the seed check and the binaries of `fuzz/` use.
 
+mod assembled;
+mod configuration;
 mod constants;
 mod encoding;
 mod id3v2_skip;
 mod prober;
+mod public;
 mod reached;
 mod readers;
+mod seeds;
+mod target;
 mod targets;
 mod values;
 
+pub use configuration::{Configuration, configuration};
+pub use constants::MAXIMUM_INPUT_LENGTH;
 pub use id3v2_skip::id3v2_skip;
 pub use prober::prober;
+pub use public::{detection, probe};
 pub use reached::{Parser, Reached};
 pub use readers::readers;
+pub use seeds::{EncodingError, encode};
+pub use target::{Target, run};
 pub use targets::{toy, toy_codec};
 pub use values::values;

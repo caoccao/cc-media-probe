@@ -168,3 +168,5 @@ jobs:
           CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: deny
       - name: Check licenses, advisories, sources and the crate allow-list of deny.toml
         run: cargo deny --locked check
+      - name: Check the fuzz workspace against its own fuzz/deny.toml, which adds libFuzzer's NCSA license
+        run: cargo deny --manifest-path fuzz/Cargo.toml --locked check

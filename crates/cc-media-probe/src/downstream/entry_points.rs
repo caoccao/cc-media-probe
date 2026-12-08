@@ -26,11 +26,25 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe::fuzzing_entry_points];
-  Parser { ToyContainer, ToyCodec, Readers, Values, Id3v2Skip }
+  Parser { ToyContainer, ToyCodec, Readers, Values, Id3v2Skip, Detection, PublicProbe }
+  Target { Toy, ToyCodec, Detection, Probe, Readers, Values, Id3v2Skip }
+  EncodingError {
+    MissingRepresentation,
+    UnknownRepresentation(_),
+    UnexpectedRoute,
+    ContextLength(_),
+    IncompleteScript(_),
+    NothingRead,
+    UnacceptedContext(_),
+    BytesLength(_),
+    FileNameLength(_),
+    TooLong(_),
+  }
 }
 
 no_struct_literal! {
   in [cc_media_probe::fuzzing_entry_points];
+  Configuration,
   Reached,
 }
 

@@ -29,11 +29,11 @@ fn input(reader: u8, script: &[u8], bytes: &[u8]) -> Vec<u8> {
 }
 
 /// The outcome that the readers' target reaches with `reader`, `script` and `bytes`, which must reach the readers.
-fn outcome(reader: u8, script: &[u8], bytes: &[u8]) -> &'static str {
+fn outcome(reader: u8, script: &[u8], bytes: &[u8]) -> String {
   let reached = readers(&input(reader, script, bytes));
   assert_eq!(reached.parser(), Some(Parser::Readers));
   assert_eq!(reached.streams(), []);
-  reached.outcome()
+  reached.outcome().to_owned()
 }
 
 #[test]
@@ -44,7 +44,10 @@ fn runs_each_read_of_the_byte_reader_against_its_model() {
   let rising: Vec<u8> = (0..=255).collect();
   let falling: Vec<u8> = (0..=255).rev().collect();
   assert_eq!(
-    (outcome(0, &script, &rising), outcome(0, &script, &falling)),
+    (
+      outcome(0, &script, &rising).as_str(),
+      outcome(0, &script, &falling).as_str()
+    ),
     ("read", "read")
   );
   // A signed and an unsigned 16.16 number, which the script's parameter byte reaches, as the review of plan Phase 3,
@@ -61,7 +64,10 @@ fn runs_each_read_of_the_byte_reader_against_its_model() {
     assert_eq!(outcome(0, &[code, 1], &[]), "short", "{code}");
   }
   assert_eq!(
-    (outcome(0, &[20, 0, 21, 0, 22, 0], &[]), outcome(0, &[45, 0], &[])),
+    (
+      outcome(0, &[20, 0, 21, 0, 22, 0], &[]).as_str(),
+      outcome(0, &[45, 0], &[]).as_str()
+    ),
     ("read", "read")
   );
 }
@@ -98,7 +104,10 @@ fn reads_the_exp_golomb_codes_against_the_model() {
   // The largest code, as ue(v) and se(v); 32 leading zero bits; and codes short in the suffix and before the 1.
   let largest = [0x00, 0x00, 0x00, 0x01, 0xff, 0xff, 0xff, 0xfe];
   assert_eq!(
-    (outcome(1, &[2, 0], &largest), outcome(1, &[3, 0], &largest)),
+    (
+      outcome(1, &[2, 0], &largest).as_str(),
+      outcome(1, &[3, 0], &largest).as_str()
+    ),
     ("read", "read")
   );
   assert_eq!(outcome(1, &[2, 0], &[0x00; 4]), "invalid");
@@ -166,7 +175,7 @@ fn swapped(script: &[u8], bytes: &[u8]) -> &'static str {
       )
     },
   ];
-  run(script, &reads, &mut ByteReader::new(bytes), &mut ByteModel::new(bytes))
+  run(script, &reads, &mut ByteReader::new(bytes), &mut ByteModel::new(bytes)).outcome
 }
 
 #[test]
@@ -184,15 +193,15 @@ fn finds_a_read_on_which_the_reader_and_its_model_disagree() {
     [|reader, model, width| compared(reader.bits(u32::from(width)), model.bits(u32::from(width)))];
   let mut reader = BitReader::most_significant_first(&[0x80]);
   let mut model = BitModel::new(&[0x80], BitOrder::LeastSignificantFirst);
-  assert_eq!(run(&[0, 1], &bits, &mut reader, &mut model), "mismatch");
+  assert_eq!(run(&[0, 1], &bits, &mut reader, &mut model).outcome, "mismatch");
   let mut reader = BitReader::most_significant_first(&[0x00, 0x00, 0x01]);
   let mut model = BitModel::unescaped(&[0x00, 0x00, 0x01], 3);
-  assert_eq!(run(&[0, 24], &bits, &mut reader, &mut model), "mismatch");
+  assert_eq!(run(&[0, 24], &bits, &mut reader, &mut model).outcome, "mismatch");
   // The same reader short of a field of 64 bits over two zero bytes, which needs 8, and the model of a NAL unit's
   // payload, which a third byte could end.
   let mut reader = BitReader::most_significant_first(&[0x00, 0x00]);
   let mut model = BitModel::unescaped(&[0x00, 0x00], 8);
-  assert_eq!(run(&[0, 64], &bits, &mut reader, &mut model), "mismatch");
+  assert_eq!(run(&[0, 64], &bits, &mut reader, &mut model).outcome, "mismatch");
 }
 
 #[test]

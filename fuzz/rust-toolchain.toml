@@ -1,0 +1,7 @@
+# The fuzz workspace's own toolchain (`docs/design/test-kit.md` section 6.5): cargo-fuzz passes `-Z` flags for its
+# sanitizers, which only a nightly accepts, so this names a nightly of a stated date, raised deliberately as the
+# root's stable release is (D1). Its compiler is 1.102.0-nightly, c7d5ba59d of 2026-11-20, which the fixture spike
+# of G3.2 ran on.
+[toolchain]
+channel = "nightly-2026-11-21"
+profile = "minimal"

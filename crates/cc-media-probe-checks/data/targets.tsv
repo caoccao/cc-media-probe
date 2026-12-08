@@ -2,6 +2,7 @@
 # section 7.1). Columns: package, kind, name; tab-separated. The targets
 # check fails on a target that is missing here or listed here but missing.
 cc-media-probe	lib	cc_media_probe
+cc-media-probe	bench	probe
 cc-media-probe	test	golden
 cc-media-probe	test	measured_peak
 cc-media-probe	test	robustness

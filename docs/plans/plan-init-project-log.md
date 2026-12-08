@@ -11969,3 +11969,418 @@ Task 19's seven plants in the library, run again in a scratch copy of the fixed 
 - detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
 - the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
 - G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-08 — Gate review of revision 147
+
+**Phase 3, task 19 — approved at `2fa86b8`.** Whole-fixture and region seeds preserve the names, routes, bytes and file-name hints that G3.2 approved for task 20. The sweep exercises the existing Rust probe API and reads reports and errors back through the strict JSON reader. The three findings from revision 146 are resolved. Caught panics use the bounded failure list, each case shares its read-piece boundaries, and the plan distinguishes 400,856 case-variant combinations from the 1,202,568 probes across three adapters. Task 20 can proceed. See the [seed routing rules](../design/test-kit.md#61-routing-fields).
+
+**G3.6 — pending Phase 3 delivery.** Task 20 still owes the fuzz targets, seed check and corpus writer, scheduled smoke tests and benchmark. Task 21 still owes the CLI implementation and its contract tests. The phase gate also needs the architecture document, detection specification map and final resource and coverage results. G3.5 remains approved. G3.6 retains the decisions on repeated NAL access-unit delimiters before the first coded slice, reads after a prefix has settled detection, and duplicate EBML header children other than `DocType`. See the [Phase 3 exit criteria](plan-init-project.md#phase-3--core-infrastructure).
+
+## 2026-12-08 — GS.1: `actions/upload-artifact` 7.0.2 for the fuzz workflow [CONFIRM]
+
+**Approved.** Before Phase 3, task 20, the maintainer was asked how an input that fails a scheduled fuzz run reaches them, so that it becomes a fixture (plan section 9.5). libFuzzer writes such an input into a file on the runner, and its documentation promises no copy of it in the run's output. The workflow's actions so far were the three of the dependency dossier, section 1.7, none of which uploads a file.
+
+| Question | Answer |
+|---|---|
+| How does a failing input of a fuzz job reach the maintainer: `actions/upload-artifact` 7.0.2, GitHub's own, approved through GS.1 and pinned to its commit, uploading `fuzz/artifacts/<target>/` when a job fails; a script of the repository that prints each such input in hexadecimal into the job's log, with no new action, 2 MiB of text for an input of 1 MiB; or the log alone, the input reproduced locally from the seed that libFuzzer prints, which a corpus changed since may not reproduce | `actions/upload-artifact` through GS.1, the recommended option |
+
+**Basis, checked on 2026-12-08.**
+- LLVM's libFuzzer documentation: the input that triggers a failure "will be written to disk (typically as `crash-<sha1>`, `leak-<sha1>`, or `timeout-<sha1>`)", as `$(artifact_prefix)file`; it describes no copy of the input in the output. cargo-fuzz passes `-artifact_prefix` with `fuzz/artifacts/<target>/`, as the first local run of the fuzz script printed.
+- The action's own repository: its tag `v7.0.2`, read with `git ls-remote` as section 1.7 resolved the other actions, names the commit `cf430e030ddbb5b0abf93d22962f4752f3646cd9`, released on 2026-10-07; its `action.yml` at that commit runs on `node24`, and its license is MIT. Its input `if-no-files-found` defaults to `warn`; the workflow sets `ignore`, since a job can fail before libFuzzer writes anything, in the seed check.
+- The repository's settings of G1.8 allow only actions created by GitHub, each pinned to a full commit SHA, which this one is.
+
+**Changed.** `.github/workflows/fuzz.yml` uses it in each job's last step, which runs only when the job fails, pinned to the commit with its version in a comment. `docs/design/dependency-dossier.md` lists it in section 1.7, where the cache's row now names the corpus too, and its status records the approval.
+
+## 2026-12-08 — Phase 3, task 20: the fuzz integration
+
+The maintainer's review of revision 147, which the entry "Gate review of revision 147" records, approved task 19 at `2fa86b8` and left task 20 next. This task completes the hidden module `fuzzing_entry_points`, writes the seed check that writes the corpus, creates the fuzz workspace and its workflow, and adds one benchmark, as plan Phase 3, task 20, and `docs/design/test-kit.md` sections 6.3 to 6.5, approved at G3.2, describe them.
+
+**Questions.** The maintainer answered four on 2026-12-08, before the task, each with the recommended option:
+
+| Question | Answer |
+|---|---|
+| How does each change check the fuzz workspace between the weekly runs, cargo-fuzz needing a nightly for its `-Z` sanitizer flags? | **Lint on stable:** `node scripts/check.ts` checks its formatting and lints it through its manifest's path with the pinned 1.100.0 on all three platforms, and only the workflow builds and runs its targets with the nightly. Rather than a nightly build with cargo-fuzz in every check run, or the workflow alone |
+| What shape does the scheduled workflow take for the seven targets, 5 minutes each? | **One job per target, on demand too:** a matrix on Linux, each job running the seed check and then its target, weekly and when started by hand with a number of minutes, so that the 30-minute runs before a phase gate and the 4-hour runs of Phase 8 use it, with each corpus kept by the cache. Rather than one job that runs the targets in turn, or a matrix on the schedule alone |
+| How does a failing input reach the maintainer? | **`actions/upload-artifact` through GS.1,** which the entry before this one records. Rather than its bytes in hexadecimal in the log, or the log alone |
+| What does the one benchmark measure? | **The toy probe in memory:** `probe_bytes` of the toy format, plan section 9.2's probe cost per format on input in memory, in a benchmark to which each format's phase adds a group. Rather than detection over every inventory entry, or both |
+
+**Online check.**
+- The Rust Fuzz Book's setup of cargo-fuzz: "This project requires the nightly compiler since it uses the `-Z` compiler flag to provide address sanitization"; libFuzzer "works on x86-64 Linux, x86-64 macOS and Apple-Silicon (aarch64) macOS, and Windows"; and it "Requires a C++ compiler with C++11 support".
+- LLVM's libFuzzer documentation: `-max_total_time`, the run's whole duration in seconds; `-timeout`, `-rss_limit_mb` and `-max_len`, the limits of plan section 9.5; and the failing input written to disk.
+- GitHub's workflow syntax: a `workflow_dispatch` input of the type `number`; a job's `timeout-minutes`, "Default: 360"; and `strategy.fail-fast`, which "defaults to `true`", so the workflow turns it off, and one target's failure cancels no other.
+- The release channel's manifest of `nightly-2026-11-21` names the compiler of commit `c7d5ba59d`, of 2026-11-20, the nightly that the fixture spike ran on at G3.2.
+- crates.io's API: `criterion` 0.8.2 and `libfuzzer-sys` 0.4.13, the dossier's versions, are each their crate's newest release, and neither is yanked.
+
+**What was built.**
+- `fuzzing_entry_points` (`docs/design/test-kit.md` section 6.3):
+  - `Target`, the seven targets by the names of section 6.1, `toy`, `toy_codec`, `detection`, `probe`, `readers`, `values` and `id3v2_skip`, with `all`, `from_name`, `name` and `parser`, and `run`, which hands an input to its target's entry point;
+  - `encode`, which writes a seed in its target's encoding and refuses, with `EncodingError`, a route that does not fit its target, a file name longer than its length byte and an input beyond 1 MiB, `MAXIMUM_INPUT_LENGTH`;
+  - `detection` and `probe`, which decode a hint and the bytes, on Unix the hint's bytes as the native name, and run the default case's prober's `detect_bytes` and `probe_bytes`, with detection's outcome or `report`, or the error's kind, by its serialized name, and `Parser::Detection` and `Parser::PublicProbe`;
+  - `Configuration`, with `fuzzing`, `repository` and `is_fuzz_build`, and `configuration()`;
+  - `Reached::is_mismatch`, and the outcome `mismatch`, which the readers', the values' and the ID3v2 skip's targets gave through three constants of their own, one constant of the module;
+  - `Reached` keeps its outcome as text, since detection's outcome and an error's kind are names that the public API gives through `as_str`.
+- The seed check, in the golden tests' target (`tests/golden/seeds.rs`, `common/corpus.rs` and `corpus.rs`), from the spike's: every seed of every fixture encoded and run through its target, its parser and outcome asserted; every fixture with a target a seed of `probe`, with the bytes adapter's outcome of its default case, read after the golden pass; a whole fixture routed to `probe` refused; every seed held to 1 MiB before a later target, `flac` or `flac_codec`, is passed over, and any other target refused; with `CC_MEDIA_PROBE_WRITE_CORPUS` set, every seed written into `fuzz/corpus/<target>/`, the writer's stale files removed and the fuzzer's kept; and a test that each value of `Target` has a binary in `fuzz/Cargo.toml` at `targets/<name>/main.rs`. The toy targets' unit test keeps each toy route's outcome in the build without `zlib`, which the golden tests' target never builds, now through `encode` and `run`; the lists of targets that it passed over went to the seed check.
+- The fuzz workspace, `fuzz/`: a package of its own, `cc-media-probe-fuzz`, with the root's lint table; seven binaries, each a crate root that declares `mod target;` and a `target.rs` of one `fuzz_target!` call of the package library's `check`, which asserts a fuzz build, runs the input through its target and fails on `mismatch`; `rust-toolchain.toml` naming `nightly-2026-11-21`; a lock file at the dossier's versions; and `deny.toml`, which adds NCSA.
+- `node scripts/fuzz.ts <target> [minutes]`, with `scripts/checks/fuzz/` and its tests: the golden tests' target with `CC_MEDIA_PROBE_WRITE_CORPUS` set, then `cargo fuzz run` in `fuzz/` for the minutes given, five by default, with `-timeout=5 -rss_limit_mb=1024 -max_len=1048576`.
+- `node scripts/check.ts`: a step "fuzz workspace" after the lints, `cargo fmt --check` and `cargo clippy --all-targets` with `--manifest-path fuzz/Cargo.toml`.
+- `.github/workflows/fuzz.yml`: on Linux, a job for each target, weekly on Monday at 03:17 UTC and when started by hand with a number of minutes, 5 by default; the two toolchains, cargo-fuzz 0.13.2 from the cache or installed with the cooldown, the target's corpus restored from the cache and saved under the run's key, `node scripts/fuzz.ts`, and the upload of `fuzz/artifacts/<target>/` when the job fails. `ci.yml`'s audit job audits the fuzz workspace against `fuzz/deny.toml`.
+- The benchmark `probe` of the library (`benches/probe/`), with Criterion and a `main` of its own: the group `toy`, `probe_bytes` through a prober with the toy format over `toy/setup-and-parameters`, `toy/interleaved-streams` and a file built in the benchmark whose header comes a byte a packet, 264 packets, each input's report checked once before it is measured. `criterion` 0.8.2 joined the library's development dependencies with no default features, as the dossier gives it; the library's `exclude` keeps `benches/` out of the package; the root's bench profile has one codegen unit, as the I/O spike's had; and `crates/cc-media-probe-checks/data/targets.tsv` lists the benchmark.
+- The spike `spikes/fixtures/`, the reference of tasks 4 and 20, deleted, as `test-kit.md` section 9 planned; its last state is at `2fa86b8`.
+
+**The first runs, on this machine.**
+- The seed check wrote 129 seeds: 52 of `detection`, the 51 whole fixtures of the inventory's signatures and ties and one region, 61 of `probe`, 9 of `toy` and 7 of `toy_codec`. No fixture routes to the readers, the values or the ID3v2 skip, whose corpora start empty.
+- `cargo fuzz build` built the seven targets in 18 s with warnings denied, and each ran for 15 s with the limits of section 9.5 without a failure, its corpus growing to between 21 inputs, `id3v2_skip`, and 1,978, `values`; `probe` ran about 1,000 inputs a second.
+- `node scripts/fuzz.ts toy_codec 1` ran the golden tests' target, 65 tests in 1.8 s, then `toy_codec` for 61 s, 4,540,181 inputs, in 74 s in all.
+- `cargo bench --bench probe -- --quick`: medians of 651 ns for `setup-and-parameters`, 1.21 µs for `interleaved-streams` and 5.46 µs for `many-packets`.
+
+**Found while building.**
+- **Versions newer than the dossier's.** Starting from the root's lock file, the fuzz workspace's resolved `cc` at 1.13.0 and `find-msvc-tools` at 0.1.17, and the root's, with `criterion`'s graph, `anstyle` 1.0.15, `cc` 1.13.0, `clap` and `clap_builder` 4.6.10, `find-msvc-tools` 0.1.17, `walkdir` 2.5.1 and `zerocopy` and `zerocopy-derive` 0.8.66. Each was set back to the dossier's version with `cargo update --precise`, so that every new entry of both lock files is the one of `spikes/dependency-graph/`'s lock, the evidence of G1.3, and no earlier entry changed. `aho-corasick` 1.1.5 is in the root's lock as an optional dependency of `regex` that no build enables, as `cargo tree` shows, as it is in that spike's lock.
+- **`Reached`'s outcome was a `&'static str`,** where detection's outcome and an error's kind are names that `as_str(&self)` gives, so it is text now, and the readers', the values' and the ID3v2 skip's test helpers return text.
+- **`RIFF` alone is `insufficient_data`,** not `unknown`, since it can begin a RIFF file; the entry points' tests use a text that no rule takes.
+- **The time of a probe is no throughput:** a seekable probe of bytes in memory skips what it does not read, so `interleaved-streams` showed 820 GiB/s; the benchmark gives times alone.
+- **Linting the tests for Windows from macOS** now stops at `alloca`, which `criterion` brings and whose build script compiles C for the target; the library and the test kit still lint for Windows, `--lib`, and CI's Windows runner builds the tests. The `not(unix)` branch of the hint is in the library itself.
+- **Clippy refused a helper that always returns `Some`,** the Unix branch of the hint's decoding, so both branches sit in `decode_named`, as the spike had them; and `cargo-dupes` found `detection` and `probe` 80% alike, which now share one function and keep their own call.
+- **The package ships the hidden module's source too,** which a published build does not compile, so `crates/cc-media-probe-checks/data/package-cc-media-probe.txt` gained its four new files, and the package check failed until it did.
+- **cargo-deny reads `fuzz/deny.toml` beside the manifest** that `--manifest-path` names; `check` takes no `--config`.
+
+**Choices made without asking,** open at G3.6:
+- **The nightly, `nightly-2026-11-21`,** the one that the spike ran on, rather than the newest; the date is raised deliberately, as the root's release is (D1).
+- **The fuzz package's library `check`,** shared by the seven targets, so that each `target.rs` is one line and nothing is written seven times.
+- **The fuzz script runs the whole golden tests' target,** about 2 s, rather than the seed check's tests by name, so that a renamed test cannot leave the corpus unwritten unseen.
+- **A test that each target has a binary,** read from `fuzz/Cargo.toml`, since the root's target check reads the root workspace alone.
+- **The workflow's day and time,** Monday at 03:17 UTC, and each corpus saved under the run's key and restored from the target's latest.
+- **The benchmark's inputs,** the sample, the largest toy fixture and a file of 264 packets built in it, since no fixture holds many packets; its name `probe` and its group `toy`.
+- **The fuzz workspace's `deny.toml`,** whose allow-list holds exactly its graph, the library among it, and whose licenses are `Apache-2.0`, `MIT` and NCSA.
+
+**Changed output.** None: the task adds hidden entry points, tests, a workspace, a benchmark and a workflow, and no report changes.
+
+**Plan revision 148:** Phase 3, task 20's record, with the maintainer's four choices and the task's results; section 9.5, the workflow, its jobs and durations, the check script's lint and the uploads; section 9.8, the fuzz workflow and the audit; the status line; Appendix E.
+
+**Documents updated:** the plan; this log; `docs/design/test-kit.md`, its status and evidence, sections 6.3 and 6.5 and section 9's task 20; `docs/design/dependency-dossier.md`, its status, sections 1.4 and 1.7 and the fuzz workspace's configuration; `CLAUDE.md` and `CONTRIBUTING.md`, the new step of `node scripts/check.ts`, the fuzz script, the benchmark and the fuzz workflow. `CHANGELOG.md` lists what a published build reports, which this task leaves as it was, so it is unchanged.
+
+**Verification.**
+- `node scripts/check.ts`: all checks passed, the new step of the fuzz workspace among them. The workspace's tests are 2,150, 28 more than at revision 147: 11 of `fuzzing_entry_points`, less one that the toy targets' test gave up to the seed check, the 9 of the seed check and the 3 of the corpus's writer, and the 6 downstream doc tests of `Target`, `EncodingError` and `Configuration`. The scripts' tests include the 2 of the fuzz script's arguments. The sweeps made 1,202,568 probes and none failed. The library's line coverage is 98.50%, `detect/` 98.85%, `codecs/` 100%, `input/` 98.72% and `utilities/` 98.05%, and the command-line tool's 100%.
+- `cargo clippy` finds nothing in the workspace's targets, the benchmark among them, without `zlib`, in the library and the test kit for the Windows target, `--lib`, nor in the fuzz workspace with the stable release. `cargo fuzz build` builds the seven targets with the nightly and warnings denied, the configuration that compiles the hidden module without the repository marker.
+- `cargo deny --locked check` and `cargo deny --manifest-path fuzz/Cargo.toml --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok in both. The root's lock file gained `criterion`'s graph at the dossier's versions and changed no other entry; the crates that depend on `syn` 3 name it with its version now that `syn` 2 is beside it.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- seeds of the readers', the values' and the ID3v2 skip's targets, the text conversion among them, which no fixture routes to yet, and a route of the toy codec's target through the assembler;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, and the fuzz workspace's lint on the Windows runner, which only CI shows;
+- the maintainer's review of task 20;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- task 21, the CLI skeleton, before G3.6;
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-08 — Phase 3, task 20: the review of the fuzz integration
+
+The maintainer's review of task 20, of revision 148 as the maintainer staged it, found seven issues, five P2 and two P3: the corpus's writer followed symbolic links out of the corpus; a fixture's name that its expectations' files fit could fail the writer after it had removed old seeds; no fixture seeded the readers', the values' or the ID3v2 skip's target; the toy codec's target never reached the header assembler; the corpus's tests shared one folder between concurrent runs; the workflow accepted runs that its job could not finish; and the audit command in `fuzz/deny.toml`'s comment fails with the pinned tool. The reviewer's run passed all 2,150 workspace tests and the fuzz script's two argument tests. Each finding holds. Four were reproduced on a scratch copy of the staged tree, one by the task's own first run and two by reading, and each was fixed, three by the maintainer's choice. The fixes are unstaged on top of the staged revision. No gate was recorded: G3.6 stays open.
+
+**Questions.**
+
+| Question | Choice |
+|---|---|
+| How the toy codec's target reaches the assembler while keeping its input encoding: both paths, the one call's outcome kept and the assembler compared with it, `mismatch` where they disagree; the assembler alone, its header state as the outcome and the seven seeds' outcomes rewritten; or framing codes 2 and 3 in the context that select the assembler | Both paths, compared (recommended) |
+| How fixtures seed the readers', the values' and the ID3v2 skip's targets: routes that name the reader or the conversion over regions of bytes that files hold, `encode` writing the codes; or regions written in the targets' own encodings, codes included | Names over bytes that files hold (recommended) |
+| The longest run that the workflow accepts, refused by a first job before any setup: 300 minutes, 330 or 240 | 240 minutes, Phase 8's 4 hours |
+
+**Online check.**
+- GitHub's documentation of workflow expressions ("Expressions", docs.github.com): in conditionals, "falsy values (`false`, `0`, `-0`, `""`, `''`, `null`) are coerced to `false`"; and `case( pred1, val1, pred2, val2, ..., default )` "Evaluates predicates in order and returns the value corresponding to the first predicate that evaluates to `true`", and "If no predicate matches, it returns the last argument as the default value". The operators table names `&&` and `||` without saying which value they return, so the workflow takes its minutes with `case()`.
+- GitHub's documentation of the limits of Actions ("Actions limits", docs.github.com): "Each job in a workflow can run for up to 6 hours of execution time", and "If a job reaches this limit, the job is terminated and fails."
+- The ID3v2.4.0 documents, from their stored copies, for the new fixture: `id3-v2-4-structure` section 3.1, the header's identifier, version `$04 00`, flags and a size of four synchsafe bytes; section 4, the frame header of a four-character ID, a synchsafe size that excludes the header and two flag bytes, and the text encoding `$03`, "UTF-8 [UTF-8] encoded Unicode [UNICODE]. Terminated with $00."; and `id3-v2-4-frames` section 4.2, a text information frame's encoding byte and information, and `TIT2` in section 4.2.1.
+
+**Findings.**
+
+| # | Finding | Fix | Shown |
+|---|---|---|---|
+| 1 | P2: the cleanup passed over a target's folder that is a symbolic link, while the writing followed it, and a link at a seed's path had its destination truncated | Before it removes or writes anything, the writer refuses a corpus or a target's folder that is not a real folder, a link among them; each seed's entry is removed first and the seed written to a new file, which fails where any entry is | Yes: on the staged copy, `seed.test.new` was written into a folder outside the corpus that `toy` linked to, and the file that a seed's link named was rewritten to `seed` |
+| 2 | P2: a fixture's stem of 240 bytes under `matroska` fits its expectations' files, while its first region's corpus file has 256 bytes; the writer removed the old seed and then failed | `corpus::planned` checks every file's name against 255 bytes, with the two seeds of one file, before anything is removed, and the seed check calls it in every run, written or not | Yes: `Fixture::from_text` loaded the fixture, whose region's file name had 256 bytes; the writer removed `seed.test.old` and failed with "File name too long (os error 63)" |
+| 3 | P2: the seed check passed with the corpora of `readers`, `values` and `id3v2_skip` empty, since its required examples named four targets | Routes to `readers` and `values` name the reader or the conversion, with the script or the fields before the bytes as the context; 12 regions in 7 fixtures and a new fixture, `mpeg-audio/after-id3v2-tag`; the seed check requires a seed of every target and names one of each | Yes: the task's first run wrote 129 seeds, of detection, the full public probe, the toy container and the toy codec alone |
+| 4 | P2: every input of the toy codec's target went to one call of the parser with a fresh continuation, so no header continued across deliveries was fuzzed | `fuzzing_entry_points/assembled.rs`: the same bytes offered to an assembler one byte a delivery under the default limits, the end of the input told; `mismatch` where it ends otherwise than the one call implies | By reading: `toy_codec` called `parse` once and named its outcome |
+| 5 | P2: the corpus's tests removed a fixed folder under `CARGO_TARGET_TMPDIR`, which concurrent runs share | Each writes into a folder of its own, `folder::case_folder`, of the process and the case, removed when it ends | Yes: four invocations at a time, ten rounds, of the corpus's tests on the staged copy, 29 of 40 failed; on the fixed copy, 0 of 40, and 0 of 80 at eight at a time |
+| 6 | P3: a run of 360 minutes passed, while the job's 360 minutes also hold its setup, builds, seed check, cache and upload | A first job, `duration`, runs `node scripts/fuzz-workflow-minutes.ts`, which refuses more than 240 minutes, or no whole number of minutes from 1, before any job sets up; the fuzz jobs need it | By reading: the script's pattern took any whole number, and only once the job had set up |
+| 7 | P3: `fuzz/deny.toml`'s comment named `check --config fuzz/deny.toml`, which cargo-deny 0.21.0 refuses | The comment names CI's command, which finds the file beside the manifest | Yes: "unexpected argument '--config' found" |
+
+**How each was shown.** A scratch copy of the staged tree, from `git archive` of the index's tree, with its own target folder, held a temporary module of the golden tests for findings 1 and 2, which printed what the writer did, and ran the corpus's tests concurrently through a script of the scratchpad for finding 5. The fixed tree's copy ran the same script. For finding 7, both commands ran with version 0.21.0.
+
+**The toy codec's route through the assembler.** The target keeps its one call, whose outcome by name is the target's and the seeds', and then offers the same bytes to an assembler of the toy codec, as one packet of their length in packet mode, an empty packet's end as a delivery of no bytes, and as a stream in stream mode, whose end the input's end tells. The assembler must end as the one call implies: the same header; the same fields of a header partially parsed by design; malformed; for an outcome that waits, `needs_more_bytes` or `no_header_present`, at the input's end, having established what the one call did; and for a limit, which the one call does not have, earlier, having established nothing or what the one call did. Anything else gives `mismatch`, which the fuzz workspace's `check` turns into a crash. The parser's contract asks for this, since the same bytes give the same result however a container cuts them (plan section 7.4). The comparison is generic over `HeaderParser`, so that a codec target of Phase 4 can take the route too. Its tests: each outcome in both framings; a changed outcome, header or established value of the one call refused; a limit of 2 work units, which ends the search before the setup, and of 12, after it, each named `limit_exhausted`, and a setup established otherwise refused; a header limit of 8 bytes, which holds the continuation alone, and a working memory of 0, which refuses the first piece, each ending the stream before its parser, with its limit named; and 3,000 inputs of setups, parameters, payloads, malformed and cut units in both framings, which give every outcome of the parser and no disagreement. `toy_codec` ran 3,539,979 inputs in 61 seconds without a failure, where it ran 4,540,181 in the same time with the one call alone.
+
+**The seeds.** The regions, each over bytes that a fixture already held, so that no expectation changed:
+
+| Fixture | Region | Route | Outcome |
+|---|---|---|---|
+| `flac/decoding-example-1` | the frame header | `readers`, `bits_most_significant_first`: the sync of 15 bits, the strategy bit, three fields of 4 bits, one of 3, the reserved bit, and three of 8 | `read` |
+| `h264/signature` | the sequence parameter set's payload | `readers`, `network_abstraction_unit_payload`: three fields of 8 bits, four codes, a bit, two codes and five bits, the order of section 7.3.2.1.1 for `profile_idc` 66, to `rbsp_stop_one_bit` | `read` |
+| `toy/compressed-packets` | the stored block's header | `readers`, `bits_least_significant_first`: `BFINAL`, `BTYPE` of 2 bits, 5 bits skipped, `LEN` and `NLEN` of 16 (RFC 1951 section 3.1.1) | `read` |
+| `asf/signature` | the size, the count and the reserved bytes | `readers`, `bytes`: 64 and 32 bits little-endian, then two bytes | `read` |
+| `mp4/signature` | the movie box's header | `readers`, `bytes`: 32 bits big-endian and a four-character code | `read` |
+| `ogg/signature` | the page | `readers`, `checksums`: pieces of 22, 4 and 1 bytes and the rest | `read` |
+| `asf/signature` | the header object's GUID | `values`, `guid` | `converted` |
+| `mp4/signature` | the major brand | `values`, `four_character_code` | `converted` |
+| `toy/undecoded-title` | the title in ISO 8859-1 | `values`, `text`, mode 0, UTF-8 | `refused` |
+| `toy/undecoded-title` | the title after a byte-order mark | `values`, `text`, mode 11 with UTF-8 alone permitted | `converted` |
+| `mpeg-audio/after-id3v2-tag` | the ID3v2.4 tag | `id3v2_skip` | `tag` |
+
+The new fixture `mpeg-audio/after-id3v2-tag` holds an ID3v2.4 tag of one `TIT2` frame, "Café au lait" in UTF-8, before the three frames of `mpeg-audio/signature`, and its whole route is detection, `identified`. The seed check then wrote 142 seeds: 53 of detection, 62 of the full public probe, 9 of the toy container, 7 of the toy codec, 6 of the readers, 4 of the values and 1 of the ID3v2 skip. Each of the three targets ran for 20 seconds from its seeds without a failure.
+
+**Found while fixing.**
+- **A run by hand of 0 minutes became 5.** The jobs took `inputs.minutes || 5`, which gives 5 for 0, since 0 is falsy in an expression, so no check could have refused it. Both jobs now take `case(github.event_name == 'schedule', 5, inputs.minutes)`, so a scheduled run takes 5 and a run by hand its own.
+- **The corpus itself as a link** took every removal and write out of the folder, as a target's linked folder did; the writer refuses it too.
+- **A name too long for a file system was refused only by writing the corpus,** which `node scripts/check.ts` does not do, so a check run passed such a fixture; the seed check now checks every file's name in every run.
+- **`ToyCodec` was re-exported from `toy/` for tests alone;** the toy codec's target names it now in repository builds and fuzzing.
+- **The task's entry kept the three targets' seeds and the assembler's route in its Open list,** which earlier entries had carried to task 20 itself; the task should have done them, as the review found.
+
+**Plants.** Each defect alone, in a scratch copy of the fixed tree with its own target folder, failed the tests named:
+
+| Defect | Failed |
+|---|---|
+| A linked folder of the corpus accepted | `corpus::a_symbolic_link_in_the_corpus_is_never_followed` |
+| A seed written through a link at its path, which is not removed | the same |
+| No check of a name's length before anything is removed | `corpus::a_name_that_no_file_system_holds_fails_the_writer_before_anything_is_removed` |
+| The ID3v2 tag's region removed | `seeds::every_seed_reaches_its_parser_with_the_outcome_that_its_fixture_records`, "id3v2_skip: no fixture seeds it" |
+| A readers' script length one too many | the same, at `asf/signature#2` |
+| The assembler offers an unfinished packet again with what it established, not the continuation that it gave | two tests of the route, and the toy routes' test at `toy/large-packet#1` |
+| The assembler keeps the last finished byte of a stream | three tests of the route and two of the toy targets |
+| The workflow takes any whole number of minutes | the script test of the workflow's duration |
+
+**Choices made without asking, open at G3.6.**
+- The route delivers one byte at a time, so that every unit continues across deliveries at each of its bytes, rather than pieces whose lengths the input would give, which would have changed its encoding.
+- The comparison accepts an end for a limit with nothing established or what the one call established; with the default limits, the toy codec's inputs within 1 MiB reach none, and the tests reach it with smaller limits.
+- The names of the readers and the conversions: `bytes`, `bits_most_significant_first`, `bits_least_significant_first`, `network_abstraction_unit_payload` and `checksums`; `iso_639_2_code`, `bcp_47_tag`, `matroska_language`, `media_type`, `ticks`, `arithmetic`, `instant`, `channel_mask`, `color`, `guid`, `four_character_code`, `fixed_point` and `text`. A values route's context is the conversion's fields before the bytes, of any length, and a readers' is its script, of at most 255 bytes.
+- The regions and the new fixture. Regions do not nest, so the new fixture's title, inside the tag's region, seeds no text conversion; the toy titles do.
+- The corpus refused as a link, which a developer might have used to keep a corpus elsewhere.
+- The duration checked in a first job of its own, with a timeout of 10 minutes, rather than in each fuzz job, so that seven jobs do not set up to fail; `node scripts/fuzz.ts` keeps no upper bound, since a developer's run has no job limit; and the fuzz jobs keep their timeout of 360 minutes.
+
+**Changed output.** No published build changes, and no expectation changed. The new fixture's expectations record `unsupported_format` for `mpeg_audio`, as `mpeg-audio/signature`'s do.
+
+**Plan revision 149.** Section 9.5, the workflow's first job and its longest run; Phase 3, task 20, the record of the review with the maintainer's three choices; the status line; Appendix E. `CLAUDE.md` and `CONTRIBUTING.md` state the longest run.
+
+**Documents.** `docs/design/test-kit.md`: the status and sections 6.1 to 6.5 and 9. The comments of `fuzz.yml` and `fuzz/deny.toml`.
+
+**Verification.**
+- `node scripts/check.ts`: all checks passed. The workspace's tests are 2,158, 8 more than at revision 148: 5 of the assembler's route, 1 of `encode`'s names and 2 of the corpus's writer. The scripts' tests, 159, include the new one of the workflow's duration. The sweeps made 1,268,238 probes, 65,670 more with the new fixture, and none failed. The library's line coverage is 98.50%, `detect/` 98.85%, `codecs/` 100%, `input/` 98.72% and `utilities/` 98.05%, and the command-line tool's 100%. The one line of the round that no test reaches is the toy codec's target's `mismatch`, which only a defect of the assembler or the parser gives, as the plants showed.
+- `cargo clippy` finds nothing in the workspace's targets, without `zlib`, in the library for the Windows target, `--lib`, nor in the fuzz workspace with the stable release; `cargo fuzz build` builds the seven targets with the nightly and warnings denied.
+- `node scripts/fuzz.ts toy_codec 1` ran the golden tests, which wrote the 142 seeds, and 3,539,979 inputs; `readers`, `values` and `id3v2_skip` each ran for 20 seconds from their seeds. None failed, and libFuzzer wrote no input.
+- `cargo deny --locked check` and `cargo deny --manifest-path fuzz/Cargo.toml --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok in both; neither lock file changed.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs; Phase 4's codec target through the assembler's route of `fuzzing_entry_points/assembled.rs`;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and the fuzz workspace's lint on the Windows runner, which only CI shows;
+- the maintainer's review of revision 149;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- task 21, the CLI skeleton, before G3.6;
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its review, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-08 — Phase 3, task 20: the second review of the fuzz integration
+
+The maintainer's second review of task 20, of revision 149 as the maintainer staged it, found six issues, four P2 and two P3: the toy codec's comparison accepted a limit ending that the input could not account for; seed checks that run at once raced while they replaced the corpus's files; a seed of the readers or the values could pass without reading its bytes; a seed that records `mismatch` passed the seed check, on which the fuzz binary fails; a fuzz job that failed lost the corpus it had found; and a local run's duration could pass the range of libFuzzer's. The reviewer's run passed all 2,158 workspace tests and the fuzz script's three argument tests. Each finding holds. Five were reproduced on a scratch copy of the staged tree, one by reading, and each was fixed, three by the maintainer's choice; a fourth question, whether the cache's own restore and save actions need GS.1, was the maintainer's too. The fixes were left unstaged on top of the staged revision. No gate was recorded: G3.6 stays open.
+
+**Questions.**
+
+| Question | Choice |
+|---|---|
+| How the toy codec's comparison treats limits: under limits that no input reaches, the header bytes per stream, the work units and the working memory each at its largest, so that any limit ending is a mismatch; under the default limits, a limit accepted only where a second run without it agrees and needed more of it than the default gives; or both, two runs of every input | No limit in reach (recommended) |
+| How seed checks that run at once share the corpus: each seed written whole to a file of its own process in the corpus's root and renamed over its entry; or a lock in the corpus that serializes the writers, with a stale lock taken over after a crash | Publish atomically (recommended) |
+| How strictly a seed's route must read its bytes: a readers' script of whole reads, at least one, and a values' context of the conversion's parameters alone, each in range, with exactly the rest of a fixed layout as the bytes; the values' context checked alone, the bytes' length free; or, beside the first, a reader seed that must read its region's last byte | Parameters, whole layouts (recommended) |
+| Whether `actions/cache/restore` and `actions/cache/save`, at the approved commit of `actions/cache` 6.1.0, go through GS.1 | The same action, no GS.1 (recommended) |
+
+**Online check.**
+- GitHub's documentation of dependency caching ("Dependency caching reference", docs.github.com): on a miss, "a new cache is automatically created if the job completes successfully"; "You cannot change the contents of an existing cache", and "you can create a new cache with a new key" instead.
+- The README of `actions/cache/save`, GitHub's own action: a cache is saved even when an earlier step fails "by using an `always()` condition", and the restore action's `cache-primary-key` output gives the save action's `key`. At the approved commit `55cc834`, `action.yml` runs its save as `post` with `post-if: "success()"`, and `save/action.yml` and `restore/action.yml` are the two actions of the same release, each on `node24`.
+- The POSIX specification of `rename()` (The Open Group Base Specifications, Issue 8): where the new path exists, "it shall be removed and old renamed to new"; `rename` "shall operate on the symbolic link itself, and shall not resolve the last component"; and "a directory entry named new shall remain visible to other threads throughout the renaming operation", the old file or the new. The Rust standard library's `std::fs::rename` corresponds to it on Unix, and on Windows 10 version 1607 and later behaves the same where the file system supports `FileRenameInfoEx`.
+- LLVM's documentation of libFuzzer: `-max_total_time`, "If positive, indicates the maximum total time in seconds to run the fuzzer. If 0 (the default), run indefinitely." The documentation gives no range for an integer flag, so the range was measured (below).
+
+**Findings.**
+
+| # | Finding | Fix | Shown |
+|---|---|---|---|
+| 1 | P2: the comparison accepted any limit ending that established nothing, even for a header of 8 bytes under the default limits | `assembled_agrees` runs the assembler under limits that no input reaches, the header bytes per stream, the work units and the working memory each at `u64::MAX`, and refuses every limit ending | Yes: on the staged copy, the comparison's budget given a header limit of 0, so that the assembler named it before its first byte, passed the seed check, all seven seeds of the toy codec, and the toy targets' tests; only three of the route's own unit tests failed |
+| 2 | P2: one seed check created a seed's file between another's removal of it and its creation, which `create_new` then refused | Each seed is written whole to `.writing.<process>.<count>` in the corpus's root and renamed over its entry; a stale seed that another writer removed first passes | Yes: 20 seed checks at once, with the corpus written, on the staged copy: 5 failed with "File exists (os error 17)", and 6 in a second run; on the fixed copy, 0 of 20 and 0 of 40 |
+| 3 | P2: a `bytes` route with an empty script gave `read` after no read, and a `four_character_code` route with the context `FAKE` and a region of one byte gave `converted` from the context | `encode` refuses a readers' script without a whole read, or with a last read cut short, a values' context that is not its conversion's parameters, and bytes of another length than a fixed layout's, or none | Yes: both routes, as fixtures of a temporary module of the golden tests on the staged copy, passed the seed check |
+| 4 | P2: a fixture that records `outcome=mismatch` passed the seed check, which compared the outcome alone, while the fuzz binary fails on it | The seed check refuses a route that records `mismatch`, and fails a seed that reaches it whatever it records, before it compares outcomes; the toy routes' library test fails on it too | Yes: with a four-character code's check planted to disagree, a fixture recording `mismatch` for `isom` passed on the staged copy |
+| 5 | P3: `actions/cache` saves in its post step only after a job that succeeded, so a target that failed late lost all the corpus that it found | `actions/cache/restore` before the run and `actions/cache/save` after it, `if: always() && steps.fuzz.outcome != 'skipped'`, under a key of the run and its attempt | By reading: the approved commit's `post-if: "success()"` |
+| 6 | P3: `node scripts/fuzz.ts` took 1,073,741,824 minutes, 64,424,509,440 seconds, which libFuzzer's duration wraps to 0, a run without an end | `fuzzRun` refuses more minutes than 35,791,394, whose seconds 2^31 - 1 holds | Yes: the staged `fuzzRun` took both 1,073,741,824 and 35,791,395; the built `toy` target given 4,294,967,297 seconds stopped after 1 ("Done 15830 runs in 2 second(s)" with its start), and given 64,424,509,440 ran until it was stopped at 20 seconds |
+
+**How each was shown.** A scratch copy of the staged tree, from `git archive` of the index's tree, with its own target folder, held a temporary module of the golden tests for findings 3 and 4, and the plants of findings 1 and 4, each restored after its run. A script of the scratchpad ran the seed check with the corpus written 20 or 40 times at once on that copy and on a copy of the fixed tree, for finding 2, and another ran the built `toy` fuzz target with three durations for finding 6. The reviewer reported 15 of 20 seed checks failing; this machine gave 5 and 6.
+
+**The comparison's limits.** Under the default limits, an input of up to the run's 1 MiB can reach only the work units, about two a byte for a stream of short payload units, and only near that length, so a limit ending was all but never a real one, while it was accepted from every input. Out of reach, the assembler ends as the one call does or disagrees. The route's tests show a limit ending refused for the work units, before and after the setup, the latter having established what the one call did, for a header limit of 8 bytes and for a working memory of 0, and a stream of 300 payload units that 1,000 work units cannot hold agreeing under the comparison's limits.
+
+**Found while fixing.**
+- **The workflow's corpus key named the run alone,** so a re-run's attempt, whose run is the same, could not save under it, since a key is never written twice; the key now names the attempt too.
+- **The cleanup of stale seeds failed on a file that another writer removed first;** it now passes, as the writer's tests show with fifty stale seeds that eight writers remove at once.
+- **The toy routes' test of the library compared outcomes alone too;** it fails on a mismatch first.
+- **The previous round's choice made without asking, "the comparison accepts an end for a limit with nothing established or what the one call established", was this round's first finding;** it leaves the list of choices.
+
+**Plants.** Each defect alone, in a scratch copy of the fixed tree with its own target folder, failed the tests named:
+
+| Defect | Failed |
+|---|---|
+| The comparison accepts a limit ending | `assembled::tests::a_limit_ending_is_a_mismatch_even_where_it_established_what_the_one_call_did` and `no_input_reaches_the_comparisons_limits_which_hold_a_stream_beyond_the_default_work` |
+| The comparison's assembler names the header limit before its first byte, the review's plant | five tests of the route and two of the toy targets; and, run alone, the seed check, at `toy/interleaved-streams#1`, "the target's code and its model disagree" |
+| Each seed removed and then created in place | `corpus::writers_that_run_at_once_on_one_corpus_each_publish_whole_seeds`, in each of four runs |
+| The cleanup fails on a file that another writer removed | the same, in each of four runs; with one stale seed, the test missed it, so it has fifty |
+| A readers' script without a read accepted | `readers::script::tests::a_script_of_whole_reads_at_least_one_is_a_seeds` and `seeds::tests::refuses_a_seed_that_would_not_read_its_bytes` |
+| A values' context taken by any conversion | `values::routes::tests::a_context_holds_a_conversions_parameters_alone_each_in_range` and `seeds::tests::refuses_a_seed_that_would_not_read_its_bytes` |
+| Bytes beyond a fixed layout accepted | `seeds::tests::refuses_a_seed_that_would_not_read_its_bytes` |
+| A seed that records `mismatch` accepted | `seeds::a_seed_that_records_a_mismatch_fails_the_check` |
+| Any whole number of minutes taken by a local run | the script test of libFuzzer's duration |
+
+A seed that reaches `mismatch` while it records another outcome fails the outcome's comparison too, so the check before it changes only the message, which names the fuzz binary's failure; no plant can tell the two apart.
+
+**Choices made without asking, open at G3.6.**
+- The parameters of the values: a text's mode below 12 but 11 alone, or 11 and a mask below 32, whose bits name only the five Unicode encoding schemes; an instant's epoch and unit, each below 3. The fixed layouts, after them: 24 bytes for ticks, 32 for the arithmetic, 8 for an instant's count, 6 for a channel mask, 4 for the color, 16 for a GUID, 4 for a four-character code and 9 for a fixed-point number. The languages, the media type and the text take any bytes but none, all of which they read.
+- The checksums' script is at least one piece, since without one the pieces are the bytes whole and the comparison holds trivially; every seed's bytes are at least one.
+- The written file sits in the corpus's root, where no target reads it, and a writer that stops midway can leave it there; a later process of the same number removes it before it writes that name.
+- The corpus is saved with `always()` once the run step ran, a cancelled run included, so that a run cut short keeps what it found, rather than with `!cancelled()`; a step skipped after an earlier failure saves nothing.
+- The local run's bound of 2^31 - 1 seconds holds whether libFuzzer's flag is signed or not; the measurement showed 32 bits, not their sign.
+
+**Changed output.** None: no published build changes, and no expectation or seed changed. The seed check still writes 142 seeds.
+
+**Plan revision 150.** Section 9.5, a seed that records or reaches `mismatch`, the corpus saved after a failed run, and a local run's longest duration; Phase 3, task 20, the record of the second review with the maintainer's three choices; the status line; Appendix E. `CONTRIBUTING.md` states the local run's longest duration. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/test-kit.md`: the status and sections 6.2 to 6.5 and 9. `docs/design/dependency-dossier.md`: the row of `actions/cache` names its restore and save actions. The comments of `fuzz.yml`.
+
+**Verification.**
+- `node scripts/check.ts`: all checks passed. The workspace's tests are 2,166, 8 more than at revision 149: 1 of the readers' scripts, 2 of the values' routes, 1 of `encode`'s refusals, 3 of the seed check and 1 of the corpus's writers at once; the assembler's route traded its two tests of limit endings for two of the comparison's limits. The scripts' tests, 160, include the new one of libFuzzer's duration. The sweeps made 1,268,238 probes and none failed. The library's line coverage is 98.51%, `detect/` 98.85%, `codecs/` 100%, `input/` 98.72% and `utilities/` 98.05%, and the command-line tool's 100%. The one line of the round that no test reaches is still the toy codec's target's `mismatch`, which only a defect of the assembler or the parser gives, as the plants showed.
+- `cargo clippy` finds nothing in the workspace's targets, without `zlib`, in the library for the Windows target, `--lib`, nor in the fuzz workspace with the stable release; `cargo fuzz build` builds the seven targets with the nightly and warnings denied.
+- `node scripts/fuzz.ts toy_codec 1` ran the golden tests, which wrote the 142 seeds, and 3,239,464 inputs; `readers`, `values` and `id3v2_skip` each ran for 20 seconds from their seeds, 1,276,842, 857,185 and 1,381,013 inputs. None failed, libFuzzer wrote no input, and no written file stayed in the corpus's root.
+- `cargo deny --locked check` and `cargo deny --manifest-path fuzz/Cargo.toml --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok in both; neither lock file changed.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs; Phase 4's codec target through the assembler's route of `fuzzing_entry_points/assembled.rs`;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and the fuzz workspace's lint on the Windows runner, which only CI shows;
+- the maintainer's review of revision 150;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- task 21, the CLI skeleton, before G3.6;
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its two reviews, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-08 — Phase 3, task 20: the third review of the fuzz integration
+
+The maintainer's third review of task 20, of revision 150 as the maintainer staged it, the second review's entry of this log included, found four issues, three P2 and one P3: the benchmark timed a file whose stream the codec found malformed at its first packet; a seed of the readers whose reads took no byte or no bit passed as `read`; two fuzz runs of one target on one branch that overlap each saved a corpus, of which the next run restores only the newest; and `node scripts/fuzz.ts` took a misspelled target and rewrote every target's corpus before cargo-fuzz refused it. The reviewer's run passed all 2,166 workspace tests and the fuzz script's four argument tests. Each finding holds. Three were reproduced on a scratch copy of the staged tree, one by reading GitHub's documentation, and each was fixed, two by the maintainer's choice. The fixes were left unstaged on top of the staged revision. No gate was recorded: G3.6 stays open.
+
+**Questions.**
+
+| Question | Choice |
+|---|---|
+| How seed encoding decides that a readers' seed read its bytes: the script run on the reader's model, refused where every read gave a value and the model is still at the first bit, a skip counting since it passes over bytes; at least one read that gives a value built from the bytes, a script of skips refused too; or every read of no length refused in a seed's script, whatever its outcome | Position moved (recommended) |
+| How the fuzz workflow keeps what overlapping runs of one target on one branch found: each target's job in a concurrency group of the workflow, the branch and the target, queued up to 100 and never canceled; whole runs queued per branch; or each job restoring every saved corpus of its target and saving their union | Queue per target, ref (recommended) |
+
+**Online check.**
+- GitHub's workflow syntax reference ("Workflow syntax for GitHub Actions", docs.github.com), `jobs.<job_id>.concurrency`: its group may use the `github`, `inputs`, `vars`, `needs`, `strategy` and `matrix` contexts; "there can be at most one running job or workflow in a concurrency group at any time"; with `queue: single`, the default, "At most one job or workflow run can be `pending` in the concurrency group", and a pending one is canceled when another joins; with `queue: max`, "Up to 100 jobs or workflow runs can be `pending`"; and "The combination of `queue: max` and `cancel-in-progress: true` is not allowed".
+- GitHub's dependency caching reference ("Dependency caching reference", docs.github.com): "If there are multiple partial matches for a restore key, the action returns the most recently created cache"; and "Workflow runs can restore caches created in either the current branch or the default branch", but "cannot restore caches created for child branches or sibling branches".
+
+**Findings.**
+
+| # | Finding | Fix | Shown |
+|---|---|---|---|
+| 1 | P2: the benchmark's file of 264 one-byte packets declared its stream in packet mode, whose first packet cannot hold the setup unit, so its header was malformed, while the benchmark checked only that a stream existed | The file declares its stream in stream mode, whose packets join into one byte stream, and every input's every header must be parsed before it is timed | Yes: on the staged copy, the benchmark's inputs in test mode gave `Malformed` for the file in packet mode, and `Parsed` for the same packets in stream mode; `setup-and-parameters` and `interleaved-streams` were parsed |
+| 2 | P2: a byte reader's `take(0)` and a bit reader's `bits(0)` passed seed encoding and gave `read` over a region that they never read | A script whose every read gives a value must move past the first bit of its bytes, as the reader's model counts the reads; `encode` refuses one that does not with `EncodingError::NothingRead`. The script's run gives its outcome with whether the model moved, and the entry point and the seed encoding share it | Yes: on the staged copy, `take(0)` and `skip(0)` of the byte reader, `bits(0)` and a skip of 0 bits most significant bit first, `bits(0)` least significant bit first and of a NAL unit's payload each encoded and gave `read` over `ab` |
+| 3 | P2: a run by hand and a scheduled run on one branch could each restore the same corpus, add their own inputs and save them apart, and the next run restores only the newest save | Each target's job waits in a concurrency group of the workflow, the branch and the target, `queue: max`, without `cancel-in-progress`, until the job before it has saved; it then restores that save | By reading GitHub's documentation, above: a restore takes the newest of the partial matches |
+| 4 | P3: `fuzzRun(['toy_codex'])` gave five minutes of `toy_codex`, so the run wrote every target's corpus through the golden tests before cargo-fuzz refused the name | `node scripts/fuzz.ts` reads the targets from the `[[bin]]` tables of `fuzz/Cargo.toml` and refuses another name, with the list, before the seed check | Yes: the staged `fuzzRun(['toy_codex'])` gave `{"target":"toy_codex","minutes":5}`; the fixed one refuses it |
+
+**How each was shown.** A scratch copy of the staged tree, from `git archive` of the index's tree, with its own target folder, held a temporary test of `encode` and `run` for finding 2 and a version of the benchmark that printed each input's header states, beside a copy of its file in stream mode, run with `cargo bench -- --test`, for finding 1. A script of the scratchpad imported the staged and the fixed `arguments.ts` for finding 4.
+
+**Found while fixing.**
+- **`node scripts/check.ts` does not run the benchmark,** since `cargo test` runs no bench target, so the benchmark's check of its inputs runs where the benchmark runs, with `cargo bench`; with `-- --test`, Criterion runs each input once.
+- **The fuzz workspace's manifest path,** `FUZZ_MANIFEST`, moved from the check runner's steps to the fuzz script's constants, which both now read.
+- **A branch's runs restore the default branch's corpus but save their own,** which the default branch's runs never restore, so what a run by hand on another branch finds stays on that branch.
+
+**Plants.** Each defect alone, in a scratch copy of the fixed tree with its own target folder, failed the tests named:
+
+| Defect | Failed |
+|---|---|
+| The benchmark's file in packet mode | the benchmark, in Criterion's test mode, at its check of the headers, before any timing |
+| `encode` without the check of a script that moves | `seeds::tests::refuses_a_seed_that_would_not_read_its_bytes`, and the golden target's `seeds::a_reader_seed_whose_reads_take_no_byte_fails_the_check` |
+| The byte reader's model moved from its start | `readers::script::tests::a_seeds_script_that_gives_every_value_moves_past_the_first_bit`, `seeds::tests::refuses_a_seed_that_would_not_read_its_bytes` and the golden target's `seeds::a_reader_seed_whose_reads_take_no_byte_fails_the_check` |
+| The bit reader's model moved from its start | the first two |
+| A script that does not move refused whatever its outcome | `readers::script::tests::a_seeds_script_that_gives_every_value_moves_past_the_first_bit` |
+| Any target's name taken | the script test of a target that the fuzz workspace does not declare |
+| The name of a table other than a binary's taken | the script test of the manifest's binaries |
+
+**Choices made without asking, open at G3.6.**
+- The checksums move past the first byte wherever there is one, since they take every byte, so their seeds need only bytes, as before.
+- A script that ends `short` or `invalid` without moving is not refused, since it met the bytes' end or a code in them; the review named a seed that reports `read`.
+- The targets are read from `fuzz/Cargo.toml`'s text, the first `name` of each `[[bin]]` table, rather than from `cargo fuzz list`, which needs the nightly and cargo-fuzz before the check; the golden tests already hold each target's table to its name and path.
+- The benchmark's check runs with the benchmark alone; `node scripts/check.ts` gained no step for it.
+
+**Changed output.** None: no published build changes, and no expectation or seed changed. The seed check still writes 142 seeds.
+
+**Plan revision 151.** Section 9.5, the queue of each target's jobs and a run's target declared by the fuzz workspace; Phase 3, task 20, the record of the third review with the maintainer's two choices; the status line; Appendix E. `CONTRIBUTING.md` states that a local run refuses a target that the fuzz workspace does not declare. No rule of `CLAUDE.md` changed.
+
+**Documents.** `docs/design/test-kit.md`: the status and sections 6.2, 6.5 and 9. The comments of `fuzz.yml`.
+
+**Verification.**
+- `node scripts/check.ts`: all checks passed. The workspace's tests are 2,168, 2 more than at revision 150: 1 of the readers' scripts and 1 of the seed check; the test of `encode`'s refusals gained the two scripts that read nothing. The library without `zlib` ran 1,788. The scripts' tests, 163, include 1 of a target that the fuzz workspace does not declare and 2 of the manifest's binaries. The sweeps made 1,268,238 probes and none failed. The library's line coverage is 98.51%, `detect/` 98.85%, `codecs/` 100%, `input/` 98.72% and `utilities/` 98.05%, and the command-line tool's 100%.
+- `cargo clippy` finds nothing in the workspace's targets, without `zlib`, in the fuzz workspace with the stable release, nor in the library for the Windows target, `--lib`; `cargo fuzz build` builds the seven targets with the nightly and warnings denied.
+- `cargo bench --bench probe -- --test`, on a copy of the fixed tree, checked each of the three inputs, every header parsed, and ran each once.
+- `node scripts/fuzz.ts readers 1` ran the golden tests, which wrote the 142 seeds, 53 of detection, 62 of the full public probe, 9 of the toy container, 7 of the toy codec, 6 of the readers, 4 of the values and 1 of the ID3v2 skip, and then 3,829,227 inputs of the readers. None failed, libFuzzer wrote no input, and no written file stayed in the corpus's root. `node scripts/fuzz.ts toy_codex` refused the name in 0.07 seconds, before any command of Cargo.
+- `cargo deny --locked check` and `cargo deny --manifest-path fuzz/Cargo.toml --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok in both; neither lock file changed.
+- The hygiene and link checks found nothing in 1,436 files, and `git diff --check` is clean.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs; Phase 4's codec target through the assembler's route of `fuzzing_entry_points/assembled.rs`;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, and the fuzz workspace's lint on the Windows runner, which only CI shows;
+- the maintainer's review of revision 151;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- task 21, the CLI skeleton, before G3.6;
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its three reviews, and the GS.1 of `serde_json` 1.0.157 among them.

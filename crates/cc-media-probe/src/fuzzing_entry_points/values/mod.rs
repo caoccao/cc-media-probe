@@ -32,11 +32,14 @@ mod fractions;
 mod identifiers;
 mod languages;
 mod media_types;
+mod routes;
 mod tag_model;
 mod texts;
 mod times;
 
+pub(crate) use constants::VALUE_REPRESENTATIONS;
 pub use entry::values;
+pub(crate) use routes::{fixed_length, takes_parameters};
 
 #[cfg(test)]
 mod tests;

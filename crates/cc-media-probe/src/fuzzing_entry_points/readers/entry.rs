@@ -22,7 +22,7 @@ use super::bit_reads::{least_significant_first_reads, most_significant_first_rea
 use super::byte_model::ByteModel;
 use super::byte_reads::byte_reads;
 use super::checksums::checksums;
-use super::compared::run;
+use super::compared::{Ran, run};
 use super::constants::{BYTE_READER, CHECKSUMS, LEAST_SIGNIFICANT_FIRST, MOST_SIGNIFICANT_FIRST, UNESCAPING};
 use crate::fuzzing_entry_points::reached::{Parser, Reached};
 use crate::utilities::{BitOrder, BitReader, ByteReader};
@@ -47,8 +47,16 @@ pub fn readers(input: &[u8]) -> Reached {
   let Ok(script) = encoding.take(usize::from(length)) else {
     return Reached::malformed_input();
   };
-  let bytes = encoding.rest();
-  let outcome = match reader {
+  match ran(reader, script, encoding.rest()) {
+    Some(ran) => Reached::at(Parser::Readers, ran.outcome, Vec::new()),
+    None => Reached::malformed_input(),
+  }
+}
+
+/// Runs `script` with the reader whose code is `reader` over `bytes`, and gives what it did, or none for a code
+/// that names no reader. The checksums move past the first byte wherever there is one, since they take every byte.
+pub(crate) fn ran(reader: u8, script: &[u8], bytes: &[u8]) -> Option<Ran> {
+  let ran = match reader {
     BYTE_READER => run(
       script,
       &byte_reads(),
@@ -82,8 +90,11 @@ pub fn readers(input: &[u8]) -> Reached {
         &mut model,
       )
     }
-    CHECKSUMS => checksums(script, bytes),
-    _ => return Reached::malformed_input(),
+    CHECKSUMS => Ran {
+      outcome: checksums(script, bytes),
+      moved: !bytes.is_empty(),
+    },
+    _ => return None,
   };
-  Reached::at(Parser::Readers, outcome, Vec::new())
+  Some(ran)
 }

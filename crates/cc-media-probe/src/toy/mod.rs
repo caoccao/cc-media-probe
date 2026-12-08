@@ -35,9 +35,10 @@ mod probe;
 mod report;
 mod walker;
 
-pub(crate) use codec::{Continuation, Input, Representation, framing_of_code, parse};
+pub(crate) use codec::{Continuation, Input, Representation, ToyCodec, framing_of_code, parse};
 #[cfg(test)]
-pub(crate) use codec::{Header, Setup, ToyCodec};
+pub(crate) use codec::{Header, Setup};
+pub(crate) use constants::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 pub(crate) use probe::{detect_format, probe};
 pub(crate) use walker::Walk;
 

@@ -1,0 +1,42 @@
+description: MPEG audio after a leading ID3v2.4 tag of one title frame, which detection skips before it finds the frames
+source: id3-v2-4-structure, sections 3.1 and 4; id3-v2-4-frames, section 4.2; iso-iec-11172-3.md, sections 2 to 5
+target: detection
+outcome: identified
+# The tag, its header and its one frame, is a seed of the ID3v2 skip's target too: a whole tag that the region's
+# bytes end right after (plan Phase 3, task 20, after its review).
+---
+## id3-v2-4-structure section 3.1: the ID3v2 header
+@seed target=id3v2_skip outcome=tag
+"ID3"                   # ID3v2/file identifier
+04 00                   # ID3v2 version: 4, revision 0
+00                      # ID3v2 flags: none
+00 00 00 19             # ID3v2 size, a synchsafe integer: the 25 bytes after the header
+
+## id3-v2-4-structure section 4: the frame header of the title, TIT2 (id3-v2-4-frames section 4.2.1)
+"TIT2"                  # Frame ID
+00 00 00 0f             # Size, a synchsafe integer: the 15 bytes after the frame header
+00 00                   # Flags: none
+
+## id3-v2-4-frames section 4.2: the text information frame
+03                      # Text encoding: UTF-8 (id3-v2-4-structure section 4)
+"Caf" c3 a9 " au lait"  # Information: "Café au lait"
+00                      # the string's termination (id3-v2-4-structure section 4)
+@end
+
+## iso-iec-11172-3.md section 2: the first frame's header
+ff fb                   # syncword, ID 1, layer '01' (Layer III), protection_bit 1
+90                      # bitrate_index 9 (128 kbit/s), sampling_frequency 0 (44.1 kHz), padding_bit, private_bit
+40                      # mode '01', mode_extension, copyright, original/copy, emphasis
+00 * 413                # audio_data, to the frame's 417 bytes (section 5)
+
+## iso-iec-11172-3.md section 2: the second frame's header
+ff fb                   # syncword, ID 1, layer '01' (Layer III), protection_bit 1
+90                      # bitrate_index 9 (128 kbit/s), sampling_frequency 0 (44.1 kHz), padding_bit, private_bit
+40                      # mode '01', mode_extension, copyright, original/copy, emphasis
+00 * 413                # audio_data, to the frame's 417 bytes (section 5)
+
+## iso-iec-11172-3.md section 2: the third frame's header
+ff fb                   # syncword, ID 1, layer '01' (Layer III), protection_bit 1
+90                      # bitrate_index 9 (128 kbit/s), sampling_frequency 0 (44.1 kHz), padding_bit, private_bit
+40                      # mode '01', mode_extension, copyright, original/copy, emphasis
+00 * 413                # audio_data, to the frame's 417 bytes (section 5)

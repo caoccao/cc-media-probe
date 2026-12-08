@@ -35,8 +35,11 @@ mod checksums;
 mod compared;
 mod constants;
 mod entry;
+mod script;
 
+pub(crate) use constants::READER_REPRESENTATIONS;
 pub use entry::readers;
+pub(crate) use script::{has_whole_reads, reads_bytes};
 
 #[cfg(test)]
 mod tests;

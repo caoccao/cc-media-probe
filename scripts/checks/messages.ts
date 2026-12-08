@@ -44,6 +44,8 @@ export const SCRIPT_TESTS_STEP = 'script tests';
 export const FORMATTING_STEP = 'formatting';
 /** Rust lints. */
 export const LINTS_STEP = 'lints';
+/** The formatting and lints of the fuzz workspace (plan Phase 3, task 20). */
+export const FUZZ_WORKSPACE_STEP = 'fuzz workspace (plan section 9.5)';
 /** The Rust structure check. */
 export const RUST_STRUCTURE_STEP = 'structure (D23)';
 /** The duplicate-code check of the Rust code. */

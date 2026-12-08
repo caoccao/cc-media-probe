@@ -31,6 +31,7 @@
 
 use std::borrow::Cow;
 
+use super::compared::Position;
 use super::constants::{EMULATION_PREVENTION, ZERO_PAIR};
 use crate::utilities::{BitOrder, ReadError};
 
@@ -60,6 +61,12 @@ pub(super) struct BitModel<'bytes> {
   order: BitOrder,
   /// The index of the next bit of the payload.
   cursor: u64,
+}
+
+impl Position for BitModel<'_> {
+  fn has_moved(&self) -> bool {
+    self.cursor > 0
+  }
 }
 
 impl<'bytes> BitModel<'bytes> {

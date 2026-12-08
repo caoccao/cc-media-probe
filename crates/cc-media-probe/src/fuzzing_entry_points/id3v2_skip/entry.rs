@@ -17,9 +17,9 @@
 
 //! The entry point of the ID3v2 skip's target (`docs/design/test-kit.md` sections 6.2 and 6.3).
 
-use super::constants::MISMATCH;
 use super::model::{Seen, modeled};
 use crate::Limits;
+use crate::fuzzing_entry_points::constants::MISMATCH;
 use crate::fuzzing_entry_points::reached::{Parser, Reached};
 use crate::input::{Budget, Failure, Filled, InternalSource, Memory, NoOptionalMemory, fill, poll_once};
 use crate::utilities::{Id3v2Ending, LeadingId3v2, id3v2_ending, leading_id3v2};

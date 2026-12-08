@@ -17,7 +17,8 @@
 
 //! The outcome of a conversion of the values' target, from whether it gave a value and whether its checks held.
 
-use super::constants::{CONVERTED, MISMATCH, REFUSED};
+use super::constants::{CONVERTED, REFUSED};
+use crate::fuzzing_entry_points::constants::MISMATCH;
 
 /// `converted` or `refused` by whether the conversion gave a value, and `mismatch` where a check did not hold.
 pub(super) fn outcome(converted: bool, held: bool) -> &'static str {

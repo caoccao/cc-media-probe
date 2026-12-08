@@ -18,6 +18,12 @@ rust-version = "1.100"
 license = "Apache-2.0"
 repository = "https://github.com/caoccao/cc-media-probe"
 
+# One codegen unit for the benchmark, as the maintainer chose for the I/O spike's on 2026-11-27: with the default
+# sixteen, the partition into units decides what is inlined across them, which moved a baseline whose code was the same
+# by about 15% between builds (plan Phase 3, tasks 1 and 20).
+[profile.bench]
+codegen-units = 1
+
 [workspace.lints.rust]
 warnings = { level = "deny", priority = -1 }
 unsafe_code = "forbid"

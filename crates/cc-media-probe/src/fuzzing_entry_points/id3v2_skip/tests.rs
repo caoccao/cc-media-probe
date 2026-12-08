@@ -28,10 +28,10 @@ use crate::input::tests::{LastBytes, Scripted, Unmeasured, run};
 use crate::input::{BlockCache, Budget, InternalSource, Memory};
 
 /// The outcome of `input`.
-fn outcome(input: &[u8]) -> &'static str {
+fn outcome(input: &[u8]) -> String {
   let reached = id3v2_skip(input);
   assert_eq!(reached.parser(), Some(Parser::Id3v2Skip));
-  reached.outcome()
+  reached.outcome().to_owned()
 }
 
 #[test]

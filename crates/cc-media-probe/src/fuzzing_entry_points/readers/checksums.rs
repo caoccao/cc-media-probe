@@ -17,7 +17,8 @@
 
 //! The checksums of the readers' target: both CRC-32 checksums of the bytes, taken in pieces and whole.
 
-use super::constants::{MISMATCH, READ};
+use super::constants::READ;
+use crate::fuzzing_entry_points::constants::MISMATCH;
 use crate::utilities::{Crc32, EBML_CRC, OGG_CRC};
 
 /// Whether both CRCs of `bytes`, taken in the pieces whose lengths `script` gives and then the rest, are those of the

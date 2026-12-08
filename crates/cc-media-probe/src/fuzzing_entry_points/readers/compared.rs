@@ -17,8 +17,25 @@
 
 //! A script's reads, each on a reader and on its model, and the comparison of what the two gave.
 
-use super::constants::{INVALID, MISMATCH, READ, SCRIPT_READ_LENGTH, SHORT};
+use super::constants::{INVALID, READ, SCRIPT_READ_LENGTH, SHORT};
+use crate::fuzzing_entry_points::constants::MISMATCH;
 use crate::utilities::ReadError;
+
+/// A model of a reader, which knows whether its reads have moved past the first bit of its bytes.
+pub(super) trait Position {
+  /// Whether the reads so far have moved past the first bit, taking or passing over at least one bit or byte.
+  fn has_moved(&self) -> bool;
+}
+
+/// What a script did: its outcome, and whether its reads moved past the first bit of the bytes, as the reader's
+/// model counts them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Ran {
+  /// The outcome: `read`, `short`, `invalid` or `mismatch`.
+  pub(crate) outcome: &'static str,
+  /// Whether the reads moved past the first bit.
+  pub(crate) moved: bool,
+}
 
 /// One read of a script on a reader and on its model, with the read's parameter, its width or count.
 pub(super) type Read<Reader, Model> = fn(&mut Reader, &mut Model, u8) -> Compared;
@@ -47,10 +64,24 @@ pub(super) fn compared<Value: PartialEq>(read: Result<Value, ReadError>, model: 
 }
 
 /// Runs each read of `script` with `reader` and `model`, up to the first that fails or on which the two disagree,
-/// and gives the outcome. Each read takes two bytes of the script: the first, modulo the number of `reads`, chooses
-/// the read, and the second is its parameter, which a read without one passes over. A last byte without its
-/// parameter is no read.
-pub(super) fn run<Reader, Model>(
+/// and gives the outcome, with whether the model moved past the first bit. Each read takes two bytes of the script:
+/// the first, modulo the number of `reads`, chooses the read, and the second is its parameter, which a read without
+/// one passes over. A last byte without its parameter is no read.
+pub(super) fn run<Reader, Model: Position>(
+  script: &[u8],
+  reads: &[Read<Reader, Model>],
+  reader: &mut Reader,
+  model: &mut Model,
+) -> Ran {
+  let outcome = outcome(script, reads, reader, model);
+  Ran {
+    outcome,
+    moved: model.has_moved(),
+  }
+}
+
+/// The outcome of the reads of `script` with `reader` and `model` (`run`).
+fn outcome<Reader, Model>(
   script: &[u8],
   reads: &[Read<Reader, Model>],
   reader: &mut Reader,

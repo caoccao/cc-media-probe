@@ -4,9 +4,16 @@ target: detection
 outcome: identified
 ---
 ## microsoft-asf-specification section 3.1: the Header Object
+# The GUID is a seed of the values' target too, a GUID as stored.
+@seed target=values representation=guid outcome=converted
 30 26 b2 75 8e 66 cf 11 # Object ID: ASF_Header_Object, 75B22630-668E-11CF-A6D9-00AA0062CE6C, first 8 bytes
 a6 d9 00 aa 00 62 ce 6c # Object ID, last 8 bytes
+@end
+# The size, the count and the reserved bytes are a seed of the readers' target too, read by the byte reader: a
+# 64-bit and a 32-bit integer, little-endian, then two bytes.
+@seed target=readers representation=bytes context=0600040000000000 outcome=read
 1e 00 00 00 00 00 00 00 # Object Size: 30
 00 00 00 00             # Number of Header Objects: 0
 01                      # Reserved1
 02                      # Reserved2
+@end

@@ -22,7 +22,9 @@
 //! or keep apart, the usage of each record against the limits, the paths of a record, the round trip of each result
 //! and the strict reading of an expectation's text, the writing of an expectation file, the split of a record, the
 //! values that a recipe states, and the smallest records that those tests build. The target requires every feature
-//! of the library, so that each expectation has one feature set (section 4.3).
+//! of the library, so that each expectation has one feature set (section 4.3). It holds the seed check of plan
+//! section 9.5 too, which reads the default expectations after the golden pass and writes the fuzz corpus when
+//! asked, with the tests of the corpus's writer (`docs/design/test-kit.md` section 6.4, plan Phase 3, task 20).
 
 #[cfg(test)]
 mod adapters;
@@ -30,6 +32,8 @@ mod adapters;
 mod common;
 #[cfg(test)]
 mod conditions;
+#[cfg(test)]
+mod corpus;
 #[cfg(test)]
 mod expectations;
 #[cfg(test)]
@@ -44,6 +48,8 @@ mod recipes;
 mod records;
 #[cfg(test)]
 mod round_trip;
+#[cfg(test)]
+mod seeds;
 #[cfg(test)]
 mod sources;
 #[cfg(test)]

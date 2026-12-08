@@ -6,11 +6,18 @@ outcome: identified
 ## iso-iec-14496-12.md, the box header and the FileTypeBox (ftyp)
 00 00 00 18             # size: 24
 "ftyp"                  # type
+# The major brand is a seed of the values' target too, a four-character code.
+@seed target=values representation=four_character_code outcome=converted
 "isom"                  # major_brand
+@end
 00 00 02 00             # minor_version
 "isom"                  # compatible_brands
 "mp41"                  # compatible_brands
 
 ## iso-iec-14496-12.md, the box header: the MovieBox
+# The box header is a seed of the readers' target too, read by the byte reader: a 32-bit integer, big-endian,
+# and a four-character code.
+@seed target=readers representation=bytes context=03001300 outcome=read
 00 00 00 08             # size: 8
 "moov"                  # type
+@end

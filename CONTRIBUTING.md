@@ -144,18 +144,27 @@ flowchart TD
 - `cargo-llvm-cov` 0.9.1: `cargo install --locked --version 0.9.1 cargo-llvm-cov`;
 - `cargo-dupes` 0.2.1: `cargo install --locked --version 0.2.1 cargo-dupes`.
 
-It runs, in order: the Node.js version, file hygiene, Markdown links, the specification tables, the structure, types, duplicate code and tests of the scripts, formatting, lints, the Rust structure check, Rust duplicate code, the tests, the lints and tests of the library alone without its default feature `zlib`, the robustness sweeps, coverage, documentation, target ownership, the package contents, the joint packaging of both crates and the pure-Rust verification. It stops at the first step that fails.
+It runs, in order: the Node.js version, file hygiene, Markdown links, the specification tables, the structure, types, duplicate code and tests of the scripts, formatting, lints, the formatting and lints of the fuzz workspace, the Rust structure check, Rust duplicate code, the tests, the lints and tests of the library alone without its default feature `zlib`, the robustness sweeps, coverage, documentation, target ownership, the package contents, the joint packaging of both crates and the pure-Rust verification. It stops at the first step that fails.
 
 The step without `zlib` selects the library alone, `cargo clippy --all-targets` and `cargo test` with `-p cc-media-probe --no-default-features --features serde,tokio,futures-io`, since a package that depends on the library with its default features would turn `zlib` back on. The golden tests require every feature, so Cargo skips them there; a test of what a build without the feature reports is gated on `not(feature = "zlib")` and asserts it by hand (`docs/design/test-kit.md` section 4.3).
 
 The robustness sweeps cut short and mutate every fixture of the test kit and probe each variant ([section 9.2](docs/plans/plan-init-project.md#92-test-layers)). Their target, `robustness`, is `test = false`, so a plain `cargo test` and `--all-targets` pass over it: the lint steps name it, and its own step runs it in release, `cargo test --release --all-features -p cc-media-probe --test robustness`, in about a minute.
 
+The fuzz workspace, `fuzz/`, is a workspace of its own, which the root's `cargo fmt --all` and `--workspace` leave out, so its step names its manifest: `cargo fmt --check` and `cargo clippy --all-targets` with `--manifest-path fuzz/Cargo.toml`, with the pinned stable release, which needs none of cargo-fuzz's `-Z` flags. Building and running its targets needs the nightly that `fuzz/rust-toolchain.toml` names and `cargo-fuzz` 0.13.2 ([section 9.5](docs/plans/plan-init-project.md#95-fuzzing)):
+
+- `rustup toolchain install` in `fuzz/` installs the nightly;
+- `cargo install --locked --version 0.13.2 cargo-fuzz` installs the tool;
+- `node scripts/fuzz.ts <target> [minutes]` runs the golden tests with `CC_MEDIA_PROBE_WRITE_CORPUS` set, so that the seed check writes every seed into `fuzz/corpus/`, and then the target for the minutes given, five by default and at most 35,791,394, whose seconds libFuzzer's duration holds, with the limits of section 9.5. The targets are `toy`, `toy_codec`, `detection`, `probe`, `readers`, `values` and `id3v2_skip`, those that `fuzz/Cargo.toml` declares; another name is refused before the seed check runs. An input that fails is written into `fuzz/artifacts/<target>/`, and it becomes a fixture.
+
+The benchmark, `cargo bench -p cc-media-probe --bench probe`, measures the probe of each format that the library walks on input in memory, with Criterion. Its graph compiles C, as fuzzing does, so it needs a C compiler (R15).
+
 **Never set `RUSTFLAGS` or `RUSTDOCFLAGS`.** Each replaces the flag that marks a repository build, which `.cargo/config.toml` gives the compiler and rustdoc alike, and a guard test or the downstream doc tests then fail. Warnings are denied by the workspace's lint table instead.
 
-CI ([section 9.8](docs/plans/plan-init-project.md#98-continuous-integration)) runs the same checks on Linux, macOS and Windows on every push to `main` and to every `release/*` branch. It also runs the tests on current stable Rust and on the `rust-version` that the crates declare, builds every target, the examples and the tests included, and documents every feature combination with `cargo-hack` 0.6.46, and audits licenses, advisories and the crate allow-list with `cargo-deny` 0.21.0.
+CI ([section 9.8](docs/plans/plan-init-project.md#98-continuous-integration)) runs the same checks on Linux, macOS and Windows on every push to `main` and to every `release/*` branch. It also runs the tests on current stable Rust and on the `rust-version` that the crates declare, builds every target, the examples and the tests included, and documents every feature combination with `cargo-hack` 0.6.46, and audits licenses, advisories and the crate allow-list with `cargo-deny` 0.21.0, the fuzz workspace against its own `fuzz/deny.toml`. A workflow of its own, `fuzz.yml`, runs every fuzz target on Linux for 5 minutes each week, and for the minutes that it is given when it is started by hand, at most 240, which its first job checks before any setup, so that a job's 360 minutes also hold its builds and uploads; a job that fails uploads the inputs that failed.
 
 ```mermaid
 flowchart LR
   L["node scripts/check.ts"] --> C["A commit to main"]
   C --> CI["CI: the same checks on Linux, macOS and Windows;<br/>tests on stable and on the declared rust-version;<br/>feature combinations; the audit"]
+  W["Weekly or by hand"] --> F["fuzz.yml: the seed check, then each fuzz target;<br/>failing inputs uploaded"]
 ```

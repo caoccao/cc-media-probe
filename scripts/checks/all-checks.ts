@@ -24,6 +24,7 @@ import { dirname, join } from 'node:path';
 
 import { runCommand } from './command.ts';
 import { CARGO, CHECKS_ARGUMENTS, TEST_FILE_SUFFIX } from './constants.ts';
+import { FUZZ_MANIFEST } from './fuzz/constants.ts';
 import { checkHygiene } from './hygiene/hygiene.ts';
 import { checkMarkdownLinks } from './markdown/links.ts';
 import {
@@ -33,6 +34,7 @@ import {
   DUPLICATES_STEP,
   FAILED_PREFIX,
   FORMATTING_STEP,
+  FUZZ_WORKSPACE_STEP,
   HYGIENE_STEP,
   JOINT_PACKAGING_STEP,
   LINTS_STEP,
@@ -66,9 +68,12 @@ import {
   DOCUMENTATION_ARGUMENTS,
   DUPLICATES_ARGUMENTS,
   FORMATTING_ARGUMENTS,
+  FUZZ_FORMATTING_ARGUMENTS,
+  FUZZ_LINTS_ARGUMENTS,
   JOINT_PACKAGING_ARGUMENTS,
   LINTS_ARGUMENTS,
   LINTS_WITHOUT_ZLIB_ARGUMENTS,
+  MANIFEST_PATH_OPTION,
   ROBUSTNESS_ARGUMENTS,
   ROBUSTNESS_LINTS_ARGUMENTS,
   ROBUSTNESS_LINTS_WITHOUT_ZLIB_ARGUMENTS,
@@ -143,6 +148,15 @@ function coverage(root: string): boolean {
   );
 }
 
+/** Checks the formatting of the fuzz workspace and lints its targets, with the root's stable release. */
+function fuzzWorkspace(root: string): boolean {
+  const manifest = [MANIFEST_PATH_OPTION, join(root, ...FUZZ_MANIFEST)];
+  return (
+    runCommand(CARGO, [...FUZZ_FORMATTING_ARGUMENTS, ...manifest], root) &&
+    runCommand(CARGO, [...FUZZ_LINTS_ARGUMENTS, ...manifest], root)
+  );
+}
+
 /** The scripts' test files, as file-system paths. */
 function scriptTests(root: string): string[] {
   return repositoryFiles(root)
@@ -167,6 +181,7 @@ const STEPS: readonly Step[] = [
     description: LINTS_STEP,
     run: (root) => runCommand(CARGO, LINTS_ARGUMENTS, root) && runCommand(CARGO, ROBUSTNESS_LINTS_ARGUMENTS, root),
   },
+  { description: FUZZ_WORKSPACE_STEP, run: (root) => fuzzWorkspace(root) },
   {
     description: RUST_STRUCTURE_STEP,
     run: (root) => runCommand(CARGO, [...CHECKS_ARGUMENTS, STRUCTURE_COMMAND], root),

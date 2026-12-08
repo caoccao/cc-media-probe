@@ -7,9 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
-# The package ships no integration tests (plan section 9.7). Cargo drops their targets from the published manifest
-# and says so with a warning for each.
-exclude = ["/tests/"]
+# The package ships no integration tests and no benchmarks (plan section 9.7). Cargo drops their targets from the
+# published manifest and says so with a warning for each.
+exclude = ["/tests/", "/benches/"]
 
 [lints]
 workspace = true
@@ -30,10 +30,11 @@ serde = { version = "1.0.229", default-features = false, features = ["std", "der
 tokio = { version = "1.54.1", default-features = false, features = ["fs"], optional = true }
 
 # The development dependencies of the dossier, section 1.3, that the tests of the async surface and of the
-# serialized form use, and the test kit, which depends on no library and which Cargo leaves out of the published
+# serialized form and the benchmark use, and the test kit, which depends on no library and which Cargo leaves out of the published
 # manifest as an unpublished path dependency (plan section 7.1).
 [dev-dependencies]
 cc-media-probe-testkit = { path = "../cc-media-probe-testkit" }
+criterion = { version = "0.8.2", default-features = false }
 futures-lite = "2.6.1"
 peak_alloc = "0.3.0"
 serde_json = "1.0.157"
@@ -75,6 +76,13 @@ required-features = ["serde"]
 # points that leave a reader with its caller, which the guidelines checklist names (plan Phase 2, task 13).
 [[test]]
 name = "surface"
+
+# The benchmark of plan section 9.2, the probe's cost per format on input in memory, with Criterion and its own main
+# function, a group for each format that the library walks: the toy format's since plan Phase 3, task 20 (the
+# maintainer's choice on 2026-12-08).
+[[bench]]
+name = "probe"
+harness = false
 
 # The shipped examples of `docs/design/examples.md`. Cargo skips an example whose required features are off, so
 # that list names them. The rendering halves of the quick start in `list_streams` and of `dump_tags` are tested

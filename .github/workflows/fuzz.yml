@@ -1,0 +1,138 @@
+# The fuzz runs of plan section 9.5, on Linux, one job per target of the fuzz workspace (fuzz/), the maintainer's
+# choices on 2026-12-08 (plan Phase 3, task 20):
+# - weekly, the scheduled smoke run of every target for 5 minutes;
+# - on demand, for the minutes that the run is given, so that the 30-minute runs before a format's phase gate and the
+#   4-hour runs of Phase 8 use this workflow too.
+#
+# A job may run for 360 minutes, which must also hold its checkout, toolchains, cargo-fuzz, both builds, the seed check,
+# the corpus's cache and the upload of the inputs that failed. So, as the maintainer chose at the review of task 20, a
+# first job refuses a run of more than 240 minutes, or of no whole number of minutes from 1, before any job sets up.
+#
+# Each job runs `node scripts/fuzz.ts`, which runs the seed check, writing every seed that passed into fuzz/corpus/,
+# and then the target with the limits of section 9.5. The corpus of each target is kept between runs by the cache, so
+# that what the fuzzer found carries over: it is restored before the run and saved once the run ended, also when the
+# run failed, since the cache action alone saves only after a job that succeeded, and a target that fails late would
+# lose all that it found before, as the second review of task 20 found. Each attempt saves under its own key, since a
+# cache's key is never written twice. A run restores the newest of those saves alone, so two runs of one target on one
+# branch never overlap, as its third review found a run by hand beside the scheduled one losing what the first to save
+# had found: each target's job waits in a queue of its workflow, branch and target until the one before it has saved,
+# and then restores that save, as the maintainer chose on 2026-12-08. When a job fails, the inputs that libFuzzer
+# wrote into fuzz/artifacts/ are uploaded, to become fixtures.
+#
+# The actions are GitHub's own, pinned to full commit SHAs, and the runner image is named exactly
+# (docs/design/dependency-dossier.md, section 1.7; actions/upload-artifact approved through GS.1 on 2026-12-08; the
+# restore and save actions are those of actions/cache at its approved commit).
+
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes to run each target, from 1 to 240
+        type: number
+        required: true
+        default: 5
+
+permissions:
+  contents: read
+
+env:
+  # The tool version of docs/design/dependency-dossier.md, section 1.5.
+  CARGO_FUZZ_VERSION: "0.13.2"
+
+jobs:
+  duration:
+    name: Duration of the run
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js from .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Refuse a duration that a fuzz job cannot finish within its 360 minutes
+        run: node scripts/fuzz-workflow-minutes.ts "$MINUTES"
+        env:
+          # A scheduled run has no inputs, so it takes the smoke run's 5 minutes. A run by hand passes its own, even 0,
+          # which `inputs.minutes || 5` would turn into 5 minutes, since 0 is falsy in an expression.
+          MINUTES: ${{ case(github.event_name == 'schedule', 5, inputs.minutes) }}
+
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    needs: duration
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [toy, toy_codec, detection, probe, readers, values, id3v2_skip]
+    # One job of a target at a time on a branch, the others waiting their turn: the queue holds up to 100, where the
+    # default would cancel a waiting job when another joins.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.target }}
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js from .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install the pinned toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Install the fuzz workspace's nightly of fuzz/rust-toolchain.toml
+        run: rustup toolchain install
+        working-directory: fuzz
+      - name: Restore cargo-fuzz
+        id: fuzz-tool
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-fuzz
+          key: cargo-fuzz-${{ env.CARGO_FUZZ_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Install cargo-fuzz
+        if: steps.fuzz-tool.outputs.cache-hit != 'true'
+        run: cargo install --locked --version ${{ env.CARGO_FUZZ_VERSION }} cargo-fuzz
+        env:
+          # cargo install reads only the user's configuration, not .cargo/config.toml, so the dependency cooldown of
+          # that file is given here (plan D7).
+          CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE: 3 days
+          CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: deny
+      - name: Restore the corpus of the target
+        id: corpus
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-
+      - name: Write the corpus and run the target
+        id: fuzz
+        run: node scripts/fuzz.ts "$TARGET" "$MINUTES"
+        env:
+          TARGET: ${{ matrix.target }}
+          # The duration that the first job checked, taken the same way.
+          MINUTES: ${{ case(github.event_name == 'schedule', 5, inputs.minutes) }}
+      - name: Save the corpus of the target, also after a failed run
+        if: always() && steps.fuzz.outcome != 'skipped'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: ${{ steps.corpus.outputs.cache-primary-key }}
+      - name: Upload the inputs that failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore

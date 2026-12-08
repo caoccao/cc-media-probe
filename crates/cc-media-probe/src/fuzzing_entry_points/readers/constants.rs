@@ -28,9 +28,21 @@ pub const LEAST_SIGNIFICANT_FIRST: u8 = 2;
 pub const UNESCAPING: u8 = 3;
 /// The readers' target's code of the CRC-32 checksums.
 pub const CHECKSUMS: u8 = 4;
+/// Each reader by the name that a fixture's route gives it, with the code that the readers' target's input encoding
+/// writes (section 6.2, "Names, not codes"), as plan Phase 3, task 20's review asked, which found no fixture seeding
+/// the target.
+pub const READER_REPRESENTATIONS: [(&str, u8); 5] = [
+  ("bytes", BYTE_READER),
+  ("bits_most_significant_first", MOST_SIGNIFICANT_FIRST),
+  ("bits_least_significant_first", LEAST_SIGNIFICANT_FIRST),
+  ("network_abstraction_unit_payload", UNESCAPING),
+  ("checksums", CHECKSUMS),
+];
 
 /// The bytes of a read in a script: the byte that chooses the read, then its parameter.
 pub const SCRIPT_READ_LENGTH: usize = 2;
+/// The bytes of a piece's length in the checksums' script.
+pub const PIECE_LENGTH: usize = 1;
 /// The reads that a script chooses from for the byte reader.
 pub const BYTE_READS: usize = 23;
 /// The reads that a script chooses from for a bit reader whose fields come most significant bit first.
@@ -54,6 +66,3 @@ pub const READ: &str = "read";
 pub const SHORT: &str = "short";
 /// The outcome of a script of the readers' target at its first read of a code that no syntax allows.
 pub const INVALID: &str = "invalid";
-/// The outcome of a script of the readers' target at its first read on which the reader and its model disagree, and
-/// of checksums where taking the bytes in pieces gave another CRC than taking them whole.
-pub const MISMATCH: &str = "mismatch";

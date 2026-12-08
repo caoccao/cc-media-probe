@@ -1,0 +1,146 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! The fuzz targets by name, the parser that a seed of each is written for, and `run`, which hands an input in a
+//! target's encoding to its entry point (`docs/design/test-kit.md` section 6.3). Plan Phase 3, task 20, adds them, so
+//! that the seed check and the binaries of `fuzz/` run each target through one function.
+
+use super::constants::{DETECTION, ID3V2_SKIP, PROBE, READERS, TARGETS, TOY, TOY_CODEC, VALUES};
+use super::id3v2_skip::id3v2_skip;
+use super::public::{detection, probe};
+use super::reached::{Parser, Reached};
+use super::readers::readers;
+use super::targets::{toy, toy_codec};
+use super::values::values;
+
+/// A fuzz target. Its name is the one that fixtures route a seed to, the folder of its corpus in `fuzz/corpus/` and
+/// its binary in `fuzz/` (section 6.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Target {
+  /// The toy container: a whole file.
+  Toy,
+  /// The toy codec: a representation, a context and the bytes.
+  ToyCodec,
+  /// Detection: a file-name hint and the bytes.
+  Detection,
+  /// The full public probe: a file-name hint and the bytes. Every fixture with a target is its seed.
+  Probe,
+  /// The readers and the CRC-32 checksums: a reader, a script of reads and the bytes.
+  Readers,
+  /// The conversions of the shared types: a conversion and its input.
+  Values,
+  /// The skip over a leading ID3v2 tag: the bytes at an input's start.
+  Id3v2Skip,
+}
+
+impl Target {
+  /// Every target, in the order of section 6.2.
+  #[must_use]
+  pub fn all() -> &'static [Target] {
+    &TARGETS
+  }
+
+  /// The target that a fixture names, or `None` for one that this build does not have.
+  #[must_use]
+  pub fn from_name(name: &str) -> Option<Target> {
+    TARGETS.into_iter().find(|target| target.name() == name)
+  }
+
+  /// The target's name, which is also its folder in `fuzz/corpus/` and its binary in `fuzz/`.
+  #[must_use]
+  pub fn name(self) -> &'static str {
+    match self {
+      Target::Toy => TOY,
+      Target::ToyCodec => TOY_CODEC,
+      Target::Detection => DETECTION,
+      Target::Probe => PROBE,
+      Target::Readers => READERS,
+      Target::Values => VALUES,
+      Target::Id3v2Skip => ID3V2_SKIP,
+    }
+  }
+
+  /// The parser that a seed of the target is written for.
+  #[must_use]
+  pub fn parser(self) -> Parser {
+    match self {
+      Target::Toy => Parser::ToyContainer,
+      Target::ToyCodec => Parser::ToyCodec,
+      Target::Detection => Parser::Detection,
+      Target::Probe => Parser::PublicProbe,
+      Target::Readers => Parser::Readers,
+      Target::Values => Parser::Values,
+      Target::Id3v2Skip => Parser::Id3v2Skip,
+    }
+  }
+}
+
+/// Runs `input`, in `target`'s input encoding, through the target's entry point.
+#[must_use]
+pub fn run(target: Target, input: &[u8]) -> Reached {
+  match target {
+    Target::Toy => toy(input),
+    Target::ToyCodec => toy_codec(input),
+    Target::Detection => detection(input),
+    Target::Probe => probe(input),
+    Target::Readers => readers(input),
+    Target::Values => values(input),
+    Target::Id3v2Skip => id3v2_skip(input),
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::{Target, run};
+
+  #[test]
+  fn each_target_is_found_by_its_name_and_names_its_parser() {
+    assert_eq!(Target::all().len(), 7);
+    for &target in Target::all() {
+      assert_eq!(Target::from_name(target.name()), Some(target));
+    }
+    assert_eq!(Target::from_name("flac"), None);
+    assert_eq!(Target::from_name("toy_codex"), None);
+  }
+
+  #[test]
+  fn each_target_reaches_its_parser_or_rejects_its_input_before_any() {
+    let inputs: [(Target, &[u8]); 7] = [
+      (Target::Toy, b"CCToy\0\x01\0\0\0\0\x0cTITL\0"),
+      (Target::ToyCodec, b"\x00\x01\x00\x00\x00\x00\x00\x02\x05\x05"),
+      (Target::Detection, b"\x00RIFF"),
+      (Target::Probe, b"\x00RIFF"),
+      (Target::Readers, b"\x00\x02\x00\x08\x01"),
+      (Target::Values, b"\x0a\x41\x42\x43\x44"),
+      (Target::Id3v2Skip, b"ID3"),
+    ];
+    for (target, input) in inputs {
+      let reached = run(target, input);
+      assert_eq!(reached.parser(), Some(target.parser()), "{target:?}: {reached:?}");
+    }
+    for target in [
+      Target::ToyCodec,
+      Target::Detection,
+      Target::Probe,
+      Target::Readers,
+      Target::Values,
+    ] {
+      assert_eq!(run(target, b"").parser(), None, "{target:?}");
+    }
+  }
+}

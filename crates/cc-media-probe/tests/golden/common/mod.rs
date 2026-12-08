@@ -21,12 +21,12 @@
 //! of a record into its semantic and adapter parts; the comparison of an expectation with its file, whose text names
 //! each member of an object once; the outcomes that adapters share or keep apart where a limit explains it; the
 //! usage of each record against the case's limits and the measured reads; the retained data recomputed from the
-//! public accessors; the match of a recipe's stated values;
-//! and JSON pointers. A test target reaches only its own folder's modules without `#[path]`, which R31 forbids, so a
+//! public accessors; the match of a recipe's stated values; the corpus that the seed check writes; and JSON pointers. A test target reaches only its own folder's modules without `#[path]`, which R31 forbids, so a
 //! later test that needs these helpers is a module of this target or keeps its own (the maintainer's choice on
 //! 2026-11-28).
 
 pub mod conditions;
+pub mod corpus;
 pub mod duplicates;
 pub mod expectation;
 pub mod matcher;

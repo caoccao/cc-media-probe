@@ -46,6 +46,43 @@ pub const FOUR_CHARACTER_CODE: u8 = 10;
 pub const FIXED_POINT: u8 = 11;
 /// The values' target's code of a text's bytes, decoded (plan Phase 3, task 12).
 pub const TEXT: u8 = 12;
+/// Each conversion by the name that a fixture's route gives it, with the code that the values' target's input
+/// encoding writes (section 6.2, "Names, not codes"), as plan Phase 3, task 20's review asked, which found no fixture
+/// seeding the target.
+pub const VALUE_REPRESENTATIONS: [(&str, u8); 13] = [
+  ("iso_639_2_code", ISO639_CODE),
+  ("bcp_47_tag", BCP47_TAG),
+  ("matroska_language", MATROSKA_LANGUAGE),
+  ("media_type", MEDIA_TYPE),
+  ("ticks", TICKS),
+  ("arithmetic", ARITHMETIC),
+  ("instant", INSTANT),
+  ("channel_mask", CHANNEL_MASK),
+  ("color", COLOR),
+  ("guid", GUID),
+  ("four_character_code", FOUR_CHARACTER_CODE),
+  ("fixed_point", FIXED_POINT),
+  ("text", TEXT),
+];
+/// The bytes that each conversion of a fixed layout reads after the parameters of a seed's route, by its code
+/// (section 6.2): a time in ticks, three 64-bit integers; two fractions, four; an instant's count, after its epoch and
+/// unit; a channel mask and a channel count, 32 and 16 bits; three code points and the range's byte; a GUID as
+/// stored; a four-character code; and a fixed-point number's integer and its byte of fraction bits. A seed's bytes are
+/// exactly these, so that the conversion reads every byte of its region, as the maintainer chose at the second review
+/// of plan Phase 3, task 20.
+pub const FIXED_LAYOUTS: [(u8, usize); 8] = [
+  (TICKS, 24),
+  (ARITHMETIC, 32),
+  (INSTANT, 8),
+  (CHANNEL_MASK, 6),
+  (COLOR, 4),
+  (GUID, GUID_STORED_BYTES),
+  (FOUR_CHARACTER_CODE, 4),
+  (FIXED_POINT, 9),
+];
+/// The masks that a seed's text route may give in the byte-order-mark mode: those whose bits name only the Unicode
+/// encoding schemes of `KNOWN_ENCODINGS`, below 2 to the power of `UNICODE_SCHEMES`.
+pub const BYTE_ORDER_MARK_MASKS: u8 = 32;
 
 /// The encodings that a text's first byte names, modulo the number of modes: the five Unicode encoding schemes
 /// first, which a byte-order mark names, then the three single-byte encodings (plan D22).
@@ -131,8 +168,6 @@ pub const GUID_SEPARATOR: char = '-';
 pub const CONVERTED: &str = "converted";
 /// The outcome of an input that a conversion gave no value for, as its rules ask.
 pub const REFUSED: &str = "refused";
-/// The outcome of an input whose value, or whose lack of one, broke a check of the conversion's rules.
-pub const MISMATCH: &str = "mismatch";
 
 /// The letters of a code of ISO 639-2.
 pub const CODE_LETTERS: usize = 3;

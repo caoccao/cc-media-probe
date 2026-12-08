@@ -4,6 +4,9 @@ target: detection
 outcome: identified
 ---
 ## RFC 3533 section 6: the page header
+# The page is a seed of the readers' target too, taken into both CRC-32 checksums in pieces: the 22 bytes before
+# the page checksum, its 4 bytes, one byte, and the rest.
+@seed target=readers representation=checksums context=160401 outcome=read
 "OggS"                  # capture_pattern
 00                      # stream_structure_version: 0
 02                      # header_type_flag: the first page of a logical bitstream
@@ -17,3 +20,4 @@ outcome: identified
 ## RFC 3533 section 6: the segment
 "OpusHead"              # the packet's first bytes
 01 * 11                 # the rest of the packet
+@end

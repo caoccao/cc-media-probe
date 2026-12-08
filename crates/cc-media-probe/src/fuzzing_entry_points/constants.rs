@@ -15,14 +15,58 @@
 * limitations under the License.
 */
 
-//! The layout of the targets' input encodings and the outcomes that their entry points name
-//! (`docs/design/test-kit.md` sections 6.2 and 6.3).
+//! The targets' names, the layout of their input encodings and the outcomes that their entry points name
+//! (`docs/design/test-kit.md` sections 6.1, 6.2 and 6.3).
+
+use super::target::Target;
+use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
+
+/// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
+/// full public probe, then the targets of the shared code.
+pub const TARGETS: [Target; 7] = [
+  Target::Toy,
+  Target::ToyCodec,
+  Target::Detection,
+  Target::Probe,
+  Target::Readers,
+  Target::Values,
+  Target::Id3v2Skip,
+];
+/// The name of the toy container's target, after its format (section 6.1).
+pub const TOY: &str = "toy";
+/// The name of the toy codec's target, after its codec, with `_codec` since the container's target has the name of
+/// the format (section 6.1).
+pub const TOY_CODEC: &str = "toy_codec";
+/// The name of detection's target.
+pub const DETECTION: &str = "detection";
+/// The name of the full public probe's target.
+pub const PROBE: &str = "probe";
+/// The name of the readers' target, after what it reaches.
+pub const READERS: &str = "readers";
+/// The name of the values' target, after what it reaches.
+pub const VALUES: &str = "values";
+/// The name of the ID3v2 skip's target, after what it reaches.
+pub const ID3V2_SKIP: &str = "id3v2_skip";
+
+/// Each representation of the toy codec by the name that a fixture's route gives it, with the code that its target's
+/// input encoding writes (section 6.2, "Names, not codes").
+pub const TOY_CODEC_REPRESENTATIONS: [(&str, u8); 2] = [
+  ("one_byte_lengths", ONE_BYTE_LENGTHS),
+  ("two_byte_lengths", TWO_BYTE_LENGTHS),
+];
+
+/// The input bound of every target's encoding: the fuzz run's `-max_len` of 1 MiB (plan section 9.5), beyond which
+/// libFuzzer cuts a corpus file, so that a longer seed would never reach its target whole (section 6.2).
+pub const MAXIMUM_INPUT_LENGTH: usize = 1_048_576;
 
 /// The length of the toy codec's context: the framing, then the packet's known length in 32 bits, big-endian, which
 /// is the bytes' own length in packet mode and 0 in stream mode (section 6.2).
 pub const TOY_CODEC_CONTEXT_LENGTH: usize = 5;
 /// The length of the packet length in the toy codec's context.
 pub const PACKET_LENGTH_LENGTH: usize = 4;
+/// The bytes of each delivery of a codec target's route through the header assembler: one, so that every unit is
+/// continued across deliveries at each of its bytes (section 6.3, after the review of plan Phase 3, task 20).
+pub const DELIVERY_LENGTH: usize = 1;
 
 /// The outcome of an input that its target rejects before any parser.
 pub const REJECTED: &str = "rejected";
@@ -47,3 +91,6 @@ pub const UNSUPPORTED_FORMAT: &str = "unsupported_format";
 pub const PENDING: &str = "pending";
 /// The outcome of a container input whose source failed, the error kind's name, which bytes in memory never give.
 pub const SOURCE_FAILED: &str = "source_failed";
+/// The outcome of an input on which a target's code and its model disagree: a read of the readers' target, two CRCs
+/// of the same bytes, a conversion of the values' target or the ID3v2 skip. A fuzz target reports it as a failure.
+pub const MISMATCH: &str = "mismatch";

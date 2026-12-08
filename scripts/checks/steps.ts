@@ -23,6 +23,15 @@ export const SCRIPT_TESTS_ARGUMENTS = ['--test'];
 export const FORMATTING_ARGUMENTS = ['fmt', '--all', '--check'];
 /** Lints every target of every crate with every feature. */
 export const LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', '--workspace', '--all-targets', '--all-features'];
+/** Names the manifest of a workspace other than the root's; its path follows. */
+export const MANIFEST_PATH_OPTION = '--manifest-path';
+/** Checks the formatting of the fuzz workspace, which `--all` leaves out, since the root workspace excludes it; the
+ * manifest follows. */
+export const FUZZ_FORMATTING_ARGUMENTS = ['fmt', '--check'];
+/** Lints every target of the fuzz workspace with the root's pinned stable release, which needs none of the `-Z`
+ * flags that cargo-fuzz passes; the manifest follows. The scheduled fuzz workflow builds and runs the targets with
+ * the workspace's nightly (the maintainer's choice on 2026-12-08, plan Phase 3, task 20). */
+export const FUZZ_LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', '--all-targets'];
 /** The library's test target of the truncation and mutation sweeps, which Cargo builds, tests and lints only where a
  * command names it, since it is `test = false` and `--all-targets` passes over such a target (plan Phase 3, task 19). */
 const ROBUSTNESS_TEST = ['--test', 'robustness'];

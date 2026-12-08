@@ -24,11 +24,11 @@ fn input(conversion: u8, data: &[u8]) -> Vec<u8> {
 }
 
 /// The outcome that the values' target reaches with `conversion` and `data`, which must reach the values.
-fn outcome(conversion: u8, data: &[u8]) -> &'static str {
+fn outcome(conversion: u8, data: &[u8]) -> String {
   let reached = values(&input(conversion, data));
   assert_eq!(reached.parser(), Some(Parser::Values));
   assert_eq!(reached.streams(), []);
-  reached.outcome()
+  reached.outcome().to_owned()
 }
 
 /// The bytes of big-endian integers.

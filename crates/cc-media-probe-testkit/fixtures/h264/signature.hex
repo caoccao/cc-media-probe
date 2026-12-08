@@ -6,7 +6,15 @@ outcome: identified
 ## itu-t-h-264 annex B.1.1 and section 7.3.1: the sequence parameter set
 00 00 00 01             # zero_byte, start_code_prefix_one_3bytes
 67                      # forbidden_zero_bit, nal_ref_idc 3, nal_unit_type 7
+# The payload is a seed of the readers' target too, read through its emulation prevention as section 7.3.2.1.1
+# orders its fields for profile_idc 66: profile_idc, the constraint flags and level_idc of 8 bits; the codes
+# seq_parameter_set_id, log2_max_frame_num_minus4, pic_order_cnt_type 2 and max_num_ref_frames; the flag
+# gaps_in_frame_num_value_allowed_flag; the codes pic_width_in_mbs_minus1 and pic_height_in_map_units_minus1;
+# the flags frame_mbs_only_flag, direct_8x8_inference_flag, frame_cropping_flag and
+# vui_parameters_present_flag; and rbsp_stop_one_bit.
+@seed target=readers representation=network_abstraction_unit_payload context=010801080108020002000200020000000200020000000000000000000000 outcome=read
 42 00 1e 95 a8 28 0f 64 # rbsp_byte
+@end
 
 ## itu-t-h-264 annex B.1.1 and section 7.3.1: the picture parameter set
 00 00 00 01             # zero_byte, start_code_prefix_one_3bytes

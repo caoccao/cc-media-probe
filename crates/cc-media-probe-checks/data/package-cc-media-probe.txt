@@ -270,6 +270,8 @@ src/format/constants.rs
 src/format/identity.rs
 src/format/mod.rs
 src/format/support_level.rs
+src/fuzzing_entry_points/assembled.rs
+src/fuzzing_entry_points/configuration.rs
 src/fuzzing_entry_points/constants.rs
 src/fuzzing_entry_points/encoding.rs
 src/fuzzing_entry_points/id3v2_skip/constants.rs
@@ -279,6 +281,7 @@ src/fuzzing_entry_points/id3v2_skip/model.rs
 src/fuzzing_entry_points/id3v2_skip/tests.rs
 src/fuzzing_entry_points/mod.rs
 src/fuzzing_entry_points/prober.rs
+src/fuzzing_entry_points/public.rs
 src/fuzzing_entry_points/reached.rs
 src/fuzzing_entry_points/readers/bit_model.rs
 src/fuzzing_entry_points/readers/bit_reads.rs
@@ -289,7 +292,10 @@ src/fuzzing_entry_points/readers/compared.rs
 src/fuzzing_entry_points/readers/constants.rs
 src/fuzzing_entry_points/readers/entry.rs
 src/fuzzing_entry_points/readers/mod.rs
+src/fuzzing_entry_points/readers/script.rs
 src/fuzzing_entry_points/readers/tests.rs
+src/fuzzing_entry_points/seeds.rs
+src/fuzzing_entry_points/target.rs
 src/fuzzing_entry_points/targets.rs
 src/fuzzing_entry_points/values/channels.rs
 src/fuzzing_entry_points/values/checked.rs
@@ -301,6 +307,7 @@ src/fuzzing_entry_points/values/identifiers.rs
 src/fuzzing_entry_points/values/languages.rs
 src/fuzzing_entry_points/values/media_types.rs
 src/fuzzing_entry_points/values/mod.rs
+src/fuzzing_entry_points/values/routes.rs
 src/fuzzing_entry_points/values/tag_model.rs
 src/fuzzing_entry_points/values/tests.rs
 src/fuzzing_entry_points/values/texts.rs

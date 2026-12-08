@@ -1,0 +1,104 @@
+# The cargo-fuzz workspace of plan section 9.5 (`docs/design/test-kit.md` section 6.5), a workspace of its own,
+# excluded from the root's, with its own lock file and its own nightly in rust-toolchain.toml. Each binary is a fuzz
+# target of the library's hidden `fuzzing_entry_points` (D19), named as the target, whose corpus the seed check writes
+# into corpus/<target>/; the crate's library holds the check that every target runs on each input. Plan Phase 3,
+# task 20, adds it. `node scripts/check.ts` formats and lints it with the root's stable release, and the scheduled
+# fuzz workflow builds and runs it with the nightly (the maintainer's choices on 2026-12-08).
+
+[package]
+name = "cc-media-probe-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+# The fuzz workspace's dependency of the dependency dossier, section 1.4, and the library, whose default features the
+# targets reach.
+[dependencies]
+cc-media-probe = { path = "../crates/cc-media-probe" }
+libfuzzer-sys = "0.4.13"
+
+[lib]
+doc = false
+test = false
+
+[[bin]]
+name = "toy"
+path = "targets/toy/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "toy_codec"
+path = "targets/toy_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "detection"
+path = "targets/detection/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "probe"
+path = "targets/probe/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "readers"
+path = "targets/readers/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "values"
+path = "targets/values/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "id3v2_skip"
+path = "targets/id3v2_skip/main.rs"
+test = false
+doc = false
+bench = false
+
+# The root workspace's lint table, which a workspace of its own cannot inherit (`docs/design/test-kit.md` section
+# 6.5). `fuzz_target!` writes a `no_mangle` function, but from another crate's macro, which `unsafe_code` does not
+# report.
+[lints.rust]
+warnings = { level = "deny", priority = -1 }
+unsafe_code = "forbid"
+missing_docs = "deny"
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(fuzzing)", "cfg(cc_media_probe_repository)"] }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+self_named_module_files = "deny"
+definition_in_module_root = "deny"
+min_ident_chars = "deny"
+single_char_lifetime_names = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
