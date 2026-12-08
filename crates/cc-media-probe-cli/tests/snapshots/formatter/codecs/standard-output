@@ -1,0 +1,14 @@
+codecs.mkv
+  format       Matroska
+  media type   unknown
+  duration     unknown
+  size         unknown
+  bit rate     unknown
+  stream 0     video: a codec that was not read
+  stream 1     audio: future_codec
+  stream 2     audio: an unknown codec
+  stream 3     audio: A_FUTURE/CODEC
+  chapters     none
+  tags         none
+  attachments  none
+  complete     yes

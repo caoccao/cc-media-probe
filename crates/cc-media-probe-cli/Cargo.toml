@@ -7,10 +7,31 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
+# The tests need the test kit and the snapshot files, which the package does not ship, as the library's package
+# leaves out its own (plan section 9.7).
+exclude = ["/tests/"]
 
 [[bin]]
 name = "cc-media-probe"
 path = "src/main.rs"
+
+# The approved dependencies and settings of the dependency dossier, section 1.2: the library with its serialized
+# form, at the exact version that both crates carry (plan section 7.1); the argument parser without its help, usage,
+# color or suggestions; and the JSON serializer of the document.
+[dependencies]
+cc-media-probe = { version = "=0.1.0", path = "../cc-media-probe", features = ["serde"] }
+clap = { version = "4.6.8", default-features = false, features = ["std", "error-context"] }
+serde_json = "1.0.157"
+
+# The test kit, for the toy files and fixtures of the tests, which Cargo leaves out of the published manifest as an
+# unpublished path dependency (plan section 7.1).
+[dev-dependencies]
+cc-media-probe-testkit = { path = "../cc-media-probe-testkit" }
+
+# The tests of plan section 8.9 and `docs/design/cli.md` section 10 that run the binary and compare both outputs
+# and the exit status with the snapshots of `tests/snapshots/`.
+[[test]]
+name = "cli"
 
 [lints]
 workspace = true

@@ -15,11 +15,25 @@
 * limitations under the License.
 */
 
-//! The `cc-media-probe` command-line tool. Until the command-line contract of
-//! Phase 2 is implemented, it prints its name and version.
+//! The `cc-media-probe` command-line tool, to the contract of `docs/design/cli.md`, which G2.3 approved: it reads
+//! its command line, probes or detects each input with the library's default options, and writes one JSON document
+//! or a text summary for people, with the exit status of its results.
+//!
+//! - `arguments` reads the command line in the order of the contract's section 3;
+//! - `tool` runs what the command line asks for over any standard input, standard output and standard error, and
+//!   with any prober, so that the tests drive it in process;
+//! - `text` lays out each result for people;
+//! - `process` gives the tool the process's own arguments and streams, and the default prober.
 
-mod placeholder;
+mod arguments;
+mod constants;
+mod process;
+mod text;
+mod tool;
+
+#[cfg(test)]
+mod tests;
 
 fn main() -> std::process::ExitCode {
-  placeholder::run(&mut std::io::stdout().lock())
+  process::run()
 }

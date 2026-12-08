@@ -22,7 +22,7 @@ cc-media-probe	example	remote_source_async
 cc-media-probe	example	scan_directory
 cc-media-probe	example	video_summary
 cc-media-probe-cli	bin	cc-media-probe
-cc-media-probe-cli	test	placeholder
+cc-media-probe-cli	test	cli
 cc-media-probe-testkit	lib	cc_media_probe_testkit
 cc-media-probe-testkit	test	kit
 cc-media-probe-doctest	lib	cc_media_probe_doctest

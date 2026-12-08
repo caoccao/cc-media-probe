@@ -1,0 +1,27 @@
+movie.mkv
+  outcome      identified
+  format       Matroska
+  support      probed
+  confidence   100
+
+riff.bin
+  outcome      family_only
+  format       RIFF
+
+tied.bin
+  outcome      ambiguous
+  candidate    AVI, confidence 100
+  candidate    MP4, confidence 50
+  candidate    QuickTime, confidence 50
+
+notes.mkv
+  outcome      hint_only
+  hint         Matroska (file_name), not verified
+
+cut.mkv
+  outcome      insufficient_data
+  bytes needed 8
+  reason       truncated_input
+
+notes.txt
+  outcome      unknown

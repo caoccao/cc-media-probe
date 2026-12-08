@@ -1,0 +1,12 @@
+movie.toy
+  format       Toy
+  media type   unknown
+  duration     unknown
+  size         unknown
+  bit rate     unknown
+  stream 0     video: Toy
+  chapters     none
+  tags         none
+  attachments  none
+  complete     no
+               companions of source 1: truncated_input

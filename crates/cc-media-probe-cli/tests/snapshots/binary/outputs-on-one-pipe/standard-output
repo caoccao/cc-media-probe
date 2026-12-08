@@ -1,0 +1,9 @@
+cut.mkv
+  outcome      insufficient_data
+  bytes needed 8
+  reason       truncated_input
+cut.mkv: error: insufficient_data
+
+notes.txt
+  outcome      unknown
+notes.txt: error: unknown

@@ -23,9 +23,9 @@
 //! API, whose [specification](https://github.com/caoccao/cc-media-probe/blob/main/docs/design/api.md) the
 //! development plan approved, its entry points, options, limits and source traits, blocking and async, and, with
 //! the `serde` feature, the serialized form of the report model and its root records, with the document that the
-//! command-line contract specifies and its writer. No format is detected yet: until the detection inventory
-//! arrives, the bytes of every input match nothing, so detection gives the outcome `Unknown`, or `HintOnly` for a
-//! format hint, and a probe the error `UnknownFormat`.
+//! command-line contract specifies and its writer. Detection covers the inventory of `0.1.0`, but no format has its
+//! walker yet, so a probe of a format that detection identifies ends with the error `UnsupportedFormat`, and one
+//! of bytes that match nothing with `UnknownFormat`.
 //!
 //! # Quick start
 //!

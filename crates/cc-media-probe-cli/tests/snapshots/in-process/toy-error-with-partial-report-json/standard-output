@@ -1,0 +1,215 @@
+{
+  "schema_version": "1.0",
+  "generator": {
+    "name": "cc-media-probe-cli",
+    "version": "{{version}}"
+  },
+  "results": [
+    {
+      "index": 0,
+      "input": "-",
+      "outcome": "error",
+      "error": {
+        "schema_version": "1.0",
+        "kind": "source_failed",
+        "message": "the source failed at byte 40",
+        "format": "toy",
+        "candidates": [],
+        "source_identifier": "0",
+        "offset": 40,
+        "source_failure_kind": "other",
+        "cause_messages": [
+          "other error"
+        ],
+        "partial_report": {
+          "schema_version": "1.0",
+          "format": "toy",
+          "streams": [
+            {
+              "index": 0,
+              "native_identifier": "1",
+              "kind": "video",
+              "codec": {
+                "codec": "toy",
+                "candidates": [],
+                "has_every_candidate": true,
+                "raw_identifiers": [
+                  {
+                    "namespace": "toy_codec_code",
+                    "value": "54434f44"
+                  }
+                ]
+              },
+              "header_status": {
+                "state": "not_found_within_budget",
+                "reason": {
+                  "kind": "source_failed"
+                }
+              },
+              "languages": [],
+              "titles": [],
+              "disposition": {},
+              "video": {
+                "frame_rate_mode": "unknown"
+              }
+            }
+          ],
+          "programs": [],
+          "chapter_editions": [],
+          "tag_sets": [],
+          "attachments": [],
+          "external_references": [],
+          "diagnostics": [],
+          "completeness": {
+            "detection": "complete",
+            "discovery": "incomplete",
+            "headers": "incomplete",
+            "tags": "incomplete",
+            "chapters": "not_applicable",
+            "attachments": "not_applicable",
+            "timing": "not_applicable",
+            "companions": "cut_short",
+            "reasons": [
+              {
+                "part": "discovery",
+                "source_identifier": "0",
+                "reason": {
+                  "kind": "source_failed"
+                }
+              },
+              {
+                "part": "tags",
+                "source_identifier": "0",
+                "reason": {
+                  "kind": "source_failed"
+                }
+              },
+              {
+                "part": "companions",
+                "source_identifier": "0",
+                "reason": {
+                  "kind": "source_failed"
+                }
+              },
+              {
+                "part": "headers",
+                "stream": 0,
+                "source_identifier": "0",
+                "reason": {
+                  "kind": "source_failed"
+                }
+              }
+            ],
+            "record": {
+              "exhausted": [],
+              "first_stopped": [],
+              "first_reasons": [
+                {
+                  "part": "discovery",
+                  "source_identifier": "0",
+                  "reason": {
+                    "kind": "source_failed"
+                  }
+                },
+                {
+                  "part": "headers",
+                  "stream": 0,
+                  "source_identifier": "0",
+                  "reason": {
+                    "kind": "source_failed"
+                  }
+                },
+                {
+                  "part": "tags",
+                  "source_identifier": "0",
+                  "reason": {
+                    "kind": "source_failed"
+                  }
+                },
+                {
+                  "part": "companions",
+                  "source_identifier": "0",
+                  "reason": {
+                    "kind": "source_failed"
+                  }
+                }
+              ],
+              "omitted_diagnostics": "0",
+              "omitted_declarations": "0",
+              "omitted_reasons": "0",
+              "omitted_references": "0"
+            }
+          },
+          "inventory_class": "declared",
+          "usage": {
+            "bytes_read": 40,
+            "peak_working_memory": 1194348,
+            "retained_data": 4169,
+            "retained_payloads": 0,
+            "decompressed_output": 0,
+            "work_units": 6,
+            "companion_requests": 0,
+            "sources_opened": 0
+          },
+          "sources": [
+            {
+              "identifier": "0",
+              "role": "primary",
+              "outcome": "failed",
+              "bytes_read": 40
+            }
+          ]
+        },
+        "usage": {
+          "bytes_read": 40,
+          "peak_working_memory": 1194348,
+          "retained_data": 4169,
+          "retained_payloads": 0,
+          "decompressed_output": 0,
+          "work_units": 6,
+          "companion_requests": 0,
+          "sources_opened": 0
+        },
+        "record": {
+          "exhausted": [],
+          "first_stopped": [],
+          "first_reasons": [
+            {
+              "part": "discovery",
+              "source_identifier": "0",
+              "reason": {
+                "kind": "source_failed"
+              }
+            },
+            {
+              "part": "headers",
+              "stream": 0,
+              "source_identifier": "0",
+              "reason": {
+                "kind": "source_failed"
+              }
+            },
+            {
+              "part": "tags",
+              "source_identifier": "0",
+              "reason": {
+                "kind": "source_failed"
+              }
+            },
+            {
+              "part": "companions",
+              "source_identifier": "0",
+              "reason": {
+                "kind": "source_failed"
+              }
+            }
+          ],
+          "omitted_diagnostics": "0",
+          "omitted_declarations": "0",
+          "omitted_reasons": "0",
+          "omitted_references": "0"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+movie.mkv
+  outcome      identified
+  format       Matroska
+  support      probed
+  confidence   100
+
+movie.mkv
+  outcome      family_only
+  format       RIFF
+
+movie.mkv
+  outcome      ambiguous
+  candidate    MP4, confidence 50
+  candidate    QuickTime, confidence 50
+
+movie.mkv
+  outcome      hint_only
+  hint         Matroska (file_name), not verified
+
+movie.mkv
+  outcome      insufficient_data
+  bytes needed 8
+  reason       limit_exhausted (bytes_read)
+
+movie.mkv
+  outcome      unknown

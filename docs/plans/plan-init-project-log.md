@@ -2332,7 +2332,7 @@ The draft of [`docs/design/cli.md`](../design/cli.md) is ready for review, befor
 - the escaping of text that reaches a terminal;
 - output failure.
 
-The disposable spike [`spikes/cli-arguments/`](../../spikes/cli-arguments/README.md) checks the command line against the approved `clap`.
+The disposable spike `spikes/cli-arguments/`, deleted by plan Phase 3, task 21, checks the command line against the approved `clap`.
 
 **Checks and sources.**
 
@@ -12384,3 +12384,349 @@ The maintainer's third review of task 20, of revision 150 as the maintainer stag
 - the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
 - task 21, the CLI skeleton, before G3.6;
 - G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its three reviews, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-08 — Gate review of revision 151
+
+**Phase 3, task 20 — approved at `a010c58`.** The seven fuzz targets use the fixture and seed-routing protocol approved at G3.2. The entry points are confined to repository and fuzz builds. The published Rust API, JSON records and CLI contract need no amendment. Task 21 can proceed against the approved CLI contract. See the [seed routing rules](../design/test-kit.md#61-routing-fields) and the [CLI contract](../design/cli.md).
+
+Revision 151 resolves the four findings from the third review. The benchmark checks that the header parses across 264 one-byte packets. A successful reader seed must advance through its input. The workflow queues jobs for each target and ref so the next run restores its predecessor's corpus. The local script checks the target against the fuzz manifest before writing seeds. All 72 golden tests, seven fuzz-script tests and three benchmark cases passed locally. The first hosted workflow run and the Windows lint remain CI verification items. The workflow uses [GitHub's documented concurrency queue](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+
+**G3.6 — pending Phase 3 delivery.** Task 21 still owes the CLI and its contract tests, including the JSON usage-error document, mixed-input exit status and output failures. The architecture document, detection specification map with its module-coverage test, and final toy resource and crate/area coverage results are also due. The gate retains the three deferred detection decisions on repeated NAL access-unit delimiters before a coded slice, reads after a decisive prefix, and duplicate EBML header children other than `DocType`. G3.1 through G3.5 remain approved, as does the GS.1 decision for the artifact upload action. See the [Phase 3 exit criteria](plan-init-project.md#phase-3--core-infrastructure).
+
+## 2026-12-08 — Phase 3, task 21: the CLI skeleton
+
+The maintainer's review of revision 151, which the entry "Gate review of revision 151" records, approved task 20 at `a010c58` and left task 21 next, the first of the three items that G3.6 still holds. This task writes the command-line tool `cc-media-probe` to `docs/design/cli.md`, which G2.3 approved, and its tests, as plan section 8.9 and Phase 3, task 21, describe them, and deletes the spike `spikes/cli-arguments/`, which stayed until then.
+
+**Questions.** The maintainer answered three on 2026-12-08, before the task:
+
+| Question | Answer |
+|---|---|
+| How do the tool's tests reach a report, when no format of a published build has a walker before Phase 5 and only the toy format of repository builds gives one, while `cli.md` section 10 lists cases of complete, incomplete and partial reports, warnings, estimates, titles and languages? | **Prober as a parameter** (recommended): the module that `main` hands over to takes the prober, and `main` gives the default; the tests in process give a prober that knows the toy format; the formatter lays out reports read from JSON documents for what the toy format cannot give; the binary's snapshots cover what a published build gives now, and each format phase adds those of its reports. Rather than a repository binary that knows the toy format, or reports read from JSON documents alone |
+| Is the task delivered in reviewed parts, as task 18 was? | **One change.** Rather than two parts, the recommended option, the command line, JSON mode and the output failures first and text mode second, or three |
+| Where do the expected outputs live? | **Files per case** (recommended): a folder for each case with its standard output, standard error and exit status, with placeholders for the platform's text. Rather than text in the tests |
+
+**Online check.**
+- The documentation of `clap` 4.6.8 (docs.rs): `Command::no_binary_name`, which "Specifies that the parser should not assume the first argument passed is the binary name"; `Command::args_override_self`, "Replace prior occurrences of arguments rather than error"; `ErrorKind::UnknownArgument`, which "Occurs when a user provides a flag, option, argument or subcommand which isn't defined", and `ErrorKind::TooManyValues`. crates.io's API: 4.6.8 is not yanked; 4.6.9 and 4.6.10 followed it, and the lock file keeps the dossier's version.
+- The Rust Unstable Book, `on-broken-pipe`: without the flag, "`SIGPIPE` will be set to `SIG_IGN` before `fn main()` and result in `EPIPE` errors which are converted to `std::io::ErrorKind::BrokenPipe`", so a closed pipe is a write that fails, as `cli.md` section 9 has it.
+- The standard library's documentation: `char::is_control`, the general category `Cc`, "`'\0'..='\x1f' | '\x7f'..='\u{9f}'`, and will never change"; `char::escape_unicode`, "the Rust syntax of the form `\u{NNNNNN}`"; and `std::io::pipe`, stable since 1.87.0, whose write end a `Command` takes as a child's standard output.
+- Unicode's `PropList-18.0.0.txt`: `Bidi_Control` is U+061C, U+200E to U+200F, U+202A to U+202E and U+2066 to U+2069, the twelve characters of `cli.md` section 8.1.
+- The documentation of `serde_json` 1.0.157: `PrettyFormatter::new`, "a pretty printer formatter that defaults to using two spaces for indentation", the form of `cli.md` section 7.
+
+**What was built.**
+- `cc-media-probe-cli`'s manifest names the dependencies of the dossier's section 1.2, the library at its exact version with `serde`, `clap` without its default features and with `std` and `error-context`, and `serde_json`, which the lock file already held for the benchmark's `criterion`, so no version moved; the test kit as a path development dependency; the test target `cli`; and `exclude = ["/tests/"]`, as the library's.
+- `arguments`, from the spike's modules: the plain scans for `--json` and `--help` before any `--`, the parser's description with its own help and version flags turned off, the messages of `cli.md` section 3 with a long option named as written, and `Invocation`, decided in the order of section 3, with `Settings`.
+- `tool`, the module that `main` hands over to through `process`, whose run takes the arguments and an `Environment` of the prober, standard input and both outputs: JSON mode, written as it goes by `Document::serialize_results` to the pretty serializer, each input probed only when the writer takes its entry, then the line feed and the flush through the same output; text mode, a block for each input, a blank line between two, a flush after each block and then the input's lines on standard error; the usage error, its document first in JSON mode and the three lines after, with the status 2; help and the version; the output failure's line on standard error, whose own failures change nothing; and `Status`, the highest that the results require, or 1 after an output failure.
+- `text`, the layout of `cli.md` section 8, built from the `DocumentEntry` that JSON mode writes too, so that a report read from a document lays out as a probe's does: the report's block, the stream's line, the counts and statuses of the sections, the completeness with the record's reasons and the count of those unprinted, the detection's block, the error's lines with the cause chain, the warnings with their location and count, the input's name with the marker of a lossy path, and the escaping of `Cc` and `Bidi_Control`, applied to each line where it is written.
+- `process` gives the tool the process's arguments, a buffered standard output, standard error and standard input, and the default prober.
+- The tests, 69, with the snapshots of 82 cases in `crates/cc-media-probe-cli/tests/snapshots/` (`cli.md` section 10):
+  - 24 of the binary, in `tests/cli/`, 55 cases: the reading order of section 3 with the command lines of its list, those of an unknown option in both modes; help and the version; probes that end in errors, a path that does not exist among other inputs and standard input; each detection outcome, `--strict` over a partial result and over a mixed batch, and an input that cannot be opened; a standard output closed before the start for a detection, the version, `--json --help` and a JSON usage error; a closed standard error; both outputs on one pipe; a lossy path in both modes, a real U+FFFD and a name with controls; and the usage-error document read back as a `Document`;
+  - 16 in process, in `src/tool/tests/`, 11 cases, with the toy format through standard input: a complete report, an incomplete one with its warning, with and without `--strict`, an error that carries a partial report, a report beside an input that does not exist and a detection, in both modes; a failure inside an entry, which leaves the next input untaken, one at the final line feed, after every input, and flushes that fail; help, the version and a usage error whose output fails; a standard error that fails; the ordered log of the report, its flush and its warning, and a flush that fails there; and the writer's document against `Document::from_results`, for no inputs and for mixed ones;
+  - 17 of the formatter, in `src/text/tests/`, 16 cases of documents built in the test: every value of a report, estimates, no streams, each section status, the codecs that were not read, of a newer version, unknown and as written, the record's reasons in each of the four forms of section 8.4, a reason of discovery of a stream, errors with and without a partial report and before the inventory, diagnostics and their counts, a companion, the escaping, each detection outcome and the lossy paths;
+  - 9 of the arguments, the spike's cases of the parser that no snapshot runs, and 3 of the values: the rounding of durations and bit rates, ties away from zero, and the labels' padding.
+- The spike `spikes/cli-arguments/` deleted, as plan section 1.2 and its README planned; its last state is at `a010c58`.
+- `crates/cc-media-probe-checks/data/targets.tsv` names the test target `cli` in place of `placeholder`, and `package-cc-media-probe-cli.txt` the package's files.
+
+**Found while building.**
+- **Clippy's allowance of `unwrap` in tests** holds inside `#[cfg(test)]` and not inside `#[cfg(all(test, cc_media_probe_repository))]`, so the tests in process are a `#[cfg(test)]` module whose submodules need the marker.
+- **`cargo-dupes` found three duplicates:** `Status::code`, a match of three variants to three constants, exactly like the library's `Epoch::seconds_since_unix_epoch`, so `Status` holds its number; the lines of a candidate and of a hint; and the counts of the chapters and of the tags, which one function now gives.
+- **The package ships `src/`,** whose tests of the formatter read snapshots that the package leaves out, so they are compiled in repository builds only, as plan section 9.7 asks of the library's; without the marker, the tool's 12 unit tests and 24 tests of the binary pass, and Clippy finds nothing.
+- **A path whose bytes are not UTF-8 cannot be created on macOS,** whose file system refuses it, but it opens as not found, so the binary tests use a missing lossy path, and the formatter shows the marker on each detection outcome.
+- **The library's front page still said that no format is detected,** which task 18 made wrong; it now says that detection covers the inventory of `0.1.0` and that a probe of an identified format ends with `UnsupportedFormat`. `CHANGELOG.md` said that the tool did not write the document yet.
+
+**Choices made without asking,** open at G3.6:
+- **A result whose outcome this version cannot derive,** which the library's own probe never gives (`api.md` section 12), ends the run with the status 1 and the line `cc-media-probe: <input>: <message>` on standard error, in both modes, rather than an entry with a guessed outcome; an entry of an outcome of a newer version would require 1.
+- **A failure of the serializer that is not one of the output,** which only a document beyond 2^53 entries meets, is reported as an output failure.
+- **Text mode flushes standard output after each block,** not only before an input's lines on standard error, so a terminal shows each block as its input ends; JSON mode flushes once, after the document.
+- **A negative duration or bit rate** is written with a minus sign before its magnitude; no format gives one.
+- **The snapshots' form:** the files `standard-output`, `standard-error` and `status`, an absent output file for an empty output, the placeholders `{{version}}`, `{{not_found}}`, `{{not_found_code}}`, `{{closed_pipe}}`, `{{raw_encoding}}` and `{{raw_data}}`, the variable `CC_MEDIA_PROBE_WRITE_SNAPSHOTS`, which writes them with the placeholders put back, as `CC_MEDIA_PROBE_WRITE_EXPECTATIONS` writes the golden tests' files, and each kind's list of cases, which a test compares with its folders.
+- **The binary's inputs:** the fixtures `matroska/signature` and `avi/tied-with-iso`, whose detection is ambiguous with two candidates of equal confidence, and bytes written in the tests for a family only, a hint only, insufficient data and an unknown format.
+- **No code for the warnings of deprecated options,** since no option of `0.1.0` is deprecated (`cli.md` section 8.8); the first deprecation adds it.
+- **The tool's package leaves out `tests/`,** as the library's does.
+
+**Changed output.** The command-line tool writes its first output. No published build exists, so `CHANGELOG.md` lists the tool under "Added"; the library reports what it reported.
+
+**Plan revision 152:** Phase 3, task 21's record, with the maintainer's two choices and the task's results; section 8.9, the three kinds of the tool's tests; section 9.7, the tool's package without `tests/`; the status line; Appendix E.
+
+**Documents updated:** the plan; this log, whose link to the deleted spike is a name now; `docs/design/cli.md`, its status and sections 10 and 12; `docs/design/dependency-dossier.md`, section 1.2 and the tool's development dependency; `CONTRIBUTING.md`, the writing of the snapshots; `CHANGELOG.md`; and the library's front page. No rule of `CLAUDE.md` changed.
+
+**Verification.**
+- `node scripts/check.ts`: all checks passed. The workspace's tests are 2,234, 66 more than at revision 151: the tool's 69 in place of the placeholder's 3. Without `zlib`, 1,788 pass, and the scripts' tests are 163. The sweeps made 1,268,238 probes and none failed. The library's line coverage is 98.52%, `detect/` 98.85%, `codecs/` 100%, `input/` 98.72% and `utilities/` 98.05%, and the command-line tool's 97.47%.
+- `cargo clippy` finds nothing in the tool's targets, for the Windows target too, nor in a scratch copy of the workspace without the repository marker, where the tool's 12 unit tests and 24 tests of the binary pass.
+- `cargo deny --locked check` and `cargo deny --manifest-path fuzz/Cargo.toml --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok in both. The root's lock file lists the tool's four dependencies and changed no version.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs; Phase 4's codec target through the assembler's route of `fuzzing_entry_points/assembled.rs`;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, and the fuzz workspace's lint on the Windows runner, which only CI shows;
+- the maintainer's review of revision 152 and task 21;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11), and the tool's tests on the Linux and Windows runners, which only CI shows: the raw form of a lossy path and the messages of a missing file and of a closed pipe there;
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its three reviews, task 21, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-08 — Phase 3, task 21: the review of the CLI skeleton
+
+The maintainer's review of task 21, of revision 152 as the maintainer staged it, found four issues, two P2 and two P3: JSON mode held finished entries in standard output's buffer while it waited on the next input; the tests of the binary removed folders that another run of them could be using; their runner wrote all of standard input before it read either output; and the test in process of a missing input assumed that its working folder held no file of that name. Each holds. The maintainer's normal run passed all 69 tests, and the 167 snapshot files are staged. No question was asked: plan section 8.9 already writes the document "its opening, then each entry as soon as its input is finished", which decides where the flushes go.
+
+**Online check.**
+- The standard library's documentation (doc.rust-lang.org): `std::process`, whose example of a child's standard input says "If the child process fills its stdout buffer, it may end up waiting until the parent reads the stdout, and not be able to read stdin in the meantime, causing a deadlock. Writing from another thread ensures that stdout is being read at the same time, avoiding the problem"; `Child::wait_with_output`, which "Simultaneously waits for the child to exit and collect all remaining output on the stdout/stderr handles" and closes standard input first; `BufWriter`, which "keeps an in-memory buffer of data and writes it to an underlying writer in large, infrequent batches"; `Write::write_all`, which calls `write` "until there is no more data to be written or an error of non-`ErrorKind::Interrupted` kind is returned", and `Write::write`, for which "An error of the `ErrorKind::Interrupted` kind is non-fatal"; `env::temp_dir`, whose directory "may be shared among users, or between processes with different privileges; thus, the creation of any files or directories in the temporary directory must use a secure method to create a uniquely named file"; and `fs::create_dir`, which fails where the path already exists.
+- The Cargo Book, "Environment Variables": `CARGO_TARGET_TMPDIR` is "Only set when building integration test or benchmark code", and "Cargo initially creates this directory but doesn't manage its content in any way, this is the responsibility of the test code".
+- The documentation of `serde_json`, `ser::Formatter`: `begin_array_value` is "Called before every array value. Writes a `,` if needed to the specified writer", so when the writer takes the next entry, the one before it is written whole and the separator after it is not.
+
+**Findings.**
+
+| # | Finding | Fix | Shown |
+|---|---|---|---|
+| 1 | P2: in JSON mode a finished entry stayed in standard output's buffer while the tool waited on the next input, and a closed standard output was found only after that input | JSON mode flushes standard output before it takes each input, the first included, through `SharedOutput`, which the serializer writes through too. After the output's first failure no write or flush reaches it, so a document cut short is never closed, and the run reports that first failure | Yes: the two new tests of `tests/cli/open_input.rs` failed on the unfixed tool at their 60-second limit, the first with nothing received while standard input was open, the second with the tool still waiting for it |
+| 2 | P2: `Folder::new` removed and remade a folder named for the test alone, which a concurrent run of the tests could be using | Each folder is named by the test, the process's identifier and a number that the process counts, created only where nothing exists, and removed when the test ends; a name that a run which ended first left taken is passed over | By reading, after the maintainer's six concurrent runs that failed; after the fix, six concurrent runs of the binary's tests passed |
+| 3 | P3: `run_with` wrote all of standard input before it read either output, so a tool that filled standard error's pipe before it read its input waited on the test while the test waited on it | Standard input is written from a scoped thread while the outputs are read | Yes: a new test of 1,000 missing inputs and 1 MiB of standard input passed in under a second with the fix, and with standard input written first it was still running after 76 seconds, both processes asleep |
+| 4 | P3: the test in process of a missing input opened `missing.toy` in its working folder and panicked where one existed | The path is in a directory of the test's own in the system's temporary folder, created where nothing existed and removed after; its snapshots hold the path as `{{missing_input}}`, filled as text and as a JSON string | By reading; after the fix, the unit tests passed when run from a folder that holds an empty `missing.toy` |
+
+**Found while fixing.**
+- **`map_while` takes an input from its sequence before its closure runs,** so a flush there came after the input was taken, and the in-process test of a flush that fails counted one input taken. The run builds its entries with `iter::from_fn`, which flushes and then takes the next input, so an output that already failed leaves every input untaken, as `cli.md` section 10 says of the inputs that the tests record.
+- **`CARGO_TARGET_TMPDIR` is set for integration tests only,** so the test in process takes the system's temporary folder, as the library's own unit tests do with their `TemporaryDirectory`.
+- **The tests' parent folder, `target/tmp/cli/`, held 47 folders of earlier runs** under the old names, which the new naming never touches; it was removed as build output.
+
+**Choices made without asking,** open at G3.6:
+- **The flush comes before every input, the first included,** so the document's opening reaches the reader before the first input is read and a closed standard output ends the run before it, rather than a flush after each entry alone; plan section 8.9 writes the opening first.
+- **Nothing reaches standard output after its first failure in JSON mode,** rather than the document's closing being tried after it; an interrupted write is no failure, since `write_all` tries it again.
+- **A held run waits at most 60 seconds** before it closes standard input, so a tool that waits fails its test instead of hanging it. The test of a filled pipe has no limit, so a regression of the runner hangs it.
+- **The test of a filled pipe asserts** the count of its error lines, the start of standard output and the status, without a snapshot of its 2,000 lines.
+- **Text mode is unchanged:** it flushes after each block already, and before its first input it holds nothing to flush.
+
+**Changed output.** No byte changes: JSON mode writes the same document, now flushed before each input. The in-process snapshots of a missing input hold `{{missing_input}}` in place of `missing.toy`, and two binary cases are new, `json-entry-before-next-input` and `json-output-closed-before-input`. No published build exists; `CHANGELOG.md`'s entry of the tool says that each entry is flushed before the next input is taken.
+
+**Plan revision 153:** Phase 3, task 21's record, with the four findings and the task's results; section 8.9, the document's standard output flushed before each input, with nothing written after its first failure; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents updated:** the plan; `docs/design/cli.md`, its status and sections 7, 9 and 10; `docs/guide/json-output.md` section 3; and `CHANGELOG.md`.
+
+**Verification.**
+- `node scripts/check.ts`: all checks passed. The workspace's tests are 2,238, 4 more than at revision 152: 3 of the binary and 1 in process. The tool's 73 tests are 27 of the binary, 17 in process, 17 of the formatter, 9 of the arguments and 3 of the values, with the snapshots of 84 cases. Without `zlib`, 1,788 pass, and the scripts' tests are 163. The sweeps made 1,268,238 probes and none failed. The library's line coverage is 98.52%, `detect/` 98.85%, `codecs/` 100%, `input/` 98.72% and `utilities/` 98.05%, and the command-line tool's 97.45%.
+- Six concurrent runs of the binary's tests passed, and the unit tests passed when run from a folder that holds an empty `missing.toy`; neither left a folder behind.
+- `cargo clippy` finds nothing in the tool's targets, for the Windows target too, nor in a scratch copy of the workspace without the repository marker, where the tool's 12 unit tests and 27 tests of the binary pass. `crates/cc-media-probe-checks/data/package-cc-media-probe-cli.txt` lists the two new files of `src/`.
+- `cargo deny --locked check` and `cargo deny --manifest-path fuzz/Cargo.toml --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok in both; neither lock file changed.
+- The hygiene and link checks found nothing in 1,658 files after this entry was written, and `git diff --check` is clean.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs; Phase 4's codec target through the assembler's route of `fuzzing_entry_points/assembled.rs`;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, and the fuzz workspace's lint on the Windows runner, which only CI shows;
+- the maintainer's review of revision 153 and of the fixes of task 21's review;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11), and the tool's tests on the Linux and Windows runners, which only CI shows: the raw form of a lossy path and the messages of a missing file and of a closed pipe there;
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its three reviews, task 21 and its review, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-08 — Phase 3, task 21: the second review of the CLI skeleton
+
+The maintainer's second review of task 21, of revision 153 as the maintainer staged it, found three issues, two P2 and one P3: an interrupted flush before an input ended JSON mode's inputs, and the tool closed the document with the status of the results so far; the buffer of standard output wrote what a failure left in it when the process dropped it, after the failure was reported; and the test in process of a missing input wrote the temporary path into its expectation as it is, where the tool escapes it, and required that path to be valid Unicode. Each holds. The maintainer's run passed all 2,238 tests of the workspace with every feature.
+
+One question was asked, for finding 2. Discarding the tool's own buffer fixes the case that the review reproduced, but the standard library keeps a line buffer of its own inside standard output, which the tool cannot empty and which the process writes as it exits. Asked whether to discard the tool's buffer and document the standard library's, or to write standard output through an unbuffered copy of its handle, with a branch for Unix and one for Windows, the maintainer chose to discard the tool's buffer and document the standard library's.
+
+**Online check.**
+- The standard library's documentation (doc.rust-lang.org): `BufWriter`, of which "dropping will attempt to flush the contents of the buffer, any errors that happen in the process of dropping will be ignored", and whose `into_parts` returns "the underlying writer, and any buffered but unwritten data" and "makes no attempt to flush data and cannot fail"; `ErrorKind::Interrupted`, "This operation was interrupted. Interrupted operations can typically be retried"; `Write::flush`, which ensures "that all intermediately buffered contents reach their destination", `Write::write_all`, which returns "the first error of non-`ErrorKind::Interrupted` kind that `write` returns", and `Write::write`, for which such an error "is non-fatal and the write operation should be retried"; and `io::stdout`, whose handle is "a reference to a shared global buffer", which is "automatically flushed" when the handle goes out of scope.
+
+**Findings.**
+
+| # | Finding | Fix | Shown |
+|---|---|---|---|
+| 1 | P2: `output.flush().ok()?` took an interrupted flush, which `SharedOutput` does not keep as a failure, for the end of the inputs, so the serializer closed the document and the run succeeded | `tool/flush.rs` tries a flush again after each interruption, and every flush of the tool goes through it: `SharedOutput`'s before each input, the document's, text mode's two, and those of help and the version | Yes: the two new tests failed on the unfixed tool. In JSON mode it took none of three inputs and exited with 0, with an empty `results` and nothing on standard error, as the review found; text mode, help and the version reported `standard output failed: operation interrupted` |
+| 2 | P2: the buffer that `process` puts before standard output wrote, when it was dropped, the bytes that a failed write or flush left in it, after the failure's line | `process::run_buffered` takes the buffer apart with `into_parts` when the run ends and discards what it holds; a run whose output never failed ended with a flush, so its buffer is empty | Yes: the new test in process failed on the unfixed tool, its output receiving the document's opening after the failure. A scratch program, not kept, gave the binary a full standard output that does not block and a full standard error, and drained standard output while the binary waited to write its failure's line: the unfixed binary then wrote 122 bytes, as the review found, and the fixed one none |
+| 3 | P3: the test in process of a missing input wrote the temporary path into its expectation as it is, while the tool escapes its control characters, and took the path as valid Unicode | The path goes to the tool as an operating-system string, and the placeholder is filled with the path in the form of each output: in text the tool's own `name` and `escaped_line`, which other snapshots test, and in the document the display string as a JSON string with the flag and the raw form of a lossy path (`json-output.md` section 5.8). The JSON snapshot holds `"input": {{missing_input}},`, so the placeholder covers those members. The test runs for `missing.toy` and for a name that both outputs escape and that is not valid Unicode | Yes: with `TMPDIR` set to a folder whose name holds a tab, the unfixed test failed, the tool writing `\u{9}` where the expectation held the tab; the fixed one passes there |
+
+**Found while fixing.**
+- **The standard library's line buffer of standard output can hold bytes after a failure.** In the source of the pinned toolchain's standard library, its line writer keeps the end of a write after its last line feed, or the rest of a line after a partial write, and counts those bytes as written; at exit the runtime replaces that line writer, and dropping the old one writes its buffer and ignores the error. So a write that only partly succeeded, or a failed write of a line's end, can still reach a reader that drained the pipe, as the process exits. These bytes come before the failure, so they never close a document cut short. The scratch program with 50 bytes of room in the socket also saw none, since the socket took no part of the write.
+- **Windows allows no tab in a name,** so the name that both outputs escape holds a bidirectional control and an unpaired surrogate there, and a tab and the Latin-1 byte 0xe9 on Unix. Each is missing as `missing.toy` is, so the snapshot is the same.
+- **The tool's `name` is reached from the tests of repository builds alone,** through a re-export gated on the marker, so a published build compiles no import that it does not use.
+
+**Choices made without asking,** open at G3.6:
+- **Every flush is tried again after an interruption,** not only JSON mode's before each input, so text mode, help and the version do not report an interruption as an output failure. The retry has no bound, as `write_all`'s has none.
+- **The buffer is discarded however the run ended,** not only after a failure, since a run whose output never failed leaves it empty, as a new test shows for help and both forms of the version.
+- **The test of the buffer runs in process,** through an output that fails its first write and takes every byte after it. The binary's reproduction needs sockets that do not block, which only Unix has, and a timed wait, so it stays a scratch check.
+- **The name that both outputs escape runs on every run,** beside `missing.toy`, so both forms of the expectation are tested wherever the tests run, not only where the temporary folder's name is unusual.
+
+**Changed output.** A run whose output never fails writes the same bytes. After an output failure, the bytes left in the tool's buffer are no longer written as the process exits, and an interrupted flush is no longer an output failure. The in-process snapshot `toy-and-missing-input-json` holds `"input": {{missing_input}},` in place of `"input": "{{missing_input}}",`. No published build exists, and `CHANGELOG.md`'s entry of the tool still holds.
+
+**Plan revision 154:** Phase 3, task 21's record, with the three findings, the maintainer's choice and the task's results; section 8.9, an interrupted flush tried again and the buffer of standard output discarded when the run ends; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents updated:** the plan, and `docs/design/cli.md`, its status and sections 9 and 10. `docs/guide/json-output.md` section 3 and `CHANGELOG.md` still hold: neither says that nothing reaches standard output after a failure.
+
+**Verification.**
+- `node scripts/check.ts`: all checks passed. The workspace's tests are 2,242, 4 more than at revision 153, all in the tool: 2 of the interrupted flushes and 2 of the process's standard output. The tool's 77 tests are 27 of the binary, 19 in process, 2 of the process's standard output, 17 of the formatter, 9 of the arguments and 3 of the values, with the snapshots of 84 cases. Without `zlib`, 1,788 pass, and the scripts' tests are 163. The sweeps made 1,268,238 probes and none failed. The library's line coverage is 98.52%, `detect/` 98.85%, `codecs/` 100%, `input/` 98.72% and `utilities/` 98.05%, and the command-line tool's 97.53%.
+- With `TMPDIR` set to a folder whose name holds a tab, the test in process of a missing input passes.
+- `cargo clippy` finds nothing in the tool's targets, for the Windows target too, nor in a scratch copy of the workspace without the repository marker, for both targets, where the tool's 14 unit tests and 27 tests of the binary pass. `crates/cc-media-probe-checks/data/package-cc-media-probe-cli.txt` lists `src/tool/flush.rs`.
+- `cargo deny --locked check` and `cargo deny --manifest-path fuzz/Cargo.toml --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok in both; neither lock file changed.
+- The hygiene and link checks found nothing in 1,659 files after this entry was written, and `git diff --check` is clean.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs; Phase 4's codec target through the assembler's route of `fuzzing_entry_points/assembled.rs`;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, and the fuzz workspace's lint on the Windows runner, which only CI shows;
+- the maintainer's review of revision 154 and of the fixes of task 21's second review;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11), and the tool's tests on the Linux and Windows runners, which only CI shows: the raw form of a lossy path and the messages of a missing file and of a closed pipe there;
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its three reviews, task 21 and its two reviews, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-08 — Phase 3, task 21: the third review of the CLI skeleton
+
+The maintainer's third review of task 21, of revision 154 as the maintainer staged it, found three issues, each P3: the tool named a group of short letters as the parser names it, so the bytes `-`, 0xff and `a` gave `unknown option: -` followed by U+FFFD and `a`, where the same text written as Unicode gave `unknown option: -` followed by U+FFFD alone; the tests in process of the output failures and of the writer's document named the inputs that must not exist, `second.toy`, `third.toy` and `missing.toy`, relative to the working folder, so a toy file of one of those names there changed their results; and the snapshots filled each placeholder over the text that the one before had put in, so a temporary folder named `{{version}}` became the version inside the missing input's path. Each holds. The maintainer's run passed all 2,242 tests of the workspace with every feature on macOS.
+
+One question was asked, for finding 3. The binary's snapshots fill their placeholders the same way, though none of their texts comes from the environment. Asked whether to fix both modules of snapshots, each with its own copy of the pass, to fix both through one function of the test kit, or to fix the tests in process alone, the maintainer chose both modules, each with its own copy.
+
+**Online check.**
+- POSIX.1-2024, Base Definitions, section 12.2, Utility Syntax Guidelines (pubs.opengroup.org): guideline 3, "Each option name should be a single alphanumeric character ... from the portable character set", and guideline 5, "One or more options without option-arguments, followed by at most one option that takes an option-argument, should be accepted when grouped behind one '-' delimiter".
+- The standard library's documentation (doc.rust-lang.org): `OsStr::to_string_lossy`, of which "Any non-UTF-8 sequences are replaced with `U+FFFD REPLACEMENT CHARACTER`"; `str::replace`, which "creates a new `String`, and copies the data from this string slice into it. While doing so, it attempts to find matches of a pattern", so each call of a chain reads what the call before it put in; and `env::temp_dir`, which on Unix "returns the value of the `TMPDIR` environment variable if it is set".
+
+**Findings.**
+
+| # | Finding | Fix | Shown |
+|---|---|---|---|
+| 1 | P3: the parser names a letter of a group that is valid Unicode alone, but the rest of the group from its first letter that is not, decoded, and the tool kept that name, so the two spellings of one decoded group gave two messages, against `cli.md` section 3 | `arguments/usage.rs` cuts the parser's name of a group to its sign and its first letter, the `SHORT_OPTION_CHARACTERS` of `constants/command_line.rs`, so section 3's rule holds for the decoded group; one message serves standard error and the usage-error document | Yes: the new test of the arguments failed on the unfixed tool, the bytes giving `-` with U+FFFD and `a`; it passes for both spellings in both modes |
+| 2 | P3: the tests in process of the output failures and of the writer's document named their missing inputs relative to the working folder, so a file of such a name there changed them | The inputs after standard input of the output failures and the missing input of the writer's document are paths in a directory of the test's own, the `TemporaryDirectory` of the snapshot's test, which each test keeps until it ends | Yes: with the 48 bytes of the fixture `toy/setup-and-parameters` saved as `second.toy` and `missing.toy` in the tool's folder, the test of the interrupted flushes counted 3 flushes in text mode where it expects 2, and the writer's document had the status 0 where it expects 1; with those files, `third.toy` and `missing.mkv` there, the fixed tests pass |
+| 3 | P3: the snapshots filled their placeholders through a chain of `str::replace`, each call reading what the call before had put in, so a value that held a placeholder changed | The snapshots in process and those of the binary fill their placeholders in one pass from the left, which never reads again what it put in, and put them back in one pass too, the longest text first where several start at the same place | Yes: with `TMPDIR` set to a folder named `{{version}}`, the unfixed test of a missing input expected `0.1.0` where the tool wrote `{{version}}`; the fixed one passes there, and a new test in each module of snapshots fills and puts back a path that holds `{{version}}` and one that holds the version |
+
+**Found while fixing.**
+- **A test of the binary failed on 2 runs in 12,** before any fix touched the binary's tests: the error that fills `{{closed_pipe}}`, which the test makes by writing to a pipe whose read end it closed, came from a write that succeeded. In the source of the pinned toolchain's standard library, `io::pipe` on macOS makes the pipe and only then marks both ends to close when a program starts. A process that another test starts while the read end is open takes a copy of it, which it keeps until it runs its program, or for its whole life where it took the copy before the mark, and the binary's tests start the tool from many threads at once. The same could let the tool's first write to a closed output succeed. Each closed pipe is now written to until a write fails, which happens once no copy is left, and none can be taken after that. Then 30 runs in a row passed.
+- **The parser's name of a group always starts with its first letter,** since the tool has no short options: in the source of `clap_builder` 4.6.7, which the dossier's `clap` 4.6.8 uses, a letter that is not an option is named `-` and the letter, and the rest of a group from its first byte that is not valid Unicode is named `-` and that rest decoded. On Windows an unpaired surrogate takes the place of the byte, and the test's Windows branch uses one.
+- **The process's test of `--json missing.mkv`** names a relative input too, but its run fails at the flush before its first input, so no file of that name changes it, and it stays as it is.
+
+**Choices made without asking,** open at G3.6:
+- **The group's name is cut in the tool,** to the sign and the first letter of what the parser names, rather than found again in the arguments as a long option's is, since the first letter of a group is always the one that the parser names.
+- **The closed pipes are written to until a write fails,** rather than made with a lock around every start of a program, which every thread of the test binary would have to take.
+- **The one pass puts the placeholders back too,** when the snapshots are written, so a path that holds the version is put back whole whatever the order of the placeholders.
+- **Each module of snapshots has a test of its own of the pass,** so the case runs wherever the tests run, not only under an unusual temporary folder.
+
+**Changed output.** A group of short letters whose first letter is not valid Unicode is named by that letter alone, `-` and U+FFFD, on standard error and in the usage-error document. No snapshot holds that case, no published build exists, and `CHANGELOG.md`'s entry of the tool still holds.
+
+**Plan revision 155:** Phase 3, task 21's record, with the three findings, the maintainer's choice, the closed pipes of the binary's tests and the task's results; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents updated:** the plan, and `docs/design/cli.md`, its status and sections 3 and 10. `docs/guide/json-output.md` and `CHANGELOG.md` still hold.
+
+**Verification.**
+- `node scripts/check.ts`: all checks passed. The workspace's tests are 2,245, 3 more than at revision 154, all in the tool: 1 of the arguments and 1 in each module of snapshots. The tool's 80 tests are 28 of the binary, 19 in process, 2 of the process's standard output, 17 of the formatter, 10 of the arguments, 3 of the values and 1 of the snapshots' placeholders, with the snapshots of 84 cases. Without `zlib`, 1,788 pass, and the scripts' tests are 163. The sweeps made 1,268,238 probes and none failed. The library's line coverage is 98.52%, `detect/` 98.85%, `codecs/` 100%, `input/` 98.72% and `utilities/` 98.05%, and the command-line tool's 97.54%.
+- With `TMPDIR` set to a folder named `{{version}}`, and with toy files named `second.toy`, `third.toy`, `missing.toy` and `missing.mkv` in the tool's folder, all 80 tests of the tool pass, and the binary's tests passed 30 runs in a row.
+- `cargo clippy` finds nothing in the tool's targets, for the Windows target too, nor in a scratch copy of the workspace without the repository marker, for both targets, where the tool's 15 unit tests and 28 tests of the binary pass.
+- `cargo deny --locked check` and `cargo deny --manifest-path fuzz/Cargo.toml --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok in both; neither lock file changed.
+- The hygiene and link checks found nothing in 1,659 files after this entry was written, and `git diff --check` is clean.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs; Phase 4's codec target through the assembler's route of `fuzzing_entry_points/assembled.rs`;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, and the fuzz workspace's lint on the Windows runner, which only CI shows;
+- the maintainer's review of revision 155 and of the fixes of task 21's third review;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11), and the tool's tests on the Linux and Windows runners, which only CI shows: the raw form of a lossy path and the messages of a missing file and of a closed pipe there;
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its three reviews, task 21 and its three reviews, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-08 — Phase 3, task 21: the fourth review of the CLI skeleton
+
+The maintainer's fourth review of task 21, of revision 155 as the maintainer staged it, found one issue, P3: the snapshot's test in process of a report beside an input that does not exist named the input's path, in a directory of the test's own in the system's temporary folder, as a plain argument, so a relative temporary folder whose name starts with `-`, such as `TMPDIR=-scratch`, made it an option, and the run ended with a usage error before it probed either input. It holds. The maintainer's run passed all 2,245 tests of the workspace on macOS, and confirmed the three fixes of the third review. No question was asked: the review named the fix, and the alternatives below change no output.
+
+**Online check.**
+- POSIX.1-2024, Base Definitions, section 12.2, Utility Syntax Guidelines (pubs.opengroup.org): guideline 10, "The first -- argument that is not an option-argument should be accepted as a delimiter indicating the end of options. Any following arguments should be treated as operands, even if they begin with the '-' character."
+- The standard library's documentation (doc.rust-lang.org): `env::temp_dir`, which on Unix "returns the value of the `TMPDIR` environment variable if it is set", with no promise that the path is absolute.
+
+**Findings.**
+
+| # | Finding | Fix | Shown |
+|---|---|---|---|
+| 1 | P3: the snapshot's test in process named the path of its missing input before any separator, so a temporary folder whose relative name starts with `-` made the path an option | `tool/tests/reports.rs` names the path after `--`, in text mode after `-` and in JSON mode after `--json` and `-`, as `cli.md` section 10 now says; the snapshots hold the same bytes, since the input's path is a placeholder | Yes: with `TMPDIR=-scratch`, a folder of that name in the tool's folder, the unfixed test found an empty standard output where the snapshot holds the toy's report; the fixed one passes there, as do the tool's other 51 tests in process and 28 of the binary |
+
+**Found while fixing.**
+- **The tests of the output failures and of the writer's document** name their missing inputs in the same directories, but hand them to `run_inputs`, after the reading of the command line, so a path that starts with `-` is an input there; both passed with `TMPDIR=-scratch` before the fix.
+- **The binary's tests** name their inputs by relative names in the folder that each sets as the tool's working folder, so no folder's path reaches the tool's command line.
+
+**Choices made without asking,** open at G3.6:
+- **The separator comes after standard input,** just before the generated path, as the review asked, so `-` stays where the other cases name it.
+- **The directory keeps the system's path,** rather than one made absolute: the separator is how any caller names a path that may start with `-`, and the test keeps showing the path that the system gives, in the form of each output.
+- **No test of its own,** since the case needs a temporary folder that the environment chooses; the run under `TMPDIR=-scratch` shows it.
+
+**Changed output.** None: the tool and its snapshots are unchanged.
+
+**Plan revision 156:** Phase 3, task 21's record, with the finding and its fix; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents updated:** the plan, and `docs/design/cli.md`, its status and section 10. `docs/guide/json-output.md` and `CHANGELOG.md` still hold.
+
+**Verification.**
+- `node scripts/check.ts`: all checks passed. The workspace's tests are 2,245, as at revision 155. The tool's 80 tests are 28 of the binary, 19 in process, 2 of the process's standard output, 17 of the formatter, 10 of the arguments, 3 of the values and 1 of the snapshots' placeholders, with the snapshots of 84 cases. Without `zlib`, 1,788 pass, and the scripts' tests are 163. The sweeps made 1,268,238 probes and none failed. The library's line coverage is 98.52%, `detect/` 98.85%, `codecs/` 100%, `input/` 98.72% and `utilities/` 98.05%, and the command-line tool's 97.54%.
+- With `TMPDIR=-scratch`, all 52 tests in the tool's main binary and all 28 tests of the binary pass, and the directories of the tests are removed.
+- `cargo clippy` finds nothing in the tool's targets, for the Windows target too.
+- `cargo deny --locked check` and `cargo deny --manifest-path fuzz/Cargo.toml --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok in both; neither lock file changed.
+- The hygiene and link checks found nothing in 1,659 files after this entry was written, and `git diff --check` is clean.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs; Phase 4's codec target through the assembler's route of `fuzzing_entry_points/assembled.rs`;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, and the fuzz workspace's lint on the Windows runner, which only CI shows;
+- the maintainer's review of revision 156 and of the fix of task 21's fourth review;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11), and the tool's tests on the Linux and Windows runners, which only CI shows: the raw form of a lossy path and the messages of a missing file and of a closed pipe there;
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its three reviews, task 21 and its four reviews, and the GS.1 of `serde_json` 1.0.157 among them.

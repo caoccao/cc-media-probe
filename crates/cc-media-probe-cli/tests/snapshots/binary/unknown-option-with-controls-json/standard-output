@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "generator": {
+    "name": "cc-media-probe-cli",
+    "version": "{{version}}"
+  },
+  "usage_error": {
+    "message": "unknown option: --bo\ngus\u001b[31m"
+  },
+  "results": []
+}

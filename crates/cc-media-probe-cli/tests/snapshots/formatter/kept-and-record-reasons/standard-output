@@ -1,0 +1,15 @@
+short.mkv
+  format       Matroska
+  media type   unknown
+  duration     unknown
+  size         unknown
+  bit rate     unknown
+  streams      none
+  chapters     none, incomplete
+  tags         none, incomplete
+  attachments  none
+  complete     no
+               discovery: limit_exhausted (streams)
+               tags: truncated_input
+               chapters: truncated_input
+               2 more reasons were not kept

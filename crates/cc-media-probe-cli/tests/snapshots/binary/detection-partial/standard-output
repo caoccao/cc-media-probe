@@ -1,0 +1,9 @@
+movie.mkv
+  outcome      identified
+  format       Matroska
+  support      probed
+  confidence   100
+
+notes.mkv
+  outcome      hint_only
+  hint         Matroska (file_name), not verified

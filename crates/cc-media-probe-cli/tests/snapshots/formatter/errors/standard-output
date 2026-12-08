@@ -1,0 +1,15 @@
+broken.mkv
+  error        source_failed, read before the error
+  format       Matroska
+  media type   unknown
+  duration     unknown
+  size         4194304 bytes
+  bit rate     unknown
+  stream 0     video: H.264, 1920x1080, 24000/1001 fps
+  chapters     none, incomplete
+  tags         none, incomplete
+  attachments  none, incomplete
+  complete     no
+               tags: source_failed
+               chapters: source_failed
+               attachments: source_failed

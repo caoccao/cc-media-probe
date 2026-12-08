@@ -1,0 +1,32 @@
+caf�.mkv (the name is not valid Unicode)
+  outcome      identified
+  format       Matroska
+  support      probed
+  confidence   100
+
+caf�.mkv (the name is not valid Unicode)
+  outcome      family_only
+  format       RIFF
+
+caf�.mkv (the name is not valid Unicode)
+  outcome      ambiguous
+  candidate    MP4, confidence 50
+  candidate    QuickTime, confidence 50
+
+caf�.mkv (the name is not valid Unicode)
+  outcome      hint_only
+  hint         Matroska (file_name), not verified
+
+caf�.mkv (the name is not valid Unicode)
+  outcome      insufficient_data
+  bytes needed 8
+  reason       limit_exhausted (bytes_read)
+
+caf�.mkv (the name is not valid Unicode)
+  outcome      unknown
+
+caf�.mkv
+  outcome      identified
+  format       Matroska
+  support      probed
+  confidence   100

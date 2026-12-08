@@ -1,0 +1,9 @@
+missing.mkv: error: source_failed: the source could not be opened
+  caused by: No such file or directory (os error 2)
+  caused by: the volume is gone
+broken.mkv: error: source_failed: the source failed at byte 1048576
+  caused by: Input/output error (os error 5)
+broken.mkv: warning: matroska.void: a void element was skipped
+early.mkv: error: no_stream_inventory: the stream inventory was not reached
+early.mkv: warning: matroska.size: an element's size is unknown (byte 40)
+early.mkv: warning: 2 more diagnostics were counted and not kept

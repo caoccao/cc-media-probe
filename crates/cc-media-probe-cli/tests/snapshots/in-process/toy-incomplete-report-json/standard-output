@@ -1,0 +1,164 @@
+{
+  "schema_version": "1.0",
+  "generator": {
+    "name": "cc-media-probe-cli",
+    "version": "{{version}}"
+  },
+  "results": [
+    {
+      "index": 0,
+      "input": "-",
+      "outcome": "partial",
+      "report": {
+        "schema_version": "1.0",
+        "format": "toy",
+        "size": 1048661,
+        "streams": [
+          {
+            "index": 0,
+            "native_identifier": "1",
+            "kind": "video",
+            "codec": {
+              "codec": "toy",
+              "candidates": [],
+              "has_every_candidate": true,
+              "raw_identifiers": [
+                {
+                  "namespace": "toy_codec_code",
+                  "value": "54434f44"
+                }
+              ]
+            },
+            "header_status": {
+              "state": "parsed"
+            },
+            "languages": [],
+            "titles": [],
+            "disposition": {},
+            "video": {
+              "coded_size": {
+                "width": 320,
+                "height": 240
+              },
+              "coded_size_provenance": "bitstream",
+              "frame_rate_mode": "unknown"
+            }
+          }
+        ],
+        "programs": [],
+        "chapter_editions": [],
+        "tag_sets": [
+          {
+            "stream_targets": [],
+            "edition_targets": [],
+            "chapter_targets": [],
+            "attachment_targets": [],
+            "target_scope": "whole_file",
+            "tags": [
+              {
+                "name": {
+                  "as_written": "TITL",
+                  "bytes": "5449544c"
+                },
+                "key": "title",
+                "languages": [],
+                "countries": [],
+                "value": {
+                  "kind": "text",
+                  "text": "Main"
+                }
+              },
+              {
+                "name": {
+                  "as_written": "TITL",
+                  "bytes": "5449544c"
+                },
+                "key": "title",
+                "languages": [],
+                "countries": []
+              },
+              {
+                "name": {
+                  "as_written": "TITL",
+                  "bytes": "5449544c"
+                },
+                "key": "title",
+                "languages": [],
+                "countries": [],
+                "value": {
+                  "kind": "text",
+                  "text": "After"
+                }
+              }
+            ],
+            "superseded": false
+          }
+        ],
+        "attachments": [],
+        "external_references": [],
+        "diagnostics": [
+          {
+            "severity": "warning",
+            "code": "toy.range_unavailable",
+            "message": "the range has left the window of the forward-only input, passed over",
+            "source_identifier": "0",
+            "offset": 1048632
+          }
+        ],
+        "completeness": {
+          "detection": "complete",
+          "discovery": "complete",
+          "headers": "complete",
+          "tags": "incomplete",
+          "chapters": "not_applicable",
+          "attachments": "not_applicable",
+          "timing": "not_applicable",
+          "companions": "not_applicable",
+          "reasons": [
+            {
+              "part": "tags",
+              "reason": {
+                "kind": "range_unavailable"
+              }
+            }
+          ],
+          "record": {
+            "exhausted": [],
+            "first_stopped": [],
+            "first_reasons": [
+              {
+                "part": "tags",
+                "reason": {
+                  "kind": "range_unavailable"
+                }
+              }
+            ],
+            "omitted_diagnostics": "0",
+            "omitted_declarations": "0",
+            "omitted_reasons": "0",
+            "omitted_references": "0"
+          }
+        },
+        "inventory_class": "declared",
+        "usage": {
+          "bytes_read": 1048661,
+          "peak_working_memory": 1200672,
+          "retained_data": 4803,
+          "retained_payloads": 0,
+          "decompressed_output": 0,
+          "work_units": 13,
+          "companion_requests": 0,
+          "sources_opened": 0
+        },
+        "sources": [
+          {
+            "identifier": "0",
+            "role": "primary",
+            "outcome": "opened",
+            "bytes_read": 1048661
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+one.mkv: warning: matroska.lacing: a lace is longer than its block (stream 2, byte 4096)
+one.mkv: error: matroska.cues: the cues point past the segment
+one.mkv: warning: 1 more diagnostic was counted and not kept
+three.mkv: warning: matroska.void: a void element was skipped
+three.mkv: warning: 3 more diagnostics were counted and not kept

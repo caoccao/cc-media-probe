@@ -1,0 +1,25 @@
+one.mkv
+  format       Matroska
+  media type   unknown
+  duration     unknown
+  size         unknown
+  bit rate     unknown
+  stream 0     video: H.264
+  stream 1     audio: AAC
+  stream 2     audio: Opus
+  chapters     none
+  tags         none
+  attachments  none
+  complete     yes
+
+three.mkv
+  format       Matroska
+  media type   unknown
+  duration     unknown
+  size         unknown
+  bit rate     unknown
+  streams      none
+  chapters     none
+  tags         none
+  attachments  none
+  complete     yes

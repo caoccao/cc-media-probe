@@ -1,0 +1,16 @@
+-
+  error        source_failed, read before the error
+  format       Toy
+  media type   unknown
+  duration     unknown
+  size         unknown
+  bit rate     unknown
+  stream 0     video: Toy
+  chapters     none
+  tags         none, incomplete
+  attachments  none
+  complete     no
+               discovery: source_failed
+               tags: source_failed
+               companions: source_failed
+               headers of stream 0: source_failed

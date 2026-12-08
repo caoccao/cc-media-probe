@@ -111,7 +111,7 @@ Row 2 holds only what is malformed whatever the type, as the eighteenth review a
 | `usage_error` | A record: `message`, a string. The message is unescaped here; standard error writes it escaped (`cli.md` section 4). | Only in the document of a usage error |
 | `results` | The entries, an array, one for each input in the order of the command line | Always; empty with a usage error and for `--json --version` |
 
-A document holds results or a usage error, never both. The CLI writes its document as it goes: each entry as soon as its input is finished.
+A document holds results or a usage error, never both. The CLI writes its document as it goes: each entry as soon as its input is finished. It flushes standard output before it takes each input, so a reader has the opening and each finished entry before the tool waits on the next input, such as a standard input that has sent nothing yet (`cli.md` section 7).
 
 **When standard output fails.** The run stops and exits with 1 (`cli.md` section 9), however many bytes reached the reader. A failure inside an entry leaves text that is not a whole JSON value, while a failure of the final line feed or of the last flush can come after the whole document reached the reader, which then parses it. One exception keeps its status: a usage error exits with 2 even when its document cannot be written, as `cc-media-probe --json --jsno` does with a closed standard output, and standard error then reports the output failure before the usage error (`cli.md` section 4).
 

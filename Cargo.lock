@@ -88,6 +88,12 @@ version = "0.1.0"
 [[package]]
 name = "cc-media-probe-cli"
 version = "0.1.0"
+dependencies = [
+ "cc-media-probe",
+ "cc-media-probe-testkit",
+ "clap",
+ "serde_json",
+]
 
 [[package]]
 name = "cc-media-probe-compatibility"

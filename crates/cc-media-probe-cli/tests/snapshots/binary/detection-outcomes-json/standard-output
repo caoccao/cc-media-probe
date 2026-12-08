@@ -1,0 +1,153 @@
+{
+  "schema_version": "1.0",
+  "generator": {
+    "name": "cc-media-probe-cli",
+    "version": "{{version}}"
+  },
+  "results": [
+    {
+      "index": 0,
+      "input": "movie.mkv",
+      "outcome": "ok",
+      "detection": {
+        "schema_version": "1.0",
+        "outcome": "identified",
+        "format": "matroska",
+        "confidence": 100,
+        "candidates": [],
+        "usage": {
+          "bytes_read": 52,
+          "peak_working_memory": 65712,
+          "retained_data": 0,
+          "retained_payloads": 0,
+          "decompressed_output": 0,
+          "work_units": 0,
+          "companion_requests": 0,
+          "sources_opened": 0
+        }
+      }
+    },
+    {
+      "index": 1,
+      "input": "riff.bin",
+      "outcome": "partial",
+      "detection": {
+        "schema_version": "1.0",
+        "outcome": "family_only",
+        "format": "riff",
+        "candidates": [],
+        "usage": {
+          "bytes_read": 12,
+          "peak_working_memory": 65688,
+          "retained_data": 0,
+          "retained_payloads": 0,
+          "decompressed_output": 0,
+          "work_units": 0,
+          "companion_requests": 0,
+          "sources_opened": 0
+        }
+      }
+    },
+    {
+      "index": 2,
+      "input": "tied.bin",
+      "outcome": "partial",
+      "detection": {
+        "schema_version": "1.0",
+        "outcome": "ambiguous",
+        "candidates": [
+          {
+            "format": "avi",
+            "confidence": 100
+          },
+          {
+            "format": "mp4",
+            "confidence": 50
+          },
+          {
+            "format": "quicktime",
+            "confidence": 50
+          }
+        ],
+        "usage": {
+          "bytes_read": 32,
+          "peak_working_memory": 65688,
+          "retained_data": 0,
+          "retained_payloads": 0,
+          "decompressed_output": 0,
+          "work_units": 0,
+          "companion_requests": 0,
+          "sources_opened": 0
+        }
+      }
+    },
+    {
+      "index": 3,
+      "input": "notes.mkv",
+      "outcome": "partial",
+      "detection": {
+        "schema_version": "1.0",
+        "outcome": "hint_only",
+        "candidates": [],
+        "hint": {
+          "format": "matroska",
+          "origin": "file_name"
+        },
+        "usage": {
+          "bytes_read": 23,
+          "peak_working_memory": 65676,
+          "retained_data": 0,
+          "retained_payloads": 0,
+          "decompressed_output": 0,
+          "work_units": 0,
+          "companion_requests": 0,
+          "sources_opened": 0
+        }
+      }
+    },
+    {
+      "index": 4,
+      "input": "cut.mkv",
+      "outcome": "error",
+      "detection": {
+        "schema_version": "1.0",
+        "outcome": "insufficient_data",
+        "candidates": [],
+        "bytes_needed": 8,
+        "insufficient_reason": {
+          "kind": "truncated_input"
+        },
+        "usage": {
+          "bytes_read": 3,
+          "peak_working_memory": 65667,
+          "retained_data": 0,
+          "retained_payloads": 0,
+          "decompressed_output": 0,
+          "work_units": 0,
+          "companion_requests": 0,
+          "sources_opened": 0
+        }
+      }
+    },
+    {
+      "index": 5,
+      "input": "notes.txt",
+      "outcome": "error",
+      "detection": {
+        "schema_version": "1.0",
+        "outcome": "unknown",
+        "candidates": [],
+        "usage": {
+          "bytes_read": 16,
+          "peak_working_memory": 65676,
+          "retained_data": 0,
+          "retained_payloads": 0,
+          "decompressed_output": 0,
+          "work_units": 0,
+          "companion_requests": 0,
+          "sources_opened": 0
+        }
+      }
+    }
+  ]
+}

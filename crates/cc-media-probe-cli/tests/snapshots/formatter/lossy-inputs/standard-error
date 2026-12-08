@@ -1,0 +1,8 @@
+caf�.mkv (the name is not valid Unicode): error: insufficient_data
+caf�.mkv (the name is not valid Unicode): error: unknown
+caf�.mkv (the name is not valid Unicode): error: source_failed: the source could not be opened
+  caused by: No such file or directory (os error 2)
+  caused by: the volume is gone
+caf�.mkv: error: source_failed: the source could not be opened
+  caused by: No such file or directory (os error 2)
+  caused by: the volume is gone

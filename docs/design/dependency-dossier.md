@@ -26,6 +26,8 @@ The evidence for gate G1.3 of the [development plan](../plans/plan-init-project.
 | `clap` | 4.6.8 | no default features; `std`, `error-context` | MIT OR Apache-2.0 | Argument parsing with the builder API. No color, no terminal detection and no suggestions, so the output that section 8.9 compares byte for byte does not depend on the terminal. The CLI writes its own help, usage and error messages (G2.3). |
 | `serde_json` | 1.0.157 | default features | MIT OR Apache-2.0 | The JSON document (R21). |
 
+Plan Phase 3, task 21, gave the tool's manifest these three on 2026-12-08, with the settings above; the lock file already held `clap`, `clap_builder` 4.6.7, `clap_lex` 1.1.2 and `anstyle` 1.0.14 for the benchmark's `criterion`, so no version moved.
+
 ### 1.3 Development dependencies of the library
 
 Cargo keeps registry development dependencies in the published manifest, so all six remain there. Shipped examples use three of them: `tokio` for the Tokio example, `futures-lite` for the futures-io example and `serde_json` for the serialization example. `docs/design/examples.md` will list them per example (plan section 9.7).
@@ -39,7 +41,7 @@ Cargo keeps registry development dependencies in the published manifest, so all 
 | `futures-lite` | 2.6.1 | default features | Apache-2.0 OR MIT | `block_on`, and the adapters `AssertAsync` and `Cursor` that implement futures-io's traits over a file or a byte vector, for async tests and the futures-io example. | 5 |
 | `peak_alloc` | 0.3.0 | — | MIT | The allocation-tracking allocator of the measured-peak tests (plan section 7.5): `current_usage`, `peak_usage` and `reset_peak_usage`, in bytes. Its `realloc` allocates the new block before it frees the old one, so a move counts both blocks, as the plan's accounting does. Its counters are global, so each measured test runs alone in its own test binary. | 0 |
 
-The command-line tool has no development dependencies: its tests run the binary.
+The command-line tool has no registry development dependency: its tests run the binary, and in process its run with the toy format of repository builds. Since plan Phase 3, task 21, they use the test kit as a path development dependency, for the toy files and the fixtures, which Cargo leaves out of the published manifest, as it does the library's.
 
 ### 1.4 Fuzz workspace (`fuzz/`, nightly only)
 

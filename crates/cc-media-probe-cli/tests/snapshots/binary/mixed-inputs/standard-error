@@ -1,0 +1,4 @@
+notes.txt: error: unknown_format: the format is unknown
+missing.mkv: error: source_failed: the source could not be opened
+  caused by: {{not_found}}
+movie.mkv: error: unsupported_format: the format is not supported

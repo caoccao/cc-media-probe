@@ -1,0 +1,3 @@
+cc-media-probe: standard input (-) was named twice
+Usage: cc-media-probe [OPTIONS] <INPUT>...
+Try 'cc-media-probe --help' for more information.

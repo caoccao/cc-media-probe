@@ -1,0 +1,15 @@
+movie.mkv
+  format       Matroska
+  media type   video/matroska
+  duration     00:01:30.000
+  size         12345678 bytes
+  bit rate     1097393 bit/s
+  stream 0     video: H.264, 1920x1080, display 1920x800, 24000/1001 fps, en, default, forced
+  stream 1     audio: AAC, 48000 Hz, 2 channels, fr, disabled, hearing impaired, visually impaired, text descriptions, original language, commentary
+  stream 2     audio: Opus, 1 channel
+  stream 3     subtitle: subrip, embedded in stream 0, "Français"
+  stream 4     video: VP9, protected
+  chapters     5 in 2 editions
+  tags         3 in 1 set
+  attachments  2
+  complete     yes

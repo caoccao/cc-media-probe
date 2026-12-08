@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "generator": {
+    "name": "cc-media-probe-cli",
+    "version": "{{version}}"
+  },
+  "results": [
+    {
+      "index": 0,
+      "input": "movie.mkv",
+      "outcome": "ok",
+      "detection": {
+        "schema_version": "1.0",
+        "outcome": "identified",
+        "format": "matroska",
+        "confidence": 100,
+        "candidates": [],
+        "usage": {
+          "bytes_read": 52,
+          "peak_working_memory": 65712,
+          "retained_data": 0,
+          "retained_payloads": 0,
+          "decompressed_output": 0,
+          "work_units": 0,
+          "companion_requests": 0,
+          "sources_opened": 0
+        }
+      }
+    }
+  ]
+}
