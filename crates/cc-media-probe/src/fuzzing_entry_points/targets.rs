@@ -160,8 +160,9 @@ mod tests {
     }
   }
 
-  /// Each route reaches the outcome that it records, or, in a build without the `zlib` feature, the one of
-  /// `WITHOUT_ZLIB`, each of which names a toy fixture whose own outcome differs.
+  /// Each seed of each toy fixture, by the name that the test kit gives it (plan Phase 3, task 19), reaches the
+  /// outcome that its route records, or, in a build without the `zlib` feature, the one of `WITHOUT_ZLIB`, each of
+  /// which names a toy fixture whose own outcome differs.
   #[test]
   fn each_toy_fixture_reaches_each_of_its_routes_with_its_outcome() {
     let toy_fixtures: Vec<String> = names()
@@ -181,19 +182,15 @@ mod tests {
     }
     for name in toy_fixtures {
       let fixture = Fixture::load(&name).unwrap();
-      let whole = fixture
-        .header
-        .route
-        .iter()
-        .map(|route| (route, &fixture.body.bytes[..], true));
-      let regions = fixture
-        .body
-        .regions
-        .iter()
-        .map(|region| (&region.route, &fixture.body.bytes[region.start..region.end], false));
-      for (route, bytes, whole) in whole.chain(regions) {
-        let Some(reached) = reached_by(route, bytes) else {
-          assert!(passed_over(route, whole), "{name}: no target {} here", route.target);
+      for seed in fixture.seeds() {
+        let (route, whole) = (seed.route, seed.region.is_none());
+        let Some(reached) = reached_by(route, seed.bytes) else {
+          assert!(
+            passed_over(route, whole),
+            "{}: no target {} here",
+            seed.name,
+            route.target
+          );
           continue;
         };
         let parser = if route.target == "toy" {
@@ -201,8 +198,13 @@ mod tests {
         } else {
           Parser::ToyCodec
         };
-        assert_eq!(reached.parser(), Some(parser), "{name}");
-        assert_eq!(reached.outcome(), expected_outcome(&name, route, whole), "{name}");
+        assert_eq!(reached.parser(), Some(parser), "{}", seed.name);
+        assert_eq!(
+          reached.outcome(),
+          expected_outcome(&name, route, whole),
+          "{}",
+          seed.name
+        );
       }
     }
   }

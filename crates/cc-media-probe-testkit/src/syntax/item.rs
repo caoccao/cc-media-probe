@@ -17,14 +17,21 @@
 
 //! The items of a line of bytes: hex bytes, quoted text, and a repeat of the item before it.
 
+use super::body::Repeat;
 use super::constants::{
   DECIMAL_RADIX, DIGITS_PER_BYTE, FIRST_PRINTABLE, HEXADECIMAL_RADIX, LAST_PRINTABLE, MAXIMUM_LENGTH, QUOTE, REPEAT,
 };
 use super::error::SyntaxErrorKind;
 
 /// Appends the bytes of the items of one line to `output`. An item is written once, or as many times as a repeat
-/// after it says: `00 * 4096` is 4,096 zero bytes, and a repeat applies to the one item before it.
-pub(crate) fn assemble_items(items: &str, output: &mut Vec<u8>) -> Result<(), SyntaxErrorKind> {
+/// after it says: `00 * 4096` is 4,096 zero bytes, and a repeat applies to the one item before it. Each repeat that
+/// writes its item more than once joins `repeats`, which the truncation and mutation harness reads (plan Phase 3,
+/// task 19).
+pub(crate) fn assemble_items(
+  items: &str,
+  output: &mut Vec<u8>,
+  repeats: &mut Vec<Repeat>,
+) -> Result<(), SyntaxErrorKind> {
   let mut rest = items.trim_start();
   let mut pending: Option<Vec<u8>> = None;
   while !rest.is_empty() {
@@ -41,7 +48,15 @@ pub(crate) fn assemble_items(items: &str, output: &mut Vec<u8>) -> Result<(), Sy
       let item = pending.take().ok_or(SyntaxErrorKind::MalformedRepeat)?;
       let (count, tail) = next_word(rest);
       rest = tail;
-      write(output, Some(item), repeat_count(count)?)?;
+      let (start, item_length, count) = (output.len(), item.len(), repeat_count(count)?);
+      write(output, Some(item), count)?;
+      if count > 1 {
+        repeats.push(Repeat {
+          start,
+          item_length,
+          count,
+        });
+      }
     } else {
       write(output, pending.take(), 1)?;
       pending = Some(hexadecimal_bytes(word)?);
@@ -126,11 +141,24 @@ fn next_word(text: &str) -> (&str, &str) {
 
 #[cfg(test)]
 mod tests {
-  use super::{SyntaxErrorKind, assemble_items};
+  use super::{Repeat, SyntaxErrorKind, assemble_items};
 
   fn assembled(items: &str) -> Result<Vec<u8>, SyntaxErrorKind> {
     let mut output = Vec::new();
-    assemble_items(items, &mut output).map(|()| output)
+    assemble_items(items, &mut output, &mut Vec::new()).map(|()| output)
+  }
+
+  #[test]
+  fn each_repeat_that_writes_its_item_more_than_once_is_recorded_where_it_starts() {
+    let (mut output, mut repeats) = (vec![7], Vec::new());
+    assemble_items("00 0a * 3 \"ab\" * 2 ff * 1", &mut output, &mut repeats).unwrap();
+    assert_eq!(output, [7, 0, 0x0a, 0x0a, 0x0a, b'a', b'b', b'a', b'b', 0xff]);
+    let repeat = |start, item_length, count| Repeat {
+      start,
+      item_length,
+      count,
+    };
+    assert_eq!(repeats, [repeat(2, 1, 3), repeat(5, 2, 2)]);
   }
 
   #[test]

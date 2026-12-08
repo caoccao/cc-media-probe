@@ -16,8 +16,7 @@
 */
 
 //! A fixture read from its file: its header, its assembled bytes and its regions, and the name of the input as a
-//! file. Plan Phase 3, task 19, adds the seeds that it gives by name: the whole fixture to the target of its
-//! header, unless that is `none`, and each region to the target of its `@seed` (plan section 9.5).
+//! file. The seeds that it gives by name are in `seed.rs` (plan Phase 3, task 19).
 
 use std::error::Error;
 use std::ffi::OsStr;

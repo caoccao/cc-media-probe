@@ -42,6 +42,7 @@ import {
   PACKAGES_STEP,
   PURE_RUST_STEP,
   RUST_STRUCTURE_STEP,
+  ROBUSTNESS_STEP,
   RUST_TESTS_STEP,
   SCRIPT_DUPLICATES_STEP,
   SCRIPT_STRUCTURE_STEP,
@@ -68,6 +69,9 @@ import {
   JOINT_PACKAGING_ARGUMENTS,
   LINTS_ARGUMENTS,
   LINTS_WITHOUT_ZLIB_ARGUMENTS,
+  ROBUSTNESS_ARGUMENTS,
+  ROBUSTNESS_LINTS_ARGUMENTS,
+  ROBUSTNESS_LINTS_WITHOUT_ZLIB_ARGUMENTS,
   SCRIPT_DUPLICATES_CONFIGURATION,
   SCRIPT_DUPLICATES_CONFIGURATION_OPTION,
   SCRIPT_DUPLICATES_OPTIONS,
@@ -159,7 +163,10 @@ const STEPS: readonly Step[] = [
     run: (root) => runCommand(process.execPath, [...SCRIPT_TESTS_ARGUMENTS, ...scriptTests(root)], root),
   },
   { description: FORMATTING_STEP, run: (root) => runCommand(CARGO, FORMATTING_ARGUMENTS, root) },
-  { description: LINTS_STEP, run: (root) => runCommand(CARGO, LINTS_ARGUMENTS, root) },
+  {
+    description: LINTS_STEP,
+    run: (root) => runCommand(CARGO, LINTS_ARGUMENTS, root) && runCommand(CARGO, ROBUSTNESS_LINTS_ARGUMENTS, root),
+  },
   {
     description: RUST_STRUCTURE_STEP,
     run: (root) => runCommand(CARGO, [...CHECKS_ARGUMENTS, STRUCTURE_COMMAND], root),
@@ -169,8 +176,11 @@ const STEPS: readonly Step[] = [
   {
     description: WITHOUT_ZLIB_STEP,
     run: (root) =>
-      runCommand(CARGO, LINTS_WITHOUT_ZLIB_ARGUMENTS, root) && runCommand(CARGO, TESTS_WITHOUT_ZLIB_ARGUMENTS, root),
+      runCommand(CARGO, LINTS_WITHOUT_ZLIB_ARGUMENTS, root) &&
+      runCommand(CARGO, ROBUSTNESS_LINTS_WITHOUT_ZLIB_ARGUMENTS, root) &&
+      runCommand(CARGO, TESTS_WITHOUT_ZLIB_ARGUMENTS, root),
   },
+  { description: ROBUSTNESS_STEP, run: (root) => runCommand(CARGO, ROBUSTNESS_ARGUMENTS, root) },
   { description: COVERAGE_STEP, run: (root) => coverage(root) },
   { description: DOCUMENTATION_STEP, run: (root) => runCommand(CARGO, DOCUMENTATION_ARGUMENTS, root) },
   { description: TARGETS_STEP, run: (root) => runCommand(CARGO, [...CHECKS_ARGUMENTS, TARGETS_COMMAND], root) },

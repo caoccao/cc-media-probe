@@ -148,6 +148,8 @@ Each probe also states the work that it must have done: a report of the titles a
 
 In every probe of the crowded and the spread files the measured peak stayed below the charged peak and the retained data together, without the overhead, since the stated charges round sizes up and the two peaks do not coincide; so did the compressed files under the default limits, in both builds. The file of compressed packets under the tight limits passed them, within the overhead, by 1,216 bytes with the `zlib` feature and 1,016 without, what the record and the reasons that the recorder holds uncharged take where the retained data keeps little.
 
+Since plan Phase 3, task 19, the truncation and mutation sweeps of the test target `robustness` hold every probe of every variant of every fixture to the same rule, under the same allocator and overhead, in place of an operating-system limit on the process's memory, as the maintainer chose on 2026-12-07 (plan section 9.4). Their first run, of 1,202,568 probes, found none beyond it.
+
 ## 7. Measurements of the toy walker
 
 The spike measured, in a release build with one codegen unit, on an Apple M4 Max at a load average of 21 to 28, on 2026-11-29, after the review of task 7. The median of five runs is given, with the usage and the real heap peak of one more run:

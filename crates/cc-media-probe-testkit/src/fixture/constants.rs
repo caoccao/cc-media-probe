@@ -25,6 +25,9 @@ pub const NAME_SEPARATOR: char = '/';
 pub const FIXTURE_EXTENSION: &str = "hex";
 /// The extension of an expectation.
 pub const EXPECTATION_EXTENSION: &str = "json";
+/// Separates a fixture's name from a region's number in the name of the region's seed, such as
+/// `toy/setup-and-parameters#1`.
+pub const SEED_NUMBER_SEPARATOR: char = '#';
 /// Separates a fixture's name, a case, a part and an extension in a file name.
 pub const PART_SEPARATOR: char = '.';
 /// The parts of an expectation: the semantic part of the seekable class, the forward-only class's where it

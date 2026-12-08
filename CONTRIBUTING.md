@@ -144,9 +144,11 @@ flowchart TD
 - `cargo-llvm-cov` 0.9.1: `cargo install --locked --version 0.9.1 cargo-llvm-cov`;
 - `cargo-dupes` 0.2.1: `cargo install --locked --version 0.2.1 cargo-dupes`.
 
-It runs, in order: the Node.js version, file hygiene, Markdown links, the specification tables, the structure, types, duplicate code and tests of the scripts, formatting, lints, the Rust structure check, Rust duplicate code, the tests, the lints and tests of the library alone without its default feature `zlib`, coverage, documentation, target ownership, the package contents, the joint packaging of both crates and the pure-Rust verification. It stops at the first step that fails.
+It runs, in order: the Node.js version, file hygiene, Markdown links, the specification tables, the structure, types, duplicate code and tests of the scripts, formatting, lints, the Rust structure check, Rust duplicate code, the tests, the lints and tests of the library alone without its default feature `zlib`, the robustness sweeps, coverage, documentation, target ownership, the package contents, the joint packaging of both crates and the pure-Rust verification. It stops at the first step that fails.
 
 The step without `zlib` selects the library alone, `cargo clippy --all-targets` and `cargo test` with `-p cc-media-probe --no-default-features --features serde,tokio,futures-io`, since a package that depends on the library with its default features would turn `zlib` back on. The golden tests require every feature, so Cargo skips them there; a test of what a build without the feature reports is gated on `not(feature = "zlib")` and asserts it by hand (`docs/design/test-kit.md` section 4.3).
+
+The robustness sweeps cut short and mutate every fixture of the test kit and probe each variant ([section 9.2](docs/plans/plan-init-project.md#92-test-layers)). Their target, `robustness`, is `test = false`, so a plain `cargo test` and `--all-targets` pass over it: the lint steps name it, and its own step runs it in release, `cargo test --release --all-features -p cc-media-probe --test robustness`, in about a minute.
 
 **Never set `RUSTFLAGS` or `RUSTDOCFLAGS`.** Each replaces the flag that marks a repository build, which `.cargo/config.toml` gives the compiler and rustdoc alike, and a guard test or the downstream doc tests then fail. Warnings are denied by the workspace's lint table instead.
 

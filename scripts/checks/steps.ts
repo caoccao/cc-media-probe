@@ -23,6 +23,15 @@ export const SCRIPT_TESTS_ARGUMENTS = ['--test'];
 export const FORMATTING_ARGUMENTS = ['fmt', '--all', '--check'];
 /** Lints every target of every crate with every feature. */
 export const LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', '--workspace', '--all-targets', '--all-features'];
+/** The library's test target of the truncation and mutation sweeps, which Cargo builds, tests and lints only where a
+ * command names it, since it is `test = false` and `--all-targets` passes over such a target (plan Phase 3, task 19). */
+const ROBUSTNESS_TEST = ['--test', 'robustness'];
+/** The sweeps' target in its package. */
+const ROBUSTNESS_TARGET = ['--package', 'cc-media-probe', ...ROBUSTNESS_TEST];
+/** Lints the sweeps' target with every feature. */
+export const ROBUSTNESS_LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', '--all-features', ...ROBUSTNESS_TARGET];
+/** Runs the sweeps in release with every feature, once, since a debug build takes about ten times as long. */
+export const ROBUSTNESS_ARGUMENTS = ['test', '--quiet', '--locked', '--release', '--all-features', ...ROBUSTNESS_TARGET];
 /** Runs every test of every crate. */
 export const TESTS_ARGUMENTS = ['test', '--quiet', '--locked', '--workspace', '--all-features'];
 /** The library alone, without its default feature `zlib` and with every other feature, which a selected package
@@ -37,6 +46,8 @@ const LIBRARY_WITHOUT_ZLIB = [
 ];
 /** Lints every target of the library without `zlib`, whose code only that build compiles (plan Phase 3, task 14). */
 export const LINTS_WITHOUT_ZLIB_ARGUMENTS = ['clippy', '--quiet', ...LIBRARY_WITHOUT_ZLIB, '--all-targets'];
+/** Lints the sweeps' target without `zlib`, which `--all-targets` passes over (plan Phase 3, task 19). */
+export const ROBUSTNESS_LINTS_WITHOUT_ZLIB_ARGUMENTS = ['clippy', '--quiet', ...LIBRARY_WITHOUT_ZLIB, ...ROBUSTNESS_TEST];
 /** Runs every test of the library without `zlib`, the tests of the disabled behavior among them; Cargo skips the
  * golden tests, which require the feature (plan Phase 3, task 14). */
 export const TESTS_WITHOUT_ZLIB_ARGUMENTS = ['test', '--quiet', ...LIBRARY_WITHOUT_ZLIB];

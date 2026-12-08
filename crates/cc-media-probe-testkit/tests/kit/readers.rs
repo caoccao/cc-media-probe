@@ -52,6 +52,61 @@ fn pieces_end_reads_at_fixed_bytes_whatever_sizes_the_reads_ask_for() {
   assert_eq!(pieces.cut(40, &mut buffer[..3]).len(), 3);
 }
 
+/// The room at `position` of pieces of `sizes`, each at least 1, by a walk from the first size, as `Pieces` found it
+/// before the second review of plan Phase 3, task 19.
+fn walked(sizes: &[u64], position: u64) -> Option<u64> {
+  let mut end = 0_u64;
+  for size in sizes {
+    end = end.saturating_add(*size);
+    if let Some(room) = end.checked_sub(position).filter(|room| *room > 0) {
+      return Some(room);
+    }
+  }
+  let last = *sizes.last()?;
+  let into = position.saturating_sub(end).checked_rem(last)?;
+  last.checked_sub(into)
+}
+
+#[test]
+fn pieces_find_the_piece_of_a_position_as_a_walk_from_the_first_size_does() {
+  let sizes = [3, 1, 4, 1, 5, 9, 2, 6];
+  let pieces = Pieces::new(&sizes);
+  let walked_sizes = sizes.map(|size| u64::try_from(size).unwrap());
+  for position in 0..100 {
+    assert_eq!(pieces.room(position), walked(&walked_sizes, position), "{position}");
+  }
+  let ones = Pieces::new(&vec![1; 4_096]);
+  assert!((0..5_000).all(|position| ones.room(position) == Some(1)));
+  let huge = Pieces::new(&[usize::MAX, 2]);
+  let huge_sizes = [u64::try_from(usize::MAX).unwrap(), 2];
+  for position in [0, 1, u64::MAX - 1, u64::MAX] {
+    assert_eq!(huge.room(position), walked(&huge_sizes, position), "{position}");
+  }
+  assert_eq!(Pieces::new(&[0, 2]), Pieces::new(&[1, 2]));
+}
+
+#[test]
+fn readers_of_shared_pieces_cut_where_readers_of_their_sizes_do() {
+  // The second review of plan Phase 3, task 19: the sweeps copied a case's sizes into each probe's reader.
+  let bytes: Vec<u8> = (0..=99).collect();
+  let pieces = Pieces::new(&[40, 8, 3]);
+  let deliveries = |mut reader: FaultingReader<Cursor<Vec<u8>>>| {
+    let mut buffer = [0_u8; 64];
+    let mut delivered = Vec::new();
+    while let Ok(count @ 1..) = reader.read(&mut buffer) {
+      delivered.push(count);
+    }
+    delivered
+  };
+  let shared: Vec<Vec<usize>> = (0..2)
+    .map(|_| deliveries(FaultingReader::new(Cursor::new(bytes.clone())).with_shared_pieces(pieces.clone())))
+    .collect();
+  let sized = deliveries(FaultingReader::new(Cursor::new(bytes.clone())).with_pieces(&[40, 8, 3]));
+  assert_eq!(sized[..4], [40, 8, 3, 3]);
+  assert_eq!(shared, [sized.clone(), sized]);
+  assert_eq!(Faults::new().with_shared_pieces(pieces.clone()).pieces(), &pieces);
+}
+
 #[test]
 fn a_faulting_reader_cuts_at_the_bytes_of_its_pieces_across_seeks() {
   let bytes: Vec<u8> = (0..=99).collect();

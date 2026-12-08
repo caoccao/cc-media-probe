@@ -31,7 +31,7 @@ mod names;
 mod parse;
 mod route;
 
-pub use body::{Body, Region};
+pub use body::{Body, Region, Repeat};
 pub use case::{Case, Condition};
 pub(crate) use constants::MAXIMUM_FILE_NAME_LENGTH;
 pub use error::{SyntaxError, SyntaxErrorKind};

@@ -11728,3 +11728,244 @@ The tests' `free` box, the third finding's fix, leaves the assertions as they we
 - detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
 - the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
 - G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-07 — Gate review of revision 144
+
+**Phase 3, task 18, fourth part — approved at `2062937`.** This completes task 18. The probe checks ambiguous candidates in rank order. The existing Rust API and JSON error record carry the selected format, each candidate's state and cause, and the stopping offset when known. G3.5 remains approved. See the [ordered probe procedure](../design/api.md#51-the-ordered-procedure) and the [JSON error record](../guide/json-output.md#44-error-record).
+
+The regressions from the fifth review are covered. The ISO check stops reading the type when its prefix rules out `uuid` and that settles the candidate. A positional source that delivers the last addressable byte gives the same stopping offset whether it declares its length or leaves it unknown. The two sparse tests now exercise those checks directly. All 2,103 workspace tests passed with all features enabled.
+
+**G3.6 — pending Phase 3 delivery.** Proceed to task 19. Tasks 19–21 still owe the truncation and mutation harness, fuzz targets and fixture seeds, a benchmark, and the CLI contract tests and implementation. The architecture document, detection specification map, and final resource-limit and coverage results are also due. The phase review retains the three deferred detection questions about repeated NAL access-unit delimiters, reads by detection rules after a decisive prefix, and repeated EBML header children. See the [Phase 3 exit criteria](plan-init-project.md#phase-3--core-infrastructure).
+
+## 2026-12-07 — Phase 3, task 19: the test kit's second part
+
+The maintainer's review of revision 144, which the entry "Gate review of revision 144" records, approved task 18's fourth part at `2062937`, which completes detection, kept G3.5 approved and G3.6 pending, and asked for task 19 next. This task writes the test kit's second part: each fixture's seeds by name with their routes, which `docs/design/test-kit.md` section 6.1 approved at G3.2, and the truncation and mutation harness of plan section 9.2, which no approved document had shaped beyond its row.
+
+**Questions.** The maintainer answered four on 2026-12-07, before the task, each with the recommended option. They were asked with figures from a scratch crate that probed the fixtures through bytes in memory, a seekable and a forward-only reader in a release build on this machine, at a load of about 8: 13 s for a cut, eight bit flips and nine values at every byte of the 60 fixtures of at most 64 KiB, 22,477 bytes, and about 200 s for every value of each byte; a debug build took about ten times as long.
+
+| Question | Answer |
+|---|---|
+| Which variants, at which bytes? Five toy fixtures of 65 KiB to 1 MiB are mostly long repeats, where a cut at every byte would take millions of probes | **Cut, bit flips, nine values:** at each place, a cut, each of the eight bits flipped, and the byte set to each of 0x00, 0x01, 0x10, 0x20, 0x40, 0x64, 0x7F, 0x80 and 0xFF other than its own; the places are every byte of a fixture of at most 64 KiB, and of a longer one every byte that its lines write outside a repeat and those of each repeat's first and last repetition. Rather than every value of each byte, or one inversion of each |
+| Where do the sweeps run? | **A target of their own, in release:** a `robustness` test target without the test harness and with `test = false`, which a step of `node scripts/check.ts` runs in release and the lint steps name, keeping the few helpers that it needs itself. Rather than ignored tests in the golden target, or ordinary tests in every run, debug and coverage among them |
+| Which adapters and conditions, and what beyond the plan's pass conditions? | **Three adapters, the cases, the read-back:** bytes in memory, a seekable reader through the block cache and a forward-only reader through the window, under the fixture's default case and each of its cases, each result read back by the library's strict reader. Rather than the pass conditions alone, or all eleven adapters under the default limits |
+| How is the operating-system memory limit of plan section 9.4 met, which macOS does not enforce and Windows gives only through job objects? | **The measured heap of each probe:** the measured peak's allocator, each probe's live heap peak within the working memory, retained data and payloads that its usage charged and within those limits, each plus the stated fixed overhead, section 9.4's row amended. Rather than `prlimit` on Linux alone, or both |
+
+**Online check.** The Cargo book's reference of targets: "The `test` field indicates whether or not the target is tested by default by `cargo test`", and a target whose `harness` is `false` defines its own `main`, compiled with `cfg(test)` whether or not the harness is enabled. A scratch crate showed what the reference leaves unsaid: `cargo test --test <name>` runs a target with `test = false`, while `cargo test`, `cargo clippy --all-targets` and `--tests` pass over it, also beside `--test <name>` in one command, so the check script lints it in a command of its own. Apple's manual page of `setrlimit(2)` describes `RLIMIT_DATA` as the limit of the break that `sbrk(2)` extends and `RLIMIT_RSS` as a size from which the system prefers to take memory when memory is tight, neither a limit on what a process allocates, and gives `RLIMIT_AS` no entry; Microsoft's "Job Objects" gives a memory limit through `SetInformationJobObject` on a job that a process joins with `AssignProcessToJobObject`, which no module of Node.js reaches.
+
+**What was built.**
+- The test kit's `Fixture::seeds()` (`fixture/seed.rs`): the whole fixture first, unless its target is `none`, then each region in the order of the body, named with `#` and its number from 1, each `Seed` with its route, its bytes borrowed from the fixture, the fixture's file name, which a hint takes, and its region's number. The fuzz targets' test of the toy fixtures' routes now reads them.
+- The test kit's harness, `sweep/`: `places(body)`, every byte of a body of at most 64 KiB, and of a longer one every byte that its lines write outside a repeat and those of each repeat's first and last repetition of its item; `variants(bytes, places)`, at each place the cut there, the eight bit flips and the nine values other than the byte's own, in that order; and `Variant::write`, a cut's bytes borrowed and a mutation's written into a buffer that the sweep reuses. The assembler records each repeat that writes its item more than once in the body's `repeats`, `Repeat` with its start, its item's length and its count.
+- The library's test target `robustness` (`tests/robustness/`), declared `harness = false`, `test = false` and `required-features = ["serde"]`, its modules test code compiled in repository builds alone: for each fixture, its default case, under the default limits with its file name as the hint, and each of its cases, the conditions read by the target's own reader, which refuses a word that it does not read; for each variant, a probe from the prober of the golden tests and the fuzz targets through bytes in memory, a seekable and a forward-only reader, each delivering in the case's pieces and counting what it delivers; and for each probe, that it did not panic, that each counter of its usage and of an error's partial report's stays within its limit, the work units among them, that the bytes that its reader delivered stay within the read limit and are the usage's bytes read, that its heap peak, measured from before the probe with its outcome still held, stays within what its usage charged and within the caps, each plus 64 KiB, and that its result's text reads back by the strict reader as the same record and writes again as the same text. A watchdog thread ends the run with the probe's name once one probe runs longer than 60 seconds. The run lists the first 50 probes that failed and fails.
+- `node scripts/check.ts`: the lint steps lint the target by name, with every feature and without `zlib`, and a step after the run without `zlib` runs it in release, `cargo test --release --all-features -p cc-media-probe --test robustness`; `crates/cc-media-probe-checks/data/targets.tsv` lists it.
+- Tests: the kit's `seeds.rs`, every fixture's seeds and a fixture of two regions, `sweep.rs`, the places at the 64 KiB bound and past it, the five longer fixtures, the order of the variants and their bytes, and the repeats that the item assembler records.
+
+**The first run.** 1,202,568 probes of the 65 fixtures, the 396,293 variants under each case of their fixture, 400,856, each through the three adapters, in 71 s of a release build at a load of about 12, and none broke a rule. Without the read-back the run takes 24 s, so the strict reader's round trip takes two thirds of it.
+
+**Found while building.**
+- **The measured peak cited the wrong section of `limits.md`** for its fixed overhead, section 5, the read allowance, where section 6 states it; corrected in `tests/measured_peak/measured.rs`, and the new target cites section 6.
+- **A target named beside `--all-targets` is passed over too:** `cargo clippy --all-targets --test robustness` lints every other target and not that one, so each lint step runs a second command for it alone.
+- **The feature-combination build of CI passes over the target,** since it builds `--all-targets`; the target has no feature gate of its own, and the lint steps compile it with every feature and without `zlib`, so CI keeps its build as it is (plan section 9.8).
+
+**Choices made without asking,** for the maintainer's review, open at G3.6:
+- **The order of the nine values,** -128, -1, 0, 1, 16, 32, 64, 100 and 127 as their bytes, as deterministic fuzzing writes them; the order changes no outcome, only which failure is listed first.
+- **The run's report:** every probe runs, the first 50 failures are listed, and the run fails with their count, rather than stopping at the first, so that one run shows a defect's reach.
+- **A panic caught and listed** with the probe's name, the panic hook's own message printed as for any panic.
+- **The bytes adapter counted by its usage alone,** since bytes in memory deliver nothing that a reader counts.
+- **The conditions that the target reads,** `limit.`, `pieces`, `hint`, `lookup=off` and `outcomes`, which it passes over, and any other word refused, so that a condition that a later task adds is read here too; the companions' answers wait for Phase 14, task 1.
+- **The places' bound of 64 KiB inclusive,** so that a fixture of exactly 65,536 bytes is swept whole.
+
+**Changed output.** None: the task adds tests and a step of the check script, and no report changes.
+
+**Plants.** In a scratch copy of the working tree with its own target folder, whose sweeps passed with nothing planted, each defect planted alone in the library failed the sweeps, each through the rule that it breaks:
+
+| Planted | Failed | First listed |
+|---|---|---|
+| A panic where the toy header's flags byte is 0x64, which the toy format's detection reads in every input's first 12 bytes | 208 of 1,202,568 probes | `ac3/signature`, value 0x64 at 7, bytes: the probe panicked |
+| 300,000 bytes allocated outside the budget where that byte is 1 | 1,703 | `ac3/signature`, flip of bit 0 at 7, bytes: the heap peak, 300,000 bytes, passes the 148 charged and the overhead |
+| The working memory charged up to 64 KiB past its limit | 2,932 | `toy/movie`, case `no-memory`, cut at 0, reader: the usage passes the working memory, 65,536 > 0 |
+| The usage's bytes read one short | 820,653 | `ac3/signature`, flip of bit 0 at 0, reader: the usage's bytes read, 767, are not the 768 delivered |
+| The read allowance one byte past the read limit | 5,635 | `toy/references-across-blocks`, flip of bit 0 at 7, reader: the usage passes the read limit, 67,108,865 > 67,108,864 |
+| The usage's bytes read written with their lowest bit set | 531,101 | `ac3/signature`, cut at 0, bytes: the text reads back as another record |
+| A loop that never ends where the flags byte is 0x20 | The run, stopped by the watchdog | `ac3/signature`, flip of bit 5 at 7, bytes, after 60 seconds |
+
+**Plan revision 145:** Phase 3, task 18's record of the approval; task 19's record, with the maintainer's four choices; sections 7.5 and 9.4, the measured heap of each probe of the sweeps in place of an operating-system limit; section 9.2's robustness row; section 9.8, the step of the sweeps; the status line; Appendix E. `CLAUDE.md` and `CONTRIBUTING.md` name the new step.
+
+**Documents updated:** the plan; this log; `docs/design/test-kit.md`, its status, section 5, the seeds and the harness, section 6.1 and section 9's task 19; `docs/design/limits.md` section 6, the sweeps' heap rule; `CLAUDE.md` and `CONTRIBUTING.md`, the step of `node scripts/check.ts`; the rustdoc of the test kit's new items, each with an example; and the docs of the targets' test and of the measured peak's overhead. `CHANGELOG.md` lists what a published build reports, which this task leaves as it was, so it is unchanged.
+
+**Verification.**
+- `cargo test --workspace --all-features`: 2,117 tests pass, 14 more than at the end of task 18: the item assembler's test of repeats, the 2 of the kit's `seeds.rs` and the 5 of its `sweep.rs`, and the 6 examples of the kit's new items.
+- `node scripts/check.ts`: all checks passed, the new step among them, whose run made 1,202,568 probes and found none that broke a rule, with the library's line coverage at 98.49%, `detect/` at 98.85%, `codecs/` at 100%, `input/` at 98.72% and `utilities/` at 98.05%, and the command-line tool's at 100%.
+- `cargo clippy` finds nothing in the workspace's targets, in the sweeps' target with every feature and without `zlib`, nor in the test kit and the sweeps' target for the Windows target. No published code changed, only a test of the fuzz targets and the test kit.
+- `cargo deny --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, and a route of the toy codec's target through the assembler, for task 20, which seeds detection from the fixtures through `Fixture::seeds()`, the three ties among them;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the maintainer's review of task 19;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-07 — Phase 3, task 19: the review of the test kit's second part
+
+The maintainer's review of task 19, of the harness as the maintainer staged it, found six issues, with all 2,117 workspace tests passing and the release sweeps running 1,202,568 probes without a failure:
+
+1. **A probe that passes the bound between the watchdog's looks** (`tests/robustness/watchdog.rs`, priority 2): the thread looks once a second, and the next probe's `begin` replaced the start of one that ended past 60 seconds before the thread saw it, so a 60.2-second case passed in the review's run; the watchdog should time a probe when it ends and clear it, keeping the thread for a probe that never returns.
+2. **Every failure's message kept** (`tests/robustness/sweep.rs`, priority 2): the run listed 50 failures but kept them all, and a read-back failure holds a whole record and its text, so a regression that fails every probe, such as the plant of task 19 that failed 531,101, could use up the memory before the run reported; the run should count every failure and keep the first 50.
+3. **Kit tests bound to the corpus** (`tests/kit/sweep.rs`, priority 2): one valid short fixture more in the review's scratch copy failed the test with 61 against 60, though every offset was swept as the rule says, and the test of the longer fixtures named the five that exist and bounded their places at 1,000, which the rule does not; each fixture's places should be checked apart from the corpus's size.
+4. **A panic of the checks** (`tests/robustness/sweep.rs`, priority 3): only the probe ran inside the panic boundary, so a panic in `Error::to_record`, the serializer or the strict reader ended the binary before it named the fixture and the variant or ran the other cases; the boundary should take in `check` while the heap is measured around the probe alone.
+5. **The default line unchecked** (`tests/robustness/conditions.rs`, priority 3): the sweeps passed over the header's `default:` line, so `default: limit.bytes_read=0` ran with the default read limit of 67,108,864 bytes, where the fixture protocol refuses any condition but `outcomes` there; the line should be checked before the case is built.
+6. **A copy of the fixture for each mutation** (`src/sweep/variant.rs`, priority 3): `Variant::write` copied the whole fixture into the buffer for every bit flip and value, 64 GiB a case for a fixture of 64 KiB of zeros; the sweep should keep one copy, change its byte, probe the three adapters and give the byte back.
+
+**Online check.** The standard library's documentation of `std::panic::catch_unwind`: it "will return `Err(cause)` if the closure panics", and "only catches unwinding panics, not those that abort the process", so the checks' boundary is a second call around them, in the same unwinding build as the probe's. Its documentation of `Drop`: a destructor runs "when it goes out of scope", and "`drop()` may itself be called during unwinding due to a panic", which the guard of finding 6 relies on to give its byte back after a panic as after a probe that returns.
+
+**How each was shown.** A scratch copy of the staged tree, with its own target folder, ran the sweeps in release under `/usr/bin/time -l` with one condition planted at a time, as task 19's plants did; a scratch copy of the fixed tree ran the same plants. A second copy of each tree held the kit's tests with two fixtures added, and a scratch crate on each tree's kit timed the variants of a fixture of 64 KiB of zeros. The machine's load was about 7 to 12.
+
+| Finding | Shown on the staged tree | Shown on the fixed tree | Done |
+|---|---|---|---|
+| 1. A probe past the bound between the watchdog's looks | A probe that slept 60.2 seconds once passed, the run ending with status 0 and no failure, both where it slept at the first toy header with a flags byte of 0x20 and where it slept at the 501st | At the 501st, the run went on and failed with `substation-alpha/signature, case default, value 0xff at 6, stream: the probe ran 60.209236584s, longer than 60 seconds`. At the first, which begins a few milliseconds after the watchdog's thread, the thread's look at 60 seconds, late by more than that, fell inside the probe's last 0.2 seconds, so the thread ended the run naming the probe, in both of two runs | `Watchdog::end` takes the probe that runs and fails it where it ran longer than 60 seconds; the sweeps call it after the probe and its checks, and list its failure with the probe's name; the thread still ends the run for a probe that has not ended |
+| 2. Every failure's message kept | The plant of task 19 that writes the bytes read odd failed 531,101 probes, and the run's largest resident set was 5,509,218,304 bytes, against 39,108,608 with nothing planted | The same 531,101 failures, counted, the first 50 listed, at a largest resident set of 39,092,224 bytes | The run counts every failure and keeps the first 50, which it lists; the count fails it |
+| 3. Kit tests bound to the corpus | A copy of `ac3/signature` under another name failed `a_fixture_of_at_most_64_kib_is_swept_at_every_byte` with 61 against 60, and a fixture of 1,800 bytes of text beside a run of 70,000 zeros failed the test of the longer fixtures on their five names, before its bound of 1,000 places, which the fixture's 1,802 would have failed next | Both tests pass with both fixtures added | A model of the rule worked out apart from `places`, a mask of the body's bytes from which the repetitions between each repeat's first and last are taken out, which every fixture and every synthetic body must match; each repeat that a fixture records must be its item written its count of times; a synthetic body of two runs with 3,600 bytes of structure has 3,606 places; no count of fixtures, no names and no bound on the places |
+| 4. A panic of the checks | A panic planted in `Error::to_record` for an error of 7 bytes read ended the run after 0.4 seconds with status 101 and no summary, the panic's place its only message | The run went on: 1,202,568 probes, of which 156 failed, each listed by its probe, such as `ac3/signature, case default, cut at 7, reader: the checks panicked: planted` | `caught`, the probe's panic boundary, now also runs the checks, a failure naming whether the probe or the checks panicked; the heap is still measured around the probe alone |
+| 5. The default line unchecked | `default: limit.bytes_read=0` on `ac3/signature` ran its default case under the default limits: status 0, no failure | The sweeps fail before the first probe with "ac3/signature: default: limit.bytes_read=0: the default case is the probe target's, so its `default:` line takes only `outcomes`" | The default line is checked before any case: a word other than `outcomes` with `shared` or `per_adapter` fails the sweeps with the fixture's name, with the golden tests' message |
+| 6. A copy of the fixture for each mutation | Preparing the 1,114,112 variants of 64 KiB of zeros, one case's, took 596 ms: 64 GiB copied, fast here only because the copy stays in the processor's caches | 1.1 ms | `Variant::write` becomes `Variant::apply`, which changes one byte of the sweep's one copy of the fixture and gives `Applied`, the variant's bytes, which give the byte back when they are dropped, after the three adapters; a cut gives the bytes before its offset |
+
+**Found while fixing:**
+- **An empty hint.** The sweeps' reader took `hint=` as a hint of an empty name, where the golden tests' reader refuses it; it refuses it now too, so the two readers refuse the same words of a case.
+- **The checks' time.** A probe whose checks, the strict reader's round trip among them, never ended was the watchdog's thread's to stop, but its time did not count toward the bound; the watchdog now times the probe and its checks together, which the checks' panic boundary of finding 4 brought into one call.
+
+**Choices made without asking,** for the maintainer's review, open at G3.6:
+- **A probe that ends past the bound listed as a failure,** and the run goes on, rather than ending it as the thread does for a probe that has not ended, so that one run shows every slow probe; a probe that also broke a rule is listed once, for the rule.
+- **Two panic boundaries,** the probe's and its checks', each named in the failure, rather than one around both, so that a failure says whose code panicked; the heap peak is read between them.
+- **`Applied` gives its byte back when dropped,** so the byte comes back after a panic that unwinds through it too, which a kit test shows, rather than through a closure that a panic would leave the byte changed after.
+- **The kit's model of the rule as a mask** of the body's bytes, written apart from `places`'s walk of the repeats, beside a check that each recorded repeat is its item repeated.
+
+**Changed output.** None: the fixes change the test kit and the sweeps' target, and no report changes.
+
+**Plants.** In a scratch copy of the fixed tree's kit with its own target folder, whose tests passed with nothing planted, each defect planted alone in the harness failed its tests:
+
+| Planted | Failed |
+|---|---|
+| A repeat's last repetition left out of the places | `a_longer_fixture_is_swept_outside_its_repeats_and_at_each_ones_first_and_last_repetition`, `a_longer_fixture_is_swept_at_every_byte_of_its_structure_however_many`, `every_fixture_is_swept_at_the_places_of_the_rule_and_its_repeats_are_its_bytes` and the example of `places` |
+| A repeat's second repetition swept too | The same four |
+| The bound of 64 KiB exclusive | `a_fixture_of_at_most_64_kib_is_swept_at_every_byte` |
+| The byte not given back | `a_variant_applies_to_one_copy_which_it_gives_back_and_names_itself`, `a_mutation_gives_its_byte_back_when_a_probe_of_it_panics` and the examples of `Variant` and `Applied` |
+
+Task 19's seven plants in the library, run again in a scratch copy of the fixed tree, each failed the sweeps through its own rule, with the same counts as at the task: 208 probes that panicked, 1,703 heap peaks past what was charged, 2,932 usages past the working-memory limit, 820,653 counts of bytes read short of the bytes delivered, 5,635 usages past the read limit and 531,101 records that read back as another, and the probe that never ends stopped by the watchdog's thread after 60 seconds.
+
+**Plan revision 146:** Phase 3, task 19, the record of the review; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents updated:** the plan; this log; `docs/design/test-kit.md` section 5, `Variant::apply`, and section 9's task 19, the watchdog, the default line and the review; the rustdoc of `Variant::apply` and `Applied`, each with an example; and the docs of the sweeps' target's modules. `CLAUDE.md`, `CONTRIBUTING.md` and `docs/design/limits.md` state nothing that the fixes change.
+
+**Verification.**
+- `cargo test --workspace --all-features`, as the full check runs it: 2,120 tests pass, 3 more than at the end of task 19: the kit's `sweep.rs` has 7 in place of 5, the test of the five longer fixtures replaced by the test of every fixture against the model, the body of two runs and the byte given back after a panic, and the example of `Applied` is new.
+- `node scripts/check.ts`: all checks passed, the sweeps among them, whose run made 1,202,568 probes and found none that broke a rule, with the library's line coverage at 98.49%, `detect/` at 98.85%, `codecs/` at 100%, `input/` at 98.72% and `utilities/` at 98.05%, and the command-line tool's at 100%, as before, since no library code changed.
+- `cargo clippy` finds nothing in the sweeps' target with every feature and without `zlib`, nor in the test kit's targets, nor in either for the Windows target.
+- `cargo deny --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, and a route of the toy codec's target through the assembler, for task 20, which seeds detection from the fixtures through `Fixture::seeds()`, the three ties among them;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the maintainer's review of the fixes of task 19's review;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its review, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-07 — Phase 3, task 19: the second review of the test kit's second part
+
+The maintainer's review of revision 146's fixes, as the maintainer staged them, found three issues, with all 2,120 workspace tests passing and the release sweeps running 1,202,568 probes without a failure:
+
+1. **Caught panics written past the list's bound** (`tests/robustness/probes.rs`, priority 2): the standard library runs the panic hook before `catch_unwind` returns, so the default hook wrote each panic that the sweeps caught to standard error, with its backtrace under `RUST_BACKTRACE=1`, 60 backtraces for 60 caught failures in the review's run, and a common regression could flood the log of CI before the sweeps' summary; the default hook should be kept quiet for the panics of the probes and their checks, which the bounded list reports.
+2. **The case's piece sizes copied for each probe** (`tests/robustness/probes.rs`, priority 3): `with_pieces` built a new `Vec<u64>` for every variant and adapter, bytes in memory included, which read through no reader, so for a valid fixture of 4 KiB of zeros with 4,096 explicit sizes the two reader adapters copied 4.25 GiB of sizes in one case; the sizes should be made once a case and shared by fresh readers.
+3. **The plan's figure called variants** (`docs/plans/plan-init-project.md`, priority 3): the first run's 1,202,568 counts the adapters' probes, of 396,293 variants of the 65 fixtures, 400,856 with the fixtures' further cases, each through three adapters; the plan, `test-kit.md` and this log should call the figure probes.
+
+**Online check.** The standard library's documentation of `std::panic::catch_unwind`: "If a custom panic hook has been set, it will be invoked before the panic is caught, before unwinding". Of `std::panic::set_hook`: "The panic hook is invoked when a thread panics, but before the panic runtime is invoked", the default hook "prints a message to standard error and generates a backtrace if requested", "The panic hook is a global resource", and `take_hook` gives back the hook that is set. Of `PanicHookInfo::location`: it "will currently always return `Some`, but this may change in future versions", so a failure without a place keeps its message alone. Of `std::thread::LocalKey`: `get`, `set` and `replace` of a thread-local `Cell` and `set` and `take` of a `RefCell`, stable since 1.73.0. Of the slice's `partition_point`: it returns "the index of the first element of the second partition" of a slice "partitioned according to the given predicate", performing "a kind of binary search", which the ends of the pieces, none before the one before it, are for `end <= position`.
+
+**How each was shown.** A scratch copy of the staged tree and one of the fixed tree, each with its own target folder, ran the sweeps in release, as at the first review. For finding 2, a fixture of 4 KiB of zeros with a case of 4,096 sizes of 1 joined each copy, whose sweeps a scratch edit held to that case alone, timed under `/usr/bin/time -l` at a load of about 5 to 25. For finding 3, a scratch crate on the staged tree's kit counted the fixtures, their cases and their variants through `places` and `variants`.
+
+| Finding | Shown on the staged tree | Shown on the fixed tree | Done |
+|---|---|---|---|
+| 1. Caught panics written past the list's bound | The panic planted in `Error::to_record` for an error of 7 bytes read, as at the first review, failed 156 probes, 50 of them listed; standard error held 157 lines with "panicked at", the default hook's for the 156 caught panics and the run's own failure, in 14,835 bytes, and under `RUST_BACKTRACE=1` 157 backtraces in 59,665 bytes | The same 156 failures, 50 listed, each with the panic's place, such as `ac3/signature, case default, cut at 7, reader: the checks panicked at crates/cc-media-probe/src/error/live.rs:189:5: planted`; standard error held the run's own failure alone, in 327 bytes, and under `RUST_BACKTRACE=1` its one backtrace, in 541 bytes | `caught` moves to `tests/robustness/panics.rs`, whose hook, put by the first `caught` in front of the hook that is set, notes the place of a panic while `caught` runs its work on that thread and hands every other panic to the hook before it; the failure gives the panic's place and message |
+| 2. The case's piece sizes copied for each probe | The case's 208,896 probes, 69,632 variants through three adapters, took 219.9 s and 219.8 s in two runs, at a largest resident set of about 39 MB | 26.7 s and 26.9 s, at the same largest resident set; with the pieces shared but each read walking the ends from the first, 121.1 s | Each case makes its `Pieces` once, whose clones share the pieces' ends, and gives them to each probe's reader through `with_shared_pieces`, beside `with_pieces`; bytes in memory build no reader; a read finds its piece by a binary search of the ends |
+| 3. The plan's figure called variants | The scratch crate counted 65 fixtures with 70 cases, 396,293 variants, 400,856 under each case of their fixture, and 1,202,568 probes through the three adapters, the review's figures | — | The plan's record of task 19, `test-kit.md` section 9 and this log's entries of task 19 and its review call the figure probes, with the variants and cases that make it |
+
+**Found while fixing:**
+- **A read's walk over the sizes.** Each read walked the case's sizes from the first to find its piece, so a probe that reads n bytes in n pieces of one byte walked about n²/2 sizes; for finding 2's case the walk cost as much again as the copies, 94 seconds of the 193 that the fix saves. The pieces now keep their ends, which a read searches with `partition_point`.
+
+**Choices made without asking,** for the maintainer's review, open at G3.6:
+- **A caught panic's place in the listed failure, not its backtrace:** the place is the first line that the default hook wrote, and a backtrace for each of the 50 listed would bound the flood at 50 rather than end it.
+- **The hook put once in front of the hook that is set, and kept,** handing every panic outside `caught` on, rather than set and taken back around each probe, since the hook is a global resource and the sweeps' own failure, and any panic of the sweeps' code or of the watchdog's thread, keeps the default hook's message.
+- **`Pieces` share their ends through an `Arc`,** which `with_shared_pieces` hands to a reader, beside `with_pieces`, which the golden tests and the examples keep, rather than a reader that borrows the sizes, which would give `FaultingReader` and `Faults` a lifetime parameter in every test that names their types.
+
+**Changed output.** None: the fixes change the test kit's readers, the sweeps' target and documents, and no report changes.
+
+**Plants.** In a scratch copy of the fixed tree's kit with its own target folder, whose reader tests and examples passed with nothing planted, each defect planted alone in the readers failed their tests:
+
+| Planted | Failed |
+|---|---|
+| A read at a piece's end kept in that piece, the search's `<=` made `<` | 6 of the 11 reader tests, both new ones among them, and the examples of `FaultingReader` and `Faults` |
+| The first size repeating past the ends in place of the last | 4 reader tests, both new ones among them, and the example of `Pieces` |
+| The ends wrapping past the largest offset in place of saturating | `pieces_find_the_piece_of_a_position_as_a_walk_from_the_first_size_does` |
+| Shared pieces left unused | 3 reader tests, `readers_of_shared_pieces_cut_where_readers_of_their_sizes_do` among them, and the examples of `FaultingReader` and `Faults` |
+
+Task 19's seven plants in the library, run again in a scratch copy of the fixed tree, each failed the sweeps through its own rule, with the same counts as at the task and at the first review: 208 probes that panicked, each now listed with the panic's place, such as `ac3/signature, case default, value 0x64 at 7, bytes: the probe panicked at crates/cc-media-probe/src/toy/file_header.rs:35:3: planted`, 1,703 heap peaks past what was charged, 2,932 usages past the working-memory limit, 820,653 counts of bytes read short of the bytes delivered, 5,635 usages past the read limit and 531,101 records that read back as another, and the probe that never ends stopped by the watchdog's thread after 60 seconds.
+
+**Plan revision 147:** Phase 3, task 19, the record of the review and the first run's figure of probes; the status line; Appendix E. No rule of `CLAUDE.md` changed.
+
+**Documents updated:** the plan; this log, the figure of probes in task 19's entry and its review's; `docs/design/test-kit.md` section 5, the shared pieces, and section 9's task 19, the figure of probes and the second review; the rustdoc of `Pieces`, whose example clones its pieces, and of `with_shared_pieces`; and the docs of the sweeps' target's modules, `panics.rs` among them. `CLAUDE.md`, `CONTRIBUTING.md` and `docs/design/limits.md`, which already called the figure probes, state nothing that the fixes change.
+
+**Verification.**
+- `cargo test --workspace --all-features`, as the full check runs it: 2,122 tests pass, 2 more than after the first review: the kit's tests of the pieces' search against a walk from the first size and of readers of shared pieces.
+- `node scripts/check.ts`: all checks passed, the sweeps among them, whose run made 1,202,568 probes and found none that broke a rule, with the library's line coverage at 98.49%, `detect/` at 98.85%, `codecs/` at 100%, `input/` at 98.72% and `utilities/` at 98.05%, and the command-line tool's at 100%, as before, since no library code changed.
+- `cargo clippy` finds nothing in the sweeps' target with every feature and without `zlib`, nor in the test kit's targets, nor in either for the Windows target.
+- `cargo deny --locked check`, with version 0.21.0 as in CI: advisories, bans, licenses and sources ok.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- the readers', the values' and the ID3v2 skip's fuzz targets and their seeds, the text conversion among them, and a route of the toy codec's target through the assembler, for task 20, which seeds detection from the fixtures through `Fixture::seeds()`, the three ties among them;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the access unit delimiters of the NAL-unit runs, a second before any coded slice making an access unit without a coded picture, which the maintainer chose on 2026-12-06 to leave for G3.6 (`detection.md` section 2);
+- `docs/guide/spec-map.md`, the skeleton covering detection, with the test that every module of `detect/` is on it (plan section 5.5, Phase 3, Docs), and `docs/design/architecture.md`, before G3.6;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the maintainer's review of the fixes of task 19's second review;
+- detection's rules, which read each range to the length that decides it whole, so that a prefix that rules every entry out, such as `OggS` and a byte of 1, ends a probe with `SourceFailed` where a forward-only source fails after it, which the maintainer chose on 2026-12-07 to leave for G3.6 (`detection.md` section 2);
+- the six other children of the EBML header that RFC 8794 allows once, which the Matroska check leaves unread, for G3.6 (`detection.md` section 2);
+- G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, and the GS.1 of `serde_json` 1.0.157 among them.

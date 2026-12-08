@@ -54,6 +54,8 @@ export const SCRIPT_DUPLICATES_STEP = 'script duplicate code (R36)';
 export const RUST_TESTS_STEP = 'tests';
 /** The step that lints and tests the library alone without `zlib` (plan Phase 3, task 14). */
 export const WITHOUT_ZLIB_STEP = 'library without zlib (test-kit.md section 4.3)';
+/** The truncation and mutation sweeps, run in release (plan Phase 3, task 19). */
+export const ROBUSTNESS_STEP = 'robustness sweeps (plan section 9.2)';
 /** Coverage. */
 export const COVERAGE_STEP = 'coverage (R28)';
 /** Rust documentation. */

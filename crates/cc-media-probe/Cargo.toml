@@ -59,6 +59,18 @@ required-features = ["serde", "tokio", "futures-io", "zlib"]
 name = "measured_peak"
 harness = false
 
+# The truncation and mutation sweeps of plan section 9.2: each fixture of the test kit cut short and mutated at
+# the places of its bytes that the harness sweeps, probed through bytes in memory, a seekable and a forward-only
+# reader under each of its cases, each probe's usage, reads, round trip and measured heap peak checked. It runs
+# without the test harness, since the measured peak's allocator counts globally, and only where a command names
+# it, `test = false`: `node scripts/check.ts` runs it in release and lints it by name, since `--all-targets` passes
+# over such a target (the maintainer's choices on 2026-12-07, plan Phase 3, task 19).
+[[test]]
+name = "robustness"
+harness = false
+test = false
+required-features = ["serde"]
+
 # The tests of the public surface as a dependent crate sees it: the traits of `api.md` section 3.3 and the entry
 # points that leave a reader with its caller, which the guidelines checklist names (plan Phase 2, task 13).
 [[test]]

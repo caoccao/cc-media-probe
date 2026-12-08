@@ -16,7 +16,8 @@
 */
 
 //! The body of a fixture: headings, lines of bytes with their comments, and the regions that `@seed` and `@end`
-//! mark.
+//! mark, with the runs of bytes that its repeats wrote, which the truncation and mutation harness reads (plan Phase
+//! 3, task 19).
 
 use super::constants::{ASSIGNMENT, END, SEED};
 use super::error::{SyntaxError, SyntaxErrorKind};
@@ -35,6 +36,7 @@ use super::route::{Route, RouteMembers};
 /// let body = parse(text)?.body;
 /// assert_eq!(body.bytes, b"\x00\x01abab");
 /// assert!(body.regions.is_empty());
+/// assert_eq!((body.repeats[0].start, body.repeats[0].count), (2, 2));
 /// # Ok(())
 /// # }
 /// ```
@@ -44,6 +46,40 @@ pub struct Body {
   pub bytes: Vec<u8>,
   /// The regions, in the order of the body.
   pub regions: Vec<Region>,
+  /// The runs that repeats wrote, each item written more than once, in the order of the body.
+  pub repeats: Vec<Repeat>,
+}
+
+/// A run of bytes that a repeat wrote: its item, written more than once from `start`.
+///
+/// ```
+/// # fn main() -> Result<(), cc_media_probe_testkit::syntax::SyntaxError> {
+/// use cc_media_probe_testkit::syntax::{Repeat, parse};
+///
+/// let text = "description: a padded field\nsource: a section\ntarget: toy\noutcome: report\n---\n## A section\n\
+///             01 # a field\n00 * 4096 # the padding\n";
+/// let repeat = Repeat { start: 1, item_length: 1, count: 4096 };
+/// assert_eq!(parse(text)?.body.repeats, [repeat]);
+/// assert_eq!(repeat.end(), 4097);
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Repeat {
+  /// The offset of its first byte.
+  pub start: usize,
+  /// The length of its item.
+  pub item_length: usize,
+  /// How many times its item is written, at least twice.
+  pub count: usize,
+}
+
+impl Repeat {
+  /// The offset after its last byte, which the body's bound keeps within `usize`.
+  #[must_use]
+  pub fn end(&self) -> usize {
+    self.item_length.saturating_mul(self.count).saturating_add(self.start)
+  }
 }
 
 /// A range of the body's bytes that is a seed of its own, such as a codec header that a container embeds.
@@ -88,6 +124,7 @@ struct Open {
 pub(crate) fn assemble_body<'text>(lines: impl IntoIterator<Item = (usize, &'text str)>) -> Result<Body, SyntaxError> {
   let mut bytes = Vec::new();
   let mut regions = Vec::new();
+  let mut repeats = Vec::new();
   let mut open: Option<Open> = None;
   let mut heading = false;
   for (number, text) in lines {
@@ -110,7 +147,7 @@ pub(crate) fn assemble_body<'text>(lines: impl IntoIterator<Item = (usize, &'tex
         if !heading {
           return Err(SyntaxErrorKind::BytesBeforeHeading.at(number));
         }
-        assemble_items(items, &mut bytes).map_err(|kind| kind.at(number))?;
+        assemble_items(items, &mut bytes, &mut repeats).map_err(|kind| kind.at(number))?;
       }
     }
   }
@@ -120,7 +157,11 @@ pub(crate) fn assemble_body<'text>(lines: impl IntoIterator<Item = (usize, &'tex
   if bytes.is_empty() {
     return Err(SyntaxErrorKind::NoBytes.at(0));
   }
-  Ok(Body { bytes, regions })
+  Ok(Body {
+    bytes,
+    regions,
+    repeats,
+  })
 }
 
 /// Applies one directive at `(position, line)`: `@seed` opens a region there with the route its `name=value` words

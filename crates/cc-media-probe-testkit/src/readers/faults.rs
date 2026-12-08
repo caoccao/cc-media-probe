@@ -77,8 +77,15 @@ impl Faults {
 
   /// Cuts the input into pieces of `sizes`, in order from byte 0, the last repeating.
   #[must_use]
-  pub fn with_pieces(mut self, sizes: &[usize]) -> Faults {
-    self.pieces = Pieces::new(sizes);
+  pub fn with_pieces(self, sizes: &[usize]) -> Faults {
+    self.with_shared_pieces(Pieces::new(sizes))
+  }
+
+  /// Cuts the input into `pieces`, made once, whose clones share their ends: the readers of many probes cut at the
+  /// same pieces this way without copying them.
+  #[must_use]
+  pub fn with_shared_pieces(mut self, pieces: Pieces) -> Faults {
+    self.pieces = pieces;
     self
   }
 

@@ -17,8 +17,9 @@
 
 //! The test kit's own tests: the text format and what it refuses, the layout of the fixtures' folder, the two
 //! sample fixtures against second transcriptions of their bytes, the toy format's builders and the toy fixtures
-//! against them, the writers against the specifications' vectors, the readers with their faults, and the paths of
-//! generated test files, with a folder of its own for each test that writes files.
+//! against them, the writers against the specifications' vectors, the readers with their faults, the paths of
+//! generated test files, with a folder of its own for each test that writes files, each fixture's seeds by name,
+//! and the places and variants of the truncation and mutation harness.
 
 #[cfg(test)]
 mod generated;
@@ -30,6 +31,10 @@ mod readers;
 mod samples;
 #[cfg(test)]
 mod scratch;
+#[cfg(test)]
+mod seeds;
+#[cfg(test)]
+mod sweep;
 #[cfg(test)]
 mod syntax;
 #[cfg(test)]

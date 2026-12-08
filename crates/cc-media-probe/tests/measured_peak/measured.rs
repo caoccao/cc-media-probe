@@ -53,7 +53,7 @@ static ALLOCATOR: PeakAlloc = PeakAlloc;
 
 /// The stated fixed overhead: what a probe allocates outside the budget's account, each part bounded by a constant
 /// that no input or limit moves, the report's record and its list of reasons under construction among them, and the
-/// error's own box (`docs/design/limits.md` section 5).
+/// error's own box (`docs/design/limits.md` section 6).
 const OVERHEAD: u64 = 64 * 1_024;
 
 /// What a probe must have done for its peak to stand for a workload.

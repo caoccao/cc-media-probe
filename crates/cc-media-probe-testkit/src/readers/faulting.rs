@@ -23,6 +23,7 @@ use std::error::Error;
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom};
 
 use super::faults::Faults;
+use super::pieces::Pieces;
 
 /// A reader with faults, around any standard-library reader.
 ///
@@ -80,6 +81,14 @@ impl<Inner> FaultingReader<Inner> {
   #[must_use]
   pub fn with_pieces(mut self, sizes: &[usize]) -> FaultingReader<Inner> {
     self.faults = self.faults.with_pieces(sizes);
+    self
+  }
+
+  /// Cuts the input into `pieces`, made once, whose clones share their ends: the readers of many probes cut at the
+  /// same pieces this way without copying them.
+  #[must_use]
+  pub fn with_shared_pieces(mut self, pieces: Pieces) -> FaultingReader<Inner> {
+    self.faults = self.faults.with_shared_pieces(pieces);
     self
   }
 

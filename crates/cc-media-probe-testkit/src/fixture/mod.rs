@@ -16,12 +16,14 @@
 */
 
 //! Fixtures as tests reach them (plan section 7.1): read by name from the fixtures' folder, `fixtures/` in the kit's
-//! own manifest folder, with the places of their expectations.
+//! own manifest folder, with the places of their expectations and their seeds by name (plan section 9.5).
 
 mod constants;
 mod load;
 mod location;
+mod seed;
 
 pub use constants::PARTS;
 pub use load::{Fixture, FixtureError};
 pub use location::{Expectation, Layout, expectation_path, fixture_path, folder, layout, layout_of, names};
+pub use seed::Seed;

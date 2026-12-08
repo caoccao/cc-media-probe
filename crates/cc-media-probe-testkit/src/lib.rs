@@ -25,14 +25,17 @@
 //!   start-code emulation from a NAL unit's payload, and the toy format's builders (section 5);
 //! - [`readers`]: a reader that counts what it is asked for, and one that cuts its reads at fixed bytes and fails
 //!   on purpose (section 5);
+//! - [`sweep`]: the truncation and mutation harness, the places of a fixture's bytes that it sweeps and the variants
+//!   of the bytes there, which the library's `robustness` test target probes (plan section 9.2);
 //! - [`generated`]: the paths of the generated test files below `target/test-files/` and of their recipes (plan
 //!   section 9.1, `docs/guide/test-files.md`).
 //!
-//! Later tasks add the container builders as their formats arrive, and each fixture's seeds by name with the
-//! truncation and mutation harness (plan Phase 3, task 19).
+//! Each fixture gives its seeds by name too, which the seed check of plan Phase 3, task 20, runs (section 6.1).
+//! Later tasks add the container builders as their formats arrive.
 
 pub mod builder;
 pub mod fixture;
 pub mod generated;
 pub mod readers;
+pub mod sweep;
 pub mod syntax;

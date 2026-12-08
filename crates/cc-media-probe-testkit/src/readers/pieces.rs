@@ -21,8 +21,16 @@
 //! library's requests. The library may join short reads before its parsers see them, so pieces test the joining,
 //! and a header split across deliveries is a matter of the fixture's own bytes, such as a stream's packets
 //! (`docs/design/test-kit.md` section 2.3).
+//!
+//! The pieces are made once, and their clones share the ends of the pieces rather than copy them, so that the
+//! readers of every probe of a case cut at the same pieces, and a read finds its piece by a binary search of the
+//! ends. The sweeps copied a case's sizes into each probe's reader, and each read walked them from the first, until
+//! the second review of plan Phase 3, task 19, found the copies for a case of thousands of sizes.
 
-/// The sizes of the pieces, in order from byte 0, the last repeating; without sizes, a read is not cut.
+use std::sync::Arc;
+
+/// The sizes of the pieces, in order from byte 0, the last repeating; without sizes, a read is not cut. A clone
+/// shares the pieces' ends with the pieces that it clones.
 ///
 /// ```
 /// use cc_media_probe_testkit::readers::Pieces;
@@ -33,37 +41,42 @@
 /// assert_eq!(pieces.room(50), Some(6));
 /// let mut buffer = [0; 64];
 /// assert_eq!(pieces.cut(44, &mut buffer).len(), 4);
+/// assert_eq!(pieces.clone().room(50), Some(6));
 /// assert_eq!(Pieces::default().room(50), None);
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Pieces {
-  /// The sizes, each at least 1.
-  sizes: Vec<u64>,
+  /// The end of each piece of the sizes, from byte 0, none before the one before it.
+  ends: Arc<[u64]>,
+  /// The size of the last piece, which repeats past the last end; `None` without sizes.
+  last: Option<u64>,
 }
 
 impl Pieces {
   /// The pieces of `sizes`, each taken as at least 1.
   #[must_use]
   pub fn new(sizes: &[usize]) -> Pieces {
-    Pieces {
-      sizes: sizes
-        .iter()
-        .map(|size| u64::try_from(*size).unwrap_or(u64::MAX).max(1))
-        .collect(),
-    }
+    let mut end = 0_u64;
+    let ends = sizes
+      .iter()
+      .map(|size| {
+        end = end.saturating_add(at_least_one(*size));
+        end
+      })
+      .collect();
+    let last = sizes.last().map(|size| at_least_one(*size));
+    Pieces { ends, last }
   }
 
   /// The bytes from `position` to the end of its piece, or `None` where reads are not cut.
   #[must_use]
   pub fn room(&self, position: u64) -> Option<u64> {
-    let mut end = 0_u64;
-    for size in &self.sizes {
-      end = end.saturating_add(*size);
-      if let Some(room) = end.checked_sub(position).filter(|room| *room > 0) {
-        return Some(room);
-      }
+    let index = self.ends.partition_point(|end| *end <= position);
+    if let Some(end) = self.ends.get(index) {
+      return end.checked_sub(position);
     }
-    let last = *self.sizes.last()?;
+    let last = self.last?;
+    let end = self.ends.last().copied().unwrap_or_default();
     let into = position.saturating_sub(end).checked_rem(last)?;
     last.checked_sub(into)
   }
@@ -75,6 +88,11 @@ impl Pieces {
     };
     shortened(buffer, room)
   }
+}
+
+/// A piece's `size`, taken as at least 1.
+fn at_least_one(size: usize) -> u64 {
+  u64::try_from(size).unwrap_or(u64::MAX).max(1)
 }
 
 /// The first `room` bytes of `buffer`, or all of it when it is no longer.
