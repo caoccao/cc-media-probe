@@ -17,7 +17,8 @@
 
 //! The units of the weak signatures' runs that the review of the second part of plan Phase 3, task 18, read, each
 //! judged by the bytes read as soon as they decide it (`docs/design/detection.md` sections 5.3 and 6): a NAL unit
-//! header whose last bytes are zeros, a second temporal delimiter of AV1, a later ADTS frame's field read in part, and
+//! header whose last bytes are zeros, a second temporal delimiter of AV1, a second access unit delimiter of the NAL-unit
+//! runs, which the maintainer chose at G3.6 to rule out, a later ADTS frame's field read in part, and
 //! the lengths and counts that the bytes read fix before their structure is whole: DTS's `nuExtSSHeaderSize`, and
 //! TrueHD's substream count and the entries of its substream directory after one that sets its extra word.
 
@@ -81,6 +82,39 @@ fn rules_out_a_temporal_delimiter_after_the_run_s_first() {
   // a temporal unit that holds a sequence header and no frame header
   let headerless = [&av1[..15], &[0x12, 0x00]].concat();
   assert_eq!(detected(&headerless).outcome(), &DetectionOutcome::Unknown);
+}
+
+#[test]
+fn rules_out_a_second_access_unit_delimiter_of_a_network_abstraction_unit_run() {
+  // H.264: a delimiter, `nal_unit_type` 9, whose `primary_pic_type` is 7
+  let avc_delimiter = [0x00, 0x00, 0x00, 0x01, 0x09, 0xF0];
+  let avc = fixture(&Format::H264);
+  // G3.6: two delimiters before the fixture, which the review of the second part of task 18 read identify at `High`
+  let twice = [&avc_delimiter[..], &avc_delimiter, &avc].concat();
+  assert_eq!(detected(&twice).outcome(), &DetectionOutcome::Unknown);
+  // a second after the sequence parameter set
+  let after = [&avc_delimiter[..], &avc[..13], &avc_delimiter].concat();
+  assert_eq!(detected(&after).outcome(), &DetectionOutcome::Unknown);
+  let once = [&avc_delimiter[..], &avc].concat();
+  assert_eq!(identified(&detected(&once)), Some((Format::H264, Confidence::HIGH)));
+  // H.265: `AUD_NUT` with `nuh_layer_id` 0, and with 1, which a decoder of a profile of annex A ignores
+  let hevc_delimiter = [0x00, 0x00, 0x00, 0x01, 0x46, 0x01, 0x50];
+  let hevc_layer_delimiter = [0x00, 0x00, 0x00, 0x01, 0x46, 0x09, 0x50];
+  let hevc_sets = &fixture(&Format::H265)[10..];
+  let twice = [&hevc_delimiter[..], &hevc_delimiter, hevc_sets].concat();
+  assert_eq!(detected(&twice).outcome(), &DetectionOutcome::Unknown);
+  let layered = [&hevc_delimiter[..], &hevc_layer_delimiter, hevc_sets].concat();
+  assert_eq!(identified(&detected(&layered)), Some((Format::H265, Confidence::HIGH)));
+  let layered = [&hevc_layer_delimiter[..], &hevc_delimiter, hevc_sets].concat();
+  assert_eq!(identified(&detected(&layered)), Some((Format::H265, Confidence::HIGH)));
+  // H.266: `AUD_NUT`, of which an AU holds at most one whatever its `nuh_layer_id`
+  let vvc_delimiter = [0x00, 0x00, 0x00, 0x01, 0x00, 0xA1, 0x28];
+  let vvc_layer_delimiter = [0x00, 0x00, 0x00, 0x01, 0x01, 0xA1, 0x28];
+  let vvc = fixture(&Format::H266);
+  let twice = [&vvc_delimiter[..], &vvc_layer_delimiter, &vvc].concat();
+  assert_eq!(detected(&twice).outcome(), &DetectionOutcome::Unknown);
+  let once = [&vvc_layer_delimiter[..], &vvc].concat();
+  assert_eq!(identified(&detected(&once)), Some((Format::H266, Confidence::HIGH)));
 }
 
 #[test]

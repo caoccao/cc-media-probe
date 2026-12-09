@@ -249,12 +249,12 @@ impl<Raw: RawSequential> InternalSource for Window<Raw> {
     Ok(self.held(position, buffer).unwrap_or(Delivery::Bytes(0)))
   }
 
+  /// What the pinned prefix or the ring holds: while detection reads, the ring is empty, so the pinned prefix alone,
+  /// whose bytes detection reads again once a read failed, since a read pins every byte before the one it asked for
+  /// (`Holdings`).
   fn read_now(&mut self, _budget: &mut Budget, position: u64, buffer: &mut [u8]) -> Option<Delivery> {
     if buffer.is_empty() {
       return Some(Delivery::Bytes(0));
-    }
-    if self.detecting {
-      return None;
     }
     self.held(position, buffer)
   }
@@ -382,7 +382,12 @@ mod tests {
     assert_eq!(read(&mut window, 6, 3), (Delivery::Bytes(2), vec![6, 7]));
     assert_eq!(window.bytes_read(), 8);
     assert_eq!(read(&mut window, 8, 1), (Delivery::Unavailable, Vec::new()));
-    assert_eq!(window.read_now(&mut unbounded(), 0, &mut [0; 2]), None);
+    // While detection reads, what the source holds at once is the pinned prefix, and nothing beyond it.
+    assert_eq!(
+      window.read_now(&mut unbounded(), 7, &mut [0; 2]),
+      Some(Delivery::Bytes(1))
+    );
+    assert_eq!(window.read_now(&mut unbounded(), 8, &mut [0; 2]), None);
     assert_eq!(window.bytes_read(), 8);
     window.end_detection();
     assert_eq!(

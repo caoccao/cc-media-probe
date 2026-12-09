@@ -34,8 +34,9 @@ impl Prober {
   ///
   /// An ending of the ordered procedure of `api.md` section 5.1 without a report: `SourceFailed` for a file that
   /// cannot be opened or a source that fails, `UnknownFormat`, `FormatNotDetermined`, `UnsupportedFormat`,
-  /// `FeatureDisabled` or `NoStreamInventory`. Until the detection inventory of plan Phase 3, the bytes of every
-  /// file match nothing, so a file that opens gives `UnknownFormat`.
+  /// `FeatureDisabled` or `NoStreamInventory`. A failure leaves detection's outcome standing where
+  /// [`SourceFailed`](crate::ErrorKind::SourceFailed) says. Until plan Phase 5 adds the walk of a first format, a
+  /// format that detection identifies gives `UnsupportedFormat`.
   ///
   /// ```no_run
   /// # fn main() -> Result<(), cc_media_probe::Error> {
@@ -97,7 +98,8 @@ impl Prober {
   /// # Errors
   ///
   /// `SourceFailed` for a file that cannot be opened or that fails, and nothing else: every outcome of detection,
-  /// a detect-only format included, is a `Detection`.
+  /// a detect-only format included, is a `Detection`. A failure leaves detection's outcome standing where
+  /// [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
   ///
   /// ```no_run
   /// # fn main() -> Result<(), cc_media_probe::Error> {
@@ -117,6 +119,7 @@ impl Prober {
   /// # Errors
   ///
   /// `SourceFailed` for a reader that fails, and nothing else.
+  /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
   pub fn detect_reader<Reader: Read + Seek>(&self, reader: Reader) -> Result<Detection, Error> {
     self.run_blocking(connect::seekable(reader), None)
   }
@@ -127,6 +130,7 @@ impl Prober {
   /// # Errors
   ///
   /// `SourceFailed` for a reader that fails, and nothing else.
+  /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
   pub fn detect_stream<Reader: Read>(&self, reader: Reader) -> Result<Detection, Error> {
     self.run_blocking(connect::forward(reader), None)
   }
@@ -156,6 +160,7 @@ impl Prober {
   /// # Errors
   ///
   /// `SourceFailed` for a source that fails, and nothing else.
+  /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
   pub fn detect_source<Source: PositionalSource>(&self, source: Source) -> Result<Detection, Error> {
     self.run_blocking(connect::positional(source), None)
   }

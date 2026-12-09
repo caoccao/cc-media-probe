@@ -85,10 +85,10 @@ pub(crate) async fn fill_rest<Source: InternalSource, Space: Room + ?Sized>(
   mut done: usize,
 ) -> Result<Filled, Failure> {
   while let Some(rest) = buffer.get_mut(done..).filter(|rest| !rest.is_empty()) {
-    let delivery = source.read_at(budget, advanced(position, done), rest).await;
-    #[cfg(any(fuzzing, cc_media_probe_repository))]
-    let delivery = delivery.map_err(|failure| failure.after(done));
-    let delivery = delivery?;
+    let delivery = source
+      .read_at(budget, advanced(position, done), rest)
+      .await
+      .map_err(|failure| failure.after(done))?;
     if gives_way(delivery, budget, room) {
       continue;
     }

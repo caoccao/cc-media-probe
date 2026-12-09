@@ -17,12 +17,14 @@
 
 //! The tests of the corpus that the seed check writes (`common/corpus.rs`, `docs/design/test-kit.md` section 6.4):
 //! each seed's file name, the fuzzer's inputs kept, two seeds of one file and a name that no file system holds
-//! refused before anything is removed, a symbolic link never followed, writers that run at once on one corpus, and
-//! an unreadable folder named. Each test writes into a folder of its own, which no concurrent run shares, as the
-//! review of plan Phase 3, task 20, asked, which read four runs at a time delete each other's corpus; its second
-//! review found that writers on one corpus, as two fuzz runs' seed checks are, failed each other.
+//! refused before anything is removed, a symbolic link never followed, writers that run at once on one corpus, an
+//! unreadable folder named, and an operation that Windows refuses tried again. Each test writes into a folder of its
+//! own, which no concurrent run shares, as the review of plan Phase 3, task 20, asked, which read four runs at a time
+//! delete each other's corpus; its second review found that writers on one corpus, as two fuzz runs' seed checks are,
+//! failed each other, and the gate review of revision 156 found them fail each other on Windows.
 
 use std::fs;
+use std::io;
 use std::panic::{self, UnwindSafe};
 use std::path::Path;
 use std::sync::Barrier;
@@ -101,7 +103,9 @@ fn writers_that_run_at_once_on_one_corpus_each_publish_whole_seeds() {
     })
     .collect();
   // Eight writers start together and write the same seeds ten times each, as eight fuzz runs' seed checks would,
-  // each after fifty stale seeds that every writer removes, so that two writers remove one file.
+  // each after fifty stale seeds that every writer removes, so that two writers remove one file. A stale seed is
+  // written as the writer waits for a removal that is pending, which Windows refuses until it ends, as the gate
+  // review of revision 156 read seven of eight writers fail there.
   let writers = 8;
   let start = Barrier::new(writers);
   let finished: Vec<bool> = thread::scope(|scope| {
@@ -111,7 +115,7 @@ fn writers_that_run_at_once_on_one_corpus_each_publish_whole_seeds() {
           start.wait();
           for _ in 0..10 {
             for path in &stale {
-              fs::write(path, b"stale").unwrap();
+              corpus::settled(|| fs::write(path, b"stale")).unwrap();
             }
             corpus::write(&corpus, &seeds);
           }
@@ -129,6 +133,35 @@ fn writers_that_run_at_once_on_one_corpus_each_publish_whole_seeds() {
   }
   assert_eq!(listed(&corpus), ["probe", "toy"]);
   assert_eq!(listed(&corpus.join("toy")).len(), 20);
+}
+
+#[test]
+fn a_refusal_is_tried_again_on_windows_alone() {
+  // Two refusals, then success: Windows takes each refusal for another writer's removal that is pending, while
+  // elsewhere the first refusal is the result.
+  let mut calls = 0;
+  let result = corpus::settled(|| {
+    calls += 1;
+    if calls <= 2 {
+      Err(io::Error::from(io::ErrorKind::PermissionDenied))
+    } else {
+      Ok(calls)
+    }
+  });
+  if cfg!(windows) {
+    assert_eq!(result.unwrap(), 3);
+  } else {
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(calls, 1);
+  }
+  // Any other error is the result at once, on every platform.
+  let mut calls = 0;
+  let result: io::Result<()> = corpus::settled(|| {
+    calls += 1;
+    Err(io::Error::from(io::ErrorKind::NotFound))
+  });
+  assert_eq!(result.unwrap_err().kind(), io::ErrorKind::NotFound);
+  assert_eq!(calls, 1);
 }
 
 #[test]

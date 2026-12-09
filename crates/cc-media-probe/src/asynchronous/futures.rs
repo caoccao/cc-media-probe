@@ -77,6 +77,7 @@ pub async fn probe_stream<Reader: AsyncRead + Unpin>(reader: Reader) -> Result<M
 /// # Errors
 ///
 /// `SourceFailed` for a reader that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 pub async fn detect_reader<Reader: AsyncRead + AsyncSeek + Unpin>(reader: Reader) -> Result<Detection, Error> {
   Prober::new().futures().detect_reader(reader).await
 }
@@ -87,6 +88,7 @@ pub async fn detect_reader<Reader: AsyncRead + AsyncSeek + Unpin>(reader: Reader
 /// # Errors
 ///
 /// `SourceFailed` for a reader that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 pub async fn detect_stream<Reader: AsyncRead + Unpin>(reader: Reader) -> Result<Detection, Error> {
   Prober::new().futures().detect_stream(reader).await
 }

@@ -32,7 +32,11 @@
 //! that the bytes held already give no room, which its third review read; and the last bytes before the largest
 //! offset, a chain that ends there, the IDs at the root and a box smaller than its header, which its fourth review
 //! read, and a box's type asked for only while it can still be `uuid`, and the largest offset as where reading
-//! stopped once the input holds the byte before it, which its fifth review read.
+//! stopped once the input holds the byte before it, which its fifth review read; and the decisions of G3.6, a
+//! second access unit delimiter of the NAL-unit runs, a second of a child that the EBML header holds once and the
+//! bytes before a read that fails, with the sources of the inventory's rules, which plan section 5.5 requires; and the
+//! bytes that a failing source holds and the probe that asks it nothing more, which the review of G3.6's items read,
+//! and the blocks that the store takes back from it one at a time, which its second review read.
 
 mod boundaries;
 mod checks;
@@ -51,6 +55,7 @@ mod probes;
 mod reading;
 mod runs;
 mod scans;
+mod sources;
 mod store;
 mod subtitles;
 mod support;

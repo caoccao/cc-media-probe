@@ -16,9 +16,12 @@
 */
 
 //! `BlockCache`, the seekable path: positional reads of a raw input through a cache of aligned blocks (plan section
-//! 8.7), so that a walk that reads a file's end, or reads a range twice, asks its input once for each block. A
-//! pending read is asked again with the same range, since the future holds it until it is ready (`api.md` section
-//! 9.3, "Repeated requests").
+//! 8.7), so that a walk that reads a file's end, or reads a range twice, is served from the cache while the block that
+//! holds the range stays there: the cache holds at most `CACHED_BLOCKS` blocks, reuses the one used least recently, and
+//! gives back its optional blocks to a buffer that the probe requires, after which a range of a block that left is
+//! read and charged again, as the review of G3.6's items asked of the guide that said otherwise. A pending read is
+//! asked again with the same range, since the future holds it until it is ready (`api.md` section 9.3, "Repeated
+//! requests").
 //!
 //! Each read of the input is clamped to the read allowance before it is issued (plan section 7.5, "Limits are
 //! exact"). Once the allowance is used up, the input's stated length, which is exact without a read (`api.md`
@@ -151,6 +154,10 @@ impl<Raw: RawPositional> InternalSource for BlockCache<Raw> {
 
   fn reclaim(&mut self, budget: &mut Budget) -> bool {
     self.blocks.reclaim(budget)
+  }
+
+  fn give_back_sparing(&mut self, budget: &mut Budget, from: u64, to: u64) -> bool {
+    self.blocks.give_back_sparing(budget, from, to)
   }
 
   fn release(&mut self, budget: &mut Budget) {

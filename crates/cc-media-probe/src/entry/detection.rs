@@ -30,6 +30,7 @@ use crate::{Detection, Error, Prober};
 /// # Errors
 ///
 /// `SourceFailed` for a file that cannot be opened or that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 ///
 /// ```no_run
 /// # fn main() -> Result<(), cc_media_probe::Error> {
@@ -48,6 +49,7 @@ pub fn detect_file(path: impl AsRef<Path>) -> Result<Detection, Error> {
 /// # Errors
 ///
 /// `SourceFailed` for a reader that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 ///
 /// ```
 /// # fn main() -> Result<(), cc_media_probe::Error> {
@@ -66,6 +68,7 @@ pub fn detect_reader<Reader: Read + Seek>(reader: Reader) -> Result<Detection, E
 /// # Errors
 ///
 /// `SourceFailed` for a reader that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 ///
 /// ```no_run
 /// # fn main() -> Result<(), cc_media_probe::Error> {
@@ -101,6 +104,7 @@ pub fn detect_bytes(bytes: &[u8]) -> Result<Detection, Error> {
 /// # Errors
 ///
 /// `SourceFailed` for a source that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 pub fn detect_source<Source: PositionalSource>(source: Source) -> Result<Detection, Error> {
   Prober::new().detect_source(source)
 }

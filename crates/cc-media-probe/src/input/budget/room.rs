@@ -17,7 +17,8 @@
 
 //! `Room`, what gives back optional memory when a buffer that the probe requires does not fit (plan section 7.5,
 //! "Optional memory gives way"): every internal source, whose block cache holds its blocks beyond the first only to
-//! save reads; the record of a walk's parts (`completeness::Shortfalls`), whose reasons that wait for the stream
+//! save reads, and `Sparing`, a source's room for the buffer of a read, which spares the read's bytes where the
+//! source asks its input nothing more; the record of a walk's parts (`completeness::Shortfalls`), whose reasons that wait for the stream
 //! inventory hold their details' texts only for the report; `Rooms`, two rooms that give back in order; and
 //! `NoOptionalMemory`, for a conversion that runs where no source is open, as the values' fuzzing entry point
 //! converts.
@@ -35,6 +36,28 @@ pub(crate) trait Room {
 impl<Source: InternalSource> Room for Source {
   fn make_room(&mut self, budget: &mut Budget) -> bool {
     self.reclaim(budget)
+  }
+}
+
+/// The room of a source for a buffer that the read of the bytes from `from` to `to` requires: its optional memory,
+/// which a source that asks its input nothing more gives back one block at a time, sparing those bytes
+/// (`InternalSource::reclaim_for`), as the second review of G3.6's items asked of detection's reads.
+pub(crate) struct Sparing<'source, Source> {
+  source: &'source mut Source,
+  from: u64,
+  to: u64,
+}
+
+impl<'source, Source> Sparing<'source, Source> {
+  /// The room of `source` for a buffer of the read of the bytes from `from` to `to`.
+  pub(crate) fn new(source: &'source mut Source, from: u64, to: u64) -> Sparing<'source, Source> {
+    Sparing { source, from, to }
+  }
+}
+
+impl<Source: InternalSource> Room for Sparing<'_, Source> {
+  fn make_room(&mut self, budget: &mut Budget) -> bool {
+    self.source.reclaim_for(budget, self.from, self.to)
   }
 }
 

@@ -35,13 +35,22 @@
 //! removed: the second review of plan Phase 3, task 20, found that one writer created a seed's file between another's
 //! removal of it and its creation, and the maintainer chose on 2026-12-08 to publish atomically rather than take a
 //! lock. A writer that stops midway can leave its file in the root, where no target reads it.
+//!
+//! Windows removes a file only once the last handle to it closes, and refuses to open, remove or replace the file
+//! until then (the remarks of `DeleteFileW`), which the standard library's `remove_file` calls there. So a writer
+//! that removes a stale seed while another writer's removal of it is pending, or that renames over a seed that another
+//! writer is replacing, is refused there, as the gate review of revision 156 read seven of eight writers fail on both
+//! Windows runners. On Windows, a refusal is taken for such a pending removal and the operation is tried again until
+//! it succeeds or the file is gone, for at most ten seconds, after which the refusal fails the writer with its path.
 
 use std::collections::BTreeSet;
 use std::fs::{self, DirEntry, OpenOptions};
-use std::io::{ErrorKind, Write};
+use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 /// The variable that makes the seed check write the corpus.
 pub const WRITE_CORPUS: &str = "CC_MEDIA_PROBE_WRITE_CORPUS";
@@ -52,6 +61,11 @@ const PREFIX: &str = "seed.";
 /// The prefix of the file that a writer writes a seed to before it renames it into place, which is no seed's, so
 /// that no writer removes another's, and which this process's number and a count of its files follow.
 const WRITING_PREFIX: &str = ".writing.";
+
+/// How long an operation on a file is tried again while Windows refuses it for a removal that is pending.
+const PENDING_REMOVAL: Duration = Duration::from_secs(10);
+/// The pause before an operation that Windows refused is tried again.
+const RETRY_PAUSE: Duration = Duration::from_millis(1);
 
 /// The files that this process wrote, which number the next.
 static WRITTEN: AtomicUsize = AtomicUsize::new(0);
@@ -165,12 +179,29 @@ fn publish(corpus: &Path, path: &Path, input: &[u8]) {
     .write_all(input)
     .unwrap_or_else(|error| panic!("{}: {error}", written.display()));
   drop(file);
-  fs::rename(&written, path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+  settled(|| fs::rename(&written, path)).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
 }
 
-/// Removes the file at `path`, where one is: another writer may have removed it first.
+/// The result of `operation` on a file, tried again on Windows while it is refused, as it is while another writer's
+/// removal of the file is pending, until it succeeds, fails otherwise, or has been refused for `PENDING_REMOVAL`.
+/// Elsewhere a removal takes the file's name at once (POSIX `unlink`), so a refusal is final.
+pub fn settled<Value>(mut operation: impl FnMut() -> io::Result<Value>) -> io::Result<Value> {
+  let started = Instant::now();
+  loop {
+    match operation() {
+      Err(error)
+        if cfg!(windows) && error.kind() == ErrorKind::PermissionDenied && started.elapsed() < PENDING_REMOVAL =>
+      {
+        thread::sleep(RETRY_PAUSE);
+      }
+      result => return result,
+    }
+  }
+}
+
+/// Removes the file at `path`, where one is: another writer may have removed it first, or may be removing it.
 fn remove(path: &Path) {
-  match fs::remove_file(path) {
+  match settled(|| fs::remove_file(path)) {
     Ok(()) => {}
     Err(error) if error.kind() == ErrorKind::NotFound => {}
     Err(error) => panic!("{}: {error}", path.display()),

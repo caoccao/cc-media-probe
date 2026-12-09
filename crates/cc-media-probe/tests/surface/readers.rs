@@ -18,8 +18,8 @@
 //! Every entry point takes its reader or source by value, and a caller who passes `&mut` of it keeps it (C-RW-VALUE,
 //! `api.md` sections 4.1, 4.4 and 9.1): a blocking reader, a forward-only reader and a positional source, and the
 //! async readers of both runtimes and an async source. A forward-only reader is left after exactly the bytes that
-//! the probe counts as read. Until the detection inventory, every input gives the error `UnknownFormat` or the
-//! outcome `Unknown`, and nothing is read.
+//! the probe counts as read. Each input, `not a media file`, matches no entry of the detection inventory, so it gives
+//! the error `UnknownFormat` or the outcome `Unknown`.
 
 use std::io::{self, Cursor, Read};
 use std::pin::Pin;

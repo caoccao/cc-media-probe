@@ -23,6 +23,15 @@
 //! end ends the last NAL unit (annex B.2), so a unit whose header the bytes hold is whole where the input ends after
 //! it, as the review of the G3.5 proposal asked.
 //!
+//! A second access unit delimiter before a coded slice rules the run out, as AV1's run rules out a second temporal
+//! delimiter, which the maintainer chose at G3.6 on 2026-12-09: an access unit holds a coded picture and at most one
+//! delimiter, its first NAL unit (H.264 section 7.4.1.2.3, which annexes F and G keep; H.265 sections 7.4.2.4.4 and
+//! F.7.4.2.4.4; H.266 sections 7.4.2.4.3 and 7.4.2.4.4), so two delimiters with no coded slice between them stand in
+//! one access unit without a picture. In H.265 only the delimiters with `nuh_layer_id` 0 count, since a decoder of
+//! a profile of annex A ignores the others in finding where an access unit starts (section 7.4.2.4.4, note 3). A run
+//! of three units that holds a sequence parameter set, which no coded slice precedes, has no room for a coded slice
+//! between two delimiters, so a second delimiter in the run rules it out.
+//!
 //! A NAL unit ends before the first byte-aligned 0x000000 or 0x000001 after its first byte (annex B.2,
 //! `NumBytesInNALunit`), zero bytes may follow it up to the next start code prefix, and no NAL unit holds 0x000002, or
 //! 0x000003 before a byte above 0x03 (H.264, section 7.4.1; H.265 and H.266, section 7.4.2). So a unit is searched for
@@ -44,12 +53,13 @@
 //! bytes held would put it, which may be bytes that another rule read inside the unit.
 
 use crate::detect::constants::video::{
-  AVC_DEPTH_EXTENSION_LENGTH, AVC_DEPTH_TYPE, AVC_EXTENDED_TYPES, AVC_EXTENSION_LENGTH, AVC_INVALID_TYPES,
-  AVC_NONZERO_REFERENCE_TYPES, AVC_REFERENCE_BITS, AVC_SEQUENCE_PARAMETER_SET, AVC_SLICE_TYPES, AVC_TYPE_BITS,
-  AVC_ZERO_REFERENCE_TYPES, EMULATION_PREVENTION, EMULATION_PREVENTION_BYTE, FORBIDDEN_THIRD_BYTE, HEVC_LAYER_BITS,
-  HEVC_SEQUENCE_PARAMETER_SET, HEVC_STEP_TYPES, HEVC_SWITCHING_TYPES, HEVC_TYPE_BITS, HEVC_VALID_TYPES, HEVC_VCL_TYPES,
-  HEVC_ZERO_TEMPORAL_TYPES, LARGEST_AVC_HEADER, NETWORK_ABSTRACTION_UNIT_RUN, START_CODE, START_CODE_ZEROS,
-  TEMPORAL_BITS, TWO_BYTE_HEADER, VVC_LARGEST_LAYER, VVC_LAYER_BITS, VVC_SEQUENCE_PARAMETER_SET, VVC_TYPE_BITS,
+  AVC_ACCESS_UNIT_DELIMITER, AVC_DEPTH_EXTENSION_LENGTH, AVC_DEPTH_TYPE, AVC_EXTENDED_TYPES, AVC_EXTENSION_LENGTH,
+  AVC_INVALID_TYPES, AVC_NONZERO_REFERENCE_TYPES, AVC_REFERENCE_BITS, AVC_SEQUENCE_PARAMETER_SET, AVC_SLICE_TYPES,
+  AVC_TYPE_BITS, AVC_ZERO_REFERENCE_TYPES, EMULATION_PREVENTION, EMULATION_PREVENTION_BYTE, FORBIDDEN_THIRD_BYTE,
+  HEVC_ACCESS_UNIT_DELIMITER, HEVC_LAYER_BITS, HEVC_SEQUENCE_PARAMETER_SET, HEVC_STEP_TYPES, HEVC_SWITCHING_TYPES,
+  HEVC_TYPE_BITS, HEVC_VALID_TYPES, HEVC_VCL_TYPES, HEVC_ZERO_TEMPORAL_TYPES, LARGEST_AVC_HEADER,
+  NETWORK_ABSTRACTION_UNIT_RUN, START_CODE, START_CODE_ZEROS, TEMPORAL_BITS, TWO_BYTE_HEADER,
+  VVC_ACCESS_UNIT_DELIMITER, VVC_LARGEST_LAYER, VVC_LAYER_BITS, VVC_SEQUENCE_PARAMETER_SET, VVC_TYPE_BITS,
   VVC_VALID_TYPES, VVC_VCL_TYPES, VVC_ZERO_TEMPORAL_TYPES,
 };
 use crate::detect::evaluation::Evaluation;
@@ -64,6 +74,8 @@ use crate::detect::view::{View, sum};
 enum Kind {
   SequenceParameterSet,
   Slice,
+  /// An access unit delimiter that counts toward the rule of one in an access unit.
+  Delimiter,
   Other,
 }
 
@@ -121,10 +133,8 @@ fn avc_header(fields: &mut Fields) -> Header {
     fields.skip(u32::try_from(rest).unwrap_or(u32::MAX));
     length = length.saturating_add(extension);
   }
-  (
-    kind.map(|kind| classify(kind == AVC_SEQUENCE_PARAMETER_SET, AVC_SLICE_TYPES.contains(&kind))),
-    length,
-  )
+  let types = (AVC_SEQUENCE_PARAMETER_SET, AVC_SLICE_TYPES, AVC_ACCESS_UNIT_DELIMITER);
+  (kind.map(|kind| classify(kind, types, true)), length)
 }
 
 /// Records the rules of section 7.4.2.2 of H.265 and H.266 that a header alone decides for `nuh_temporal_id_plus1`:
@@ -153,10 +163,8 @@ fn hevc_header(fields: &mut Fields) -> Header {
   let base = fields.read(HEVC_LAYER_BITS) == Some(0);
   let nonzero = |kind: u32| HEVC_SWITCHING_TYPES.contains(&kind) || (base && HEVC_STEP_TYPES.contains(&kind));
   temporal_rules(fields, kind, HEVC_ZERO_TEMPORAL_TYPES, nonzero);
-  (
-    kind.map(|kind| classify(kind == HEVC_SEQUENCE_PARAMETER_SET, HEVC_VCL_TYPES.contains(&kind))),
-    TWO_BYTE_HEADER,
-  )
+  let types = (HEVC_SEQUENCE_PARAMETER_SET, HEVC_VCL_TYPES, HEVC_ACCESS_UNIT_DELIMITER);
+  (kind.map(|kind| classify(kind, types, base)), TWO_BYTE_HEADER)
 }
 
 /// `forbidden_zero_bit`, `nuh_reserved_zero_bit`, `nuh_layer_id` of at most 55, `nal_unit_type` and
@@ -169,18 +177,24 @@ fn vvc_header(fields: &mut Fields) -> Header {
   let kind = fields.read(VVC_TYPE_BITS);
   fields.check(kind.map(|kind| VVC_VALID_TYPES.contains(&kind)));
   temporal_rules(fields, kind, VVC_ZERO_TEMPORAL_TYPES, |_| false);
-  (
-    kind.map(|kind| classify(kind == VVC_SEQUENCE_PARAMETER_SET, VVC_VCL_TYPES.contains(&kind))),
-    TWO_BYTE_HEADER,
-  )
+  let types = (VVC_SEQUENCE_PARAMETER_SET, VVC_VCL_TYPES, VVC_ACCESS_UNIT_DELIMITER);
+  (kind.map(|kind| classify(kind, types, true)), TWO_BYTE_HEADER)
 }
 
-/// The kind of a unit that is a sequence parameter set, a coded slice, or neither.
-fn classify(sequence_parameter_set: bool, slice: bool) -> Kind {
-  match (sequence_parameter_set, slice) {
-    (true, _) => Kind::SequenceParameterSet,
-    (false, true) => Kind::Slice,
-    (false, false) => Kind::Other,
+/// A codec's types of the sequence parameter set, of the coded slices and of the access unit delimiter.
+type Types = (u32, &'static [u32], u32);
+
+/// The kind of a unit of the type `kind` among a codec's `types`: a sequence parameter set, a coded slice, an access
+/// unit delimiter where `counted` says that it counts toward the rule of one in an access unit, or none of them.
+fn classify(kind: u32, (sequence_parameter_set, slices, delimiter): Types, counted: bool) -> Kind {
+  if kind == sequence_parameter_set {
+    Kind::SequenceParameterSet
+  } else if slices.contains(&kind) {
+    Kind::Slice
+  } else if counted && kind == delimiter {
+    Kind::Delimiter
+  } else {
+    Kind::Other
   }
 }
 
@@ -322,7 +336,7 @@ fn first_header(view: &View) -> Result<(usize, bool), Evaluation> {
 /// bytes held do not fix. A unit whose end, or a sequence that no NAL unit holds, begins inside its header is no unit,
 /// the run's last unit's included: the unit waits for the bytes that show whether one does. A unit whose type is read
 /// and is no sequence parameter set is known to be of another kind, so that the run's last rules the run out where
-/// none came before.
+/// none came before. A delimiter that counts, after another, is no unit.
 fn byte_stream(view: &View, header_length: usize, largest: usize, header: fn(&mut Fields) -> Header) -> Evaluation {
   let (first, placed) = match first_header(view) {
     Ok(first) => first,
@@ -333,6 +347,7 @@ fn byte_stream(view: &View, header_length: usize, largest: usize, header: fn(&mu
     .requiring()
     .ended_by_the_input(header_length);
   let mut parameter_set = false;
+  let mut delimiter = false;
   run(view, first, &shape, |view, offset, position| {
     if position == 0 && !placed {
       view.available(view.end(), 1);
@@ -340,7 +355,7 @@ fn byte_stream(view: &View, header_length: usize, largest: usize, header: fn(&mu
     }
     let mut fields = Fields::at(view, offset, largest);
     let (kind, header_length) = header(&mut fields);
-    if kind == Some(Kind::Slice) && !parameter_set {
+    if kind == Some(Kind::Slice) && !parameter_set || kind == Some(Kind::Delimiter) && delimiter {
       return Unit::Invalid;
     }
     if kind.is_some_and(|kind| kind != Kind::SequenceParameterSet) {
@@ -366,6 +381,7 @@ fn byte_stream(view: &View, header_length: usize, largest: usize, header: fn(&mu
         parameter_set = true;
         shape.hold(position);
       }
+      delimiter |= kind == Some(Kind::Delimiter);
       if position.saturating_add(1) == NETWORK_ABSTRACTION_UNIT_RUN {
         return Unit::Valid(header_length);
       }

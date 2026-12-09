@@ -61,6 +61,7 @@ macro_rules! reader_methods {
       /// # Errors
       ///
       /// `SourceFailed` for a reader that fails, and nothing else.
+      /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
       pub async fn detect_reader<Reader: AsyncRead + AsyncSeek + Unpin>(
         &self,
         reader: Reader,
@@ -79,6 +80,7 @@ macro_rules! reader_methods {
       /// # Errors
       ///
       /// `SourceFailed` for a reader that fails, and nothing else.
+      /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
       pub async fn detect_stream<Reader: AsyncRead + Unpin>(&self, reader: Reader) -> Result<Detection, Error> {
         self
           .prober

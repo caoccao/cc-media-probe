@@ -173,6 +173,7 @@ src/detect/tests/probes.rs
 src/detect/tests/reading.rs
 src/detect/tests/runs.rs
 src/detect/tests/scans.rs
+src/detect/tests/sources.rs
 src/detect/tests/store.rs
 src/detect/tests/subtitles.rs
 src/detect/tests/support.rs
@@ -331,6 +332,7 @@ src/input/counted.rs
 src/input/delivery.rs
 src/input/fill.rs
 src/input/futures.rs
+src/input/holdings.rs
 src/input/internal.rs
 src/input/memory.rs
 src/input/mod.rs

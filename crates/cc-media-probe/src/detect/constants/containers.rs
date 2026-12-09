@@ -21,6 +21,10 @@
 pub(crate) const EBML_MAGIC: &[u8] = &[0x1A, 0x45, 0xDF, 0xA3];
 /// The Element ID of `DocType`, with its marker (RFC 8794, section 11.2.6).
 pub(crate) const DOCUMENT_TYPE_IDENTIFIER: usize = 0x4282;
+/// The Element IDs, with their markers, of the other children of the EBML header that it holds at most once, each of
+/// `maxOccurs` 1 (RFC 8794, sections 11.1.6.5 and 11.2.2 to 11.2.8): `EBMLVersion`, `EBMLReadVersion`,
+/// `EBMLMaxIDLength`, `EBMLMaxSizeLength`, `DocTypeVersion` and `DocTypeReadVersion`.
+pub(crate) const ONCE_IDENTIFIERS: [usize; 6] = [0x4286, 0x42F7, 0x42F2, 0x42F3, 0x4287, 0x4285];
 /// The longest Element ID within an EBML header (RFC 8794, section 8.1).
 pub(crate) const LONGEST_HEADER_IDENTIFIER: usize = 4;
 /// The longest variable-size integer (RFC 8794, section 4).

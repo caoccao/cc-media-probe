@@ -15,13 +15,20 @@
 * limitations under the License.
 */
 
-// The offline checks of the specification tables (plan section 5.2), run by `node scripts/check.ts`.
+// The offline checks of the specification tables (plan section 5.2) and of the specification map (section 5.5), run
+// by `node scripts/check.ts`.
 
 import { checkDeliverables } from './deliverables/check.ts';
 import { checkDocuments } from './documents/check.ts';
 import { checkRfcs } from './rfc/check.ts';
+import { checkSpecificationMap } from './spec-map/check.ts';
 
 /** The findings of every specification table in `root`, whose files Git lists as `files`. */
 export function checkSpecifications(root: string, files: readonly string[]): string[] {
-  return [...checkRfcs(root, files), ...checkDocuments(root), ...checkDeliverables(root)];
+  return [
+    ...checkRfcs(root, files),
+    ...checkDocuments(root),
+    ...checkDeliverables(root),
+    ...checkSpecificationMap(root, files),
+  ];
 }

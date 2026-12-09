@@ -96,7 +96,9 @@ pub trait AsyncPositionalSource {
   ///
   /// # Errors
   ///
-  /// The error with which the source failed. `ErrorKind::Interrupted` is retried; any other error ends the probe.
+  /// The error with which the source failed. `ErrorKind::Interrupted` is retried; after any other error the library
+  /// asks the source nothing more, and the error ends the probe save where detection's outcome stands, as the rule of
+  /// failures of [`PositionalSource`](crate::source::PositionalSource) says.
   fn poll_read_at(
     self: Pin<&mut Self>,
     context: &mut Context<'_>,
@@ -109,8 +111,8 @@ pub trait AsyncPositionalSource {
   ///
   /// # Errors
   ///
-  /// The error with which the source failed. `ErrorKind::Interrupted` is retried, as for a read; any other error
-  /// ends the probe.
+  /// The error with which the source failed. `ErrorKind::Interrupted` is retried, as for a read; any other error ends
+  /// the probe as a read's does.
   fn poll_length(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<Option<u64>>>;
 }
 

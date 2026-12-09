@@ -43,6 +43,18 @@
 //! judges it again. A read that starts a few bytes past the bytes held reads those bytes too (`Held::read_from`). Each
 //! pass forgets the reads that a limit refused in the last, so that the pass that learns nothing, which asks for every
 //! range that a rule still lacks, keeps the limit that refused each (`Refusals`).
+//!
+//! A read that fails keeps the bytes that the source delivered before it, and the rules are judged again over what the
+//! source holds, read without asking its input: the blocks that its cache filled and the pinned prefix, which a read
+//! fills with bytes that the store never takes (`Holdings`). Where the bytes held then decide every rule, so that none
+//! waits, detection ends with their outcome, as the checks do, which ask for no byte past one that decides them;
+//! otherwise the failure ends it. The maintainer chose so at G3.6 on 2026-12-09, after the review of the task's fourth
+//! part read `OggS` and a byte of 1, which rule every entry out, end a probe with `SourceFailed` where a forward-only
+//! source failed after them, since each rule reads its range to the length that decides it whole; the review of
+//! G3.6's items read the rules after the one whose read failed wait for bytes that the source held. The store's room
+//! for a read spares the range that it reads (`Sparing`): where the source asks its input nothing more, a buffer that
+//! does not fit takes back the cache's blocks one at a time and never one that holds a byte of that range, as the
+//! maintainer chose at the second review of G3.6's items, which read the holdings keep every block from the store.
 
 use super::checks::{Check, Position, State};
 use super::classify::{Classified, Hints, classify};
@@ -51,7 +63,9 @@ use super::held::Held;
 use super::judgment::{Judgment, judge_rule, rules};
 use super::procedure::{Ending, Procedure};
 use super::view::Miss;
-use crate::input::{Budget, Failure, Filled, InternalSource, NoOptionalMemory, Refusal, Refused, fill};
+use crate::input::{
+  Budget, Failure, Filled, Holdings, InternalSource, NoOptionalMemory, Refusal, Refused, Sparing, fill,
+};
 use crate::utilities::{narrow, widen};
 
 /// The ranges that `judgment`, where it waits, lacked, each read on to the length that it waits for; where the rule
@@ -86,7 +100,7 @@ pub(crate) async fn detect<Source: InternalSource>(
   let read = read_rules(source, budget, &mut held).await;
   let classified = classify(&held, hints);
   held.release(budget);
-  read.map(|()| classified)
+  read.map(|_| classified)
 }
 
 /// What a probe's detection gives (plan section 8.3): its outcome where it names no candidate, the ending that the
@@ -103,7 +117,10 @@ pub(crate) enum Probed {
 
 /// Detects the format of `source` for a probe with `hints`, under `budget`, then runs the validation checks of the
 /// candidates that need one in their rank, over the same bytes held, which each check reads on as the rules read theirs
-/// (`docs/design/detection.md` section 10). The store is released with its charge however the probe's detection ends.
+/// (`docs/design/detection.md` section 10). Where detection's outcome stands after a read that failed, the checks read
+/// only what the source holds, and one that needs the input ends with that failure, since a probe asks a source
+/// nothing more once a read of it failed, as the maintainer chose at the review of G3.6's items (`Holdings`). The store
+/// is released with its charge however the probe's detection ends.
 pub(crate) async fn probe_detection<Source: InternalSource>(
   source: &mut Source,
   budget: &mut Budget,
@@ -111,13 +128,27 @@ pub(crate) async fn probe_detection<Source: InternalSource>(
 ) -> Probed {
   let mut held = Held::new(source.detection_reach());
   let probed = match read_rules(source, budget, &mut held).await {
-    Ok(()) => {
+    Ok(survived) => {
       let classified = classify(&held, hints);
       match Procedure::new(&classified, &held, hints) {
-        Some(mut procedure) => match run_checks(source, budget, &mut held, &mut procedure).await {
-          Ok(()) => Probed::Checked(procedure.ending(hints, &held)),
-          Err(failure) => Probed::Failed(failure, Some(procedure)),
-        },
+        Some(mut procedure) => {
+          let checked = match survived {
+            None => run_checks(source, budget, &mut held, &mut procedure).await,
+            Some(failure) => {
+              run_checks(
+                &mut Holdings::failed(source, failure),
+                budget,
+                &mut held,
+                &mut procedure,
+              )
+              .await
+            }
+          };
+          match checked {
+            Ok(()) => Probed::Checked(procedure.ending(hints, &held)),
+            Err(failure) => Probed::Failed(failure, Some(procedure)),
+          }
+        }
         None => Probed::Detected(classified),
       }
     }
@@ -176,43 +207,85 @@ pub(super) async fn checked<Source: InternalSource>(
 }
 
 /// Detects over `source` into `held`, under `budget`: the length that the source states, then passes until one learns
-/// nothing, each judging every rule in turn and reading the ranges that it lacks, those of a rule that learned
-/// something left to the next pass. The bytes held stay for the caller to classify, and to release with their charge.
+/// nothing (`pass`). The bytes held stay for the caller to classify, and to release with their charge. Gives the
+/// failure of a read that detection's outcome survived, where one did (`unless_decided`), which a probe keeps for the
+/// reads that follow.
 ///
 /// # Errors
 ///
-/// The failure of a read of `source`, or of the query of its length.
+/// The failure of a read of `source` where the bytes that it delivered before it, those that it holds among them, leave
+/// a rule waiting (`unless_decided`), or of the query of its length.
 pub(super) async fn read_rules<Source: InternalSource>(
   source: &mut Source,
   budget: &mut Budget,
   held: &mut Held,
-) -> Result<(), Failure> {
+) -> Result<Option<Failure>, Failure> {
   let length = source.length().await.map_err(|cause| Failure::new(None, cause))?;
   held.know_length(length);
   loop {
-    held.forget_refusals();
-    let mut learned = false;
-    for rule in rules() {
-      let Some(judgment) = judge_rule(rule, held) else {
-        continue;
-      };
-      for (from, to) in ranges(&judgment) {
-        if read_range(source, budget, held, from, to).await? {
-          learned = true;
-          break;
-        }
-      }
-    }
-    if !learned {
-      return Ok(());
+    match pass(source, budget, held).await {
+      Ok(true) => {}
+      Ok(false) => return Ok(None),
+      Err(failure) => return unless_decided(source, budget, held, failure).await,
     }
   }
+}
+
+/// One pass of detection over `source` into `held`, under `budget`: every rule judged in turn and the ranges that it
+/// lacks read, those of a rule that learned something left to the next pass. Says whether the pass learned anything.
+///
+/// # Errors
+///
+/// The failure of a read of `source`.
+async fn pass<Source: InternalSource>(
+  source: &mut Source,
+  budget: &mut Budget,
+  held: &mut Held,
+) -> Result<bool, Failure> {
+  held.forget_refusals();
+  let mut learned = false;
+  for rule in rules() {
+    let Some(judgment) = judge_rule(rule, held) else {
+      continue;
+    };
+    for (from, to) in ranges(&judgment) {
+      if read_range(source, budget, held, from, to).await? {
+        learned = true;
+        break;
+      }
+    }
+  }
+  Ok(learned)
+}
+
+/// The end of detection's reads after `failure`: passes over what `source` holds already (`Holdings`), the bytes that
+/// a read delivered into its blocks or its pinned prefix beside those that the store took, until one learns nothing,
+/// without asking the input again; then none where the bytes held decide every rule, so that none waits for a byte
+/// that the source failed to give, which gives back the failure that the outcome survived, and the failure otherwise.
+/// The rules after the one whose read failed have their turn so, as the review of G3.6's items asked, which read
+/// H.264 wait, behind a box's read that failed, for bytes that the source held.
+///
+/// # Errors
+///
+/// `failure`, where a rule waits.
+async fn unless_decided<Source: InternalSource>(
+  source: &mut Source,
+  budget: &mut Budget,
+  held: &mut Held,
+  failure: Failure,
+) -> Result<Option<Failure>, Failure> {
+  let mut holdings = Holdings::new(source);
+  while let Ok(true) = pass(&mut holdings, budget, held).await {}
+  let waiting = rules()
+    .any(|rule| judge_rule(rule, held).is_some_and(|judgment| matches!(judgment.evaluation, Evaluation::Pending(_))));
+  if waiting { Err(failure) } else { Ok(Some(failure)) }
 }
 
 /// Reads the bytes from `from` to `to` that `held` lacks, a gap between the ranges held at a time, and says whether
 /// detection learned anything: a byte, a new bound of the input's end, or its length. A byte that detection knows to
 /// lie past the input's end, or past a forward-only source's pinned prefix, is not asked for, and the store's room for
-/// a read takes back the source's optional blocks where it does not fit. A range that starts where two segments held
+/// a read takes back the source's optional blocks where it does not fit, sparing the bytes from the read's start to
+/// `to` where the source asks its input nothing more (`Sparing`). A range that starts where two segments held
 /// touch asks the store to join them (`Held::join_at`), which teaches the rule that asked for it the bytes after the
 /// boundary, or else names the working memory. The first read starts where the store joins
 /// it to the bytes before it (`Held::read_from`), and a refusal is kept at the first byte of the range that detection
@@ -224,7 +297,7 @@ async fn read_range<Source: InternalSource>(
   from: usize,
   to: usize,
 ) -> Result<bool, Failure> {
-  if let Some(joined) = held.join_at(budget, &mut *source, from) {
+  if let Some(joined) = held.join_at(budget, &mut Sparing::new(&mut *source, widen(from), widen(to)), from) {
     if !joined {
       held.limited_by(from, Refused::at(Refusal::WorkingMemory, widen(from)));
     }
@@ -236,7 +309,7 @@ async fn read_range<Source: InternalSource>(
   while at < to && !held.ended_by(at) && !held.beyond_reach(at) {
     let gap_end = held.next_held(at).map_or(to, |next| next.min(to));
     let count = gap_end.min(held.readable_end()).saturating_sub(at);
-    let Ok(index) = held.make_room(budget, &mut *source, at, count) else {
+    let Ok(index) = held.make_room(budget, &mut Sparing::new(&mut *source, widen(at), widen(to)), at, count) else {
       held.limited_by(at.max(lacked), Refused::at(Refusal::WorkingMemory, widen(at)));
       return Ok(learned);
     };
@@ -244,12 +317,13 @@ async fn read_range<Source: InternalSource>(
     // wait, so the tail is taken once.
     let buffer = held.tail(index, count);
     let filled = fill!(source, budget, &mut NoOptionalMemory, widen(at), buffer);
-    let filled = filled.inspect_err(|_| held.keep(budget, &mut *source, index, count, 0))?;
+    let mut room = Sparing::new(&mut *source, widen(at), widen(to));
+    let filled = filled.inspect_err(|failure| held.keep(budget, &mut room, index, count, failure.filled))?;
     let delivered = match filled {
       Filled::Complete => count,
       Filled::End(delivered) | Filled::Unavailable(delivered) | Filled::Limited(delivered, _) => delivered,
     };
-    held.keep(budget, &mut *source, index, count, delivered);
+    held.keep(budget, &mut room, index, count, delivered);
     learned |= delivered > 0;
     if let Filled::End(_) = filled {
       let end = at.saturating_add(delivered);

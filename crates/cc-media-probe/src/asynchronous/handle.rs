@@ -89,6 +89,7 @@ impl AsynchronousProber<'_> {
   /// # Errors
   ///
   /// `SourceFailed` for a source that fails, and nothing else.
+  /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
   pub async fn detect_source<Source: AsyncPositionalSource + Unpin>(&self, source: Source) -> Result<Detection, Error> {
     self.prober.run_awaited(connect::async_positional(source), None).await
   }

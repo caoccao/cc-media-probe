@@ -18,19 +18,81 @@
 //! The reads of detection (`docs/design/detection.md` section 5.1), as the review of the task's first part read them:
 //! the scan of a brand box's brands resumed past those that name nothing, the exact end that a read of the byte before
 //! an empty read shows, the optional blocks of a seekable source's cache taken back before the store of the bytes read
-//! is refused, and no room asked for a byte that no read can give.
+//! is refused, and no room asked for a byte that no read can give; and, as the maintainer chose at G3.6, the outcome
+//! of the bytes that a failing source delivered where they decide every rule, those that the source holds among them,
+//! which the review of G3.6's items read, and the probe that asks a source nothing more once a read of it failed,
+//! which the maintainer chose then, and the cache's blocks that the store of the bytes read takes back after it, one
+//! at a time and never the one that a read needs, which the maintainer chose at the second review.
 
-use std::io::Cursor;
+use std::cell::Cell;
+use std::io::{self, Cursor, Read};
+use std::rc::Rc;
 
-use super::fixtures::{boxed, ebml, file_type};
+use super::deciding::{Failing, through_failing};
+use super::fixtures::{boxed, ebml, file_type, fixture};
 use super::support::{detected, identified, unstated};
 use crate::completeness::{Reason, ReasonKind};
+use crate::detect::checks::Check;
 use crate::detect::classify::{Classified, Hints, classify};
 use crate::detect::held::Held;
-use crate::detect::reading::read_rules;
-use crate::input::{Budget, Memory, poll_once};
+use crate::detect::reading::{checked, read_rules};
+use crate::input::{Budget, Forward, Holdings, InternalSource, Memory, Window, poll_once};
 use crate::model::{Confidence, DetectionOutcome};
-use crate::{Detection, Format, Limit, Limits, Prober};
+use crate::source::PositionalSource;
+use crate::{Detection, ErrorKind, Format, Limit, Limits, Prober};
+
+/// A caller's input of `bytes` that fails every read from `failing` on and counts the reads that failed: a forward-only
+/// input from its position, and a positional one that states no length.
+struct Unplugging {
+  bytes: Vec<u8>,
+  failing: usize,
+  position: usize,
+  failures: Rc<Cell<usize>>,
+}
+
+impl Unplugging {
+  /// What a read of `buffer` at `position` gives.
+  fn serve(&mut self, position: usize, buffer: &mut [u8]) -> io::Result<usize> {
+    if position >= self.failing {
+      self.failures.set(self.failures.get().saturating_add(1));
+      return Err(io::Error::other("unplugged"));
+    }
+    let available = &self.bytes[position..self.failing];
+    let count = buffer.len().min(available.len());
+    buffer[..count].copy_from_slice(&available[..count]);
+    Ok(count)
+  }
+}
+
+impl Read for Unplugging {
+  fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+    let count = self.serve(self.position, buffer)?;
+    self.position = self.position.saturating_add(count);
+    Ok(count)
+  }
+}
+
+impl PositionalSource for Unplugging {
+  fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> io::Result<usize> {
+    self.serve(usize::try_from(position).unwrap(), buffer)
+  }
+
+  fn length(&mut self) -> io::Result<Option<u64>> {
+    Ok(None)
+  }
+}
+
+/// The input of `bytes` that fails from `failing` on, with the count of its reads that failed.
+fn unplugging(bytes: &[u8], failing: usize) -> (Unplugging, Rc<Cell<usize>>) {
+  let failures = Rc::new(Cell::new(0));
+  let input = Unplugging {
+    bytes: bytes.to_vec(),
+    failing,
+    position: 0,
+    failures: Rc::clone(&failures),
+  };
+  (input, failures)
+}
 
 /// The outcome of `detection` and the kind of its reason.
 fn outcome(detection: &Detection) -> (&DetectionOutcome, Option<&ReasonKind>) {
@@ -163,4 +225,150 @@ fn asks_for_no_byte_past_the_pinned_prefix() {
   };
   assert_eq!(classified, pinned);
   held.release(&mut budget);
+}
+
+#[test]
+fn keeps_the_outcome_of_the_bytes_before_a_failed_read_where_they_decide_every_rule() {
+  // G3.6: the three prefixes of the review of the task's fourth part, each of which rules every entry out, from a
+  // forward-only source that fails after them, which ended probes with `SourceFailed` where bytes in memory gave
+  // `UnknownFormat`
+  for bytes in [
+    &[0x00, 0x00, 0x00, 0x10, 0x01][..],
+    b"OggS\x01",
+    &[0x30, 0x26, 0xB2, 0x75, 0x00],
+  ] {
+    assert_eq!(through_failing(bytes.to_vec()), (ErrorKind::UnknownFormat, Vec::new()));
+    let detection = Prober::new().detect_stream(Failing(bytes.to_vec(), 0)).unwrap();
+    assert_eq!(detection.outcome(), &DetectionOutcome::Unknown);
+  }
+  // a fixture that the bytes hold whole, which rules every other entry out
+  let detection = Prober::new().detect_stream(Failing(fixture(&Format::Flac), 0)).unwrap();
+  assert_eq!(identified(&detection), Some((Format::Flac, Confidence::CERTAIN)));
+  // prefixes whose rules wait for the bytes that the read failed to give still end with the failure, the FLAC
+  // signature alone among them, whose bytes the ISO rules take for a box's size
+  for bytes in [&[0x47, 0x00][..], b"ID3\x09", b"fLaC"] {
+    assert_eq!(through_failing(bytes.to_vec()).0, ErrorKind::SourceFailed);
+    let error = Prober::new().detect_stream(Failing(bytes.to_vec(), 0)).unwrap_err();
+    assert_eq!(error.kind(), &ErrorKind::SourceFailed);
+  }
+}
+
+#[test]
+fn judges_the_rules_again_over_what_the_source_holds_after_a_failed_read() {
+  // The review of G3.6's items: a `free` box of 262 bytes whose header `00 00 01 06` H.264 reads as a start code and
+  // an SEI unit, ruled out by the `00 00 02` at offset 16, then `00 00 00 03`, a box smaller than its header, which
+  // rules the ISO family out. Bytes in memory give no format.
+  let mut bytes = boxed(b"free", &[0x99; 254]);
+  bytes[16..20].copy_from_slice(&[0, 0, 2, 0]);
+  bytes.extend([0, 0, 0, 3]);
+  assert_eq!(
+    Prober::new().detect_bytes(&bytes).unwrap().outcome(),
+    &DetectionOutcome::Unknown
+  );
+  // The read of the box after it fails at 266 before H.264 has its turn, whose bytes 8 to 16 the forward-only source
+  // pinned and the positional source's block holds: neither is asked again.
+  let (stream, failures) = unplugging(&bytes, 266);
+  let detection = Prober::new().detect_stream(stream).unwrap();
+  assert_eq!((detection.outcome(), failures.get()), (&DetectionOutcome::Unknown, 1));
+  let (source, failures) = unplugging(&bytes, 266);
+  let detection = Prober::new().detect_source(source).unwrap();
+  assert_eq!((detection.outcome(), failures.get()), (&DetectionOutcome::Unknown, 1));
+  let (stream, _) = unplugging(&bytes, 266);
+  assert_eq!(
+    Prober::new().probe_stream(stream).unwrap_err().kind(),
+    &ErrorKind::UnknownFormat
+  );
+  let (source, _) = unplugging(&bytes, 266);
+  assert_eq!(
+    Prober::new().probe_source(source).unwrap_err().kind(),
+    &ErrorKind::UnknownFormat
+  );
+  // A failure before the byte that rules H.264 out leaves it waiting, so the failure ends detection.
+  let (stream, _) = unplugging(&bytes, 18);
+  assert_eq!(
+    Prober::new().detect_stream(stream).unwrap_err().kind(),
+    &ErrorKind::SourceFailed
+  );
+  let (source, _) = unplugging(&bytes, 18);
+  assert_eq!(
+    Prober::new().detect_source(source).unwrap_err().kind(),
+    &ErrorKind::SourceFailed
+  );
+}
+
+#[test]
+fn takes_back_the_blocks_that_a_read_does_not_need_where_the_store_does_not_fit_beside_them_after_a_failure() {
+  // The second review of G3.6's items: `free` boxes of 262 and 65,274 bytes, the first as above, then `00 00 00 03`,
+  // which a source of unknown length delivers before its read at 65,540 fails. The holdings kept both blocks, so
+  // that the store had no room for the bytes 8 to 16 that H.264 waits for, which block 0 holds; at 131,230 bytes the
+  // cache's own rule, which keeps the block used last, gave back block 0 and kept the block of 4 bytes at 65,536.
+  let mut bytes = boxed(b"free", &[0x99; 254]);
+  bytes[16..20].copy_from_slice(&[0, 0, 2, 0]);
+  bytes.extend(boxed(b"free", &vec![0x99; 65_266]));
+  bytes.extend([0, 0, 0, 3]);
+  assert_eq!(bytes.len(), 65_540);
+  for limit in [131_230, 131_240, 1 << 20] {
+    let prober = Prober::new().with_limits(Limits::new().with_working_memory(limit));
+    let (source, failures) = unplugging(&bytes, 65_540);
+    let detection = prober.detect_source(source).unwrap();
+    assert_eq!(
+      (detection.outcome(), failures.get()),
+      (&DetectionOutcome::Unknown, 1),
+      "{limit}"
+    );
+    assert!(detection.usage().peak_working_memory() <= limit);
+    let (source, failures) = unplugging(&bytes, 65_540);
+    let error = prober.probe_source(source).unwrap_err();
+    assert_eq!(
+      (error.kind(), failures.get()),
+      (&ErrorKind::UnknownFormat, 1),
+      "{limit}"
+    );
+  }
+  // Where the working memory holds one block, the cache reuses block 0 for the read at 65,536 before the failure, so
+  // that no block holds the bytes that H.264 waits for, and the source is not asked for them again.
+  let prober = Prober::new().with_limits(Limits::new().with_working_memory(100_000));
+  let (source, failures) = unplugging(&bytes, 65_540);
+  let error = prober.detect_source(source).unwrap_err();
+  assert_eq!((error.kind(), failures.get()), (&ErrorKind::SourceFailed, 1));
+}
+
+#[test]
+fn asks_a_source_nothing_more_once_a_read_of_it_failed() {
+  // `OggS` and a version byte of 1 rule every entry out, so detection's outcome survives the failure at 5.
+  let (stream, failures) = unplugging(b"OggS\x01", 5);
+  let mut source = Window::new(Forward(stream));
+  let mut budget = Budget::new(&Limits::new());
+  let mut held = Held::new(source.detection_reach());
+  let survived = poll_once(read_rules(&mut source, &mut budget, &mut held))
+    .unwrap()
+    .unwrap()
+    .unwrap();
+  assert_eq!((survived.position, failures.get()), (Some(5), 1));
+  // A check that a probe runs then, here the ISO family's, which reads the type of a box whose size is `OggS`, ends
+  // with that failure where it needs the input, which is not asked again.
+  let mut holdings = Holdings::failed(&mut source, survived);
+  let failure = poll_once(checked(&mut holdings, &mut budget, &mut held, Check::Iso))
+    .unwrap()
+    .unwrap_err();
+  assert_eq!(
+    (failure.position, failure.cause.to_string()),
+    (Some(5), "unplugged".to_owned())
+  );
+  assert_eq!(failures.get(), 1);
+  held.release(&mut budget);
+  source.release(&mut budget);
+}
+
+#[test]
+fn ends_a_probe_with_the_outcome_that_survived_a_failure_where_its_candidates_need_no_read() {
+  // AMR's magic, `#!AMR` and a line feed, identifies it, and a rule's read after it fails at 6: the probe names AMR,
+  // a format that this release does not probe, after the procedure of its candidate over what the source holds.
+  let (stream, failures) = unplugging(&fixture(&Format::Amr)[..6], 6);
+  let error = Prober::new().probe_stream(stream).unwrap_err();
+  assert_eq!(
+    (error.kind(), error.format()),
+    (&ErrorKind::UnsupportedFormat, Some(&Format::Amr))
+  );
+  assert_eq!(failures.get(), 1);
 }

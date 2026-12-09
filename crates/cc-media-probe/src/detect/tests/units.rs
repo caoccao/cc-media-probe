@@ -219,11 +219,12 @@ fn rules_out_a_run_whose_last_unit_cannot_be_the_one_that_it_must_hold() {
     detected(&[0x12, 0x00, 0x2A, 0x00, 0x2A]).outcome(),
     &DetectionOutcome::Unknown
   );
-  // two access unit delimiters of H.265 and the first byte of a third
-  let delimiters = [0, 0, 0, 1, 0x46, 0x01, 0, 0, 0, 1, 0x46, 0x01, 0, 0, 0, 1, 0x46];
-  let held = Held::holding(&delimiters, None, None);
+  // two prefix SEI NAL units of H.265 and the first byte of a third, where two access unit delimiters rule the run
+  // out by themselves since G3.6
+  let messages = [0, 0, 0, 1, 0x4E, 0x01, 0, 0, 0, 1, 0x4E, 0x01, 0, 0, 0, 1, 0x4E];
+  let held = Held::holding(&messages, None, None);
   assert!(matches!(classify(&held, &Hints::default()), Classified::Unknown));
-  assert_eq!(needed_under_a_limit(&delimiters[..16]), Some(18));
+  assert_eq!(needed_under_a_limit(&messages[..16]), Some(18));
   // two AC-3 syncframes and a third whose reserved `strmtyp` rules E-AC-3 out before its AC-3 header is whole
   let frames = [ac3(2), vec![0x0B, 0x77, 0xC0]].concat();
   assert_eq!(own(&Format::EnhancedAc3, &frames, false), Some(Evaluation::NoMatch));

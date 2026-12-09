@@ -98,6 +98,20 @@ pub(crate) trait InternalSource {
     false
   }
 
+  /// Gives back the source's optional memory for a buffer that the read of the bytes from `from` to `to` requires,
+  /// and says whether it gave any: what `reclaim` gives, save where the source asks its input nothing more, which
+  /// gives back one block at a time and spares those bytes (`Holdings`, `give_back_sparing`).
+  fn reclaim_for(&mut self, budget: &mut Budget, _from: u64, _to: u64) -> bool {
+    self.reclaim(budget)
+  }
+
+  /// Gives back one block of the source's cache that holds none of the bytes from `from` to `to`, the one that holds
+  /// the fewest bytes first, and says whether it gave one back: what a source that asks its input nothing more gives
+  /// for a read, since its blocks hold the only copy of their bytes (`Holdings`). Any other source holds none.
+  fn give_back_sparing(&mut self, _budget: &mut Budget, _from: u64, _to: u64) -> bool {
+    false
+  }
+
   /// Releases every buffer of the source and returns its charge, at the end of the probe.
   fn release(&mut self, _budget: &mut Budget) {}
 

@@ -81,7 +81,7 @@ export function plannedTables(plan: string): PlannedTables {
 }
 
 /** The lines from the heading that starts with `start` to the one that starts with `end`. */
-function section(lines: readonly string[], start: string, end: string): string[] {
+export function section(lines: readonly string[], start: string, end: string): string[] {
   const first = lines.findIndex((line) => line.startsWith(start));
   if (first < 0) {
     return [];
@@ -91,7 +91,7 @@ function section(lines: readonly string[], start: string, end: string): string[]
 }
 
 /** The cells of the rows of every table in `lines` whose header row is `header`. */
-function tableRows(lines: readonly string[], header: string): string[][] {
+export function tableRows(lines: readonly string[], header: string): string[][] {
   const rows: string[][] = [];
   let inside = false;
   for (const line of lines) {

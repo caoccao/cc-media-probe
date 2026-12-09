@@ -41,6 +41,7 @@ pub async fn probe_source<Source: AsyncPositionalSource + Unpin>(source: Source)
 /// # Errors
 ///
 /// `SourceFailed` for a source that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 pub async fn detect_source<Source: AsyncPositionalSource + Unpin>(source: Source) -> Result<Detection, Error> {
   Prober::new().asynchronous().detect_source(source).await
 }

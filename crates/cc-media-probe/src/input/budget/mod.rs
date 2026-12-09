@@ -17,8 +17,9 @@
 
 //! The budget of a probe (D16, plan section 7.5): `Budget`, its one account; the buffers of working memory, charged
 //! before they are reserved, in the three cases of their growth; `Segments`, the list in fixed-size segments;
-//! `Room`, what gives back optional memory, and `Rooms`, two that give back in order; `Workspace`, the budget and
-//! the room of a conversion; and the text and the lists that the report keeps, charged to the retained data.
+//! `Room`, what gives back optional memory, `Sparing`, a source's room for a read, and `Rooms`, two that give back
+//! in order; `Workspace`, the budget and the room of a conversion; and the text and the lists that the report keeps,
+//! charged to the retained data.
 
 mod account;
 mod constants;
@@ -44,7 +45,7 @@ pub(crate) use limbs::Workspace;
 pub(crate) use lists::Unlisted;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use room::Rooms;
-pub(crate) use room::{NoOptionalMemory, Room};
+pub(crate) use room::{NoOptionalMemory, Room, Sparing};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use segments::Drain;
 pub(crate) use segments::{Cursor, Segments};

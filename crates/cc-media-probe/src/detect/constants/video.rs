@@ -63,6 +63,8 @@ pub(crate) const AVC_DEPTH_EXTENSION_LENGTH: usize = 2;
 pub(crate) const LARGEST_AVC_HEADER: usize = 4;
 /// The sequence parameter set.
 pub(crate) const AVC_SEQUENCE_PARAMETER_SET: u32 = 7;
+/// The access unit delimiter (table 7-1), at most one in an access unit, its first NAL unit (section 7.4.1.2.3).
+pub(crate) const AVC_ACCESS_UNIT_DELIMITER: u32 = 9;
 
 /// The bits of `nal_unit_type` (H.265, section 7.3.1.2).
 pub(crate) const HEVC_TYPE_BITS: u32 = 6;
@@ -83,6 +85,9 @@ pub(crate) const HEVC_SWITCHING_TYPES: &[u32] = &[2, 3];
 pub(crate) const HEVC_STEP_TYPES: &[u32] = &[4, 5];
 /// The sequence parameter set.
 pub(crate) const HEVC_SEQUENCE_PARAMETER_SET: u32 = 33;
+/// `AUD_NUT`, the access unit delimiter (table 7-1), of which an access unit holds at most one with `nuh_layer_id`
+/// 0, its first NAL unit (section 7.4.2.4.4).
+pub(crate) const HEVC_ACCESS_UNIT_DELIMITER: u32 = 35;
 
 /// The bits of `nuh_layer_id` (H.266, section 7.3.1.2).
 pub(crate) const VVC_LAYER_BITS: u32 = 6;
@@ -103,6 +108,8 @@ pub(crate) const VVC_VCL_TYPES: &[u32] = &[0, 1, 2, 3, 7, 8, 9, 10];
 pub(crate) const VVC_ZERO_TEMPORAL_TYPES: &[u32] = &[7, 8, 9, 10, 12, 13, 14, 15, 21, 22];
 /// The sequence parameter set.
 pub(crate) const VVC_SEQUENCE_PARAMETER_SET: u32 = 15;
+/// `AUD_NUT`, the AU delimiter (table 5), at most one in an AU, its first NAL unit (section 7.4.2.4.3).
+pub(crate) const VVC_ACCESS_UNIT_DELIMITER: u32 = 20;
 
 /// The OBUs of a full run, a choice of the proposal.
 pub(crate) const OBU_RUN: usize = 3;

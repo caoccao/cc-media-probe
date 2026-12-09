@@ -26,7 +26,9 @@ use std::io;
 /// - **Interruptions.** `ErrorKind::Interrupted` is retried, from a read as the standard library's `read_exact`
 ///   retries it, and from `length()` alike.
 /// - **Failures.** Any other error ends the probe with the error of kind `SourceFailed`, which keeps it as its
-///   cause (R19).
+///   cause (R19), and the library asks the source nothing more. The one exception is a read of detection's after
+///   which the bytes that the library holds already decide every rule of detection: detection's outcome then
+///   stands, as [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 /// - **An empty buffer.** A read into an empty buffer returns 0 at any position and says nothing about the end, as
 ///   `Read::read` does. The library never makes such a read: a read that the remaining allowance would clamp to
 ///   zero bytes is not issued, so every 0 that the library receives answers a read of at least one byte.
@@ -78,15 +80,17 @@ pub trait PositionalSource {
   ///
   /// # Errors
   ///
-  /// The error with which the source failed. `ErrorKind::Interrupted` is retried; any other error ends the probe.
+  /// The error with which the source failed. `ErrorKind::Interrupted` is retried; after any other error the library
+  /// asks the source nothing more, and the error ends the probe save where detection's outcome stands, as the trait's
+  /// rule of failures says.
   fn read_at(&mut self, position: u64, buffer: &mut [u8]) -> io::Result<usize>;
 
   /// The total length, or `None` when the source does not know it.
   ///
   /// # Errors
   ///
-  /// The error with which the source failed. `ErrorKind::Interrupted` is retried, as for a read; any other error
-  /// ends the probe.
+  /// The error with which the source failed. `ErrorKind::Interrupted` is retried, as for a read; any other error ends
+  /// the probe as a read's does.
   fn length(&mut self) -> io::Result<Option<u64>>;
 }
 

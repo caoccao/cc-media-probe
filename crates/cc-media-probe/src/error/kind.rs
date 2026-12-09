@@ -40,7 +40,11 @@ string_enumeration! {
     /// The kind's message for people, or for a kind that a newer version wrote, its serialized name.
     pub(crate) fn message
   ) {
-    /// A source failed with an I/O error, which the error keeps as its cause (R19).
+    /// A source failed with an I/O error, which the error keeps as its cause (R19). Once a read of a source failed,
+    /// the library asks it nothing more. Where the bytes that the library holds after a failed read of detection's,
+    /// those that the source delivered before it and that the library kept, already decide every rule of detection,
+    /// detection's outcome stands instead (`api.md` sections 4.4 and 5.1): a detection gives it, and a probe goes on
+    /// from it over those bytes, and ends with this kind only where it needs a byte that the library does not hold.
     SourceFailed => SOURCE_FAILED_NAME, SOURCE_FAILED_MESSAGE,
     /// Nothing matched, a hint only, or every candidate rejected.
     UnknownFormat => UNKNOWN_FORMAT_NAME, UNKNOWN_FORMAT_MESSAGE,

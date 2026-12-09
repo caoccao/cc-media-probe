@@ -83,6 +83,7 @@ impl TokioProber<'_> {
   /// # Errors
   ///
   /// `SourceFailed` for a file that cannot be opened or that fails, and nothing else.
+  /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
   ///
   /// # Panics
   ///
@@ -148,6 +149,7 @@ pub async fn probe_file(path: impl AsRef<Path>) -> Result<MediaReport, Error> {
 /// # Errors
 ///
 /// `SourceFailed` for a reader that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 pub async fn detect_reader<Reader: AsyncRead + AsyncSeek + Unpin>(reader: Reader) -> Result<Detection, Error> {
   Prober::new().tokio().detect_reader(reader).await
 }
@@ -158,6 +160,7 @@ pub async fn detect_reader<Reader: AsyncRead + AsyncSeek + Unpin>(reader: Reader
 /// # Errors
 ///
 /// `SourceFailed` for a reader that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 pub async fn detect_stream<Reader: AsyncRead + Unpin>(reader: Reader) -> Result<Detection, Error> {
   Prober::new().tokio().detect_stream(reader).await
 }
@@ -168,6 +171,7 @@ pub async fn detect_stream<Reader: AsyncRead + Unpin>(reader: Reader) -> Result<
 /// # Errors
 ///
 /// `SourceFailed` for a file that cannot be opened or that fails, and nothing else.
+/// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
 ///
 /// # Panics
 ///

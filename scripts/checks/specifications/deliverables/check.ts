@@ -169,7 +169,7 @@ export function checkSources(file: string, rows: readonly Coverage[], documents:
 /** The documents that a source may name, and whether a gate approved each: `rfcNNNN` for each RFC of the manifest,
  * each identifier of the manifest of other documents, and the file name of each committed description of a paid
  * standard (`<identifier>.md`). */
-function knownDocuments(root: string): Map<string, boolean> {
+export function knownDocuments(root: string): Map<string, boolean> {
   const documents = new Map<string, boolean>();
   const rfcFile = join(...RFC_DIRECTORY, RFCS_FILE);
   if (existsSync(join(root, rfcFile))) {

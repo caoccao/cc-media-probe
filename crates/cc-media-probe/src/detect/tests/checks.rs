@@ -18,7 +18,8 @@
 //! The validation checks of `docs/design/detection.md` section 10 over a prefix of each class, as the spike's sixth,
 //! seventh and eighth reviews read them: AVI and Matroska where their detection ties with MP4 and QuickTime, the
 //! filler that they skip, the structures at which they validate, the IDs and sizes that reject, a size field held in
-//! part judged by its least value, and box headers that cannot hold their fields.
+//! part judged by its least value, a second of a child that the EBML header holds at most once, which the maintainer
+//! chose at G3.6 to reject, and box headers that cannot hold their fields.
 
 use super::endings::{Ended, LIMIT, Seen, box_header, held, medium, mp4_used, probe, rejected, undetermined};
 use crate::Format;
@@ -385,6 +386,39 @@ fn resumes_at_the_child_of_the_header_where_it_stopped() {
   );
   let resumed = Check::Matroska.run(&held(&bytes, Cut::InputEnd), position);
   assert_eq!(resumed.state, State::Validated);
+}
+
+#[test]
+fn rejects_a_second_of_each_child_that_the_header_holds_at_most_once() {
+  // G3.6: `EBMLVersion`, `EBMLReadVersion`, `EBMLMaxIDLength`, `EBMLMaxSizeLength`, `DocTypeVersion` and
+  // `DocTypeReadVersion`, each of one byte, once beside the `DocType` and then twice; a `Void` element may recur.
+  let header = |children: &[u8]| {
+    let size = u8::try_from(MATROSKA.len() + children.len()).unwrap() | 0x80;
+    [&MAGIC[..], &[size], &MATROSKA, children, &SEGMENT, &[0x80]].concat()
+  };
+  for identifier in [
+    [0x42, 0x86],
+    [0x42, 0xF7],
+    [0x42, 0xF2],
+    [0x42, 0xF3],
+    [0x42, 0x87],
+    [0x42, 0x85],
+  ] {
+    let child = [&identifier[..], &[0x81, 0x01]].concat();
+    assert_eq!(checked(Check::Matroska, &header(&child)), State::Validated);
+    let twice = [&child[..], &[0xEC, 0x80], &child].concat();
+    assert_eq!(checked(Check::Matroska, &header(&twice)), State::Rejected);
+  }
+  assert_eq!(
+    checked(Check::Matroska, &header(&[0xEC, 0x80, 0xEC, 0x80])),
+    State::Validated
+  );
+  // The check that stops between the two keeps the first, and rejects the second when it resumes.
+  let bytes = header(&[0x42, 0x86, 0x81, 0x01, 0x42, 0x86, 0x81, 0x01]);
+  let stopped = Check::Matroska.run(&held(&bytes[..21], LIMIT), Position::default());
+  assert_eq!(stopped.state, State::NotCheckable(Some(LIMIT)));
+  let resumed = Check::Matroska.run(&held(&bytes, Cut::InputEnd), stopped.position());
+  assert_eq!(resumed.state, State::Rejected);
 }
 
 #[test]

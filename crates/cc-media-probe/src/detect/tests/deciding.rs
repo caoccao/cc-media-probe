@@ -51,7 +51,7 @@ pub(super) const MATROSKA: [u8; 11] = [0x42, 0x82, 0x88, b'm', b'a', b't', b'r',
 pub(super) const HEADER_END: usize = 11_637;
 
 /// A forward-only input that gives its bytes, as many as each read asks for, and then fails where it would end.
-struct Failing(Vec<u8>, usize);
+pub(super) struct Failing(pub(super) Vec<u8>, pub(super) usize);
 
 impl Read for Failing {
   fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
@@ -67,7 +67,7 @@ impl Read for Failing {
 }
 
 /// How a probe of `bytes` through a forward-only source that fails after them ends: its kind and its candidates.
-fn through_failing(bytes: Vec<u8>) -> (ErrorKind, Vec<Listed>) {
+pub(super) fn through_failing(bytes: Vec<u8>) -> (ErrorKind, Vec<Listed>) {
   let error = Prober::new().probe_stream(Failing(bytes, 0)).unwrap_err();
   (error.kind().clone(), listed(&error))
 }

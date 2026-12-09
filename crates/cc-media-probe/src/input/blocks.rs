@@ -73,6 +73,11 @@ impl Block {
   fn holds(&self, position: u64) -> bool {
     self.start <= position && position < self.filled_end()
   }
+
+  /// Whether the block holds any of the bytes from `from` to `to`.
+  fn holds_any(&self, from: u64, to: u64) -> bool {
+    self.start < to && from < self.filled_end()
+  }
 }
 
 /// What a request needs.
@@ -287,6 +292,25 @@ impl Blocks {
     given
   }
 
+  /// Gives back one block that holds none of the bytes from `from` to `to`, the one that holds the fewest bytes
+  /// first, then the one used least recently, and says whether it gave one back. Once a read of the input failed, the
+  /// blocks hold the only copy of their bytes that the probe can have, since it asks the input nothing more, so they
+  /// go one at a time and never the one that holds a byte that the read needs (`Holdings`), as the maintainer chose at
+  /// the second review of G3.6's items, which read a working memory of 131,230 bytes give back the block that H.264
+  /// needed and keep one of 4 bytes that detection held already.
+  pub(crate) fn give_back_sparing(&mut self, budget: &mut Budget, from: u64, to: u64) -> bool {
+    let fewest = self
+      .held
+      .iter_mut()
+      .filter(|slot| slot.as_ref().is_some_and(|block| !block.holds_any(from, to)))
+      .min_by_key(|slot| slot.as_ref().map(|block| (block.filled, block.last_use)));
+    let Some(block) = fewest.and_then(Option::take) else {
+      return false;
+    };
+    budget.free(block.data);
+    true
+  }
+
   /// Releases every block and returns its charge.
   pub(crate) fn release(&mut self, budget: &mut Budget) {
     for block in self.held.iter_mut().filter_map(Option::take) {
@@ -469,6 +493,48 @@ mod tests {
     assert!(!blocks.reclaim(&mut budget));
     blocks.release(&mut budget);
     assert_eq!((budget.working_memory(), blocks.count()), (0, 0));
+  }
+
+  #[test]
+  fn gives_back_one_block_at_a_time_the_fewest_bytes_first_and_never_one_that_a_read_needs() {
+    let bytes: Vec<u8> = (0..30).collect();
+    let mut budget = Budget::new(&Limits::new());
+    let mut blocks = Blocks::new(8, 4);
+    // Blocks 0, 8 and 16 hold 8 bytes each, and block 24 the input's last 6.
+    for (position, length) in [(0, 8), (24, 6), (8, 8), (16, 2)] {
+      let mut buffer = vec![0; length];
+      assert!(matches!(
+        served(&mut blocks, &mut budget, &bytes, position, &mut buffer),
+        Step::Served(_)
+      ));
+    }
+    assert_eq!(budget.working_memory(), charged(4));
+    // The read of bytes 20 to 26 spares blocks 16 and 24; blocks 0 and 8 hold as many bytes, and block 0 was used
+    // first.
+    let starts = |blocks: &Blocks| {
+      blocks
+        .held
+        .iter()
+        .flatten()
+        .map(|block| block.start)
+        .collect::<Vec<_>>()
+    };
+    assert!(blocks.give_back_sparing(&mut budget, 20, 26));
+    assert_eq!(
+      (starts(&blocks), budget.working_memory()),
+      (vec![24, 8, 16], charged(3))
+    );
+    assert!(blocks.give_back_sparing(&mut budget, 20, 26));
+    assert_eq!(starts(&blocks), vec![24, 16]);
+    assert!(!blocks.give_back_sparing(&mut budget, 20, 26));
+    // A range that no block holds spares none: the block of the fewest bytes goes first, though it was used last.
+    assert_eq!(blocks.step(24, &mut [0; 2]), Step::Served(2));
+    assert!(blocks.give_back_sparing(&mut budget, 30, 40));
+    assert_eq!(starts(&blocks), vec![16]);
+    assert_eq!(blocks.step(16, &mut [0; 8]), Step::Served(8));
+    assert!(blocks.give_back_sparing(&mut budget, 0, 16));
+    assert_eq!((blocks.count(), budget.working_memory()), (0, 0));
+    assert!(!blocks.give_back_sparing(&mut budget, 0, 0));
   }
 
   #[test]

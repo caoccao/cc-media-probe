@@ -58,14 +58,17 @@ impl State {
   }
 }
 
-/// An enclosing structure that a check walks, the EBML header: its end, and whether the check found the child that it
-/// requires, the `DocType`, before the structure at which it stopped.
+/// An enclosing structure that a check walks, the EBML header: its end, whether the check found the child that it
+/// requires, the `DocType`, before the structure at which it stopped, and which of the other children that it holds
+/// at most once the check found there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Enclosing {
   /// The offset at which it ends.
   pub(crate) end: usize,
   /// Whether the check found its required child.
   pub(crate) found: bool,
+  /// The other children that it holds at most once that the check found, a bit each, in the order of their table.
+  pub(crate) once: u8,
 }
 
 /// Where a check resumes: the structure at `at`, its start where `at` is 0, and the enclosing structure that holds it,

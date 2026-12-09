@@ -23,8 +23,10 @@
 //! value, unknown included, which the `Segment` may have (RFC 9559, sections 5.1 and 23.2). An ID longer than four
 //! bytes, one whose bits after its marker are all ones or that a shorter encoding holds (RFC 8794, section 5, which RFC
 //! 9559, section 4.2, updates to allow 0x80), a size of more than eight bytes or of unknown length, which no child of
-//! the header and no `Void` element may have (RFC 8794, sections 4 and 6.2), a second `DocType`, which the header holds
-//! once (RFC 8794, sections 11.1.6.5 and 11.2.6), any other element at the root, a header with no room left for a
+//! the header and no `Void` element may have (RFC 8794, sections 4 and 6.2), a second `DocType`, or a second of any
+//! of the six other children that the header holds at most once, `EBMLVersion`, `EBMLReadVersion`,
+//! `EBMLMaxIDLength`, `EBMLMaxSizeLength`, `DocTypeVersion` and `DocTypeReadVersion` (RFC 8794, sections 11.1.6.5
+//! and 11.2.2 to 11.2.8), any other element at the root, a header with no room left for a
 //! child, or for the `DocType` before it came, and a child that ends past the header, or past the room that the
 //! `DocType` still needs, reject the candidate, each as soon as the bytes held show it: a child's extent from its ID's
 //! first byte and from its least size, its bytes lacked taken as zeros. The `DocType`'s value ends at its first null
@@ -52,13 +54,15 @@
 //! largest offset holds the input's end, where one that passes the end of the element that encloses it still rejects
 //! the candidate. Its fourth review read a `Void` element of unknown size 3 bytes before the largest offset left not
 //! checkable, since the `Segment`'s ID, of 4 bytes, passed it before the byte that tells the two apart was read, so the
-//! shortest of the IDs that the bytes held allow bounds the bytes asked for.
+//! shortest of the IDs that the bytes held allow bounds the bytes asked for. The second `DocType` left the six other
+//! children that the header holds at most once open at G3.6, where the maintainer chose on 2026-12-09 that a second
+//! of each rejects the candidate too, once its ID is whole, its value unread.
 
 use super::state::{Checked, Enclosing, Position, State, Step, bytes, ended, one_of, reachable_end, stop};
 use crate::detect::bits::{greatest_big_endian, least_big_endian};
 use crate::detect::constants::checks::{AFTER_HEADER, SEGMENT_IDENTIFIER, SHORTEST_ELEMENT_HEADER};
 use crate::detect::constants::containers::{
-  DOCUMENT_TYPE_IDENTIFIER, EBML_MAGIC, LONGEST_HEADER_IDENTIFIER, LONGEST_SIZE, SMALLEST_ELEMENT,
+  DOCUMENT_TYPE_IDENTIFIER, EBML_MAGIC, LONGEST_HEADER_IDENTIFIER, LONGEST_SIZE, ONCE_IDENTIFIERS, SMALLEST_ELEMENT,
 };
 use crate::detect::ebml_string::{agrees, deciding_length};
 use crate::detect::held::Held;
@@ -189,15 +193,26 @@ fn element_end(held: &Held, at: usize, from: usize) -> Step<usize> {
   Ok(data.saturating_add(value_of(held, at, from, length, Field::Size)?))
 }
 
-/// The child of the EBML header at `at`, inside `header`: where it ends, and whether it is the `DocType`, whose value
-/// must be `wanted` (RFC 8794, sections 7.4 and 13). Each part of the child is judged from the bytes held of it as
+/// The bit of the child of the EBML header whose ID is `identifier` among the other children that the header holds at
+/// most once, none for any other child.
+fn once_bit(identifier: usize) -> u8 {
+  ONCE_IDENTIFIERS
+    .iter()
+    .position(|once| *once == identifier)
+    .and_then(|index| 1_u8.checked_shl(u32::try_from(index).ok()?))
+    .unwrap_or_default()
+}
+
+/// The child of the EBML header at `at`, inside `header`: where it ends, whether it is the `DocType`, whose value
+/// must be `wanted` (RFC 8794, sections 7.4 and 13), and its bit among the other children that the header holds at
+/// most once, which a second of rejects the candidate, as a second `DocType` does. Each part of the child is judged from the bytes held of it as
 /// detection's rule judges it, before the bytes after it are asked for, as the eighth review of the proposal asked,
 /// which read a `Void` element whose size began `3F`, at least 2,031,616 bytes, wait inside a header of 11,631: a
 /// header without room left for an element, or for the `DocType` of `wanted` where it has not come yet, rejects the
 /// candidate; so does a child that its ID's first byte, or its least size, its bytes lacked taken as zeros, ends past
 /// the header, or, before the `DocType` came, where it no longer has room after the child, which can be the
 /// `DocType` only where its ID's bytes held agree.
-fn child(held: &Held, at: usize, header: Enclosing, wanted: &[u8]) -> Step<(usize, bool)> {
+fn child(held: &Held, at: usize, header: Enclosing, wanted: &[u8]) -> Step<(usize, bool, u8)> {
   let document_room = SMALLEST_ELEMENT.saturating_add(wanted.len());
   let least = if header.found {
     SHORTEST_ELEMENT_HEADER
@@ -222,9 +237,12 @@ fn child(held: &Held, at: usize, header: Enclosing, wanted: &[u8]) -> Step<(usiz
   };
   // An element holds at least its ID and a size of one byte.
   inside(at, size_at, 1, end)?;
-  let document = value_of(held, at, at, identifier_length, Field::Identifier)? == DOCUMENT_TYPE_IDENTIFIER;
-  // The header holds one `DocType` (RFC 8794, sections 11.1.6.5 and 11.2.6), so a second rejects the candidate.
-  if document && header.found {
+  let identifier = value_of(held, at, at, identifier_length, Field::Identifier)?;
+  let document = identifier == DOCUMENT_TYPE_IDENTIFIER;
+  let once = once_bit(identifier);
+  // The header holds one `DocType` (RFC 8794, sections 11.1.6.5 and 11.2.6), and at most one of each of six other
+  // children (sections 11.2.2 to 11.2.8), so a second rejects the candidate.
+  if document && header.found || once & header.once != 0 {
     return stop(State::Rejected, at);
   }
   let end = if document { header.end } else { other_end };
@@ -235,13 +253,13 @@ fn child(held: &Held, at: usize, header: Enclosing, wanted: &[u8]) -> Step<(usiz
   let length = value_of(held, at, size_at, size_length, Field::Size)?;
   let after = inside(at, data, length, end)?;
   if !document {
-    return Ok((after, false));
+    return Ok((after, false, once));
   }
   if !agrees(held.run(data), length, wanted) {
     return stop(State::Rejected, at);
   }
   bytes(held, at, data, deciding_length(length, wanted))?;
-  Ok((after, true))
+  Ok((after, true, once))
 }
 
 /// The end of the EBML header, from its magic where `from` names no child of it, or from the child that it names,
@@ -255,12 +273,20 @@ fn header_end(held: &Held, from: Position, wanted: &[u8]) -> Step<usize> {
     let (size, size_length) = integer(held, 0, EBML_MAGIC.len(), None, Field::Size)?;
     let first = EBML_MAGIC.len().saturating_add(size_length);
     let end = reachable_end(0, first, size)?;
-    (first, Enclosing { end, found: false })
+    (
+      first,
+      Enclosing {
+        end,
+        found: false,
+        once: 0,
+      },
+    )
   };
   while at < header.end {
     held.progress().visit();
-    let (after, document_type) = child(held, at, header, wanted).map_err(|checked| checked.within(header))?;
+    let (after, document_type, once) = child(held, at, header, wanted).map_err(|checked| checked.within(header))?;
     header.found |= document_type;
+    header.once |= once;
     at = after;
   }
   if !header.found {
