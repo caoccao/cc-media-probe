@@ -24,3 +24,8 @@ windows	api-ms-win-crt-runtime-l1-1-0.dll
 windows	api-ms-win-crt-stdio-l1-1-0.dll
 windows	api-ms-win-crt-string-l1-1-0.dll
 windows	VCRUNTIME140.dll
+# Measured on 2026-12-09 by CI on windows-2025, once the CLI called the
+# library: Windows' own library of ProcessPrng, which the standard library
+# imports for the keys of its hashed collections (R15; approved at the gate
+# review of plan revision 159 on 2026-12-10).
+windows	bcryptprimitives.dll

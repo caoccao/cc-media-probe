@@ -188,8 +188,24 @@ mod tests {
       root: repository(),
     })
     .unwrap();
+    // Libraries that the CLI imports on Windows, with `bcryptprimitives.dll`,
+    // which CI found on 2026-12-09 once the CLI called the library.
+    let windows = execute(&Command::DynamicLibraries {
+      platform: "windows".to_owned(),
+      libraries: vec![
+        "KERNEL32.dll".to_owned(),
+        "ntdll.dll".to_owned(),
+        "bcryptprimitives.dll".to_owned(),
+        "api-ms-win-core-synch-l1-2-0.dll".to_owned(),
+        "api-ms-win-crt-runtime-l1-1-0.dll".to_owned(),
+        "VCRUNTIME140.dll".to_owned(),
+      ],
+      root: repository(),
+    })
+    .unwrap();
     fs::remove_dir_all(&directory).unwrap();
     assert_eq!(libraries.findings.len(), 1);
+    assert_eq!(windows.findings, Vec::new());
     assert_eq!(execute(&Command::Help).unwrap().findings, Vec::new());
   }
 

@@ -13005,3 +13005,64 @@ The map's rows without a module left unnamed fail the test of malformed cells an
 - a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
 - the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11), and the tool's tests on the Linux and Windows runners, which only CI shows: the raw form of a lossy path and the messages of a missing file and of a closed pipe there, and the full Windows run of the corpus writer's fix and of every test there, which only CI shows;
 - G3.6, pending Phase 3's delivery, as the maintainer's review of revision 124 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its three reviews, task 21 and its four reviews, the items of G3.6's hold and their two reviews, and the GS.1 of `serde_json` 1.0.157 among them.
+
+## 2026-12-10 — Gate review of revision 159
+
+**G3.6 — held on one Windows check at `ba289fb`.** Eight of the nine CI jobs passed, including the Windows stable tests. The full Windows job passed the workspace tests and all 1,268,238 robustness probes. D4's inspection of the linked CLI then reported one finding. `bcryptprimitives.dll` is absent from the Windows system-library allow-list. [CI run](https://github.com/caoccao/cc-media-probe/actions/runs/48298386319) · [Windows check](https://github.com/caoccao/cc-media-probe/actions/runs/48298386319/job/148283761137)
+
+**Approved under R15.** The pinned Rust 1.100.0 standard library imports `ProcessPrng` from `bcryptprimitives` in `library/std/src/sys/pal/windows/c.rs`. This DLL qualifies under the existing operating-system library exception. Add that exact Windows entry to `crates/cc-media-probe-checks/data/system-libraries.tsv`, record the measurement in the dependency dossier, and confirm the full Windows check passes before opening Phase 4. [Microsoft’s `ProcessPrng` documentation](https://learn.microsoft.com/en-us/windows/win32/seccng/processprng)
+
+**Accepted for Phase 3.** The Windows tests confirm the concurrent corpus-writer fix. The architecture guide and checked specification map meet the documentation criteria. The detection rules now settle repeated access-unit delimiters, duplicate singleton EBML header children and the effect of a source failure. The public source protocol is consistent across the plan, API and detection design. After a non-interrupted read failure, detection may finish from delivered bytes if they decide every rule. A later check or walk that needs more propagates the original error without reading the input again. [Source protocol](../design/api.md#44-custom-blocking-sources) · [Detection rules](../design/detection.md)
+
+The resource and coverage results satisfy the Phase 3 exit criteria. Windows line coverage was 98.50% for the library and 97.54% for the CLI. The active library areas were `codecs/` at 100%, `detect/` at 98.94%, `input/` at 98.45% and `utilities/` at 98.05%, all above the 90% bar. [Windows check](https://github.com/caoccao/cc-media-probe/actions/runs/48298386319/job/148283761137)
+
+## 2026-12-10 — Phase 3: the Windows library of G3.6's hold
+
+The maintainer's gate review of revision 159 held G3.6 on one finding of D4's fourth layer on the Windows runner, `bcryptprimitives.dll` outside the allow-list of system libraries, and approved its entry under R15. Revision 160 adds it, with no question asked.
+
+**Online check.**
+- Rust 1.100.0's standard library, at the release's tag of the Rust repository: `library/std/src/sys/pal/windows/c.rs` declares `pub fn ProcessPrng(pbdata: *mut u8, cbdata: usize) -> BOOL;` under `link(name = "bcryptprimitives", kind = "raw-dylib")`, "as we can't rely on there being an import library"; `library/std/src/sys/random/windows.rs` fills its bytes with `c::ProcessPrng`; and `library/std/src/hash/random.rs` gives each `RandomState` the keys of `hashmap_random_keys()`, drawn once for each thread.
+- Microsoft Learn, "ProcessPrng function": it "retrieves a specified number of random bytes from the user-mode per-processor random number generator"; its return value, "Always returns TRUE"; its requirements, Windows 8 and Windows Server 2008 R2, DLL `BCryptPrimitives.dll`.
+
+**Found while doing it.** The run of `2fa86b8` on 2026-12-08 passed the fourth layer on Windows, when the CLI only printed its name and version. The runs of `a010c58` and `89cf08d` stopped at the Windows tests, on the corpus writer's failure, before the layer, so the run of `ba289fb` was the first to inspect a CLI that calls the library (task 21), whose hashed collections take their keys from `RandomState`. The same run passed the tool's tests on the Linux and Windows runners, the corpus writer's fix on Windows and the fuzz workspace's lint there, which leave the list below.
+
+**Done.**
+- `crates/cc-media-probe-checks/data/system-libraries.tsv`: `windows` `bcryptprimitives.dll`, under a comment of its measurement and approval.
+- `checks_coverage_build_outputs_and_libraries`, the test of the checks' commands, runs the fourth layer over the repository's own allow-list with Windows libraries of the CLI, `bcryptprimitives.dll` among them, and expects no finding. With the entry removed it gives CI's finding, "dynamic library outside the allow-list of system libraries (D4)" for `bcryptprimitives.dll`.
+- The dependency dossier: its status, and in section 3.4 a row of the measurement of 2026-12-09 and a paragraph of its cause and approval.
+
+**Choices made without asking,** open at G3.6:
+- The entry is the exact name, not a prefix, spelled as the import table spells it; the check compares names without ASCII case, so Microsoft's `BCryptPrimitives.dll` matches it too.
+- The test lists six of the CLI's Windows libraries, since CI's log names only the library that it found.
+
+**Changed output.** None.
+
+**Plan revision 160:** Phase 3, "Before G3.6"; Appendix D, a group of the research; the status line, after the maintainer's own words there; Appendix E.
+
+**Documents updated:** `docs/design/dependency-dossier.md`, its status and section 3.4.
+
+**Verification.**
+- `node scripts/check.ts` passes: the workspace's 2,260 tests, the library's 1,802 without `zlib`, the scripts' 177, the sweeps' 1,268,238 probes with none failed, coverage of 98.54% for the library and 97.54% for the CLI, `codecs/`, `detect/`, `input/` and `utilities/` at 100%, 98.94%, 98.45% and 98.05%, and the fourth layer on macOS with no finding.
+- `cargo deny --locked check` for both workspaces: advisories, bans, licenses and sources ok.
+- With the entry removed, the test of the checks' commands gives CI's one finding; with it, none.
+- The Windows runner alone can show the fourth layer there, which the next CI run gives.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler in the published build with the first codec parser of Phase 4, its pieces and cap measured there, and a parser's resume position, which no toy call needs; Phase 4's codec target through the assembler's route of `fuzzing_entry_points/assembled.rs`;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs;
+- the full Windows check of revision 160 on the next CI run, which closes G3.6 before Phase 4 opens, and the maintainer's review of revision 160;
+- a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
+- G3.6, pending the full Windows check alone, as the gate review of revision 159 records, with the choices made without asking of tasks 5 to 16 and of the reviews of tasks 9, 10, 12, 13 and 14, the second, third and fourth of task 13, the second and third of task 14, the approval of revision 114 and the reviews of revisions 115, 117 and 118, the first part of task 18 and its three reviews, its second part, its review and the review of its fixes, its third part and its review, its fourth part and its five reviews, task 19 and its two reviews, task 20 and its three reviews, task 21 and its four reviews, the items of G3.6's hold and their two reviews, the Windows library of revision 160, and the GS.1 of `serde_json` 1.0.157 among them.
