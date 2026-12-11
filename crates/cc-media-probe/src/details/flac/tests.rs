@@ -84,13 +84,14 @@ fn refuses_details_that_no_flac_header_gives() {
     r#""total_interchannel_samples":1"#.to_owned(),
     r#""configuration_flags":16777216,"configuration_version":0"#.to_owned(),
     r#""md5_checksum":"3e84""#.to_owned(),
-    // A field without the one before it, flags without version 0, a streaminfo field of version 0 without the flags
-    // before it, a field beside another version, and a mask beside a streaminfo not read whole.
+    // Beside another version too, whose fields keep their forms.
+    r#""configuration_version":1,"sample_rate":1048576"#.to_owned(),
+    r#""configuration_version":1,"configuration_flags":16777216"#.to_owned(),
+    // A field without the one before it, flags without a version, a streaminfo field of version 0 without the flags
+    // before it, and a mask beside a streaminfo not read whole.
     r#""maximum_block_size":16"#.to_owned(),
     r#""configuration_flags":0"#.to_owned(),
     r#""configuration_version":0,"minimum_block_size":4096"#.to_owned(),
-    r#""configuration_version":1,"configuration_flags":0"#.to_owned(),
-    r#""configuration_version":1,"minimum_block_size":16"#.to_owned(),
     r#""minimum_block_size":16,"channel_mask":3"#.to_owned(),
     // A field named twice.
     r#""minimum_block_size":16,"minimum_block_size":16"#.to_owned(),
@@ -124,6 +125,19 @@ fn refuses_details_that_no_flac_header_gives() {
     (flac.configuration_version(), flac.configuration_flags()),
     (Some(1), None)
   );
+  // Beside another version, which the binding keeps for incompatible changes, a newer writer that reads it reports
+  // fields in any order that its layout gives, as the maintainer chose at the review of revision 163 of plan Phase 4,
+  // task 1: no rule of version 0's layout applies.
+  for members in [
+    r#""configuration_version":1,"configuration_flags":0,"minimum_block_size":16"#,
+    r#""configuration_version":1,"minimum_block_size":16"#,
+    r#""configuration_version":2,"md5_checksum":"3e84b41807dc690307586a3dad1a2e0f""#,
+    r#""configuration_version":1,"sample_rate":44100,"channel_mask":3"#,
+  ] {
+    let text = format!(r#"{{"kind":"flac",{lists},{members}}}"#);
+    let read = serde_json::from_str::<CodecDetails>(&text).unwrap();
+    assert_eq!(serde_json::to_string(&read).unwrap(), text);
+  }
 }
 
 #[test]

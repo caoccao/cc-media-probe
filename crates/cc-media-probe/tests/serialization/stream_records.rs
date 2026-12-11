@@ -20,8 +20,11 @@
 //! candidate beside a parsed header, a protected header without a protection, a header stopped by the read limit
 //! beside no exhausted limit, and codec candidates of descriptions that their streams cannot have; and against its
 //! codec's details, as the second review of plan Phase 4, task 1, asked, which read a FLAC streaminfo field beside an
-//! unsupported version.
+//! unsupported version; and a newer writer's FLAC details of a configuration version that this version does not read,
+//! as the review of revision 163 of that task asked, which read a report of version 1.1 refused for that version alone,
+//! and whose members that this version does not define are not written back, as the review of revision 164 read.
 
+use cc_media_probe::details::CodecDetails;
 use cc_media_probe::{MediaReport, Stream};
 use serde_json::{Value, json};
 
@@ -200,6 +203,8 @@ fn flac_details_agree_with_the_header_state() {
   });
   let cut = json!({ "minimum_block_size": 4096 });
   let other_version = json!({ "configuration_version": 1 });
+  let version_zero = json!({ "configuration_version": 0 });
+  let flags_after = json!({ "configuration_version": 1, "configuration_flags": 0 });
   let none = json!({});
   let truncated = json!({ "kind": "truncated_input" });
   let parsed = json!({ "state": "parsed" });
@@ -219,14 +224,17 @@ fn flac_details_agree_with_the_header_state() {
     (&unsupported, &other_version, true),
     (&unsupported, &none, false),
     (&unsupported, &cut, false),
+    (&unsupported, &version_zero, false),
+    (&unsupported, &flags_after, false),
     (&partially, &cut, true),
     (&partially, &none, false),
-    (&partially, &other_version, false),
+    (&partially, &other_version, true),
     (&malformed, &cut, true),
     (&malformed, &none, true),
-    (&malformed, &other_version, false),
+    (&malformed, &other_version, true),
     (&not_found, &none, true),
     (&not_found, &cut, false),
+    (&not_found, &other_version, false),
     (&not_attempted, &none, true),
     (&not_attempted, &cut, false),
     (&pending, &cut, false),
@@ -239,4 +247,81 @@ fn flac_details_agree_with_the_header_state() {
   assert!(reads_stream(&flac(&newer, &cut)));
   let licensed = json!({ "state": "identified", "identification": "licensed" });
   assert!(reads_stream(&flac(&licensed, &cut)));
+}
+
+/// A report of version 1.1, which a newer writer wrote, of an MP4 file whose one stream is of FLAC, its header of that
+/// status, with details of those members.
+fn newer_report(status: &Value, members: &Value) -> Value {
+  let streams = json!([flac(status, members)]);
+  with(with(report("1.1"), "format", json!("mp4")), "streams", streams)
+}
+
+#[test]
+fn a_newer_writer_reports_the_fields_of_a_configuration_version_that_it_reads() {
+  // A writer of version 1.1 that reads the FLAC-specific box's version 1 parses the header and reports its fields
+  // under the same kind; the binding keeps another version for incompatible changes (`xiph-flac-in-isobmff` 3.3.2),
+  // so a reader of the same major checks only their forms, as the maintainer chose at the review of revision 163 of
+  // plan Phase 4, task 1, and writes them back unchanged.
+  let fields = json!({
+    "configuration_version": 1, "configuration_flags": 0, "minimum_block_size": 4096, "maximum_block_size": 4096,
+    "minimum_frame_size": 15, "maximum_frame_size": 15, "sample_rate": 44100, "number_of_channels_minus_one": 1,
+    "bits_per_sample_minus_one": 15, "total_interchannel_samples": "1",
+    "md5_checksum": "3e84b41807dc690307586a3dad1a2e0f", "channel_mask": 3,
+  });
+  let written = newer_report(&json!({ "state": "parsed" }), &fields);
+  let read: MediaReport = serde_json::from_value(written.clone()).unwrap();
+  let Some(CodecDetails::Flac(flac)) = read.streams()[0].codec_details() else {
+    panic!("the details of FLAC")
+  };
+  assert_eq!(
+    (flac.configuration_version(), flac.sample_rate(), flac.channel_mask()),
+    (Some(1), Some(44100), Some(3))
+  );
+  let again = serde_json::to_value(&read).unwrap();
+  assert_eq!(
+    again["streams"][0]["codec_details"],
+    written["streams"][0]["codec_details"]
+  );
+  // A member that this version does not define, such as a field that only version 1 gives, is ignored and not
+  // written back, as in every record of a known kind (`json-output.md` sections 2, 8.1 and 9), which the review of
+  // revision 164 of that task asked that guide to state.
+  let mut extended = written.clone();
+  extended["streams"][0]["codec_details"]["future_field"] = json!(7);
+  let read: MediaReport = serde_json::from_value(extended).unwrap();
+  let again = serde_json::to_value(&read).unwrap();
+  assert_eq!(
+    again["streams"][0]["codec_details"],
+    written["streams"][0]["codec_details"]
+  );
+  // Cut short or malformed in that version, with fields that version 0's layout never gives together.
+  let truncated = json!({ "state": "partially_parsed_for_lack_of_bytes", "reason": { "kind": "truncated_input" } });
+  let unordered = json!({ "configuration_version": 1, "md5_checksum": "3e84b41807dc690307586a3dad1a2e0f" });
+  let mut cut = headers_cut(newer_report(&truncated, &unordered));
+  cut["completeness"]["record"]["first_reasons"][0]["stream"] = json!(0);
+  assert!(reads(&cut));
+  let malformed = json!({ "state": "malformed", "reason": { "kind": "damaged_structure" } });
+  let mut broken = newer_report(&malformed, &json!({ "configuration_version": 1, "sample_rate": 44100 }));
+  let damaged = headers(0, &json!({ "kind": "damaged_structure" }));
+  broken["completeness"]["headers"] = json!("incomplete");
+  broken["completeness"]["reasons"] = json!([damaged]);
+  broken["completeness"]["record"]["first_reasons"] = json!([damaged]);
+  assert!(reads(&broken));
+  // Each field keeps its form beside another version, so a sample rate beyond its 20 bits is refused.
+  let beyond = json!({ "configuration_version": 1, "sample_rate": 1_048_576 });
+  assert!(!reads(&newer_report(&json!({ "state": "parsed" }), &beyond)));
+  // A writer of version 1.1 that reports `unsupported_version` stopped after the version byte, which that reader
+  // still checks: the version alone, other than 0.
+  let unsupported = json!({ "state": "identified", "identification": "unsupported_version" });
+  assert!(reads(&newer_report(
+    &unsupported,
+    &json!({ "configuration_version": 2 })
+  )));
+  for members in [
+    json!({ "configuration_version": 2, "configuration_flags": 0 }),
+    json!({ "configuration_version": 2, "minimum_block_size": 4096 }),
+    json!({ "configuration_version": 0 }),
+    fields,
+  ] {
+    assert!(!reads(&newer_report(&unsupported, &members)), "{members}");
+  }
 }

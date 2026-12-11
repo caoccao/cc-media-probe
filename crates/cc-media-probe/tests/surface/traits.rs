@@ -17,7 +17,9 @@
 
 //! The traits of the public types that `api.md` section 3.3 states, asserted at compile time as a crate that
 //! depends on the library sees them (C-COMMON-TRAITS, C-SEND-SYNC, C-GOOD-ERR, C-CTOR, C-DEBUG). A bound that a
-//! type lacks stops this test from building.
+//! type lacks stops this test from building, and so does a detail type that is not reached at both of its paths, its
+//! format's or codec's module and the re-export from `details` (`api.md` sections 3.2 and 11.2), as the review of
+//! revision 163 of plan Phase 4, task 1, asked, which found `details::flac::FlacDetails` private.
 
 use std::error::Error as StandardError;
 use std::fmt::{Debug, Display};
@@ -112,6 +114,16 @@ fn every_model_type_is_cloned_compared_hashed_and_shared() {
     source::AttemptedIdentity, source::PortablePath, source::RawPath, source::RawPathEncoding, source::SourceEntry,
     source::SourceIdentifier, source::SourceOffset, source::SourceOutcome, source::SourceRole,
   }
+}
+
+/// Each format's and codec's detail type is a model type at its module's path, and the re-export from `details` names
+/// the same type; each phase adds the types of its details here.
+#[test]
+fn every_detail_type_is_reached_by_its_module_and_by_details() {
+  model_types! {
+    details::flac::FlacDetails,
+  }
+  let _: fn(details::flac::FlacDetails) -> details::FlacDetails = std::convert::identity;
 }
 
 #[cfg(feature = "serde")]

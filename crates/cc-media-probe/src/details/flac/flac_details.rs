@@ -56,8 +56,9 @@ pub(super) struct KeptDetails {
 }
 
 impl FlacDetails {
-  /// The FLAC-specific box's `Version`, absent where the header came without the box. A version other than 0 is one
-  /// that this version does not read, so no other field is read (`xiph-flac-in-isobmff` 3.3.2).
+  /// The FLAC-specific box's `Version`, absent where the header came without the box. This version reads version 0
+  /// alone and no field after another, which the binding keeps for incompatible changes (`xiph-flac-in-isobmff`
+  /// 3.3.2); details that a newer version wrote can keep the fields that it read after a version that it reads.
   ///
   /// ```
   /// use cc_media_probe::details::FlacDetails;

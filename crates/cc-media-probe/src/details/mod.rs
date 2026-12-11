@@ -17,9 +17,10 @@
 
 //! The typed details (`api.md` section 11): `FormatDetails` and `CodecDetails`, the two open enums, and the shared
 //! types through which every format and codec gives its conflicts, its observed lower bounds and its values beyond
-//! the exact range. Each format and codec phase adds its variant and its submodule, such as `details::matroska`. The
-//! toy format's details of repository builds and fuzzing, the first known kind, came with the review of plan Phase 3,
-//! task 6.
+//! the exact range. Each format and codec phase adds its variant and its public submodule, such as `details::matroska`,
+//! whose detail types this module also re-exports, as `api.md` sections 3.2 and 11.2 state and the review of revision
+//! 163 of plan Phase 4, task 1, found missing for `details::flac`. The toy format's details of repository builds and
+//! fuzzing, the first known kind, came with the review of plan Phase 3, task 6.
 
 mod codec_details;
 mod conflict;
@@ -30,7 +31,7 @@ mod detail_value;
 mod details_kind;
 mod enumeration;
 mod exact_value;
-mod flac;
+pub mod flac;
 mod format_details;
 mod lists;
 #[cfg(feature = "serde")]

@@ -13292,3 +13292,126 @@ The maintainer's second review, of revision 162 as staged, gave seven findings a
 - a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
 - the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
 - the maintainer's review of revision 163, and G4.1 with the choices made without asking of task 1 and of its two reviews.
+
+## 2026-12-11 — Phase 4, task 1 review of revision 163
+
+**Task 1 is held at `af33851` on two public contracts.** The review accepts the shared assembler's packet and stream rules, its accounting for skipped bytes, and the distinction between malformed headers and unsupported configuration versions. Two issues remain before the other codecs adopt the same public contracts.
+
+1. **Public Rust path.** API sections 3.2 and 11.2 promise both `cc_media_probe::details::flac::FlacDetails` and the re-export `cc_media_probe::details::FlacDetails`. In a downstream crate the re-export compiled, while the documented module path failed with Rust error E0603 because `flac` is private. Expose the documented path and check both imports from outside the library. [API naming rule](../design/api.md#112-naming-and-form) · [Module declaration](../../crates/cc-media-probe/src/details/mod.rs)
+2. **Compatibility between JSON writers and readers.** A downstream check used a synthetic schema 1.1 report with a parsed FLAC header and complete STREAMINFO. The revision 163 reader accepted the control with `configuration_version: 0`. Changing only the media configuration version to 1 made the reader reject the report. That prevents a later writer from adding support for another configuration version under the existing `flac` kind and reporting the same fields. Define how a newer writer can report that result to an older same-major reader. Preserve the rule that a writer reporting `unsupported_version` stops after the version byte. Cover both that result and a newer writer's `parsed` result in the compatibility tests. [FLAC JSON rules](../guide/json-output.md#81-flac) · [Same-major compatibility](../guide/json-output.md#9-compatibility)
+
+**G4.1 remains open.** The codec registry and tasks 3 through 10, with their tests, precede the phase gate. The existing task 8 follow-up covers how H.264 retains parameter sets across calls under the header and memory limits. [Phase 4 tasks and exit criteria](plan-init-project.md#phase-4--codec-header-parsers-core-set)
+
+## 2026-12-11 — Phase 4, task 1: the fixes of the review of revision 163
+
+The maintainer's review of revision 163, committed as `af33851`, held task 1 on two public contracts and approved the rest of the shared codec layer. Revision 164 fixes both. The first named its fix. For the second, the maintainer chose between alternatives before the fixes, as for how the first is held in later phases. G4.1 stays open.
+
+**The maintainer's choices,** asked before the fixes:
+- **What an older reader checks beside another configuration version** (the second finding). Chosen: the forms alone. Beside a version of the FLAC-specific box other than 0 and a state in which a parser that reads it reports fields, `parsed`, `partially_parsed_by_design`, `partially_parsed_for_lack_of_bytes` or `malformed`, reading checks each member's form and bits, and flags only beside a version; no rule of which fields stand together and none of which fields the state needs, as a state of a newer version is not checked. `unsupported_version` keeps the version alone, other than 0. Version 0 and a header without the box keep every rule. The alternative kept RFC 9639's rules of the blocks beside another version too: the streaminfo a prefix of its order, the sample rate with the number of channels, the mask after the whole streaminfo, and `parsed` with the whole streaminfo, which would refuse a later version that carries the fields in another order.
+- **How both paths of a detail type are held** (the first finding). Chosen: the surface tests, which compile as a dependent crate, reach each detail type at its module's path and at the re-export from `details`, and each later phase adds its types there. The alternative added a structure rule that refuses a private module of a format's or codec's details.
+
+**Online check.** The FLAC binding on GitHub, the document alone: "This specification defines version 0 of this box. If incompatible changes occur in future versions of this specification, another version number will be defined", and "without support of those values, the reader shall not read the fields after this within the FLACSpecificBox" (`xiph-flac-in-isobmff` 3.3.2), as the stored copy reads. The Rust error codes: E0603, "A private item was used outside its scope", fixed by making the item public. The rustdoc book: a re-export is inlined only when its source is private or hidden, so a public module's type shows at its module's path and as a re-export in `details`.
+
+**The findings and what was done.**
+
+| Finding | Done | Shown |
+|---|---|---|
+| `details/mod.rs`: `details::flac::FlacDetails` failed with E0603 in a dependent crate, while `api.md` sections 3.2 and 11.2 promise it beside the re-export `details::FlacDetails` | `details::flac` is a public module, and `details` still re-exports `FlacDetails`. By the maintainer's choice, the surface tests reach each detail type at both paths and check that the two name one type; each phase adds its own | `every_detail_type_is_reached_by_its_module_and_by_details` in `tests/surface/traits.rs`, which fails with E0603 against the private module |
+| `json-output.md` sections 8.1 and 9: a report of schema 1.1 with a parsed FLAC header and its whole streaminfo read with version 0 and was refused with version 1, so a later writer that learns to read another version could not report it to an earlier reader of the same major | By the maintainer's choice, beside another version reading checks the forms alone, and `unsupported_version` keeps the version alone; this version, which reads version 0 alone, writes another version only beside `unsupported_version`, which the fuzz target `flac_codec` checks in every build | `a_newer_writer_reports_the_fields_of_a_configuration_version_that_it_reads` in `tests/serialization/stream_records.rs`: the newer writer's `parsed` result read and written back unchanged, its cut and malformed results with fields that version 0 never gives together, a field beyond its bits refused, and `unsupported_version` with the version alone and refused with a field after it; the state cases and the details' unit tests changed with the rule |
+
+**Found while doing it:**
+- The surface tests did not list `FlacDetails` among the model types, so its traits of `api.md` section 3.3 were not checked from a dependent crate, and its doc tests reached it only through the re-export; the new surface test checks its traits at the module's path.
+- The choice made without asking at the second review, that the state rule also refuses a version other than 0 beside `partially_parsed_for_lack_of_bytes` and `malformed`, gives way to the maintainer's choice: a newer writer reports those states beside the version that it reads.
+
+**Choices made without asking,** open at G4.1:
+- The rule that a version other than 0 stands only beside `unsupported_version` moved from the reading to the writer: the fuzz target `flac_codec` checks it of every result in every build, the `serde` feature or not, so the parser's own output stays as strict as before.
+- `partially_parsed_by_design`, which FLAC's parser never gives, takes fields beside another version, since a parser of that version might; beside version 0 it still takes none.
+- The struct-literal twin of `FlacDetails` in `src/downstream/details.rs` stays in the list of `details`, where the re-export reaches it: both paths name one type, which the new surface test checks.
+
+**Changed output.** None of a probe, since no format carries FLAC yet. The published reader now accepts FLAC details beside a configuration version other than 0 and a state that a parser of that version gives, and refuses a field beside `unsupported_version` other than the version; `details::flac` joins the public API. `CHANGELOG.md` says both in the FLAC details' entry. No fixture's expectation changed.
+
+**Plan revision 164:** Phase 4, task 1, the review of revision 163; Appendix D, a group for the review's research; Appendix E; the status line, after the maintainer's sentence on the review.
+
+**Documents updated:** `docs/guide/json-output.md`, its review history and sections 8, 8.1 and 9; `docs/guide/fields.md`, its status and section 2; `docs/design/api.md` sections 3.2, 11.2 and 16; `docs/design/test-kit.md`, its status and section 6.3; `CHANGELOG.md`.
+
+**Verification.**
+- `node scripts/check.ts` passed whole. The workspace's tests are 2,310, two more than at revision 163: the surface test of both paths and the serialization test of a newer writer's FLAC details, beside the cases changed in the details' unit tests and the state test. Without `zlib`, 1,852 pass, two more, and the scripts' tests are 177. The sweeps made 1,280,181 probes and none failed. The library's line coverage is 98.48% and the tool's 97.54%; of the areas, `codecs/` 98.36%, `detect/` 98.94%, `input/` 98.45%, `tags/` 100% and `utilities/` 98.05%. Duplicate code and layer 4 gave no finding.
+- The surface test fails with E0603, "module `flac` is private", against the module as it was at revision 163.
+- `cargo clippy -p cc-media-probe --lib` in scratch copies of the tree finds nothing in the published build, with no feature, `serde` alone, the default one and every feature, nor in a build with `--cfg fuzzing`, with no feature and every feature; and nothing for the Windows target with every feature.
+- `cargo deny --locked check` for both workspaces: advisories, bans, licenses and sources ok.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler, FLAC's parser, its mapping and `tags/` in the published build with the first container that carries FLAC, Matroska in Phase 5, and a parser's resume position, which no call needs yet;
+- H.264's header and continuation for Phase 4, task 8: every parameter set read and the activation that the details keep do not fit the contract's continuation of fixed size or a header that is `Copy`;
+- the elements of a codec string, with the first codec that has them;
+- the published build's own unit tests, which do not compile without the repository marker, 62 places since Phase 3;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, `flac_codec` among them;
+- a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
+- the maintainer's review of revision 164, and G4.1 with the choices made without asking of task 1 and of its reviews.
+
+## 2026-12-11 — Phase 4, task 1: the fixes of the review of revision 164
+
+The maintainer's review of revision 164 found two more issues, one of the JSON guide and one of the FLAC codec's fuzz target, and asked no question. It confirmed that both Rust paths of `FlacDetails` compile and that a newer writer's `parsed` FLAC report keeps its recognized fields through a read and a rewrite, with 1,220 tests of the library, the serialization and the public API passing with every feature. Revision 165 fixes both as the review named them, with no choice of the maintainer. G4.1 stays open.
+
+**Online check.** Serde's container attributes: `deny_unknown_fields` is to "Always error during deserialization when encountering unknown fields", and "When this attribute is not present, by default unknown fields are ignored for self-describing formats like JSON", the convention that `json-output.md` section 2 states for every record of a known kind. The FLAC binding on GitHub, the document alone, read again: "without support of those values, the reader shall not read the fields after this within the FLACSpecificBox" (`xiph-flac-in-isobmff` 3.3.2).
+
+**The findings and what was done.**
+
+| Finding | Done | Shown |
+|---|---|---|
+| `json-output.md` section 8.1 said that an earlier reader keeps a newer writer's FLAC fields and writes them back, while a known kind ignores a member that it does not define (sections 2 and 9): the review read a report of schema 1.1 with version 1, `sample_rate` and `future_field`, which kept the sample rate and dropped `future_field` | Section 8.1 promises the members that it defines alone, and says that any other, such as one for a field that only that version gives, is ignored and not written back, as in every record of a known kind; section 9, `fields.md` section 2 and the changelog's FLAC entry say the same | `a_newer_writer_reports_the_fields_of_a_configuration_version_that_it_reads` in `tests/serialization/stream_records.rs` adds `future_field` to the newer writer's parsed details and checks that they are written back without it |
+| `fuzzing_entry_points/flac_codec.rs`: beside `unsupported_version` the version check held whatever fields the parser kept, and the fuzz target builds with the default features, where the check of the header status, behind `serde`, is compiled out: the review added `configuration_flags` to a version 1 result and `mapping_holds` still held | `FlacValues::another_version_alone`, a version other than 0 and no other field, is written once and asked by the reading's rule of `unsupported_version` and by the fuzz target's new `version_holds`, which `mapping_holds` asks in every build | `an_unsupported_version_holds_only_beside_another_version_and_no_field_after_it` in the same file: the parser's own result of version 1 holds, and flags, a sample rate or version 0 beside `unsupported_version` fail `version_holds` and `mapping_holds`; against the old rule, the test fails with every feature and without `serde` |
+
+**Found while doing it:**
+- `node scripts/check.ts` runs the library's tests with `serde` on, in the build without `zlib` too, so a test of `mapping_holds` alone could not tell the old rule from the new: there the check of the header status already refuses the review's case. The test asks `version_holds` itself, and was run against the old rule in both builds.
+- The serialization test of revision 164 compared the details written back with members that section 8.1 defines alone, so it held the guarantee as the review qualified it, but did not show what is dropped.
+
+**Choices made without asking,** open at G4.1:
+- The check of the version alone lives on `FlacValues`, compiled where one of its askers is, with the `serde` feature or in a fuzzing or repository build, so that the reading and the fuzz target cannot drift apart.
+
+**Changed output.** None: no probe's output and no reading changed, and the guide and the changelog now state what the reader already did. The fuzz target, of repository and fuzzing builds alone, is stricter.
+
+**Plan revision 165:** Phase 4, task 1, the review of revision 164; Appendix D, a group for the review's research; Appendix E; the status line.
+
+**Documents updated:** `docs/guide/json-output.md`, its review history and sections 8.1 and 9; `docs/guide/fields.md`, its status and section 2; `docs/design/test-kit.md`, its status and section 6.3; `CHANGELOG.md`.
+
+**Verification.**
+- `node scripts/check.ts` passed whole. The workspace's tests are 2,311, one more than at revision 164: the fuzz target's test of an unsupported version, beside the case added to the serialization test of a newer writer's FLAC details. Without `zlib`, 1,853 pass, one more, and the scripts' tests are 177. The sweeps made 1,280,181 probes and none failed. The library's line coverage is 98.49% and the tool's 97.54%; of the areas, `codecs/` 98.36%, `detect/` 98.94%, `input/` 98.45%, `tags/` 100% and `utilities/` 98.05%. Duplicate code and layer 4 gave no finding.
+- The fuzz target's new test fails against the old rule, which let any fields stand beside `unsupported_version`, with every feature and without `serde`; without `serde`, `mapping_holds` alone took the review's case of flags beside version 1 as holding.
+- `cargo clippy -p cc-media-probe --lib` in scratch copies of the tree finds nothing in the published build, with no feature, `serde` alone, the default one and every feature, nor in a build with `--cfg fuzzing`, with no feature and every feature; and nothing for the Windows target with every feature, so the check of the version alone has a caller wherever it is compiled.
+- `cargo deny --locked check` for both workspaces: advisories, bans, licenses and sources ok.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler, FLAC's parser, its mapping and `tags/` in the published build with the first container that carries FLAC, Matroska in Phase 5, and a parser's resume position, which no call needs yet;
+- H.264's header and continuation for Phase 4, task 8: every parameter set read and the activation that the details keep do not fit the contract's continuation of fixed size or a header that is `Copy`;
+- the elements of a codec string, with the first codec that has them;
+- the published build's own unit tests, which do not compile without the repository marker, 62 places since Phase 3;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, `flac_codec` among them;
+- a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
+- the maintainer's review of revision 165, and G4.1 with the choices made without asking of task 1 and of its reviews.

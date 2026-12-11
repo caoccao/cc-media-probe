@@ -28,7 +28,7 @@ use super::reached::{Parser, Reached};
 use crate::codecs::audio::flac::{Continuation, FlacCodec, MINIMUM_BITS_PER_SAMPLE, audio_header, details, parse};
 use crate::codecs::{Assembled, HeaderParser, Outcome, ParseResult};
 use crate::completeness::{Reason, ReasonKind};
-use crate::details::CodecDetails;
+use crate::details::{CodecDetails, FlacValues};
 
 /// The FLAC codec's entry point: the input is a representation's code, the context, and the bytes of one whole packet,
 /// of the length that the context states, or of a stream to its end, whose context states 0. The parser reads them in
@@ -46,9 +46,13 @@ pub fn flac_codec(input: &[u8]) -> Reached {
 }
 
 /// Whether the mapping and the details of what `result` ended with hold what it established: the details keep every
-/// field read, and agree with the header status, as the second review of plan Phase 4, task 1, asked; a channel
-/// layout has a position for each channel; a bit depth is one that FLAC supports; a sample count stands only beside a
-/// sample rate; and every finding has a dotted code of its family.
+/// field read, and agree with the header status, as the second review of plan Phase 4, task 1, asked; another
+/// version than 0 stands only beside an unsupported version, since this version reads version 0 alone, which the
+/// reading of a newer writer's report no longer asks since the review of revision 163 of that task, and an
+/// unsupported version stands beside another version and no field after it, in every build, as the review of
+/// revision 164 asked, since the check of the header status needs the `serde` feature; a channel layout has a
+/// position for each channel; a bit depth is one that FLAC supports; a sample count stands only beside a sample rate;
+/// and every finding has a dotted code of its family.
 fn mapping_holds(result: &ParseResult<Continuation, (), Continuation>) -> bool {
   let ending = match result.outcome {
     Outcome::Parsed(header) => Assembled::Parsed(header),
@@ -68,6 +72,7 @@ fn mapping_holds(result: &ParseResult<Continuation, (), Continuation>) -> bool {
   let kept = flac.sample_rate() == result.established.values.sample_rate
     && flac.channel_mask() == result.established.values.channel_mask
     && flac.configuration_version() == result.established.values.configuration_version;
+  let version_read = version_holds(&result.outcome, &result.established.values);
   let positions = audio
     .channel_layout
     .as_ref()
@@ -83,13 +88,62 @@ fn mapping_holds(result: &ParseResult<Continuation, (), Continuation>) -> bool {
   let status_fits = flac.fits_status(&ending.status());
   #[cfg(not(feature = "serde"))]
   let status_fits = true;
-  kept && layout_fits && depth_supported && count_beside_rate && codes_dotted && status_fits
+  kept && version_read && layout_fits && depth_supported && count_beside_rate && codes_dotted && status_fits
+}
+
+/// Whether the configuration version of the values that `outcome` stands beside is one that this version gives:
+/// version 0 or none, since this version reads version 0 alone, and beside an unsupported version another version
+/// and no field after it, since a reader without support for a version "shall not read the fields after this"
+/// (`xiph-flac-in-isobmff` 3.3.2).
+fn version_holds(outcome: &Outcome<Continuation, ()>, values: &FlacValues) -> bool {
+  if matches!(outcome, Outcome::UnsupportedVersion) {
+    values.another_version_alone()
+  } else {
+    values.configuration_version.is_none_or(|version| version == 0)
+  }
 }
 
 #[cfg(test)]
 mod tests {
-  use super::flac_codec;
+  use super::{flac_codec, mapping_holds, version_holds};
+  use crate::codecs::Outcome;
+  use crate::codecs::audio::flac::{Continuation, parse};
+  use crate::details::FlacValues;
   use crate::fuzzing_entry_points::Parser;
+  use crate::fuzzing_entry_points::encoding::decode_flac;
+
+  #[test]
+  fn an_unsupported_version_holds_only_beside_another_version_and_no_field_after_it() {
+    // A box of version 1, which a reader of version 0 alone stops at (`xiph-flac-in-isobmff` 3.3.2).
+    let Some((input, context, payload)) = decode_flac(&[1, 0, 0, 0, 0, 5, 1, 0, 0, 0, 0]) else {
+      panic!("the encoding defines the input");
+    };
+    let mut result = parse(input, context, payload, Continuation::default(), true);
+    assert_eq!(result.outcome, Outcome::UnsupportedVersion);
+    assert!(version_holds(&result.outcome, &result.established.values));
+    assert!(mapping_holds(&result));
+    // A parser that read on past the version, which the review of revision 164 of plan Phase 4, task 1, found that
+    // the default build did not catch, where the check of the header status needs the `serde` feature; and a version
+    // 0 that a parser called unsupported.
+    let version_alone = result.established.values;
+    let flags = FlacValues {
+      configuration_flags: Some(0),
+      ..version_alone
+    };
+    let rate = FlacValues {
+      sample_rate: Some(44_100),
+      ..version_alone
+    };
+    let version_zero = FlacValues {
+      configuration_version: Some(0),
+      ..FlacValues::default()
+    };
+    for values in [flags, rate, version_zero] {
+      assert!(!version_holds(&result.outcome, &values), "{values:?}");
+      result.established.values = values;
+      assert!(!mapping_holds(&result), "{values:?}");
+    }
+  }
 
   #[test]
   fn reaches_the_parser_or_rejects_an_input_that_its_encoding_does_not_define() {

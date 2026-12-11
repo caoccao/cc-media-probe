@@ -136,34 +136,39 @@ impl DetailsKind for FlacDetails {
 
 impl FlacDetails {
   /// Whether the details may stand beside a header of `status`, as a FLAC header gives them, as the second review of
-  /// plan Phase 4, task 1, asked and the maintainer chose on 2026-12-10: a configuration of another version exactly
-  /// beside the identification `unsupported_version`, since its version ends the header; a parsed header's streaminfo
-  /// read whole, since the last block comes after it; a header partially parsed for lack of bytes with a field read; a
-  /// malformed header with the fields read before what broke the syntax; and every other known state, in which the
-  /// parser read no field, with none. A state or an identification of a newer version is not checked.
+  /// plan Phase 4, task 1, asked and the maintainer chose on 2026-12-10: the identification `unsupported_version` with
+  /// a configuration of another version and no other field, since a reader without support for that version "shall
+  /// not read the fields after this" (`xiph-flac-in-isobmff` 3.3.2); a parsed header's streaminfo read whole, since the
+  /// last block comes after it; a header partially parsed for lack of bytes with a field read; a malformed header with
+  /// the fields read before what broke the syntax; and every other known state, in which the parser read no field,
+  /// with none. A state or an identification of a newer version is not checked, and neither is what a parser gives
+  /// beside another version, which a newer writer that reads that version reports, as the maintainer chose at the
+  /// review of revision 163 of that task.
   pub(crate) fn fits_status(&self, status: &HeaderStatus) -> bool {
     let values = &self.kept.values;
     let other_version = values.configuration_version.is_some_and(|version| version != 0);
     let read = *values != FlacValues::default();
     match (status.state(), status.identification()) {
-      (HeaderState::Identified, Some(Identification::UnsupportedVersion)) => other_version,
-      (HeaderState::Identified, Some(Identification::Unrecognized(_))) | (HeaderState::Unrecognized(_), _) => true,
+      (HeaderState::Identified, Some(Identification::UnsupportedVersion)) => values.another_version_alone(),
+      (HeaderState::Identified, Some(Identification::Unrecognized(_)))
+      | (HeaderState::Unrecognized(_) | HeaderState::Malformed, _) => true,
+      (HeaderState::Parsed | HeaderState::PartiallyParsedByDesign, _) if other_version => true,
       (HeaderState::Parsed, _) => values.md5_checksum.is_some(),
-      (HeaderState::PartiallyParsedForLackOfBytes, _) => read && !other_version,
-      (HeaderState::Malformed, _) => !other_version,
+      (HeaderState::PartiallyParsedForLackOfBytes, _) => read,
       _ => !read,
     }
   }
 }
 
 /// Whether a FLAC header gives `values` together, as the reading of the review of plan Phase 3, task 6, asks of
-/// every record: each value within the bits that its field codes; the streaminfo's fields a prefix of their order,
-/// since a cut keeps the fields before it, the sample rate and the number of channels together, since they end in
-/// the same byte, as the second review of plan Phase 4, task 1, asked; flags only beside version 0, which is the only
-/// one whose fields are read,
-/// and beside a streaminfo field of version 0, since the flags come before the blocks, as the review of plan Phase 4,
-/// task 1, asked; no field beside another version; and a channel mask only beside a streaminfo read whole, which the
-/// Vorbis comment block follows (RFC 9639 sections 8.1, 8.2 and 8.6.2; `xiph-flac-in-isobmff` 3.3.2).
+/// every record: each value within the bits that its field codes, and flags only beside a version, which the full box
+/// header gives before them. Beside version 0, or without the box: the streaminfo's fields a prefix of their order,
+/// since a cut keeps the fields before it; the sample rate and the number of channels together, since they end in the
+/// same byte, as the second review of plan Phase 4, task 1, asked; the flags beside a streaminfo field of version 0,
+/// since they come before the blocks, as the review of that task asked; and a channel mask only beside a streaminfo
+/// read whole, which the Vorbis comment block follows (RFC 9639 sections 8.1, 8.2 and 8.6.2). Another version is
+/// defined for "incompatible changes" (`xiph-flac-in-isobmff` 3.3.2), so beside it only the forms are checked, as the
+/// maintainer chose at the review of revision 163 of that task: a newer writer that reads it reports its fields.
 fn given_together(values: &FlacValues) -> bool {
   let within = values
     .configuration_flags
@@ -197,10 +202,9 @@ fn given_together(values: &FlacValues) -> bool {
     .all(|(earlier, later)| earlier >= later);
   let same_byte = values.sample_rate.is_some() == values.number_of_channels_minus_one.is_some();
   let version = values.configuration_version;
-  let flags = values.configuration_flags.is_none() || version == Some(0);
-  let flags_before = version != Some(0) || values.configuration_flags.is_some() || !read.contains(&true);
+  let flags = values.configuration_flags.is_none() || version.is_some();
+  let flags_before = version.is_none() || values.configuration_flags.is_some() || !read.contains(&true);
   let other_version = version.is_some_and(|version| version != 0);
-  let nothing_after = !other_version || (!read.contains(&true) && values.channel_mask.is_none());
   let mask = values.channel_mask.is_none() || values.md5_checksum.is_some();
-  within && prefix && same_byte && flags && flags_before && nothing_after && mask
+  within && flags && (other_version || (prefix && same_byte && flags_before && mask))
 }

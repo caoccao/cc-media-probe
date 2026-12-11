@@ -19,7 +19,8 @@
 //! streaminfo metadata block of RFC 9639 section 8.2, the version and flags of the FLAC-specific box of the ISO
 //! binding (`xiph-flac-in-isobmff` 3.3.2), and the channel mask of the Vorbis comment block (RFC 9639 section 8.6.2).
 //! A format of the same name, the native FLAC file of plan Phase 9, takes `FlacFileDetails` there, as the maintainer
-//! chose on 2026-12-10.
+//! chose on 2026-12-10. `details` re-exports `FlacDetails`, so `details::flac::FlacDetails` and `details::FlacDetails`
+//! name the same type (`api.md` sections 3.2 and 11.2).
 
 mod constants;
 mod flac_details;
