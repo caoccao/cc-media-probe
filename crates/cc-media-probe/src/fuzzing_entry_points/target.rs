@@ -19,7 +19,8 @@
 //! target's encoding to its entry point (`docs/design/test-kit.md` section 6.3). Plan Phase 3, task 20, adds them, so
 //! that the seed check and the binaries of `fuzz/` run each target through one function.
 
-use super::constants::{DETECTION, ID3V2_SKIP, PROBE, READERS, TARGETS, TOY, TOY_CODEC, VALUES};
+use super::constants::{DETECTION, FLAC_CODEC, ID3V2_SKIP, PROBE, READERS, TARGETS, TOY, TOY_CODEC, VALUES};
+use super::flac_codec::flac_codec;
 use super::id3v2_skip::id3v2_skip;
 use super::public::{detection, probe};
 use super::reached::{Parser, Reached};
@@ -36,6 +37,8 @@ pub enum Target {
   Toy,
   /// The toy codec: a representation, a context and the bytes.
   ToyCodec,
+  /// The FLAC codec: a representation, a context and the bytes.
+  FlacCodec,
   /// Detection: a file-name hint and the bytes.
   Detection,
   /// The full public probe: a file-name hint and the bytes. Every fixture with a target is its seed.
@@ -67,6 +70,7 @@ impl Target {
     match self {
       Target::Toy => TOY,
       Target::ToyCodec => TOY_CODEC,
+      Target::FlacCodec => FLAC_CODEC,
       Target::Detection => DETECTION,
       Target::Probe => PROBE,
       Target::Readers => READERS,
@@ -81,6 +85,7 @@ impl Target {
     match self {
       Target::Toy => Parser::ToyContainer,
       Target::ToyCodec => Parser::ToyCodec,
+      Target::FlacCodec => Parser::FlacCodec,
       Target::Detection => Parser::Detection,
       Target::Probe => Parser::PublicProbe,
       Target::Readers => Parser::Readers,
@@ -96,6 +101,7 @@ pub fn run(target: Target, input: &[u8]) -> Reached {
   match target {
     Target::Toy => toy(input),
     Target::ToyCodec => toy_codec(input),
+    Target::FlacCodec => flac_codec(input),
     Target::Detection => detection(input),
     Target::Probe => probe(input),
     Target::Readers => readers(input),
@@ -110,7 +116,7 @@ mod tests {
 
   #[test]
   fn each_target_is_found_by_its_name_and_names_its_parser() {
-    assert_eq!(Target::all().len(), 7);
+    assert_eq!(Target::all().len(), 8);
     for &target in Target::all() {
       assert_eq!(Target::from_name(target.name()), Some(target));
     }
@@ -120,9 +126,10 @@ mod tests {
 
   #[test]
   fn each_target_reaches_its_parser_or_rejects_its_input_before_any() {
-    let inputs: [(Target, &[u8]); 7] = [
+    let inputs: [(Target, &[u8]); 8] = [
       (Target::Toy, b"CCToy\0\x01\0\0\0\0\x0cTITL\0"),
       (Target::ToyCodec, b"\x00\x01\x00\x00\x00\x00\x00\x02\x05\x05"),
+      (Target::FlacCodec, b"\x00\x01\x00\x00\x00\x00\x80"),
       (Target::Detection, b"\x00RIFF"),
       (Target::Probe, b"\x00RIFF"),
       (Target::Readers, b"\x00\x02\x00\x08\x01"),
@@ -135,6 +142,7 @@ mod tests {
     }
     for target in [
       Target::ToyCodec,
+      Target::FlacCodec,
       Target::Detection,
       Target::Probe,
       Target::Readers,

@@ -30,6 +30,8 @@ pub enum Parser {
   ToyContainer,
   /// The toy codec's parser.
   ToyCodec,
+  /// The FLAC codec header's parser, with its mapping and its details.
+  FlacCodec,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

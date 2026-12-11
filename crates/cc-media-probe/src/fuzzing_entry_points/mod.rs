@@ -30,12 +30,15 @@
 //! the ID3v2 skip's target, which skips a leading ID3v2 tag and checks the skip against a model of the tag's header,
 //! the skip's caller until detection skips a tag, as the maintainer chose on 2026-12-01. Task 20 adds the rest: the
 //! targets by name with `run`, the encoding of a seed, the targets of detection and of the full public probe, and the
-//! configuration of the build, which the seed check and the binaries of `fuzz/` use.
+//! configuration of the build, which the seed check and the binaries of `fuzz/` use. Plan Phase 4, task 1, adds the
+//! FLAC codec's target, the caller of the FLAC codec header's parser, mapping and details until a container of the
+//! published build carries them, as the maintainer chose on 2026-12-10.
 
 mod assembled;
 mod configuration;
 mod constants;
 mod encoding;
+mod flac_codec;
 mod id3v2_skip;
 mod prober;
 mod public;
@@ -48,6 +51,7 @@ mod values;
 
 pub use configuration::{Configuration, configuration};
 pub use constants::MAXIMUM_INPUT_LENGTH;
+pub use flac_codec::flac_codec;
 pub use id3v2_skip::id3v2_skip;
 pub use prober::prober;
 pub use public::{detection, probe};

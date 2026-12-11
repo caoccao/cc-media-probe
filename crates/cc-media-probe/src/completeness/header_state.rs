@@ -23,7 +23,7 @@ use super::constants::{
   NOT_FOUND_WITHIN_BUDGET_TEXT, PARSED_NAME, PARTIALLY_PARSED_BY_DESIGN_NAME, PARTIALLY_PARSED_BY_DESIGN_TEXT,
   PARTIALLY_PARSED_FOR_LACK_OF_BYTES_NAME, PARTIALLY_PARSED_FOR_LACK_OF_BYTES_TEXT, PENDING_PARSER_NAME,
   PENDING_PARSER_TEXT, PROTECTED_NAME, UNKNOWN_CODEC_NAME, UNKNOWN_CODEC_TEXT, UNSUPPORTED_COMPRESSION_NAME,
-  UNSUPPORTED_COMPRESSION_TEXT,
+  UNSUPPORTED_COMPRESSION_TEXT, UNSUPPORTED_VERSION_NAME, UNSUPPORTED_VERSION_TEXT,
 };
 use crate::string_enumeration::string_enumeration;
 
@@ -107,6 +107,10 @@ string_enumeration! {
     PendingParser => PENDING_PARSER_NAME, PENDING_PARSER_TEXT,
     /// A compression that this version cannot undo covers the bytes that hold the header.
     UnsupportedCompression => UNSUPPORTED_COMPRESSION_NAME, UNSUPPORTED_COMPRESSION_TEXT,
+    /// The codec's configuration has a version that this version does not read, so none of its fields after the
+    /// version is read; the codec's details keep the version (plan section 7.4, the maintainer's choice at plan
+    /// Phase 4, task 1).
+    UnsupportedVersion => UNSUPPORTED_VERSION_NAME, UNSUPPORTED_VERSION_TEXT,
   }
 }
 
@@ -173,6 +177,11 @@ mod tests {
         Identification::UnsupportedCompression,
         "unsupported_compression",
         "unsupported compression",
+      ),
+      (
+        Identification::UnsupportedVersion,
+        "unsupported_version",
+        "unsupported version",
       ),
       (
         Identification::Unrecognized(UnrecognizedValue::sample("licensed")),

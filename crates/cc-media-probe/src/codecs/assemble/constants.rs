@@ -42,3 +42,5 @@ pub const NEEDS_MORE_BYTES_NAME: &str = "needs_more_bytes";
 pub const NO_HEADER_PRESENT_NAME: &str = "no_header_present";
 /// The name of `Outcome::Malformed`.
 pub const MALFORMED_NAME: &str = "malformed";
+/// The name of `Outcome::UnsupportedVersion`.
+pub const UNSUPPORTED_VERSION_NAME: &str = "unsupported_version";

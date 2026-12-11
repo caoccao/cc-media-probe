@@ -159,6 +159,8 @@ pub const UNKNOWN_CODEC_NAME: &str = "unknown_codec";
 pub const PENDING_PARSER_NAME: &str = "pending_parser";
 /// The serialized name of `Identification::UnsupportedCompression`.
 pub const UNSUPPORTED_COMPRESSION_NAME: &str = "unsupported_compression";
+/// The serialized name of `Identification::UnsupportedVersion`.
+pub const UNSUPPORTED_VERSION_NAME: &str = "unsupported_version";
 
 /// The text for people of `Identification::IdentificationOnly`.
 pub const IDENTIFICATION_ONLY_TEXT: &str = "identification only";
@@ -168,6 +170,8 @@ pub const UNKNOWN_CODEC_TEXT: &str = "unknown codec";
 pub const PENDING_PARSER_TEXT: &str = "parser pending";
 /// The text for people of `Identification::UnsupportedCompression`.
 pub const UNSUPPORTED_COMPRESSION_TEXT: &str = "unsupported compression";
+/// The text for people of `Identification::UnsupportedVersion`.
+pub const UNSUPPORTED_VERSION_TEXT: &str = "unsupported version";
 
 /// The limits in the order of `api.md` section 4.5, which the record keeps (`json-output.md` section 7.2).
 #[cfg(feature = "serde")]

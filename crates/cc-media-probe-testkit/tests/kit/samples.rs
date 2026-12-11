@@ -52,6 +52,7 @@ fn the_flac_worked_example_assembles_to_the_rfc_dump() {
   assert_eq!(&fixture.body.bytes[region.start..region.start + 4], [0x80, 0, 0, 0x22]);
   assert_eq!(region.route.target, "flac_codec");
   assert_eq!(region.route.representation.as_deref(), Some("metadata_blocks"));
+  assert_eq!(region.route.context, [0, 0, 0, 0, 38]);
 }
 
 #[test]

@@ -50,6 +50,7 @@ test('reads the targets of the fuzz workspace from its manifest', () => {
   assert.deepEqual(fuzzTargets(repositoryRoot()), [
     'toy',
     'toy_codec',
+    'flac_codec',
     'detection',
     'probe',
     'readers',

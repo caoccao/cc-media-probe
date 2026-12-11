@@ -1,0 +1,38 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! `AudioHeader`, the normalized audio fields that a codec header states (field guide sections 3.2 and 3.5): each
+//! absent where the header does not state it or where a rule withheld it, and each of the provenance `Bitstream`
+//! where present.
+
+use crate::Rational;
+use crate::model::ChannelLayout;
+
+/// The normalized audio fields that a codec header states, each of the provenance `Bitstream`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct AudioHeader {
+  /// The sample rate, in hertz.
+  pub(crate) sample_rate: Option<Rational>,
+  /// The number of channels that the decoder outputs.
+  pub(crate) channel_count: Option<u64>,
+  /// The position of each of those channels.
+  pub(crate) channel_layout: Option<ChannelLayout>,
+  /// The bits per sample.
+  pub(crate) bit_depth: Option<u64>,
+  /// The samples per channel of the whole stream, where the header states it exactly.
+  pub(crate) sample_count: Option<u64>,
+}

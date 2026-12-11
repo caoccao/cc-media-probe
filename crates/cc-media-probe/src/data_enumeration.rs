@@ -107,7 +107,7 @@ macro_rules! data_enumeration {
         Ok(())
       }
 
-      fn finish(kind: &'static str, gathered: Option<$name>) -> Option<$name> {
+      fn finish(kind: &'static str, gathered: Option<$name>) -> Result<$name, &'static str> {
         gathered.or_else(|| {
           let units: &[Option<(&str, $name)>] = &[
             $($crate::data_enumeration::data_enumeration!(@unit $name, $variant, $kind $(, $value)?),)*
@@ -118,6 +118,7 @@ macro_rules! data_enumeration {
             .find(|(text, _)| *text == kind)
             .map(|(_, value)| value.clone())
         })
+        .ok_or($crate::form::KIND_MESSAGE)
       }
 
       fn unrecognized(kind: String, members: $crate::form::KeptMembers) -> $name {

@@ -85,6 +85,7 @@ where
       fields == delivered
     }
     (Outcome::Malformed, Some(Assembled::Malformed)) => true,
+    (Outcome::UnsupportedVersion, Some(Assembled::UnsupportedVersion)) => *assembler.established() == whole.established,
     (Outcome::NeedsMoreBytes { .. } | Outcome::NoHeaderPresent, Some(Assembled::Ended { reason, .. }))
       if *reason.kind() == ReasonKind::TruncatedInput =>
     {

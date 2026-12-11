@@ -16,8 +16,8 @@
 */
 
 //! The decoding of the targets' input encodings (`docs/design/test-kit.md` section 6.2):
-//! - the toy codec's target takes one byte that names the representation, then a context of the framing and the
-//!   packet's known length, then the bytes;
+//! - a codec's target, the toy codec's and the FLAC codec's, takes one byte that names the representation, then a
+//!   context of the framing and the packet's known length, then the bytes;
 //! - the targets of detection and of the full public probe take one byte that gives the length of a file-name hint,
 //!   0 for none, then the hint, then the bytes. On Unix, where the fuzz runs, the hint's bytes are the native name as
 //!   they stand, so a name that is not UTF-8 reaches the library as the final component of such a path would;
@@ -28,7 +28,8 @@
 
 use std::ffi::OsString;
 
-use super::constants::{PACKET_LENGTH_LENGTH, TOY_CODEC_CONTEXT_LENGTH};
+use super::constants::{CODEC_CONTEXT_LENGTH, FLAC_REPRESENTATION_CODES, PACKET_LENGTH_LENGTH};
+use crate::codecs::audio::flac::Input as FlacInput;
 use crate::codecs::{Context, Framing};
 use crate::toy::{Input, Representation, framing_of_code};
 
@@ -60,7 +61,33 @@ pub(crate) fn decode_named(input: &[u8]) -> Option<(Option<OsString>, &[u8])> {
 pub(crate) fn decode_codec(input: &[u8]) -> Option<(Input, Context, &[u8])> {
   let (&code, rest) = input.split_first()?;
   let representation = Representation::from_code(code)?;
-  let (context, payload) = rest.split_at_checked(TOY_CODEC_CONTEXT_LENGTH)?;
+  let (framing, context, payload) = decode_context(rest)?;
+  let input = Input {
+    framing,
+    representation,
+  };
+  Some((input, context, payload))
+}
+
+/// The input, context and bytes of a FLAC codec input, or `None` for one that its encoding rejects, as for the toy
+/// codec's.
+pub(crate) fn decode_flac(input: &[u8]) -> Option<(FlacInput, Context, &[u8])> {
+  let (&code, rest) = input.split_first()?;
+  let representation = FLAC_REPRESENTATION_CODES
+    .into_iter()
+    .find_map(|(representation, known)| (known == code).then_some(representation))?;
+  let (framing, context, payload) = decode_context(rest)?;
+  let input = FlacInput {
+    framing,
+    representation,
+  };
+  Some((input, context, payload))
+}
+
+/// The framing, context and bytes of a codec input after its representation's code: a context whose packet length
+/// is not the bytes' own in packet mode, or not 0 in stream mode, is rejected.
+fn decode_context(rest: &[u8]) -> Option<(Framing, Context, &[u8])> {
+  let (context, payload) = rest.split_at_checked(CODEC_CONTEXT_LENGTH)?;
   let (&framing, length) = context.split_first()?;
   let framing = framing_of_code(framing)?;
   let length: [u8; PACKET_LENGTH_LENGTH] = length.try_into().ok()?;
@@ -75,11 +102,7 @@ pub(crate) fn decode_codec(input: &[u8]) -> Option<(Input, Context, &[u8])> {
   let context = Context {
     packet_length: (framing == Framing::Packet).then_some(packet_length),
   };
-  let input = Input {
-    framing,
-    representation,
-  };
-  Some((input, context, payload))
+  Some((framing, context, payload))
 }
 
 #[cfg(test)]

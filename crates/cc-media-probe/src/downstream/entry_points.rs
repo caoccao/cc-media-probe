@@ -26,8 +26,8 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe::fuzzing_entry_points];
-  Parser { ToyContainer, ToyCodec, Readers, Values, Id3v2Skip, Detection, PublicProbe }
-  Target { Toy, ToyCodec, Detection, Probe, Readers, Values, Id3v2Skip }
+  Parser { ToyContainer, ToyCodec, FlacCodec, Readers, Values, Id3v2Skip, Detection, PublicProbe }
+  Target { Toy, ToyCodec, FlacCodec, Detection, Probe, Readers, Values, Id3v2Skip }
   EncodingError {
     MissingRepresentation,
     UnknownRepresentation(_),

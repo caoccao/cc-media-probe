@@ -19,13 +19,15 @@
 //! (`docs/design/test-kit.md` sections 6.1, 6.2 and 6.3).
 
 use super::target::Target;
+use crate::codecs::audio::flac::Representation as FlacRepresentation;
 use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 7] = [
+pub const TARGETS: [Target; 8] = [
   Target::Toy,
   Target::ToyCodec,
+  Target::FlacCodec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -37,6 +39,9 @@ pub const TOY: &str = "toy";
 /// The name of the toy codec's target, after its codec, with `_codec` since the container's target has the name of
 /// the format (section 6.1).
 pub const TOY_CODEC: &str = "toy_codec";
+/// The name of the FLAC codec's target, with `_codec` since the native FLAC file's target of plan Phase 9 has the name
+/// of the format (section 6.1), as plan Phase 4, task 1, confirmed.
+pub const FLAC_CODEC: &str = "flac_codec";
 /// The name of detection's target.
 pub const DETECTION: &str = "detection";
 /// The name of the full public probe's target.
@@ -54,15 +59,30 @@ pub const TOY_CODEC_REPRESENTATIONS: [(&str, u8); 2] = [
   ("one_byte_lengths", ONE_BYTE_LENGTHS),
   ("two_byte_lengths", TWO_BYTE_LENGTHS),
 ];
+/// Each representation of the FLAC codec by the name that a fixture's route gives it, with the code that its
+/// target's input encoding writes (section 6.2), as plan Phase 4, task 1, confirmed `metadata_blocks`.
+pub const FLAC_CODEC_REPRESENTATIONS: [(&str, u8); 2] = [
+  ("metadata_blocks", METADATA_BLOCKS_CODE),
+  ("configuration_box", CONFIGURATION_BOX_CODE),
+];
+/// Each representation of the FLAC codec with its code in the target's input encoding.
+pub const FLAC_REPRESENTATION_CODES: [(FlacRepresentation, u8); 2] = [
+  (FlacRepresentation::MetadataBlocks, METADATA_BLOCKS_CODE),
+  (FlacRepresentation::ConfigurationBox, CONFIGURATION_BOX_CODE),
+];
+/// The code of the FLAC codec's metadata blocks in its target's input encoding.
+pub const METADATA_BLOCKS_CODE: u8 = 0;
+/// The code of the FLAC codec's configuration box in its target's input encoding.
+pub const CONFIGURATION_BOX_CODE: u8 = 1;
 
 /// The input bound of every target's encoding: the fuzz run's `-max_len` of 1 MiB (plan section 9.5), beyond which
 /// libFuzzer cuts a corpus file, so that a longer seed would never reach its target whole (section 6.2).
 pub const MAXIMUM_INPUT_LENGTH: usize = 1_048_576;
 
-/// The length of the toy codec's context: the framing, then the packet's known length in 32 bits, big-endian, which
-/// is the bytes' own length in packet mode and 0 in stream mode (section 6.2).
-pub const TOY_CODEC_CONTEXT_LENGTH: usize = 5;
-/// The length of the packet length in the toy codec's context.
+/// The length of a codec target's context, the toy codec's and the FLAC codec's: the framing, then the packet's known
+/// length in 32 bits, big-endian, which is the bytes' own length in packet mode and 0 in stream mode (section 6.2).
+pub const CODEC_CONTEXT_LENGTH: usize = 5;
+/// The length of the packet length in a codec target's context.
 pub const PACKET_LENGTH_LENGTH: usize = 4;
 /// The bytes of each delivery of a codec target's route through the header assembler: one, so that every unit is
 /// continued across deliveries at each of its bytes (section 6.3, after the review of plan Phase 3, task 20).
@@ -94,3 +114,6 @@ pub const SOURCE_FAILED: &str = "source_failed";
 /// The outcome of an input on which a target's code and its model disagree: a read of the readers' target, two CRCs
 /// of the same bytes, a conversion of the values' target or the ID3v2 skip. A fuzz target reports it as a failure.
 pub const MISMATCH: &str = "mismatch";
+
+/// The separator of a diagnostic code's family and name, such as the dot of `flac.block_size_forbidden`.
+pub const CODE_SEPARATOR: char = '.';

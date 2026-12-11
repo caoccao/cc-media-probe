@@ -234,6 +234,8 @@ mod prober;
 pub mod repository_entry_points;
 pub mod source;
 mod string_enumeration;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod tags;
 #[cfg(test)]
 mod tests;
 #[cfg(any(fuzzing, cc_media_probe_repository))]

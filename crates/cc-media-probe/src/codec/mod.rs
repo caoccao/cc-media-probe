@@ -20,4 +20,5 @@
 mod constants;
 mod identity;
 
+pub(crate) use constants::FLAC_NAME;
 pub use identity::Codec;

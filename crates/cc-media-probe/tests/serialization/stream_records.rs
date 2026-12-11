@@ -18,7 +18,9 @@
 //! A stream's header state against its codec, its protection and the report's record (`api.md` sections 5.4, 6.3
 //! and 6.4), as the fourth review of the third slice's first part asked, which read an MP4 stream without every
 //! candidate beside a parsed header, a protected header without a protection, a header stopped by the read limit
-//! beside no exhausted limit, and codec candidates of descriptions that their streams cannot have.
+//! beside no exhausted limit, and codec candidates of descriptions that their streams cannot have; and against its
+//! codec's details, as the second review of plan Phase 4, task 1, asked, which read a FLAC streaminfo field beside an
+//! unsupported version.
 
 use cc_media_probe::{MediaReport, Stream};
 use serde_json::{Value, json};
@@ -176,4 +178,65 @@ fn a_codec_candidate_names_a_description_that_its_stream_can_have() {
   assert!(!reads(&headers_cut(report_of("matroska", &[&missing]))));
   // A format of a newer version is not checked.
   assert!(reads(&report_of("future_format", &[&video(candidates(&[2], true))])));
+}
+
+/// An audio stream of FLAC whose header has that status, with details of those members.
+fn flac(status: &Value, members: &Value) -> Value {
+  let mut details = json!({ "kind": "flac", "conflicts": [], "observed_lower_bounds": [], "exact_values": [] });
+  for (name, value) in members.as_object().unwrap() {
+    details[name] = value.clone();
+  }
+  let mut stream = with(stream(0, "audio"), "header_status", status.clone());
+  stream["codec"]["codec"] = json!("flac");
+  with(stream, "codec_details", details)
+}
+
+#[test]
+fn flac_details_agree_with_the_header_state() {
+  let whole = json!({
+    "minimum_block_size": 4096, "maximum_block_size": 4096, "minimum_frame_size": 15, "maximum_frame_size": 15,
+    "sample_rate": 44100, "number_of_channels_minus_one": 1, "bits_per_sample_minus_one": 15,
+    "total_interchannel_samples": "1", "md5_checksum": "3e84b41807dc690307586a3dad1a2e0f",
+  });
+  let cut = json!({ "minimum_block_size": 4096 });
+  let other_version = json!({ "configuration_version": 1 });
+  let none = json!({});
+  let truncated = json!({ "kind": "truncated_input" });
+  let parsed = json!({ "state": "parsed" });
+  let unsupported = json!({ "state": "identified", "identification": "unsupported_version" });
+  let partially = json!({ "state": "partially_parsed_for_lack_of_bytes", "reason": truncated });
+  let malformed = json!({ "state": "malformed", "reason": { "kind": "damaged_structure" } });
+  let not_found = json!({ "state": "not_found_within_budget", "reason": truncated });
+  let not_attempted = json!({ "state": "not_attempted" });
+  let pending = json!({ "state": "identified", "identification": "pending_parser" });
+  // The review's case: version 0, its flags and a streaminfo field beside an unsupported version.
+  let decoded = json!({ "configuration_version": 0, "configuration_flags": 0, "minimum_block_size": 4096 });
+  assert!(!reads_stream(&flac(&unsupported, &decoded)));
+  let cases = [
+    (&parsed, &whole, true),
+    (&parsed, &cut, false),
+    (&parsed, &none, false),
+    (&unsupported, &other_version, true),
+    (&unsupported, &none, false),
+    (&unsupported, &cut, false),
+    (&partially, &cut, true),
+    (&partially, &none, false),
+    (&partially, &other_version, false),
+    (&malformed, &cut, true),
+    (&malformed, &none, true),
+    (&malformed, &other_version, false),
+    (&not_found, &none, true),
+    (&not_found, &cut, false),
+    (&not_attempted, &none, true),
+    (&not_attempted, &cut, false),
+    (&pending, &cut, false),
+  ];
+  for (status, members, expected) in cases {
+    assert_eq!(reads_stream(&flac(status, members)), expected, "{status} {members}");
+  }
+  // A state or an identification of a newer version is not checked.
+  let newer = json!({ "state": "decoded" });
+  assert!(reads_stream(&flac(&newer, &cut)));
+  let licensed = json!({ "state": "identified", "identification": "licensed" });
+  assert!(reads_stream(&flac(&licensed, &cut)));
 }

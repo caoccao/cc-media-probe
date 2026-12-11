@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Written for G3.6 on 2026-12-09, at revision 157 of the plan, and revised at revision 158 after the review of G3.6's items, which asked the check to read every cell whole, and at revision 159 after its second review, which asked every row of section 3 to list a module, as the skeleton of plan Phase 3: the areas of the library that have code, `detect/`, `codecs/` and `utilities/`. Each format phase adds its modules and the specifications that they follow (plan section 11). |
+| **Status** | Written for G3.6 on 2026-12-09, at revision 157 of the plan, and revised at revision 158 after the review of G3.6's items, which asked the check to read every cell whole, and at revision 159 after its second review, which asked every row of section 3 to list a module, as the skeleton of plan Phase 3: the areas of the library that have code, `detect/`, `codecs/` and `utilities/`. Each format phase adds its modules and the specifications that they follow (plan section 11). Plan Phase 4, task 1, at revision 161 on 2026-12-10, added the FLAC codec's modules, the shared mapping of `codecs/` and `tags/`, with RFC 9639, the FLAC binding to ISO base media and the Vorbis comment. |
 | **Plan** | Section [5.5](../plans/plan-init-project.md#55-spec-traceability), spec traceability, and section [10](../plans/plan-init-project.md#10-documentation-plan) |
 | **Checked by** | `node scripts/check.ts`, among the checks of the specification tables (`scripts/checks/specifications/spec-map/`) |
 
@@ -116,8 +116,25 @@ flowchart TD
 | `codecs/assemble/constants.rs` | None: the assembler's own sizes (plan section 7.4) |
 | `codecs/assemble/contract.rs` | None: the codec header parsing contract (plan section 7.4, D17) |
 | `codecs/assemble/ending.rs` | None: how a stream's search for its header ended (plan section 7.4) |
+| `codecs/audio/flac/comment.rs` | `rfc9639` |
+| `codecs/audio/flac/constants.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
+| `codecs/audio/flac/details.rs` | None: the typed details of a FLAC header, from what its parser read |
+| `codecs/audio/flac/finding.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
+| `codecs/audio/flac/map.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
+| `codecs/audio/flac/parser.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
+| `codecs/audio/flac/stream_information.rs` | `rfc9639` |
+| `codecs/audio/flac/types.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
+| `codecs/mapping/audio_header.rs` | None: the normalized audio fields that a codec header states |
+| `codecs/mapping/constants.rs` | None: the codes of the findings that every codec shares |
+| `codecs/mapping/finding.rs` | None: what a codec header's mapping reports |
 
-### 2.3 `utilities/`
+### 2.3 `tags/`
+
+| Module | Specifications |
+|---|---|
+| `tags/vorbis_comment/fields.rs` | `rfc9639`, `xiph-vorbis-comment` |
+
+### 2.4 `utilities/`
 
 | Module | Specifications |
 |---|---|
@@ -224,7 +241,7 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `rfc4867` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `rfc8794` | `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/ebml_string.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `utilities/crc32/constants.rs` |
 | `rfc9559` | `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs` |
-| `rfc9639` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
+| `rfc9639` | `codecs/audio/flac/comment.rs`, `codecs/audio/flac/constants.rs`, `codecs/audio/flac/finding.rs`, `codecs/audio/flac/map.rs`, `codecs/audio/flac/parser.rs`, `codecs/audio/flac/stream_information.rs`, `codecs/audio/flac/types.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs`, `tags/vorbis_comment/fields.rs` |
 | `smpte-st-2042-1` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/video.rs` |
 | `smpte-st-314` | `detect/inventory.rs` |
 | `smpte-st-421` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/video.rs` |
@@ -240,6 +257,8 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `wavpack-5-file-format` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `webm-container-guidelines` | `detect/checks/ebml.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs` |
 | `whatwg-encoding` | `utilities/text/byte_order_mark.rs`, `utilities/text/constants/marks.rs`, `utilities/text/constants/units.rs`, `utilities/text/decoder.rs`, `utilities/text/tables.rs` |
+| `xiph-flac-in-isobmff` | `codecs/audio/flac/constants.rs`, `codecs/audio/flac/finding.rs`, `codecs/audio/flac/map.rs`, `codecs/audio/flac/parser.rs`, `codecs/audio/flac/types.rs` |
+| `xiph-vorbis-comment` | `tags/vorbis_comment/fields.rs` |
 
 ## 4. Source exceptions approved at G1.5
 

@@ -49,7 +49,10 @@
 //! the allowance would cut to no more bytes than the last call was given, without the end, is not made: the parser, a
 //! pure function, would only examine again bytes that it examined, and establish less than they did, so the stream
 //! ends with what they established, as the review of plan revision 117 asked, which read a setup's fields lost to a
-//! call that the work units cut at its packet's end.
+//! call that the work units cut at its packet's end. In stream mode a call that the allowance cut, and that finished
+//! bytes, is followed at once by a call on the bytes after them, within what the allowance then leaves, so that bytes
+//! passed over unexamined do not end the stream while the work units would pay for the rest, as the second review of
+//! plan Phase 4, task 1, asked.
 
 use super::constants::EXAMINED_MULTIPLE;
 use super::contract::{Consumption, Context, Framing, HeaderParser, Outcome, ParseResult};
@@ -277,52 +280,87 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// the limit that set it, and so does one that still waits once the cap is reached, since no later call could
   /// examine a byte more; at the stream's end in stream mode the end of the input stopped it instead. A call that the
   /// allowance cuts to no more bytes than the last call was given is not made, and ends the stream as the cut would,
-  /// with what the bytes established kept.
+  /// with what the bytes established kept. In stream mode a call that the allowance cut and that finished bytes, such
+  /// as a body passed over unexamined, is followed by a call on the bytes after them, within what the allowance then
+  /// leaves, as the second review of plan Phase 4, task 1, asked.
   fn call(&mut self, budget: &mut Budget, ended: bool) -> bool {
-    let cap = budget
+    loop {
+      let examinable = Self::cap(budget).saturating_sub(self.examined);
+      let work = budget.remaining_work();
+      let allowance = narrow(examinable.min(work));
+      let bytes = self.buffer.get(..allowance).unwrap_or(&self.buffer);
+      let given = bytes.len();
+      let cut = given < self.buffer.len();
+      if cut && given <= self.given {
+        self.capped(budget, work <= examinable);
+        return false;
+      }
+      let context = Context {
+        packet_length: self.pending.packet_length,
+      };
+      let result = Parser::parse(self.input, context, bytes, self.continuation, ended && !cut);
+      let examined = widen(result.examined.min(bytes.len()));
+      self.attempted = true;
+      self.given = given;
+      self.pending.new_bytes = false;
+      self.continuation = result.continuation;
+      self.established = result.established;
+      self.examined = self.examined.saturating_add(examined);
+      let charged = budget.charge_work(examined);
+      let cut_short = cut && waits_for_bytes(&result);
+      if charged.is_ok() && cut_short && self.drop_finished(result.consumption) {
+        continue;
+      }
+      if charged.is_err() || cut_short {
+        self.capped(budget, work <= examinable);
+        return false;
+      }
+      return self.conclude(budget, ended, &result);
+    }
+  }
+
+  /// The cap on the bytes that the parser examines for the stream, a multiple of the per-stream header limit.
+  fn cap(budget: &Budget) -> u64 {
+    budget
       .limits()
       .header_bytes_per_stream()
-      .saturating_mul(EXAMINED_MULTIPLE);
-    let examinable = cap.saturating_sub(self.examined);
-    let work = budget.remaining_work();
-    let allowance = narrow(examinable.min(work));
-    let bytes = self.buffer.get(..allowance).unwrap_or(&self.buffer);
-    let given = bytes.len();
-    let cut = given < self.buffer.len();
-    if cut && given <= self.given {
-      self.capped(budget, work <= examinable);
-      return false;
-    }
-    let context = Context {
-      packet_length: self.pending.packet_length,
-    };
-    let result = Parser::parse(self.input, context, bytes, self.continuation, ended && !cut);
-    let examined = widen(result.examined.min(bytes.len()));
-    self.attempted = true;
-    self.given = given;
-    self.pending.new_bytes = false;
-    self.continuation = result.continuation;
-    self.established = result.established;
-    self.examined = self.examined.saturating_add(examined);
-    let charged = budget.charge_work(examined);
-    if charged.is_err() || cut && waits_for_bytes(&result) {
-      self.capped(budget, work <= examinable);
-      return false;
-    }
+      .saturating_mul(EXAMINED_MULTIPLE)
+  }
+
+  /// Ends the stream with a final `result` of a call that the allowance did not cut short, or keeps what one that
+  /// still waits stated, and says whether the stream wants more of the packet or of its stream.
+  fn conclude(
+    &mut self,
+    budget: &mut Budget,
+    ended: bool,
+    result: &ParseResult<Parser::Header, Parser::Partial, Parser::Continuation>,
+  ) -> bool {
     match result.outcome {
       Outcome::Parsed(header) => self.settle(budget, Assembled::Parsed(header)),
       Outcome::PartiallyParsedByDesign(partial) => self.settle(budget, Assembled::PartiallyParsedByDesign(partial)),
       Outcome::Malformed => self.settle(budget, Assembled::Malformed),
+      Outcome::UnsupportedVersion => self.settle(budget, Assembled::UnsupportedVersion),
       Outcome::NoHeaderPresent | Outcome::NeedsMoreBytes { .. } => {
         let stream_end = ended && Parser::framing(self.input) == Framing::Stream;
-        if self.examined >= cap && !stream_end {
+        if self.examined >= Self::cap(budget) && !stream_end {
           self.capped(budget, budget.remaining_work() == 0);
           return false;
         }
-        return self.wait(budget, &result);
+        return self.wait(budget, result);
       }
     }
     false
+  }
+
+  /// Drops the bytes that a call finished in stream mode, as `consumption` states, and says whether there were any.
+  fn drop_finished(&mut self, consumption: Consumption) -> bool {
+    let Consumption::Stream { finished_bytes } = consumption else {
+      return false;
+    };
+    let finished = finished_bytes.min(self.buffer.len());
+    self.buffer.drain(..finished);
+    self.given = self.given.saturating_sub(finished);
+    finished > 0
   }
 
   /// Keeps what a call that still needs bytes stated, and says whether the stream wants more of the packet or of its
@@ -351,10 +389,8 @@ impl<Parser: HeaderParser> Assembler<Parser> {
         self.pending.packet_finished = finished;
         !finished
       }
-      Consumption::Stream { finished_bytes } => {
-        let finished = finished_bytes.min(self.buffer.len());
-        self.buffer.drain(..finished);
-        self.given = self.given.saturating_sub(finished);
+      Consumption::Stream { .. } => {
+        self.drop_finished(result.consumption);
         true
       }
     }

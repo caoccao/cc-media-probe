@@ -60,10 +60,10 @@ pub(crate) trait KindRead: Sized {
     Ok(())
   }
 
-  /// The value of a known kind once the map has ended: a kind without a value, or the value gathered, or `None`
-  /// when the member that the kind names is missing.
-  fn finish(_kind: &'static str, _gathered: Option<Self>) -> Option<Self> {
-    None
+  /// The value of a known kind once the map has ended: a kind without a value, or the value gathered, or the message
+  /// of the rule that it breaks, such as a missing member that the kind names.
+  fn finish(_kind: &'static str, _gathered: Option<Self>) -> Result<Self, &'static str> {
+    Err(KIND_MESSAGE)
   }
 
   /// A kind of a newer version, with its other members as written.
@@ -169,9 +169,7 @@ impl<'input, Value: KindRead> Visitor<'input> for KindVisitor<Value> {
     }
     match decision {
       Decision::Undecided => Err(Members::Error::custom(KIND_MESSAGE)),
-      Decision::Known(kind, gathered) => {
-        Value::finish(kind, gathered).ok_or_else(|| Members::Error::custom(KIND_MESSAGE))
-      }
+      Decision::Known(kind, gathered) => Value::finish(kind, gathered).map_err(Members::Error::custom),
       Decision::Newer(kind) => Ok(Value::unrecognized(
         kind,
         KeptMembers::from_checked(kept).into_payload()?,
@@ -229,6 +227,6 @@ mod tests {
     let value: MemberValue<'_, MapDeserializer<'_, std::vec::IntoIter<(KeptValue, KeptValue)>, Error>> =
       MemberValue::Kept(KeptValue::Boolean(true));
     assert!(FormatDetails::gather("matroska", &mut gathered, "flag", value).is_err());
-    assert!(FormatDetails::finish("matroska", gathered).is_none());
+    assert!(FormatDetails::finish("matroska", gathered).is_err());
   }
 }

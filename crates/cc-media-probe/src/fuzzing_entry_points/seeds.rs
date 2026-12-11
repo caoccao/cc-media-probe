@@ -26,7 +26,9 @@
 //! too, so such a script moves past the first bit where every read gives a value, as the maintainer chose the same
 //! day.
 
-use super::constants::{MAXIMUM_INPUT_LENGTH, TOY_CODEC_CONTEXT_LENGTH, TOY_CODEC_REPRESENTATIONS};
+use super::constants::{
+  CODEC_CONTEXT_LENGTH, FLAC_CODEC_REPRESENTATIONS, MAXIMUM_INPUT_LENGTH, TOY_CODEC_REPRESENTATIONS,
+};
 use super::readers::{READER_REPRESENTATIONS, has_whole_reads, reads_bytes};
 use super::target::Target;
 use super::values::{VALUE_REPRESENTATIONS, fixed_length, takes_parameters};
@@ -67,7 +69,7 @@ pub enum EncodingError {
 
 /// Encodes a seed for `target` from its route's representation and context, its fixture's file name and its bytes:
 /// - for the toy container and the ID3v2 skip, the bytes as they are, the whole input;
-/// - for the toy codec, the representation's code, the context of 5 bytes and the bytes;
+/// - for a codec, the toy codec or the FLAC codec, the representation's code, the context of 5 bytes and the bytes;
 /// - for the readers, the reader's code, the script's length, the script, which is the context and holds whole
 ///   reads, at least one, which move past the first bit where every read gives a value, and the bytes, at least
 ///   one;
@@ -86,9 +88,14 @@ pub fn encode(
   bytes: &[u8],
 ) -> Result<Vec<u8>, EncodingError> {
   let input = match target {
-    Target::ToyCodec => {
-      let code = code_of(&TOY_CODEC_REPRESENTATIONS, representation)?;
-      if context.len() != TOY_CODEC_CONTEXT_LENGTH {
+    Target::ToyCodec | Target::FlacCodec => {
+      let representations: &[(&str, u8)] = if target == Target::ToyCodec {
+        &TOY_CODEC_REPRESENTATIONS
+      } else {
+        &FLAC_CODEC_REPRESENTATIONS
+      };
+      let code = code_of(representations, representation)?;
+      if context.len() != CODEC_CONTEXT_LENGTH {
         return Err(EncodingError::ContextLength(context.len()));
       }
       [&[code][..], context, bytes].concat()

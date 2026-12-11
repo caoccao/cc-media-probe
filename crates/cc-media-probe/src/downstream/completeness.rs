@@ -30,7 +30,7 @@ no_exhaustive_match! {
   HeaderState { Parsed, PartiallyParsedByDesign, Identified, Protected, NotFoundWithinBudget,
     PartiallyParsedForLackOfBytes, Malformed, CompressionUnavailable, NotAttempted, Unrecognized(..) }
   HeadersStatus { Complete, Incomplete, Unrecognized(..) }
-  Identification { IdentificationOnly, UnknownCodec, PendingParser, UnsupportedCompression, Unrecognized(..) }
+  Identification { IdentificationOnly, UnknownCodec, PendingParser, UnsupportedCompression, UnsupportedVersion, Unrecognized(..) }
   Part { Detection, Discovery, Headers, Tags, Chapters, Attachments, Timing, Companions, Unrecognized(..) }
   ReasonKind { RangeUnavailable, TruncatedInput, LimitExhausted, EndOfInputNotObserved, FeatureDisabled,
     CompanionsNotEnabled, CompanionNotFound, CompanionDeclined, CompanionLimited, CompanionNameUnavailable,

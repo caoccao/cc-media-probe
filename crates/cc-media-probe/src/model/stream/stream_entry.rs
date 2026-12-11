@@ -374,7 +374,9 @@ impl Stream {
   /// asked, which read an MP4 stream without every candidate beside a parsed header, and a protected header beside no
   /// protection: a description that the codec fields need and that the probe did not read or keep cuts the headers
   /// short, so the state is not final (`api.md` section 6.4), and a protected header needs a protection, whose
-  /// absence says that the stream declares none (section 6.3).
+  /// absence says that the stream declares none (section 6.3). The codec's details agree with the header state, as
+  /// the second review of plan Phase 4, task 1, asked, which read a FLAC header identified as of an unsupported
+  /// version beside a streaminfo field.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     use crate::completeness::HeaderState;
@@ -383,6 +385,20 @@ impl Stream {
       && self.subtitle.is_some() == matches!(self.kind, StreamKind::Subtitle);
     if !fits {
       return Err(super::constants::KIND_INFORMATION_MESSAGE);
+    }
+    if !self
+      .codec_details
+      .as_ref()
+      .is_none_or(|details| details.fits(self.codec.codec()))
+    {
+      return Err(crate::details::DETAILS_CODEC_MESSAGE);
+    }
+    if !self
+      .codec_details
+      .as_ref()
+      .is_none_or(|details| details.fits_status(&self.header_status))
+    {
+      return Err(crate::details::DETAILS_STATE_MESSAGE);
     }
     let header_fits = (self.codec.has_every_candidate() || !self.header_status.is_final())
       && (self.protection.is_some() || !matches!(self.header_status.state(), HeaderState::Protected));

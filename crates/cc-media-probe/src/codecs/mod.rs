@@ -20,11 +20,17 @@
 //! one directory each. The assembler is generic over the parser that it drives, whose contract it holds, as the
 //! maintainer chose at plan Phase 3, task 16, and is compiled in repository builds and fuzzing, as `input/` is, whose
 //! reads feed it, with the toy walker and the toy codec as its caller and its parser until a format of the published
-//! build parses a codec header.
+//! build parses a codec header. Plan Phase 4 adds the parsers, `audio/` with FLAC first (task 1), and `mapping/`, what
+//! a codec header gives the report beside its details, which every codec's mapping shares; their callers are the
+//! codecs' fuzz targets until a container of the published build carries them, as the maintainer chose on
+//! 2026-12-10.
 
 mod assemble;
+pub(crate) mod audio;
+mod mapping;
 
 pub(crate) use assemble::{
   Assembled, Assembler, Consumption, Context, Framing, HeaderParser, Outcome, PACKET_FINISHED, PACKET_UNFINISHED,
   PIECE_LENGTH, ParseResult,
 };
+pub(crate) use mapping::{AudioHeader, CodecFinding};

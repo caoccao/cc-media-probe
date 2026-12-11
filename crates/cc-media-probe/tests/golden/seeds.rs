@@ -43,7 +43,7 @@ use crate::expectations::checked_expectations;
 
 /// The targets that a fixture may name before the library has them, each with the phase that adds it
 /// (`docs/design/test-kit.md` section 6.1).
-const LATER_TARGETS: [(&str, &str); 2] = [("flac", "Phase 9"), ("flac_codec", "Phase 4")];
+const LATER_TARGETS: [(&str, &str); 1] = [("flac", "Phase 9")];
 
 /// The outcome of the full public probe, which probes bytes in memory, that the default case's expectation of
 /// `fixture` records: its `expected`, or the `bytes` member of its `outcomes` where its adapters keep their own, as
@@ -192,6 +192,9 @@ fn every_seed_reaches_its_parser_with_the_outcome_that_its_fixture_records() {
     ("toy", "toy/setup-and-parameters"),
     ("toy", "toy/header-across-packets"),
     ("toy_codec", "toy/setup-and-parameters#1"),
+    ("flac_codec", "flac/decoding-example-1#1"),
+    ("flac_codec", "flac/configuration-box"),
+    ("flac_codec", "flac/configuration-box-version-1"),
     ("probe", "toy/setup-and-parameters"),
     ("probe", "flac/decoding-example-1"),
     ("detection", "matroska/signature"),
@@ -333,7 +336,7 @@ fn a_value_seed_whose_context_holds_the_value_fails_the_check() {
 fn a_seed_of_a_later_target_is_passed_over() {
   let fixture = fixture_of(
     "test/later",
-    "description: a\nsource: b\ntarget: none\n---\n## a\n@seed target=flac_codec representation=metadata_blocks outcome=parsed\n00 # f\n@end\n",
+    "description: a\nsource: b\ntarget: none\n---\n## a\n@seed target=flac outcome=report\n00 # f\n@end\n",
   );
   assert!(checked_seeds_of(&fixture).is_empty());
 }

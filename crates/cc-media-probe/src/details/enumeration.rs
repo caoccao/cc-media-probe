@@ -111,15 +111,15 @@ macro_rules! details_enumeration {
         $name::Unrecognized($crate::details::UnrecognizedDetails::from_kept(kind.to_owned(), members))
       }
 
-      /// The details of a known kind once its members are read, or none where a required one is missing; a
-      /// catch-all is never gathered.
+      /// The details of a known kind once its members are read, or the message of the rule that they break, such
+      /// as a required member that is missing; a catch-all is never gathered.
       #[cfg(feature = "serde")]
-      fn whole(self) -> Option<$name> {
+      fn whole(self) -> Result<$name, &'static str> {
         match self {
           $($(#[cfg($condition)])? $name::$variant(details) => {
             $crate::details::DetailsKind::whole(details).map($name::$variant)
           })*
-          $name::Unrecognized(_) => None,
+          $name::Unrecognized(_) => Err($crate::form::KIND_MESSAGE),
         }
       }
     }
@@ -145,7 +145,8 @@ macro_rules! details_enumeration {
       fn reads(kind: &str, name: &str) -> bool {
         let known: &[(&str, &[&str])] =
           &[$($(#[cfg($condition)])? ($kind, <$details as $crate::details::DetailsKind>::MEMBERS)),*];
-        known.iter().any(|(known, members)| *known == kind && members.contains(&name))
+        let lists = $crate::details::DetailLists::MEMBERS;
+        known.iter().any(|(known, members)| *known == kind && (lists.contains(&name) || members.contains(&name)))
       }
 
       fn gather<'input, Members: serde::de::MapAccess<'input>>(
@@ -163,8 +164,11 @@ macro_rules! details_enumeration {
         }
       }
 
-      fn finish(kind: &'static str, gathered: Option<$name>) -> Option<$name> {
-        gathered.filter(|details| details.as_str() == kind).and_then($name::whole)
+      fn finish(kind: &'static str, gathered: Option<$name>) -> Result<$name, &'static str> {
+        gathered
+          .filter(|details| details.as_str() == kind)
+          .ok_or($crate::form::KIND_MESSAGE)
+          .and_then($name::whole)
       }
 
       fn unrecognized(kind: String, members: $crate::form::KeptMembers) -> $name {

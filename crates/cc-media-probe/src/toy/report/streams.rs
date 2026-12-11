@@ -95,7 +95,7 @@ fn coded_size(assembler: &ToyAssembler) -> Option<Size> {
   let setup = match assembler.ending()? {
     Assembled::Parsed(header) => Some(header.setup),
     Assembled::PartiallyParsedByDesign(setup) => Some(*setup),
-    Assembled::Malformed => None,
+    Assembled::Malformed | Assembled::UnsupportedVersion => None,
     Assembled::Ended { .. } => assembler.established().setup,
   };
   setup.and_then(|setup| Size::new(u64::from(setup.width), u64::from(setup.height)))

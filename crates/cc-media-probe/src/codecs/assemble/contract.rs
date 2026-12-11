@@ -24,6 +24,7 @@
 
 use super::constants::{
   MALFORMED_NAME, NEEDS_MORE_BYTES_NAME, NO_HEADER_PRESENT_NAME, PARSED_NAME, PARTIALLY_PARSED_BY_DESIGN_NAME,
+  UNSUPPORTED_VERSION_NAME,
 };
 
 /// How the container delivers a stream's bytes (plan section 7.4, "Framing mode").
@@ -64,6 +65,10 @@ pub(crate) enum Outcome<Header, Partial> {
   NoHeaderPresent,
   /// The bytes contradict the syntax. Running out of bytes never gives this.
   Malformed,
+  /// The configuration has a version that this version does not read, so no field after the version is read: a final
+  /// state, which the stream reports as identified, and what the call established keeps the version (plan section
+  /// 7.4, the maintainer's choice at plan Phase 4, task 1).
+  UnsupportedVersion,
 }
 
 impl<Header, Partial> Outcome<Header, Partial> {
@@ -75,6 +80,7 @@ impl<Header, Partial> Outcome<Header, Partial> {
       Outcome::NeedsMoreBytes { .. } => NEEDS_MORE_BYTES_NAME,
       Outcome::NoHeaderPresent => NO_HEADER_PRESENT_NAME,
       Outcome::Malformed => MALFORMED_NAME,
+      Outcome::UnsupportedVersion => UNSUPPORTED_VERSION_NAME,
     }
   }
 }

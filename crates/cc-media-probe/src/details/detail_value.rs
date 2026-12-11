@@ -107,6 +107,20 @@ macro_rules! owned_detail_values {
 
 owned_detail_values!(String, FloatingPointValue);
 
+/// A byte string of a fixed length, such as FLAC's MD5 checksum, written as lowercase hexadecimal, two digits a byte
+/// (`json-output.md` section 5.6).
+impl<const LENGTH: usize> DetailValue for [u8; LENGTH] {
+  type Form = String;
+
+  fn to_form(&self) -> String {
+    crate::utilities::encode_bytes(self)
+  }
+
+  fn from_form(form: String) -> Option<[u8; LENGTH]> {
+    crate::utilities::decode_bytes(&form)?.try_into().ok()
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::DetailValue;
@@ -127,5 +141,13 @@ mod tests {
     let rate = FloatingPointValue::from_bits(0x40bf_4000_0000_0000, FloatingPointWidth::Double);
     assert_eq!(rate.to_form(), rate);
     assert_eq!(FloatingPointValue::from_form(rate.clone()), Some(rate));
+  }
+
+  #[test]
+  fn writes_bytes_of_a_fixed_length_as_lowercase_hexadecimal() {
+    assert_eq!([0x3e_u8, 0x84, 0xb4].to_form(), "3e84b4");
+    assert_eq!(<[u8; 3]>::from_form("3e84b4".to_owned()), Some([0x3e, 0x84, 0xb4]));
+    assert_eq!(<[u8; 3]>::from_form("3e84".to_owned()), None);
+    assert_eq!(<[u8; 2]>::from_form("3E84".to_owned()), None);
   }
 }

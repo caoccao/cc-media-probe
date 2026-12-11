@@ -18,7 +18,7 @@
 //! `Assembled`, how the search for one stream's header ended (plan section 7.4, "Outcome" and "End of input,
 //! limits"), and the header status that it gives the stream (`api.md` section 5.4).
 
-use crate::completeness::{HeaderState, HeaderStatus, Reason, ReasonKind};
+use crate::completeness::{HeaderState, HeaderStatus, Identification, Reason, ReasonKind};
 
 /// How the search for a stream's header ended, with the fields of a parsed header, `Header`, and of one partially
 /// parsed by design, `Partial`.
@@ -30,6 +30,8 @@ pub(crate) enum Assembled<Header, Partial> {
   PartiallyParsedByDesign(Partial),
   /// The bytes contradict the syntax.
   Malformed,
+  /// The configuration has a version that this version does not read.
+  UnsupportedVersion,
   /// The search ended before the parser reached a final outcome, for `reason`: the end of the input, a limit by
   /// name, or a source that failed. `fields` says whether the parser had read a field by then, and `attempted`
   /// whether any of the stream's bytes had reached it.
@@ -46,9 +48,11 @@ pub(crate) enum Assembled<Header, Partial> {
 impl<Header, Partial> Assembled<Header, Partial> {
   /// The stream's header status (`api.md` section 5.4): a search that ended is partially parsed for lack of bytes
   /// where a field was read, not attempted where a source failed before the stream's turn, and not found within the
-  /// budget otherwise, each with its reason; a malformed header has the reason `DamagedStructure`.
+  /// budget otherwise, each with its reason; a malformed header has the reason `DamagedStructure`; and a configuration
+  /// of a version that this version does not read is identified, `UnsupportedVersion`.
   pub(crate) fn status(&self) -> HeaderStatus {
     let (state, reason) = match self {
+      Assembled::UnsupportedVersion => return HeaderStatus::identified(Identification::UnsupportedVersion),
       Assembled::Parsed(_) => (HeaderState::Parsed, None),
       Assembled::PartiallyParsedByDesign(_) => (HeaderState::PartiallyParsedByDesign, None),
       Assembled::Malformed => (

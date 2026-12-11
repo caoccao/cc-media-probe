@@ -26,11 +26,13 @@ mod conflict;
 mod constants;
 #[cfg(feature = "serde")]
 mod detail_value;
-#[cfg(all(feature = "serde", any(fuzzing, cc_media_probe_repository)))]
+#[cfg(feature = "serde")]
 mod details_kind;
 mod enumeration;
 mod exact_value;
+mod flac;
 mod format_details;
+mod lists;
 #[cfg(feature = "serde")]
 mod lowest_terms;
 mod observed_bound;
@@ -44,12 +46,18 @@ mod unrecognized;
 pub use codec_details::CodecDetails;
 pub use conflict::{Conflict, ConflictingValue};
 #[cfg(feature = "serde")]
-pub(crate) use constants::DETAILS_FORMAT_MESSAGE;
-#[cfg(all(feature = "serde", any(fuzzing, cc_media_probe_repository)))]
-pub(crate) use details_kind::{DetailsKind, read_once, write_details};
+pub(crate) use constants::{DETAILS_CODEC_MESSAGE, DETAILS_FORMAT_MESSAGE, DETAILS_STATE_MESSAGE};
+#[cfg(feature = "serde")]
+pub(crate) use detail_value::DetailValue;
+#[cfg(feature = "serde")]
+pub(crate) use details_kind::{DetailsKind, read_once, read_value_once, write_details, write_value};
 pub(crate) use enumeration::SharedDetails;
 pub use exact_value::{ExactInput, ExactValue};
+pub use flac::FlacDetails;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use flac::{FlacValues, MD5_CHECKSUM_LENGTH};
 pub use format_details::FormatDetails;
+pub(crate) use lists::DetailLists;
 pub use observed_bound::{ObservedBound, ObservedValue};
 #[cfg(feature = "serde")]
 pub(crate) use owner::detail_owners;

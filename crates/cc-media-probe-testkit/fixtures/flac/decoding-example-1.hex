@@ -11,7 +11,7 @@ length: 57
 # The metadata block, its header and the streaminfo, is the codec header that a container carries apart from the
 # native file's signature, so it is a seed of the FLAC codec target too, of Phase 4, in the representation of
 # metadata blocks.
-@seed target=flac_codec representation=metadata_blocks outcome=parsed
+@seed target=flac_codec representation=metadata_blocks context=0000000026 outcome=parsed
 80                      # last metadata block 1; block type 0, streaminfo
 00 00 22                # length of the block: 34
 

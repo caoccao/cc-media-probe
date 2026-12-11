@@ -40,7 +40,33 @@ details_enumeration! {
   ///     })
   /// }
   /// ```
-  CodecDetails {}
+  CodecDetails {
+    /// The details of a FLAC codec header: its streaminfo, and the box or the comment around it (plan Phase 4,
+    /// task 1).
+    Flac(crate::details::FlacDetails) => crate::codec::FLAC_NAME,
+  }
+}
+
+#[cfg(feature = "serde")]
+impl CodecDetails {
+  /// Whether the details may stand beside `codec`, the codec of their stream: a known kind only beside the codec
+  /// whose details it holds, so never beside no codec, while a kind or a codec of a newer version is not checked,
+  /// as the format's details are (`json-output.md` section 8). Each phase that adds a kind names its codec here.
+  pub(crate) fn fits(&self, codec: Option<&crate::Codec>) -> bool {
+    use crate::Codec;
+    let newer = matches!(self, CodecDetails::Unrecognized(_)) || matches!(codec, Some(Codec::Unrecognized(_)));
+    newer || matches!((self, codec), (CodecDetails::Flac(_), Some(Codec::Flac)))
+  }
+
+  /// Whether the details may stand beside a header of `status`, as each codec's header gives them, as the second
+  /// review of plan Phase 4, task 1, asked, which read FLAC's streaminfo beside an unsupported version; a kind of a
+  /// newer version is not checked. Each phase that adds a kind names its rule here.
+  pub(crate) fn fits_status(&self, status: &crate::completeness::HeaderStatus) -> bool {
+    match self {
+      CodecDetails::Flac(flac) => flac.fits_status(status),
+      CodecDetails::Unrecognized(_) => true,
+    }
+  }
 }
 
 #[cfg(test)]

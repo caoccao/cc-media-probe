@@ -24,18 +24,16 @@
 //! review of that task asked.
 
 use super::ToyUndecodedTitle;
-use crate::details::SharedDetails;
-use crate::details::{Conflict, ExactValue, ObservedBound};
+use crate::details::{Conflict, DetailLists, ExactValue, ObservedBound, SharedDetails};
 
 /// The typed details of the toy format: the conflicts, the observed lower bounds and the values beyond the exact
 /// range, and the titles whose bytes are not UTF-8. Only repository builds and fuzzing have it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[doc(hidden)]
 pub struct ToyDetails {
-  /// The conflicts, absent only while a reader has not read the member yet, as each list is.
-  conflicts: Option<Vec<Conflict>>,
-  observed_lower_bounds: Option<Vec<ObservedBound>>,
-  exact_values: Option<Vec<ExactValue>>,
+  /// The three lists of every detail.
+  lists: DetailLists,
+  /// The titles whose bytes are not UTF-8, absent only while a reader has not read the member yet.
   undecoded_titles: Option<Vec<ToyUndecodedTitle>>,
 }
 
@@ -49,12 +47,10 @@ impl ToyDetails {
 
   /// The details that keep `exact_values` and `undecoded_titles`, with no conflict and no observed lower bound.
   pub(crate) fn new(exact_values: Vec<ExactValue>, undecoded_titles: Vec<ToyUndecodedTitle>) -> ToyDetails {
-    let (conflicts, observed_lower_bounds) = (Some(Vec::new()), Some(Vec::new()));
-    let (exact_values, undecoded_titles) = (Some(exact_values), Some(undecoded_titles));
+    let lists = DetailLists::with_exact_values(exact_values);
+    let undecoded_titles = Some(undecoded_titles);
     ToyDetails {
-      conflicts,
-      observed_lower_bounds,
-      exact_values,
+      lists,
       undecoded_titles,
     }
   }
@@ -62,33 +58,26 @@ impl ToyDetails {
 
 impl SharedDetails for ToyDetails {
   fn conflicts(&self) -> &[Conflict] {
-    self.conflicts.as_deref().unwrap_or_default()
+    self.lists.conflicts()
   }
 
   fn observed_lower_bounds(&self) -> &[ObservedBound] {
-    self.observed_lower_bounds.as_deref().unwrap_or_default()
+    self.lists.observed_lower_bounds()
   }
 
   fn exact_values(&self) -> &[ExactValue] {
-    self.exact_values.as_deref().unwrap_or_default()
+    self.lists.exact_values()
   }
 }
 
 #[cfg(feature = "serde")]
 impl crate::details::DetailsKind for ToyDetails {
-  const MEMBERS: &'static [&'static str] = &[
-    crate::details::constants::CONFLICTS_MEMBER,
-    crate::details::constants::OBSERVED_LOWER_BOUNDS_MEMBER,
-    crate::details::constants::EXACT_VALUES_MEMBER,
-    crate::details::constants::UNDECODED_TITLES_MEMBER,
-  ];
+  const MEMBERS: &'static [&'static str] = &[crate::details::constants::UNDECODED_TITLES_MEMBER];
 
   fn unread() -> ToyDetails {
-    let (conflicts, observed_lower_bounds, exact_values, undecoded_titles) = (None, None, None, None);
+    let (lists, undecoded_titles) = (DetailLists::unread(), None);
     ToyDetails {
-      conflicts,
-      observed_lower_bounds,
-      exact_values,
+      lists,
       undecoded_titles,
     }
   }
@@ -97,34 +86,27 @@ impl crate::details::DetailsKind for ToyDetails {
     &mut self,
     member: crate::form::Member<'_, '_, Members>,
   ) -> Result<(), Members::Error> {
-    use crate::details::constants::{
-      CONFLICTS_MEMBER, EXACT_VALUES_MEMBER, OBSERVED_LOWER_BOUNDS_MEMBER, UNDECODED_TITLES_MEMBER,
-    };
-    use crate::details::read_once;
-    match member.name {
-      CONFLICTS_MEMBER => read_once(&mut self.conflicts, CONFLICTS_MEMBER, member),
-      OBSERVED_LOWER_BOUNDS_MEMBER => read_once(&mut self.observed_lower_bounds, OBSERVED_LOWER_BOUNDS_MEMBER, member),
-      EXACT_VALUES_MEMBER => read_once(&mut self.exact_values, EXACT_VALUES_MEMBER, member),
-      _ => read_once(&mut self.undecoded_titles, UNDECODED_TITLES_MEMBER, member),
+    use crate::details::constants::UNDECODED_TITLES_MEMBER;
+    match self.lists.read_member(member)? {
+      Some(member) => crate::details::read_once(&mut self.undecoded_titles, UNDECODED_TITLES_MEMBER, member),
+      None => Ok(()),
     }
   }
 
   /// The three lists of every detail are required, and the titles, which a toy details object of the revision before
   /// them lacks, are none where absent (`json-output.md` section 5.2).
-  fn whole(mut self) -> Option<ToyDetails> {
-    let whole = self.conflicts.is_some() && self.observed_lower_bounds.is_some() && self.exact_values.is_some();
+  fn whole(mut self) -> Result<ToyDetails, &'static str> {
+    let whole = self.lists.is_whole();
     self.undecoded_titles.get_or_insert_with(Vec::new);
-    whole.then_some(self)
+    whole.then_some(self).ok_or(crate::form::KIND_MESSAGE)
   }
 
   fn write_members<Map: serde::ser::SerializeMap>(&self, map: &mut Map) -> Result<(), Map::Error> {
-    use crate::details::constants::{
-      CONFLICTS_MEMBER, EXACT_VALUES_MEMBER, OBSERVED_LOWER_BOUNDS_MEMBER, UNDECODED_TITLES_MEMBER,
-    };
-    map.serialize_entry(CONFLICTS_MEMBER, self.conflicts())?;
-    map.serialize_entry(OBSERVED_LOWER_BOUNDS_MEMBER, self.observed_lower_bounds())?;
-    map.serialize_entry(EXACT_VALUES_MEMBER, self.exact_values())?;
-    map.serialize_entry(UNDECODED_TITLES_MEMBER, self.undecoded_titles())
+    self.lists.write(map)?;
+    map.serialize_entry(
+      crate::details::constants::UNDECODED_TITLES_MEMBER,
+      self.undecoded_titles(),
+    )
   }
 }
 
