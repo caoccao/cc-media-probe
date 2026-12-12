@@ -13415,3 +13415,473 @@ The maintainer's review of revision 164 found two more issues, one of the JSON g
 - a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
 - the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
 - the maintainer's review of revision 165, and G4.1 with the choices made without asking of task 1 and of its reviews.
+
+## 2026-12-11 — Phase 4, task 1 approval at revision 165
+
+**Approved at `5e8e0c8`.** The shared codec layer and FLAC meet the task 1 contracts. The earlier review accepted the assembler's packet and stream handling and its accounting for skipped bytes. The two public-contract issues that held revision 163 and the two follow-ups from revision 164 are resolved. Task 2, the codec registry, can proceed.
+
+- **Rust API.** Both `cc_media_probe::details::flac::FlacDetails` and `cc_media_probe::details::FlacDetails` name the same public type. The downstream surface test compiles both paths. [API naming rule](../design/api.md#112-naming-and-form)
+- **JSON compatibility.** An older reader accepts a same-major report from a writer that parsed a newer FLAC configuration version. It preserves recognized fields on rewrite and drops unknown members. A parser that reports `unsupported_version` keeps only the nonzero version byte. The serialization test covers the reader, and the default-feature fuzz target checks the parser’s output. [FLAC JSON contract](../guide/json-output.md#81-flac)
+
+**G4.1 remains open.** Tasks 2 through 10 and their verification precede the Phase 4 decision. The existing task 8 follow-up covers retaining H.264 parameter sets across parser calls within the header and memory limits. [Phase 4 tasks and exit criteria](plan-init-project.md#phase-4--codec-header-parsers-core-set)
+
+## 2026-12-11 — Phase 4, task 2: the codec registry and the list of `Codec`
+
+The maintainer approved task 1 at revision 165 (`5e8e0c8`) the same day, above, and task 2 began under the standing brief. Milestone 4D named the namespaces, the entry states and the fallback, and the choice of 2026-12-10 which codecs get a variant; the maintainer chose seven more rules in two rounds of questions, each answered with the recommended option. Task 2 is done at revision 166 for the maintainer's review.
+
+**Questions.**
+
+| Question | Choice | Alternatives offered |
+|---|---|---|
+| How the families that plan section 4.2 lists as one row become variants: Windows Media Video 7/8, Windows Media Audio, RealAudio, RealVideo, SSA/ASS, CEA-608/708 | One variant per codec, such as `WindowsMediaVideo7`, `WindowsMediaAudioLossless`, `Cook`, `RealVideo9`, `AdvancedSubStationAlpha` and `Cea708`; adding a variant later is compatible, splitting one would change its meaning | One variant per family row, the member in the raw identifier and the details |
+| Which codec Matroska's `S_TEXT/UTF8` and `S_TEXT/ASCII`, "UTF-8 Plain Text" and "ASCII Plain Text", give | A new `PlainText`, identified only, with section 4.2 amended; `SubRip` stays for the SubRip files of Phase 14 | `SubRip`, as section 4.3's row of SubRip and plain text groups them; `Codec::Unknown`, since section 4.2 lists no plain text |
+| What the registry does with a code that names no codec itself but says where its code is | A fourth entry state, named in another namespace, which the lookup returns, each container phase reading the inner code | The plan's three states, those codes giving `Codec::Unknown` until each container phase adds the indirection |
+| How much of the registries' 600 or so codes the tables transcribe | The codes of the codecs of section 4.2, the aliases and the codes named in another namespace; any other takes the fallback, with the same result | Every registered code, those of other codecs as entries of `Codec::Unknown` |
+| Which codec the A-law and µ-law of ITU-T G.711 give | `Pcm`, whose details of task 3 name the companding | Two new variants of G.711; `Codec::Unknown`, linear PCM alone being PCM |
+| Which codec DTS-UHD gives | A new `DtsUhd`, identified only | `Dts`, one family as section 4.2 lists it |
+| Which codec a track of an extension or a part of a base codec's stream gives: SVC, MVC, 3D-AVC, an AVC parameter-set track, layered HEVC, HEVC tile tracks, VVC subpicture and non-VCL tracks, DTS layered audio | Its base codec, identified only, under section 4.3's rule for unlisted carriages | `Codec::Unknown` |
+
+**Online check.** Revision 21 of the Matroska codec mapping is still current; a codec ID's "Superseded By" names the code that "MUST be used instead", while "Files MAY exist with the superseded CodecID" (3.1.7). The MP4 registration authority's object types: 0xA5, 0xA6 and 0xAE "withdrawn, unused, do not use", the user-private ranges, and for 0x40 "the actual object types are defined in ISO/IEC 14496-3 and conveyed in the DecoderSpecificInfo". Microsoft's audio subtypes page gives the same tags as at the stored commit, and "The format tags listed in the third column of this table are used in the WAVEFORMATEX structure". Read in the stored documents: RFC 2361 section 3, whose four-character code "represents a (case-sensitive) four-character (i.e., ASCII) code value", section 4, the template of a tag's GUID, and Appendix A, the A-law and µ-law tags (A.7, A.8) and 0x2000, "DVM"; ITU-R BS.2088-2 section 2.6.2, 0xFFFE for `WAVE_FORMAT_EXTENSIBLE`; the RIFF specification's extended RDIB format, `BI_RGB` 0x00000000; Microsoft's pages of video subtypes, of DV in AVI, of `HEAACWAVEINFO` (0x1610) and of `WAVEFORMATEXTENSIBLE`; the QuickTime file format's video, sound, text, subtitle and closed-captioning sample descriptions; and the registration authority's sample entries and QuickTime sample entries.
+
+**Done.**
+- **The list of `Codec`,** 49 new variants, 71 in all, from `Mpeg4Visual` to `VobButtons`, each with its serialized name, its name for people and its kind; `codec/descriptors.rs` holds `name()` and `kind()`, so that `identity.rs` stays within the limit. The serialized names write SubStation, RealAudio and RealVideo as one word each, as `Format` writes `substation_alpha` and `realaudio`.
+- **The registry,** `registry/`: six tables, Matroska's 83 entries with the four WebVTT identifiers of WebM, RIFF video's 53, WAVE's 20, the ISO sample entries' 88, the object types' 31 and QuickTime's 48, 323 in all. Each entry names its source; each table asserts as it compiles that every entry names one, and a test holds each entry's document to the coverage row of its registry. A `SubFormat` GUID of the template of `rfc2361` section 4 names the codec of the WAVE format tag that it holds, and any other names none.
+- **The lookup,** `registry::identify`: a stored code's raw identifier in the spelling of its namespace, a Matroska `CodecID` up to its first null octet with U+FFFD for a byte that is not printable ASCII, and what the code names, an alias read through to its entry, or the fallback. Codes are compared as stored, and a QuickTime code that its sources register for one kind of media names its codec only in a stream of that kind, so `raw ` is uncompressed video in a video stream and 8-bit samples in a sound one.
+- **The registry's caller,** the values' conversion 13, `codec_code`, with a check written apart from the registry: the raw identifier read back to the stored code, a named codec of the stream's kind for a QuickTime code, a namespace that a code of its namespace may point to, and nothing for a damaged Matroska code.
+- **Tests:** the registry's 15, among them the plan's three, no code with two meanings inside one namespace and kind, every codec with a parser reachable, FLAC so far, and invented codes of every namespace taking the fallback; every codec of the list reachable from a code; and the values' conversion over every WAVE format tag and object type under each kind.
+- **The published package's list of files,** `crates/cc-media-probe-checks/data/package-cc-media-probe.txt`, gains the 18 new files, which the package check found missing.
+
+**Found while doing it:**
+- The two lists that the RIFF and WAVE rows cited date from 1998, and the FOURCC page has no list: none names AAC, FLAC, Opus, ALAC or Windows Media Audio tags, `VP80`, `AV01`, `WVC1` or the extensible tag. Microsoft's pages of video and audio subtypes, approved in task 17 of Phase 1 for ASF, give them, so the two rows gain them, as the questions' preface said; the HEAAC, DV in AVI, `WAVEFORMATEXTENSIBLE`, RIFF and BS.2088 documents give the rest.
+- No approved source names FFV1's or XSUB's four-character code in an AVI file, ties `WMV3`, "Windows Media Video 9", to VC-1, or gives AC-3 a WAVE format tag beside its S/PDIF form, 0x0092; the 1998 registry's 0x2000 is "DVM". `BI_BITFIELDS` has no value in a stored source. Each takes the fallback until a source is approved.
+- RFC 2361's `H264` is Intel's of 1998, before ITU-T H.264; the entry cites the video subtypes page, whose `H264` is H.264 video. Its `H262`, "H.262", is MPEG-2 video's recommendation.
+- QuickTime's video page writes `2vuY`, which the table keeps as written.
+- The duplicate-code check found the registry entry's constructor, a struct literal of four fields, an exact copy of the strict reader's `StrictVisitor::new`; the entry's kind, which only QuickTime's codes need, is the kind of the codec that it names, so the entry holds three fields and its constructor one line.
+- Three defects planted in a scratch copy, a WAVE format tag spelled in hexadecimal, QuickTime's closed captions registered for video and the extensible tag pointing to QuickTime codes, each failed the values' tests, the second the registry's too.
+
+**Choices made without asking,** open at G4.1:
+- An entry's support is what `0.1.0` does with the pair of its namespace's carriage, parsed, pending a later phase or identified only; where two containers share a namespace, MOV's carriages beside MP4's, the container's phase refines it.
+- The registry's caller is a conversion of the values' target rather than a fuzz target of its own, since a lookup is a conversion of a stored code; no fixture seeds it until a container fixture stores a code.
+- A QuickTime code's entry of a codec names it only in a stream of the codec's own kind, which is the kind of media of the page that lists the code, so the entry holds no kind of its own; every other namespace's entries name their codec in a stream of any kind.
+- The codes that count: ProRes RAW, `aprh` and `aprn`, has no entry, since SMPTE RDD 36 does not describe it; the registration authority's `mjpg`, JPEG image sequences, is Motion JPEG identified only; `H262` is MPEG-2 video; the DVCPRO HD codes are DV identified only; the YUV codes of the video subtypes page and `BI_RGB` are uncompressed video; the protected and restricted entries `enca`, `encs`, `enct`, `encu`, `encv`, `resa` and `resv` point to their original format, while those of fonts, metadata, haptics and volumetric media have none; object types 0x40 and 0x66 to 0x68 are AAC, whose AudioSpecificConfig task 4 reads; 0xB0, RealVideo 11, has none, since section 4.3 names RV10 to RV40; and the support of `Opus`, `ac-3`, `.mp3` and `tx3g` in QuickTime is identified only, since section 4.3 lists their pairs for MP4.
+- The names of the new variants and their serialized names; `Code`'s variants `RiffVideo` and `QuickTime`, since Clippy refuses a variant that ends with its enum's name; and `ProRes` and `RealVideo` among `clippy.toml`'s proper names of codecs.
+
+**Changed output.** None of a published build, which reads no codec code yet. In repository builds no expectation changed, since no walker reads a code; the new variants serialize with new names, and no name changed.
+
+**Plan revision 166:** section 4.2, DTS-UHD, the A-law and µ-law of ITU-T G.711, and plain text carried in a container; section 4.3, three rows identified only; section 7.2, the registry's caller; Phase 4, task 2, and milestone 4D, the fourth entry state, the tables' scope and their sources; Appendix D, a group for the task's research; Appendix E; the status line.
+
+**Documents updated:** `docs/design/api.md` sections 6.4 and 16; `docs/guide/json-output.md`, its review history and section 6.1; `docs/guide/fields.md`, its status and section 3.3; `docs/design/test-kit.md`, its status and sections 6.2 and 6.3; `docs/guide/spec-map.md`, its status and sections 2 and 3; `docs/guide/architecture.md`, its status and section 1; `CHANGELOG.md`; `docs/specs/deliverables.tsv` and `docs/specs/coverage.tsv`, the key of plain text carried in a container renamed `identify.plain-text.matroska` and the keys `identify.dts-uhd.mp4` and `identify.base-codec-extension.mp4` of section 4.3's new rows, and the coverage rows of the Matroska, RIFF, WAVE and QuickTime registries; `clippy.toml`.
+
+**Verification.**
+- `node scripts/check.ts` passed whole. The workspace's tests are 2,328, 17 more than at revision 165: the registry's 15 and the values' codec code's 2. Without `zlib`, 1,870 pass, 17 more, and the scripts' tests are 177. The sweeps made 1,280,181 probes and none failed. The library's line coverage is 98.49% and the tool's 97.54%; of the areas, `codecs/` 98.36%, `detect/` 98.94%, `input/` 98.45%, `registry/` 98.95%, `tags/` 100% and `utilities/` 98.05%. Duplicate code and layer 4 gave no finding.
+- The check's first three runs stopped at a character literal `'0'` outside a constants module (R33), the duplicate constructor (R36) and the 18 files missing from the package's list, each fixed above; `registry/` stood at 92.70% until a test built a codec's entry and one named elsewhere at run time, as the tables build them while the crate compiles.
+- Clippy in scratch copies of the tree: the library and the tool in the published build with no feature, `serde` alone, the default one and every feature, the library with `--cfg fuzzing` with no feature, the default one and every feature, and the library for the Windows target with every feature, no finding. Cargo's manifest lint warns in the published build that `miniz_oxide` is unused, as it does on a copy of `5e8e0c8`: the inflater waits for the first format that inflates, an item open below.
+- `cargo deny --locked check` for both workspaces: advisories, bans, licenses and sources ok, the lock files unchanged.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler, FLAC's parser, its mapping and `tags/` in the published build with the first container that carries FLAC, Matroska in Phase 5, and a parser's resume position, which no call needs yet;
+- H.264's header and continuation for Phase 4, task 8: every parameter set read and the activation that the details keep do not fit the contract's continuation of fixed size or a header that is `Copy`;
+- the elements of a codec string, with the first codec that has them;
+- the published build's own unit tests, which do not compile without the repository marker, 62 places since Phase 3;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, `flac_codec` among them;
+- a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
+- FFV1's and XSUB's four-character codes in an AVI file, a WAVE format tag of AC-3 beside its S/PDIF form, and the value of `BI_BITFIELDS`, which no approved source gives, for Phase 7; `WMV3`, which none ties to VC-1, for Phase 13; each through GS.2 should a source be proposed;
+- what an AudioSpecificConfig of another object type than AAC's gives beside object type 0x40, for Phase 4, task 4;
+- the support of an entry of a namespace that two containers share, MOV's carriages beside MP4's, for Phase 6;
+- a fixture seed of the values' codec code, with the first container fixture that stores a code, from Phase 5;
+- the maintainer's review of revision 166, and G4.1 with the choices made without asking of tasks 1 and 2 and of the reviews of task 1.
+
+## 2026-12-11 — GS.2: the format tag 0xA109 of Speex from the community list of format tags [CONFIRM]
+
+**Approved.** The maintainer's review of revision 166 found that plan section 4.3 identifies a Speex stream in a wave-format track from the WAVE registry, while no approved source gave Speex a format tag, so the registry had none and `Codec` no Speex. The Speex manual, `xiph-speex-manual`, gives none. The community list of format tags, `multimedia-wiki-twocc`, which task 17 of Phase 1 approved through GS.2 for 0x0160 alone, lists 0xA109.
+
+| Question | Answer |
+|---|---|
+| Speex in a wave-format track: extend the list's approval through GS.2 to 0xA109, "Speex ACM Codec", and add `Codec::Speex` with a WAVE entry identified only; or record the deferral, correct section 4.3, and leave `Codec::Speex` to Phase 9's Ogg parser | Extend the approval and add Speex, the recommended option |
+
+**Basis, checked on 2026-12-11.** The list's latest revision is still 16072, of 2025-07-07, the stored one, so nothing is fetched again. Its table gives "0xA109 || Speex ACM Codec || xiph.org", and its introduction says that a tag "is 2 bytes long and stored in little endian format on disk". The text of the Speex manual, searched whole, names no format tag or ACM codec; it names wave files only as the encoder's input.
+
+**Changed.**
+- `docs/specs/manifest.tsv`: the list's use, "The format tags 0x0160 of Windows Media Audio version 1 and 0xA109 of Speex"; its class, `descriptive`, its approval, GS.2, and its stored file are unchanged.
+- `docs/specs/coverage.tsv`: the row `registry.wave-format-tags` names the list.
+- The plan: section 4.3's note on Speex and a row of Appendix B.6; `docs/design/source-dossier.md`: a row of its summary and a paragraph among its audio entries.
+- The registry: the WAVE entry 0xA109, `Codec::Speex`, identified only, with the review's other fixes below.
+
+## 2026-12-11 — Phase 4, task 2: the review of the codec registry
+
+The maintainer's review of revision 166, as staged, found nine issues in the codec registry and its fuzz caller, with all 28 targeted tests of the registry and the values' target passing. All nine hold; five were fixed as the review named them and four by the maintainer's three choices, in one round of three questions. Revision 167 fixes them. G4.1 stays open.
+
+**Questions asked and the maintainer's answers, on 2026-12-11:**
+
+| Question | Answer |
+|---|---|
+| Object type 0x40 and the sample entry `stpp` do not name a codec alone: how does the registry hand the decision on — a fifth internal entry state, "named by its configuration", whose codec the parser that reads the configuration names (task 4's AAC parser by the audio object type, Phase 6's reader of sample entries by the namespace); the same state with the two resolvers written into the registry now; or two new public namespaces with tables of their own | The fifth state, the parser decides, the recommended option |
+| Matroska's nine AAC codes that `A_AAC` supersedes carry no AudioSpecificConfig: entries of their own, AAC identified only, the alias state kept for codes that mean exactly what their target means; or an alias that carries its own header support | Entries of their own, the recommended option |
+| Speex in a wave-format track, which section 4.3 promises from the WAVE registry: approve 0xA109 of the community list through GS.2 and add `Codec::Speex`; or defer and correct the plan | Approve and add Speex, the recommended option, recorded in its own entry above |
+
+**Online check.** RFC 6381 section 3.3: for `mp4a`, "the second element is the hexadecimal representation of the MP4 Registration Authority ObjectTypeIndication (OTI)", and when it is 40, "the third element identifies the audio ObjectTypeIndication (OTI)", "expressed as a decimal number", as in `mp4a.40.2` for AAC-LC. TTML2 section 5.1, Table 5-1: the TT namespace is `http://www.w3.org/ns/ttml`, read in the stored recommendation. The Matroska codec mapping, revision 21, still current: `V_QUICKTIME`'s and `A_QUICKTIME`'s private data "contains all additional data that is stored in the 'stsd' (sample description) atom in the QuickTime file *after* the mandatory video descriptor structure (starting with the size and FourCC fields)" (3.3.19, 3.4.36), and each of the nine superseded AAC codes has "Initialization: none" against `A_AAC`'s AudioSpecificConfig (3.4.1 to 3.4.10). The registration authority's current QuickTime list matches the stored commit, with `DV10`, `DVOO` and `HD10` "Uncompressed 4:2:2" codecs. The community list of format tags is in the entry above.
+
+**The findings and what was done.** Each was first shown on the staged tree, in a scratch copy, with a test that printed what the lookup gave.
+
+| Finding | Done | Shown |
+|---|---|---|
+| Object type 0x40 gave `Aac`, parsed, from the indication alone, while its AudioSpecificConfig names the codec by its audio object type, 34 being MPEG audio layer III | The fifth entry state, `Meaning::Configuration`, gives `Found::Configuration`: the raw identifier is kept and no codec is named until the AAC parser of task 4 names it from the audio object type, which the plan's line for task 4 now says; the entry cites RFC 6381 section 3.3 | `Codec(Aac, Parsed)` for `64`; now `leaves_the_codec_to_the_configuration_of_object_type_0x40_and_of_stpp` and `leaves_a_codec_to_its_configuration_only_where_a_parser_reads_one_that_names_it` |
+| `stpp` gave `Ttml` from the code alone, while other XML subtitle formats share the entry and its namespace field tells TTML apart | The same state; Phase 6 names TTML from the namespace `http://www.w3.org/ns/ttml`, and another vocabulary is of unknown codec; the entry cites `iso-iec-14496-30.md` section 3, which already said so | `Codec(Ttml, IdentificationOnly)` for `73747070`; the same two tests |
+| Format tag 0x0160, Windows Media Audio's version 1, gave `Unknown`, though task 17 approved the community list for it and section 4.3 lists it | The entry 0x0160, `WindowsMediaAudio`, pending Phase 13, cites the list | `Unknown` for `352` and for its `SubFormat` GUID; now a case of `reads_the_codec_of_a_code_of_each_namespace` and of the `SubFormat` test |
+| The nine AAC codes that `A_AAC` supersedes took its parsed header as aliases, though their tracks carry no AudioSpecificConfig | Entries of their own, `Aac` identified only, each citing its section; an alias is a code of the same carriage, the two reclaimed codes `S_ASS` and `S_SSA` | `Codec(Aac, Parsed)` for `A_AAC/MPEG2/LC`; now `names_aac_identified_only_for_a_superseded_aac_code_without_a_configuration` and the alias test, which asks for the two reclaimed codes alone |
+| `V_QUICKTIME` and `A_QUICKTIME` pointed to a QuickTime code, which their private data, starting after the descriptor, does not hold | No entry: they and `A_QUICKTIME/QDMC` and `A_QUICKTIME/QDM2`, which it supersedes, take the fallback with the code kept; a Matroska code points only to a RIFF code or a WAVE tag | `Elsewhere(QuickTimeCode)` for both; now `names_nothing_for_a_quicktime_track_of_matroska_and_keeps_its_code` |
+| QuickTime's `mp4v` pointed on in a sound stream and `mp4a` in a video one, since the kind counted for an entry of a codec alone | An entry that points elsewhere keeps the kind that its namespace registers, `Meaning::Elsewhere(namespace, Some(kind))`, which QuickTime's two entries give and the other namespaces leave `None`; the values' check holds a QuickTime pointer to its kind through a list of its own | `Elsewhere(Mpeg4ObjectType)` for both crossed cases; now cases of the QuickTime test, the table test of registered kinds, and the values' cases |
+| The values' conversion read a WAVE format tag big-endian, so a seed of a file's bytes, PCM's `01 00` or FLAC's `ac f1`, was refused | It reads the two bytes little-endian, as `WAVEFORMATEX` stores them; the tests use the stored bytes, and the unregistered `00 01` is refused | `refused` for both; now cases of `reads_a_codec_code_of_each_namespace_through_the_registry` |
+| Section 4.3 identifies Speex in a wave-format track from the WAVE registry, which had no tag, and `Codec` no Speex | Through GS.2, the entry 0xA109, `Codec::Speex`, identified only; `Speex` follows `Tta`, as section 4.2 lists it, 72 variants in all | `Unknown` for `41225` and for its `SubFormat` GUID; now cases of the lookup tests, and every named codec reachable |
+| QuickTime's `DV10`, `DVOO` and `HD10`, which the registration authority calls uncompressed 4:2:2, had no entry | Three entries, `UncompressedVideo` identified only | `Unknown` for all three in a video stream; now a case of `reads_the_codec_of_a_code_of_each_namespace` |
+
+**Found while doing it:**
+- The project's own description of ISO/IEC 14496-30, which the coverage row of `identify.ttml.mp4` cites, already said to check the namespace field before reporting TTML, and task 2's online check had read the registration authority's note that 0x40's "actual object types are defined in ISO/IEC 14496-3 and conveyed in the DecoderSpecificInfo"; both were missed.
+- TTML is now reached through a configuration alone, so the test that reaches every named codec lists it apart and holds that no entry names it.
+- The registration authority's "intermediate" Digital Voodoo codes, `DVOR`, `DVTV` and `DVVT`, are not called uncompressed, so they have no entry.
+- Three defects planted in a scratch copy each failed the new tests: a QuickTime pointer that ignores the kind (the registry's QuickTime test and two of the values' tests, one a `mismatch`), a format tag read big-endian again (the values' test), and object type 0x40 naming AAC again (two of the registry's tests).
+
+**Choices made without asking,** open at G4.1:
+- An entry left to its configuration cites the source that says which field names the codec: RFC 6381 section 3.3 for 0x40 and `iso-iec-14496-30.md` section 3 for `stpp`, which join the coverage rows of their registries and the specification map.
+- A registered kind stays on QuickTime's two entries that point elsewhere alone, since every other namespace registers a code for any kind; a test holds the others to none.
+- 0x0160 is pending, since Phase 13 parses Windows Media Audio's wave format, and 0xA109 identified only, under section 4.3's rule for unlisted carriages; `Speex` is serialized `speex` and named "Speex".
+- The values' check counts a code left to its configuration as `converted`, and holds it only for an object type or an ISO sample entry.
+
+**Changed output.** None of a published build, which reads no codec code yet. In repository builds no expectation changed; `speex` is a new serialized name, and no name changed.
+
+**Plan revision 167:** section 4.3, the TTML row and the note on Speex; Phase 4, task 2's line and the review's record, and task 4's line; milestone 4D, the entry states and the sources; Phase 6, item 6; Appendix B.6, a row for Speex's format tag; Appendix D, a group for the review's research; Appendix E; the status line.
+
+**Documents updated:** `docs/design/api.md` sections 6.4 and 16; `docs/guide/json-output.md`, its review history and section 6.1; `docs/guide/fields.md`, its status and section 3.3; `docs/design/test-kit.md`, its status and section 6.3; `docs/guide/spec-map.md`, its status and sections 2 and 3; `docs/guide/architecture.md`, its status and section 1; `docs/design/source-dossier.md`; `CHANGELOG.md`; `docs/specs/manifest.tsv` and `docs/specs/coverage.tsv`.
+
+**Verification.**
+- `node scripts/check.ts` passed whole. The workspace's tests are 2,332, four more than at revision 166: the registry's three new lookups and its table test of configured codes. Without `zlib`, 1,874 pass, four more, and the scripts' tests are 177. The sweeps made 1,280,181 probes and none failed. The library's line coverage is 98.48% and the tool's 97.54%; of the areas, `codecs/` 98.36%, `detect/` 98.94%, `input/` 98.45%, `registry/` 98.19%, `tags/` 100% and `utilities/` 98.05%. Duplicate code and layer 4 gave no finding.
+- The checks of hygiene, links and specification tables gave no finding after the plan, the guides and the tables changed.
+- Clippy in scratch copies of the tree: the library and the tool in the published build with no feature, `serde` alone, the default one and every feature, the library with `--cfg fuzzing` with no feature, the default one and every feature, and the library for the Windows target with every feature, no finding beyond Cargo's manifest lint that `miniz_oxide` is unused in the published build, as at revision 166.
+- `cargo deny --locked check` for both workspaces: advisories, bans, licenses and sources ok, the lock files unchanged.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler, FLAC's parser, its mapping and `tags/` in the published build with the first container that carries FLAC, Matroska in Phase 5, and a parser's resume position, which no call needs yet;
+- H.264's header and continuation for Phase 4, task 8: every parameter set read and the activation that the details keep do not fit the contract's continuation of fixed size or a header that is `Copy`;
+- the elements of a codec string, with the first codec that has them;
+- the published build's own unit tests, which do not compile without the repository marker, 62 places since Phase 3;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, `flac_codec` among them;
+- a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
+- FFV1's and XSUB's four-character codes in an AVI file, a WAVE format tag of AC-3 beside its S/PDIF form, and the value of `BI_BITFIELDS`, which no approved source gives, for Phase 7; `WMV3`, which none ties to VC-1, for Phase 13; each through GS.2 should a source be proposed;
+- the codec of object type 0x40 from the audio object type of its AudioSpecificConfig, for Phase 4, task 4, and TTML from the namespace field of an `stpp` entry, for Phase 6, each of which the registry leaves to its configuration;
+- the support of an entry of a namespace that two containers share, MOV's carriages beside MP4's, for Phase 6;
+- a fixture seed of the values' codec code, with the first container fixture that stores a code, from Phase 5;
+- the maintainer's review of revision 167, and G4.1 with the choices made without asking of tasks 1 and 2 and of the reviews of both.
+
+## 2026-12-11 — GS.2: the amendment of ISO/IEC 14496-14 that defines the sample entry `m4ae` [CONFIRM]
+
+**Approved.** At the maintainer's review of revision 167, a sweep of the registration authority's sample entries found `m4ae`, "MPEG-4 Audio Enhancement", whose object type is "0x40, others", while no approved source gave its structure: the project's description of ISO/IEC 14496-14 names `mp4a`, `mp4v` and `mp4s` alone, and the stored preview of the 2020 edition holds its first clauses only. iTeh's free preview of ISO/IEC 14496-14:2003/Amd 1:2010, "Handling of MPEG-4 audio enhancement layers", holds the amendment's two pages whole.
+
+| Question | Answer |
+|---|---|
+| For `m4ae`: approve the iTeh preview of Amd 1:2010 into the manifest, a secondary source of the description of ISO/IEC 14496-14, so that Phase 6 reads its elementary stream descriptor as `mp4a`'s; or point the entry to its object type on the registration authority's word alone, and leave the descriptor's source to a GS.2 before Phase 6 | Approve the preview, the recommended option |
+
+**Basis, checked on 2026-12-11.** The amendment rewrites 5.6 so that "For audio streams which are enhancement layers, an MP4AudioEnhancementSampleEntry is used", adds "class MP4AudioEnhancementSampleEntry() extends AudioSampleEntry ('m4ae'){ ESDBox ES; }" to 5.6.1, and makes the `dpnd` track reference mandatory for such a track, which "cannot be decoded without the referenced track" (5.2). The registration authority's live list matches the stored commit for `m4ae`. ISO's catalog page answered 403 and was not asked again; the row's landing page follows the other iTeh rows, whose sample number is the catalog's.
+
+**Changed.**
+- `docs/specs/manifest.tsv`: the row `iteh-iso-iec-14496-14-2003-amd-1-preview`, in `containers/iteh`, `secondary`, `fetch`, approved through GS.2, stored by `node scripts/fetch-specs.ts` with the SHA-256 that the row records.
+- `docs/specs/iso-iec/iso-iec-14496-14.md`: a paragraph on `m4ae`, restated from the amendment, and the preview among its sources.
+- `docs/specs/coverage.tsv`: the row `identify.base-codec-extension.mp4` cites the preview's 5.6.
+- The plan: Appendix B.1's row of ISO/IEC 14496-14 links the amendment.
+- The registry: the ISO entry `m4ae`, which cites the registration authority as `mp4a`'s does, with the review's other fixes below.
+
+## 2026-12-11 — Phase 4, task 2: the second review of the codec registry
+
+The maintainer's review of revision 167, as staged, found five issues in the registry and one wrong assumption in its tests, with all 336 targeted tests passing. All six hold; three were fixed as the review named them and three by the maintainer's choices, in two rounds of four and two questions, which also added three ISO entries and approved a source through GS.2. Revision 168 fixes them. G4.1 stays open.
+
+**Questions asked and the maintainer's answers, on 2026-12-11:**
+
+| Question | Answer |
+|---|---|
+| `mjpb`, Motion-JPEG format B, promises the JPEG frame header, which its samples carry without markers behind a header of offsets, whose start-of-frame offset Apple says only leads to "the field's image data": identified only; or parsed through the format B header, the frame's fields taken at that offset | Parsed through the format B header |
+| `A_AC3/BSID9` and `A_AC3/BSID10` promise the AC-3 header, which ETSI TS 102 366 limits to `bsid` 8, while the Matroska mapping calls 9 and 10 "not standard" but de facto, the sample rate divided by 2 and by 4: identified only; or parsed with the mapping's rule, the bit rate absent | Parsed with the mapping's rule |
+| The RIFF table and RFC 2361 Appendix B: every code whose own description names a codec of section 4.2, identified only; or the three that the review names | Every code that it describes, the recommended option |
+| Three ISO entries outside the review, `m4ae`, `stxt` and `sbtt`: all three; `m4ae` alone; or none, recorded for Phase 6 | All three, the recommended option |
+| The iTeh preview of ISO/IEC 14496-14 Amd 1:2010, the source of `m4ae`'s structure, through GS.2 | Approved, the recommended option, recorded in its own entry above |
+| Where AC-3's `bsid` 9 and 10 parse: Matroska's tracks alone, where the mapping states the rule; or every carriage, raw detection included | Every carriage |
+
+**Online check.** Apple's QuickTime File Format, "Video sample data", read live: format B "does not support markers. In place of the marker, therefore, QuickTime inserts a header at the beginning of the bitstream"; its start-of-frame offset is "The offset from the start of the field data to the field's image data", and the header "must be a multiple of 16 in size", as the stored copy says. The registration authority's live list of sample entries matches the stored commit for `icpv`, `icpa`, `icpt`, `icps`, `icph`, `icpm`, `icp3`, `icpp`, `m4ae`, `stxt` and `sbtt`. The amendment of ISO/IEC 14496-14, in its entry above. Read in the stored documents: ISO/IEC 14496-12:2015 section 8.17, where "The support for incomplete tracks is similar to the content protection transformation" and the original sample entry type "is stored within an Original Format box contained in the Complete Track Information box", and sections 12.5.3 and 12.6.3, whose `mime_format` "identifies the content format of the samples. Examples for this field include 'text/html' and 'text/plain'"; ETSI TS 102 366 section 4.4.2.1, whose decoders "shall mute if the value of bsid is greater than 8", and section E.1.3.1.6, whose E-AC-3 decoders "shall not decode bit streams with bsid = 9 or 10"; revision 21 of the Matroska codec mapping, sections 3.4.12 and 3.4.13, current when it was checked earlier the same day; RFC 2361 Appendix B, every one of its 123 codes; and RFC 9110 section 8.3.1: "The type and subtype tokens are case-insensitive."
+
+
+**The findings and what was done.** Each was shown on the staged tree, in a scratch copy of the index with this revision's tests: seven of them failed there, and each first failure is in the column "Shown".
+
+| Finding | Done | Shown |
+|---|---|---|
+| `A_MLP` promised a parsed header, while no approved source gives the major sync of DVD-Audio's MLP and the TrueHD parser reads the FBA form alone (field guide F27) | Identified only; the table's documentation says why | `Codec(MeridianLosslessPacking, Parsed)`; now `promises_a_parsed_header_only_where_a_parser_reads_one` |
+| RFC 2361's `CDVC`, `D263` and `IRAW` gave `Unknown`, though Appendix B names Canopus DV, H.263 and uncompressed YUV | By the maintainer's choice, every code of Appendix B whose description names a codec of section 4.2, 17 in all, identified only, since the registry gives a name and no data: `CDVC` DV; `D263`, `ILVR`, `VIVO` and `vivo` H.263; `FLJP` Motion JPEG; `MPEG` MPEG-1 video; `IRAW`, `CPLA`, `V422`, `VIDS`, `Y211`, `Y411`, `Y41B`, `Y42B`, `YUV9` and `YUYV` uncompressed video. `H262` keeps its parsed header and joins them in the order of the appendix | `Unknown` for `CDVC`; now `identifies_the_avi_codes_of_rfc_2361_whose_description_names_a_codec` |
+| `icpv` and `icpa` gave `Unknown`, though ISO/IEC 14496-12 section 8.17 keeps the original sample entry type in the `frma` of the `cinf` | `icpv`, `icpa`, `icpt` and `icps` point to an ISO sample entry, as the protected entries of video, audio, text and systems do; those of hint and metadata, like the protected entries that have none, have no entry | `Unknown` for `icpv`, and the original formats without the four; now a case of `points_to_the_namespace_whose_code_names_the_codec` and the table test of original formats |
+| `mjpb` promised the JPEG frame header, which format B's samples carry without markers behind a header of offsets | By the maintainer's choice, still parsed: a pair of Phase 6 reads the format B header, whose tag is `mjpg`, and takes the frame header's fields at its start-of-frame offset from `Lf` on, accepted only when `Lf` is 8 + 3 × `Nf`; a new row of section 4.3, field guide section 5.3, Phase 6, item 6 | By reading: the entry stood as `Parsed` with no contract for format B, and the staged run stopped at `A_MLP` before it; now a case of `promises_a_parsed_header_only_where_a_parser_reads_one` |
+| `A_AC3/BSID9` and `A_AC3/BSID10` promised the AC-3 header, which the documented rules limit to `bsid` 8 | By the maintainer's choice, still parsed: `bsid` 9 and 10 are AC-3 at half and a quarter of the `fscod` rate, with no bit rate, in every carriage; field guide section 5.5 and task 5's line say so, and detection reads them now: an AC-3 run, and the AC-3 syncframes among TrueHD's access units, accept `bsid` up to 10, while an E-AC-3 run's AC-3 syncframes stay up to 8 | `NoMatch` for a run of AC-3 syncframes of `bsid` 9, where one of `bsid` 8 is `Match(High)`; now `reads_ac3_syncframes_of_bsid_9_and_10_as_ac3_and_not_in_an_enhanced_ac3_stream`, and the near miss of `bsid` 9 is one of `bsid` 11 |
+| The table test gave every `D_` code the subtitle kind, while WebM gives `D_WEBVTT/DESCRIPTIONS` and `D_WEBVTT/METADATA` the `TrackType` 0x21 | The test reads each code's kind from WebM's table and holds that the codec's own kind differs from the track's only for the data tracks; a new lookup in a data track names WebVTT | By reading: the registry was right and the test's assumption wrong, so the new lookup passes on the staged tree too; now `names_webvtt_for_each_webm_identifier_in_the_kind_of_its_track` |
+| *By the maintainer's choice, beyond the review:* `m4ae`, `stxt` and `sbtt` gave `Unknown` | `m4ae` points to its object type, as `mp4a` does, from the amendment approved through GS.2; `stxt` and `sbtt` are named by their configuration, as `stpp` is, and Phase 6 names plain text for a `mime_format` of `text/plain`, a new carriage of section 4.3's row of plain text | `Unknown` for `stxt`, the first that the staged run reached, and `[stpp]` alone among the entries left to their configuration; now cases of the configuration and pointer tests and of the table tests |
+
+
+**Found while doing it:**
+- The review named three codes of RFC 2361 Appendix B, and a read of all 123 found 17 that name a codec of section 4.2; its `I420` is Intel Indeo 4 where the video subtypes page gives 8-bit YUV 4:2:0, and its `H264` and `H265` are Intel's of 1998, so the subtypes page's meanings stand, and a vendor's code that names no format, such as `I263`, `X263`, `CC12`, `CLJR`, `CYUV` or `V655`, has no entry.
+- Task 2 left out the incomplete entries, which the stored 2015 edition of ISO/IEC 14496-12 defines beside the protected ones, and a sweep of the registration authority's list found `m4ae`, `stxt` and `sbtt`, which the maintainer chose to add.
+- The Matroska mapping cites "Section 4.4.2.1 of [ETSI.TS102-366]", the section of `bsid`, for the sampling rate that `bsid` 9 and 10 divide, which is `fscod`'s, section 4.4.1.3; the rule is read from `fscod`, and the field guide cites the mapping's own sections.
+- The near miss of the detection tests that changed `bsid` to 9 now is AC-3, so it changes `bsid` to 11, which neither AC-3 nor, as an E-AC-3 header, a run of syncframes accepts.
+- Six defects planted in a scratch copy each failed the new tests: AC-3's largest `bsid` back to 8, and an E-AC-3 run's AC-3 syncframes up to 10 (the detection test of `bsid` 9 and 10); `A_MLP` parsed again (the test of parsed headers); `icpv` without an entry (the pointer test and the table test of original formats); `sbtt` without an entry (the configuration tests); and a Matroska code held to its codec's kind (the test of WebM's WebVTT in a data track).
+
+**Choices made without asking,** open at G4.1:
+- An E-AC-3 run's AC-3 syncframes stay up to `bsid` 8, since annex E.1.3.1.6 has E-AC-3 decoders decode neither 9 nor 10, while the AC-3 syncframes among TrueHD's access units take AC-3's rule, up to 10, under the maintainer's "every carriage".
+- A `bsid` of 9 or 10 gives no bit rate from `frmsizecod` or `bit_rate_code`, since no source gives what either stands for at those rates.
+- Format B's frame header is read from `Lf` on at the start-of-frame offset and accepted only when `Lf` is 8 + 3 × `Nf` (ITU-T T.81 B.2.2), which stands in for the missing marker; a header whose offset to the next field is not 0 shows a second field, under the field guide's rule for two images in a sample; and the pair is written in Phase 6, with MOV, as section 4.3's new row says.
+- The 17 codes of RFC 2361 are identified only, `H262` keeping its parsed header, and each cites its appendix item.
+- The incomplete entries of hint, metadata, haptics and volumetric tracks have no entry, as the protected entries of those kinds have none; an incomplete track's state goes to the details, and an `m4ae` track's `dpnd` reference names its base track there (Phase 6, items 6 and 9).
+- `stxt` and `sbtt` cite the 2015 edition's sections 12.5.3 and 12.6.3, which join the coverage row of the ISO registry and the specification map, and Phase 6 compares `mime_format`'s type and subtype without regard to case, its parameters aside (RFC 9110 section 8.3.1).
+- The test of parsed headers and the test of RFC 2361's codes are new lookups, and the table test reads a `D_` code's track kind from its suffix, as WebM's table gives it.
+
+**Changed output.** Detection: a stream of AC-3 syncframes of `bsid` 9 or 10, which no format matched before, is AC-3, in every build; an E-AC-3 stream and TrueHD are unchanged but for the AC-3 syncframes among TrueHD's units, which may be of `bsid` 9 or 10 now. Nothing is published yet, so `CHANGELOG.md` keeps its entry of detection as it is. The registry changes what codes name in repository builds alone, which no expectation file holds; no serialized name changed.
+
+**Plan revision 168:** section 4.3, a pair of Motion-JPEG format B's header in MOV samples, plain text identified in MP4 and the MPEG-4 audio enhancement layer among the tracks of a part of a base codec's stream; Phase 4, task 2's line and the second review's record, and task 5's line; milestone 4D, the entry states and the sources; Phase 6, items 6 and 9; Appendix B.1, the amendment of ISO/IEC 14496-14; Appendix D, a group for the review's research; Appendix E; the status line.
+
+**Documents updated:** `docs/design/api.md` section 16; `docs/design/detection.md`, its status and sections 3 and 6; `docs/guide/fields.md`, its status and sections 3.3, 4.2, 5.3 and 5.5; `docs/guide/spec-map.md`, its status and sections 2 and 3; `docs/guide/architecture.md`, its status; `docs/specs/iso-iec/iso-iec-14496-14.md`; `docs/specs/manifest.tsv`, `docs/specs/deliverables.tsv` and `docs/specs/coverage.tsv`.
+
+
+**Verification.**
+- `node scripts/check.ts` passed whole. The workspace's tests are 2,336, four more than at revision 167: the lookups of parsed headers, of RFC 2361's codes and of WebM's WebVTT in the kind of its track, and the detection test of `bsid` 9 and 10. Without `zlib`, 1,878 pass, four more, and the scripts' tests are 177. The sweeps made 1,280,181 probes and none failed. The library's line coverage is 98.48% and the tool's 97.54%; of the areas, `codecs/` 98.36%, `detect/` 98.94%, `input/` 98.45%, `registry/` 98.19%, `tags/` 100% and `utilities/` 98.05%. Duplicate code and the fourth layer of D4 found nothing.
+- The checks of hygiene, links and specification tables gave no finding after the plan, the guides and the tables changed, once section 4.3's row of plain text separated its carriages by a comma, as the rows identified only do, and the new keys stood in the order of the tables.
+- The first run of the check stopped at Clippy's `match_same_arms` in the table test, whose subtitle arms for `S_` and `D_` were apart; they are one arm after the guarded arm of the data tracks.
+- Clippy in scratch copies of the tree: the library and the tool in the published build with no feature, `serde` alone, the default one and every feature, the library with `--cfg fuzzing` with no feature, the default one and every feature, and the library for the Windows target with every feature, no finding beyond Cargo's manifest lint that `miniz_oxide` is unused in the published build, as at revision 167.
+- `cargo deny --locked check` for both workspaces: advisories, bans, licenses and sources ok, the lock files unchanged.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler, FLAC's parser, its mapping and `tags/` in the published build with the first container that carries FLAC, Matroska in Phase 5, and a parser's resume position, which no call needs yet;
+- H.264's header and continuation for Phase 4, task 8: every parameter set read and the activation that the details keep do not fit the contract's continuation of fixed size or a header that is `Copy`;
+- the elements of a codec string, with the first codec that has them;
+- the published build's own unit tests, which do not compile without the repository marker, 62 places since Phase 3;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, `flac_codec` among them;
+- a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
+- FFV1's and XSUB's four-character codes in an AVI file, a WAVE format tag of AC-3 beside its S/PDIF form, and the value of `BI_BITFIELDS`, which no approved source gives, for Phase 7; `WMV3`, which none ties to VC-1, for Phase 13; each through GS.2 should a source be proposed;
+- the codec of object type 0x40 from the audio object type of its AudioSpecificConfig, for Phase 4, task 4, and TTML from the namespace field of an `stpp` entry and plain text from the `mime_format` of an `stxt` or `sbtt` entry, for Phase 6, each of which the registry leaves to its configuration;
+- the support of an entry of a namespace that two containers share, MOV's carriages beside MP4's, for Phase 6;
+- a fixture seed of the values' codec code, with the first container fixture that stores a code, from Phase 5;
+- AC-3's `bsid` 9 and 10 in the AC-3 parser of task 5, at the halved and quartered rate with no bit rate; the header of Motion-JPEG format B, the original format in an incomplete entry's `cinf` and its state in the details, and `m4ae` with its `dpnd` track, for Phase 6;
+- the maintainer's review of revision 168, and G4.1 with the choices made without asking of tasks 1 and 2 and of the reviews of both.
+
+## 2026-12-12 — GS.2: Apple's technical note TN2162 for the QuickTime code `2vuy` [CONFIRM]
+
+**Approved.** The maintainer's review of revision 168 found that the QuickTime table held only `2vuY`, the spelling of the file format's table of compression types, while files in the field store `2vuy`, and the registry compares a four-character code as stored. No approved source gave `2vuy`. Apple's Technical Note TN2162, "Uncompressed Y´CbCr Video in QuickTime Files", gives it.
+
+| Question | Answer |
+|---|---|
+| For `2vuy`: approve TN2162 into the manifest, `2vuy` an entry of its own beside `2vuY`; approve it and replace `2vuY` with `2vuy`; or decline, `2vuy` left to the fallback | Approve it and keep both spellings, the recommended option |
+
+**Basis, checked on 2026-12-12.** Table 1 gives "k422YpCbCr8CodecType | '2vuy' | 8-bit-per-component 4:2:2" beside `yuv2`, `v308`, `v408`, `v216`, `v410` and `v210`, each already an entry, and the note says "There are '2vuy' files in the field with a version less than 2"; it never writes `2vuY`. Its revision history holds one entry, of 1999-12-14, and it is "no longer being updated". The file format's video sample description, in the stored copy, writes `'2vuY'` for "Uncompressed Y´CbCr, 8-bit-per-component 4:2:2". The Internet Archive's availability service names a capture of the note of 2026-11-05.
+
+**Changed.**
+- `docs/specs/manifest.tsv`: the row `apple-tn2162`, in `containers/apple`, `normative`, a `snapshot` from that capture, approved through GS.2. The capture answered 429 on every try of three runs, each backing off from 12 to 96 seconds, so the row records no checksum yet, which the manifest's rules allow until the file is stored; the open items below keep it.
+- `docs/specs/coverage.tsv`: the row `registry.quicktime-codes` cites its Table 1.
+- The plan: Appendix B.1 gains its row.
+- The registry: the QuickTime entry `2vuy`, uncompressed video identified only, with the review's other fixes below.
+
+## 2026-12-12 — GS.2: Microsoft's page of 10-bit and 16-bit YUV formats for the RIFF code `Y410` [CONFIRM]
+
+**Approved.** The review found that the RIFF table had no `Y410`, which the pinned video subtypes page abbreviates: its row `MFVideoFormat_Y410` gives the FOURCC cell "Y40". The subtypes page links "10-bit and 16-bit YUV Video Formats", in the same repository, which gives the code.
+
+| Question | Answer |
+|---|---|
+| For `Y410`: approve the page at the subtypes page's pinned commit, `Y410` identified only from its table of FOURCC codes; approve it and cite it for all eight codes of 10 and 16 bits; or no new source, `Y410` cited from the subtypes page's constant name | Approve the page, the recommended option |
+
+**Basis, checked on 2026-12-12.** At commit bc82a65f74ef, the page's table "FOURCC Codes For 10-Bit and 16-Bit YUV" gives "Y410 | Packed, 4:4:4, 10-bit." beside P016, P010, P216, P210, Y216, Y210 and Y416, each already an entry from the subtypes page, and its section on the 4:4:4 formats says "Two 4:4:4 formats are defined, with the FOURCC codes Y410 and Y416". Its `ms.date` is 05/31/2018.
+
+**Changed.**
+- `docs/specs/manifest.tsv`: the row `microsoft-10-bit-and-16-bit-yuv-video-formats`, in `containers/microsoft`, `normative`, a `snapshot` of the raw file at the pinned commit, approved through GS.2, stored by `node scripts/fetch-specs.ts` with the SHA-256 that the row records.
+- `docs/specs/coverage.tsv`: the row `registry.riff-video-fourcc` cites its table of FOURCC codes.
+- The plan: Appendix B.1 gains its row.
+- The registry: the RIFF entry `Y410`, uncompressed video identified only, with the review's other fixes below.
+
+## 2026-12-12 — Phase 4, task 2: the third review of the codec registry
+
+The maintainer's review of revision 168, as staged, found five issues, with all 942 of the library's unit tests passing. All five hold; two were fixed as the review named them and three by the maintainer's choices, in one round of three questions, two of them through GS.2. Revision 169 fixes them. G4.1 stays open.
+
+**Questions asked and the maintainer's answers, on 2026-12-12:**
+
+| Question | Answer |
+|---|---|
+| `m4ae` points to its object type as `mp4a` does, so following it can give a parsed header, where section 4.3 identifies an enhancement layer only: a code that points to another carries the most support of the codec named there, which the lookup of that code takes; a second lookup that takes the codes of a chain in order; or `m4ae` named AAC, identified only, which reverses revision 168's choice | The pointer carries a limit, the recommended option |
+| Apple's technical note TN2162 for `2vuy`, through GS.2 | Approved, both spellings kept, the recommended option, recorded in its own entry above |
+| Microsoft's page of 10-bit and 16-bit YUV formats for `Y410`, through GS.2 | Approved for `Y410`, the recommended option, recorded in its own entry above |
+
+**Online check.** Apple's TN2162 read live: Table 1 and the note's words on files in the field, as its entry above quotes them. Microsoft's page of 10-bit and 16-bit YUV formats read at the subtypes page's pinned commit, as its entry above quotes it, and the stored subtypes page, whose row `MFVideoFormat_Y410` gives "Y40" and links that page. The file format's video sample description, in the stored copy, for `'2vuY'`.
+
+**The findings and what was done.** Each finding of the code was shown on the staged tree, in a scratch copy of the index with a test of each written against its interface: all four failed there, as the column "Shown" gives.
+
+| Finding | Done | Shown |
+|---|---|---|
+| `m4ae` returned the same `Elsewhere(Mpeg4ObjectType)` as `mp4a`, so following it could give `Parsed` from the object-type table, where section 4.3 identifies an enhancement layer only | By the maintainer's choice, a code that points to another carries the most support that the codec named there may have: `Meaning::Elsewhere`, `Found::Elsewhere` and `Found::Configuration` hold it, `identify` takes the limit of the code before and holds what it names to it, and `m4ae` carries identification only, every other pointer none | `Codec(MpegAudio, Parsed)` for object type 0x6B after `m4ae`; now `holds_what_an_enhancement_layer_points_to_to_identification_alone`, `lowers_support_to_a_limit_and_never_raises_it`, a case of `points_to_the_namespace_whose_code_names_the_codec` and the table test of limits |
+| `encode` accepted a codec code of three bytes for an ISO sample entry, whose seed the values' target then rejected before the registry | `encode` refuses with `BytesLength` a codec code whose bytes are not a code of the namespace that its context names, through the conversion's own reading of a stored code, so the rule is written once; a Matroska `CodecID` keeps any length | `Ok([13, 4, 1, 102, 76, 97])`, which ran as `rejected`; now cases of `writes_each_targets_encoding_which_its_entry_point_reads` |
+| QuickTime's `2vuy`, which files in the field store, gave `Unknown` beside the file format's `2vuY` | By the maintainer's choice, an entry of its own from TN2162's Table 1, approved through GS.2, `2vuY` kept | `Unknown`; now `names_the_spellings_of_uncompressed_video_that_files_store` |
+| The RIFF code `Y410` gave `Unknown`, since the subtypes page abbreviates it to "Y40" | By the maintainer's choice, an entry from the table of FOURCC codes of Microsoft's page of 10-bit and 16-bit YUV formats, approved through GS.2 | `Unknown`; now the same test |
+| TrueHD detection reads interleaved AC-3 syncframes of `bsid` 9 and 10 since revision 168, yet its inventory entry and coverage row cited only Dolby's description and the patent of the interleaving | The inventory entry and the rule's documentation cite the Matroska mapping's sections 3.4.12 and 3.4.13 and ETSI TS 102 366, and the coverage rows of TrueHD's detection, its probe and its pair in a raw file cite them too | By reading: the sources are records that no test compares with what a rule reads |
+
+**Found while doing it:**
+- The TrueHD rule reads AC-3 syncframes through the AC-3 rule's frame reader, yet its inventory entry named ETSI TS 102 366, whose syntax they follow, no more than the Matroska mapping, so both join it; the probe of a raw TrueHD stream and its pair read the same interleaving (FIG. 7), so their coverage rows cite both too.
+- The registry's module documentation still counted four entry states, without the configuration state of revision 167, and the configuration state's documentation named `stpp` alone, without the text entries of revision 168; both are corrected.
+- Section 3.3's `codec` row of the field guide lacked a comma between the object type's source and the namespace field's clause.
+- The registry's lookup tests neared the limit of 500 lines, so the pointer test moved to a new file of tests, `registry/tests/pointers.rs`, with the new tests of the limit.
+- The Internet Archive answered TN2162's capture with 429 on every try of three runs, between which other work went on, so the note was read live on Apple's site and its row waits for the capture.
+- Six defects planted in a scratch copy each failed the new tests: `m4ae` without a limit (the pointer tests and the table test of limits); a lookup that drops a limit below `Parsed`, and a `Support::within` that keeps a support above the limit (the test of an enhancement layer's chain and the test of limits); an encoding of any width (the encoding test); and the tables without `2vuy` or without `Y410` (the test of the spellings that files store). A first form of the dropped limit, which ignored the parameter, did not compile, since an unused parameter is denied.
+
+**Choices made without asking,** open at G4.1:
+- The limit is a `Support`, `Parsed` for none, lowered by `Support::within`, which takes the lesser of two supports, a parser of a later release between the two others; `Found::Configuration` carries it too, so that object type 0x40 beneath `m4ae` reaches the parser of its configuration with the limit.
+- `identify` takes the limit as a parameter, `Parsed` for a code that a container's field stores, rather than a second function, so that every caller states it; Phase 6 passes `m4ae`'s limit to the lookup of its object type.
+- The values' check holds a limit other than `Parsed` only from an ISO sample entry to an object type, and a configuration's limit to none at the first lookup; the conversion looks a code up with any support, so its encoding is unchanged.
+- The width rule refuses with the existing `EncodingError::BytesLength`.
+- `Y410` follows the subtypes page's 10-bit and 16-bit codes in the table and cites the new page alone; the seven others keep the subtypes page's citation.
+- The coverage rows of TrueHD's probe and of its pair in a raw file gain the AC-3 sources too, beyond the detection row that the review named.
+
+**Changed output.** None in a published build: the registry and the values' target are compiled in repository builds and fuzzing alone, and no expectation file holds what a code names or how a seed encodes. `CHANGELOG.md` is unchanged.
+
+**Plan revision 169:** section 4.3, `m4ae` identified only whatever its object type names; Phase 4, task 2's line and the third review's record; milestone 4D, the entry states and the sources; Phase 6, item 6; Appendix B.1, the two documents approved through GS.2; Appendix D, a group for the review's research; Appendix E; the status line.
+
+**Documents updated:** `docs/design/api.md` section 16; `docs/design/test-kit.md`, its status and section 6.2; `docs/guide/architecture.md`, its status and section 1; `docs/guide/fields.md`, its status and section 3.3; `docs/guide/spec-map.md`, its status and sections 2 and 3; `docs/specs/manifest.tsv` and `docs/specs/coverage.tsv`.
+
+**Verification.**
+- `node scripts/check.ts` passed whole on its second run. The first stopped at the package contents, whose list of the library's files did not name the new `registry/tests/pointers.rs`; the list names it now. The workspace's tests are 2,339, three more than at revision 168: the test of an enhancement layer's chain, the test of limits and the test of the spellings that files store, while the pointer test moved. Without `zlib`, 1,881 pass, three more, and the scripts' tests are 177. The sweeps made 1,280,181 probes and none failed. The library's line coverage is 98.49% and the tool's 97.54%; of the areas, `codecs/` 98.36%, `detect/` 98.94%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.05%. Duplicate code and the fourth layer of D4 found nothing.
+- Clippy over the workspace stopped twice before the check ran: at `doc_markdown` for "Y'CbCr" in the QuickTime table's documentation, which now says "uncompressed video in QuickTime files", and at `assert_is_empty` in the table test of limits, which compares with empty lists now.
+- Clippy in scratch copies of the tree: the library and the tool in the published build with no feature, `serde` alone, the default one and every feature, the library with `--cfg fuzzing` with no feature, the default one and every feature, and the library for the Windows target with every feature, no finding beyond Cargo's manifest lint that `miniz_oxide` is unused in the published build, as at revision 168.
+- `cargo deny --locked check` for both workspaces: advisories, bans, licenses and sources ok, the lock files unchanged.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler, FLAC's parser, its mapping and `tags/` in the published build with the first container that carries FLAC, Matroska in Phase 5, and a parser's resume position, which no call needs yet;
+- H.264's header and continuation for Phase 4, task 8: every parameter set read and the activation that the details keep do not fit the contract's continuation of fixed size or a header that is `Copy`;
+- the elements of a codec string, with the first codec that has them;
+- the published build's own unit tests, which do not compile without the repository marker, 62 places since Phase 3;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, `flac_codec` among them;
+- a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
+- FFV1's and XSUB's four-character codes in an AVI file, a WAVE format tag of AC-3 beside its S/PDIF form, and the value of `BI_BITFIELDS`, which no approved source gives, for Phase 7; `WMV3`, which none ties to VC-1, for Phase 13; each through GS.2 should a source be proposed;
+- the codec of object type 0x40 from the audio object type of its AudioSpecificConfig, for Phase 4, task 4, and TTML from the namespace field of an `stpp` entry and plain text from the `mime_format` of an `stxt` or `sbtt` entry, for Phase 6, each of which the registry leaves to its configuration;
+- the support of an entry of a namespace that two containers share, MOV's carriages beside MP4's, for Phase 6;
+- a fixture seed of the values' codec code, with the first container fixture that stores a code, from Phase 5;
+- AC-3's `bsid` 9 and 10 in the AC-3 parser of task 5, at the halved and quartered rate with no bit rate; the header of Motion-JPEG format B, the original format in an incomplete entry's `cinf` and its state in the details, and `m4ae` with its `dpnd` track, its object type looked up with the limit that its entry carries, for Phase 6;
+- Apple's technical note TN2162 stored from its capture of 2026-11-05 once the Internet Archive answers again, with the checksum that its row records then;
+- the maintainer's review of revision 169, and G4.1 with the choices made without asking of tasks 1 and 2 and of the reviews of both.
+
+## 2026-12-12 — Phase 4, task 2: the fourth review of the codec registry
+
+The maintainer's review of revision 169, as staged, found three issues of low priority and none that blocks, with all 1,249 of the tests that it ran passing and `git diff --cached --check` clean, and found the third review's five issues resolved. All three hold; one was fixed as the review named it and two by the maintainer's choices, in one round of two questions. Revision 170 fixes them. G4.1 stays open.
+
+**Questions asked and the maintainer's answers, on 2026-12-12:**
+
+| Question | Answer |
+|---|---|
+| Where `CHANGELOG.md` records that detection reads AC-3 syncframes of `bsid` 9 and 10, alone and among TrueHD's access units, while nothing is published: under a heading "Changed output" beneath "Unreleased", as the review asks and plan section 9.6 says, G3.6's three changes left in the entry of detection; in the entry of detection under "Added", as G3.6 did; or under the new heading with G3.6's three changes moved there too | Under "Changed output", G3.6's changes left where they are, the recommended option |
+| How the tests cover TrueHD's interleaved AC-3 syncframes of `bsid` 9 and 10, while no test or fixture interleaved AC-3 with TrueHD at any `bsid`: a unit test in `detect/tests/units.rs`; or the unit test and a hex fixture `truehd/ac3-interleaved.hex`, which every reader's golden run and the fuzz corpus would take too | A unit test alone, the recommended option |
+
+**Online check.** Keep a Changelog 1.1.0: "Keep an `Unreleased` section at the top to track upcoming changes", "At release time, you can move the `Unreleased` section changes into a new release version section", and its six types of changes, beside which this project lists "Changed output". ETSI TS 102 366, in the stored copy: section E.1.3.1.6, "Values of bsid smaller than 16 and greater than 10 shall be used for versions of E-AC-3", so the new test's syncframe of `bsid` 11 is E-AC-3's, and decoders "shall mute if the value of bsid is 9, 10, or greater than 16", which the changelog's entry gives as the reason that an E-AC-3 stream's AC-3 syncframes stay of a `bsid` up to 8.
+
+**The findings and what was done.**
+
+| Finding | Done | Shown |
+|---|---|---|
+| The values' entry point documented every integer as big-endian, while the conversion of a codec code reads a WAVE format tag little-endian, so PCM is `01 00` and the documented order gives the unregistered tag 0x0100; the documents of a route's context in `routes.rs` and `seeds.rs` left out a codec code's namespace and kind of stream, and `test-kit.md` section 6.2's table called every integer big-endian too | The entry point gives a WAVE format tag little-endian, as a file stores it (`microsoft-waveformatex`), and every other integer big-endian; `takes_parameters` and `EncodingError::UnacceptedContext` name a codec code's namespace and kind of stream among the parameters, both required, and `encode`'s list names them beside a text's mode; section 6.2's table gives the tag's byte order | By reading: the conversion already read the tag little-endian, as the codec test table holds, PCM's `01 00` converted and `00 01` refused |
+| Revision 168's unit test covered AC-3's `bsid` 9 and 10 in an AC-3 run and outside an E-AC-3 run, not among TrueHD's access units, which revision 168 changed too | By the maintainer's choice, `reads_ac3_syncframes_of_bsid_9_and_10_among_truehd_access_units` identifies TrueHD at `HIGH` with syncframes of `bsid` 8, 9 and 10 between its three access units and before them, and rules it out with a syncframe of `bsid` 11 | Three defects planted in a scratch copy of the tree, each failing the new test alone: the TrueHD rule reading AC-3 syncframes of a `bsid` up to 8, as before revision 168; reading none; and reading any `bsid` |
+| The staged changelog listed the new `Codec` variants but not detection's reading of AC-3's `bsid` 9 and 10, which changes what an ordinary build reports for inputs that exist; revision 168's entry left it out since nothing is published | By the maintainer's choice, a heading "Changed output" beneath "Unreleased", whose entry gives a run of such syncframes as AC-3, where no format matched before, and such syncframes among TrueHD's access units and before them, where they ruled TrueHD out before, and keeps an E-AC-3 stream's AC-3 syncframes to a `bsid` up to 8 | By reading |
+
+**Found while doing it:**
+- No test or fixture had placed AC-3 syncframes of any `bsid` among TrueHD's access units since Phase 3, task 18, so a TrueHD rule that read none passed every test, as the second planted defect showed; the new test covers `bsid` 8 too.
+- Revision 168's entry said that `CHANGELOG.md` kept its entry of detection as it was since nothing is published, while G3.6 had written its changes of detection into that entry; the heading "Changed output" now holds such a change, and G3.6's three stay where they were approved.
+- The first forms of the planted defects left a constant or a binding unused and did not compile, since unused items are denied; their second forms kept both used.
+
+**Choices made without asking,** open at G4.1:
+- The new test sits in `detect/tests/units.rs` beside revision 168's test of AC-3's `bsid` 9 and 10, and builds its syncframes and access units with the builders `ac3` and `access_unit` that the tests share.
+- It holds the identification through detection for `bsid` 8, 9 and 10, and the TrueHD rule's own evaluation for `bsid` 11, which rules TrueHD out.
+- The changelog's entry names the plan's task, as the entries under "Added" do, and states E-AC-3's unchanged rule, so that it does not read as a change of E-AC-3 too.
+- `docs/design/detection.md`, whose rows of AC-3, E-AC-3 and TrueHD already give what the rules read, is unchanged.
+
+**Changed output.** None beyond revision 168's, which `CHANGELOG.md` now lists under "Changed output": detection reads AC-3 syncframes of `bsid` 9 and 10, alone and among TrueHD's access units, in every build. No expectation file changed.
+
+**Plan revision 170:** Phase 4, task 2's line and the fourth review's record; Appendix D, a group for the review's research; Appendix E; the status line.
+
+**Documents updated:** `CHANGELOG.md`, its heading "Changed output"; `docs/design/test-kit.md`, its status and section 6.2's table; `docs/design/api.md` section 16; `docs/specs/manifest.tsv`, the checksum and date of `apple-tn2162`; the documentation of the values' entry point, of `values/routes.rs` and of `seeds.rs`.
+
+**Verification.**
+- `node scripts/check.ts` passed whole on its second run. The first stopped at the formatting, which wrapped a line of the new test; the line is shorter now. The workspace's tests are 2,340, one more than at revision 169, the test of TrueHD's interleaved syncframes; without `zlib`, 1,882 pass, one more, and the scripts' tests are 177. The sweeps made 1,280,181 probes and none failed. The library's line coverage is 98.49% and the tool's 97.54%; of the areas, `codecs/` 98.36%, `detect/` 98.94%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.05%. Duplicate code and the fourth layer of D4 found nothing. A comment of the new test was reworded during the run, after which the formatting check and the test passed again.
+- Clippy in scratch copies of the tree: the library and the tool in the published build with no feature, `serde` alone, the default one and every feature, the library with `--cfg fuzzing` with no feature, the default one and every feature, and the library for the Windows target with every feature, no finding beyond Cargo's manifest lint that `miniz_oxide` is unused in the published build, as at revision 169.
+- `cargo deny --locked check` for both workspaces: advisories, bans, licenses and sources ok, with the root's warning of two versions of `syn` as before, the lock files unchanged.
+- `node scripts/fetch-specs.ts apple-tn2162` tried TN2162's capture once more after the run, and the Internet Archive answered 429 at every step of its back-off. The maintainer then saved the capture of 2026-11-05 from a browser as raw HTML: its 166,950 bytes are valid UTF-8, end with the document's `</html>`, hold Table 1's row of `'2vuy'`, and match Apple's live page byte for byte, sha256 `38c48c53765b0b46409da6501c96380901d23d110b17c8eccf36faecef851f5e`. It is stored as `docs/specs/files/containers/apple/apple-tn2162.html`, and its row records that checksum and the date 2026-12-12 by hand, since the script records none for a snapshot that it did not download itself; the script's run for the row then found every stored document matching the manifest. The maintainer's first save, the live page as a browser rewrote it with its resources in a folder of their own, was not stored.
+
+**Open:**
+- the BSD 3-Clause notice in the documentation of any binary distribution, should one be published;
+- the question of the RIFF specification's assumption of ISO 8859/1 for a file without a character-set chunk, before Phase 7, task 10 (G3.4);
+- a diagnostic message that names an encoding known only at run time, with the first format that declares one;
+- which H.273 transfers establish a standard dynamic range (finding F6), for the first codec phase that classifies one;
+- each conversion in the published build with its first consumer, the decoders among them, and an exact value's builder for a fraction with the first that keeps one;
+- the assembler, FLAC's parser, its mapping and `tags/` in the published build with the first container that carries FLAC, Matroska in Phase 5, and a parser's resume position, which no call needs yet;
+- H.264's header and continuation for Phase 4, task 8: every parameter set read and the activation that the details keep do not fit the contract's continuation of fixed size or a header that is `Copy`;
+- the elements of a codec string, with the first codec that has them;
+- the published build's own unit tests, which do not compile without the repository marker, 62 places since Phase 3;
+- the reasons of a stream against a part other than its headers, which the recorder keeps with the stream, with the first format whose other parts name one;
+- the candidates and the entries that wait, which the interim `UnsupportedFormat` carries, moved into a report's diagnostic and detection's completeness by the first walker that uses a candidate, Matroska's in Phase 5;
+- the ID3v2 skip in the published build with FLAC in Phase 9, and its notice in a diagnostic there; detection reads a tag's header with the skip's header reader, which every build compiles;
+- the retained payloads, for the first format that keeps attachment data; the companion requests and the sources opened, the companions that a resolver completes or cuts short, how a walk that reads several sources keeps their findings, and a source's required buffer that takes back the other sources' optional blocks, with the cases of section 5.1, for Phase 14, task 1;
+- the inflater compiled in the published build with the first format that inflates, Matroska in Phase 5 or the compressed movie box in Phase 6, where a diagnostic of inflated data points, and its pieces held to the output allowed there too;
+- a diagnostic's logical offset, for Phase 15;
+- the check of each owned field beside its exact value, for the phase whose details first keep one (plan section 8.8);
+- the fuzz workflow's first run on GitHub's runner, its duration job and `case()` among it, and its queue of each target's jobs, `flac_codec` among them;
+- a walk over the source's holdings after a failure that detection's outcome survived, from Phase 5 (plan section 7.6), and a probe-level test of a check that reads after such a failure, once an input reaches one;
+- the binary snapshots of the tool's reports, with each format phase from Phase 5 (plan section 11);
+- FFV1's and XSUB's four-character codes in an AVI file, a WAVE format tag of AC-3 beside its S/PDIF form, and the value of `BI_BITFIELDS`, which no approved source gives, for Phase 7; `WMV3`, which none ties to VC-1, for Phase 13; each through GS.2 should a source be proposed;
+- the codec of object type 0x40 from the audio object type of its AudioSpecificConfig, for Phase 4, task 4, and TTML from the namespace field of an `stpp` entry and plain text from the `mime_format` of an `stxt` or `sbtt` entry, for Phase 6, each of which the registry leaves to its configuration;
+- the support of an entry of a namespace that two containers share, MOV's carriages beside MP4's, for Phase 6;
+- a fixture seed of the values' codec code, with the first container fixture that stores a code, from Phase 5;
+- AC-3's `bsid` 9 and 10 in the AC-3 parser of task 5, at the halved and quartered rate with no bit rate; the header of Motion-JPEG format B, the original format in an incomplete entry's `cinf` and its state in the details, and `m4ae` with its `dpnd` track, its object type looked up with the limit that its entry carries, for Phase 6;
+- the maintainer's review of revision 170, and G4.1 with the choices made without asking of tasks 1 and 2 and of the reviews of both.

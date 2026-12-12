@@ -15,9 +15,11 @@
 * limitations under the License.
 */
 
-//! `Codec`, the identity of a codec (`api.md` section 6.4). The crate root re-exports it.
+//! `Codec`, the identity of a codec, and what it tells of each: its name and the kind of stream that it implies
+//! (`api.md` section 6.4). The crate root re-exports it.
 
 mod constants;
+mod descriptors;
 mod identity;
 
 pub(crate) use constants::FLAC_NAME;

@@ -224,7 +224,10 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
     extensions: &["ac3"],
     rule: Some(ac3::ac3),
     after_tag: false,
-    sources: &[("etsi-ts-102366", "4.4.1 and 4.4.2, table 4.13")],
+    sources: &[
+      ("etsi-ts-102366", "4.4.1 and 4.4.2, table 4.13"),
+      ("ietf-draft-cellar-codec", "3.4.12 and 3.4.13"),
+    ],
   },
   Entry {
     format: Format::EnhancedAc3,
@@ -251,6 +254,8 @@ pub(crate) static INVENTORY: [Entry; INVENTORY_LENGTH] = [
     sources: &[
       ("dolby-truehd-bitstream", "3.1, 3.3, 4.1, 4.2 and 4.5"),
       ("uspto-us-8086331", "FIG. 7"),
+      ("etsi-ts-102366", "4.4.1 and 4.4.2, table 4.13"),
+      ("ietf-draft-cellar-codec", "3.4.12 and 3.4.13"),
     ],
   },
   Entry {

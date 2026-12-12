@@ -16,13 +16,15 @@
 */
 //! TrueHD access units (the Dolby TrueHD high-level bitstream description, sections 3.1, 3.3, 4.1, 4.2 and 4.5;
 //! `docs/design/detection.md` section 6), which may be interleaved with AC-3 syncframes (`uspto-us-8086331`, as the
-//! maintainer decided in Phase 1, task 17: each frame read by its own sync word and length).
+//! maintainer decided in Phase 1, task 17: each frame read by its own sync word and length), of a `bsid` up to 10,
+//! as an AC-3 stream's (`etsi-ts-102366` sections 4.4.1 and 4.4.2; `ietf-draft-cellar-codec` sections 3.4.12 and
+//! 3.4.13).
 
 use super::ac3::ac3_frame;
 use crate::detect::constants::audio::{
   AC3_HEADER_LENGTH, CHANNEL_MEANING_EXTRA_FLAG, CHANNEL_MEANING_EXTRA_FLAG_AT, CHANNEL_MEANING_EXTRA_LENGTH_AT,
-  DIRECTORY_ENTRY_LENGTH, EXTRA_SUBSTREAM_WORD, FRAME_RUN, MAJOR_SYNCHRONIZATION_INFORMATION_LENGTH, NIBBLE_BITS,
-  NIBBLE_MASK, SUBSTREAMS_AT, TRUEHD_CHECK, TRUEHD_FORMAT_SYNCHRONIZATION, TRUEHD_LENGTH_BITS,
+  DIRECTORY_ENTRY_LENGTH, EXTRA_SUBSTREAM_WORD, FRAME_RUN, LARGEST_AC3_BSID, MAJOR_SYNCHRONIZATION_INFORMATION_LENGTH,
+  NIBBLE_BITS, NIBBLE_MASK, SUBSTREAMS_AT, TRUEHD_CHECK, TRUEHD_FORMAT_SYNCHRONIZATION, TRUEHD_LENGTH_BITS,
   TRUEHD_SYNCHRONIZATION_OFFSET, TRUEHD_UNIT_HEADER_LENGTH, WORD_LENGTH,
 };
 use crate::detect::evaluation::Evaluation;
@@ -191,7 +193,7 @@ pub(crate) fn truehd(view: &View) -> Evaluation {
   let mut substreams: Option<u32> = None;
   let mut units = 0_usize;
   run(view, 0, &shape, |view, offset, index| {
-    let ac3 = ac3_frame(view, offset);
+    let ac3 = ac3_frame(view, offset, LARGEST_AC3_BSID);
     if matches!(ac3, Unit::Valid(_)) {
       return ac3;
     }

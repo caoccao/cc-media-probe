@@ -117,7 +117,7 @@ fn refuses_each_near_miss_of_a_weak_signature() {
     ("MPEG-1 Layer II at 224 kbit/s in one channel", mono_rate),
     ("MPEG 2.5 frames", changed(&Format::MpegAudio, 1, &[0xE3])),
     ("ADTS of a reserved sample rate", changed(&Format::Adts, 2, &[0x74])),
-    ("AC-3 of bsid 9", changed(&Format::Ac3, 5, &[0x48])),
+    ("AC-3 of bsid 11", changed(&Format::Ac3, 5, &[0x58])),
     ("AC-3 of the reserved fscod", changed(&Format::Ac3, 4, &[0xC8])),
     ("DTS of FSIZE 94", changed(&Format::Dts, 6, &[0x05, 0x7C])),
     ("TrueHD with a wrong check nibble", changed(&Format::TrueHd, 0, &[0x00])),

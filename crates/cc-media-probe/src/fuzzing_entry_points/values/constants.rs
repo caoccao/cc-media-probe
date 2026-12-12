@@ -18,7 +18,8 @@
 //! The layout of the values' target's input and the outcomes that its entry point names (`docs/design/test-kit.md`
 //! sections 6.2 and 6.3).
 
-use crate::model::{DynamicRangeTransfer, Provenance, TextEncoding};
+use crate::StreamKind;
+use crate::model::{CodecNamespace, DynamicRangeTransfer, Provenance, TextEncoding};
 
 /// The values' target's code of a three-letter code of ISO 639-2.
 pub const ISO639_CODE: u8 = 0;
@@ -46,10 +47,13 @@ pub const FOUR_CHARACTER_CODE: u8 = 10;
 pub const FIXED_POINT: u8 = 11;
 /// The values' target's code of a text's bytes, decoded (plan Phase 3, task 12).
 pub const TEXT: u8 = 12;
+/// The values' target's code of a codec code as its container stores it, which the codec registry reads (plan Phase
+/// 4, task 2).
+pub const CODEC_CODE: u8 = 13;
 /// Each conversion by the name that a fixture's route gives it, with the code that the values' target's input
 /// encoding writes (section 6.2, "Names, not codes"), as plan Phase 3, task 20's review asked, which found no fixture
 /// seeding the target.
-pub const VALUE_REPRESENTATIONS: [(&str, u8); 13] = [
+pub const VALUE_REPRESENTATIONS: [(&str, u8); 14] = [
   ("iso_639_2_code", ISO639_CODE),
   ("bcp_47_tag", BCP47_TAG),
   ("matroska_language", MATROSKA_LANGUAGE),
@@ -63,6 +67,7 @@ pub const VALUE_REPRESENTATIONS: [(&str, u8); 13] = [
   ("four_character_code", FOUR_CHARACTER_CODE),
   ("fixed_point", FIXED_POINT),
   ("text", TEXT),
+  ("codec_code", CODEC_CODE),
 ];
 /// The bytes that each conversion of a fixed layout reads after the parameters of a seed's route, by its code
 /// (section 6.2): a time in ticks, three 64-bit integers; two fractions, four; an instant's count, after its epoch and
@@ -371,3 +376,29 @@ pub const GUID_STORED_BYTES: usize = 16;
 pub const MINUS_SIGN: &str = "-";
 /// No sign, before the digits of an exact value's numerator that is not negative.
 pub const NO_SIGN: &str = "";
+
+/// The namespaces of a codec code, which the first byte of its context names, modulo their number.
+pub const CODEC_NAMESPACES: [CodecNamespace; 7] = [
+  CodecNamespace::MatroskaCodecIdentifier,
+  CodecNamespace::RiffFourCharacterCode,
+  CodecNamespace::WaveFormatTag,
+  CodecNamespace::WaveSubformat,
+  CodecNamespace::IsoSampleEntry,
+  CodecNamespace::Mpeg4ObjectType,
+  CodecNamespace::QuickTimeCode,
+];
+/// The kinds of stream of a codec code, which the second byte of its context names, modulo their number.
+pub const STREAM_KINDS: [StreamKind; 6] = [
+  StreamKind::Video,
+  StreamKind::Audio,
+  StreamKind::Subtitle,
+  StreamKind::Buttons,
+  StreamKind::Data,
+  StreamKind::Unknown,
+];
+/// The QuickTime codes whose object type names the codec, each with the kind of stream for which its source registers
+/// it: `mp4v` in a video sample description and `mp4a` in a sound one (`apple-quicktime-file-format`).
+pub const QUICKTIME_MPEG4_ENTRIES: [([u8; 4], StreamKind); 2] =
+  [(*b"mp4v", StreamKind::Video), (*b"mp4a", StreamKind::Audio)];
+/// The printable ASCII characters, the only ones of an EBML string element (RFC 8794 section 7.4).
+pub const PRINTABLE_ASCII: std::ops::RangeInclusive<u8> = 0x20..=0x7e;

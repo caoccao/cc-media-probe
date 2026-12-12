@@ -21,7 +21,7 @@
 //! packets, and the bytes that end a NAL unit.
 
 use super::fixtures::{fixture, padded, tag};
-use super::runs::{BitWriter, ac3, access_unit, dts_frame, substream, transport};
+use super::runs::{BitWriter, ac3, access_unit, dts_frame, enhanced_ac3, substream, transport};
 use super::support::{detected, identified};
 use crate::Format;
 use crate::detect::classify::{Classified, Hints, classify};
@@ -210,6 +210,56 @@ fn takes_the_least_ac3_syncframe_where_its_size_is_not_read() {
   // a `frmsiz` of 0 rules E-AC-3's syntax out: an AC-3 syncframe of at least 128, then an E-AC-3 header
   let small = [0x0B, 0x77, 0x00, 0x00];
   assert_eq!(own(&Format::EnhancedAc3, &small, true), Some(Evaluation::Pending(134)));
+}
+
+#[test]
+fn reads_ac3_syncframes_of_bsid_9_and_10_as_ac3_and_not_in_an_enhanced_ac3_stream() {
+  // the sample rates that the Matroska codec mapping halves and quarters (`ietf-draft-cellar-codec` sections 3.4.12
+  // and 3.4.13), read in every carriage, which no E-AC-3 decoder decodes (annex E, section E.1.3.1.6)
+  let whole = own(&Format::Ac3, &ac3(3), true);
+  assert!(matches!(whole, Some(Evaluation::Match(_))));
+  let enhanced = [enhanced_ac3(2), ac3(1)].concat();
+  assert!(matches!(
+    own(&Format::EnhancedAc3, &enhanced, true),
+    Some(Evaluation::Match(_))
+  ));
+  for identification in [0x48, 0x50] {
+    let mut frames = ac3(3);
+    for frame in 0..3 {
+      frames[frame * 256 + 5] = identification;
+    }
+    assert_eq!(own(&Format::Ac3, &frames, true), whole);
+    let enhanced = [enhanced_ac3(2), frames[..256].to_vec()].concat();
+    assert_eq!(own(&Format::EnhancedAc3, &enhanced, true), Some(Evaluation::NoMatch));
+  }
+}
+
+#[test]
+fn reads_ac3_syncframes_of_bsid_9_and_10_among_truehd_access_units() {
+  // AC-3 syncframes between TrueHD's access units and before them (`uspto-us-8086331`), of a `bsid` up to 10 as an
+  // AC-3 stream's (`ietf-draft-cellar-codec` sections 3.4.12 and 3.4.13)
+  let units: Vec<Vec<u8>> = (0..3).map(|index| access_unit(64, index == 0, true)).collect();
+  let with = |identification: u8| {
+    let mut frame = ac3(1);
+    frame[5] = identification;
+    let between = [&units[0][..], &frame, &units[1], &frame, &units[2]].concat();
+    let before = [&frame[..], &units.concat()].concat();
+    (between, before)
+  };
+  for identification in [0x40, 0x48, 0x50] {
+    let (between, before) = with(identification);
+    for interleaved in [between, before] {
+      assert_eq!(
+        identified(&detected(&interleaved)),
+        Some((Format::TrueHd, Confidence::HIGH)),
+        "{identification:#04x}"
+      );
+    }
+  }
+  // a `bsid` of 11 is E-AC-3's (annex E, section E.1.3.1.6), not an AC-3 syncframe's
+  let (between, before) = with(0x58);
+  assert_eq!(own(&Format::TrueHd, &between, true), Some(Evaluation::NoMatch));
+  assert_eq!(own(&Format::TrueHd, &before, true), Some(Evaluation::NoMatch));
 }
 
 #[test]

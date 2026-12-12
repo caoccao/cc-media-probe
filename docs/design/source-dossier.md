@@ -23,6 +23,7 @@ The input to gate G1.5 (plan sections 5.4 and 14): for every entry of plan secti
 | AAC in RealMedia | None located | Identification only | Identified only in RealMedia |
 | Windows Media Audio extra data | None usable; for 0x0161, `microsoft-asf-specification` (task 17) | Wave-format fields only; for 0x0161, its three fields (task 17) | Wave-format fields only |
 | Windows Media Audio version 1 format tag (task 17) | `multimedia-wiki-twocc` | Approved through GS.2 | Reported as an unknown format tag |
+| Speex format tag (Phase 4, task 2) | `multimedia-wiki-twocc` | Approved through GS.2 | Reported as an unknown format tag |
 | Wave64 | `multimedia-wiki-wave64` | Approve | Detect-only |
 | TTA | `tausoft-tta` | Approve | Detect-only |
 | ALAC configuration | `apple-alac-magic-cookie` | Approve | Container-declared values only |
@@ -103,6 +104,8 @@ No source was found for the types of TrueHD, E-AC-3 or DTS-HD. The only page tha
 **Windows Media Audio extra data.** The MultimediaWiki page gives sizes for the extra data of versions 1 and 2 and some of their flag bits, and nothing for Professional, Lossless or Voice. *Proposed:* the fallback, wave-format fields only; the extra data is kept as raw bytes.
 
 *Added in task 17:* the approved ASF specification, section 11.1.1, defines the type-specific data of format tag 0x0161 as the wave format followed by `dwSamplesPerBlock`, `wEncodeOptions` and `dwSuperBlockAlign`, without the meaning of the option bits. The maintainer decided that these three fields are read for 0x0161, in every carriage. The format tags come from Microsoft's page of audio subtypes, `microsoft-audio-subtype-guids`, which lists 0x000A and 0x0161 to 0x0163. No Microsoft document gives 0x0160, for version 1; `multimedia-wiki-twocc` (revision 16072, 2025), the wiki's list of format tags, does, and was approved through GS.2 for that value alone.
+
+**Speex format tag** (*added at the review of Phase 4, task 2*). Plan section 4.3 identifies a Speex stream in a wave-format track from the WAVE registry, and the Speex manual gives no format tag. The same revision 16072 of `multimedia-wiki-twocc` lists 0xA109, "Speex ACM Codec", from the codec's foundation. The maintainer extended the list's approval through GS.2 to this tag, which the registry names Speex, identified only.
 
 **MPEG audio VBR headers.** `mp3-tech-info-tag` describes the Xing/Info header and its extension, including encoder delay and padding. For the VBRI layout, the candidate article's current page is rendered by script, but a capture of 2012, `codeproject-mpeg-audio-frame-header`, holds its text. Its table gives the header 32 bytes after the end of the first frame header: the identifier `VBRI`, a 16-bit version, delay, quality, a 32-bit byte count at offset 10, a 32-bit frame count at offset 14, and the fields of its table of contents, all big-endian. Two rows contradict themselves: the delay is called a float but is 2 bytes long, and the scale factor is called a DWORD but is 2 bytes long. The article also ships code, which was not opened. No document from the originator of either layout was found. *Decided at G1.5:* approve `mp3-tech-info-tag` for Xing/Info, and the article for the VBRI identifier, version, byte count and frame count only.
 

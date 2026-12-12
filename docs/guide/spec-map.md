@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Written for G3.6 on 2026-12-09, at revision 157 of the plan, and revised at revision 158 after the review of G3.6's items, which asked the check to read every cell whole, and at revision 159 after its second review, which asked every row of section 3 to list a module, as the skeleton of plan Phase 3: the areas of the library that have code, `detect/`, `codecs/` and `utilities/`. Each format phase adds its modules and the specifications that they follow (plan section 11). Plan Phase 4, task 1, at revision 161 on 2026-12-10, added the FLAC codec's modules, the shared mapping of `codecs/` and `tags/`, with RFC 9639, the FLAC binding to ISO base media and the Vorbis comment. |
+| **Status** | Written for G3.6 on 2026-12-09, at revision 157 of the plan, and revised at revision 158 after the review of G3.6's items, which asked the check to read every cell whole, and at revision 159 after its second review, which asked every row of section 3 to list a module, as the skeleton of plan Phase 3: the areas of the library that have code, `detect/`, `codecs/` and `utilities/`. Each format phase adds its modules and the specifications that they follow (plan section 11). Plan Phase 4, task 1, at revision 161 on 2026-12-10, added the FLAC codec's modules, the shared mapping of `codecs/` and `tags/`, with RFC 9639, the FLAC binding to ISO base media and the Vorbis comment. Plan Phase 4, task 2, at revision 166 on 2026-12-11, added the codec registry, `registry/`, with the sources of its tables, and the review of task 2, at revision 167 the same day, the sources of a codec that a configuration names and of two format tags, and its second review, at revision 168 the same day, the 2015 edition of ISO/IEC 14496-12 for the ISO sample entries and the Matroska codec mapping for AC-3's detection, and its third review, at revision 169 on 2026-12-12, Apple's technical note TN2162 and Microsoft's page of 10-bit and 16-bit YUV formats for two codes of the registry, and ETSI TS 102 366 and the Matroska codec mapping for TrueHD's detection, which reads AC-3 syncframes. |
 | **Plan** | Section [5.5](../plans/plan-init-project.md#55-spec-traceability), spec traceability, and section [10](../plans/plan-init-project.md#10-documentation-plan) |
 | **Checked by** | `node scripts/check.ts`, among the checks of the specification tables (`scripts/checks/specifications/spec-map/`) |
 
@@ -53,7 +53,7 @@ flowchart TD
 | `detect/checks/kind.rs` | None: which validation check each probed format has |
 | `detect/checks/state.rs` | None: a candidate's state and where a check stopped |
 | `detect/classify.rs` | None: detection's outcome from the rules' judgments |
-| `detect/constants/audio.rs` | `dolby-truehd-bitstream`, `etsi-ts-102114`, `etsi-ts-102114-v1-2-1`, `etsi-ts-102366`, `iso-iec-11172-3.md`, `iso-iec-13818-3.md`, `iso-iec-13818-7.md`, `multimedia-wiki-adts`, `uspto-us-7039850` |
+| `detect/constants/audio.rs` | `dolby-truehd-bitstream`, `etsi-ts-102114`, `etsi-ts-102114-v1-2-1`, `etsi-ts-102366`, `ietf-draft-cellar-codec`, `iso-iec-11172-3.md`, `iso-iec-13818-3.md`, `iso-iec-13818-7.md`, `multimedia-wiki-adts`, `uspto-us-7039850` |
 | `detect/constants/checks.rs` | `iso-iec-14496-12.md`, `microsoft-avi-riff-reference`, `microsoft-riff-mci-1-0`, `rfc8794`, `rfc9559` |
 | `detect/constants/common.rs` | None: the constants of detection's own machinery |
 | `detect/constants/containers.rs` | `3gpp-ts-26244`, `3gpp2-c-s0050-b`, `adobe-flv-f4v-10-1`, `apple-caf-specification`, `apple-quicktime-file-format`, `dvdinfo-ifo`, `dvdinfo-ifo-vts`, `ebu-tech-3306-v1-1`, `etsi-en-300421`, `iec-61834-2.md`, `iso-iec-11172-1.md`, `iso-iec-14496-12-2015`, `iso-iec-14496-12.md`, `itu-r-bs-2088-2`, `itu-t-h-222-0`, `microsoft-asf-specification`, `microsoft-avi-riff-reference`, `microsoft-riff-mci-1-0`, `multimedia-wiki-ivf`, `multimedia-wiki-realmedia`, `multimedia-wiki-wave64`, `realnetworks-rmff`, `rfc3533`, `rfc4867`, `rfc8794`, `rfc9559`, `rfc9639`, `tausoft-tta`, `wavpack-5-file-format`, `webm-container-guidelines` |
@@ -76,7 +76,7 @@ flowchart TD
 | `detect/progress.rs` | None: what the rules keep between passes |
 | `detect/reading.rs` | None: detection's reads over the internal source |
 | `detect/refusals.rs` | None: the reads that a limit refused |
-| `detect/rules/ac3.rs` | `etsi-ts-102366` |
+| `detect/rules/ac3.rs` | `etsi-ts-102366`, `ietf-draft-cellar-codec` |
 | `detect/rules/annex_b.rs` | `itu-t-h-264`, `itu-t-h-265`, `itu-t-h-266` |
 | `detect/rules/audio_frames.rs` | `iso-iec-11172-3.md`, `iso-iec-13818-3.md`, `iso-iec-13818-7.md`, `multimedia-wiki-adts`, `uspto-us-7039850` |
 | `detect/rules/dts.rs` | `etsi-ts-102114`, `etsi-ts-102114-v1-2-1` |
@@ -96,7 +96,7 @@ flowchart TD
 | `detect/rules/text/scans.rs` | None: the text rules' scans that keep their place |
 | `detect/rules/text/subrip.rs` | `loc-subrip` |
 | `detect/rules/text/unicode.rs` | `unicode-core-chapter-3`, `w3c-xml-1-0` |
-| `detect/rules/truehd.rs` | `dolby-truehd-bitstream`, `uspto-us-8086331` |
+| `detect/rules/truehd.rs` | `dolby-truehd-bitstream`, `etsi-ts-102366`, `ietf-draft-cellar-codec`, `uspto-us-8086331` |
 | `detect/rules/video.rs` | `iso-iec-11172-2.md`, `itu-t-h-262`, `smpte-st-2042-1`, `smpte-st-421` |
 | `detect/rules/xml/characters.rs` | `w3c-xml-1-0` |
 | `detect/rules/xml/encoding.rs` | `w3c-xml-1-0` |
@@ -134,7 +134,23 @@ flowchart TD
 |---|---|
 | `tags/vorbis_comment/fields.rs` | `rfc9639`, `xiph-vorbis-comment` |
 
-### 2.4 `utilities/`
+### 2.4 `registry/`
+
+| Module | Specifications |
+|---|---|
+| `registry/code.rs` | `rfc8794` |
+| `registry/constants.rs` | `rfc2361`, `rfc8794` |
+| `registry/entry.rs` | None: the shape of an entry of the codec registry, with its source |
+| `registry/iso_sample_entry.rs` | `iso-iec-14496-12-2015`, `iso-iec-14496-30.md`, `mp4ra-sample-entries` |
+| `registry/lookup.rs` | None: what a stored code names, read through the tables of its namespace |
+| `registry/matroska.rs` | `ietf-draft-cellar-codec`, `webm-container-guidelines` |
+| `registry/mpeg4_object_type.rs` | `mp4ra-oti`, `rfc6381` |
+| `registry/quicktime.rs` | `apple-quicktime-file-format`, `apple-tn2162`, `mp4ra-sample-entries-qt` |
+| `registry/riff_video.rs` | `microsoft-10-bit-and-16-bit-yuv-video-formats`, `microsoft-dv-in-avi`, `microsoft-fourcc-codes`, `microsoft-riff-mci-1-0`, `microsoft-video-subtype-guids`, `rfc2361` |
+| `registry/wave_format.rs` | `iana-wave-avi-codec-registry`, `itu-r-bs-2088-2`, `microsoft-audio-subtype-guids`, `microsoft-heaacwaveinfo`, `microsoft-waveformatextensible`, `multimedia-wiki-twocc`, `rfc2361` |
+| `registry/wave_subformat.rs` | `microsoft-waveformatextensible`, `rfc2361` |
+
+### 2.5 `utilities/`
 
 | Module | Specifications |
 |---|---|
@@ -190,7 +206,8 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `adobe-flv-f4v-10-1` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `aom-av1-specification` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/obu.rs` |
 | `apple-caf-specification` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
-| `apple-quicktime-file-format` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs` |
+| `apple-quicktime-file-format` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs`, `registry/quicktime.rs` |
+| `apple-tn2162` | `registry/quicktime.rs` |
 | `bda-bd-j-baseline-application` | `detect/inventory.rs`, `detect/rules/streams.rs` |
 | `dolby-truehd-bitstream` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/truehd.rs` |
 | `dvdinfo-ifo` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
@@ -199,20 +216,22 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `etsi-en-300421` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
 | `etsi-ts-102114` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/dts.rs` |
 | `etsi-ts-102114-v1-2-1` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/dts.rs` |
-| `etsi-ts-102366` | `detect/constants/audio.rs`, `detect/constants/tables.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs` |
+| `etsi-ts-102366` | `detect/constants/audio.rs`, `detect/constants/tables.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/truehd.rs` |
+| `iana-wave-avi-codec-registry` | `registry/wave_format.rs` |
 | `id3-v2-2` | `utilities/id3v2_skip/constants.rs`, `utilities/id3v2_skip/header.rs`, `utilities/id3v2_skip/skip.rs` |
 | `id3-v2-3` | `utilities/id3v2_skip/constants.rs`, `utilities/id3v2_skip/header.rs`, `utilities/id3v2_skip/skip.rs` |
 | `id3-v2-4-structure` | `detect/id3v2.rs`, `utilities/id3v2_skip/constants.rs`, `utilities/id3v2_skip/header.rs`, `utilities/id3v2_skip/skip.rs` |
 | `iec-61834-2.md` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
-| `ietf-draft-cellar-codec` | `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/text/first_line.rs` |
+| `ietf-draft-cellar-codec` | `detect/constants/audio.rs`, `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/text/first_line.rs`, `detect/rules/truehd.rs`, `registry/matroska.rs` |
 | `iso-iec-11172-1.md` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
 | `iso-iec-11172-2.md` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/video.rs` |
 | `iso-iec-11172-3.md` | `detect/constants/audio.rs`, `detect/constants/tables.rs`, `detect/inventory.rs`, `detect/rules/audio_frames.rs` |
 | `iso-iec-13818-3.md` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/audio_frames.rs` |
 | `iso-iec-13818-7.md` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/audio_frames.rs` |
-| `iso-iec-14496-12-2015` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs` |
+| `iso-iec-14496-12-2015` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs`, `registry/iso_sample_entry.rs` |
 | `iso-iec-14496-12.md` | `detect/checks/iso.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs`, `utilities/readers/constants.rs`, `utilities/readers/fixed_point.rs` |
-| `itu-r-bs-2088-2` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs` |
+| `iso-iec-14496-30.md` | `registry/iso_sample_entry.rs` |
+| `itu-r-bs-2088-2` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs`, `registry/wave_format.rs` |
 | `itu-t-h-222-0` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
 | `itu-t-h-262` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/video.rs` |
 | `itu-t-h-264` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/annex_b.rs`, `utilities/readers/bits.rs`, `utilities/readers/constants.rs`, `utilities/readers/exp_golomb.rs` |
@@ -222,24 +241,37 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `kotus-ssa-v4-plus` | `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/text/first_line.rs` |
 | `loc-aac-adif` | `detect/inventory.rs` |
 | `loc-subrip` | `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/text/cues.rs`, `detect/rules/text/subrip.rs` |
+| `microsoft-10-bit-and-16-bit-yuv-video-formats` | `registry/riff_video.rs` |
 | `microsoft-asf-specification` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
+| `microsoft-audio-subtype-guids` | `registry/wave_format.rs` |
 | `microsoft-avi-riff-reference` | `detect/checks/avi.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs` |
-| `microsoft-riff-mci-1-0` | `detect/checks/avi.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs` |
+| `microsoft-dv-in-avi` | `registry/riff_video.rs` |
+| `microsoft-fourcc-codes` | `registry/riff_video.rs` |
+| `microsoft-heaacwaveinfo` | `registry/wave_format.rs` |
+| `microsoft-riff-mci-1-0` | `detect/checks/avi.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs`, `registry/riff_video.rs` |
+| `microsoft-video-subtype-guids` | `registry/riff_video.rs` |
+| `microsoft-waveformatextensible` | `registry/wave_format.rs`, `registry/wave_subformat.rs` |
 | `mp4ra-brands` | `detect/inventory.rs` |
+| `mp4ra-oti` | `registry/mpeg4_object_type.rs` |
+| `mp4ra-sample-entries` | `registry/iso_sample_entry.rs` |
+| `mp4ra-sample-entries-qt` | `registry/quicktime.rs` |
 | `multimedia-wiki-adts` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/audio_frames.rs` |
 | `multimedia-wiki-ivf` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `multimedia-wiki-microdvd` | `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/text/cues.rs`, `detect/rules/text/microdvd.rs` |
 | `multimedia-wiki-realmedia` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
+| `multimedia-wiki-twocc` | `registry/wave_format.rs` |
 | `multimedia-wiki-wave64` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs` |
 | `realnetworks-rmff` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `rfc1950` | `utilities/inflate/constants.rs`, `utilities/inflate/inflater.rs` |
 | `rfc1951` | `utilities/inflate/inflater.rs` |
 | `rfc2083` | `utilities/crc32/checksum.rs`, `utilities/crc32/constants.rs`, `utilities/crc32/parameters.rs` |
+| `rfc2361` | `registry/constants.rs`, `registry/riff_video.rs`, `registry/wave_format.rs`, `registry/wave_subformat.rs` |
 | `rfc2781` | `utilities/text/constants/marks.rs`, `utilities/text/decoder.rs` |
 | `rfc3533` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs`, `utilities/crc32/checksum.rs`, `utilities/crc32/constants.rs` |
 | `rfc3629` | `utilities/text/constants/marks.rs`, `utilities/text/decoder.rs` |
 | `rfc4867` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
-| `rfc8794` | `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/ebml_string.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `utilities/crc32/constants.rs` |
+| `rfc6381` | `registry/mpeg4_object_type.rs` |
+| `rfc8794` | `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/ebml_string.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `registry/code.rs`, `registry/constants.rs`, `utilities/crc32/constants.rs` |
 | `rfc9559` | `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs` |
 | `rfc9639` | `codecs/audio/flac/comment.rs`, `codecs/audio/flac/constants.rs`, `codecs/audio/flac/finding.rs`, `codecs/audio/flac/map.rs`, `codecs/audio/flac/parser.rs`, `codecs/audio/flac/stream_information.rs`, `codecs/audio/flac/types.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs`, `tags/vorbis_comment/fields.rs` |
 | `smpte-st-2042-1` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/video.rs` |
@@ -255,7 +287,7 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `w3c-webvtt` | `detect/inventory.rs`, `detect/rules/text/first_line.rs` |
 | `w3c-xml-1-0` | `detect/constants/text.rs`, `detect/constants/xml.rs`, `detect/inventory.rs`, `detect/rules/text/characters.rs`, `detect/rules/text/completions.rs`, `detect/rules/text/unicode.rs`, `detect/rules/xml/characters.rs`, `detect/rules/xml/encoding.rs`, `detect/rules/xml/markup.rs`, `detect/rules/xml/prolog.rs`, `detect/rules/xml/tokens.rs`, `detect/rules/xml/usf.rs` |
 | `wavpack-5-file-format` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
-| `webm-container-guidelines` | `detect/checks/ebml.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs` |
+| `webm-container-guidelines` | `detect/checks/ebml.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `registry/matroska.rs` |
 | `whatwg-encoding` | `utilities/text/byte_order_mark.rs`, `utilities/text/constants/marks.rs`, `utilities/text/constants/units.rs`, `utilities/text/decoder.rs`, `utilities/text/tables.rs` |
 | `xiph-flac-in-isobmff` | `codecs/audio/flac/constants.rs`, `codecs/audio/flac/finding.rs`, `codecs/audio/flac/map.rs`, `codecs/audio/flac/parser.rs`, `codecs/audio/flac/types.rs` |
 | `xiph-vorbis-comment` | `tags/vorbis_comment/fields.rs` |

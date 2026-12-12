@@ -22,21 +22,37 @@
 //! four-character code converted it without reading the byte of its region, as the second review of plan Phase 3,
 //! task 20, found, and the maintainer chose these rules on 2026-12-08.
 
+use super::codec_codes::holds_code;
 use super::constants::{
-  BYTE_ORDER_MARK_MASKS, BYTE_ORDER_MARK_MODE, EPOCHS, FIXED_LAYOUTS, INSTANT, TEXT, TEXT_MODES, TIME_UNITS,
+  BYTE_ORDER_MARK_MASKS, BYTE_ORDER_MARK_MODE, CODEC_CODE, CODEC_NAMESPACES, EPOCHS, FIXED_LAYOUTS, INSTANT,
+  STREAM_KINDS, TEXT, TEXT_MODES, TIME_UNITS,
 };
 
 /// Whether `context` is the parameters of `conversion`, each a value that the conversion names without taking it
 /// modulo their number: a text's mode, and in the byte-order-mark mode its mask, whose bits name only the Unicode
-/// encoding schemes; an instant's epoch and unit; and none for every other conversion, whose bytes hold the whole
-/// value.
+/// encoding schemes; an instant's epoch and unit; a codec code's namespace and kind of stream, both required (plan
+/// Phase 4, task 2); and none for every other conversion, whose bytes hold the whole value.
 pub(crate) fn takes_parameters(conversion: u8, context: &[u8]) -> bool {
   match (conversion, context) {
     (INSTANT, [epoch, unit]) => usize::from(*epoch) < EPOCHS && usize::from(*unit) < TIME_UNITS,
     (TEXT, [BYTE_ORDER_MARK_MODE, mask]) => *mask < BYTE_ORDER_MARK_MASKS,
     (TEXT, [mode]) => *mode < TEXT_MODES && *mode != BYTE_ORDER_MARK_MODE,
-    (INSTANT | TEXT, _) => false,
+    (CODEC_CODE, [namespace, kind]) => {
+      usize::from(*namespace) < CODEC_NAMESPACES.len() && usize::from(*kind) < STREAM_KINDS.len()
+    }
+    (INSTANT | TEXT | CODEC_CODE, _) => false,
     (_, parameters) => parameters.is_empty(),
+  }
+}
+
+/// Whether `bytes` are a whole value of `conversion` where its `context` fixes the value's width: a codec code's bytes
+/// are a code of the namespace that its context names, exactly the bytes of one and any number for a Matroska
+/// `CodecID`, as the third review of plan Phase 4, task 2, asked; every other conversion's width is its layout's or
+/// free.
+pub(crate) fn holds_value(conversion: u8, context: &[u8], bytes: &[u8]) -> bool {
+  match (conversion, context) {
+    (CODEC_CODE, [namespace, _]) => holds_code(*namespace, bytes),
+    _ => true,
   }
 }
 

@@ -23,8 +23,14 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe];
-  Codec { H264, H265, H266, Av1, Vp8, Vp9, Mpeg1Video, Mpeg2Video, Aac, MpegAudio, Ac3, EnhancedAc3, Ac4, Dts, TrueHd,
-    MeridianLosslessPacking, Flac, Opus, Vorbis, Pcm, WebVtt, Pgs, Unknown, Unrecognized(..);
+  Codec { H264, H265, H266, Av1, Vp8, Vp9, Mpeg1Video, Mpeg2Video, Mpeg4Visual, H263, Vc1, Theora, Dirac, ProRes, Dv,
+    Ffv1, MotionJpeg, WindowsMediaVideo7, WindowsMediaVideo8, RealVideo1, RealVideoG2, RealVideo8, RealVideo9,
+    UncompressedVideo, Aac, MpegAudio, Ac3, EnhancedAc3, Ac4, Dts, DtsUhd, TrueHd, MeridianLosslessPacking, Flac, Opus,
+    Vorbis, Alac, Pcm, Amr, AmrWideband, Evrc, Qcelp, Smv, WavPack, Tta, Speex, WindowsMediaAudio,
+    WindowsMediaAudioProfessional, WindowsMediaAudioLossless, WindowsMediaAudioVoice, RealAudio1, RealAudio2, Cook,
+    Sipro, Atrac3, RealAudioLossless, WebVtt, PlainText, SubStationAlpha, AdvancedSubStationAlpha, Usf, Kate,
+    ThreeGppTimedText, QuickTimeText, Ttml, Pgs, VobSub, DvbSubtitle, HdmvTextSubtitle, Cea608, Cea708, VobButtons,
+    Unknown, Unrecognized(..);
     if any(fuzzing, cc_media_probe_repository) => Toy }
   Format { Matroska, WebM, Mp4, ThreeGpp, ThreeGpp2, F4v, QuickTime, Avi, MicroDvd, VobButtons, Amr, Ogg, Flac,
     MpegTransportStream, MpegProgramStream, Wave, Rf64, Bw64, Wave64, CoreAudioFormat, MpegAudio, Adts, Adif, Ac3,

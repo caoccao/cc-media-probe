@@ -3,7 +3,7 @@ detect.3gp-3g2	active	0.1.0		3gpp-ts-26244: 5.3.4; 3gpp2-c-s0050-b: 8.1.1		2026-
 detect.aac-adif	active	0.1.0		loc-aac-adif: Self-documentation; iso-iec-13818-7.md: 3		2026-11-21
 detect.aac-adts	active	0.1.0		iso-iec-13818-7.md: 2; uspto-us-7039850: columns 4 and 5		2026-11-21
 detect.aac-loas	deferred		G17.n			
-detect.ac3	active	0.1.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3		2026-11-21
+detect.ac3	active	0.1.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10		2026-12-11
 detect.aiff-aifc	deferred		G17.n			
 detect.amr	deferred		G17.n			
 detect.asf	active	0.1.0		microsoft-asf-specification: 3.1; microsoft-asf-specification: 10.1		2026-11-21
@@ -49,7 +49,7 @@ detect.riff-cd-xa	dropped		G1.5
 detect.ssa-ass	active	0.1.0		kotus-ssa-v4-plus: The [sections] of a Sub Station Alpha script; kotus-ssa-v4-plus: Header lines, [Script Info] section		2026-11-21
 detect.subrip	active	0.1.0		loc-subrip: Description		2026-11-21
 detect.transport-stream	active	0.1.0		itu-t-h-222-0: 2.4; bda-bd-j-baseline-application: 4.1; etsi-en-300421: 4.4.2		2026-11-21
-detect.truehd	active	0.1.0		dolby-truehd-bitstream: 4.2; dolby-truehd-bitstream: 5; uspto-us-8086331: FIG. 7		2026-11-21
+detect.truehd	active	0.1.0		dolby-truehd-bitstream: 4.2; dolby-truehd-bitstream: 5; etsi-ts-102366: 4.4; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10; uspto-us-8086331: FIG. 7		2026-12-12
 detect.tta	active	0.1.0		tausoft-tta: TTA Header Structure		2026-11-21
 detect.usf	active	0.1.0		titlevision-usf: 3; w3c-xml-1-0: 2.8; w3c-xml-1-0: 3.1; w3c-xml-1-0: 4.3.3; w3c-xml-1-0: F.1		2026-11-21
 detect.vc-1	active	0.1.0		smpte-st-421: Annex E		2026-11-21
@@ -66,7 +66,9 @@ detect.wma	active	0.1.0		microsoft-asf-specification: 3.1; microsoft-asf-specifi
 detect.wmv	active	0.1.0		microsoft-asf-specification: 3.1; microsoft-asf-specification: 10.1		2026-11-21
 identify.aac-latm.ts	active	0.3.0		itu-t-h-222-0: 2.4.4.10; itu-t-h-222-0: 2.11.2.1		2026-11-21
 identify.aac.realmedia	active	0.6.0		realnetworks-rmff: Media Properties Header; multimedia-wiki-realmedia: audio/x-pn-realaudio and audio/x-pn-multirate-realaudio; multimedia-wiki-realmedia: Codecs		2026-11-21
+identify.base-codec-extension.mp4	active	0.1.0		mp4ra-sample-entries: Sample entries; iteh-iso-iec-14496-14-2003-amd-1-preview: 5.6		2026-12-11
 identify.cea-608-708.mp4-mov	active	0.1.0		apple-quicktime-file-format: Closed captioning sample description		2026-11-21
+identify.dts-uhd.mp4	active	0.1.0		mp4ra-sample-entries: Sample entries		2026-12-11
 identify.evrc-qcelp-smv.3g2	active	0.1.0		3gpp2-c-s0050-b: 8.4.3; 3gpp2-c-s0050-b: 8.4.4; 3gpp2-c-s0050-b: 8.4.5; 3gpp2-c-s0050-b: 8.4.6; 3gpp2-c-s0050-b: 8.4.7		2026-11-21
 identify.kate.matroska	active	0.1.0		ietf-draft-cellar-codec: S_KATE		2026-11-21
 identify.kate.ogg	active	0.2.0		xiph-wiki-kate: Format specification; rfc3533: 6		2026-11-21
@@ -77,9 +79,10 @@ identify.mpeg4-visual.avi	active	0.1.0		microsoft-fourcc-codes: FOURCC Codes; rf
 identify.mpeg4-visual.matroska	active	0.1.0		ietf-draft-cellar-codec: V_MPEG4/ISO/AP; ietf-draft-cellar-codec: V_MPEG4/ISO/ASP; ietf-draft-cellar-codec: V_MPEG4/ISO/SP		2026-11-21
 identify.mpeg4-visual.mp4	active	0.1.0		mp4ra-oti: Object types; iso-iec-14496-1.md: 3; iso-iec-14496-1.md: 4		2026-11-21
 identify.mpeg4-visual.ts-ps	active	0.3.0		itu-t-h-222-0: 2.4.3.7; itu-t-h-222-0: 2.4.4.10; itu-t-h-222-0: 2.5.4.2; itu-t-h-222-0: 2.11.2.1		2026-11-21
+identify.plain-text.matroska	active	0.1.0		ietf-draft-cellar-codec: S_TEXT/UTF8		2026-11-21
+identify.plain-text.mp4	active	0.1.0		iso-iec-14496-12-2015: 12.5.3; iso-iec-14496-12-2015: 12.6.3		2026-12-11
 identify.realvideo.matroska	active	0.1.0		ietf-draft-cellar-codec: V_REAL/RV10; ietf-draft-cellar-codec: V_REAL/RV20; ietf-draft-cellar-codec: V_REAL/RV30; ietf-draft-cellar-codec: V_REAL/RV40		2026-11-21
 identify.realvideo.realmedia	active	0.6.0		realnetworks-rmff: Media Properties Header; rfc6838: 4.2		2026-11-21
-identify.subrip-plain-text.matroska	active	0.1.0		ietf-draft-cellar-codec: S_TEXT/UTF8		2026-11-21
 identify.ttml.mp4	active	0.1.0		iso-iec-14496-30.md: 3		2026-11-21
 identify.uncompressed-video.avi	active	0.1.0		microsoft-bitmapinfoheader: Members		2026-11-21
 identify.uncompressed-video.matroska	active	0.1.0		ietf-draft-cellar-codec: V_UNCOMPRESSED		2026-11-21
@@ -102,11 +105,11 @@ pair.aac.latm-loas.raw-file	deferred		G17.n
 pair.aac.latm-loas.ts	deferred		G17.n			
 pair.ac-4.configuration-box.mp4-sample-entry	active	0.1.0		etsi-ts-103190-2: E.5; iso-iec-14496-12.md: 3		2026-11-21
 pair.ac-4.sync-frame.ts	active	0.3.0		etsi-ts-103190-1: Annex G; etsi-ts-103190-1: 4.2.3; etsi-ts-103190-1: 4.3.3; etsi-ts-103190-2: 6.2.1; etsi-ts-103190-2: 6.3.2; etsi-ts-103190-2: D.2; etsi-en-300468: 6.3; etsi-en-300468: D.7; itu-t-h-222-0: 2.4.4.10		2026-11-21
-pair.ac3.configuration-boxes.mp4-sample-entry	active	0.1.0		etsi-ts-102366: F.4; etsi-ts-102366: F.6; iso-iec-14496-12.md: 3		2026-11-21
-pair.ac3.sync-frame.avi-chunks	active	0.1.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; microsoft-avi-riff-reference: AVI Stream Headers		2026-11-21
-pair.ac3.sync-frame.matroska-frames	active	0.1.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; ietf-draft-cellar-codec: A_AC3; ietf-draft-cellar-codec: A_EAC3		2026-11-21
-pair.ac3.sync-frame.raw-file	active	0.4.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; etsi-ts-102366: E.2.8		2026-11-21
-pair.ac3.sync-frame.ts-ps	active	0.3.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; etsi-ts-102366: A.2; etsi-ts-101154: 4.1.6.1; etsi-en-300468: 6.1; dvdinfo-dvdmpeg: Extensions; itu-t-h-222-0: 2.4.3.7; itu-t-h-222-0: 2.4.4.10		2026-11-21
+pair.ac3.configuration-boxes.mp4-sample-entry	active	0.1.0		etsi-ts-102366: F.4; etsi-ts-102366: F.6; iso-iec-14496-12.md: 3; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10		2026-12-11
+pair.ac3.sync-frame.avi-chunks	active	0.1.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; microsoft-avi-riff-reference: AVI Stream Headers; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10		2026-12-11
+pair.ac3.sync-frame.matroska-frames	active	0.1.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; ietf-draft-cellar-codec: A_AC3; ietf-draft-cellar-codec: A_EAC3; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10		2026-12-11
+pair.ac3.sync-frame.raw-file	active	0.4.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; etsi-ts-102366: E.2.8; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10		2026-12-11
+pair.ac3.sync-frame.ts-ps	active	0.3.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; etsi-ts-102366: A.2; etsi-ts-101154: 4.1.6.1; etsi-en-300468: 6.1; dvdinfo-dvdmpeg: Extensions; itu-t-h-222-0: 2.4.3.7; itu-t-h-222-0: 2.4.4.10; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10		2026-12-11
 pair.alac.magic-cookie.caf-chunk	active	0.4.0		apple-alac-magic-cookie: ALAC Specific Info (24 bytes) (mandatory); apple-alac-magic-cookie: Channel Layout Info (24 bytes) (optional); apple-alac-magic-cookie: Channel Layout Tags; apple-alac-magic-cookie: CAF File; apple-caf-specification: Magic Cookie Chunk		2026-11-21
 pair.alac.magic-cookie.matroska-private-data	active	0.1.0		apple-alac-magic-cookie: ALAC Specific Info (24 bytes) (mandatory); apple-alac-magic-cookie: Channel Layout Info (24 bytes) (optional); apple-alac-magic-cookie: Channel Layout Tags; ietf-draft-cellar-codec: A_ALAC		2026-11-21
 pair.alac.magic-cookie.mp4-mov-sample-entry	active	0.1.0		apple-alac-magic-cookie: ALAC Specific Info (24 bytes) (mandatory); apple-alac-magic-cookie: Channel Layout Info (24 bytes) (optional); apple-alac-magic-cookie: Channel Layout Tags; apple-alac-magic-cookie: MP4/M4A File; iso-iec-14496-12.md: 3		2026-11-21
@@ -176,6 +179,7 @@ pair.hevc.length-prefixed.matroska-frames	active	0.1.0		iso-iec-14496-15.md: 4; 
 pair.hevc.length-prefixed.mp4-samples	active	0.1.0		iso-iec-14496-15.md: 4; itu-t-h-265: 7.3.1; iso-iec-14496-12.md: 3		2026-11-21
 pair.kate.identification-header.matroska-laced-private-data	deferred		G17.n			
 pair.kate.identification-header.ogg-packets	deferred		G17.n			
+pair.motion-jpeg.format-b-header.mov-samples	active	0.1.0		itu-t-t-81: B.2.2; apple-quicktime-file-format: Video sample data		2026-12-11
 pair.motion-jpeg.frame-header.avi-chunks	active	0.1.0		itu-t-t-81: B.2.2; microsoft-avi-riff-reference: AVI Stream Headers		2026-11-21
 pair.motion-jpeg.frame-header.matroska-frames	active	0.1.0		itu-t-t-81: B.2.2; ietf-draft-cellar-codec: V_MJPEG		2026-11-21
 pair.motion-jpeg.frame-header.mov-samples	active	0.1.0		itu-t-t-81: B.2.2; apple-quicktime-file-format: Sample description atom ('stsd')		2026-11-21
@@ -228,7 +232,7 @@ pair.theora.identification-header.matroska-laced-private-data	active	0.2.0		xiph
 pair.theora.identification-header.ogg-packets	active	0.2.0		xiph-theora-specification: 6.1; xiph-theora-specification: 6.2; xiph-theora-specification: A.2.1; rfc3533: 6		2026-11-21
 pair.truehd.configuration-box.mp4-sample-entry	active	0.1.0		dolby-truehd-isobmff: 2.5; iso-iec-14496-12.md: 3		2026-11-21
 pair.truehd.major-sync.matroska-frames	active	0.1.0		dolby-truehd-bitstream: 3.3; dolby-truehd-bitstream: 4.2; ietf-draft-cellar-codec: A_TRUEHD; ietf-draft-cellar-codec: A_MLP		2026-11-21
-pair.truehd.major-sync.raw-file	active	0.4.0		dolby-truehd-bitstream: 3.3; dolby-truehd-bitstream: 4.1; dolby-truehd-bitstream: 4.2; dolby-truehd-bitstream: 5; uspto-us-8086331: FIG. 7		2026-11-21
+pair.truehd.major-sync.raw-file	active	0.4.0		dolby-truehd-bitstream: 3.3; dolby-truehd-bitstream: 4.1; dolby-truehd-bitstream: 4.2; dolby-truehd-bitstream: 5; etsi-ts-102366: 4.4; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10; uspto-us-8086331: FIG. 7		2026-12-12
 pair.truehd.major-sync.ts	deferred		G17.n			
 pair.tta.file-header.matroska-private-data	active	0.4.0		tausoft-tta: TTA Header Structure; ietf-draft-cellar-codec: A_TTA1		2026-11-21
 pair.tta.file-header.native-file	active	0.4.0		tausoft-tta: TTA Header Structure		2026-11-21
@@ -276,7 +280,7 @@ pair.xsub.packet-header.avi-chunks	active	0.1.0		multimedia-wiki-xsub: Introduct
 probe.3gp-3g2	active	0.1.0		3gpp-ts-26244: 5; 3gpp2-c-s0050-b: 8		2026-11-21
 probe.aac	active	0.4.0		iso-iec-13818-7.md: 2; iso-iec-13818-7.md: 3; iso-iec-14496-3.md: 3; iso-iec-14496-3.md: 4; loc-aac-adif: Self-documentation		2026-11-21
 probe.aac-loas	deferred		G17.n			
-probe.ac3	active	0.4.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; etsi-ts-102366: E.2.8		2026-11-21
+probe.ac3	active	0.4.0		etsi-ts-102366: 4.3; etsi-ts-102366: 4.4; etsi-ts-102366: E.1.2; etsi-ts-102366: E.1.3; etsi-ts-102366: E.2.8; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10		2026-12-11
 probe.aiff-aifc	deferred		G17.n			
 probe.amr	deferred		G17.n			
 probe.asf	active	0.6.0		microsoft-asf-specification: 2; microsoft-asf-specification: 3; microsoft-asf-specification: 4.1; microsoft-asf-specification: 4.6; microsoft-asf-specification: 4.7; microsoft-asf-specification: 4.8; microsoft-asf-specification: 4.13; microsoft-asf-specification: 5; microsoft-asf-specification: 7.4; microsoft-asf-specification: 7.5; microsoft-asf-specification: 9; microsoft-asf-specification: 10; microsoft-asf-attribute-list: Introduction		2026-11-21
@@ -317,7 +321,7 @@ probe.rf64-bw64	active	0.4.0		ebu-tech-3306-v1-1: 3.4; ebu-tech-3306-v1-1: A.2; 
 probe.ssa-ass	active	0.7.0		kotus-ssa-v4-plus: General information; kotus-ssa-v4-plus: The [sections] of a Sub Station Alpha script; kotus-ssa-v4-plus: Header lines, [Script Info] section; kotus-ssa-v4-plus: Style lines, [v4 Styles] section; kotus-ssa-v4-plus: Dialogue event lines, [Events] section; kotus-ssa-v4-plus: Appendix B: Embedded font/picture encoding		2026-11-21
 probe.subrip	active	0.7.0		loc-subrip: Description; loc-subrip: Notes		2026-11-21
 probe.transport-stream	active	0.3.0		itu-t-h-222-0: 2.4; itu-t-h-222-0: 2.6; itu-t-h-222-0: Annex A; bda-bd-j-baseline-application: 4.1; etsi-en-300421: 4.4.2; etsi-en-300468: 5.2.3; etsi-en-300468: 6.1; etsi-en-300468: 6.2.33; etsi-en-300468: 6.3; etsi-en-300468: Annex A; etsi-en-300468: Annex D; etsi-en-300468: Annex G; etsi-en-300468: Annex H; dolby-vision-mpeg-2-ts: 3.1; dolby-vision-mpeg-2-ts: 3.3; uspto-us-8208795: FIGS. 9A to 9E		2026-11-21
-probe.truehd	active	0.4.0		dolby-truehd-bitstream: 3.3; dolby-truehd-bitstream: 4.1; dolby-truehd-bitstream: 4.2; dolby-truehd-bitstream: 5; uspto-us-8086331: FIG. 7		2026-11-21
+probe.truehd	active	0.4.0		dolby-truehd-bitstream: 3.3; dolby-truehd-bitstream: 4.1; dolby-truehd-bitstream: 4.2; dolby-truehd-bitstream: 5; etsi-ts-102366: 4.4; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10; uspto-us-8086331: FIG. 7		2026-12-12
 probe.tta	active	0.4.0		tausoft-tta: TTA Header Structure; tausoft-tta: TTA Frame Structure		2026-11-21
 probe.usf	active	0.7.0		titlevision-usf: 3; titlevision-usf: 3.1; titlevision-usf: 3.2; titlevision-usf: 3.4; titlevision-usf: 3.5; w3c-xml-1-0: 2.1; w3c-xml-1-0: 2.4; w3c-xml-1-0: 2.5; w3c-xml-1-0: 2.6; w3c-xml-1-0: 2.8; w3c-xml-1-0: 2.11; w3c-xml-1-0: 3.1; w3c-xml-1-0: 3.3.3; w3c-xml-1-0: 4.1; w3c-xml-1-0: 4.3.3; w3c-xml-1-0: 4.6; w3c-xml-1-0: F.1		2026-11-21
 probe.vc-1	active	0.5.0		smpte-st-421: 6.1; smpte-st-421: Annex E		2026-11-21
@@ -332,15 +336,15 @@ probe.wma	active	0.6.0		microsoft-asf-specification: 2; microsoft-asf-specificat
 probe.wmv	active	0.6.0		microsoft-asf-specification: 2; microsoft-asf-specification: 3; microsoft-asf-specification: 4.1; microsoft-asf-specification: 4.6; microsoft-asf-specification: 4.7; microsoft-asf-specification: 4.8; microsoft-asf-specification: 4.13; microsoft-asf-specification: 5; microsoft-asf-specification: 7.4; microsoft-asf-specification: 7.5; microsoft-asf-specification: 9; microsoft-asf-specification: 10; microsoft-asf-attribute-list: Introduction		2026-11-21
 registry.asf-identifiers	active	0.6.0		microsoft-asf-specification: 10		2026-11-21
 registry.flv-codec-ids	active	0.6.0		adobe-flv-f4v-10-1: E.4.2.1; adobe-flv-f4v-10-1: E.4.3.1; veovera-enhanced-rtmp-v2: Enhanced Audio; veovera-enhanced-rtmp-v2: Enhanced Video		2026-11-21
-registry.iso-sample-entries	active	0.1.0		mp4ra-sample-entries: Sample entries		2026-11-21
-registry.matroska-codec-ids	active	0.1.0		ietf-draft-cellar-codec: Codec Mapping; webm-container-guidelines: Storing WebVTT data in a WebM Track		2026-11-22
-registry.mpeg4-object-types	active	0.1.0		mp4ra-oti: Object types		2026-11-21
-registry.quicktime-codes	active	0.1.0		mp4ra-sample-entries-qt: Sample entries; apple-quicktime-file-format: Sample description atom ('stsd')		2026-11-21
+registry.iso-sample-entries	active	0.1.0		mp4ra-sample-entries: Sample entries; iso-iec-14496-30.md: 3; iso-iec-14496-12-2015: 12.5.3; iso-iec-14496-12-2015: 12.6.3		2026-12-11
+registry.matroska-codec-ids	active	0.1.0		ietf-draft-cellar-codec: Codec Mapping; ietf-draft-cellar-codec: 8.1; webm-container-guidelines: Storing WebVTT data in a WebM Track		2026-12-11
+registry.mpeg4-object-types	active	0.1.0		mp4ra-oti: Object types; rfc6381: 3.3		2026-12-11
+registry.quicktime-codes	active	0.1.0		mp4ra-sample-entries-qt: Sample entries; apple-quicktime-file-format: Video sample description; apple-quicktime-file-format: Sound sample descriptions; apple-quicktime-file-format: Text sample description; apple-quicktime-file-format: Subtitle sample description; apple-quicktime-file-format: Closed captioning sample description; apple-tn2162: Table 1		2026-12-12
 registry.realmedia-fourcc	active	0.6.0		multimedia-wiki-realmedia: Codecs		2026-11-21
 registry.registration-descriptors	active	0.3.0		itu-t-h-222-0: 2.6.8; itu-t-h-222-0: 2.6.9; etsi-ts-102366: A.2.3; smpte-rp-227: 5.1.2; aom-av1-mpeg2-ts: 2.1; xiph-opus-in-mpeg-ts: 4.3; dolby-vision-mpeg-2-ts: 3.1		2026-11-21
-registry.riff-video-fourcc	active	0.1.0		microsoft-fourcc-codes: FOURCC Codes; rfc2361: Appendix B		2026-11-21
+registry.riff-video-fourcc	active	0.1.0		microsoft-fourcc-codes: FOURCC Codes; microsoft-video-subtype-guids: Encoded Video Types; microsoft-video-subtype-guids: YUV Formats; microsoft-10-bit-and-16-bit-yuv-video-formats: FOURCC Codes For 10-Bit and 16-Bit YUV; microsoft-dv-in-avi: DV Data in the AVI File Format; microsoft-riff-mci-1-0: 3, Extended RDIB Format; rfc2361: Appendix B		2026-12-12
 registry.transport-stream-types	active	0.3.0		itu-t-h-222-0: 2.4.4.10; itu-t-h-222-0-amd-1: 5; etsi-ts-101154: 4.1.6.1; etsi-ts-102366: A.2.1; etsi-ts-102114: F.3; smpte-rp-227: 5.1.1; uspto-us-8208795: FIGS. 9A to 9E		2026-11-21
-registry.wave-format-tags	active	0.1.0		rfc2361: Appendix A; iana-wave-avi-codec-registry: Registry		2026-11-21
+registry.wave-format-tags	active	0.1.0		rfc2361: Appendix A; iana-wave-avi-codec-registry: Registry; microsoft-audio-subtype-guids: Audio Subtype GUIDs; microsoft-heaacwaveinfo: Remarks; itu-r-bs-2088-2: 2.6.2; microsoft-waveformatextensible: Remarks; rfc2361: 4; multimedia-wiki-twocc: Introduction		2026-12-11
 rule.codec-strings	active	0.1.0		rfc6381: 3		2026-11-21
 rule.language-tags	active	0.1.0		rfc5646: 2; rfc5646: 2.2.4; rfc5646: 3.1.1; rfc5646: 3.1.2; iana-language-subtag-registry: Registry; loc-iso-639-2: Code list; rfc9559: 12; rfc9559: 13		2026-11-30
 rule.media-types	active	0.1.0		rfc6838: 4.2; rfc6838: 4.3; rfc9110: 5.6.2; rfc9110: 5.6.4; rfc9110: 5.6.6; rfc9110: 8.3.1; iana-media-types: Registry; rfc2361: 3; webm-container-guidelines: Naming		2026-11-30

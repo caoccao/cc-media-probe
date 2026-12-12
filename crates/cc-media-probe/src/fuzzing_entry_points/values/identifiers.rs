@@ -24,7 +24,7 @@ use crate::model::{Guid, stored_guid};
 use crate::utilities::{ByteReader, FourCharacterCode};
 
 /// The bytes that the lowercase hexadecimal `digits` spell, two digits a byte, or `None` where they spell none.
-fn bytes_of(digits: &str) -> Option<Vec<u8>> {
+pub(super) fn bytes_of(digits: &str) -> Option<Vec<u8>> {
   let lowercase = digits
     .bytes()
     .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase());

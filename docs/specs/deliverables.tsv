@@ -66,7 +66,9 @@ detect.wma	detect	4.4	ASF	WMA (`wma`)
 detect.wmv	detect	4.4	ASF	WMV (`wmv`)		
 identify.aac-latm.ts	identify	4.3	AAC in LATM		TS	10
 identify.aac.realmedia	identify	4.3	AAC in RealMedia		RealMedia	13
+identify.base-codec-extension.mp4	identify	4.3	A track of an extension or a part of a base codec's stream		MP4	6
 identify.cea-608-708.mp4-mov	identify	4.3	CEA-608/708 captions		MP4/MOV	6
+identify.dts-uhd.mp4	identify	4.3	DTS-UHD		MP4	6
 identify.evrc-qcelp-smv.3g2	identify	4.3	EVRC, QCELP, SMV		3G2	6
 identify.kate.matroska	identify	4.3	Kate		Matroska	5
 identify.kate.ogg	identify	4.3	Kate		Ogg	9
@@ -77,9 +79,10 @@ identify.mpeg4-visual.avi	identify	4.3	MPEG-4 Visual		AVI	7
 identify.mpeg4-visual.matroska	identify	4.3	MPEG-4 Visual		Matroska	5
 identify.mpeg4-visual.mp4	identify	4.3	MPEG-4 Visual		MP4	6
 identify.mpeg4-visual.ts-ps	identify	4.3	MPEG-4 Visual		TS/PS	10
+identify.plain-text.matroska	identify	4.3	Plain text carried in a container		Matroska	5
+identify.plain-text.mp4	identify	4.3	Plain text carried in a container		MP4	6
 identify.realvideo.matroska	identify	4.3	RealVideo		Matroska	5
 identify.realvideo.realmedia	identify	4.3	RealVideo		RealMedia	13
-identify.subrip-plain-text.matroska	identify	4.3	SubRip and plain text carried in a container		Matroska	5
 identify.ttml.mp4	identify	4.3	TTML		MP4	6
 identify.uncompressed-video.avi	identify	4.3	Uncompressed video		AVI	7
 identify.uncompressed-video.matroska	identify	4.3	Uncompressed video		Matroska	5
@@ -176,6 +179,7 @@ pair.hevc.length-prefixed.matroska-frames	pair	4.3	H.265/HEVC	Length-prefixed NA
 pair.hevc.length-prefixed.mp4-samples	pair	4.3	H.265/HEVC	Length-prefixed NAL units	MP4 samples	6
 pair.kate.identification-header.matroska-laced-private-data	pair	4.3	Kate†	Identification header	Matroska laced private data	deferred to G17.n
 pair.kate.identification-header.ogg-packets	pair	4.3	Kate†	Identification header	Ogg packets	deferred to G17.n
+pair.motion-jpeg.format-b-header.mov-samples	pair	4.3	Motion JPEG	QuickTime format B header and the frame header at its start-of-frame offset	MOV samples	6
 pair.motion-jpeg.frame-header.avi-chunks	pair	4.3	Motion JPEG	JPEG frame header	AVI chunks	7
 pair.motion-jpeg.frame-header.matroska-frames	pair	4.3	Motion JPEG	JPEG frame header	Matroska frames	5
 pair.motion-jpeg.frame-header.mov-samples	pair	4.3	Motion JPEG	JPEG frame header	MOV samples	6

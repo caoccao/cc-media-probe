@@ -31,7 +31,7 @@ use super::constants::{
 };
 use super::readers::{READER_REPRESENTATIONS, has_whole_reads, reads_bytes};
 use super::target::Target;
-use super::values::{VALUE_REPRESENTATIONS, fixed_length, takes_parameters};
+use super::values::{VALUE_REPRESENTATIONS, fixed_length, holds_value, takes_parameters};
 
 /// Why a seed's route cannot be encoded for its target.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,12 +54,13 @@ pub enum EncodingError {
   /// of no bytes or a field of no bits, so that the seed would read none of them.
   NothingRead,
   /// A context that a conversion of the values does not take, with its bytes: a text's mode, and in the
-  /// byte-order-mark mode its mask, and an instant's epoch and unit, are the only parameters, each a value that the
-  /// conversion names; every other conversion reads its whole value from the bytes.
+  /// byte-order-mark mode its mask, an instant's epoch and unit, and a codec code's namespace and kind of stream, both
+  /// required, are the only parameters, each a value that the conversion names; every other conversion reads its whole
+  /// value from the bytes.
   UnacceptedContext(Vec<u8>),
-  /// Bytes of a reader's or a conversion's seed of another length than it reads, with their length: none, or for a
-  /// conversion of a fixed layout any other than the rest of it after the parameters, so that the seed's every byte
-  /// is read.
+  /// Bytes of a reader's or a conversion's seed of another length than it reads, with their length: none, for a
+  /// conversion of a fixed layout any other than the rest of it after the parameters, and for a codec code any other
+  /// than a code of the namespace that its context names, so that the seed's every byte is read.
   BytesLength(usize),
   /// A file name longer than its length byte can give, with its length.
   FileNameLength(usize),
@@ -74,7 +75,9 @@ pub enum EncodingError {
 ///   reads, at least one, which move past the first bit where every read gives a value, and the bytes, at least
 ///   one;
 /// - for the values, the conversion's code, the context, which holds the conversion's parameters alone, such as a
-///   text's mode, and the bytes, which a conversion of a fixed layout reads to the last, and any other reads whole;
+///   text's mode or a codec code's namespace and kind of stream, and the bytes, which a conversion of a fixed layout
+///   reads to the last, a codec code exactly as a code of the namespace that its context names, and any other reads
+///   whole;
 /// - for detection and the full public probe, the file name's length, the file name and the bytes.
 ///
 /// # Errors
@@ -118,6 +121,9 @@ pub fn encode(
         return Err(EncodingError::UnacceptedContext(context.to_vec()));
       }
       read_whole(bytes, fixed_length(code))?;
+      if !holds_value(code, context, bytes) {
+        return Err(EncodingError::BytesLength(bytes.len()));
+      }
       [&[code][..], context, bytes].concat()
     }
     Target::Detection | Target::Probe => {
@@ -202,6 +208,40 @@ mod tests {
     assert_eq!(run(Target::Values, &text).outcome(), "converted");
     let code = encode(Target::Values, Some("four_character_code"), &[], "", b"isom").unwrap();
     assert_eq!(run(Target::Values, &code).outcome(), "converted");
+    // A codec code, an ISO sample entry of an audio stream, its namespace and kind the parameters (plan Phase 4,
+    // task 2).
+    let codec_code = encode(Target::Values, Some("codec_code"), &[4, 1], "", b"fLaC").unwrap();
+    assert_eq!(codec_code, b"\x0d\x04\x01fLaC");
+    assert_eq!(run(Target::Values, &codec_code).outcome(), "converted");
+    assert!(encode(Target::Values, Some("codec_code"), &[7, 1], "", b"fLaC").is_err());
+    // A code of another width than its namespace's is refused as it is encoded, where its seed would be rejected
+    // before the registry (the third review of plan Phase 4, task 2); a Matroska `CodecID` has any length.
+    for (context, code) in [
+      ([4, 1], &b"fLa"[..]),
+      ([4, 1], b"fLaC "),
+      ([1, 0], b"H26"),
+      ([2, 1], &[0xac][..]),
+      ([3, 1], &[0; 15][..]),
+      ([5, 1], &[0x40, 0][..]),
+      ([6, 0], b"raw"),
+    ] {
+      let refused = encode(Target::Values, Some("codec_code"), &context, "", code);
+      assert_eq!(
+        refused,
+        Err(EncodingError::BytesLength(code.len())),
+        "{context:?} {code:?}"
+      );
+      let input = [&[13][..], &context, code].concat();
+      assert_eq!(
+        run(Target::Values, &input).outcome(),
+        "rejected",
+        "{context:?} {code:?}"
+      );
+    }
+    for code in [&b"A"[..], b"A_FLAC", b"A_AAC/MPEG4/LC/SBR"] {
+      let encoded = encode(Target::Values, Some("codec_code"), &[0, 1], "", code).unwrap();
+      assert_ne!(run(Target::Values, &encoded).outcome(), "rejected", "{code:?}");
+    }
     // An instant counted in seconds from 1904, its epoch and unit the parameters, and its count the bytes.
     let instant = encode(Target::Values, Some("instant"), &[1, 0], "", &[0; 8]).unwrap();
     assert_eq!(run(Target::Values, &instant).outcome(), "converted");
@@ -220,7 +260,7 @@ mod tests {
     let readers: Vec<u8> = READER_REPRESENTATIONS.iter().map(|(_, code)| *code).collect();
     assert_eq!(readers, (0..5).collect::<Vec<u8>>());
     let values: Vec<u8> = VALUE_REPRESENTATIONS.iter().map(|(_, code)| *code).collect();
-    assert_eq!(values, (0..13).collect::<Vec<u8>>());
+    assert_eq!(values, (0..14).collect::<Vec<u8>>());
   }
 
   #[test]

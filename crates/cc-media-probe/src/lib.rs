@@ -229,6 +229,8 @@ pub mod fuzzing_entry_points;
 mod input;
 pub mod model;
 mod prober;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod registry;
 #[cfg(cc_media_probe_repository)]
 #[doc(hidden)]
 pub mod repository_entry_points;

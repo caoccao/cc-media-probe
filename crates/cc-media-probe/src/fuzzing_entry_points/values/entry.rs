@@ -18,9 +18,10 @@
 //! The entry point of the values' target (`docs/design/test-kit.md` sections 6.2 and 6.3).
 
 use super::channels::channel_mask;
+use super::codec_codes::codec_code;
 use super::colors::color;
 use super::constants::{
-  ARITHMETIC, BCP47_TAG, CHANNEL_MASK, COLOR, FIXED_POINT, FOUR_CHARACTER_CODE, GUID, INSTANT, ISO639_CODE,
+  ARITHMETIC, BCP47_TAG, CHANNEL_MASK, CODEC_CODE, COLOR, FIXED_POINT, FOUR_CHARACTER_CODE, GUID, INSTANT, ISO639_CODE,
   MATROSKA_LANGUAGE, MEDIA_TYPE, TEXT, TICKS,
 };
 use super::fractions::{arithmetic, fixed_point, ticks};
@@ -41,10 +42,13 @@ use crate::fuzzing_entry_points::reached::{Parser, Reached};
 /// 64-bit integer and a byte for its fraction bits; 12 a text, a byte for its mode and its bytes, decoded in one of the
 /// eight in-house encodings for a mode below 8, in one that the file names and no decoder reads for 8, by the guess of
 /// UTF-8 and then Windows-1252 for 9, by the guess in a legacy encoding that no decoder reads for 10, and after its
-/// byte-order mark for 11, each mode modulo 12; every integer big-endian. The outcome is `converted` where the
-/// conversion gave a value and `refused` where it gave none, each as its rules ask, and `mismatch` where the value, or
-/// its lack, breaks a check of those rules. An input that names no conversion or whose numbers lack bytes is rejected
-/// before any conversion.
+/// byte-order mark for 11, each mode modulo 12; 13 a codec code, a byte for its namespace and a byte for its kind of
+/// stream, each modulo their number, and the code as its container stores it, which the codec registry reads (plan
+/// Phase 4, task 2), a WAVE format tag little-endian as a file stores it (`microsoft-waveformatex`), which the fourth
+/// review of the task found called big-endian here; every other integer big-endian. The outcome is `converted` where
+/// the conversion gave a value and `refused` where it gave none, each as its rules ask, and `mismatch` where the value,
+/// or its lack, breaks a check of those rules. An input that names no conversion or whose numbers lack bytes is
+/// rejected before any conversion.
 #[must_use]
 pub fn values(input: &[u8]) -> Reached {
   let Some((&conversion, data)) = input.split_first() else {
@@ -64,6 +68,7 @@ pub fn values(input: &[u8]) -> Reached {
     FOUR_CHARACTER_CODE => four_character_code(data),
     FIXED_POINT => fixed_point(data),
     TEXT => text(data),
+    CODEC_CODE => codec_code(data),
     _ => None,
   };
   outcome.map_or_else(Reached::malformed_input, |outcome| {

@@ -8,6 +8,6 @@ allow-indexing-slicing-in-tests = true
 # Proper names of formats and codecs, which the documentation writes as commonly written rather than as code
 # (R32); ".." keeps Clippy's own list.
 doc-valid-idents = [
-  "..", "ID3v2", "MicroDVD", "QuickTime", "RealAudio", "RealMedia", "SubRip", "SubStation", "TextST", "TrueHD", "VobButtons", "VobSub",
-  "WavPack", "WebM", "WebVTT",
+  "..", "ID3v2", "MicroDVD", "ProRes", "QuickTime", "RealAudio", "RealMedia", "RealVideo", "SubRip", "SubStation", "TextST",
+  "TrueHD", "VobButtons", "VobSub", "WavPack", "WebM", "WebVTT",
 ]

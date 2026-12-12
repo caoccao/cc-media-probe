@@ -231,7 +231,7 @@ fn breaks_no_check_on_any_of_many_inputs() {
     state ^= state << 17;
     state
   };
-  for conversion in 0..=12 {
+  for conversion in 0..=13 {
     for _ in 0..3_000 {
       let length = usize::try_from(next() % 41).unwrap();
       let data: Vec<u8> = (0..length)
@@ -314,8 +314,80 @@ fn rejects_an_input_that_names_no_conversion_or_lacks_its_bytes() {
     &[12],
     &[12, 11],
     &[13],
+    &[13, 0],
+    &[13, 1, 0, b'H', b'2', b'6'],
+    &[13, 1, 0, b'H', b'2', b'6', b'4', b'!'],
+    &[13, 5, 1],
+    &[13, 5, 1, 0x40, 0x40],
+    &[13, 3, 1, 0],
+    &[14],
   ] {
     let reached = values(input);
     assert_eq!((reached.parser(), reached.outcome()), (None, "rejected"), "{input:?}");
+  }
+}
+
+#[test]
+fn reads_a_codec_code_of_each_namespace_through_the_registry() {
+  let pcm_subformat = [
+    1, 0, 0, 0, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
+  ];
+  let codes: [(u8, u8, &[u8], &str); 23] = [
+    (0, 1, b"A_FLAC", "converted"),
+    (0, 1, b"A_AAC/MPEG4/LC", "converted"),
+    (0, 0, b"V_MS/VFW/FOURCC", "converted"),
+    (0, 0, b"V_QUICKTIME", "refused"),
+    (0, 1, b"A_OP\x01US", "refused"),
+    (0, 1, b"A_OPUS\0\x01", "converted"),
+    (1, 0, b"H264", "converted"),
+    (1, 0, b"fut1", "refused"),
+    // a format tag as a file stores it, little-endian: FLAC's 0xF1AC, PCM's 1, and the unregistered 0x0100
+    (2, 1, &[0xac, 0xf1], "converted"),
+    (2, 1, &[0x01, 0x00], "converted"),
+    (2, 1, &[0x00, 0x01], "refused"),
+    (2, 1, &[0x09, 0xa1], "converted"),
+    (3, 1, &pcm_subformat, "converted"),
+    (4, 1, b"fLaC", "converted"),
+    (4, 2, b"stpp", "converted"),
+    // the enhancement layer, whose object type names its codec, identified alone
+    (4, 1, b"m4ae", "converted"),
+    (4, 1, b"icpa", "converted"),
+    (5, 1, &[0x40], "converted"),
+    (6, 0, b"raw ", "converted"),
+    (6, 5, b"raw ", "refused"),
+    (6, 0, b"mp4v", "converted"),
+    (6, 1, b"mp4v", "refused"),
+    // the namespace and the kind are taken modulo their number
+    (7 + 4, 6 + 1, b"mp4a", "converted"),
+  ];
+  for (namespace, kind, code, expected) in codes {
+    let data = [&[namespace, kind][..], code].concat();
+    assert_eq!(outcome(13, &data), expected, "{namespace} {kind} {code:02x?}");
+  }
+}
+
+#[test]
+fn breaks_no_check_of_any_wave_format_tag_or_object_type_of_any_kind() {
+  for kind in 0..6 {
+    for tag in 0..=u16::MAX {
+      let data = [&[2, kind][..], &tag.to_le_bytes()].concat();
+      assert_ne!(outcome(13, &data), "mismatch", "{kind} {tag:#06x}");
+    }
+    for object_type in 0..=u8::MAX {
+      assert_ne!(
+        outcome(13, &[5, kind, object_type]),
+        "mismatch",
+        "{kind} {object_type:#04x}"
+      );
+    }
+    for code in [
+      *b"avc1", *b"raw ", *b"apch", *b"mp4v", *b"encv", *b"m4ae", *b"stxt", *b"2vuy", *b"Y410", *b"H264", *b"dvsd",
+      *b"text", *b"c608", [0; 4],
+    ] {
+      for namespace in [1, 4, 6] {
+        let data = [&[namespace, kind][..], &code].concat();
+        assert_ne!(outcome(13, &data), "mismatch", "{namespace} {kind} {code:02x?}");
+      }
+    }
   }
 }

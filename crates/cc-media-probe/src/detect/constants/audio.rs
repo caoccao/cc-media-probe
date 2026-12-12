@@ -137,8 +137,13 @@ pub(crate) const CRC_BITS: u32 = 16;
 pub(crate) const AC3_HEADER_LENGTH: usize = 6;
 /// The bits of `bsid`.
 pub(crate) const AC3_BSID_BITS: u32 = 5;
-/// The largest `bsid` of AC-3 (section 4.4.2.1).
-pub(crate) const LARGEST_AC3_BSID: u32 = 8;
+/// The largest `bsid` of AC-3: 8 in section 4.4.2.1, and 9 and 10 for the sample rates that the Matroska codec mapping
+/// halves and quarters (`ietf-draft-cellar-codec` sections 3.4.12 and 3.4.13), which the maintainer chose to read in
+/// every carriage at the second review of plan Phase 4, task 2.
+pub(crate) const LARGEST_AC3_BSID: u32 = 10;
+/// The largest `bsid` of an AC-3 syncframe in an E-AC-3 stream, whose decoders do not decode 9 or 10 (annex E,
+/// section E.1.3.1.6).
+pub(crate) const LARGEST_ENHANCED_STREAM_AC3_BSID: u32 = 8;
 /// The smallest `bsid` of E-AC-3 (annex E, section E.1.3.1.6).
 pub(crate) const SMALLEST_ENHANCED_BSID: u32 = 11;
 /// The largest `bsid` of E-AC-3 that a decoder of this version decodes.
