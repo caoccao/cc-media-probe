@@ -35,6 +35,11 @@ pub(crate) struct ByteReader<'bytes> {
 }
 
 impl<'bytes> ByteReader<'bytes> {
+  /// The offset of the next field, relative to the beginning of the supplied record.
+  pub(crate) fn position(&self) -> usize {
+    self.position
+  }
+
   /// A reader at the start of `bytes`.
   pub(crate) fn new(bytes: &'bytes [u8]) -> ByteReader<'bytes> {
     ByteReader { bytes, position: 0 }

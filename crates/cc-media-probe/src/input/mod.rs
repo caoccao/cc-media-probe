@@ -54,8 +54,8 @@ pub(crate) use budget::lossy_length;
 pub(crate) use budget::{Budget, Cursor, NoOptionalMemory, PART_REASON_CHARGE, Room, Segments, Sparing};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use budget::{
-  DIAGNOSTIC_CHARGE, Drain, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE,
-  Rooms, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE, Unlisted, Workspace,
+  DIAGNOSTIC_CHARGE, Drain, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
+  REFERENCE_CHARGE, Rooms, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE, Unlisted, Workspace,
 };
 pub(crate) use cache::BlockCache;
 #[cfg(cc_media_probe_repository)]

@@ -27,7 +27,8 @@
 //! day.
 
 use super::constants::{
-  CODEC_CONTEXT_LENGTH, FLAC_CODEC_REPRESENTATIONS, MAXIMUM_INPUT_LENGTH, TOY_CODEC_REPRESENTATIONS,
+  ALAC_FORMS, CODEC_CONTEXT_LENGTH, FLAC_CODEC_REPRESENTATIONS, MAXIMUM_INPUT_LENGTH, OPUS_FORMS, PCM_FORMS,
+  TOY_CODEC_REPRESENTATIONS, VORBIS_FORMS, WAVE,
 };
 use super::readers::{READER_REPRESENTATIONS, has_whole_reads, reads_bytes};
 use super::target::Target;
@@ -53,7 +54,8 @@ pub enum EncodingError {
   /// A readers' script whose every read gives a value without moving past the first bit of the bytes, such as a take
   /// of no bytes or a field of no bits, so that the seed would read none of them.
   NothingRead,
-  /// A context that a conversion of the values does not take, with its bytes: a text's mode, and in the
+  /// An invalid ISO PCM data format or a context that a conversion of the values does not take.
+  /// For values, a text's mode, and in the
   /// byte-order-mark mode its mask, an instant's epoch and unit, and a codec code's namespace and kind of stream, both
   /// required, are the only parameters, each a value that the conversion names; every other conversion reads its whole
   /// value from the bytes.
@@ -70,7 +72,8 @@ pub enum EncodingError {
 
 /// Encodes a seed for `target` from its route's representation and context, its fixture's file name and its bytes:
 /// - for the toy container and the ID3v2 skip, the bytes as they are, the whole input;
-/// - for a codec, the toy codec or the FLAC codec, the representation's code, the context of 5 bytes and the bytes;
+/// - for a codec, the representation's code, the context and the bytes. The five bytes of framing and length
+///   follow the four-byte sample entry code for PCM in QuickTime and ISO descriptions;
 /// - for the readers, the reader's code, the script's length, the script, which is the context and holds whole
 ///   reads, at least one, which move past the first bit where every read gives a value, and the bytes, at least
 ///   one;
@@ -91,15 +94,29 @@ pub fn encode(
   bytes: &[u8],
 ) -> Result<Vec<u8>, EncodingError> {
   let input = match target {
-    Target::ToyCodec | Target::FlacCodec => {
-      let representations: &[(&str, u8)] = if target == Target::ToyCodec {
-        &TOY_CODEC_REPRESENTATIONS
-      } else {
-        &FLAC_CODEC_REPRESENTATIONS
+    Target::ToyCodec | Target::FlacCodec | Target::Opus | Target::Vorbis | Target::Alac | Target::Pcm => {
+      let representations: &[(&str, u8)] = match target {
+        Target::ToyCodec => &TOY_CODEC_REPRESENTATIONS,
+        Target::FlacCodec => &FLAC_CODEC_REPRESENTATIONS,
+        Target::Opus => OPUS_FORMS,
+        Target::Vorbis => VORBIS_FORMS,
+        Target::Alac => ALAC_FORMS,
+        _ => PCM_FORMS,
       };
       let code = code_of(representations, representation)?;
-      if context.len() != CODEC_CONTEXT_LENGTH {
+      let entry = if target == Target::Pcm && code != WAVE {
+        crate::utilities::FOUR_CHARACTER_CODE_LENGTH
+      } else {
+        0
+      };
+      if context.len() != CODEC_CONTEXT_LENGTH.saturating_add(entry) {
         return Err(EncodingError::ContextLength(context.len()));
+      }
+      if target == Target::Pcm && code == super::constants::PCM_BOX {
+        use crate::details::pcm::constants::{FLOAT_ENTRY, INTEGER_ENTRY};
+        if !context.starts_with(&INTEGER_ENTRY) && !context.starts_with(&FLOAT_ENTRY) {
+          return Err(EncodingError::UnacceptedContext(context.to_vec()));
+        }
       }
       [&[code][..], context, bytes].concat()
     }

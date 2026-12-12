@@ -45,7 +45,7 @@
 //! which its owner keeps in storage of its own, charged there once, and its size counts toward the per-stream header
 //! limit at the size that its parser states, which no compilation changes. No call
 //! examines more bytes than the work units and the stream's cap on bytes examined leave, so every field that it
-//! establishes was paid for, and a parser that still waits once the cap is reached ends with it named. A call that
+//! establishes was paid for. A parser that still needs to examine bytes at the cap ends with it named. A call that
 //! the allowance would cut to no more bytes than the last call was given, without the end, is not made: the parser, a
 //! pure function, would only examine again bytes that it examined, and establish less than they did, so the stream
 //! ends with what they established, as the review of plan revision 117 asked, which read a setup's fields lost to a
@@ -275,20 +275,25 @@ impl<Parser: HeaderParser> Assembler<Parser> {
     narrow(budget.limits().header_bytes_per_stream().saturating_sub(size))
   }
 
-  /// Calls the parser on no more bytes than the work units and the cap on bytes examined leave, and says whether the
+  /// Bounds the bytes the parser can examine by the work units and the stream's cap, and says whether the
   /// stream wants more of the packet or of its stream. A parser that needs the bytes beyond that allowance ends with
-  /// the limit that set it, and so does one that still waits once the cap is reached, since no later call could
-  /// examine a byte more; at the stream's end in stream mode the end of the input stopped it instead. A call that the
+  /// the limit that set it. At the cap a parser can continue only if it needs no further examination. In stream
+  /// mode an end signal still establishes the end of input. A call that the
   /// allowance cuts to no more bytes than the last call was given is not made, and ends the stream as the cut would,
   /// with what the bytes established kept. In stream mode a call that the allowance cut and that finished bytes, such
   /// as a body passed over unexamined, is followed by a call on the bytes after them, within what the allowance then
-  /// leaves, as the second review of plan Phase 4, task 1, asked.
+  /// leaves, as the second review of plan Phase 4, task 1, asked. A continuation that needs only the length
+  /// of an opaque suffix can use the full buffer without examining a byte, including in packet mode.
   fn call(&mut self, budget: &mut Budget, ended: bool) -> bool {
     loop {
       let examinable = Self::cap(budget).saturating_sub(self.examined);
       let work = budget.remaining_work();
       let allowance = narrow(examinable.min(work));
-      let bytes = self.buffer.get(..allowance).unwrap_or(&self.buffer);
+      let bytes = if Parser::needs_only_length(&self.continuation) {
+        self.buffer.as_slice()
+      } else {
+        self.buffer.get(..allowance).unwrap_or(&self.buffer)
+      };
       let given = bytes.len();
       let cut = given < self.buffer.len();
       if cut && given <= self.given {
@@ -308,7 +313,10 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       self.examined = self.examined.saturating_add(examined);
       let charged = budget.charge_work(examined);
       let cut_short = cut && waits_for_bytes(&result);
-      if charged.is_ok() && cut_short && self.drop_finished(result.consumption) {
+      if charged.is_ok()
+        && cut_short
+        && (self.drop_finished(result.consumption) || Parser::needs_only_length(&self.continuation))
+      {
         continue;
       }
       if charged.is_err() || cut_short {
@@ -342,7 +350,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       Outcome::UnsupportedVersion => self.settle(budget, Assembled::UnsupportedVersion),
       Outcome::NoHeaderPresent | Outcome::NeedsMoreBytes { .. } => {
         let stream_end = ended && Parser::framing(self.input) == Framing::Stream;
-        if self.examined >= Self::cap(budget) && !stream_end {
+        if self.examined >= Self::cap(budget) && !stream_end && !Parser::needs_only_length(&self.continuation) {
           self.capped(budget, budget.remaining_work() == 0);
           return false;
         }

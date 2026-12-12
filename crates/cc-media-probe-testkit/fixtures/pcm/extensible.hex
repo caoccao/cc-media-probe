@@ -1,0 +1,17 @@
+description: WAVE extensible PCM with 20 valid bits
+source: WAVEFORMATEXTENSIBLE, Members and RFC 2361 section 4
+target: pcm
+representation: wave_format
+context: 0000000028
+outcome: parsed
+length: 40
+---
+## WAVEFORMATEXTENSIBLE, Members and RFC 2361 section 4
+fe ff 02 00                 # format tag and two channels
+80 bb 00 00                 # 48000 Hz
+00 65 04 00                 # average bytes per second
+06 00 18 00                 # block alignment and bits per sample
+16 00 14 00                 # 22 extra bytes, 20 valid bits
+03 00 00 00                 # front left and front right
+01 00 00 00 00 00 10 00     # PCM GUID, first fields
+80 00 00 aa 00 38 9b 71     # PCM GUID, final fields

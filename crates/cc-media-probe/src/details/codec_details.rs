@@ -44,6 +44,14 @@ details_enumeration! {
     /// The details of a FLAC codec header: its streaminfo, and the box or the comment around it (plan Phase 4,
     /// task 1).
     Flac(crate::details::FlacDetails) => crate::codec::FLAC_NAME,
+    /// Fields of the Opus codec header.
+    Opus(crate::details::OpusDetails) => crate::codec::OPUS_NAME,
+    /// Fields of the Vorbis codec header.
+    Vorbis(crate::details::VorbisDetails) => crate::codec::VORBIS_NAME,
+    /// Fields of the ALAC codec header.
+    Alac(crate::details::AlacDetails) => crate::codec::ALAC_NAME,
+    /// Fields of the PCM codec header.
+    Pcm(crate::details::PcmDetails) => crate::codec::PCM_NAME,
   }
 }
 
@@ -55,7 +63,15 @@ impl CodecDetails {
   pub(crate) fn fits(&self, codec: Option<&crate::Codec>) -> bool {
     use crate::Codec;
     let newer = matches!(self, CodecDetails::Unrecognized(_)) || matches!(codec, Some(Codec::Unrecognized(_)));
-    newer || matches!((self, codec), (CodecDetails::Flac(_), Some(Codec::Flac)))
+    newer
+      || matches!(
+        (self, codec),
+        (CodecDetails::Flac(_), Some(Codec::Flac))
+          | (CodecDetails::Opus(_), Some(Codec::Opus))
+          | (CodecDetails::Vorbis(_), Some(Codec::Vorbis))
+          | (CodecDetails::Alac(_), Some(Codec::Alac))
+          | (CodecDetails::Pcm(_), Some(Codec::Pcm))
+      )
   }
 
   /// Whether the details may stand beside a header of `status`, as each codec's header gives them, as the second
@@ -64,6 +80,10 @@ impl CodecDetails {
   pub(crate) fn fits_status(&self, status: &crate::completeness::HeaderStatus) -> bool {
     match self {
       CodecDetails::Flac(flac) => flac.fits_status(status),
+      CodecDetails::Opus(opus) => opus.fits_status(status),
+      CodecDetails::Vorbis(vorbis) => vorbis.fits_status(status),
+      CodecDetails::Alac(alac) => alac.fits_status(status),
+      CodecDetails::Pcm(pcm) => pcm.fits_status(status),
       CodecDetails::Unrecognized(_) => true,
     }
   }

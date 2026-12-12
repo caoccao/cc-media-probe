@@ -1,0 +1,13 @@
+description: 16-bit stereo PCM
+source: WAVEFORMATEX, Members
+target: pcm
+representation: wave_format
+context: 0000000010
+outcome: parsed
+length: 16
+---
+## WAVEFORMATEX, Members
+01 00 02 00                 # format tag and two channels
+80 bb 00 00                 # 48000 Hz
+00 ee 02 00                 # average bytes per second
+04 00 10 00                 # block alignment and bits per sample

@@ -13885,3 +13885,181 @@ The maintainer's review of revision 169, as staged, found three issues of low pr
 - a fixture seed of the values' codec code, with the first container fixture that stores a code, from Phase 5;
 - AC-3's `bsid` 9 and 10 in the AC-3 parser of task 5, at the halved and quartered rate with no bit rate; the header of Motion-JPEG format B, the original format in an incomplete entry's `cinf` and its state in the details, and `m4ae` with its `dpnd` track, its object type looked up with the limit that its entry carries, for Phase 6;
 - the maintainer's review of revision 170, and G4.1 with the choices made without asking of tasks 1 and 2 and of the reviews of both.
+
+## 2026-12-12 — Phase 4, task 2 approval at revision 170
+
+**Approved at `c80b532`.** The codec registry and the public `Codec` list meet the task 2 contracts. Task 3 can proceed.
+
+- **Rust and JSON compatibility.** The 50 additions preserve all 22 earlier codec names. The [JSON string values](../guide/json-output.md#61-enums-written-as-strings) agree with the Rust API. An unknown code in a file retains its raw identifier. A serialized name from a newer writer round-trips through `Codec::Unrecognized`.
+- **Registry and fuzzing.** A code can leave identification to another field or to the codec configuration. Following a reference preserves the outer entry's support limit, including for an encrypted MPEG-4 audio enhancement layer. The seed documentation now specifies the namespace and stream kind and the little-endian WAVE format tag.
+- **Detection and verification.** The changelog records the AC-3 detection change. The new test covers AC-3 syncframes before and between TrueHD access units. All 946 library tests, 285 serialization tests and 19 downstream surface tests passed locally.
+
+**G4.1 remains open.** [Tasks 3 through 10 and the Phase 4 checks](plan-init-project.md#phase-4--codec-header-parsers-core-set) precede that decision. Task 8 still needs to retain H.264 parameter sets across calls within the header and memory limits.
+
+## 2026-12-12 — Phase 4, task 3, Opus, Vorbis, ALAC and PCM at revision 171
+
+**Scope.** The maintainer approved task 2 at `c80b532` above. Task 3 covers seven rows of [section 4.3 of the plan](plan-init-project.md#43-codec-by-carriage-checklist) and milestone 4B. It awaits review. Task 4 and G4.1 remain open.
+
+**Questions and decisions on 2026-12-12.** The maintainer chose all seven boundaries after the specification checks.
+
+| Question | Decision and reason |
+|---|---|
+| What survives an Opus mapping? | Keep each complete byte table. For family 3 in an identification header, verify the entire demixing matrix and record its presence through its two dimensions. This avoids retaining coefficients. The ISO box defines only the byte table, including for family 3. |
+| Which Apple Lossless forms? | Read the 24- and 48-byte modern cookies and the earlier 56-byte Compatibility sequence. Phase 6 extracts the MP4 boxes. |
+| How can a fixed continuation retain a variable WAVE extension? | Hold the range of the complete extension. When building details, copy the declared bytes once from the bounded input. The common reader remains available for non-PCM WAVE fields. |
+| How should the PCM family report G.711? | Give A-law and µ-law their own encodings, `ALaw` and `MuLaw`. Their companded codes establish no linear sample depth, signedness or byte order. |
+| Which positions do the Apple tags name? | Use the shared CAF definitions for Ls, Rs and Cs, giving back left, back right and back center. Preserve the order in each tag. |
+| Where does the QuickTime reader start and end? | Supply the four data format bytes as context and start at the version word. Versions 0, 1 and 2 have different fixed fields. Phase 6 owns the outer sample entry and any following atoms, including `chan`. |
+| Does short input alone make a header malformed? | Keep completed fields and request the next one. A declared extent that contradicts a required minimum, such as an extensible WAVE format with fewer than 22 extra bytes, is malformed. |
+
+**Online checks.** The sources were already approved. No new specification, tool, dependency or change to a confirmed requirement was needed.
+
+- [RFC 7845, sections 4 and 5.1](https://www.rfc-editor.org/rfc/rfc7845.html#section-5.1), [RFC 8486, section 3](https://www.rfc-editor.org/rfc/rfc8486.html#section-3) and [the ISO binding, sections 4.3.2 and 4.4](https://opus-codec.org/docs/opus_in_isobmff.html) give the sample clock, version rules, incompatible byte orders, pre-skip, mapping and matrix extent. The Ogg page boundary belongs to its container.
+- [Vorbis I, sections 4.2.1, 4.2.2 and 4.3.9](https://xiph.org/vorbis/doc/Vorbis_I_spec.html) gives the identification packet, signed rate hints, block sizes, framing and channel order.
+- [Apple Lossless Magic Cookie Description](https://raw.githubusercontent.com/macosforge/alac/master/ALACMagicCookieDescription.txt) gives the configuration, layout and compatibility form. [Apple’s CAF specification](https://developer.apple.com/library/archive/documentation/MusicAudio/Reference/CAFSpec/CAF_spec/CAF_spec.html) supplies the speaker correspondences in Channel Bitmaps and Channel Layout Tags.
+- [WAVEFORMATEX](https://learn.microsoft.com/en-us/windows/win32/api/mmreg/ns-mmreg-waveformatex) and [WAVEFORMATEXTENSIBLE](https://learn.microsoft.com/en-us/windows/win32/api/mmreg/ns-mmreg-waveformatextensible) give the common fields, the original PCM exception for `cbSize`, the samples union, mask and GUID. [QuickTime sound sample descriptions](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_descriptions) and [ISO/IEC 23003-5, section 5.1](../specs/iso-iec/iso-iec-23003-5.md) give the two sample entry contracts.
+
+**Implementation.** The shared single-record adapter in `codecs/audio/record.rs` uses the header assembler. Each codec has separate parsing, field mapping and details construction. A cut retains the prefix, a malformed structure keeps details without normalizing the damaged header, and an incompatible version stops with `UnsupportedVersion`. The detail types and audio enum additions are public in every build. The parser callers remain in repository and fuzz builds until the first containers use them.
+
+- Opus keeps the original rate and signed gain. Its clock is 48 kHz. Only the identification header supplies an encoder delay. The ISO pre-skip is informative. The layouts cover Vorbis order, ACN components with SN3D normalization and optional stereo, and unknown speaker assignments.
+- Vorbis keeps the three signed hints and two exponents. ALAC reports a nonzero average bit rate and validates layout tags against the channel count. A missing layout allows mono and stereo defaults only after the cookie ends.
+- WAVE separates valid precision from storage width and preserves the exact extension including the raw GUID. QuickTime preserves the fixed-point word or binary64 record. An out-of-range positive finite rate gets a reduced exact fraction owned by the stream. ISO PCM uses the sample entry and the flags of `pcmC`.
+- The four JSON kinds check field widths, possible prefixes, the adjacent codec and header state, and consistency of redundant fields. A newer writer can report fields for a version that this reader cannot parse. The tests cover the stop at an unsupported version and the round trip of such a writer’s known members.
+
+**Implementation choices open to review.** Each continuation has a fixed charge, 80 bytes for Opus, 64 for Vorbis, 112 for ALAC and 240 for PCM. A channel position uses 128 bytes under the existing rounding rule. The input name `audio_sample_rate_bits` carries a binary64 bit pattern in unsigned decimal for R24. The fuzz routes use the names and representation codes of [test-kit section 6.2](../design/test-kit.md#62-input-encodings), with four sample entry bytes before the usual context for both PCM sample entries. ALAC’s compatibility wrapper has a separate route so a frame length cannot be mistaken for an atom size.
+
+**Found while implementing.** A sample for the catch-all used Opus, now a known kind. The exact-rate input must be canonical decimal even though the native record uses hexadecimal. A stream can pass over matrix coefficients without holding them or charging them as examined. A regression test keeps just the 21-byte prefix beside the continuation while verifying 400 matrix bytes. The last missing byte leaves the dimensions absent. Failed mappings release earlier retained-data charges, including the layout and any partially constructed exact value.
+
+**Documents and output.** Revision 171 updates the plan’s status, Phase 4, milestone 4B and Appendices D and E. The API design, limits, test kit, architecture, fields, JSON guide, specification map and coverage table describe the changes. The changelog lists the additive public API. The 20 byte-exact fixtures add public detection and probe expectations. Existing expectations and the published probe’s output are unchanged.
+
+**Verification.**
+
+- The all-feature run passed 2,369 workspace tests including 960 library tests, 73 golden tests, 288 serialization tests and 19 surface tests. The library run without zlib passed 1,911 tests. All 177 script tests passed.
+- A separate build without the repository marker passed Clippy for the library with no features, Serde only, the defaults and all features, and for the CLI with all features. The Windows target passed the all-feature library check. The library under `cfg(fuzzing)` passed with no features, the defaults and all features.
+- In a disposable copy the seed check wrote the corpus and the pinned nightly ran each of the four new fuzz targets first for 50,000 executions and then for 250,000 more. All 1,200,000 passed. The checkout’s existing corpus was left alone.
+- `cargo deny --locked check` passed for both workspaces. The existing duplicate-version warning for `syn`, the published build’s manifest warning about `miniz_oxide` and the macOS linker warning about the unwind table remain.
+- `node scripts/check.ts` passed, including 1,308,279 robustness probes with no failures, the packaging checks, zero duplicate groups and zero findings from the pure Rust checks. Line coverage was 98.45% for the library and 97.54% for the CLI. The areas were `codecs/` 98.84%, `detect/` 98.94%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.00%.
+- After tidying the import order and the spelling of Opus and Vorbis in comments during the run, formatting, Clippy for both workspaces, the 48 audio tests and nine stream-record tests passed again. The final document checks covered hygiene, Markdown links and specification tables.
+
+**Open.** Revision 171 awaits the maintainer’s review. Task 4 covers AAC and MPEG audio after that review. The previous open items carry forward, including task 8’s H.264 continuation design. The binary64 sample rate now has a stream-owned exact fraction builder. Its first published caller arrives with QuickTime. G4.1 remains pending through tasks 4 to 10 and the phase checks.
+
+## 2026-12-12 — Phase 4, first review of task 3 at revision 172
+
+**Scope.** The maintainer reported nine findings on revision 171, eight P2 and one P3. Revision 172 addresses all nine. The task 2 approval and the approvals of the four specification sources stand. This review changes no gate, dependency, working rule or confirmed requirement.
+
+**Decisions on 2026-12-12.** After the specification checks the maintainer settled four questions.
+
+| Question | Decision |
+|---|---|
+| Can an incorrect WAVE block alignment invalidate a correct average byte rate? | Check each against independent inputs. Warn for each mismatch. Withhold the bit rate only when the average is wrong. |
+| Which of the six prescribed QuickTime version 2 fields survive? | Expose all six in order with their stored types, including correct values. Each wrong value gives its own warning. |
+| Does the early length check reject a cut? | Reject a proven surplus immediately. Keep earlier fields on a cut, including inside an Opus matrix, and allow compatible future Opus extensions. |
+| Where does the exact clock check belong? | Verify the fraction and sole named input in standalone version 2 details. The enclosing stream checks the index and absence of a normalized duplicate. |
+
+**Online checks.** All sources were already approved. [WAVEFORMATEX, Members](https://learn.microsoft.com/en-us/windows/win32/api/mmreg/ns-mmreg-waveformatex) identifies the frame size for PCM and IEEE float. [RIFF 1.0, Pulse Code Modulation (PCM) Format](https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/riffmci.pdf#page=58) gives the alignment and average formulas. [Apple’s version 2 sound sample description](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_description_version_2) gives the six fixed words, structure size and clock representation. [RFC 7845, section 5.1](https://www.rfc-editor.org/rfc/rfc7845.html#section-5.1), [RFC 8486, section 3.2](https://www.rfc-editor.org/rfc/rfc8486.html#section-3.2) and [the ISO binding, section 4.3.2](https://opus-codec.org/docs/opus_in_isobmff.html) distinguish the extensible version, matrix and byte maps. [ISO/IEC 23003-5, section 5.1](../specs/iso-iec/iso-iec-23003-5.md) establishes the extent of the version zero PCM configuration.
+
+**Findings and changes.**
+
+1. `format_tag` now reads and writes a canonical unsigned decimal string under R24. The Rust accessor still returns `Option<u16>`. The surrounding quantities keep their numeric JSON form.
+2. Version 2 details require an exact `sample_rate` precisely for a positive finite clock beyond the normalized rational range. The reader compares the reduced numerator and denominator to the binary64 components using integer arithmetic, and requires one `audio_sample_rate_bits` input with exactly the stored bits. The stream additionally checks the owner and normalized rate.
+3. Width checks precede the future-version exception. Even a future description requires 24-bit configuration flags and a double-precision clock if those fields occur.
+4. A version 2 structure size below 72 ends the prefix at that word. An impossible size can accompany a malformed header. The reader rejects subsequent fields and a truncation status. The same rule covers a short WAVE extensible declaration and a wrong ALAC layout size.
+5. The reader rejects signedness, including `false`, or byte order beside A-law or µ-law. The audio object rejects a linear bit depth beside either encoding.
+6. A stream releases its completed prefix when only a boundary or optional suffix remains. The assembler can deliver the end without another byte or a second examination. A later byte can still start an ALAC layout or the optional WAVE word.
+7. For a known packet extent, the supported version of `pcmC`, the Opus mapping family or matrix dimensions, and the ALAC version can establish a surplus before the body is available. The parser reports malformed syntax then, even when the remaining body would exceed the limit.
+8. WAVE PCM and IEEE float now check the alignment and average separately using the storage width, including for extensible formats. Both original values survive. The normalized bit rate survives a wrong alignment when the average is correct.
+9. QuickTime version 2 details retain the actual six prescribed fields. A separate finding identifies each wrong field. Tests cover a cut within a word, all zeros and six simultaneous mismatches.
+
+**Implementation and documentation.** The extra QuickTime fields took the PCM continuation beyond its previous charge of 240 bytes. It now reserves 272 bytes, checked against the actual size. The other charges are unchanged. Plan section 7.4 clarifies the end wait. The task entry, Appendices D and E, API and limits designs, architecture, fields and JSON guides, specification map, coverage table and changelog reflect the review. The tag correction and six fields affect the new pre-release details contract. The published probe still awaits the container callers. Its output and existing expectations are unchanged.
+
+**Verification.**
+
+- All 52 audio tests and 293 serialization tests passed. The regressions include the smallest positive and largest finite binary64 values, wrong fractions and inputs, exact header capacity with whole and one-byte deliveries in both modes, and surplus packets with capacity only for the decisive prefix.
+- The all-feature run passed 2,378 workspace tests, including 964 library tests, 73 golden tests, 293 serialization tests and 19 surface tests. The run without zlib passed 1,920 tests. All 177 script tests passed.
+- A separate build without the repository marker passed Clippy with no features, Serde only, the defaults and all features for the library and all features for the CLI. The all-feature Windows library target and the library under `cfg(fuzzing)` with no features, defaults and all features passed.
+- The corpus seed check and two runs of 250,000 executions per audio target passed in a disposable copy. The second run followed the stricter checks on a malformed size beside a truncation status. All 2,000,000 executions passed. The checkout’s corpus stayed untouched.
+- Both workspaces passed `cargo deny --locked check`. The existing duplicate-version warning for `syn`, the manifest warning about `miniz_oxide` without the repository marker and the macOS linker warning about the unwind table remain.
+- `node scripts/check.ts` passed again after the last validation change. All 1,308,279 robustness probes passed. There were zero duplicate groups and zero findings from the pure Rust checks. Documentation and packaging passed. Line coverage was 98.47% for the library and 97.54% for the CLI. The areas were `codecs/` 98.77%, `detect/` 98.94%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.02%.
+
+**Open.** Revision 172 awaits the maintainer’s review of task 3. Task 4 covers AAC and MPEG audio after approval. Task 8 retains the H.264 continuation question. G4.1 remains pending through tasks 4 to 10 and the phase checks.
+
+## 2026-12-12 — Phase 4, second review of task 3 at revision 173
+
+**Scope.** The maintainer reported four P2 findings and two P3 findings on revision 172. All six reproduced in focused regression tests before the fixes. Revision 173 addresses them. The previous approvals stand and no new gate, dependency or specification source was needed.
+
+**Decisions on 2026-12-12.** The maintainer settled two questions after the specification checks.
+
+| Question | Decision |
+|---|---|
+| Which fields survive a surplus? | For streams keep every complete field up to the extra byte, regardless of delivery boundaries. A known packet length still stops the parser at the first field that proves the surplus. |
+| How should version 1 interpret the compression identifier? | Accept 0 and −2. Warn on any other value and retain the original word. Version 0 requires zero. |
+
+**Online checks.**
+
+- [RIFF 1.0, Data Format of the Samples](https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/riffmci.pdf#page=59) gives each sample a whole number of bytes. [Examples of PCM WAVE Files](https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/riffmci.pdf#page=60) confirms three bytes per frame and 132,300 bytes per second for 44,100 Hz mono with 20-bit samples. The previous calculation used the formulas before accounting for per-channel storage.
+- [WAVEFORMATEX, Remarks](https://learn.microsoft.com/en-us/windows/win32/api/mmreg/ns-mmreg-waveformatex) and [Apple Lossless Magic Cookie Description, Channel Layout Info](https://raw.githubusercontent.com/macosforge/alac/master/ALACMagicCookieDescription.txt) establish the optional suffixes. [WAVEFORMATEXTENSIBLE, Members](https://learn.microsoft.com/en-us/windows/win32/api/mmreg/ns-mmreg-waveformatextensible) gives the union, mask and GUID and distinguishes valid bits from storage width.
+- The QuickTime sound sample descriptions for [version 0](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_description_version_0), [version 1](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_description_version_1) and [version 2](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_description_version_2) give the prescribed words and channel counts. Version 1’s Redefined sample tables explains −2.
+- [ISO/IEC 23003-5, section 5.1](../specs/iso-iec/iso-iec-23003-5.md) gives the version zero configuration fields. [RFC 7845, section 5.1](https://www.rfc-editor.org/rfc/rfc7845.html#section-5.1) and [RFC 8486, section 3.2](https://www.rfc-editor.org/rfc/rfc8486.html#section-3.2) determine the Opus byte map and matrix extents.
+
+**Findings and changes.**
+
+1. The stream parser now saves the mandatory fields before reading an optional suffix, even if the same delivery contains part of that suffix. It releases the mandatory bytes and requests the next field relative to the retained bytes. The separately established fields still include any completed suffix fields on a cut. The tests cover every split and all capacities from 16 to 18 bytes for WAVE and 24 to 48 for ALAC beside their continuations.
+2. WAVE now rounds the sample width up to whole bytes before multiplying by channels. The two independent checks use this frame size and the sample rate. The tests cover the RIFF example, 20-bit stereo and a five-byte frame that would incorrectly pack two such samples.
+3. Only packet mode uses an enclosing extent to reject a surplus before the body. A stream reaches the first extra byte with all preceding fields established. Tests compare those fields across splits of ISO PCM, Opus and ALAC records. The four audio fuzz targets compare established fields even on malformed input.
+4. QuickTime versions 0 and 1 retain invalid channel counts in the details, warn and withhold the normalized count. Version 2 still admits positive multichannel counts.
+5. The JSON reader requires the complete raw extension as soon as the GUID completes a 22-byte WAVE extension. A larger declared extension can still be cut after the GUID.
+6. All three QuickTime versions check the revision level and vendor. Versions 0 and 1 also check the packet size and their respective compression identifiers. Every wrong word gives a separate warning, stays in the details and leaves independent audio fields available.
+
+**Documentation and output.** The plan’s status, section 7.4, task 3 and Appendices D and E record the review. The API, limits and test kit designs, architecture, fields and JSON guides, specification map and coverage table describe the corrections. The public signatures and continuation charges are unchanged. The published probe awaits the container callers, so its reported output and expectations are unchanged.
+
+**Verification.**
+
+- All 57 audio tests and six PCM serialization tests passed after the fixes. Before the fixes, the focused run failed on five parser or mapping checks and one JSON check, including the 17-byte WAVE limit and the seven-byte `pcmC` split after its sixth byte.
+- The all-feature run passed 2,384 workspace tests, including 969 library tests, 73 golden tests, 294 serialization tests and 19 surface tests. The run without zlib passed 1,926 tests. All 177 script tests passed.
+- A separate build without the repository marker passed Clippy for the library with no features, Serde only, the defaults and all features, and for the CLI with all features. The Windows target passed the all-feature library check. The library under `cfg(fuzzing)` passed with no features, defaults and all features.
+- The seed check populated a disposable copy. The pinned nightly ran 500,000 executions per audio target with the stronger comparison. All 2,000,000 passed. The checkout’s existing corpus stayed untouched.
+- Both workspaces passed `cargo deny --locked check`. The existing duplicate-version warning for `syn`, the manifest warning about `miniz_oxide` without the repository marker and the macOS linker warning about the unwind table remain.
+- `node scripts/check.ts` passed. All 1,308,279 robustness probes passed. There were zero duplicate groups and zero findings from the pure Rust checks. Documentation and packaging passed. Line coverage was 98.49% for the library and 97.54% for the CLI. The areas were `codecs/` 98.93%, `detect/` 98.94%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.02%.
+- After correcting the RIFF example’s section title in two comments, formatting and workspace Clippy passed again. The final document checks covered hygiene, Markdown links and specification tables.
+
+**Open.** Revision 173 awaits the maintainer’s review of task 3. Task 4 covers AAC and MPEG audio after approval. The previous open items carry forward, including task 8’s H.264 continuation design. G4.1 remains pending through tasks 4 to 10 and the phase checks.
+
+## 2026-12-12 — Phase 4, third review of task 3 at revision 174
+
+**Scope.** The maintainer confirmed the six fixes in revision 173 and reported three P2 and two P3 findings. Focused tests reproduced all five before the fixes. Revision 174 addresses them. The earlier approvals stand. No new dependency, specification source or gate was needed.
+
+**Decisions on 2026-12-12.** The maintainer settled three questions after the specification checks.
+
+| Question | Decision |
+|---|---|
+| What can an unrecognized Opus identification family supply? | Report a parsed header with a warning. Preserve the 48 kHz clock, channel count and pre-skip. Omit the layout. |
+| What if a newer JSON writer recognizes the family? | Accept its known fields with their wire types and consistency checks. This writer stops at the family byte. |
+| What if the QuickTime version 1 packet fields are unused? | Check the sample size independently. Allow zero bytes per sample when samples per packet is zero. Check active placeholders against the actual format. |
+
+**Online checks.**
+
+- [RFC 8486, sections 5.1 and 5.2](https://www.rfc-editor.org/rfc/rfc8486.html#section-5.1) makes the table format depend on the mapping family and limits use of an unrecognized identification header to 19 bytes. [Section 6](https://www.rfc-editor.org/rfc/rfc8486.html#section-6) covers the experimental range. [Section 3.2](https://www.rfc-editor.org/rfc/rfc8486.html#section-3.2) defines the matrix dimensions and 16-bit coefficients. [RFC 7845, section 5.1](https://www.rfc-editor.org/rfc/rfc7845.html#section-5.1) allows compatible extensions.
+- [Opus in ISO Base Media File Format, section 4.3.2](https://opus-codec.org/docs/opus_in_isobmff.html) specifies the version zero fields and byte table.
+- Apple describes when [version 1](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_description_version_1) packet fields can be unused and prescribes the [sample size](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_description_version_1/sample_size) and [bytes per sample](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_description_version_1/bytes_per_sample). The [version 2](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_description_version_2) revision, vendor and first fixed word precede the structure size.
+
+**Findings and changes.**
+
+1. Opus identification families 4 through 254 stop at the 19-byte prefix with an `opus.mapping_family` warning. The parser makes no assumption about the following bytes. Family 255 keeps its byte table. The JSON reader accepts two counts alongside a custom table from a newer writer and checks any recognized byte map or paired matrix dimensions. It rejects mixed representations, an out-of-range count, an incorrect table length or contradictory dimensions.
+2. When only the length of an opaque suffix remains to be verified, the assembler can offer all bytes held even after the last unit of parser work was spent. Packets skip the examined prefix. Streams drop it and carry the remaining length. The 37-byte matrix fixture costs 21 units when the prefix arrives together. A cut at 36 bytes leaves the matrix incomplete. A packet still needs room for its bytes, while a stream can consume the matrix in pieces.
+3. For ISO `dOps`, version zero limits the payload to 268 bytes. The channel count lowers the bound to 13 plus that count. Family zero fixes the size at 11. A declared 16-byte stereo packet is malformed after just two bytes. A shorter packet still keeps its completed fields.
+4. Mapping a malformed audio header now collects warnings for completed fields without retaining a layout or supplying normalized audio fields. The QuickTime regression preserves three warnings when a structure size of 71 follows. A malformed ALAC cookie preserves its warning even with a zero retained-data budget.
+5. The QuickTime version 1 reader checks both placeholders independently. Invalid `sampleSize` and `bytesPerSample` values of 9 and 4 for `in24` give two warnings. The original words remain in the details and the named format still supplies 24-bit precision.
+
+**Documentation and output.** The plan’s status, section 7.4, task 3 and Appendices D and E record the review. The API, limits and test kit designs, architecture, fields and JSON guides, specification map and coverage table describe the changes. Public signatures and published probe expectations are unchanged. The codec parsers still run in repository and fuzz builds until the container phases.
+
+**Verification.**
+
+- The initial focused run failed six audio checks and the stream serialization check. A follow-up case caught a remaining assumption that paired counts always imply a known table. After the fixes all 63 audio tests and nine stream serialization tests passed, including every matrix split after the counts in both framing modes.
+- All 177 script tests and 2,390 all-feature workspace tests passed. The latter include 975 library tests, 73 golden tests, 294 serialization tests and 19 surface tests.
+- Outside the repository marker, Clippy passed for the library with no features, Serde only, the defaults and all features, the all-feature CLI and the all-feature library on the Windows target. The library under `cfg(fuzzing)` passed with no features, defaults and all features.
+- The golden seed check populated a disposable copy. The pinned nightly ran 500,000 executions per audio target. All 2,000,000 passed, and the rerun after the additional JSON check passed another 2,000,000. The copy matched the final library source and tests and was removed. The checkout’s corpus stayed untouched.
+- Both workspaces passed `cargo deny --locked check`. The existing duplicate-version warning for `syn`, the manifest warning about `miniz_oxide` without the repository marker and the macOS linker warning about the unwind table remain.
+- `node scripts/check.ts` passed again on the final code. All 1,932 tests without zlib and 1,308,279 robustness probes passed. There were zero duplicate groups and zero findings from the pure Rust checks. Documentation and packaging passed. Line coverage was 98.48% for the library and 97.54% for the CLI. The areas were `codecs/` 98.78%, `detect/` 98.94%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.02%.
+- The final document checks covered hygiene, Markdown links and specification tables. The staged diff still matched the one at the start of the review.
+
+**Open.** Revision 174 awaits the maintainer’s review of task 3. Task 4 covers AAC and MPEG audio after approval. The previous open items carry forward, including task 8’s H.264 continuation design. G4.1 remains pending through tasks 4 to 10 and the phase checks.

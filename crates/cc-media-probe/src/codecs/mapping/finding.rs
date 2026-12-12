@@ -30,6 +30,8 @@ pub(crate) enum CodecFinding {
   ConfigurationVersionUnsupported,
   /// A finding of the FLAC codec header.
   Flac(FlacFinding),
+  /// A forbidden value in a syntactically readable header (plan section 7.4).
+  Warning(&'static str, &'static str),
 }
 
 impl CodecFinding {
@@ -41,6 +43,7 @@ impl CodecFinding {
         CONFIGURATION_VERSION_UNSUPPORTED_CODE,
         CONFIGURATION_VERSION_UNSUPPORTED_MESSAGE,
       ),
+      CodecFinding::Warning(code, message) => (Severity::Warning, code, message),
       CodecFinding::Flac(finding) => finding.description(),
     }
   }

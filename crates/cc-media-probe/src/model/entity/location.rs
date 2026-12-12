@@ -57,6 +57,16 @@ form_record! {
 }
 
 impl EntityLocation {
+  /// The stream whose codec header gave an exact value.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn stream(index: usize) -> Self {
+    Self {
+      kind: EntityKind::Stream,
+      index,
+      chapter_path: Vec::new(),
+    }
+  }
+
   /// The kind of entity.
   #[must_use]
   pub fn kind(&self) -> &EntityKind {

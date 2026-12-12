@@ -108,8 +108,9 @@ pub(crate) struct ParseResult<Header, Partial, Continuation> {
   pub(crate) outcome: Outcome<Header, Partial>,
   /// How much of the input is finished.
   pub(crate) consumption: Consumption,
-  /// What the next call is given: what was established, or, for a packet left unfinished, which is offered again
-  /// from its start, the continuation that the call was given (`docs/design/toy-format.md` section 3.2).
+  /// State for the next call. An unfinished packet is offered again from its start. The parser
+  /// can repeat the read with the original continuation or save a completed prefix and skip it
+  /// on resumption when only the length of an opaque suffix remains to be checked.
   pub(crate) continuation: Continuation,
   /// What the bytes established so far, this call's among them, the fields read too: the assembler reports a header
   /// partially parsed for lack of bytes from it when no later call comes (plan section 7.4, "End of input, limits").
@@ -140,6 +141,13 @@ pub(crate) trait HeaderParser {
 
   /// The framing mode that `input` states.
   fn framing(input: Self::Input) -> Framing;
+
+  /// Whether this continuation needs only the length of the bytes held and the enclosing boundary.
+  /// A parser opting in must examine zero bytes on the next call (plan section 7.4). This lets the
+  /// assembler verify a trailing opaque field even when the last examined byte used the work allowance.
+  fn needs_only_length(_continuation: &Self::Continuation) -> bool {
+    false
+  }
 
   /// Parses `bytes`: a packet's bytes so far in packet mode, or the bytes kept of the stream in stream mode, with the
   /// continuation of the calls before. `ended` says that the packet's last piece, or the stream's last byte, is

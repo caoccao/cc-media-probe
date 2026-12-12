@@ -84,6 +84,7 @@ fn mapped(state: &Continuation, every_block: bool) -> (AudioHeader, Vec<CodecFin
     channel_layout,
     bit_depth,
     sample_count,
+    ..AudioHeader::default()
   };
   (audio, findings.into_iter().map(CodecFinding::Flac).collect())
 }

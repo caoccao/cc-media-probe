@@ -68,6 +68,25 @@ pub(super) fn both(
 }
 
 impl ExactFraction {
+  /// The reduced parts of a finite binary64 value, also when the denominator needs 1075 bits.
+  pub(crate) fn of_binary(parts: (i64, i64), workspace: &mut Workspace<'_>) -> Result<Self, Limit> {
+    let (significand, exponent) = parts;
+    let (numerator, denominator) = both(
+      workspace,
+      |workspace| {
+        let magnitude = Natural::of_u128(u128::from(significand.unsigned_abs()), workspace)?;
+        if exponent <= 0 {
+          return Ok(magnitude);
+        }
+        let shifted = magnitude.shifted_left(exponent.unsigned_abs(), workspace);
+        magnitude.release(workspace);
+        shifted
+      },
+      |workspace| Natural::power_of_two(exponent.min(0).unsigned_abs(), workspace),
+    )?;
+    Ok(Self::kept(significand < 0, numerator, denominator))
+  }
+
   /// `numerator` over `denominator`, below zero where `negative` and the numerator is not 0, reduced; `None` for a
   /// zero denominator or a reduced part of more than `MAXIMUM_EXACT_DIGITS` digits. The parts are given back where
   /// no fraction keeps them.

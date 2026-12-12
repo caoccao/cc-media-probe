@@ -35,6 +35,7 @@
 //! published build carries them, as the maintainer chose on 2026-12-10.
 
 mod assembled;
+mod audio;
 mod configuration;
 mod constants;
 mod encoding;
@@ -49,6 +50,7 @@ mod target;
 mod targets;
 mod values;
 
+pub use audio::{alac, opus, pcm, vorbis};
 pub use configuration::{Configuration, configuration};
 pub use constants::MAXIMUM_INPUT_LENGTH;
 pub use flac_codec::flac_codec;

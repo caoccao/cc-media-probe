@@ -46,6 +46,16 @@ form_record! {
 }
 
 impl Ambisonics {
+  /// RFC 8486 sections 3.1 and 3.2, ACN component order with SN3D normalization.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn of_order(order: u64) -> Self {
+    Self {
+      order,
+      channel_ordering: AmbisonicChannelOrdering::Acn,
+      normalization: AmbisonicNormalization::Sn3d,
+    }
+  }
+
   /// The ambisonic order.
   #[must_use]
   pub fn order(&self) -> u64 {
@@ -66,29 +76,32 @@ impl Ambisonics {
 }
 
 string_enumeration! {
-  /// The ordering of ambisonic components among the channels. The phases that fill ambisonic layouts add the
-  /// orderings; until then an ordering is the catch-all. `Ambisonics` shows an example.
-  AmbisonicChannelOrdering {}
+  /// The ordering of ambisonic components. `Ambisonics` shows an example.
+  AmbisonicChannelOrdering {
+    /// Ambisonic Channel Number order (RFC 8486 section 3.1).
+    Acn => super::constants::ACN_NAME,
+  }
 }
 
 string_enumeration! {
-  /// The normalization of ambisonic components. The phases that fill ambisonic layouts add the normalizations;
-  /// until then a normalization is the catch-all. `Ambisonics` shows an example.
-  AmbisonicNormalization {}
+  /// The normalization of ambisonic components. `Ambisonics` shows an example.
+  AmbisonicNormalization {
+    /// Schmidt semi-normalization (RFC 8486 section 3.1).
+    Sn3d => super::constants::SN3D_NAME,
+  }
 }
 
 #[cfg(test)]
 mod tests {
   use super::{AmbisonicChannelOrdering, AmbisonicNormalization, Ambisonics};
-  use crate::model::UnrecognizedValue;
 
   impl Ambisonics {
     /// A layout of the first order.
     pub(crate) fn sample() -> Ambisonics {
       Ambisonics {
         order: 1,
-        channel_ordering: AmbisonicChannelOrdering::Unrecognized(UnrecognizedValue::sample("acn")),
-        normalization: AmbisonicNormalization::Unrecognized(UnrecognizedValue::sample("sn3d")),
+        channel_ordering: AmbisonicChannelOrdering::Acn,
+        normalization: AmbisonicNormalization::Sn3d,
       }
     }
   }

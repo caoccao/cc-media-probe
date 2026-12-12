@@ -1,0 +1,18 @@
+description: Opus identification header with mapping family ff
+source: RFC 7845 section 5.1 and RFC 8486 section 3
+target: opus
+representation: identification_header
+context: 0000000017
+outcome: parsed
+length: 23
+---
+## RFC 7845 section 5.1 and RFC 8486 section 3
+4f 70 75 73 48 65 61 64     # OpusHead
+01                          # version 1
+02                          # output channel count
+38 01                       # pre-skip 312
+44 ac 00 00                 # original input 44100 Hz
+00 ff                       # output gain -1 dB
+ff                          # mapping family
+01 00                       # one uncoupled stream
+00 ff                       # one copy and one silence

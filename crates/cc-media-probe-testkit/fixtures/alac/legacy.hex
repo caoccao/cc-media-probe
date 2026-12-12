@@ -1,0 +1,21 @@
+description: Legacy ALAC cookie in atoms
+source: Apple Lossless Magic Cookie Description, ALAC Specific Info and Compatibility
+target: alac
+representation: legacy_cookie
+context: 0000000038
+outcome: parsed
+length: 56
+---
+## Apple Lossless Magic Cookie Description, ALAC Specific Info and Compatibility
+00 00 00 0c 66 72 6d 61     # 12 bytes, frma
+61 6c 61 63                 # alac
+00 00 00 24 61 6c 61 63     # 36 bytes, alac
+00 00 00 00                 # version and flags
+00 00 10 00                 # 4096 frames
+00 18                       # compatible version 0, depth 24
+28 0a 0e 01                 # tuning parameters and channel count
+00 ff                       # maximum run 255
+00 00 20 00                 # maximum packet 8192
+00 0f 42 40                 # average 1000000 bits per second
+00 00 ac 44                 # 44100 Hz
+00 00 00 08 00 00 00 00     # terminator

@@ -1,0 +1,14 @@
+description: Companded WAVE a-law
+source: WAVEFORMATEX, Members and RFC 2361 Appendix A
+target: pcm
+representation: wave_format
+context: 0000000012
+outcome: parsed
+length: 18
+---
+## WAVEFORMATEX, Members and RFC 2361 Appendix A
+06 00 02 00                 # format tag and two channels
+80 bb 00 00                 # 48000 Hz
+00 77 01 00                 # average bytes per second
+02 00 08 00                 # block alignment and bits per sample
+00 00                       # no extension

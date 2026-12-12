@@ -53,6 +53,20 @@ form_record! {
 }
 
 impl ExactValue {
+  /// An exact fraction belonging to a stream, computed from one stored input.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn stream_fraction(index: usize, field: String, parts: (String, String), inputs: Vec<ExactInput>) -> Self {
+    let (numerator, denominator) = parts;
+    Self {
+      field,
+      owner: Some(EntityLocation::stream(index)),
+      stream: Some(index),
+      numerator,
+      denominator: Some(denominator),
+      inputs,
+    }
+  }
+
   /// The field's name in the field guide.
   #[must_use]
   pub fn field(&self) -> &str {
@@ -159,6 +173,12 @@ form_record! {
 }
 
 impl ExactInput {
+  /// One named input retained for a value beyond the normalized range.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn retained(name: String, value: String) -> Self {
+    Self { name, value }
+  }
+
   /// The input's name.
   #[must_use]
   pub fn name(&self) -> &str {

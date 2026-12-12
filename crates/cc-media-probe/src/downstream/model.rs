@@ -23,8 +23,8 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe::model];
-  AmbisonicChannelOrdering { Unrecognized(..) }
-  AmbisonicNormalization { Unrecognized(..) }
+  AmbisonicChannelOrdering { Acn, Unrecognized(..) }
+  AmbisonicNormalization { Sn3d, Unrecognized(..) }
   AttachmentHandling { Skip, MetadataOnly, WithData }
   AttachmentRole { CoverArt, Other, Unrecognized(..) }
   ByteOrder { LittleEndian, BigEndian, Unrecognized(..) }
@@ -58,7 +58,7 @@ no_exhaustive_match! {
   ReferenceRole { PreviousSegment, NextSegment, TrackData, Unrecognized(..) }
   Rotation { Upright, Clockwise90, Clockwise180, Clockwise270, Unrecognized(..) }
   SampleDescriptionState { Clear, Declared, Unknown, Unrecognized(..) }
-  SampleEncoding { Integer, FloatingPoint, Unrecognized(..) }
+  SampleEncoding { ALaw, MuLaw, Integer, FloatingPoint, Unrecognized(..) }
   ScanType { Progressive, Interlaced, Unrecognized(..) }
   SectionRequest { Read, Skip }
   Speaker { FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight, FrontLeftOfCenter,

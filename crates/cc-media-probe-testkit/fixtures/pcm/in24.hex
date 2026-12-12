@@ -1,0 +1,16 @@
+description: QuickTime with placeholder sample size
+source: QuickTime File Format, Sound sample description version 1
+target: pcm
+representation: sound_description
+context: 696e32340000000024
+outcome: parsed
+length: 36
+---
+## QuickTime File Format, Sound sample description version 1
+00 01 00 00                 # version and revision
+00 00 00 00                 # vendor
+00 02 00 10                 # two channels, sample size 16
+00 00 00 00                 # compression identifier and packet size
+ac 44 00 00                 # 44100 Hz, 16.16
+00 00 00 01 00 00 00 03     # one sample and three bytes per packet
+00 00 00 06 00 00 00 02     # bytes per frame and bytes per sample

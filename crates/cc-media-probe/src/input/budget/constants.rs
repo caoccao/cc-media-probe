@@ -69,6 +69,9 @@ pub const REFERENCE_CHARGE: u64 = 192;
 pub const DIAGNOSTIC_CHARGE: u64 = 128;
 /// The stated charge of a reason of the report's list of reasons, `PartReason`, 152 bytes on a 64-bit target.
 pub const PART_REASON_CHARGE: u64 = 192;
+/// Stated retained charge per channel position, including space for a speaker and coordinates.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub const POSITION_CHARGE: u64 = 128;
 /// The stated charge of an exact value of the format's details, `ExactValue`, 168 bytes on a 64-bit target.
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const EXACT_VALUE_CHARGE: u64 = 192;

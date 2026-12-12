@@ -32,6 +32,14 @@ pub enum Parser {
   ToyCodec,
   /// The FLAC codec header's parser, with its mapping and its details.
   FlacCodec,
+  /// The Opus header parser.
+  Opus,
+  /// The Vorbis header parser.
+  Vorbis,
+  /// The ALAC header parser.
+  Alac,
+  /// The PCM header parser.
+  Pcm,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

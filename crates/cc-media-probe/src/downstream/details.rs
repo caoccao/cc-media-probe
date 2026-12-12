@@ -23,7 +23,7 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe::details];
-  CodecDetails { Flac(..), Unrecognized(..) }
+  CodecDetails { Flac(..), Opus(..), Vorbis(..), Alac(..), Pcm(..), Unrecognized(..) }
   FormatDetails { Unrecognized(..); if any(fuzzing, cc_media_probe_repository) => Toy(..) }
   ObservedValue { Count(..), Time(..), Unrecognized(..) }
 }
@@ -35,6 +35,10 @@ no_struct_literal! {
   ExactInput,
   ExactValue,
   FlacDetails,
+  OpusDetails,
+  VorbisDetails,
+  AlacDetails,
+  PcmDetails,
   ObservedBound,
   StoredValue::<bool>,
   UnrecognizedDetails::<cc_media_probe::details::FormatDetails>,

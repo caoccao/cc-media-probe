@@ -56,7 +56,7 @@ where
 }
 
 /// The limits of the comparison, which no input reaches: those that the assembler counts, each at its largest.
-fn out_of_reach() -> Limits {
+pub(super) fn out_of_reach() -> Limits {
   Limits::new()
     .with_header_bytes_per_stream(u64::MAX)
     .with_work_units(u64::MAX)
@@ -97,7 +97,7 @@ where
 
 /// The assembler of `Parser` after it was offered `bytes` of `input` and `context` one byte a delivery under `limits`,
 /// and then the input's end.
-fn assembled<Parser: HeaderParser>(
+pub(super) fn assembled<Parser: HeaderParser>(
   limits: &Limits,
   input: Parser::Input,
   context: Context,

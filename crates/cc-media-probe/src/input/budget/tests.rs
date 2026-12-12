@@ -20,8 +20,8 @@
 use std::mem::size_of;
 
 use super::constants::{
-  DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, PART_REASON_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
-  REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
+  DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, PART_REASON_CHARGE, POSITION_CHARGE,
+  RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
 };
 use crate::Stream;
 use crate::completeness::PartReason;
@@ -45,6 +45,7 @@ fn states_each_entry_s_charge_at_least_at_its_size_and_at_a_multiple_of_64_bytes
     (PART_REASON_CHARGE, size::<PartReason>()),
     (EXACT_VALUE_CHARGE, size::<ExactValue>()),
     (EXACT_INPUT_CHARGE, size::<ExactInput>()),
+    (POSITION_CHARGE, size::<crate::model::ChannelPosition>()),
     (UNDECODED_TEXT_CHARGE, size::<UndecodedText>()),
   ];
   for (index, (charge, size)) in charges.into_iter().enumerate() {

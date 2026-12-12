@@ -16,8 +16,8 @@
 */
 
 //! The decoding of the targets' input encodings (`docs/design/test-kit.md` section 6.2):
-//! - a codec's target, the toy codec's and the FLAC codec's, takes one byte that names the representation, then a
-//!   context of the framing and the packet's known length, then the bytes;
+//! - a codec's target, takes one byte that names the representation, then a
+//!   context of an optional sample entry code, the framing and the packet's known length, then the bytes;
 //! - the targets of detection and of the full public probe take one byte that gives the length of a file-name hint,
 //!   0 for none, then the hint, then the bytes. On Unix, where the fuzz runs, the hint's bytes are the native name as
 //!   they stand, so a name that is not UTF-8 reaches the library as the final component of such a path would;
@@ -86,7 +86,7 @@ pub(crate) fn decode_flac(input: &[u8]) -> Option<(FlacInput, Context, &[u8])> {
 
 /// The framing, context and bytes of a codec input after its representation's code: a context whose packet length
 /// is not the bytes' own in packet mode, or not 0 in stream mode, is rejected.
-fn decode_context(rest: &[u8]) -> Option<(Framing, Context, &[u8])> {
+pub(super) fn decode_context(rest: &[u8]) -> Option<(Framing, Context, &[u8])> {
   let (context, payload) = rest.split_at_checked(CODEC_CONTEXT_LENGTH)?;
   let (&framing, length) = context.split_first()?;
   let framing = framing_of_code(framing)?;

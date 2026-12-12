@@ -38,6 +38,21 @@ impl Natural {
     Ok(number)
   }
 
+  /// Whether canonical digits give exactly a positive significand times a power of two.
+  /// Compare before narrowing so no low bits can disappear in a rounded or truncated value.
+  #[cfg(feature = "serde")]
+  pub(crate) fn matches_shifted(digits: &str, significand: u64, shift: u64) -> bool {
+    if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+      return false;
+    }
+    let Ok(mut actual) = Self::from_digits(digits, &mut super::Uncounted);
+    if actual.trailing_zeros() < shift {
+      return false;
+    }
+    actual.shift_right(shift);
+    actual.limbs.as_slice() == [significand]
+  }
+
   /// Multiplies the number by `factor` and adds `addend`, in place; the limb that a carry adds fits the room that the
   /// number was given.
   pub(super) fn multiply_add(&mut self, factor: u64, addend: u64) {

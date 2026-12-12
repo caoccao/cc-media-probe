@@ -65,6 +65,21 @@ macro_rules! plain_detail_values {
 
 plain_detail_values!(bool, u8, u16, u32, i8, i16, i32);
 
+/// A coded integer whose meaning is identity. R24 gives it a decimal string even at a narrow width.
+pub(crate) struct DecimalIdentifier<Number>(pub(crate) Number);
+
+impl<Number: std::fmt::Display + std::str::FromStr> DetailValue for DecimalIdentifier<Number> {
+  type Form = String;
+
+  fn to_form(&self) -> String {
+    self.0.to_string()
+  }
+
+  fn from_form(form: String) -> Option<Self> {
+    canonical(&form).map(Self)
+  }
+}
+
 /// The integers of 64 bits, written as decimal strings.
 macro_rules! wide_detail_values {
   ($($value:ty),* $(,)?) => {
@@ -118,6 +133,19 @@ impl<const LENGTH: usize> DetailValue for [u8; LENGTH] {
 
   fn from_form(form: String) -> Option<[u8; LENGTH]> {
     crate::utilities::decode_bytes(&form)?.try_into().ok()
+  }
+}
+
+/// A mapping or a WAVE extension, in the same form as a fixed byte string.
+impl DetailValue for Vec<u8> {
+  type Form = String;
+
+  fn to_form(&self) -> String {
+    crate::utilities::encode_bytes(self)
+  }
+
+  fn from_form(form: String) -> Option<Self> {
+    crate::utilities::decode_bytes(&form)
   }
 }
 

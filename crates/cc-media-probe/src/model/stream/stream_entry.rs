@@ -400,6 +400,16 @@ impl Stream {
     {
       return Err(crate::details::DETAILS_STATE_MESSAGE);
     }
+    // A rate beyond the exact range belongs to this stream and leaves its normalized field absent (R24).
+    if self.codec_details.as_ref().is_some_and(|details| {
+      details.exact_values().iter().any(|exact| {
+        exact.field() == crate::details::pcm::constants::RATE_FIELD
+          && (exact.stream() != Some(self.index)
+            || self.audio.as_ref().is_some_and(|audio| audio.sample_rate().is_some()))
+      })
+    }) {
+      return Err(crate::details::DETAILS_STATE_MESSAGE);
+    }
     let header_fits = (self.codec.has_every_candidate() || !self.header_status.is_final())
       && (self.protection.is_some() || !matches!(self.header_status.state(), HeaderState::Protected));
     if header_fits {
@@ -537,7 +547,19 @@ mod tests {
         start_timecode: None,
         video: None,
         audio: Some(AudioInformation::sample()),
-        codec_details: Some(CodecDetails::Unrecognized(UnrecognizedDetails::sample("opus"))),
+        codec_details: Some(CodecDetails::Opus(crate::details::OpusDetails::new(
+          crate::details::opus::OpusValues {
+            version: Some(1),
+            output_channel_count: Some(2),
+            pre_skip: Some(312),
+            input_sample_rate: Some(48000),
+            output_gain: Some(0),
+            channel_mapping_family: Some(0),
+            ..crate::details::opus::OpusValues::default()
+          },
+          None,
+          Vec::new(),
+        ))),
         ..Stream::video_sample(index)
       }
     }

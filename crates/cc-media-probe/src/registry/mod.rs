@@ -43,6 +43,7 @@ mod wave_subformat;
 pub(crate) use code::Code;
 pub(crate) use entry::Support;
 pub(crate) use lookup::{Found, identify};
+pub(crate) use wave_subformat::wave_format_tag;
 
 #[cfg(test)]
 mod tests;

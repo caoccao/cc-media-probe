@@ -122,7 +122,15 @@ fn every_model_type_is_cloned_compared_hashed_and_shared() {
 fn every_detail_type_is_reached_by_its_module_and_by_details() {
   model_types! {
     details::flac::FlacDetails,
+    details::opus::OpusDetails,
+    details::vorbis::VorbisDetails,
+    details::alac::AlacDetails,
+    details::pcm::PcmDetails,
   }
+  let _: fn(details::opus::OpusDetails) -> details::OpusDetails = std::convert::identity;
+  let _: fn(details::vorbis::VorbisDetails) -> details::VorbisDetails = std::convert::identity;
+  let _: fn(details::alac::AlacDetails) -> details::AlacDetails = std::convert::identity;
+  let _: fn(details::pcm::PcmDetails) -> details::PcmDetails = std::convert::identity;
   let _: fn(details::flac::FlacDetails) -> details::FlacDetails = std::convert::identity;
 }
 

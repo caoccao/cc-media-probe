@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Written for G3.6 on 2026-12-09, at revision 157 of the plan, and revised at revision 158 after the review of G3.6's items, which asked the check to read every cell whole, and at revision 159 after its second review, which asked every row of section 3 to list a module, as the skeleton of plan Phase 3: the areas of the library that have code, `detect/`, `codecs/` and `utilities/`. Each format phase adds its modules and the specifications that they follow (plan section 11). Plan Phase 4, task 1, at revision 161 on 2026-12-10, added the FLAC codec's modules, the shared mapping of `codecs/` and `tags/`, with RFC 9639, the FLAC binding to ISO base media and the Vorbis comment. Plan Phase 4, task 2, at revision 166 on 2026-12-11, added the codec registry, `registry/`, with the sources of its tables, and the review of task 2, at revision 167 the same day, the sources of a codec that a configuration names and of two format tags, and its second review, at revision 168 the same day, the 2015 edition of ISO/IEC 14496-12 for the ISO sample entries and the Matroska codec mapping for AC-3's detection, and its third review, at revision 169 on 2026-12-12, Apple's technical note TN2162 and Microsoft's page of 10-bit and 16-bit YUV formats for two codes of the registry, and ETSI TS 102 366 and the Matroska codec mapping for TrueHD's detection, which reads AC-3 syncframes. |
+| **Status** | Written for G3.6 on 2026-12-09, at revision 157 of the plan, and revised at revision 158 after the review of G3.6's items, which asked the check to read every cell whole, and at revision 159 after its second review, which asked every row of section 3 to list a module, as the skeleton of plan Phase 3: the areas of the library that have code, `detect/`, `codecs/` and `utilities/`. Each format phase adds its modules and the specifications that they follow (plan section 11). Plan Phase 4, task 1, at revision 161 on 2026-12-10, added the FLAC codec's modules, the shared mapping of `codecs/` and `tags/`, with RFC 9639, the FLAC binding to ISO base media and the Vorbis comment. Plan Phase 4, task 2, at revision 166 on 2026-12-11, added the codec registry, `registry/`, with the sources of its tables, and the review of task 2, at revision 167 the same day, the sources of a codec that a configuration names and of two format tags, and its second review, at revision 168 the same day, the 2015 edition of ISO/IEC 14496-12 for the ISO sample entries and the Matroska codec mapping for AC-3's detection, and its third review, at revision 169 on 2026-12-12, Apple's technical note TN2162 and Microsoft's page of 10-bit and 16-bit YUV formats for two codes of the registry, and ETSI TS 102 366 and the Matroska codec mapping for TrueHD's detection, which reads AC-3 syncframes. Phase 4 task 3 added the Opus, Vorbis, ALAC and PCM readers at revision 171 on 2026-12-12. Revision 172 ties the WAVE frame and rate checks to the RIFF PCM formulas and the six fixed fields to QuickTime sound sample description version 2. Revision 173 traces whole-byte sample storage to the RIFF examples and the channel and fixed fields to all three QuickTime versions. Revision 174 traces unrecognized Opus identification families to RFC 8486 sections 5.2 and 6 and the PCM placeholders to QuickTime version 1. |
 | **Plan** | Section [5.5](../plans/plan-init-project.md#55-spec-traceability), spec traceability, and section [10](../plans/plan-init-project.md#10-documentation-plan) |
 | **Checked by** | `node scripts/check.ts`, among the checks of the specification tables (`scripts/checks/specifications/spec-map/`) |
 
@@ -116,6 +116,11 @@ flowchart TD
 | `codecs/assemble/constants.rs` | None: the assembler's own sizes (plan section 7.4) |
 | `codecs/assemble/contract.rs` | None: the codec header parsing contract (plan section 7.4, D17) |
 | `codecs/assemble/ending.rs` | None: how a stream's search for its header ended (plan section 7.4) |
+| `codecs/audio/alac/constants.rs` | `apple-alac-magic-cookie`, `apple-caf-specification` |
+| `codecs/audio/alac/details.rs` | None: building typed details from completed fields |
+| `codecs/audio/alac/map.rs` | `apple-alac-magic-cookie`, `apple-caf-specification` |
+| `codecs/audio/alac/parser.rs` | `apple-alac-magic-cookie` |
+| `codecs/audio/constants.rs` | `apple-alac-magic-cookie`, `rfc7845`, `xiph-vorbis-specification` |
 | `codecs/audio/flac/comment.rs` | `rfc9639` |
 | `codecs/audio/flac/constants.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
 | `codecs/audio/flac/details.rs` | None: the typed details of a FLAC header, from what its parser read |
@@ -124,6 +129,22 @@ flowchart TD
 | `codecs/audio/flac/parser.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
 | `codecs/audio/flac/stream_information.rs` | `rfc9639` |
 | `codecs/audio/flac/types.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
+| `codecs/audio/layout.rs` | `rfc7845`, `xiph-vorbis-specification` |
+| `codecs/audio/opus/constants.rs` | `rfc7845`, `rfc8486`, `xiph-opus-in-isobmff` |
+| `codecs/audio/opus/details.rs` | None: building typed details from completed fields |
+| `codecs/audio/opus/map.rs` | `rfc7845`, `rfc8486`, `xiph-opus-in-isobmff` |
+| `codecs/audio/opus/parser.rs` | `rfc7845`, `rfc8486`, `xiph-opus-in-isobmff` |
+| `codecs/audio/pcm/constants.rs` | `apple-quicktime-file-format`, `iso-iec-23003-5.md`, `microsoft-audio-subtype-guids`, `microsoft-riff-mci-1-0`, `microsoft-waveformatex`, `microsoft-waveformatextensible`, `rfc2361` |
+| `codecs/audio/pcm/details.rs` | None: building typed details from completed fields |
+| `codecs/audio/pcm/map.rs` | `apple-quicktime-file-format`, `iso-iec-23003-5.md`, `microsoft-audio-subtype-guids`, `microsoft-riff-mci-1-0`, `microsoft-waveformatex`, `microsoft-waveformatextensible`, `rfc2361` |
+| `codecs/audio/pcm/parser.rs` | `iso-iec-23003-5.md` |
+| `codecs/audio/pcm/quicktime.rs` | `apple-quicktime-file-format` |
+| `codecs/audio/pcm/wave.rs` | `microsoft-waveformatex`, `microsoft-waveformatextensible` |
+| `codecs/audio/record.rs` | None: the parser contract for one bounded record (plan section 7.4) |
+| `codecs/audio/vorbis/constants.rs` | `xiph-vorbis-specification` |
+| `codecs/audio/vorbis/details.rs` | None: building typed details from completed fields |
+| `codecs/audio/vorbis/map.rs` | `xiph-vorbis-specification` |
+| `codecs/audio/vorbis/parser.rs` | `xiph-vorbis-specification` |
 | `codecs/mapping/audio_header.rs` | None: the normalized audio fields that a codec header states |
 | `codecs/mapping/constants.rs` | None: the codes of the findings that every codec shares |
 | `codecs/mapping/finding.rs` | None: what a codec header's mapping reports |
@@ -205,8 +226,9 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `3gpp2-c-s0050-b` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs` |
 | `adobe-flv-f4v-10-1` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `aom-av1-specification` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/obu.rs` |
-| `apple-caf-specification` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
-| `apple-quicktime-file-format` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs`, `registry/quicktime.rs` |
+| `apple-alac-magic-cookie` | `codecs/audio/alac/constants.rs`, `codecs/audio/alac/map.rs`, `codecs/audio/alac/parser.rs`, `codecs/audio/constants.rs` |
+| `apple-caf-specification` | `codecs/audio/alac/constants.rs`, `codecs/audio/alac/map.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
+| `apple-quicktime-file-format` | `codecs/audio/pcm/constants.rs`, `codecs/audio/pcm/map.rs`, `codecs/audio/pcm/quicktime.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs`, `registry/quicktime.rs` |
 | `apple-tn2162` | `registry/quicktime.rs` |
 | `bda-bd-j-baseline-application` | `detect/inventory.rs`, `detect/rules/streams.rs` |
 | `dolby-truehd-bitstream` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/truehd.rs` |
@@ -231,6 +253,7 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `iso-iec-14496-12-2015` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs`, `registry/iso_sample_entry.rs` |
 | `iso-iec-14496-12.md` | `detect/checks/iso.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs`, `utilities/readers/constants.rs`, `utilities/readers/fixed_point.rs` |
 | `iso-iec-14496-30.md` | `registry/iso_sample_entry.rs` |
+| `iso-iec-23003-5.md` | `codecs/audio/pcm/constants.rs`, `codecs/audio/pcm/map.rs`, `codecs/audio/pcm/parser.rs` |
 | `itu-r-bs-2088-2` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs`, `registry/wave_format.rs` |
 | `itu-t-h-222-0` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
 | `itu-t-h-262` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/video.rs` |
@@ -243,14 +266,15 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `loc-subrip` | `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/text/cues.rs`, `detect/rules/text/subrip.rs` |
 | `microsoft-10-bit-and-16-bit-yuv-video-formats` | `registry/riff_video.rs` |
 | `microsoft-asf-specification` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
-| `microsoft-audio-subtype-guids` | `registry/wave_format.rs` |
+| `microsoft-audio-subtype-guids` | `codecs/audio/pcm/constants.rs`, `codecs/audio/pcm/map.rs`, `registry/wave_format.rs` |
 | `microsoft-avi-riff-reference` | `detect/checks/avi.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs` |
 | `microsoft-dv-in-avi` | `registry/riff_video.rs` |
 | `microsoft-fourcc-codes` | `registry/riff_video.rs` |
 | `microsoft-heaacwaveinfo` | `registry/wave_format.rs` |
-| `microsoft-riff-mci-1-0` | `detect/checks/avi.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs`, `registry/riff_video.rs` |
+| `microsoft-riff-mci-1-0` | `codecs/audio/pcm/constants.rs`, `codecs/audio/pcm/map.rs`, `detect/checks/avi.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs`, `registry/riff_video.rs` |
 | `microsoft-video-subtype-guids` | `registry/riff_video.rs` |
-| `microsoft-waveformatextensible` | `registry/wave_format.rs`, `registry/wave_subformat.rs` |
+| `microsoft-waveformatex` | `codecs/audio/pcm/constants.rs`, `codecs/audio/pcm/map.rs`, `codecs/audio/pcm/wave.rs` |
+| `microsoft-waveformatextensible` | `codecs/audio/pcm/constants.rs`, `codecs/audio/pcm/map.rs`, `codecs/audio/pcm/wave.rs`, `registry/wave_format.rs`, `registry/wave_subformat.rs` |
 | `mp4ra-brands` | `detect/inventory.rs` |
 | `mp4ra-oti` | `registry/mpeg4_object_type.rs` |
 | `mp4ra-sample-entries` | `registry/iso_sample_entry.rs` |
@@ -265,12 +289,14 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `rfc1950` | `utilities/inflate/constants.rs`, `utilities/inflate/inflater.rs` |
 | `rfc1951` | `utilities/inflate/inflater.rs` |
 | `rfc2083` | `utilities/crc32/checksum.rs`, `utilities/crc32/constants.rs`, `utilities/crc32/parameters.rs` |
-| `rfc2361` | `registry/constants.rs`, `registry/riff_video.rs`, `registry/wave_format.rs`, `registry/wave_subformat.rs` |
+| `rfc2361` | `codecs/audio/pcm/constants.rs`, `codecs/audio/pcm/map.rs`, `registry/constants.rs`, `registry/riff_video.rs`, `registry/wave_format.rs`, `registry/wave_subformat.rs` |
 | `rfc2781` | `utilities/text/constants/marks.rs`, `utilities/text/decoder.rs` |
 | `rfc3533` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs`, `utilities/crc32/checksum.rs`, `utilities/crc32/constants.rs` |
 | `rfc3629` | `utilities/text/constants/marks.rs`, `utilities/text/decoder.rs` |
 | `rfc4867` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `rfc6381` | `registry/mpeg4_object_type.rs` |
+| `rfc7845` | `codecs/audio/constants.rs`, `codecs/audio/layout.rs`, `codecs/audio/opus/constants.rs`, `codecs/audio/opus/map.rs`, `codecs/audio/opus/parser.rs` |
+| `rfc8486` | `codecs/audio/opus/constants.rs`, `codecs/audio/opus/map.rs`, `codecs/audio/opus/parser.rs` |
 | `rfc8794` | `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/ebml_string.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `registry/code.rs`, `registry/constants.rs`, `utilities/crc32/constants.rs` |
 | `rfc9559` | `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs` |
 | `rfc9639` | `codecs/audio/flac/comment.rs`, `codecs/audio/flac/constants.rs`, `codecs/audio/flac/finding.rs`, `codecs/audio/flac/map.rs`, `codecs/audio/flac/parser.rs`, `codecs/audio/flac/stream_information.rs`, `codecs/audio/flac/types.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs`, `tags/vorbis_comment/fields.rs` |
@@ -290,7 +316,9 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `webm-container-guidelines` | `detect/checks/ebml.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `registry/matroska.rs` |
 | `whatwg-encoding` | `utilities/text/byte_order_mark.rs`, `utilities/text/constants/marks.rs`, `utilities/text/constants/units.rs`, `utilities/text/decoder.rs`, `utilities/text/tables.rs` |
 | `xiph-flac-in-isobmff` | `codecs/audio/flac/constants.rs`, `codecs/audio/flac/finding.rs`, `codecs/audio/flac/map.rs`, `codecs/audio/flac/parser.rs`, `codecs/audio/flac/types.rs` |
+| `xiph-opus-in-isobmff` | `codecs/audio/opus/constants.rs`, `codecs/audio/opus/map.rs`, `codecs/audio/opus/parser.rs` |
 | `xiph-vorbis-comment` | `tags/vorbis_comment/fields.rs` |
+| `xiph-vorbis-specification` | `codecs/audio/constants.rs`, `codecs/audio/layout.rs`, `codecs/audio/vorbis/constants.rs`, `codecs/audio/vorbis/map.rs`, `codecs/audio/vorbis/parser.rs` |
 
 ## 4. Source exceptions approved at G1.5
 

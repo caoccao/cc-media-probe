@@ -16,13 +16,12 @@
 */
 
 //! `AudioHeader`, the normalized audio fields that a codec header states (field guide sections 3.2 and 3.5): each
-//! absent where the header does not state it or where a rule withheld it, and each of the provenance `Bitstream`
-//! where present.
+//! absent where the header does not state it or where a rule withheld it, and with the provenance given by the codec mapping.
 
 use crate::Rational;
 use crate::model::ChannelLayout;
 
-/// The normalized audio fields that a codec header states, each of the provenance `Bitstream`.
+/// The normalized audio fields that a codec header states, with the provenance of the codec or its container.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct AudioHeader {
   /// The sample rate, in hertz.
@@ -33,6 +32,12 @@ pub(crate) struct AudioHeader {
   pub(crate) channel_layout: Option<ChannelLayout>,
   /// The bits per sample.
   pub(crate) bit_depth: Option<u64>,
+  /// The declared encoding, sign and byte order of PCM samples.
+  pub(crate) sample_format: Option<crate::model::SampleFormat>,
+  /// The signaled leading discard in samples per channel.
+  pub(crate) encoder_delay: Option<u64>,
+  /// The declared whole-stream average, in bits per second.
+  pub(crate) bit_rate: Option<u64>,
   /// The samples per channel of the whole stream, where the header states it exactly.
   pub(crate) sample_count: Option<u64>,
 }

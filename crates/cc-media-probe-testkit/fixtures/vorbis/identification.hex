@@ -1,0 +1,17 @@
+description: Vorbis I with signed bit rate hints
+source: Vorbis I sections 4.2.1 and 4.2.2
+target: vorbis
+representation: identification_header
+context: 000000001e
+outcome: parsed
+length: 30
+---
+## Vorbis I sections 4.2.1 and 4.2.2
+01 76 6f 72 62 69 73        # packet type and signature
+00 00 00 00                 # version zero
+06                          # six channels
+80 bb 00 00                 # 48000 Hz
+ff ff ff ff                 # maximum -1
+00 f4 01 00                 # nominal 128000
+00 00 00 00                 # minimum zero
+b8 01                       # block exponents 8 and 11, framing flag set

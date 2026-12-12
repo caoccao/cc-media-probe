@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [toy, toy_codec, flac_codec, detection, probe, readers, values, id3v2_skip]
+        target: [toy, toy_codec, flac_codec, opus, vorbis, alac, pcm, detection, probe, readers, values, id3v2_skip]
     # One job of a target at a time on a branch, the others waiting their turn: the queue holds up to 100, where the
     # default would cancel a waiting job when another joins.
     concurrency:

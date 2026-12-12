@@ -55,9 +55,37 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     byte_order: Option<ByteOrder>,
   }
+  check = SampleFormat::check_form;
 }
 
 impl SampleFormat {
+  #[cfg(feature = "serde")]
+  pub(super) fn is_companded(&self) -> bool {
+    matches!(self.encoding, SampleEncoding::ALaw | SampleEncoding::MuLaw)
+  }
+
+  /// G.711 stores a code word without linear signedness or byte order (field guide section 3.5).
+  #[cfg(feature = "serde")]
+  fn check_form(&self) -> Result<(), &'static str> {
+    if self.is_companded() && (self.signed.is_some() || self.byte_order.is_some()) {
+      Err(super::constants::COMPANDED_MESSAGE)
+    } else {
+      Ok(())
+    }
+  }
+
+  /// The fields of a sample representation (field guide section 5.7).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn of(encoding: SampleEncoding, signed: Option<bool>, byte_order: Option<ByteOrder>) -> Self {
+    let signed = signed.filter(|_| encoding == SampleEncoding::Integer);
+    let byte_order = byte_order.filter(|_| matches!(encoding, SampleEncoding::Integer | SampleEncoding::FloatingPoint));
+    Self {
+      encoding,
+      signed,
+      byte_order,
+    }
+  }
+
   /// The encoding of the samples.
   #[must_use]
   pub fn encoding(&self) -> &SampleEncoding {
@@ -88,6 +116,10 @@ string_enumeration! {
   SampleEncoding {
     /// Integers.
     Integer => INTEGER_NAME,
+    /// ITU-T G.711 A-law companding.
+    ALaw => super::constants::A_LAW_NAME,
+    /// ITU-T G.711 µ-law companding.
+    MuLaw => super::constants::MU_LAW_NAME,
     /// IEEE 754 floating-point numbers.
     FloatingPoint => FLOATING_POINT_NAME,
   }
@@ -133,8 +165,8 @@ mod tests {
     assert_eq!(format.byte_order(), Some(&ByteOrder::LittleEndian));
     assert_eq!(SampleEncoding::FloatingPoint.as_str(), "floating_point");
     assert_eq!(
-      SampleEncoding::Unrecognized(UnrecognizedValue::sample("mu_law")).as_str(),
-      "mu_law"
+      SampleEncoding::Unrecognized(UnrecognizedValue::sample("other_law")).as_str(),
+      "other_law"
     );
     assert_eq!(ByteOrder::BigEndian.as_str(), "big_endian");
     assert_eq!(SampleEncoding::Integer.as_str(), "integer");

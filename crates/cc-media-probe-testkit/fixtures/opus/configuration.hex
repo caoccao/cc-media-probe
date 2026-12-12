@@ -1,0 +1,14 @@
+description: Opus configuration with informative pre-skip
+source: Opus in ISO Base Media File Format section 4.3.2
+target: opus
+representation: configuration_box
+context: 000000000f
+outcome: parsed
+length: 15
+---
+## Opus in ISO Base Media File Format section 4.3.2
+00 02                       # version zero, two output channels
+0f 00                       # 3840 samples
+00 00 bb 80                 # 48000 Hz
+ff 00                       # output gain -1 dB
+01 01 01 00 01              # family one, one coupled stream, identity map

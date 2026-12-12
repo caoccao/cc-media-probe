@@ -1,0 +1,16 @@
+description: ALAC without a layout
+source: Apple Lossless Magic Cookie Description, ALAC Specific Info
+target: alac
+representation: magic_cookie
+context: 0000000018
+outcome: parsed
+length: 24
+---
+## Apple Lossless Magic Cookie Description, ALAC Specific Info
+00 00 10 00                 # 4096 frames
+00 18                       # compatible version 0, depth 24
+28 0a 0e 02                 # tuning parameters and channel count
+00 ff                       # maximum run 255
+00 00 20 00                 # maximum packet 8192
+00 0f 42 40                 # average 1000000 bits per second
+00 00 ac 44                 # 44100 Hz

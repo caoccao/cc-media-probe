@@ -50,6 +50,34 @@ doc = false
 bench = false
 
 [[bin]]
+name = "opus"
+path = "targets/opus/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vorbis"
+path = "targets/vorbis/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "alac"
+path = "targets/alac/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pcm"
+path = "targets/pcm/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

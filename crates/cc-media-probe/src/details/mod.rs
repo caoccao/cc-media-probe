@@ -22,6 +22,7 @@
 //! 163 of plan Phase 4, task 1, found missing for `details::flac`. The toy format's details of repository builds and
 //! fuzzing, the first known kind, came with the review of plan Phase 3, task 6.
 
+pub mod alac;
 mod codec_details;
 mod conflict;
 mod constants;
@@ -33,17 +34,24 @@ mod enumeration;
 mod exact_value;
 pub mod flac;
 mod format_details;
+mod header;
 mod lists;
 #[cfg(feature = "serde")]
 mod lowest_terms;
 mod observed_bound;
+pub mod opus;
 #[cfg(feature = "serde")]
 mod owner;
+pub mod pcm;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod shape;
 mod stored_value;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod toy;
 mod unrecognized;
+pub mod vorbis;
 
+pub use alac::AlacDetails;
 pub use codec_details::CodecDetails;
 pub use conflict::{Conflict, ConflictingValue};
 #[cfg(feature = "serde")]
@@ -60,10 +68,15 @@ pub(crate) use flac::{FlacValues, MD5_CHECKSUM_LENGTH};
 pub use format_details::FormatDetails;
 pub(crate) use lists::DetailLists;
 pub use observed_bound::{ObservedBound, ObservedValue};
+pub use opus::OpusDetails;
 #[cfg(feature = "serde")]
 pub(crate) use owner::detail_owners;
+pub use pcm::PcmDetails;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) use shape::Shape;
 pub use stored_value::StoredValue;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 #[doc(hidden)]
 pub use toy::{ToyDetails, ToyUndecodedTitle};
 pub use unrecognized::UnrecognizedDetails;
+pub use vorbis::VorbisDetails;

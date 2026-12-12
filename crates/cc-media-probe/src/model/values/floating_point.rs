@@ -74,7 +74,7 @@ impl FloatingPointValue {
   }
 
   /// The value of these bits at this width, as the serialized form gives them.
-  #[cfg(feature = "serde")]
+  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn from_bits(bits: u64, width: FloatingPointWidth) -> FloatingPointValue {
     FloatingPointValue { bits, width }
   }
@@ -110,6 +110,18 @@ impl FloatingPointValue {
   /// ```
   #[must_use]
   pub fn to_rational(&self) -> Option<Rational> {
+    let (numerator, exponent) = self.binary_parts()?;
+    let power = BINARY_BASE.checked_pow(u32::try_from(exponent.unsigned_abs()).ok()?)?;
+    if exponent < 0 {
+      Rational::new(numerator, power)
+    } else {
+      Rational::new(numerator.checked_mul(i64::try_from(power).ok()?)?, 1)
+    }
+  }
+
+  /// Signed significand and binary exponent, reduced when the exponent is negative. The exact
+  /// value builder uses the same decomposition beyond the normalized range.
+  pub(crate) fn binary_parts(&self) -> Option<(i64, i64)> {
     let value = self.to_f64();
     if !value.is_finite() {
       return None;
@@ -127,7 +139,7 @@ impl FloatingPointValue {
       )
     };
     if significand == 0 {
-      return Rational::new(0, 1);
+      return Some((0, 0));
     }
     let removable = i64::from(significand.trailing_zeros()).min(exponent.checked_neg()?.max(0));
     let significand = significand.checked_shr(u32::try_from(removable).ok()?)?;
@@ -138,12 +150,7 @@ impl FloatingPointValue {
     } else {
       magnitude
     };
-    let power = BINARY_BASE.checked_pow(u32::try_from(exponent.unsigned_abs()).ok()?)?;
-    if exponent < 0 {
-      Rational::new(numerator, power)
-    } else {
-      Rational::new(numerator.checked_mul(i64::try_from(power).ok()?)?, 1)
-    }
+    Some((numerator, exponent))
   }
 }
 

@@ -16,8 +16,8 @@
 */
 
 //! What a codec header gives the report beside its details (plan section 7.3, "Normalize"), which every codec's
-//! mapping shares and a container's walk takes over: the normalized fields that the header states, each of the
-//! provenance `Bitstream`, which the container sets beside its own declarations by the field guide's precedence, and
+//! mapping shares and a container's walk takes over: the normalized fields that the header states, with the
+//! provenance in the field guide, which the container sets beside its own declarations by the field guide's precedence, and
 //! the findings that the header gave (plan Phase 4, task 1).
 
 mod audio_header;

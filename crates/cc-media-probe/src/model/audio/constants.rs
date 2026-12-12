@@ -20,6 +20,12 @@
 
 /// The serialized name of `SampleEncoding::Integer`.
 pub const INTEGER_NAME: &str = "integer";
+/// The names of the G.711 encodings in the JSON guide, section 6.1.
+pub const A_LAW_NAME: &str = "a_law";
+pub const MU_LAW_NAME: &str = "mu_law";
+/// The ordering and normalization of RFC 8486 section 3.1.
+pub const ACN_NAME: &str = "acn";
+pub const SN3D_NAME: &str = "sn3d";
 /// The serialized name of `SampleEncoding::FloatingPoint`.
 pub const FLOATING_POINT_NAME: &str = "floating_point";
 /// The serialized name of `ByteOrder::LittleEndian`.
@@ -33,6 +39,10 @@ pub const OBJECTS_NAME: &str = "objects";
 pub const INTERMEDIATE_SPATIAL_FORMAT_NAME: &str = "intermediate_spatial_format";
 /// The serialized name of `ImmersiveKind::HeightChannels`.
 pub const HEIGHT_CHANNELS_NAME: &str = "height_channels";
+
+/// Field guide section 3.5, companded sample codes have no linear sample format.
+#[cfg(feature = "serde")]
+pub const COMPANDED_MESSAGE: &str = "A-law and µ-law samples have no signedness, byte order or linear bit depth";
 
 /// The message of a channel without an assigned position that names one (`api.md` section 6.6).
 #[cfg(feature = "serde")]

@@ -1,0 +1,18 @@
+description: QuickTime linear PCM with binary64 sample rate
+source: QuickTime File Format, Sound sample description version 2
+target: pcm
+representation: sound_description
+context: 6c70636d0000000038
+outcome: parsed
+length: 56
+---
+## QuickTime File Format, Sound sample description version 2
+00 02 00 00                 # version and revision
+00 00 00 00                 # vendor
+00 03 00 10 ff fe 00 00     # legacy constants
+00 01 00 00                 # legacy rate word
+00 00 00 48                 # extension offset 72
+40 e7 70 00 00 00 00 00     # 48000 Hz
+00 00 00 02 7f 00 00 00     # two channels and fixed word
+00 00 00 18 00 00 00 0e     # 24 bits, big-endian signed packed integer
+00 00 00 06 00 00 00 01     # six bytes and one frame per packet

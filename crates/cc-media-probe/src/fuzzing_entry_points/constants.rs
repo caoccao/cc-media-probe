@@ -24,10 +24,14 @@ use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 8] = [
+pub const TARGETS: [Target; 12] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
+  Target::Opus,
+  Target::Vorbis,
+  Target::Alac,
+  Target::Pcm,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -42,6 +46,14 @@ pub const TOY_CODEC: &str = "toy_codec";
 /// The name of the FLAC codec's target, with `_codec` since the native FLAC file's target of plan Phase 9 has the name
 /// of the format (section 6.1), as plan Phase 4, task 1, confirmed.
 pub const FLAC_CODEC: &str = "flac_codec";
+/// The Opus codec header.
+pub const OPUS: &str = "opus";
+/// The Vorbis codec header.
+pub const VORBIS: &str = "vorbis";
+/// The ALAC codec header.
+pub const ALAC: &str = "alac";
+/// The PCM codec header.
+pub const PCM: &str = "pcm";
 /// The name of detection's target.
 pub const DETECTION: &str = "detection";
 /// The name of the full public probe's target.
@@ -75,11 +87,30 @@ pub const METADATA_BLOCKS_CODE: u8 = 0;
 /// The code of the FLAC codec's configuration box in its target's input encoding.
 pub const CONFIGURATION_BOX_CODE: u8 = 1;
 
+/// Codec representations for Phase 4 task 3, in target-local code order.
+pub const IDENTIFICATION: u8 = 0;
+pub const COOKIE: u8 = 0;
+pub const LEGACY: u8 = 1;
+pub const WAVE: u8 = 0;
+pub const SOUND: u8 = 1;
+pub const PCM_BOX: u8 = 2;
+pub const OPUS_FORMS: &[(&str, u8)] = &[
+  ("identification_header", IDENTIFICATION),
+  ("configuration_box", CONFIGURATION_BOX_CODE),
+];
+pub const VORBIS_FORMS: &[(&str, u8)] = &[("identification_header", IDENTIFICATION)];
+pub const ALAC_FORMS: &[(&str, u8)] = &[("magic_cookie", COOKIE), ("legacy_cookie", LEGACY)];
+pub const PCM_FORMS: &[(&str, u8)] = &[
+  ("wave_format", WAVE),
+  ("sound_description", SOUND),
+  ("configuration_box", PCM_BOX),
+];
+
 /// The input bound of every target's encoding: the fuzz run's `-max_len` of 1 MiB (plan section 9.5), beyond which
 /// libFuzzer cuts a corpus file, so that a longer seed would never reach its target whole (section 6.2).
 pub const MAXIMUM_INPUT_LENGTH: usize = 1_048_576;
 
-/// The length of a codec target's context, the toy codec's and the FLAC codec's: the framing, then the packet's known
+/// The length of a codec target's context, after any sample entry code: the framing, then the packet's known
 /// length in 32 bits, big-endian, which is the bytes' own length in packet mode and 0 in stream mode (section 6.2).
 pub const CODEC_CONTEXT_LENGTH: usize = 5;
 /// The length of the packet length in a codec target's context.

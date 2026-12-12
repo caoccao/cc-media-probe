@@ -77,6 +77,8 @@ mod own_checks;
 #[cfg(test)]
 mod paths;
 #[cfg(test)]
+mod pcm_headers;
+#[cfg(test)]
 mod private_numbers;
 #[cfg(test)]
 mod protection_records;

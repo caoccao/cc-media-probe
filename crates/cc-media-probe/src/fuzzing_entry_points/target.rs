@@ -19,7 +19,9 @@
 //! target's encoding to its entry point (`docs/design/test-kit.md` section 6.3). Plan Phase 3, task 20, adds them, so
 //! that the seed check and the binaries of `fuzz/` run each target through one function.
 
-use super::constants::{DETECTION, FLAC_CODEC, ID3V2_SKIP, PROBE, READERS, TARGETS, TOY, TOY_CODEC, VALUES};
+use super::constants::{
+  ALAC, DETECTION, FLAC_CODEC, ID3V2_SKIP, OPUS, PCM, PROBE, READERS, TARGETS, TOY, TOY_CODEC, VALUES, VORBIS,
+};
 use super::flac_codec::flac_codec;
 use super::id3v2_skip::id3v2_skip;
 use super::public::{detection, probe};
@@ -39,6 +41,14 @@ pub enum Target {
   ToyCodec,
   /// The FLAC codec: a representation, a context and the bytes.
   FlacCodec,
+  /// The Opus header parser.
+  Opus,
+  /// The Vorbis header parser.
+  Vorbis,
+  /// The ALAC header parser.
+  Alac,
+  /// The PCM header parser.
+  Pcm,
   /// Detection: a file-name hint and the bytes.
   Detection,
   /// The full public probe: a file-name hint and the bytes. Every fixture with a target is its seed.
@@ -67,30 +77,29 @@ impl Target {
   /// The target's name, which is also its folder in `fuzz/corpus/` and its binary in `fuzz/`.
   #[must_use]
   pub fn name(self) -> &'static str {
-    match self {
-      Target::Toy => TOY,
-      Target::ToyCodec => TOY_CODEC,
-      Target::FlacCodec => FLAC_CODEC,
-      Target::Detection => DETECTION,
-      Target::Probe => PROBE,
-      Target::Readers => READERS,
-      Target::Values => VALUES,
-      Target::Id3v2Skip => ID3V2_SKIP,
-    }
+    self.route().0
   }
 
   /// The parser that a seed of the target is written for.
   #[must_use]
   pub fn parser(self) -> Parser {
+    self.route().1
+  }
+
+  fn route(self) -> (&'static str, Parser) {
     match self {
-      Target::Toy => Parser::ToyContainer,
-      Target::ToyCodec => Parser::ToyCodec,
-      Target::FlacCodec => Parser::FlacCodec,
-      Target::Detection => Parser::Detection,
-      Target::Probe => Parser::PublicProbe,
-      Target::Readers => Parser::Readers,
-      Target::Values => Parser::Values,
-      Target::Id3v2Skip => Parser::Id3v2Skip,
+      Target::Toy => (TOY, Parser::ToyContainer),
+      Target::ToyCodec => (TOY_CODEC, Parser::ToyCodec),
+      Target::FlacCodec => (FLAC_CODEC, Parser::FlacCodec),
+      Target::Opus => (OPUS, Parser::Opus),
+      Target::Vorbis => (VORBIS, Parser::Vorbis),
+      Target::Alac => (ALAC, Parser::Alac),
+      Target::Pcm => (PCM, Parser::Pcm),
+      Target::Detection => (DETECTION, Parser::Detection),
+      Target::Probe => (PROBE, Parser::PublicProbe),
+      Target::Readers => (READERS, Parser::Readers),
+      Target::Values => (VALUES, Parser::Values),
+      Target::Id3v2Skip => (ID3V2_SKIP, Parser::Id3v2Skip),
     }
   }
 }
@@ -102,6 +111,10 @@ pub fn run(target: Target, input: &[u8]) -> Reached {
     Target::Toy => toy(input),
     Target::ToyCodec => toy_codec(input),
     Target::FlacCodec => flac_codec(input),
+    Target::Opus => super::audio::opus(input),
+    Target::Vorbis => super::audio::vorbis(input),
+    Target::Alac => super::audio::alac(input),
+    Target::Pcm => super::audio::pcm(input),
     Target::Detection => detection(input),
     Target::Probe => probe(input),
     Target::Readers => readers(input),
@@ -116,7 +129,7 @@ mod tests {
 
   #[test]
   fn each_target_is_found_by_its_name_and_names_its_parser() {
-    assert_eq!(Target::all().len(), 8);
+    assert_eq!(Target::all().len(), 12);
     for &target in Target::all() {
       assert_eq!(Target::from_name(target.name()), Some(target));
     }
@@ -126,10 +139,14 @@ mod tests {
 
   #[test]
   fn each_target_reaches_its_parser_or_rejects_its_input_before_any() {
-    let inputs: [(Target, &[u8]); 8] = [
+    let inputs: [(Target, &[u8]); 12] = [
       (Target::Toy, b"CCToy\0\x01\0\0\0\0\x0cTITL\0"),
       (Target::ToyCodec, b"\x00\x01\x00\x00\x00\x00\x00\x02\x05\x05"),
       (Target::FlacCodec, b"\x00\x01\x00\x00\x00\x00\x80"),
+      (Target::Opus, b"\x00\x01\x00\x00\x00\x00\x01"),
+      (Target::Vorbis, b"\x00\x01\x00\x00\x00\x00\x01"),
+      (Target::Alac, b"\x00\x01\x00\x00\x00\x00\x01"),
+      (Target::Pcm, b"\x00\x01\x00\x00\x00\x00\x01"),
       (Target::Detection, b"\x00RIFF"),
       (Target::Probe, b"\x00RIFF"),
       (Target::Readers, b"\x00\x02\x00\x08\x01"),
@@ -143,6 +160,10 @@ mod tests {
     for target in [
       Target::ToyCodec,
       Target::FlacCodec,
+      Target::Opus,
+      Target::Vorbis,
+      Target::Alac,
+      Target::Pcm,
       Target::Detection,
       Target::Probe,
       Target::Readers,

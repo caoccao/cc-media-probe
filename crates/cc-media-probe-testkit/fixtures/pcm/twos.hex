@@ -1,0 +1,14 @@
+description: QuickTime signed big-endian stereo
+source: QuickTime File Format, Sound sample description version 0
+target: pcm
+representation: sound_description
+context: 74776f730000000014
+outcome: parsed
+length: 20
+---
+## QuickTime File Format, Sound sample description version 0
+00 00 00 00                 # version and revision
+00 00 00 00                 # vendor
+00 02 00 10                 # two channels, sample size 16
+00 00 00 00                 # compression identifier and packet size
+ac 44 00 00                 # 44100 Hz, 16.16

@@ -203,6 +203,9 @@ impl AudioInformation {
   /// read a two-channel stream with a layout of one position.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
+    if self.bit_depth.is_some() && self.sample_format.as_ref().is_some_and(SampleFormat::is_companded) {
+      return Err(super::constants::COMPANDED_MESSAGE);
+    }
     let fits = match (self.channel_count, &self.channel_layout) {
       (Some(count), Some(layout)) => u64::try_from(layout.channels().len()).is_ok_and(|positions| positions == count),
       _ => true,

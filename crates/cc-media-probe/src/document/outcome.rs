@@ -77,6 +77,6 @@ mod tests {
     assert_eq!(EntryOutcome::from_known_text("partial"), Some(EntryOutcome::Partial));
     assert_eq!(EntryOutcome::from_known_text("skipped"), None);
     // An enum whose only value so far is its catch-all knows no name.
-    assert_eq!(crate::model::AmbisonicChannelOrdering::from_known_text("acn"), None);
+    assert_eq!(crate::model::StereoLayout::from_known_text("other"), None);
   }
 }

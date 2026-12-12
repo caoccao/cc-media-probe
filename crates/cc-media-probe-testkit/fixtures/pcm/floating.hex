@@ -1,0 +1,11 @@
+description: PCM configuration for floating samples
+source: ISO/IEC 23003-5 section 5.1
+target: pcm
+representation: configuration_box
+context: 6670636d0000000006
+outcome: parsed
+length: 6
+---
+## ISO/IEC 23003-5 section 5.1
+00 00 00 00                 # version and flags zero
+00 40                       # format flags and PCM sample size

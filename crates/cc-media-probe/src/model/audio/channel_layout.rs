@@ -69,6 +69,23 @@ form_record! {
 }
 
 impl ChannelLayout {
+  /// Ambisonic components followed by an optional stereo pair (RFC 8486 sections 3.1 to 3.3).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn with_components(mut channels: Vec<ChannelPosition>, order: u64, components: u64, stereo: bool) -> Self {
+    channels.extend((0..components).map(|component| ChannelPosition {
+      ambisonic_component: Some(component),
+      unassigned: false,
+      ..ChannelPosition::without_assignment()
+    }));
+    if stereo {
+      channels.extend([Speaker::FrontLeft, Speaker::FrontRight].map(ChannelPosition::at_speaker));
+    }
+    Self {
+      channels,
+      ambisonics: Some(Ambisonics::of_order(order)),
+    }
+  }
+
   /// One position per channel, in stream order.
   #[must_use]
   pub fn channels(&self) -> &[ChannelPosition] {

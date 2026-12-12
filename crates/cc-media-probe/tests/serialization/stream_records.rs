@@ -34,7 +34,7 @@ fn reads(report: &Value) -> bool {
   serde_json::from_value::<MediaReport>(report.clone()).is_ok()
 }
 
-fn reads_stream(stream: &Value) -> bool {
+pub(super) fn reads_stream(stream: &Value) -> bool {
   serde_json::from_value::<Stream>(stream.clone()).is_ok()
 }
 
@@ -185,12 +185,16 @@ fn a_codec_candidate_names_a_description_that_its_stream_can_have() {
 
 /// An audio stream of FLAC whose header has that status, with details of those members.
 fn flac(status: &Value, members: &Value) -> Value {
-  let mut details = json!({ "kind": "flac", "conflicts": [], "observed_lower_bounds": [], "exact_values": [] });
+  codec_header("flac", status, members)
+}
+
+pub(super) fn codec_header(codec: &str, status: &Value, members: &Value) -> Value {
+  let mut details = json!({ "kind": codec, "conflicts": [], "observed_lower_bounds": [], "exact_values": [] });
   for (name, value) in members.as_object().unwrap() {
     details[name] = value.clone();
   }
   let mut stream = with(stream(0, "audio"), "header_status", status.clone());
-  stream["codec"]["codec"] = json!("flac");
+  stream["codec"]["codec"] = json!(codec);
   with(stream, "codec_details", details)
 }
 
@@ -324,4 +328,167 @@ fn a_newer_writer_reports_the_fields_of_a_configuration_version_that_it_reads() 
   ] {
     assert!(!reads(&newer_report(&unsupported, &members)), "{members}");
   }
+}
+
+#[test]
+fn the_audio_header_kinds_follow_their_versions_and_their_streams() {
+  let unsupported = json!({ "state": "identified", "identification": "unsupported_version" });
+  let parsed = json!({ "state": "parsed" });
+  let cut = json!({ "state": "partially_parsed_for_lack_of_bytes", "reason": { "kind": "truncated_input" } });
+  for (kind, prefix, future, extra) in [
+    (
+      "opus",
+      json!({"version": 1}),
+      json!({"version": 16}),
+      "output_channel_count",
+    ),
+    (
+      "opus",
+      json!({"configuration_version": 0}),
+      json!({"configuration_version": 1}),
+      "pre_skip",
+    ),
+    ("vorbis", json!({"version": 0}), json!({"version": 1}), "audio_channels"),
+    (
+      "alac",
+      json!({"frame_length": 4096}),
+      json!({"frame_length": 4096, "compatible_version": 1}),
+      "bit_depth",
+    ),
+    (
+      "alac",
+      json!({"wrapper_version": 0}),
+      json!({"wrapper_version": 1}),
+      "wrapper_flags",
+    ),
+    (
+      "pcm",
+      json!({"data_format": "6c70636d", "sound_version": 2}),
+      json!({"data_format": "6c70636d", "sound_version": 3}),
+      "audio_channels",
+    ),
+    (
+      "pcm",
+      json!({"data_format": "6970636d", "configuration_version": 0}),
+      json!({"data_format": "6970636d", "configuration_version": 1}),
+      "format_flags",
+    ),
+  ] {
+    assert!(reads_stream(&codec_header(kind, &cut, &prefix)));
+    assert!(!reads_stream(&codec_header(kind, &parsed, &prefix)));
+    assert!(!reads_stream(&codec_header(kind, &unsupported, &prefix)));
+    assert!(reads_stream(&codec_header(kind, &unsupported, &future)));
+    let extended = with(future, extra, json!(7));
+    assert!(!reads_stream(&codec_header(kind, &unsupported, &extended)));
+    let mut later = codec_header(kind, &parsed, &extended);
+    let read = serde_json::from_value::<Stream>(later.clone()).unwrap();
+    assert_eq!(
+      serde_json::to_value(read).unwrap()["codec_details"],
+      later["codec_details"]
+    );
+    later["codec"]["codec"] = json!("flac");
+    assert!(!reads_stream(&later));
+  }
+}
+
+#[test]
+fn audio_details_check_table_lengths_field_widths_and_alternative_forms() {
+  let parsed = json!({ "state": "parsed" });
+  let opus = json!({
+    "version": 1, "output_channel_count": 4, "pre_skip": 312, "input_sample_rate": 44100,
+    "output_gain": -256, "channel_mapping_family": 3, "stream_count": 1, "coupled_count": 1,
+    "demixing_matrix_rows": 4, "demixing_matrix_columns": 2
+  });
+  assert!(reads_stream(&codec_header("opus", &parsed, &opus)));
+  for (name, value) in [
+    ("configuration_version", json!(0)),
+    ("demixing_matrix_columns", json!(1)),
+    ("demixing_matrix_rows", json!(3)),
+    ("channel_mapping", json!("00010203")),
+    ("channel_mapping_family", json!(1)),
+    ("output_gain", json!(32768)),
+  ] {
+    assert!(!reads_stream(&codec_header(
+      "opus",
+      &parsed,
+      &with(opus.clone(), name, value)
+    )));
+  }
+  let future = with(opus.clone(), "channel_mapping_family", json!(240));
+  assert!(reads_stream(&codec_header("opus", &parsed, &future)));
+  let invalid = with(future.clone(), "demixing_matrix_columns", json!(3));
+  assert!(!reads_stream(&codec_header("opus", &parsed, &invalid)));
+  let mixed = with(future.clone(), "channel_mapping", json!("00010001"));
+  assert!(!reads_stream(&codec_header("opus", &parsed, &mixed)));
+  let mut prefix = future;
+  for key in ["demixing_matrix_rows", "demixing_matrix_columns"] {
+    prefix.as_object_mut().unwrap().remove(key);
+  }
+  let custom = with(prefix.clone(), "future_table", json!("ff"));
+  assert!(reads_stream(&codec_header("opus", &parsed, &custom)));
+  let wide = with(custom, "stream_count", json!(256));
+  assert!(!reads_stream(&codec_header("opus", &parsed, &wide)));
+  for (table, valid) in [("00010001", true), ("00", false)] {
+    let fields = with(prefix.clone(), "channel_mapping", json!(table));
+    assert_eq!(reads_stream(&codec_header("opus", &parsed, &fields)), valid);
+  }
+  for key in ["stream_count", "coupled_count"] {
+    prefix.as_object_mut().unwrap().remove(key);
+  }
+  assert!(reads_stream(&codec_header("opus", &parsed, &prefix)));
+  let wave = json!({
+    "format_tag": "65534", "channels": 2, "samples_per_second": 48000, "average_bytes_per_second": 288_000,
+    "block_alignment": 6, "bits_per_sample": 24, "extra_size": 22, "samples": 20, "channel_mask": 3,
+    "subformat": "0100000000001000800000aa00389b71",
+    "extra_format_bytes": "1400030000000100000000001000800000aa00389b71"
+  });
+  assert!(reads_stream(&codec_header("pcm", &parsed, &wave)));
+  for (name, value) in [
+    ("extra_size", json!(21)),
+    ("samples", json!(24)),
+    ("channel_mask", json!(1)),
+    ("subformat", json!("0300000000001000800000aa00389b71")),
+    ("data_format", json!("6970636d")),
+    ("sound_version", json!(0)),
+  ] {
+    assert!(!reads_stream(&codec_header(
+      "pcm",
+      &parsed,
+      &with(wave.clone(), name, value)
+    )));
+  }
+  let cut = json!({ "state": "partially_parsed_for_lack_of_bytes", "reason": { "kind": "truncated_input" } });
+  assert!(!reads_stream(&codec_header(
+    "vorbis",
+    &cut,
+    &json!({"version": 0, "audio_sample_rate": 48000})
+  )));
+  let invalid = json!({"wrapper_version": 0, "wrapper_flags": 16_777_216});
+  assert!(!reads_stream(&codec_header("alac", &cut, &invalid)));
+}
+
+#[test]
+fn an_exact_audio_clock_belongs_to_the_stream_and_excludes_a_normalized_rate() {
+  let cut = json!({ "state": "partially_parsed_for_lack_of_bytes", "reason": { "kind": "truncated_input" } });
+  let fields = json!({
+    "data_format": "6c70636d", "sound_version": 2, "revision_level": 0, "vendor": 0,
+    "always_3": 3, "always_16": 16, "always_minus_2": -2, "always_0": 0, "always_65536": 65536,
+    "structure_size": 72, "audio_sample_rate": {"width": "double", "bits": "4340000000000000"},
+    "exact_values": [{
+      "field": "sample_rate", "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
+      "numerator": "9007199254740992", "denominator": "1",
+      "inputs": [{"name": "audio_sample_rate_bits", "value": "4845873199050653696"}]
+    }]
+  });
+  let mut value = codec_header("pcm", &cut, &fields);
+  assert!(reads_stream(&value));
+  value["index"] = json!(1);
+  assert!(!reads_stream(&value));
+  value["index"] = json!(0);
+  value["audio"] = json!({"sample_rate": {"numerator": 48000, "denominator": 1}, "sample_rate_provenance": "declared"});
+  assert!(!reads_stream(&value));
+  value["codec_details"]["exact_values"] = json!([]);
+  assert!(!reads_stream(&value));
+  value["codec_details"]["audio_sample_rate"]["bits"] = json!("40e7700000000000");
+  assert!(reads_stream(&value));
 }

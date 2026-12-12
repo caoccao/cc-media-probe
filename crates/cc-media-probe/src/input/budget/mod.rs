@@ -36,8 +36,8 @@ pub(crate) use account::Budget;
 pub(crate) use constants::PART_REASON_CHARGE;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use constants::{
-  DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE,
-  STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
+  DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
+  REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
 };
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use limbs::Workspace;

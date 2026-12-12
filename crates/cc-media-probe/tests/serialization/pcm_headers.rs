@@ -1,0 +1,218 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! The stored and normalized forms of PCM (JSON guide sections 5.4, 7.5 and 8.2).
+
+use cc_media_probe::details::CodecDetails;
+use cc_media_probe::model::{AudioInformation, SampleFormat};
+use serde_json::{Value, json};
+
+use crate::fixtures::with;
+use crate::stream_records::{codec_header, reads_stream};
+
+fn details(fields: &Value) -> Value {
+  codec_header("pcm", &json!({"state": "parsed"}), fields)["codec_details"].take()
+}
+
+fn reads(fields: &Value) -> bool {
+  serde_json::from_value::<CodecDetails>(details(fields)).is_ok()
+}
+
+#[test]
+fn the_wave_format_tag_alone_is_an_unsigned_sixteen_bit_identifier() {
+  for (spelling, tag) in [("0", 0), ("1", 1), ("65534", 65534), ("65535", u16::MAX)] {
+    let written = details(&json!({"format_tag": spelling, "channels": 2}));
+    let read = serde_json::from_value::<CodecDetails>(written.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&read).unwrap(), written);
+    let CodecDetails::Pcm(header) = read else { panic!() };
+    assert_eq!(header.format_tag(), Some(tag));
+  }
+  for tag in [
+    json!(1),
+    json!("-1"),
+    json!("01"),
+    json!("+1"),
+    json!("65536"),
+    json!(" 1"),
+  ] {
+    assert!(!reads(&json!({"format_tag": tag})));
+  }
+  assert!(!reads(&json!({"format_tag": "1", "channels": "2"})));
+}
+
+#[test]
+fn the_last_extensible_field_completes_an_exactly_sized_extension() {
+  let cut = json!({"state": "partially_parsed_for_lack_of_bytes", "reason": {"kind": "truncated_input"}});
+  let mut fields = json!({
+    "format_tag": "65534", "channels": 2, "samples_per_second": 48000, "average_bytes_per_second": 288_000,
+    "block_alignment": 6, "bits_per_sample": 24, "extra_size": 22, "samples": 20, "channel_mask": 3
+  });
+  assert!(reads_stream(&codec_header("pcm", &cut, &fields)));
+  fields["subformat"] = json!("0100000000001000800000aa00389b71");
+  assert!(!reads(&fields));
+  assert!(!reads_stream(&codec_header("pcm", &cut, &fields)));
+  let extra = "1400030000000100000000001000800000aa00389b71";
+  assert!(reads(&with(fields.clone(), "extra_format_bytes", json!(extra))));
+  fields["extra_size"] = json!(23);
+  assert!(reads_stream(&codec_header("pcm", &cut, &fields)));
+  assert!(!reads(&with(fields.clone(), "extra_format_bytes", json!(extra))));
+  fields["extra_format_bytes"] = json!(format!("{extra}ff"));
+  assert!(reads_stream(&codec_header("pcm", &json!({"state": "parsed"}), &fields)));
+}
+
+#[test]
+fn future_layouts_still_check_known_widths() {
+  for version in [json!({"sound_version": 3}), json!({"configuration_version": 1})] {
+    let mut fields = with(version, "data_format", json!("6c70636d"));
+    fields["configuration_flags"] = json!(16_777_215);
+    fields["audio_sample_rate"] = json!({"width": "double", "bits": "40e7700000000000"});
+    assert!(reads(&fields));
+    assert!(!reads(&with(fields.clone(), "configuration_flags", json!(16_777_216))));
+    fields["audio_sample_rate"] = json!({"width": "single", "bits": "473b8000"});
+    assert!(!reads(&fields));
+  }
+}
+
+fn sound() -> Value {
+  json!({
+    "data_format": "6c70636d", "sound_version": 2, "revision_level": 0, "vendor": 0,
+    "always_3": 3, "always_16": 16, "always_minus_2": -2, "always_0": 0, "always_65536": 65536,
+    "structure_size": 72, "audio_sample_rate": {"width": "double", "bits": "40e7700000000000"},
+    "audio_channels": 2, "always_7f000000": 2_130_706_432, "constant_bits_per_channel": 24,
+    "format_specific_flags": 14, "constant_bytes_per_audio_packet": 6, "constant_frames_per_audio_packet": 1
+  })
+}
+
+#[test]
+fn a_contradictory_size_is_the_last_field_of_a_malformed_description() {
+  let parsed = json!({"state": "parsed"});
+  let fields = sound();
+  assert!(reads_stream(&codec_header("pcm", &parsed, &fields)));
+  for name in [
+    "always_3",
+    "always_16",
+    "always_minus_2",
+    "always_0",
+    "always_65536",
+    "always_7f000000",
+  ] {
+    let mut missing = fields.clone();
+    missing.as_object_mut().unwrap().remove(name);
+    assert!(!reads(&missing));
+  }
+  let mut broken = with(fields, "structure_size", json!(71));
+  assert!(!reads(&broken));
+  for name in [
+    "audio_sample_rate",
+    "audio_channels",
+    "always_7f000000",
+    "constant_bits_per_channel",
+    "format_specific_flags",
+    "constant_bytes_per_audio_packet",
+    "constant_frames_per_audio_packet",
+  ] {
+    broken.as_object_mut().unwrap().remove(name);
+  }
+  let malformed = json!({"state": "malformed", "reason": {"kind": "damaged_structure"}});
+  let cut = json!({"state": "partially_parsed_for_lack_of_bytes", "reason": {"kind": "truncated_input"}});
+  let wave = json!({
+    "format_tag": "65534", "channels": 2, "samples_per_second": 48000, "average_bytes_per_second": 192_000,
+    "block_alignment": 4, "bits_per_sample": 16, "extra_size": 21
+  });
+  let cookie = json!({
+    "frame_length": 4096, "compatible_version": 0, "bit_depth": 16, "first_tuning_parameter": 40,
+    "second_tuning_parameter": 10, "third_tuning_parameter": 14, "number_of_channels": 2, "maximum_run": 255,
+    "maximum_frame_bytes": 0, "average_bit_rate": 0, "sample_rate": 48000, "channel_layout_size": 23
+  });
+  for (kind, prefix, name, size) in [
+    ("pcm", broken, "structure_size", 72),
+    ("pcm", wave, "extra_size", 22),
+    ("alac", cookie, "channel_layout_size", 24),
+  ] {
+    assert!(reads_stream(&codec_header(kind, &malformed, &prefix)));
+    assert!(!reads_stream(&codec_header(kind, &parsed, &prefix)));
+    assert!(!reads_stream(&codec_header(kind, &cut, &prefix)));
+    assert!(reads_stream(&codec_header(
+      kind,
+      &cut,
+      &with(prefix, name, json!(size))
+    )));
+  }
+}
+
+fn beyond(binary: f64, numerator: &str, denominator: &str) -> Value {
+  let mut fields = sound();
+  fields["audio_sample_rate"]["bits"] = json!(format!("{:016x}", binary.to_bits()));
+  fields["exact_values"] = json!([{
+    "field": "sample_rate", "owner": {"kind": "stream", "index": 4, "chapter_path": []}, "stream": 4,
+    "numerator": numerator, "denominator": denominator,
+    "inputs": [{"name": "audio_sample_rate_bits", "value": binary.to_bits().to_string()}]
+  }]);
+  fields
+}
+
+#[test]
+fn a_standalone_description_checks_the_whole_binary_fraction_and_its_one_input() {
+  let fields = beyond(2.0_f64.powi(64), "18446744073709551616", "1");
+  assert!(reads(&fields));
+  for (name, value) in [
+    ("numerator", json!("18446744073709551617")),
+    ("numerator", json!("-18446744073709551616")),
+    ("denominator", json!("3")),
+    ("inputs", json!([])),
+  ] {
+    let mut broken = fields.clone();
+    broken["exact_values"][0][name] = value;
+    assert!(!reads(&broken));
+  }
+  let mut broken = fields.clone();
+  let input = &fields["exact_values"][0]["inputs"][0];
+  broken["exact_values"][0]["inputs"] = json!([input, input]);
+  assert!(!reads(&broken));
+  for (name, value) in [("value", "1"), ("name", "sample_rate")] {
+    let mut wrong = fields.clone();
+    wrong["exact_values"][0]["inputs"][0][name] = json!(value);
+    assert!(!reads(&wrong));
+  }
+  let clock = &fields["exact_values"][0];
+  assert!(!reads(&with(fields.clone(), "exact_values", json!([clock, clock]))));
+  assert!(!reads(&with(fields.clone(), "exact_values", json!([]))));
+  assert!(!reads(&with(sound(), "exact_values", json!([clock]))));
+  let mut small = beyond(2.0_f64.powi(-128), "1", "340282366920938463463374607431768211456");
+  assert!(reads(&small));
+  small["exact_values"][0]["denominator"] = json!("340282366920938463463374607431768211457");
+  assert!(!reads(&small));
+}
+
+#[test]
+fn companded_codes_have_no_linear_sample_properties() {
+  for encoding in ["a_law", "mu_law"] {
+    let format = json!({"encoding": encoding});
+    assert!(serde_json::from_value::<SampleFormat>(format.clone()).is_ok());
+    for (name, value) in [
+      ("signed", json!(false)),
+      ("signed", json!(true)),
+      ("byte_order", json!("big_endian")),
+    ] {
+      assert!(serde_json::from_value::<SampleFormat>(with(format.clone(), name, value)).is_err());
+    }
+    let audio = json!({"sample_format": format, "bit_depth": 8, "bit_depth_provenance": "declared"});
+    assert!(serde_json::from_value::<AudioInformation>(audio).is_err());
+  }
+  let future = json!({"encoding": "future", "signed": false, "byte_order": "little_endian"});
+  assert!(serde_json::from_value::<SampleFormat>(future).is_ok());
+}

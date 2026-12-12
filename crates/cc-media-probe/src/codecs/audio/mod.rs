@@ -15,6 +15,15 @@
 * limitations under the License.
 */
 
-//! The audio codecs' header parsers (plan section 7.2), one directory each: `flac/` since plan Phase 4, task 1.
+//! The audio codecs' header parsers (plan section 7.2), one directory each.
 
+pub(crate) mod alac;
+mod constants;
 pub(crate) mod flac;
+mod layout;
+pub(crate) mod opus;
+pub(crate) mod pcm;
+pub(crate) mod record;
+#[cfg(test)]
+mod tests;
+pub(crate) mod vorbis;
