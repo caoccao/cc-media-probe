@@ -24,6 +24,12 @@ use crate::model::ChannelLayout;
 /// The normalized audio fields that a codec header states, with the provenance of the codec or its container.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct AudioHeader {
+  /// The codec established by an MPEG audio header, including the resolution of object type 0x40.
+  pub(crate) codec: Option<crate::Codec>,
+  /// The coded profile and, where specified, its name.
+  pub(crate) profile: Option<crate::model::Profile>,
+  /// Output rate of an explicit extension, separate from the core rate.
+  pub(crate) output_sample_rate: Option<Rational>,
   /// The sample rate, in hertz.
   pub(crate) sample_rate: Option<Rational>,
   /// The number of channels that the decoder outputs.

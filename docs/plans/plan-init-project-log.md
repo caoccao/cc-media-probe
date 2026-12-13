@@ -14063,3 +14063,184 @@ The maintainer's review of revision 169, as staged, found three issues of low pr
 - The final document checks covered hygiene, Markdown links and specification tables. The staged diff still matched the one at the start of the review.
 
 **Open.** Revision 174 awaits the maintainer’s review of task 3. Task 4 covers AAC and MPEG audio after approval. The previous open items carry forward, including task 8’s H.264 continuation design. G4.1 remains pending through tasks 4 to 10 and the phase checks.
+
+## 2026-12-12 — Phase 4, task 3 approval at revision 174
+
+**Approved at `7b45073`.** The maintainer approved the Opus, Vorbis, ALAC and PCM parsers, the additive public details and sample encodings, the JSON contract and the handling of continuations, resource limits and malformed input. All five findings on revision 173 are resolved. All 1,288 library, serialization and surface tests passed in the maintainer’s review.
+
+**G4.1 remains open.** Task 4 can proceed. [Tasks 4 through 10 and the phase checks](plan-init-project.md#phase-4--codec-header-parsers-core-set) remain, including the H.264 continuation design in task 8.
+
+## 2026-12-12 — Phase 4, task 4, AAC and MPEG audio at revision 175
+
+**Scope.** The [fourth task](plan-init-project.md#phase-4--codec-header-parsers-core-set) follows approval of task 3 at `7b45073`. It covers the configuration of MPEG-4 audio, the ADTS header and the MPEG audio frame header. The public types and their JSON forms are available now. As agreed for Phase 4, the codec readers run in repository and fuzz builds until the first containers call them. Raw detection keeps its existing rules.
+
+**GS.2 approved.** The existing sources gave the trailing extension syntax without a complete description of how to reach it. The maintainer approved the [iTeh catalog text of ISO/IEC 14496-3:1999/Amd 1:2000/Cor 1:2001, replacement table 80](https://standards.iteh.ai/catalog/standards/iso/a24d1ab0-7d4a-47c0-88a1-4433ab3ebc31/iso-iec-14496-3-1999-amd-1-2000-cor-1-2001) as a secondary link for the general audio fields. The shorter PDF preview ends before that table. The new row in [the manifest](../specs/manifest.tsv) has retrieval `link`. The deferral of program configuration elements under G1.6 stands.
+
+**Maintainer decisions.**
+
+| Question | Decision |
+|---|---|
+| Which details hold a configuration for indication 0x40? | Keep the common fields in `AacDetails` for AAC, copy them into `MpegAudioDetails` for types 32 through 34 and give an unknown codec a separate configuration variant. |
+| Which additional types identify AAC? | Types 6, 17, 19, 20, 23 and 39 stop at the common fields, partial by design. |
+| When can a reader accept free format and MPEG 2.5? | When the caller supplies the boundary. Keep header properties and omit unsupported lengths or durations. Keep raw detection unchanged. |
+| When can implicit extensions affect the output? | Plain LC in a configuration or ADTS is partial by design. Leave the output channels absent when a mono core might expand to stereo. Use the explicit SBR clock even if PS is unresolved. |
+| Where does protected ADTS end? | Keep the position words and header CRC. Count the block CRCs in the declared minimum. The container owns payload availability and checksum verification. |
+| What status does the common prefix give? | For unknown types and layer configurations it gives partial by design. A later frame supplies layer properties. |
+| How do forbidden fields differ from damaged syntax? | Keep reserved values or forbidden Layer II pairs and warn, suppressing the affected properties. Failed synchronization and impossible declared lengths are malformed. |
+
+**Online and local source checks.**
+
+- [Table 1.15 of the 2009 amendment](https://cdn.standards.iteh.ai/samples/53944/df43eb467f3f4c9e935c26babad9de3d/ISO-IEC-14496-3-2009-Amd-1-2009.pdf) gives the escaped object types, hierarchical forms, optional field guards and two extension markers. [RFC 6416, sections 7.4.1.5 through 7.4.1.7](https://www.rfc-editor.org/rfc/rfc6416.html#section-7.4.1.5) and [ETSI TS 102 005, A.4.1.2](https://www.etsi.org/deliver/etsi_ts/102000_102099/102005/01.04.01_60/ts_102005v010401p.pdf) distinguish core and output properties. The approved saved MPEG-4 Audio tables give the named object types and speaker order.
+- [US 7,039,850 B2, columns 4 and 5](https://patents.google.com/patent/US7039850B2/en) places 16-bit positions before the header CRC and measures them from the start of the first raw block. The [ADTS description](../specs/iso-iec/iso-iec-13818-7.md#2-adts-header) records the minimum sizes.
+- [MP4RA](https://mp4ra.org/registered-types/object-types) and [RFC 6381, section 3.3](https://www.rfc-editor.org/rfc/rfc6381.html#section-3.3) give the indications and codec string. [RFC 2250, section 3.2](https://www.rfc-editor.org/rfc/rfc2250.html#section-3.2) describes the frame header. The approved [MPEG-1](../specs/iso-iec/iso-iec-11172-3.md) and [MPEG-2](../specs/iso-iec/iso-iec-13818-3.md) descriptions give the rate and mode tables, slots and sample counts, including the gap for MPEG 2.5 Layer III.
+
+**Implementation.** The record parser reads bit fields and carries the unused bits of a loaded byte across optional boundaries. This lets a stream end exactly at its work limit or resume at the next marker. A recognized identifier can leave four bits at the end of a record. The next object type requires at least five, and an escape requires the following six. Tests distinguish all three cases. The continuation charges are 160 bytes for AAC and 96 for a layer frame.
+
+The three new `CodecDetails` variants expose whole fields through a cut. The [JSON contract](../guide/json-output.md#83-aac-and-mpeg-audio) checks canonical identifiers, selected branches, status and derived quantities. The unknown type uses `AudioSpecificConfigurationDetails` with `Codec::Unknown`. An explicit type 22 extension retains both channel codes and leaves the output assignment open. Detection and the readers share the tables and arithmetic in `utilities/mpeg_audio`. A frame rate in bits per second stays in its details. The ISO caller can resolve the object type within the enclosing support level and derive the codec string from the outer type.
+
+**Fixtures and docs.** The nine `aac_codec` fixtures and five `mpeg_audio_codec` fixtures include direct header assertions and probe expectations. Expectations were generated in a disposable copy. The fixture trees matched after adding only the new cases. The two targets bring the fuzz workflow to 14. The plan, technical designs, guides, specification map and coverage rows, package contents and changelog reflect this task. No existing public probe expectation changed.
+
+**Verification.**
+
+- The first checks caught abbreviated names, duplicated code in the target dispatch, a stale target count and a test missing the required reason for malformed syntax. All were corrected. The focused run now includes 78 audio tests, with every two- and three-piece split, one-byte deliveries, every cut, exact budgets and oversized packets.
+- All 177 script tests and 2,419 all-feature workspace tests passed. These include 990 library, 73 golden, 299 serialization and 19 surface tests.
+- Outside the repository marker, Clippy passed for the library with no features, Serde only, the defaults and all features, the all-feature CLI and the all-feature library on the Windows target. The fuzz configuration passed with no features, the defaults and all features.
+- The seed check populated the corpus in the disposable copy. The pinned nightly passed 500,000 executions per new target on the final code, one million in total.
+- Both workspaces passed `cargo deny --locked check`. The existing warnings about two versions of `syn`, the `miniz_oxide` manifest entry outside the repository build and the macOS linker’s unwind table remain.
+- Two extra tests in the disposable copy used the same parser and assembler comparison on all 65,536 possible two-byte configuration inputs and all 2,097,152 synchronized 32-bit MPEG audio headers. All passed. These checks cover delivery parity and consistent typed details, including warnings for reserved patterns. The disposable copy was removed.
+- `node scripts/check.ts` passed on the final code. All 1,961 tests without zlib and 1,311,972 robustness probes passed. There were zero duplicate groups, structure findings or pure Rust findings. Documentation and packaging passed. Line coverage was 98.52% for the library and 97.54% for the CLI. The areas were `codecs/` 98.94%, `detect/` 98.93%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.15%.
+- The final documentation checks covered hygiene, Markdown links and specification tables. The index remains unchanged.
+
+**Open.** Revision 175 awaits review of Phase 4, task 4. Task 5 covers Dolby and DTS after approval. G4.1 remains open through tasks 5 to 10 and phase-wide verification, including the H.264 continuation design in task 8.
+
+## 2026-12-13 — Phase 4, first review of task 4 at revision 176
+
+**Scope.** The maintainer reported five findings against revision 175. This revision addresses all five within [task 4](plan-init-project.md#phase-4--codec-header-parsers-core-set). The staged revision stays intact. The changes are in the working tree.
+
+**Maintainer decisions.**
+
+- Until the first audio object type is complete, report `Codec::Unknown` with empty `AudioSpecificConfigurationDetails`. This agrees with the registry. ADTS already identifies AAC. Neither representation counts framing as a completed field.
+- Accept `parsed` from a newer writer when all known fields are complete and consistent. This applies even to plain LC. The current writer keeps reporting its own limits. This follows the [same-major compatibility rule](../guide/json-output.md#9-compatibility).
+
+**Source checks.** [Replacement table 80](https://standards.iteh.ai/catalog/standards/iso/a24d1ab0-7d4a-47c0-88a1-4433ab3ebc31/iso-iec-14496-3-1999-amd-1-2000-cor-1-2001) gives the general audio fields before a trailing extension. [Table 1.15 of the 2009 amendment](https://cdn.standards.iteh.ai/samples/53944/df43eb467f3f4c9e935c26babad9de3d/ISO-IEC-14496-3-2009-Amd-1-2009.pdf) distinguishes the two type 22 branches and the bit requirements of the optional markers. [RFC 6381, section 3.3](https://www.rfc-editor.org/rfc/rfc6381.html#section-3.3) explains the role of the audio object type for indication 40. [RFC 6416, section 7.4.1.7](https://www.rfc-editor.org/rfc/rfc6416.html#section-7.4.1.7) gives the mono core for parametric stereo. The [ADTS](../specs/iso-iec/iso-iec-13818-7.md#2-adts-header) and [MPEG audio](../specs/iso-iec/iso-iec-11172-3.md) descriptions give the bit widths. The protected ADTS words follow [US 7,039,850 B2](https://patents.google.com/patent/US7039850B2/en). No new specification source was needed.
+
+**Findings and changes.**
+
+1. A short extension could keep the entire AAC prefix buffered. The stream now releases the prefix through a recognized first marker before attempting the extension, carrying the unused bits and counting the next request from the remaining bytes. The fixed charge stays at 160 bytes. The `sync-extension` fixture succeeds at 162, 163 and 164 bytes across delivery splits.
+2. A hierarchical core or trailing extension of type 22 suppresses the output count and layout as soon as its type is known. The available codes, core count and clock survive. A separate regression test ensures that a conflict between explicit PS and two core channels still warns.
+3. The assembler initializes the representation before delivery. Mapping and detail construction use the same codec decision. A cut at `F8` leaves the first type incomplete and the configuration empty. A cut in ADTS synchronization keeps AAC details. Both use the header state for no complete fields.
+4. The JSON reader verifies that a prefix can end on a byte boundary. It accounts for synchronization bits, escaped types, explicit frequencies, delays, conditional flags and both extension paths. A complete version in the second byte of ADTS or a layer frame requires the layer and protection flag. A cut within synchronization can precede every field.
+5. The reader permits a later writer to finish deferred syntax while checking all known fields. Tests cover a program configuration, plain LC, ADTS, layer configurations and unknown types, including inconsistent and incomplete records.
+
+The [plan](plan-init-project.md), [field guide](../guide/fields.md#54-mpeg-audio), [JSON contract](../guide/json-output.md#83-aac-and-mpeg-audio), architecture, API, limits, test kit and changelog reflect these changes. Public probe expectations and raw detection are unchanged.
+
+**Verification.**
+
+- The focused runs passed all 81 audio tests and eight MPEG audio serialization tests. The regressions include the original 164-byte case, every two- and three-piece split and one-byte delivery of two extensions across storage limits, and positive and negative JSON cases.
+- All 177 script tests and 2,425 all-feature workspace tests passed. These include 993 library, 73 golden, 302 serialization and 19 surface tests.
+- A disposable copy exercised 576 AAC configurations with 4,724 prefixes and 232,178 split deliveries. It varied the core delay, flags, frequencies, extension types and storage limit. The stored fields, statuses and JSON round trips agreed across deliveries at each limit. Another test compared all 65,536 two-byte configurations. Its first comparison used different limits for a short stream and its packet. A request past the stream limit can exhaust storage before the end is known. The corrected test compared outcomes at equal limits and verified the retained fields across limits. All cases passed.
+- Outside the repository build, Clippy passed for no features, Serde only, the defaults and all features, the all-feature CLI and the all-feature library on the Windows target. It also passed with the fuzz configuration for no features, defaults and all features.
+- The seed check populated the disposable corpus. The pinned nightly ran 500,000 inputs each for `aac_codec` and `mpeg_audio_codec` on the final code without a failure. The disposable copy was removed.
+- Both workspaces passed `cargo deny --locked check`. The existing warnings about two versions of `syn`, the `miniz_oxide` manifest entry outside the repository build and the macOS linker’s unwind table remain.
+- `node scripts/check.ts` passed on the final code. All 1,967 tests without zlib and 1,311,972 robustness probes passed. There were zero duplicate groups, structure findings or pure Rust findings. Documentation and packaging passed. Line coverage was 98.51% for the library and 97.54% for the CLI. The areas were `codecs/` 98.97%, `detect/` 98.93%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.15%.
+- Hygiene, Markdown links, specification tables and `git diff --check` passed. The staged diff has the same SHA-256 digest as before the review.
+
+**Open.** Revision 176 awaits review of Phase 4, task 4. Task 5 covers Dolby and DTS after approval. G4.1 remains open through tasks 5 to 10 and phase-wide verification, including the H.264 continuation design in task 8.
+
+## 2026-12-13 — Phase 4, second review of task 4 at revision 177
+
+**Scope.** The five cases from revision 175 passed review. The maintainer reported five further issues in staged revision 176. This revision addresses them in the working tree for [Phase 4, task 4](plan-init-project.md#phase-4--codec-header-parsers-core-set).
+
+**Maintainer decisions.**
+
+- Stop a protected ADTS frame at byte five if the first ten length bits already prove the frame too short. Omit the unfinished length even when byte six is available so every delivery retains the same fields.
+- Accept fields supplied by a newer writer after a deferred program configuration. Require the known order, flags and widths. The older reader need not recognize a member for the intervening element.
+- Reject a truncated status for every complete ADTS or MPEG layer frame header. Keep the existing compatibility rule for `AudioSpecificConfig`, where additional syntax can follow.
+
+**Source checks.** The [ADTS field table](https://wiki.multimedia.cx/index.php/ADTS) places a 13-bit length after 30 bits and includes the CRC in the declared length. [US 7,039,850 B2](https://patents.google.com/patent/US7039850B2/en) gives the protected header words. [Replacement table 80](https://standards.iteh.ai/catalog/standards/iso/a24d1ab0-7d4a-47c0-88a1-4433ab3ebc31/iso-iec-14496-3-1999-amd-1-2000-cor-1-2001) places the program configuration before `extensionFlag3`. [Table 1.15](https://cdn.standards.iteh.ai/samples/53944/df43eb467f3f4c9e935c26babad9de3d/ISO-IEC-14496-3-2009-Amd-1-2009.pdf) gives the eleven-bit identifier, five-bit object type threshold and twelve-bit PS test. [RFC 6416, sections 7.4.1.6 and 7.4.1.7](https://www.rfc-editor.org/rfc/rfc6416.html#section-7.4.1.6) describes PS and its mono core. The [MPEG audio description](../specs/iso-iec/iso-iec-11172-3.md) gives the four-byte header. All checks used existing sources.
+
+**Findings and changes.**
+
+1. The ADTS reader compares the first ten bits of `frame_length` to the high bits of the minimum before requesting byte six. For `FF F0 50 80 00` the maximum is seven bytes and the minimum is nine. The result is malformed, the length is absent and normalized properties are suppressed. Seven bytes are still possible without protection.
+2. The assembler now supplies the length of the current buffer when asking whether the next call needs to examine bytes. The AAC continuation includes any unused bits. The reader can settle `0B 10 00` at the stream end with two work units. As soon as enough bytes arrive to hold the optional field, normal accounting resumes. Continuation charges and header storage limits are unchanged.
+3. The JSON reader accepts later signaling after channel configuration zero. It checks the known fields without inferring an exact bit offset across the deferred element. A set extension flag requires a clear `extension_flag_3` before a trailing marker. The binary parser still stops at the program configuration under G1.6.
+4. The reader distinguishes a complete frame header from a configuration with possible additional fields. The final CRC when required and the derived ADTS flag must be present. Even when implicit signaling remains uncertain, a complete frame header cannot be `partially_parsed_for_lack_of_bytes`.
+5. PS with explicit SBR absence produces its own warning before channel assignment. The input `13 40 56 E5 54 88` now reports both `aac.channel_configuration` and `aac.parametric_stereo`. Unknown core count alone does not establish a conflict.
+
+The plan, design documents, [field guide](../guide/fields.md#54-mpeg-audio), [JSON guide](../guide/json-output.md#83-aac-and-mpeg-audio), architecture, specification descriptions and changelog reflect the changes. Public probe expectations and raw detection are unchanged.
+
+**Verification.**
+
+- Before implementation, the regression tests reproduced the findings in three audio and three JSON tests. The final focused runs passed 83 audio tests and nine MPEG audio serialization tests.
+- A disposable copy checked all 65,536 ADTS combinations of length, protection and block count. It checked the decisive byte, stored fields, tight work and storage limits, and whole and single-byte deliveries in both framing modes. All passed. A second test covered 6,144 optional marker cases, including 3,584 too short to fit. All passed.
+- Clippy passed outside the repository build for no features, Serde only, the defaults and all features, the all-feature CLI and the all-feature library on the Windows target. It also passed with the fuzz configuration for no features, defaults and all features.
+- The seed check populated the disposable corpus. The pinned nightly ran 500,000 inputs each for `aac_codec` and `mpeg_audio_codec` without a failure. The temporary copy was removed.
+- Both workspaces passed `cargo deny --locked check`. The existing warnings about two versions of `syn`, the `miniz_oxide` manifest entry outside the repository build and the macOS linker's unwind table remain.
+- All 177 script tests and 2,428 all-feature workspace tests passed. These include 995 library, 73 golden, 303 serialization and 19 surface tests.
+- `node scripts/check.ts` passed. The run without zlib passed all 1,970 tests. All 1,311,972 robustness probes passed. There were zero duplicate groups, structure findings or pure Rust findings. Documentation and packaging passed. Line coverage was 98.50% for the library and 97.54% for the CLI. The areas were `codecs/` 98.97%, `detect/` 98.93%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.15%.
+- Hygiene, Markdown links, specification tables and both staged and unstaged diff checks passed. The SHA-256 digest of the staged diff matches the one taken before this review.
+
+**Open.** Revision 177 awaits review of Phase 4, task 4. Task 5 covers Dolby and DTS after approval. G4.1 remains open through tasks 5 to 10 and phase-wide verification, including the H.264 continuation design in task 8.
+
+## 2026-12-13 — Phase 4, third review of task 4 at revision 178
+
+**Scope.** The five cases from revision 176 passed review. The maintainer reported four findings in staged revision 177. This revision addresses all four in the working tree for [Phase 4, task 4](plan-init-project.md#phase-4--codec-header-parsers-core-set).
+
+**Maintainer decisions.**
+
+- A matching PS identifier still requires work to read its flag. If that work is unavailable, report exhaustion and preserve the preceding fields without a PS flag.
+- A complete header with a reserved value may carry `malformed` in JSON. The maintainer clarified that this allowance covers reserved and forbidden codes, incompatible Layer II rate and mode pairs and invalid ADTS block positions. The binary readers still retain these fields and warn.
+
+**Source checks.** [Table 1.15](https://cdn.standards.iteh.ai/samples/53944/df43eb467f3f4c9e935c26babad9de3d/ISO-IEC-14496-3-2009-Amd-1-2009.pdf) requires twelve available bits before reading the eleven-bit PS identifier. The flag follows only a match. [Replacement table 80](https://standards.iteh.ai/catalog/standards/iso/a24d1ab0-7d4a-47c0-88a1-4433ab3ebc31/iso-iec-14496-3-1999-amd-1-2000-cor-1-2001) places `extensionFlag3` after the program configuration when `extensionFlag` is set. [US 7,039,850 B2](https://patents.google.com/patent/US7039850B2/en) describes the protected ADTS words. The [ADTS field table](../specs/iso-iec/iso-iec-13818-7.md#2-adts-header) and [MPEG audio tables](../specs/iso-iec/iso-iec-11172-3.md) give the length and field restrictions. Where live lookups failed, the approved local material remained available, including the MPEG frame header snapshot. No new source or dependency was needed.
+
+**Findings and changes.**
+
+1. An unprotected ADTS frame can always reach seven bytes until the last three length bits arrive. Request all thirteen bits together. The seven-byte fixture fits eleven work units whether it arrives as four and three bytes or four, one and two bytes, in packet and stream mode. A protected frame still stops at byte five if the first ten bits prove it too small.
+2. The assembler supplies the buffered byte count separately from the slice the work limit permits the parser to examine. A suffix counted while waiting for enough bits remains available for its first examination. For `13 10 56 E5 98 00 00`, the seventh byte establishes room for PS and six examined bytes rule out the identifier. For the matching fixture six units preserve the SBR flag and frequency and report `WorkUnits` without PS.
+3. A parsed program configuration with `extension_flag` true requires `extension_flag_3` even when no trailing identifier follows. A writer deferring the element may omit that field.
+4. The JSON reader rejects `malformed` on a valid complete frame, including free format. The frame checks share the binary readers' field rules. A damaged prefix can still establish malformed syntax before the last word.
+
+The plan, API, limits, test design, architecture, [field guide](../guide/fields.md#54-mpeg-audio), [JSON guide](../guide/json-output.md#83-aac-and-mpeg-audio), ADTS description and changelog reflect these changes. Public probe expectations and raw detection are unchanged.
+
+**Verification.**
+
+- Two audio and three serialization regression tests failed on revision 177 before the fixes. The final focused run passed 86 audio tests and ten MPEG audio serialization tests.
+- A disposable copy checked 65,536 ADTS length, protection and block-count combinations, 8,192 combinations of the other ADTS header fields, 4,096 ADTS position triples and 16,384 MPEG frame combinations. All passed.
+- All 4,096 PS identifier and flag combinations passed at six and seven work units. Another sweep covered 6,144 optional markers, including 3,584 too short to fit. Its initial comparison included unused continuation bits after termination. In the 2,560 cases that exhausted work, the split delivery had saved bits before stopping. The repeat comparison verified identical status, codec and every reported field across deliveries. A terminated parser never uses that saved state again.
+- Clippy passed outside the repository build for no features, Serde only, the defaults and all features, the all-feature CLI and the all-feature library on the Windows target. It also passed with the fuzz configuration for no features, defaults and all features.
+- The seed check populated the disposable corpus. The pinned nightly ran 500,000 inputs each for `aac_codec` and `mpeg_audio_codec` without a failure.
+- Both workspaces passed `cargo deny --locked check`. The existing warnings about two versions of `syn`, the `miniz_oxide` manifest entry outside the repository build and the macOS linker's unwind table remain.
+- All 177 script tests and 2,432 all-feature workspace tests passed. These include 998 library, 73 golden, 304 serialization and 19 surface tests.
+- `node scripts/check.ts` passed. The run without zlib passed all 1,974 tests. All 1,311,972 robustness probes passed. There were zero duplicate groups, structure findings or pure Rust findings. Documentation and packaging passed. Line coverage was 98.49% for the library and 97.54% for the CLI. The areas were `codecs/` 98.92%, `detect/` 98.93%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.15%.
+- The disposable copy was removed. Hygiene, Markdown links, specification tables and both staged and unstaged diff checks passed. The SHA-256 digest of the staged diff matches the one taken before this review.
+
+**Open.** Revision 178 awaits review of Phase 4, task 4. Task 5 covers Dolby and DTS after approval. G4.1 remains open through tasks 5 to 10 and phase-wide verification, including the H.264 continuation design in task 8.
+
+## 2026-12-13 — Phase 4, fourth review of task 4 at revision 179
+
+**Scope.** The four regression cases from revision 177 passed review. The maintainer reported three findings in staged revision 178. This revision addresses all three in the working tree for [Phase 4, task 4](plan-init-project.md#phase-4--codec-header-parsers-core-set).
+
+**Maintainer decision.** Use `aac.extension_sampling_frequency_index` for a reserved extension index and `aac.extension_sampling_frequency` for an explicit extension frequency of zero. Keep the existing core warnings, including `audio.sample_rate_zero`.
+
+**Source checks.** [Table 1.15](https://cdn.standards.iteh.ai/samples/53944/df43eb467f3f4c9e935c26babad9de3d/ISO-IEC-14496-3-2009-Amd-1-2009.pdf) distinguishes both frequency indices and their explicit values. It checks the remaining length separately for the extension identifier, the object type and the PS marker. The [frequency table](../specs/iso-iec/iso-iec-14496-3.md#3-sampling-frequency-index) reserves indices 13 and 14. The [ADTS header table](https://wiki.multimedia.cx/index.php/ADTS) places the first two bits of the thirteen-bit frame length in byte four. [US 7,039,850 B2](https://patents.google.com/patent/US7039850B2/en) describes the CRC and block positions. The checks used approved sources. No gate changed.
+
+**Findings and changes.**
+
+1. AAC saves the unused bits, completed fields and packet offset when the packet length is still unknown. The assembler retains the packet, counts only the suffix and the unused bits for the availability test, and applies the examination allowance after the saved prefix. A packet containing `0B 10 00` split after byte two needs two work units even when a separate empty delivery announces the end.
+2. The ADTS reader uses the two length bits already in byte four. Either bit set guarantees at least 2,048 bytes. Only a protected header with both bits clear needs a separate byte-five test. The protected header `FF F0 50 81 00 1F FC 00 00` fits thirteen work units when delivered as four and five bytes or four, one and four bytes in both framing modes.
+3. For `2B 16 88 00`, extension index 13 now warns on the extension and the core clock remains 24 kHz. Either hierarchical or trailing signaling can give a reserved index or explicit zero. The reader keeps the raw fields and warns independently for each affected clock.
+
+The plan, API, limits, test design, architecture, [field guide](../guide/fields.md#54-mpeg-audio) and AAC specification descriptions reflect the changes. Public probe output, the JSON representation and raw detection are unchanged.
+
+**Verification.**
+
+- All three new regression tests reproduced the findings before the fixes. An initial change saved the completed Opus matrix at the start of its coefficients while waiting for the end of a packet. The existing Opus test caught the mismatch. Packet saves now require the stored offset to match the reader's current position. All 89 focused audio tests passed.
+- A disposable copy checked 524,288 combinations of PS identifiers, flags, work limits and packet splits, 6,144 optional marker cases and 13,536 frequency and packet split cases. All passed. It also checked 65,536 ADTS length, protection and block-count combinations, including tight work limits for both delivery patterns when a separate byte-five check cannot help. All passed.
+- Clippy passed outside the repository build for no features, Serde only, the defaults and all features, the all-feature CLI and the all-feature library on the Windows target. It also passed with the fuzz configuration for no features, defaults and all features.
+- The seed check populated the disposable corpus. The pinned nightly ran 500,000 inputs each for `aac_codec` and `mpeg_audio_codec` without a failure. The temporary copy was removed.
+- Both workspaces passed `cargo deny --locked check`. The existing warnings about two versions of `syn`, the `miniz_oxide` manifest entry outside the repository build and the macOS linker's unwind table remain.
+- All 177 script tests and 2,435 all-feature workspace tests passed. These include 1,001 library, 73 golden, 304 serialization and 19 surface tests.
+- `node scripts/check.ts` passed. The run without zlib passed all 1,977 tests. All 1,311,972 robustness probes passed. There were zero duplicate groups, structure findings or pure Rust findings. Documentation and packaging passed. Line coverage was 98.50% for the library and 97.54% for the CLI. The areas were `codecs/` 98.99%, `detect/` 98.93%, `input/` 98.45%, `registry/` 98.50%, `tags/` 100% and `utilities/` 98.15%.
+- Hygiene, Markdown links, specification tables and both staged and unstaged diff checks passed. The SHA-256 digest of the staged diff matches the one taken before this review.
+
+**Open.** Revision 179 awaits review of Phase 4, task 4. Task 5 covers Dolby and DTS after approval. G4.1 remains open through tasks 5 to 10 and phase-wide verification, including the H.264 continuation design in task 8.

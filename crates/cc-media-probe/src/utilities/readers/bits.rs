@@ -87,6 +87,21 @@ impl FieldOrder for LeastSignificantFirst {
   const ORDER: BitOrder = BitOrder::LeastSignificantFirst;
 }
 
+/// Bits already fetched at a boundary of a plain, most-significant-first bitstream.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct BitRemainder {
+  current: u8,
+  unread: u32,
+}
+
+impl BitRemainder {
+  /// New bytes required to complete a field starting in this remainder.
+  pub(crate) fn bytes_for(self, width: u32) -> usize {
+    let extra = width.saturating_sub(self.unread).div_ceil(u8::BITS);
+    usize::try_from(extra).unwrap_or(usize::MAX)
+  }
+}
+
 /// A reader of fields of bits from bytes in memory, from the first bit of their first byte, in `Order`.
 #[derive(Clone, Debug)]
 pub(crate) struct BitReader<'bytes, Order> {
@@ -110,6 +125,23 @@ impl<'bytes> BitReader<'bytes, MostSignificantFirst> {
   /// A reader of `bytes` whose fields come most significant bit first.
   pub(crate) fn most_significant_first(bytes: &'bytes [u8]) -> BitReader<'bytes, MostSignificantFirst> {
     BitReader::of(bytes, false)
+  }
+
+  /// Save the unused part of a byte so the next delivery need not repeat it.
+  pub(crate) fn remainder(&self) -> BitRemainder {
+    BitRemainder {
+      current: if self.unread == 0 { 0 } else { self.current },
+      unread: self.unread,
+    }
+  }
+
+  /// Start a plain bitstream with the remainder of an earlier byte.
+  pub(crate) fn resume(bytes: &'bytes [u8], remainder: BitRemainder) -> Self {
+    Self {
+      current: remainder.current,
+      unread: remainder.unread,
+      ..Self::most_significant_first(bytes)
+    }
   }
 
   /// A reader of `bytes`, the payload of a NAL unit after its header, most significant bit first, which skips each
@@ -138,6 +170,11 @@ impl<'bytes, Order: FieldOrder> BitReader<'bytes, Order> {
       unread: 0,
       zeros: 0,
     }
+  }
+
+  /// Bytes fetched so far, including a partially consumed byte.
+  pub(crate) fn loaded(&self) -> usize {
+    self.next
   }
 
   /// The next bit.

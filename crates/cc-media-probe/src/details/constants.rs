@@ -17,6 +17,9 @@
 
 //! The serialized kinds of the shared detail types (`json-output.md` sections 6.2 and 8).
 
+/// The common configuration of an object type with no recognized codec.
+pub(super) const AUDIO_SPECIFIC_CONFIGURATION: &str = "audio_specific_configuration";
+
 /// The serialized kind of `ObservedValue::Count`, also the name of the member that holds the count.
 pub const COUNT_KIND: &str = "count";
 /// The serialized kind of `ObservedValue::Time`, also the name of the member that holds the time.

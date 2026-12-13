@@ -35,7 +35,7 @@ mod exp_golomb;
 mod fixed_point;
 mod integers;
 
-pub(crate) use bits::{BitOrder, BitReader, FieldOrder, LeastSignificantFirst, MostSignificantFirst};
+pub(crate) use bits::{BitOrder, BitReader, BitRemainder, FieldOrder, LeastSignificantFirst, MostSignificantFirst};
 pub(crate) use bytes::ByteReader;
 pub(crate) use constants::FOUR_CHARACTER_CODE_LENGTH;
 pub(crate) use error::ReadError;

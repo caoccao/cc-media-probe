@@ -78,6 +78,20 @@ doc = false
 bench = false
 
 [[bin]]
+name = "aac_codec"
+path = "targets/aac_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mpeg_audio_codec"
+path = "targets/mpeg_audio_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

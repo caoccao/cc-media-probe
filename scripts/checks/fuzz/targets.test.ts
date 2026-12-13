@@ -55,6 +55,8 @@ test('reads the targets of the fuzz workspace from its manifest', () => {
     'vorbis',
     'alac',
     'pcm',
+    'aac_codec',
+    'mpeg_audio_codec',
     'detection',
     'probe',
     'readers',

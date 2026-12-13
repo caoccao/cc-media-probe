@@ -73,6 +73,7 @@ mod hexadecimal;
 mod id3v2_skip;
 #[cfg(all(feature = "zlib", any(fuzzing, cc_media_probe_repository)))]
 mod inflate;
+pub(crate) mod mpeg_audio;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod natural;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -117,8 +118,8 @@ pub(crate) use natural::Uncounted;
 pub(crate) use natural::{EXACT_DIGITS_BOUND_BITS, LimbSource};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use readers::{
-  BitOrder, BitReader, ByteReader, FOUR_CHARACTER_CODE_LENGTH, FieldOrder, FixedPoint, LeastSignificantFirst,
-  MostSignificantFirst, ReadError,
+  BitOrder, BitReader, BitRemainder, ByteReader, FOUR_CHARACTER_CODE_LENGTH, FieldOrder, FixedPoint,
+  LeastSignificantFirst, MostSignificantFirst, ReadError,
 };
 #[cfg(feature = "serde")]
 pub(crate) use text::decodes;

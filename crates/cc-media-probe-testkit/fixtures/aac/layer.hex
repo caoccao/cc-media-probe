@@ -1,0 +1,10 @@
+description: Escaped MPEG-4 audio object type for Layer III
+source: ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+target: aac_codec
+representation: audio_specific_configuration
+context: 0000000003
+outcome: partially_parsed_by_design
+length: 3
+---
+## ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+f8 48 40    # Escaped MPEG-4 audio object type for Layer III

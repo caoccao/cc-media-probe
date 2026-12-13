@@ -22,5 +22,5 @@ mod constants;
 mod descriptors;
 mod identity;
 
-pub(crate) use constants::{ALAC_NAME, FLAC_NAME, OPUS_NAME, PCM_NAME, VORBIS_NAME};
+pub(crate) use constants::{AAC_NAME, ALAC_NAME, FLAC_NAME, MPEG_AUDIO_NAME, OPUS_NAME, PCM_NAME, VORBIS_NAME};
 pub use identity::Codec;

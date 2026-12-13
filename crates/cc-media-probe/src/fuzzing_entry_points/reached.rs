@@ -40,6 +40,10 @@ pub enum Parser {
   Alac,
   /// The PCM header parser.
   Pcm,
+  /// The AAC configurations and ADTS header parser.
+  AacCodec,
+  /// The MPEG audio frame header parser.
+  MpegAudioCodec,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

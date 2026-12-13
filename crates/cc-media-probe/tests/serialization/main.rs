@@ -67,6 +67,8 @@ mod model_checks;
 #[cfg(test)]
 mod model_records;
 #[cfg(test)]
+mod mpeg_audio;
+#[cfg(test)]
 mod neutral_values;
 #[cfg(test)]
 mod newer_entries;

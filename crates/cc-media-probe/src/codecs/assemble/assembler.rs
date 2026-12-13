@@ -87,7 +87,7 @@ pub(crate) struct Assembler<Parser: HeaderParser> {
   buffer: Vec<u8>,
   /// Where the room of the piece last given starts in the buffer.
   piece_start: usize,
-  /// The bytes from the buffer's start that the last call was given.
+  /// The prefix given on the previous call, excluding a suffix left unread pending a length check.
   given: usize,
   /// The continuation value of the next call.
   continuation: Parser::Continuation,
@@ -106,13 +106,14 @@ pub(crate) struct Assembler<Parser: HeaderParser> {
 impl<Parser: HeaderParser> Assembler<Parser> {
   /// An assembler of a stream that `input` states, which holds nothing yet.
   pub(crate) fn new(input: Parser::Input) -> Assembler<Parser> {
+    let initial = Parser::initial(input);
     Assembler {
       input,
       buffer: Vec::new(),
       piece_start: 0,
       given: 0,
-      continuation: Parser::Continuation::default(),
-      established: Parser::Continuation::default(),
+      continuation: initial,
+      established: initial,
       pending: Pending::default(),
       attempted: false,
       examined: 0,
@@ -283,16 +284,23 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// with what the bytes established kept. In stream mode a call that the allowance cut and that finished bytes, such
   /// as a body passed over unexamined, is followed by a call on the bytes after them, within what the allowance then
   /// leaves, as the second review of plan Phase 4, task 1, asked. A continuation that needs only the length
-  /// of an opaque suffix can use the full buffer without examining a byte, including in packet mode.
+  /// of the current buffer can use it in full without examining a byte, including in packet mode.
   fn call(&mut self, budget: &mut Budget, ended: bool) -> bool {
     loop {
       let examinable = Self::cap(budget).saturating_sub(self.examined);
       let work = budget.remaining_work();
       let allowance = narrow(examinable.min(work));
-      let bytes = if Parser::needs_only_length(&self.continuation) {
+      let bytes = if self.needs_only_length() {
         self.buffer.as_slice()
       } else {
-        self.buffer.get(..allowance).unwrap_or(&self.buffer)
+        let prefix = match Parser::framing(self.input) {
+          Framing::Packet => Parser::packet_prefix(&self.continuation),
+          Framing::Stream => 0,
+        };
+        self
+          .buffer
+          .get(..prefix.saturating_add(allowance))
+          .unwrap_or(&self.buffer)
       };
       let given = bytes.len();
       let cut = given < self.buffer.len();
@@ -303,7 +311,14 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       let context = Context {
         packet_length: self.pending.packet_length,
       };
-      let result = Parser::parse(self.input, context, bytes, self.continuation, ended && !cut);
+      let result = Parser::parse_buffered(
+        self.input,
+        context,
+        bytes,
+        self.buffer.len(),
+        self.continuation,
+        ended && !cut,
+      );
       let examined = widen(result.examined.min(bytes.len()));
       self.attempted = true;
       self.given = given;
@@ -313,10 +328,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       self.examined = self.examined.saturating_add(examined);
       let charged = budget.charge_work(examined);
       let cut_short = cut && waits_for_bytes(&result);
-      if charged.is_ok()
-        && cut_short
-        && (self.drop_finished(result.consumption) || Parser::needs_only_length(&self.continuation))
-      {
+      if charged.is_ok() && cut_short && (self.drop_finished(result.consumption) || self.needs_only_length()) {
         continue;
       }
       if charged.is_err() || cut_short {
@@ -325,6 +337,10 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       }
       return self.conclude(budget, ended, &result);
     }
+  }
+
+  fn needs_only_length(&self) -> bool {
+    Parser::needs_only_length(&self.continuation, self.buffer.len())
   }
 
   /// The cap on the bytes that the parser examines for the stream, a multiple of the per-stream header limit.
@@ -349,8 +365,13 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       Outcome::Malformed => self.settle(budget, Assembled::Malformed),
       Outcome::UnsupportedVersion => self.settle(budget, Assembled::UnsupportedVersion),
       Outcome::NoHeaderPresent | Outcome::NeedsMoreBytes { .. } => {
+        self.drop_finished(result.consumption);
         let stream_end = ended && Parser::framing(self.input) == Framing::Stream;
-        if self.examined >= Self::cap(budget) && !stream_end && !Parser::needs_only_length(&self.continuation) {
+        if self.needs_only_length() {
+          // A short optional field was only counted. A later delivery can make the
+          // very same prefix examinable for the first time, even at a tight limit.
+          self.given = 0;
+        } else if self.examined >= Self::cap(budget) && !stream_end {
           self.capped(budget, budget.remaining_work() == 0);
           return false;
         }
@@ -374,7 +395,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// Keeps what a call that still needs bytes stated, and says whether the stream wants more of the packet or of its
   /// stream: a total beyond the bytes that the stream may hold ends it with the per-stream header limit where those
   /// bytes can still come, and otherwise waits for the packet's end; in packet mode a finished packet wants no more,
-  /// and in stream mode the finished bytes are dropped.
+  /// and in stream mode the finished bytes have already been dropped.
   fn wait(
     &mut self,
     budget: &mut Budget,
@@ -397,10 +418,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
         self.pending.packet_finished = finished;
         !finished
       }
-      Consumption::Stream { .. } => {
-        self.drop_finished(result.consumption);
-        true
-      }
+      Consumption::Stream { .. } => true,
     }
   }
 

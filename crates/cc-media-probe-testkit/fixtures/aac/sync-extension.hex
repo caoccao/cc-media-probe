@@ -1,0 +1,10 @@
+description: Backward-compatible SBR and PS after the general audio configuration
+source: ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+target: aac_codec
+representation: audio_specific_configuration
+context: 0000000007
+outcome: parsed
+length: 7
+---
+## ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+13 08 56 e5 9d 48 80    # Backward-compatible SBR and PS after the general audio configuration

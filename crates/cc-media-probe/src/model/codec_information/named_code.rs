@@ -132,6 +132,18 @@ impl Tier {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Profile {
+  /// A coded audio profile with its optional specification name, charged once to the result.
+  pub(crate) fn audio(name: Option<&str>, code: u8, budget: &mut crate::input::Budget) -> Result<Self, crate::Limit> {
+    let code = crate::utilities::decimal(u64::from(code));
+    Ok(Self(NamedCode {
+      name: name.map(|value| budget.try_retain_copy(value)).transpose()?,
+      code: Some(budget.try_retain_copy(&code)?),
+    }))
+  }
+}
+
 impl fmt::Display for Profile {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     self.0.fmt(formatter)

@@ -28,6 +28,16 @@ pub(crate) enum Shape {
   /// A valid prefix whose last field already proves malformed syntax.
   Malformed,
   Complete,
+  /// All currently supported fields are present. A later writer may read the deferred syntax.
+  Partial,
+  /// This writer stopped at deferred syntax before a known required field.
+  Deferred,
+  /// The final word of a frame header was read, even if payload signaling is still unresolved.
+  Frame {
+    partial: bool,
+    /// The stored fields can justify a stricter writer's damage report.
+    forbidden: bool,
+  },
   /// A later version. Only a parser that stopped at its version may report `unsupported_version`.
   Future {
     stopped: bool,
@@ -35,17 +45,27 @@ pub(crate) enum Shape {
 }
 
 impl Shape {
+  /// Whether a stored quantity fits its unsigned field, narrower than its Rust representation.
+  pub(crate) fn fits_width(value: Option<impl Into<u32>>, width: u32) -> bool {
+    value.is_none_or(|value| value.into().checked_shr(width).unwrap_or_default() == 0)
+  }
+
   pub(crate) fn fits(self, status: &HeaderStatus) -> bool {
     if self == Self::Invalid {
       return false;
     }
     match (status.state(), status.identification()) {
       (HeaderState::Identified, Some(Identification::UnsupportedVersion)) => self == Self::Future { stopped: true },
-      (HeaderState::Identified, Some(Identification::Unrecognized(_)))
-      | (HeaderState::Unrecognized(_) | HeaderState::Malformed, _) => true,
+      (HeaderState::Identified, Some(Identification::Unrecognized(_))) | (HeaderState::Unrecognized(_), _) => true,
+      (HeaderState::Malformed, _) => !matches!(self, Self::Frame { forbidden: false, .. }),
       (HeaderState::Parsed | HeaderState::PartiallyParsedByDesign, _) if matches!(self, Self::Future { .. }) => true,
-      (HeaderState::Parsed, _) => self == Self::Complete,
-      (HeaderState::PartiallyParsedForLackOfBytes, _) => !matches!(self, Self::Empty | Self::Malformed),
+      (HeaderState::PartiallyParsedByDesign, _) => {
+        matches!(self, Self::Partial | Self::Deferred | Self::Frame { partial: true, .. })
+      }
+      (HeaderState::Parsed, _) => matches!(self, Self::Complete | Self::Partial | Self::Frame { .. }),
+      (HeaderState::PartiallyParsedForLackOfBytes, _) => {
+        !matches!(self, Self::Empty | Self::Malformed | Self::Frame { .. })
+      }
       _ => self == Self::Empty,
     }
   }
@@ -56,6 +76,48 @@ impl Shape {
       Self::Malformed
     } else {
       Self::Invalid
+    }
+  }
+
+  /// Check a field sequence at byte boundaries, starting after any synchronization bits.
+  /// A zero width excludes the field on the selected branch. A missing required field
+  /// must need another byte, even if its first bits share the byte just read.
+  pub(crate) fn bit_sequence(start: u32, fields: &[(u32, bool)]) -> Self {
+    Self::bit_sequence_with_suffix(start, fields, &[], false)
+  }
+
+  /// A later writer may reach a suffix across a variable-length element this reader
+  /// does not describe. Check the known fields in order without assuming a bit offset
+  /// for the first field after that element.
+  pub(crate) fn bit_sequence_with_suffix(
+    start: u32,
+    fields: &[(u32, bool)],
+    suffix: &[(u32, bool)],
+    gap: bool,
+  ) -> Self {
+    let mut end = start;
+    let mut cut = false;
+    for (index, &(width, present)) in fields.iter().chain(suffix).enumerate() {
+      if present {
+        if width == 0 || cut {
+          return Self::Invalid;
+        }
+        end = end.saturating_add(width);
+      } else if width != 0 && !cut {
+        // With no fields, the cut can be inside the synchronization bits themselves.
+        let aligned = !gap || index < fields.len();
+        if aligned && end != start && end.saturating_add(width).div_ceil(u8::BITS) == end.div_ceil(u8::BITS) {
+          return Self::Invalid;
+        }
+        cut = true;
+      }
+    }
+    if end == start {
+      Self::Empty
+    } else if cut {
+      Self::Prefix
+    } else {
+      Self::Complete
     }
   }
 

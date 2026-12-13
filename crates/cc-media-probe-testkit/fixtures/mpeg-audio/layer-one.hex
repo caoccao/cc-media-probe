@@ -1,0 +1,10 @@
+description: MPEG-1 Layer I with padding
+source: ISO/IEC 11172-3 sections 2 to 5 and 13818-3 section 2
+target: mpeg_audio_codec
+representation: frame_header
+context: 0000000004
+outcome: parsed
+length: 4
+---
+## ISO/IEC 11172-3 sections 2 to 5 and 13818-3 section 2
+ff ff 42 c0    # MPEG-1 Layer I with padding

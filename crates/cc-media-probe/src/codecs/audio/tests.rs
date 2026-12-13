@@ -63,17 +63,18 @@ pub(super) fn read<Header: Fields>(format: Header::Format, bytes: &[u8]) -> (Ass
   assert!(result.examined <= bytes.len());
   let ending = match result.outcome {
     Outcome::Parsed(fields) => Assembled::Parsed(fields),
+    Outcome::PartiallyParsedByDesign(()) => Assembled::PartiallyParsedByDesign(()),
     Outcome::NeedsMoreBytes { total } => {
       assert!(total.unwrap() > bytes.len());
       Assembled::Ended {
         reason: Reason::of_kind(ReasonKind::TruncatedInput),
-        fields: result.established != Header::default(),
+        fields: result.established.has_fields(),
         attempted: !bytes.is_empty(),
       }
     }
     Outcome::Malformed => Assembled::Malformed,
     Outcome::UnsupportedVersion => Assembled::UnsupportedVersion,
-    _ => panic!("a record has a single header"),
+    Outcome::NoHeaderPresent => panic!("a record has a single header"),
   };
   let mapped = result
     .established
@@ -123,12 +124,13 @@ pub(super) fn assemble<Header: Fields>(
 }
 
 /// Every two- and three-piece split, all one-byte deliveries and every cut, with both enclosing boundaries.
-fn verify<Header: Fields + std::fmt::Debug>(format: Header::Format, name: &str) -> Mapped {
+pub(super) fn verify<Header: Fields + std::fmt::Debug>(format: Header::Format, name: &str) -> Mapped {
   let bytes = fixture(name);
-  let size = std::mem::size_of::<Header>();
-  assert!(size <= Header::CHARGE, "{name} needs {size} bytes");
+  assert!(std::mem::size_of::<Header>() <= Header::CHARGE, "{name}");
   let (whole, mapped) = read::<Header>(format, &bytes);
-  assert!(matches!(whole, Assembled::Parsed(_)), "{name}");
+  let parsed = matches!(whole, Assembled::Parsed(_));
+  let partial = whole == Assembled::PartiallyParsedByDesign(());
+  assert!(parsed || partial, "{name}");
   assert!(mapped.findings.is_empty(), "{name} {:?}", mapped.findings);
   let limits = Limits::new();
   for framing in [Framing::Packet, Framing::Stream] {

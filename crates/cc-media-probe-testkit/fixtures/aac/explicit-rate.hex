@@ -1,0 +1,10 @@
+description: AAC Main with an explicit 50000 Hz clock and core delay
+source: ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+target: aac_codec
+representation: audio_specific_configuration
+context: 0000000007
+outcome: parsed
+length: 7
+---
+## ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+0f 80 61 a8 36 03 dc    # AAC Main with an explicit 50000 Hz clock and core delay

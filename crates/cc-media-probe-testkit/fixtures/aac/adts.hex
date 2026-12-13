@@ -1,0 +1,10 @@
+description: Unprotected ADTS header with AAC LC stereo
+source: ISO/IEC 13818-7 section 2 and US 7039850 B2 columns 4 and 5
+target: aac_codec
+representation: adts
+context: 0000000007
+outcome: partially_parsed_by_design
+length: 7
+---
+## ISO/IEC 13818-7 section 2 and US 7039850 B2 columns 4 and 5
+ff f1 50 80 04 7f fc    # Unprotected ADTS header with AAC LC stereo

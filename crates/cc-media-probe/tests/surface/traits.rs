@@ -122,11 +122,19 @@ fn every_model_type_is_cloned_compared_hashed_and_shared() {
 fn every_detail_type_is_reached_by_its_module_and_by_details() {
   model_types! {
     details::flac::FlacDetails,
+    details::aac::AacDetails,
+    details::mpeg_audio::MpegAudioDetails,
+    details::audio_specific_configuration::AudioSpecificConfigurationDetails,
     details::opus::OpusDetails,
     details::vorbis::VorbisDetails,
     details::alac::AlacDetails,
     details::pcm::PcmDetails,
   }
+  let _: fn(details::aac::AacDetails) -> details::AacDetails = std::convert::identity;
+  let _: fn(details::mpeg_audio::MpegAudioDetails) -> details::MpegAudioDetails = std::convert::identity;
+  let _: fn(
+    details::audio_specific_configuration::AudioSpecificConfigurationDetails,
+  ) -> details::AudioSpecificConfigurationDetails = std::convert::identity;
   let _: fn(details::opus::OpusDetails) -> details::OpusDetails = std::convert::identity;
   let _: fn(details::vorbis::VorbisDetails) -> details::VorbisDetails = std::convert::identity;
   let _: fn(details::alac::AlacDetails) -> details::AlacDetails = std::convert::identity;

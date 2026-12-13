@@ -44,6 +44,12 @@ details_enumeration! {
     /// The details of a FLAC codec header: its streaminfo, and the box or the comment around it (plan Phase 4,
     /// task 1).
     Flac(crate::details::FlacDetails) => crate::codec::FLAC_NAME,
+    /// Fields of an AAC configuration or ADTS header.
+    Aac(crate::details::AacDetails) => crate::codec::AAC_NAME,
+    /// Fields of a layer configuration or MPEG audio frame header.
+    MpegAudio(crate::details::MpegAudioDetails) => crate::codec::MPEG_AUDIO_NAME,
+    /// Common configuration fields of an unknown MPEG-4 audio object type.
+    AudioSpecificConfiguration(crate::details::AudioSpecificConfigurationDetails) => crate::details::constants::AUDIO_SPECIFIC_CONFIGURATION,
     /// Fields of the Opus codec header.
     Opus(crate::details::OpusDetails) => crate::codec::OPUS_NAME,
     /// Fields of the Vorbis codec header.
@@ -67,6 +73,9 @@ impl CodecDetails {
       || matches!(
         (self, codec),
         (CodecDetails::Flac(_), Some(Codec::Flac))
+          | (CodecDetails::Aac(_), Some(Codec::Aac))
+          | (CodecDetails::MpegAudio(_), Some(Codec::MpegAudio))
+          | (CodecDetails::AudioSpecificConfiguration(_), Some(Codec::Unknown))
           | (CodecDetails::Opus(_), Some(Codec::Opus))
           | (CodecDetails::Vorbis(_), Some(Codec::Vorbis))
           | (CodecDetails::Alac(_), Some(Codec::Alac))
@@ -80,6 +89,9 @@ impl CodecDetails {
   pub(crate) fn fits_status(&self, status: &crate::completeness::HeaderStatus) -> bool {
     match self {
       CodecDetails::Flac(flac) => flac.fits_status(status),
+      CodecDetails::Aac(value) => value.fits_status(status),
+      CodecDetails::MpegAudio(value) => value.fits_status(status),
+      CodecDetails::AudioSpecificConfiguration(value) => value.fits_status(status),
       CodecDetails::Opus(opus) => opus.fits_status(status),
       CodecDetails::Vorbis(vorbis) => vorbis.fits_status(status),
       CodecDetails::Alac(alac) => alac.fits_status(status),

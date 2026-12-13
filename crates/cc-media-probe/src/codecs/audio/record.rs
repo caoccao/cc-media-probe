@@ -30,8 +30,8 @@ use crate::utilities::{ByteReader, ReadError};
 /// A stop while reading the next field.
 pub(crate) enum Stop {
   Short(usize),
-  /// The stream can release everything read. Wait for the next byte of a matrix or for
-  /// a boundary, which itself needs no byte.
+  /// A stream can release everything read. A packet can save the offset and resume there.
+  /// Wait for another byte or a boundary. Bit fields may carry a partially used byte.
   Resume(Option<usize>),
   Malformed,
   Version,
@@ -51,11 +51,37 @@ pub(crate) struct Record<'bytes> {
   pub(crate) reader: ByteReader<'bytes>,
   length: Option<usize>,
   available: usize,
+  buffered: usize,
   stream: bool,
   skipped: usize,
 }
 
 impl Record<'_> {
+  /// Position of the next byte after resuming. A stream releases the bytes already used.
+  pub(super) fn resume_offset(&self) -> usize {
+    if self.stream { 0 } else { self.reader.position() }
+  }
+
+  /// Read bit fields from the start, charging just the bytes loaded, including a partial final byte.
+  pub(super) fn bits(
+    &mut self,
+    remainder: crate::utilities::BitRemainder,
+    read: impl FnOnce(&mut super::bits::Bits<'_>) -> Result<(), Stop>,
+  ) -> Result<(), Stop> {
+    let start = self.reader.position();
+    let remaining = self.length.map(|length| length.saturating_sub(start));
+    let buffered = self.buffered.saturating_sub(start);
+    let mut fields = super::bits::Bits::new(self.reader.clone().rest(), buffered, remaining, remainder);
+    let result = read(&mut fields);
+    self.reader.skip(fields.loaded())?;
+    // A bit reader started in a suffix counts from its own first byte. The assembler
+    // subtracts the released prefix from a total relative to the whole delivery.
+    match result {
+      Err(Stop::Short(needed)) => Err(Stop::Short(start.saturating_add(needed))),
+      other => other,
+    }
+  }
+
   /// Compare a signature as it arrives, stopping at its first differing byte.
   pub(crate) fn require(&mut self, signature: &[u8]) -> Result<(), Stop> {
     for &expected in signature {
@@ -178,12 +204,42 @@ pub(crate) trait MapAudio {
 pub(crate) trait Fields: BuildDetails + MapAudio + Copy + Default + Eq {
   type Format: Copy;
   const CHARGE: usize;
+  /// Representation known to the caller before any bytes are available.
+  fn initial(_format: Self::Format) -> Self {
+    Self::default()
+  }
+
+  /// Only completed fields count toward a partially read header. A framing hint alone does not.
+  fn has_fields(&self) -> bool {
+    *self != Self::default()
+  }
+
+  /// A stream waiting for an optional identifier can still be within the prefix.
+  fn needs_prefix(&self) -> bool {
+    *self == Self::default()
+  }
+
   /// Read through the last field before any optional suffix or matrix.
   fn read(&mut self, format: Self::Format, record: &mut Record<'_>) -> Result<(), Stop>;
   /// Offset of an opaque suffix once all examined fields are known. Resuming must then use
   /// only lengths, including the end check. A packet still holds the prefix before this offset.
   fn opaque_suffix(&self) -> Option<usize> {
     None
+  }
+
+  /// Offset of the next field when the packet is offered again from its start.
+  fn packet_offset(&self) -> Option<usize> {
+    self.opaque_suffix()
+  }
+
+  /// Can this delivery be decided without loading any of its bytes?
+  fn needs_only_length(&self, _available: usize) -> bool {
+    self.opaque_suffix().is_some()
+  }
+
+  /// Whether further fields are beyond the supported syntax or require decoding.
+  fn partial(&self) -> bool {
+    false
   }
 
   /// Read the suffix and check the boundary. A stream may resume here from the saved prefix.
@@ -249,8 +305,16 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
     input.0
   }
 
-  fn needs_only_length(continuation: &Values) -> bool {
-    continuation.opaque_suffix().is_some()
+  fn initial(input: Self::Input) -> Values {
+    Values::initial(input.1)
+  }
+
+  fn packet_prefix(continuation: &Values) -> usize {
+    continuation.packet_offset().unwrap_or_default()
+  }
+
+  fn needs_only_length(continuation: &Values, available: usize) -> bool {
+    continuation.needs_only_length(available)
   }
 
   fn parse(
@@ -260,48 +324,64 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
     continuation: Values,
     ended: bool,
   ) -> ParseResult<Values, (), Values> {
+    Self::parse_buffered(input, context, bytes, bytes.len(), continuation, ended)
+  }
+
+  fn parse_buffered(
+    input: Self::Input,
+    context: Context,
+    bytes: &[u8],
+    buffered: usize,
+    continuation: Values,
+    ended: bool,
+  ) -> ParseResult<Values, (), Values> {
     let available = bytes.len();
     let length = context.packet_length.or(ended.then_some(available));
     let mut record = Record {
       reader: ByteReader::new(bytes),
       length,
       available,
+      buffered,
       stream: input.0 == Framing::Stream,
       skipped: 0,
     };
     let mut established = continuation;
     let mut saved = continuation;
     let mut prefix = 0;
-    let mut result = Ok(());
-    if continuation == Values::default() {
+    // A packet can resume only where the saved fields place the next byte. An opaque
+    // suffix keeps the offset of its start, even while waiting for the packet end.
+    let mut save = |record: &Record<'_>, fields: Values| {
+      let position = record.reader.position();
+      if record.stream {
+        prefix = position;
+        saved = fields;
+      } else if fields.packet_offset() == Some(position) {
+        saved = fields;
+      }
+    };
+    // A packet is offered from its start, including any prefix paid for on an earlier call.
+    let mut result = if record.stream {
+      Ok(())
+    } else {
+      record.skip(Self::packet_prefix(&continuation))
+    };
+    if result.is_ok() && continuation.needs_prefix() {
       result = established.read(input.1, &mut record);
-    } else if !record.stream
-      && let Some(offset) = continuation.opaque_suffix()
-    {
-      // A packet is offered from its start. The earlier call already paid for this prefix.
-      result = record.skip(offset);
     }
     if result.is_ok() {
       // A stream can drop the mandatory part even when the same delivery includes some
       // of the suffix. Keep the fields read in that suffix in established for a possible cut.
-      if record.stream {
-        prefix = record.reader.position();
-        saved = established;
-      } else if established.opaque_suffix().is_some() {
-        saved = established;
-      }
+      save(&record, established);
       result = established.suffix(input.1, &mut record);
     }
     let outcome = match result {
+      Ok(()) if established.partial() => Outcome::PartiallyParsedByDesign(()),
       Ok(()) => Outcome::Parsed(established),
       Err(Stop::Short(total)) => Outcome::NeedsMoreBytes {
         total: Some(total.saturating_sub(prefix)),
       },
       Err(Stop::Resume(total)) => {
-        if record.stream {
-          prefix = record.reader.position();
-          saved = established;
-        }
+        save(&record, established);
         Outcome::NeedsMoreBytes { total }
       }
       Err(Stop::Version) => Outcome::UnsupportedVersion,
@@ -326,7 +406,7 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
   }
 
   fn has_fields(established: &Values) -> bool {
-    *established != Values::default()
+    established.has_fields()
   }
 }
 
@@ -334,13 +414,15 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
 mod tests {
   use super::{BuildDetails, Fields, Parser};
   use crate::Limits;
+  use crate::codecs::audio::aac::{AacHeader, Format as Aac};
   use crate::codecs::audio::alac::{AlacHeader, Format as Alac};
+  use crate::codecs::audio::mpeg_audio::MpegAudioHeader;
   use crate::codecs::audio::opus::{Format as Opus, OpusHeader};
   use crate::codecs::audio::pcm::{Format as Pcm, PcmHeader};
   use crate::codecs::audio::tests::{assemble, deliver, fixture};
-  use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
+  use crate::codecs::{Assembled, Assembler, Context, Framing, HeaderParser, Outcome};
   use crate::details::CodecDetails;
-  use crate::input::Budget;
+  use crate::input::{Budget, NoOptionalMemory};
 
   fn check_splits<Header: Fields + std::fmt::Debug>(
     format: Header::Format,
@@ -362,6 +444,130 @@ mod tests {
     }
     assert_eq!(run(&bytes.chunks(1).collect::<Vec<_>>()), whole);
     whole.1
+  }
+
+  #[test]
+  fn a_frame_header_at_the_start_of_an_oversized_packet_fits_exactly() {
+    fn check<Header: Fields + std::fmt::Debug>(format: Header::Format, name: &str) {
+      let mut packet = fixture(name);
+      let expected = assemble::<Header>(format, Framing::Packet, &packet, &[&packet], &Limits::new());
+      let limits = Limits::new()
+        .with_header_bytes_per_stream(u64::try_from(Header::CHARGE + packet.len()).unwrap())
+        .with_work_units(u64::try_from(packet.len()).unwrap());
+      packet.resize(4096, 0xff);
+      for framing in [Framing::Packet, Framing::Stream] {
+        assert_eq!(
+          assemble::<Header>(format, framing, &packet, &[&packet], &limits),
+          expected
+        );
+      }
+    }
+    check::<AacHeader>(Aac::Adts, "aac/adts");
+    check::<AacHeader>(Aac::Adts, "aac/protected");
+    check::<MpegAudioHeader>((), "mpeg-audio/layer-two");
+  }
+
+  #[test]
+  fn an_unknown_packet_length_preserves_the_pending_aac_bits() {
+    let extension = fixture("aac/sync-extension");
+    let format = Aac::AudioSpecificConfiguration;
+    let mismatch = [0x13, 0x10, 0x56, 0xe5, 0x98, 0, 0];
+    for (bytes, work, cuts) in [
+      (&[0x0b, 0x10, 0][..], 2, &[2, 3][..]),
+      (&extension[..6], 5, &[2, 3, 5, 6]),
+      (&extension, 7, &[2, 3, 5, 6, 7]),
+      (&mismatch, 6, &[2, 3, 5, 6, 7]),
+    ] {
+      let limits = Limits::new().with_work_units(work);
+      let expected = assemble::<AacHeader>(format, Framing::Packet, bytes, &[bytes], &limits);
+      assert!(matches!(
+        expected.0,
+        Assembled::Parsed(_) | Assembled::PartiallyParsedByDesign(())
+      ));
+      for count in 0..=cuts.len() {
+        let mut budget = Budget::new(&limits);
+        let mut packet = Assembler::<Parser<AacHeader>>::new((Framing::Packet, format));
+        assert!(packet.start_packet(&mut budget, None));
+        let mut start = 0;
+        for &end in &cuts[..count] {
+          if !packet.offer(&mut budget, &mut NoOptionalMemory, &bytes[start..end], false) {
+            break;
+          }
+          start = end;
+        }
+        if packet.wants_more() {
+          assert!(!packet.offer(&mut budget, &mut NoOptionalMemory, &bytes[start..], true));
+        }
+        assert_eq!(packet.ending(), Some(&expected.0), "{bytes:?} after {count} cuts");
+        assert_eq!(packet.established(), &expected.1);
+        assert_eq!(budget.usage().work_units(), work);
+      }
+    }
+  }
+
+  #[test]
+  fn a_short_optional_marker_needs_no_work_until_it_fits() {
+    let extension = fixture("aac/sync-extension");
+    for (bytes, examined) in [(&[0x0b, 0x10, 0, 0][..], 2), (&extension[..], 5)] {
+      let short = &bytes[..=examined];
+      let format = Aac::AudioSpecificConfiguration;
+      let limits = Limits::new().with_work_units(u64::try_from(examined).unwrap());
+      let expected = assemble::<AacHeader>(format, Framing::Packet, short, &[short], &limits);
+      assert!(matches!(
+        expected.0,
+        Assembled::Parsed(_) | Assembled::PartiallyParsedByDesign(())
+      ));
+      for split in [examined, short.len()] {
+        let parts = [&short[..split], &short[split..]];
+        assert_eq!(
+          assemble::<AacHeader>(format, Framing::Stream, short, &parts, &limits),
+          expected
+        );
+        let parts = [&bytes[..split], &bytes[split..]];
+        let (ending, _) = assemble::<AacHeader>(format, Framing::Stream, bytes, &parts, &limits);
+        assert!(matches!(ending, Assembled::Ended { reason, .. } if reason.limit() == Some(&crate::Limit::WorkUnits)));
+      }
+    }
+  }
+
+  #[test]
+  fn a_nonmatching_stereo_identifier_does_not_examine_the_flag_byte() {
+    let bytes = [0x13, 0x10, 0x56, 0xe5, 0x98, 0x00, 0x00];
+    let format = Aac::AudioSpecificConfiguration;
+    let limits = Limits::new().with_work_units(6);
+    let expected = assemble::<AacHeader>(format, Framing::Packet, &bytes, &[&bytes], &limits);
+    assert!(matches!(expected.0, Assembled::Parsed(_)));
+    for split in [0, 2, 3, 4, 5, 6, 7] {
+      let parts = [&bytes[..split], &bytes[split..]];
+      assert_eq!(
+        assemble::<AacHeader>(format, Framing::Stream, &bytes, &parts, &limits),
+        expected,
+        "split at {split}"
+      );
+    }
+    let parts = [&bytes[..5], &bytes[5..6], &bytes[6..]];
+    assert_eq!(
+      assemble::<AacHeader>(format, Framing::Stream, &bytes, &parts, &limits),
+      expected
+    );
+  }
+
+  #[test]
+  fn a_matching_stereo_identifier_still_requires_work_for_the_flag() {
+    let bytes = fixture("aac/sync-extension");
+    let format = Aac::AudioSpecificConfiguration;
+    let limits = Limits::new().with_work_units(6);
+    for mode in [Framing::Packet, Framing::Stream] {
+      let (ending, header) = assemble::<AacHeader>(format, mode, &bytes, &[&bytes], &limits);
+      assert!(matches!(ending, Assembled::Ended { reason, .. } if reason.limit() == Some(&crate::Limit::WorkUnits)));
+      let CodecDetails::Aac(fields) = header.details(&bytes, &mut Budget::new(&limits), 0).unwrap() else {
+        panic!()
+      };
+      assert_eq!(fields.spectral_band_replication(), Some(true));
+      assert_eq!(fields.extension_sampling_frequency_index(), Some(3));
+      assert_eq!(fields.parametric_stereo(), None);
+      assert_eq!(fields.implicit_extension_possible(), None);
+    }
   }
 
   #[test]

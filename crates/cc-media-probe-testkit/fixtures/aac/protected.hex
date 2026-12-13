@@ -1,0 +1,10 @@
+description: Protected ADTS header with three raw blocks and two positions
+source: ISO/IEC 13818-7 section 2 and US 7039850 B2 columns 4 and 5
+target: aac_codec
+representation: adts
+context: 000000000d
+outcome: partially_parsed_by_design
+length: 13
+---
+## ISO/IEC 13818-7 section 2 and US 7039850 B2 columns 4 and 5
+ff f0 50 80 05 7f fe 00 0a 00 14 ab cd    # Protected ADTS header with three raw blocks and two positions

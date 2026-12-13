@@ -17,10 +17,13 @@
 
 //! The audio codecs' header parsers (plan section 7.2), one directory each.
 
+pub(crate) mod aac;
 pub(crate) mod alac;
+mod bits;
 mod constants;
 pub(crate) mod flac;
 mod layout;
+pub(crate) mod mpeg_audio;
 pub(crate) mod opus;
 pub(crate) mod pcm;
 pub(crate) mod record;

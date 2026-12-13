@@ -1,0 +1,10 @@
+description: MPEG-2 Layer III at the lower sample rate
+source: ISO/IEC 11172-3 sections 2 to 5 and 13818-3 section 2
+target: mpeg_audio_codec
+representation: frame_header
+context: 0000000004
+outcome: parsed
+length: 4
+---
+## ISO/IEC 11172-3 sections 2 to 5 and 13818-3 section 2
+ff f3 80 64    # MPEG-2 Layer III at the lower sample rate

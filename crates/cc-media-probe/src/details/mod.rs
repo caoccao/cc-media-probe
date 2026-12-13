@@ -22,7 +22,9 @@
 //! 163 of plan Phase 4, task 1, found missing for `details::flac`. The toy format's details of repository builds and
 //! fuzzing, the first known kind, came with the review of plan Phase 3, task 6.
 
+pub mod aac;
 pub mod alac;
+pub mod audio_specific_configuration;
 mod codec_details;
 mod conflict;
 mod constants;
@@ -38,6 +40,7 @@ mod header;
 mod lists;
 #[cfg(feature = "serde")]
 mod lowest_terms;
+pub mod mpeg_audio;
 mod observed_bound;
 pub mod opus;
 #[cfg(feature = "serde")]
@@ -51,7 +54,9 @@ mod toy;
 mod unrecognized;
 pub mod vorbis;
 
+pub use aac::AacDetails;
 pub use alac::AlacDetails;
+pub use audio_specific_configuration::AudioSpecificConfigurationDetails;
 pub use codec_details::CodecDetails;
 pub use conflict::{Conflict, ConflictingValue};
 #[cfg(feature = "serde")]
@@ -67,6 +72,7 @@ pub use flac::FlacDetails;
 pub(crate) use flac::{FlacValues, MD5_CHECKSUM_LENGTH};
 pub use format_details::FormatDetails;
 pub(crate) use lists::DetailLists;
+pub use mpeg_audio::MpegAudioDetails;
 pub use observed_bound::{ObservedBound, ObservedValue};
 pub use opus::OpusDetails;
 #[cfg(feature = "serde")]

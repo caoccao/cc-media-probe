@@ -1,0 +1,10 @@
+description: Unrecognized MPEG-4 audio object type with common fields
+source: ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+target: aac_codec
+representation: audio_specific_configuration
+context: 0000000003
+outcome: partially_parsed_by_design
+length: 3
+---
+## ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+ff e8 40    # Unrecognized MPEG-4 audio object type with common fields

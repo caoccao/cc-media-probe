@@ -24,7 +24,7 @@ use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 12] = [
+pub const TARGETS: [Target; 14] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -32,6 +32,8 @@ pub const TARGETS: [Target; 12] = [
   Target::Vorbis,
   Target::Alac,
   Target::Pcm,
+  Target::AacCodec,
+  Target::MpegAudioCodec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -54,6 +56,17 @@ pub const VORBIS: &str = "vorbis";
 pub const ALAC: &str = "alac";
 /// The PCM codec header.
 pub const PCM: &str = "pcm";
+/// Phase 4 task 4. Reserve the raw-file target names for Phase 11.
+pub const AAC_CODEC: &str = "aac_codec";
+pub const MPEG_AUDIO_CODEC: &str = "mpeg_audio_codec";
+pub const AUDIO_SPECIFIC_CONFIGURATION: u8 = 0;
+pub const ADTS: u8 = 1;
+pub const FRAME_HEADER: u8 = 0;
+pub const AAC_FORMS: &[(&str, u8)] = &[
+  ("audio_specific_configuration", AUDIO_SPECIFIC_CONFIGURATION),
+  ("adts", ADTS),
+];
+pub const MPEG_AUDIO_FORMS: &[(&str, u8)] = &[("frame_header", FRAME_HEADER)];
 /// The name of detection's target.
 pub const DETECTION: &str = "detection";
 /// The name of the full public probe's target.

@@ -142,10 +142,21 @@ pub(crate) trait HeaderParser {
   /// The framing mode that `input` states.
   fn framing(input: Self::Input) -> Framing;
 
-  /// Whether this continuation needs only the length of the bytes held and the enclosing boundary.
-  /// A parser opting in must examine zero bytes on the next call (plan section 7.4). This lets the
-  /// assembler verify a trailing opaque field even when the last examined byte used the work allowance.
-  fn needs_only_length(_continuation: &Self::Continuation) -> bool {
+  /// Preserve representation hints even if the stream ends before the first call.
+  fn initial(_input: Self::Input) -> Self::Continuation {
+    Self::Continuation::default()
+  }
+
+  /// Number of leading packet bytes the parser will skip using its continuation.
+  /// The assembler retains them but the next examination allowance starts after them.
+  fn packet_prefix(_continuation: &Self::Continuation) -> usize {
+    0
+  }
+
+  /// Whether a call with the given number of buffered bytes needs only their length and the boundary.
+  /// A parser opting in must examine zero bytes on this call (plan section 7.4). Check again when
+  /// more bytes arrive, since a previously incomplete optional field might now fit.
+  fn needs_only_length(_continuation: &Self::Continuation, _available: usize) -> bool {
     false
   }
 
@@ -159,6 +170,20 @@ pub(crate) trait HeaderParser {
     continuation: Self::Continuation,
     ended: bool,
   ) -> ParseResult<Self::Header, Self::Partial, Self::Continuation>;
+
+  /// Parse the examinable prefix of a delivery. The assembler may hold `buffered` bytes
+  /// while the remaining work pays for only `bytes`. The count can prove that a field
+  /// fits, but only the supplied slice can give its value. It never signals an end.
+  fn parse_buffered(
+    input: Self::Input,
+    context: Context,
+    bytes: &[u8],
+    _buffered: usize,
+    continuation: Self::Continuation,
+    ended: bool,
+  ) -> ParseResult<Self::Header, Self::Partial, Self::Continuation> {
+    Self::parse(input, context, bytes, continuation, ended)
+  }
 
   /// Whether `established` holds a header field, so that a header that ends for lack of bytes is partially parsed
   /// rather than not found (plan section 7.4, "End of input, limits").

@@ -1,0 +1,10 @@
+description: Hierarchical SBR at 48000 Hz over a 24000 Hz stereo core
+source: ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+target: aac_codec
+representation: audio_specific_configuration
+context: 0000000004
+outcome: parsed
+length: 4
+---
+## ISO/IEC 14496-3 section 2 and amendments, tables 80 and 1.15
+2b 11 88 00    # Hierarchical SBR at 48000 Hz over a 24000 Hz stereo core
