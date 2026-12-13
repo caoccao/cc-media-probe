@@ -21,17 +21,17 @@
 //! one's length ends. TrueHD's access units, among which AC-3 syncframes may stand, read the
 //! AC-3 syncframe here (`rules::truehd`).
 
-use crate::detect::constants::audio::{
-  AC3_BSID_BITS, AC3_CODE_BITS, AC3_HEADER_LENGTH, AC3_ODD_RATE, AC3_RATE_BITS, AC3_RESERVED_RATE, AC3_SYNCHRONIZATION,
-  AC3_SYNCHRONIZATION_BITS, CRC_BITS, ENHANCED_SIZE_BITS, ENHANCED_SKIPPED_BITS, FRAME_RUN, LARGEST_AC3_BSID,
-  LARGEST_ENHANCED_BSID, LARGEST_ENHANCED_STREAM_AC3_BSID, RESERVED_STREAM_TYPE, SMALLEST_ENHANCED_BSID,
-  STREAM_TYPE_BITS, SUBSTREAM_BITS, WORD_LENGTH,
-};
-use crate::detect::constants::tables::AC3_FRAME_WORDS;
+use crate::detect::constants::audio::{AC3_HEADER_LENGTH, ENHANCED_SKIPPED_BITS, FRAME_RUN, WORD_LENGTH};
 use crate::detect::evaluation::Evaluation;
 use crate::detect::fields::Fields;
 use crate::detect::run::{Shape, Unit, run};
 use crate::detect::view::View;
+use crate::utilities::ac3::constants::{
+  AC3_BSID_BITS, AC3_CODE_BITS, AC3_FRAME_WORDS, AC3_ODD_RATE, AC3_RATE_BITS, AC3_RESERVED_RATE, AC3_SYNCHRONIZATION,
+  AC3_SYNCHRONIZATION_BITS, CRC_BITS, ENHANCED_SIZE_BITS, LARGEST_AC3_BSID, LARGEST_ENHANCED_BSID,
+  LARGEST_ENHANCED_STREAM_AC3_BSID, RESERVED_STREAM_TYPE, SMALLEST_ENHANCED_BSID, STREAM_TYPE_BITS, SUBSTREAM_BITS,
+};
+use crate::utilities::ac3::frame_words;
 
 /// The least AC-3 syncframe, 64 words at 48 kHz (table 4.13).
 fn smallest_ac3() -> usize {
@@ -71,12 +71,7 @@ pub(crate) fn ac3_frame(view: &View, offset: usize, largest: u32) -> Unit {
   let rate = fields.read(AC3_RATE_BITS);
   fields.check(rate.map(|rate| rate != AC3_RESERVED_RATE));
   let code = fields.read(AC3_CODE_BITS);
-  let words = rate.zip(code).map(|(rate, code)| {
-    let row = usize::try_from(code.checked_shr(1).unwrap_or_default()).ok()?;
-    let column = usize::try_from(rate).ok()?;
-    let odd = u32::from(rate == AC3_ODD_RATE) & code;
-    AC3_FRAME_WORDS.get(row)?.get(column)?.checked_add(odd)
-  });
+  let words = rate.zip(code).map(|(rate, code)| frame_words(rate, code));
   fields.check(words.map(|words| words.is_some()));
   let bsid = fields.read(AC3_BSID_BITS);
   fields.check(bsid.map(|bsid| bsid <= largest));

@@ -177,6 +177,12 @@ impl<'bytes, Order: FieldOrder> BitReader<'bytes, Order> {
     self.next
   }
 
+  /// Ends the bytes `end` bytes from their first, as a structure that states its own length ends them, so that a read
+  /// past it is short of a byte beyond `end`, which no later delivery gives; the bytes loaded before stay read.
+  pub(crate) fn bound(&mut self, end: usize) {
+    self.bytes = self.bytes.get(..end).unwrap_or(self.bytes);
+  }
+
   /// The next bit.
   pub(crate) fn bit(&mut self) -> Result<bool, ReadError> {
     self.bits(1).map(|bit| bit == 1)
@@ -353,6 +359,19 @@ mod tests {
     let mut reader = BitReader::most_significant_first(&[]);
     assert_eq!(reader.skip(65), Err(ReadError::Short { needed: 9 }));
     assert_eq!(reader.skip(u64::MAX), Err(ReadError::Short { needed: 1 << 61 }));
+  }
+
+  #[test]
+  fn a_bound_ends_the_bytes_whatever_follows_them() {
+    let mut reader = BitReader::most_significant_first(&[0xff, 0xff, 0xff]);
+    assert_eq!(reader.bits(4), Ok(0xf));
+    reader.bound(2);
+    assert_eq!(reader.bits(12), Ok(0xfff));
+    assert_eq!(reader.bit(), Err(ReadError::Short { needed: 3 }));
+    // A bound past the bytes leaves them as they are.
+    let mut reader = BitReader::most_significant_first(&[0xff]);
+    reader.bound(4);
+    assert_eq!(reader.bits(9), Err(ReadError::Short { needed: 2 }));
   }
 
   #[test]

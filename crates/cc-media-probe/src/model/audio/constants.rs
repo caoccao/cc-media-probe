@@ -93,6 +93,30 @@ pub const TOP_BACK_CENTER_NAME: &str = "top_back_center";
 /// The serialized name of `Speaker::TopBackRight`.
 pub const TOP_BACK_RIGHT_NAME: &str = "top_back_right";
 
+// The speakers that Dolby's channel locations add (plan Phase 4, task 5): ETSI TS 102 366, table E.1.4, with the
+// names of its annex I.
+
+/// The serialized name of `Speaker::WideLeft`.
+pub const WIDE_LEFT_NAME: &str = "wide_left";
+/// The serialized name of `Speaker::WideRight`.
+pub const WIDE_RIGHT_NAME: &str = "wide_right";
+/// The serialized name of `Speaker::SurroundDirectLeft`.
+pub const SURROUND_DIRECT_LEFT_NAME: &str = "surround_direct_left";
+/// The serialized name of `Speaker::SurroundDirectRight`.
+pub const SURROUND_DIRECT_RIGHT_NAME: &str = "surround_direct_right";
+/// The serialized name of `Speaker::VerticalHeightFrontLeft`.
+pub const VERTICAL_HEIGHT_FRONT_LEFT_NAME: &str = "vertical_height_front_left";
+/// The serialized name of `Speaker::VerticalHeightFrontRight`.
+pub const VERTICAL_HEIGHT_FRONT_RIGHT_NAME: &str = "vertical_height_front_right";
+/// The serialized name of `Speaker::VerticalHeightFrontCenter`.
+pub const VERTICAL_HEIGHT_FRONT_CENTER_NAME: &str = "vertical_height_front_center";
+/// The serialized name of `Speaker::VerticalHeightSurroundLeft`.
+pub const VERTICAL_HEIGHT_SURROUND_LEFT_NAME: &str = "vertical_height_surround_left";
+/// The serialized name of `Speaker::VerticalHeightSurroundRight`.
+pub const VERTICAL_HEIGHT_SURROUND_RIGHT_NAME: &str = "vertical_height_surround_right";
+/// The serialized name of `Speaker::LowFrequency2`.
+pub const LOW_FREQUENCY_2_NAME: &str = "low_frequency_2";
+
 /// The speaker of each bit of a WAVEFORMATEXTENSIBLE channel mask, from the least significant bit up
 /// (`microsoft-waveformatextensible`, "dwChannelMask"; RFC 9639 section 8.6.2, Table 8).
 #[cfg(any(fuzzing, cc_media_probe_repository))]

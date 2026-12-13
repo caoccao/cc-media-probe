@@ -50,7 +50,7 @@ mod target;
 mod targets;
 mod values;
 
-pub use audio::{aac_codec, alac, mpeg_audio_codec, opus, pcm, vorbis};
+pub use audio::{aac_codec, ac3_codec, alac, mpeg_audio_codec, opus, pcm, vorbis};
 pub use configuration::{Configuration, configuration};
 pub use constants::MAXIMUM_INPUT_LENGTH;
 pub use flac_codec::flac_codec;

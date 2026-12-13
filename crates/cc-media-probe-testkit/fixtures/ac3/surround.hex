@@ -1,0 +1,11 @@
+description: AC-3 syncframe header in the 3/2 mode with LFE at 44.1 kHz and the alternate syntax
+source: ETSI TS 102 366 sections 4.3 and 4.4 and annex D
+target: ac3_codec
+representation: ac3_frames
+context: 000000000f
+outcome: parsed
+length: 15
+---
+## ETSI TS 102 366 sections 4.3 and 4.4 and annex D
+0b 77 12 34 53 31                                   # syncword, crc1, fscod 1, frmsizecod 19, bsid 6, bsmod 1
+ed de 01 a3 c2 34 41 aa bb                          # acmod 7, mix levels, lfeon, dialnorm 27, compr, production, xbsi1, addbsi of 2 bytes

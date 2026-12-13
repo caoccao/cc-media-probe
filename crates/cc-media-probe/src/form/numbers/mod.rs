@@ -24,7 +24,7 @@ mod text;
 mod twin;
 mod width;
 
-pub(crate) use decimal::{canonical, read_decimal, write_decimal};
+pub(crate) use decimal::{canonical, read_decimal, read_optional_decimal, write_decimal, write_optional_decimal};
 pub(crate) use text::{NumberText, is_not_finite, parse, unexpected};
 pub(crate) use twin::{required_unsigned, signed_members, signed_value, unsigned_members, unsigned_value};
 pub(crate) use width::{Narrowed, narrow_signed, narrow_unsigned};

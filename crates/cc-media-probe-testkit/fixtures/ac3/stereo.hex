@@ -1,0 +1,11 @@
+description: AC-3 syncframe header in the 2/0 mode at 48 kHz
+source: ETSI TS 102 366 sections 4.3 and 4.4
+target: ac3_codec
+representation: ac3_frames
+context: 0000000009
+outcome: parsed
+length: 9
+---
+## ETSI TS 102 366 sections 4.3 and 4.4
+0b 77 00 00 08 40                                   # syncword, crc1, fscod 0, frmsizecod 8, bsid 8, bsmod 0
+43 e1 00                                            # acmod 2, dsurmod, lfeon 0, dialnorm 31, origbs, no timecodes or addbsi

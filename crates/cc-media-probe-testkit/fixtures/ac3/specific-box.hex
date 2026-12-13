@@ -1,0 +1,10 @@
+description: AC-3 specific box of a 3/2 stream with LFE at 448 kbit/s
+source: ETSI TS 102 366 annex F section F.4
+target: ac3_codec
+representation: ac3_specific_box
+context: 0000000003
+outcome: parsed
+length: 3
+---
+## ETSI TS 102 366 annex F section F.4
+10 3d e0                                            # fscod 0, bsid 8, bsmod 0, acmod 7, lfeon, bit_rate_code 15, reserved

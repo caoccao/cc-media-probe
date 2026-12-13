@@ -57,10 +57,7 @@ pub(crate) fn write_optional_bytes<Bytes: StoredBytes, Output: Serializer>(
   bytes: &Bytes,
   serializer: Output,
 ) -> Result<Output::Ok, Output::Error> {
-  match bytes.stored() {
-    Some(bytes) => serializer.serialize_str(&encode_bytes(bytes)),
-    None => serializer.serialize_none(),
-  }
+  super::optional::write_optional_text(bytes.stored().map(encode_bytes), serializer)
 }
 
 /// Reads present bytes from whole bytes of lowercase hexadecimal; the field gives absent ones `None` by its

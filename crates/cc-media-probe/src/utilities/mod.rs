@@ -47,6 +47,7 @@
 //! is compiled in repository builds and fuzzing, whose caller is the ID3v2 skip's fuzzing entry point until FLAC skips
 //! a tag in plan Phase 9, as the maintainer chose for task 15 on 2026-12-01.
 
+pub(crate) mod ac3;
 mod constants;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod crc32;

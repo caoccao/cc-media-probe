@@ -17,7 +17,10 @@
 
 //! The common shape of codec details (API sections 11.1 to 11.3). The parser keeps the fixed fields by
 //! value. Only the builder copies variable fields out of the bounded input. The field list defines accessors
-//! and both directions of the wire format, so a field cannot be written without a corresponding reader.
+//! and both directions of the wire format, so a field cannot be written without a corresponding reader. A list is
+//! read through a slice, empty where no item was found, and written always, as `[]` when empty, and required on input
+//! (`api.md` section 5.1, `json-output.md` section 5.2), as the review of plan Phase 4, task 5, part 5a, revision 183,
+//! asked of the E-AC-3 substreams.
 
 /// Declare one header's fields, their public detail type and its strict form (JSON guide section 8).
 macro_rules! header_details {
@@ -26,6 +29,7 @@ macro_rules! header_details {
       $($(#[$description:meta])* $field:ident: $kind:ty $(=> $wire:ident)?,)*
     }
     $(owned { $($(#[$note:meta])* $extra:ident: $stored:ty => $view:ty,)* })?
+    $(lists { $($(#[$list_note:meta])* $list:ident: $item:ty,)* })?
   ) => {
     use $crate::details::{DetailLists, ExactValue, SharedDetails};
 
@@ -44,14 +48,17 @@ macro_rules! header_details {
     struct Kept {
       values: $values,
       $($($extra: Option<$stored>,)*)?
+      $($($list: Option<Vec<$item>>,)*)?
       lists: DetailLists,
     }
 
     impl $details {
       #[cfg(any(fuzzing, cc_media_probe_repository))]
-      pub(crate) fn new(values: $values, $($($extra: Option<$stored>,)*)? exact: Vec<ExactValue>) -> Self {
+      pub(crate) fn new(
+        values: $values, $($($extra: Option<$stored>,)*)? $($($list: Vec<$item>,)*)? exact: Vec<ExactValue>,
+      ) -> Self {
         let lists = DetailLists::with_exact_values(exact);
-        Self { kept: Box::new(Kept { values, $($($extra,)*)? lists }) }
+        Self { kept: Box::new(Kept { values, $($($extra,)*)? $($($list: Some($list),)*)? lists }) }
       }
 
       $(
@@ -66,6 +73,14 @@ macro_rules! header_details {
         #[must_use]
         pub fn $extra(&self) -> Option<&$view> {
           self.kept.$extra.as_ref().map(std::borrow::Borrow::borrow)
+        }
+      )*)?
+
+      $($(
+        $(#[$list_note])*
+        #[must_use]
+        pub fn $list(&self) -> &[$item] {
+          self.kept.$list.as_deref().unwrap_or_default()
         }
       )*)?
 
@@ -89,12 +104,13 @@ macro_rules! header_details {
 
     #[cfg(feature = "serde")]
     impl $crate::details::DetailsKind for $details {
-      const MEMBERS: &'static [&'static str] = &[$(stringify!($field),)* $($(stringify!($extra),)*)?];
+      const MEMBERS: &'static [&'static str] =
+        &[$(stringify!($field),)* $($(stringify!($extra),)*)? $($(stringify!($list),)*)?];
 
       fn unread() -> Self {
         let values = $values::default();
         let lists = DetailLists::unread();
-        Self { kept: Box::new(Kept { values, $($($extra: None,)*)? lists }) }
+        Self { kept: Box::new(Kept { values, $($($extra: None,)*)? $($($list: None,)*)? lists }) }
       }
 
       fn read_member<'input, Members: serde::de::MapAccess<'input>>(
@@ -113,12 +129,14 @@ macro_rules! header_details {
             Ok(())
           },)*
           $($(stringify!($extra) => read_value_once(&mut self.kept.$extra, stringify!($extra), member),)*)?
+          $($(stringify!($list) => read_value_once(&mut self.kept.$list, stringify!($list), member),)*)?
           _ => member.refuse(),
         }
       }
 
       fn whole(self) -> Result<Self, &'static str> {
-        (self.kept.lists.is_whole() && self.shape() != $crate::details::Shape::Invalid)
+        (self.kept.lists.is_whole() $($(&& self.kept.$list.is_some())*)?
+          && self.shape() != $crate::details::Shape::Invalid)
           .then_some(self).ok_or($crate::form::KIND_MESSAGE)
       }
 
@@ -127,6 +145,7 @@ macro_rules! header_details {
         self.kept.lists.write(map)?;
         $(write_value(map, stringify!($field), self.kept.values.$field $(.map($wire))?.as_ref())?;)*
         $($(write_value(map, stringify!($extra), self.kept.$extra.as_ref())?;)*)?
+        $($(write_value(map, stringify!($list), Some(self.kept.$list.as_ref().unwrap_or(&Vec::new())))?;)*)?
         Ok(())
       }
     }

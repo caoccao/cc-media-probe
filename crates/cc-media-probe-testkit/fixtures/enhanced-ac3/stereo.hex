@@ -1,0 +1,11 @@
+description: E-AC-3 syncframe of independent substream 0 in the 2/0 mode
+source: ETSI TS 102 366 annex E sections E.1.2 and E.1.3.1
+target: ac3_codec
+representation: enhanced_ac3_frames
+context: 0000000020
+outcome: parsed
+length: 32
+---
+## ETSI TS 102 366 annex E sections E.1.2 and E.1.3.1
+0b 77 00 0f 34 87 c8 40 00 00 00 00 00 00 00 00     # syncword, strmtyp 0, substreamid 0, frmsiz 15, fscod 0, numblkscod 3, acmod 2, bsid 16; dialnorm 31, informational metadata with bsmod 0, then the audio
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00     # continued

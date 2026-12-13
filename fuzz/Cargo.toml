@@ -92,6 +92,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "ac3_codec"
+path = "targets/ac3_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

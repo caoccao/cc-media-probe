@@ -29,6 +29,7 @@ mod items;
 mod kept;
 mod kind_value;
 mod numbers;
+mod optional;
 mod root;
 mod scope;
 mod spelling;
@@ -44,6 +45,9 @@ pub(crate) use constants::{
 pub(crate) use each_once::each_once;
 pub(crate) use kept::{KeptMembers, KindRead, Member, MemberValue, Outcome, WithKept, read_by_kind, write_kept};
 pub(crate) use kind_value::KindValue;
-pub(crate) use numbers::{canonical, read_decimal, required_unsigned, unsigned_members, unsigned_value, write_decimal};
+pub(crate) use numbers::{
+  canonical, read_decimal, read_optional_decimal, required_unsigned, unsigned_members, unsigned_value, write_decimal,
+  write_optional_decimal,
+};
 pub(crate) use root::Rooted;
 pub(crate) use spelling::{is_bytes, is_decimal, is_positive_decimal, is_whole_decimal};

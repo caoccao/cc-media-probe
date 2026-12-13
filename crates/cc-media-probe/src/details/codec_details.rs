@@ -48,6 +48,10 @@ details_enumeration! {
     Aac(crate::details::AacDetails) => crate::codec::AAC_NAME,
     /// Fields of a layer configuration or MPEG audio frame header.
     MpegAudio(crate::details::MpegAudioDetails) => crate::codec::MPEG_AUDIO_NAME,
+    /// Fields of an AC-3 syncframe's header or the AC-3 specific box (plan Phase 4, task 5).
+    Ac3(crate::details::Ac3Details) => crate::codec::AC3_NAME,
+    /// Fields of an E-AC-3 stream's syncframes or the E-AC-3 specific box (plan Phase 4, task 5).
+    EnhancedAc3(crate::details::EnhancedAc3Details) => crate::codec::ENHANCED_AC3_NAME,
     /// Common configuration fields of an unknown MPEG-4 audio object type.
     AudioSpecificConfiguration(crate::details::AudioSpecificConfigurationDetails) => crate::details::constants::AUDIO_SPECIFIC_CONFIGURATION,
     /// Fields of the Opus codec header.
@@ -75,6 +79,8 @@ impl CodecDetails {
         (CodecDetails::Flac(_), Some(Codec::Flac))
           | (CodecDetails::Aac(_), Some(Codec::Aac))
           | (CodecDetails::MpegAudio(_), Some(Codec::MpegAudio))
+          | (CodecDetails::Ac3(_), Some(Codec::Ac3))
+          | (CodecDetails::EnhancedAc3(_), Some(Codec::EnhancedAc3))
           | (CodecDetails::AudioSpecificConfiguration(_), Some(Codec::Unknown))
           | (CodecDetails::Opus(_), Some(Codec::Opus))
           | (CodecDetails::Vorbis(_), Some(Codec::Vorbis))
@@ -91,6 +97,8 @@ impl CodecDetails {
       CodecDetails::Flac(flac) => flac.fits_status(status),
       CodecDetails::Aac(value) => value.fits_status(status),
       CodecDetails::MpegAudio(value) => value.fits_status(status),
+      CodecDetails::Ac3(value) => value.fits_status(status),
+      CodecDetails::EnhancedAc3(value) => value.fits_status(status),
       CodecDetails::AudioSpecificConfiguration(value) => value.fits_status(status),
       CodecDetails::Opus(opus) => opus.fits_status(status),
       CodecDetails::Vorbis(vorbis) => vorbis.fits_status(status),

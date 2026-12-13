@@ -20,8 +20,8 @@
 //! that the seed check and the binaries of `fuzz/` run each target through one function.
 
 use super::constants::{
-  AAC_CODEC, ALAC, DETECTION, FLAC_CODEC, ID3V2_SKIP, MPEG_AUDIO_CODEC, OPUS, PCM, PROBE, READERS, TARGETS, TOY,
-  TOY_CODEC, VALUES, VORBIS,
+  AAC_CODEC, AC3_CODEC, ALAC, DETECTION, FLAC_CODEC, ID3V2_SKIP, MPEG_AUDIO_CODEC, OPUS, PCM, PROBE, READERS, TARGETS,
+  TOY, TOY_CODEC, VALUES, VORBIS,
 };
 use super::flac_codec::flac_codec;
 use super::id3v2_skip::id3v2_skip;
@@ -54,6 +54,8 @@ pub enum Target {
   AacCodec,
   /// The MPEG audio frame header parser.
   MpegAudioCodec,
+  /// The AC-3 and E-AC-3 header parser.
+  Ac3Codec,
   /// Detection: a file-name hint and the bytes.
   Detection,
   /// The full public probe: a file-name hint and the bytes. Every fixture with a target is its seed.
@@ -102,6 +104,7 @@ impl Target {
       Target::Pcm => (PCM, Parser::Pcm),
       Target::AacCodec => (AAC_CODEC, Parser::AacCodec),
       Target::MpegAudioCodec => (MPEG_AUDIO_CODEC, Parser::MpegAudioCodec),
+      Target::Ac3Codec => (AC3_CODEC, Parser::Ac3Codec),
       Target::Detection => (DETECTION, Parser::Detection),
       Target::Probe => (PROBE, Parser::PublicProbe),
       Target::Readers => (READERS, Parser::Readers),
@@ -124,6 +127,7 @@ pub fn run(target: Target, input: &[u8]) -> Reached {
     Target::Pcm => super::audio::pcm(input),
     Target::AacCodec => super::audio::aac_codec(input),
     Target::MpegAudioCodec => super::audio::mpeg_audio_codec(input),
+    Target::Ac3Codec => super::audio::ac3_codec(input),
     Target::Detection => detection(input),
     Target::Probe => probe(input),
     Target::Readers => readers(input),
@@ -138,7 +142,7 @@ mod tests {
 
   #[test]
   fn each_target_is_found_by_its_name_and_names_its_parser() {
-    assert_eq!(Target::all().len(), 14);
+    assert_eq!(Target::all().len(), 15);
     for &target in Target::all() {
       assert_eq!(Target::from_name(target.name()), Some(target));
     }
@@ -148,7 +152,7 @@ mod tests {
 
   #[test]
   fn each_target_reaches_its_parser_or_rejects_its_input_before_any() {
-    let inputs: [(Target, &[u8]); 14] = [
+    let inputs: [(Target, &[u8]); 15] = [
       (Target::Toy, b"CCToy\0\x01\0\0\0\0\x0cTITL\0"),
       (Target::ToyCodec, b"\x00\x01\x00\x00\x00\x00\x00\x02\x05\x05"),
       (Target::FlacCodec, b"\x00\x01\x00\x00\x00\x00\x80"),
@@ -158,6 +162,7 @@ mod tests {
       (Target::Pcm, b"\x00\x01\x00\x00\x00\x00\x01"),
       (Target::AacCodec, b"\x00\x01\x00\x00\x00\x00\x01"),
       (Target::MpegAudioCodec, b"\x00\x01\x00\x00\x00\x00\x01"),
+      (Target::Ac3Codec, b"\x00\x01\x00\x00\x00\x00\x01"),
       (Target::Detection, b"\x00RIFF"),
       (Target::Probe, b"\x00RIFF"),
       (Target::Readers, b"\x00\x02\x00\x08\x01"),
@@ -177,6 +182,7 @@ mod tests {
       Target::Pcm,
       Target::AacCodec,
       Target::MpegAudioCodec,
+      Target::Ac3Codec,
       Target::Detection,
       Target::Probe,
       Target::Readers,

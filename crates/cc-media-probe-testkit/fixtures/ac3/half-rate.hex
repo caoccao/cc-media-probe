@@ -1,0 +1,11 @@
+description: AC-3 syncframe header of bsid 9 in the 1/0 mode
+source: ETSI TS 102 366 sections 4.3 and 4.4; ietf-draft-cellar-codec section 3.4.12
+target: ac3_codec
+representation: ac3_frames
+context: 0000000009
+outcome: parsed
+length: 9
+---
+## ETSI TS 102 366 sections 4.3 and 4.4; ietf-draft-cellar-codec section 3.4.12
+0b 77 00 00 00 48                                   # syncword, crc1, fscod 0, frmsizecod 0, bsid 9, bsmod 0
+2f 80 00                                            # acmod 1, lfeon 0, dialnorm 31, no optional fields

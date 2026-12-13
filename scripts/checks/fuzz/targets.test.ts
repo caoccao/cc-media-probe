@@ -57,6 +57,7 @@ test('reads the targets of the fuzz workspace from its manifest', () => {
     'pcm',
     'aac_codec',
     'mpeg_audio_codec',
+    'ac3_codec',
     'detection',
     'probe',
     'readers',

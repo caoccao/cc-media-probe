@@ -19,13 +19,15 @@
 //! 14496-3 section 2, 13818-7 section 2 and 11172-3 section 2.
 
 use super::record::Stop;
-use crate::utilities::{BitReader, BitRemainder, MostSignificantFirst};
+use crate::utilities::{BitReader, BitRemainder, MostSignificantFirst, ReadError};
 
 pub(super) struct Bits<'bytes> {
   reader: BitReader<'bytes, MostSignificantFirst>,
   // Includes bytes held by the assembler beyond this call's examination allowance.
   buffered: usize,
   length: Option<usize>,
+  /// The end of a structure that states its own length, in bytes from the reader's first byte.
+  end: Option<usize>,
 }
 
 impl<'bytes> Bits<'bytes> {
@@ -34,6 +36,7 @@ impl<'bytes> Bits<'bytes> {
       reader: BitReader::resume(bytes, remainder),
       buffered,
       length,
+      end: None,
     }
   }
 
@@ -46,11 +49,32 @@ impl<'bytes> Bits<'bytes> {
   }
 
   pub(super) fn read<Value: TryFrom<u64>>(&mut self, bits: u32) -> Result<Value, Stop> {
-    Value::try_from(self.reader.bits(bits)?).map_err(|_| Stop::Malformed)
+    let value = self.reader.bits(bits).map_err(|error| self.failed(error))?;
+    Value::try_from(value).map_err(|_| Stop::Malformed)
   }
 
   pub(super) fn flag(&mut self) -> Result<bool, Stop> {
-    Ok(self.reader.bit()?)
+    self.reader.bit().map_err(|error| self.failed(error))
+  }
+
+  /// Ends the fields at `end` bytes from the reader's first byte, as a structure that states its own length ends them:
+  /// a field that needs a byte past it is malformed, whatever bytes follow, and so is a structure already read past it.
+  pub(super) fn bound(&mut self, end: usize) -> Result<(), Stop> {
+    self.end = Some(end);
+    self.reader.bound(end);
+    if self.loaded() > end {
+      Err(Stop::Malformed)
+    } else {
+      Ok(())
+    }
+  }
+
+  /// A short read past the end of a structure that states its own length is malformed, since no byte can complete it.
+  fn failed(&self, error: ReadError) -> Stop {
+    match (error, self.end) {
+      (ReadError::Short { needed }, Some(end)) if needed > end => Stop::Malformed,
+      (error, _) => error.into(),
+    }
   }
 
   /// The two frame syntaxes start with a run of ones. Reject the first differing bit immediately.
@@ -61,6 +85,27 @@ impl<'bytes> Bits<'bytes> {
       }
     }
     Ok(())
+  }
+
+  /// A synchronization word of `width` bits, compared bit by bit, so that its first differing bit rejects it.
+  pub(super) fn expect(&mut self, width: u32, pattern: u32) -> Result<(), Stop> {
+    for index in (0..width).rev() {
+      let expected = pattern.checked_shr(index).unwrap_or_default() & 1 == 1;
+      if self.flag()? != expected {
+        return Err(Stop::Malformed);
+      }
+    }
+    Ok(())
+  }
+
+  /// Pass over `count` bits of fields that the details do not keep.
+  pub(super) fn skip(&mut self, count: u32) -> Result<(), Stop> {
+    self.reader.skip(u64::from(count)).map_err(|error| self.failed(error))
+  }
+
+  /// A field of `width` bits that follows a set flag of one bit, passed over.
+  pub(super) fn optional(&mut self, width: u32) -> Result<(), Stop> {
+    if self.flag()? { self.skip(width) } else { Ok(()) }
   }
 
   /// The optional sync extension is meaningful only if its identifier fits at this boundary.

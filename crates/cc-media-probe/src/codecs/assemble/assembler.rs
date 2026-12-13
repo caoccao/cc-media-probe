@@ -283,12 +283,15 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// allowance cuts to no more bytes than the last call was given is not made, and ends the stream as the cut would,
   /// with what the bytes established kept. In stream mode a call that the allowance cut and that finished bytes, such
   /// as a body passed over unexamined, is followed by a call on the bytes after them, within what the allowance then
-  /// leaves, as the second review of plan Phase 4, task 1, asked. A continuation that needs only the length
-  /// of the current buffer can use it in full without examining a byte, including in packet mode.
+  /// leaves, as the second review of plan Phase 4, task 1, asked; so is a call in packet mode whose continuation moved
+  /// the packet's prefix past bytes passed over, as the review of plan Phase 4, task 5, part 5a, asked. A continuation
+  /// that needs only the length of the current buffer can use it in full without examining a byte, including in packet
+  /// mode.
   fn call(&mut self, budget: &mut Budget, ended: bool) -> bool {
     loop {
       let examinable = Self::cap(budget).saturating_sub(self.examined);
       let work = budget.remaining_work();
+      let before = Parser::packet_prefix(&self.continuation);
       let allowance = narrow(examinable.min(work));
       let bytes = if self.needs_only_length() {
         self.buffer.as_slice()
@@ -328,7 +331,10 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       self.examined = self.examined.saturating_add(examined);
       let charged = budget.charge_work(examined);
       let cut_short = cut && waits_for_bytes(&result);
-      if charged.is_ok() && cut_short && (self.drop_finished(result.consumption) || self.needs_only_length()) {
+      if charged.is_ok()
+        && cut_short
+        && (self.drop_finished(result.consumption) || self.moved_prefix(before) || self.needs_only_length())
+      {
         continue;
       }
       if charged.is_err() || cut_short {
@@ -341,6 +347,11 @@ impl<Parser: HeaderParser> Assembler<Parser> {
 
   fn needs_only_length(&self) -> bool {
     Parser::needs_only_length(&self.continuation, self.buffer.len())
+  }
+
+  /// Whether a call in packet mode moved the packet's prefix, which the next call skips, past `before`.
+  fn moved_prefix(&self, before: usize) -> bool {
+    Parser::framing(self.input) == Framing::Packet && Parser::packet_prefix(&self.continuation) > before
   }
 
   /// The cap on the bytes that the parser examines for the stream, a multiple of the per-stream header limit.

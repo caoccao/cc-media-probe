@@ -53,12 +53,11 @@ flowchart TD
 | `detect/checks/kind.rs` | None: which validation check each probed format has |
 | `detect/checks/state.rs` | None: a candidate's state and where a check stopped |
 | `detect/classify.rs` | None: detection's outcome from the rules' judgments |
-| `detect/constants/audio.rs` | `dolby-truehd-bitstream`, `etsi-ts-102114`, `etsi-ts-102114-v1-2-1`, `etsi-ts-102366`, `ietf-draft-cellar-codec`, `iso-iec-13818-7.md` |
+| `detect/constants/audio.rs` | `dolby-truehd-bitstream`, `etsi-ts-102114`, `etsi-ts-102114-v1-2-1`, `etsi-ts-102366`, `iso-iec-13818-7.md` |
 | `detect/constants/checks.rs` | `iso-iec-14496-12.md`, `microsoft-avi-riff-reference`, `microsoft-riff-mci-1-0`, `rfc8794`, `rfc9559` |
 | `detect/constants/common.rs` | None: the constants of detection's own machinery |
 | `detect/constants/containers.rs` | `3gpp-ts-26244`, `3gpp2-c-s0050-b`, `adobe-flv-f4v-10-1`, `apple-caf-specification`, `apple-quicktime-file-format`, `dvdinfo-ifo`, `dvdinfo-ifo-vts`, `ebu-tech-3306-v1-1`, `etsi-en-300421`, `iec-61834-2.md`, `iso-iec-11172-1.md`, `iso-iec-14496-12-2015`, `iso-iec-14496-12.md`, `itu-r-bs-2088-2`, `itu-t-h-222-0`, `microsoft-asf-specification`, `microsoft-avi-riff-reference`, `microsoft-riff-mci-1-0`, `multimedia-wiki-ivf`, `multimedia-wiki-realmedia`, `multimedia-wiki-wave64`, `realnetworks-rmff`, `rfc3533`, `rfc4867`, `rfc8794`, `rfc9559`, `rfc9639`, `tausoft-tta`, `wavpack-5-file-format`, `webm-container-guidelines` |
 | `detect/constants/segments.rs` | `jpo-jp-5339002`, `thescorpius-pgs` |
-| `detect/constants/tables.rs` | `etsi-ts-102366` |
 | `detect/constants/text.rs` | `ietf-draft-cellar-codec`, `kotus-ssa-v4-plus`, `loc-subrip`, `multimedia-wiki-microdvd`, `titlevision-usf`, `unicode-core-chapter-3`, `w3c-xml-1-0` |
 | `detect/constants/video.rs` | `aom-av1-specification`, `iso-iec-11172-2.md`, `itu-t-h-262`, `itu-t-h-264`, `itu-t-h-265`, `itu-t-h-266`, `smpte-st-2042-1`, `smpte-st-421` |
 | `detect/constants/xml.rs` | `w3c-xml-1-0` |
@@ -122,6 +121,14 @@ flowchart TD
 | `codecs/audio/aac/details.rs` | None: building typed details from completed fields |
 | `codecs/audio/aac/map.rs` | `etsi-ts-102005`, `iso-iec-13818-7.md`, `iso-iec-14496-3.md`, `multimedia-wiki-mpeg-4-audio`, `rfc6416` |
 | `codecs/audio/aac/parser.rs` | `iso-iec-13818-7.md`, `iso-iec-14496-3.md` |
+| `codecs/audio/ac3/boxes.rs` | `etsi-ts-102366`, `ietf-draft-cellar-codec` |
+| `codecs/audio/ac3/constants.rs` | `dolby-truehd-bitstream`, `etsi-ts-102366` |
+| `codecs/audio/ac3/details.rs` | None: building typed details from completed fields |
+| `codecs/audio/ac3/enhanced.rs` | `etsi-ts-102366` |
+| `codecs/audio/ac3/layout.rs` | `etsi-ts-102366` |
+| `codecs/audio/ac3/map.rs` | `etsi-ts-102366`, `ietf-draft-cellar-codec` |
+| `codecs/audio/ac3/parser.rs` | `etsi-ts-102366` |
+| `codecs/audio/ac3/syntax.rs` | `etsi-ts-102366` |
 | `codecs/audio/alac/constants.rs` | `apple-alac-magic-cookie`, `apple-caf-specification` |
 | `codecs/audio/alac/details.rs` | None: building typed details from completed fields |
 | `codecs/audio/alac/map.rs` | `apple-alac-magic-cookie`, `apple-caf-specification` |
@@ -205,6 +212,8 @@ flowchart TD
 | `utilities/inflate/constants.rs` | `rfc1950` |
 | `utilities/inflate/inflater.rs` | `rfc1950`, `rfc1951` |
 | `utilities/mpeg_audio/constants.rs` | `iso-iec-11172-3.md`, `iso-iec-13818-3.md`, `iso-iec-13818-7.md`, `multimedia-wiki-adts`, `uspto-us-7039850` |
+| `utilities/ac3/constants.rs` | `etsi-ts-102366`, `ietf-draft-cellar-codec` |
+| `utilities/ac3/frame.rs` | `etsi-ts-102366`, `ietf-draft-cellar-codec` |
 | `utilities/mpeg_audio/frame.rs` | `iso-iec-11172-3.md`, `iso-iec-13818-3.md`, `iso-iec-13818-7.md`, `multimedia-wiki-adts`, `uspto-us-7039850` |
 | `utilities/natural/arithmetic.rs` | None: arithmetic of naturals of any width |
 | `utilities/natural/constants.rs` | None: the constants of the naturals |
@@ -245,7 +254,7 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `apple-quicktime-file-format` | `codecs/audio/pcm/constants.rs`, `codecs/audio/pcm/map.rs`, `codecs/audio/pcm/quicktime.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs`, `registry/quicktime.rs` |
 | `apple-tn2162` | `registry/quicktime.rs` |
 | `bda-bd-j-baseline-application` | `detect/inventory.rs`, `detect/rules/streams.rs` |
-| `dolby-truehd-bitstream` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/truehd.rs` |
+| `dolby-truehd-bitstream` | `codecs/audio/ac3/constants.rs`, `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/truehd.rs` |
 | `dvdinfo-ifo` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `dvdinfo-ifo-vts` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `ebu-tech-3306-v1-1` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs` |
@@ -253,13 +262,13 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `etsi-ts-102005` | `codecs/audio/aac/constants.rs`, `codecs/audio/aac/map.rs` |
 | `etsi-ts-102114` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/dts.rs` |
 | `etsi-ts-102114-v1-2-1` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/dts.rs` |
-| `etsi-ts-102366` | `detect/constants/audio.rs`, `detect/constants/tables.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/truehd.rs` |
+| `etsi-ts-102366` | `codecs/audio/ac3/boxes.rs`, `codecs/audio/ac3/constants.rs`, `codecs/audio/ac3/enhanced.rs`, `codecs/audio/ac3/layout.rs`, `codecs/audio/ac3/map.rs`, `codecs/audio/ac3/parser.rs`, `codecs/audio/ac3/syntax.rs`, `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/truehd.rs`, `utilities/ac3/constants.rs`, `utilities/ac3/frame.rs` |
 | `iana-wave-avi-codec-registry` | `registry/wave_format.rs` |
 | `id3-v2-2` | `utilities/id3v2_skip/constants.rs`, `utilities/id3v2_skip/header.rs`, `utilities/id3v2_skip/skip.rs` |
 | `id3-v2-3` | `utilities/id3v2_skip/constants.rs`, `utilities/id3v2_skip/header.rs`, `utilities/id3v2_skip/skip.rs` |
 | `id3-v2-4-structure` | `detect/id3v2.rs`, `utilities/id3v2_skip/constants.rs`, `utilities/id3v2_skip/header.rs`, `utilities/id3v2_skip/skip.rs` |
 | `iec-61834-2.md` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
-| `ietf-draft-cellar-codec` | `detect/constants/audio.rs`, `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/text/first_line.rs`, `detect/rules/truehd.rs`, `registry/matroska.rs` |
+| `ietf-draft-cellar-codec` | `codecs/audio/ac3/boxes.rs`, `codecs/audio/ac3/map.rs`, `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/text/first_line.rs`, `detect/rules/truehd.rs`, `registry/matroska.rs`, `utilities/ac3/constants.rs`, `utilities/ac3/frame.rs` |
 | `iso-iec-11172-1.md` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
 | `iso-iec-11172-2.md` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/video.rs` |
 | `iso-iec-11172-3.md` | `codecs/audio/mpeg_audio/constants.rs`, `codecs/audio/mpeg_audio/map.rs`, `codecs/audio/mpeg_audio/parser.rs`, `detect/inventory.rs`, `detect/rules/audio_frames.rs`, `utilities/mpeg_audio/constants.rs`, `utilities/mpeg_audio/frame.rs` |

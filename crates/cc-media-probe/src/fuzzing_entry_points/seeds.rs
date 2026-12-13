@@ -27,8 +27,8 @@
 //! day.
 
 use super::constants::{
-  AAC_FORMS, ALAC_FORMS, CODEC_CONTEXT_LENGTH, FLAC_CODEC_REPRESENTATIONS, MAXIMUM_INPUT_LENGTH, MPEG_AUDIO_FORMS,
-  OPUS_FORMS, PCM_FORMS, TOY_CODEC_REPRESENTATIONS, VORBIS_FORMS, WAVE,
+  AAC_FORMS, AC3_FORMS, ALAC_FORMS, CODEC_CONTEXT_LENGTH, FLAC_CODEC_REPRESENTATIONS, MAXIMUM_INPUT_LENGTH,
+  MPEG_AUDIO_FORMS, OPUS_FORMS, PCM_FORMS, TOY_CODEC_REPRESENTATIONS, VORBIS_FORMS, WAVE,
 };
 use super::readers::{READER_REPRESENTATIONS, has_whole_reads, reads_bytes};
 use super::target::Target;
@@ -101,7 +101,8 @@ pub fn encode(
     | Target::Alac
     | Target::Pcm
     | Target::AacCodec
-    | Target::MpegAudioCodec => {
+    | Target::MpegAudioCodec
+    | Target::Ac3Codec => {
       let representations: &[(&str, u8)] = match target {
         Target::ToyCodec => &TOY_CODEC_REPRESENTATIONS,
         Target::FlacCodec => &FLAC_CODEC_REPRESENTATIONS,
@@ -110,6 +111,7 @@ pub fn encode(
         Target::Alac => ALAC_FORMS,
         Target::AacCodec => AAC_FORMS,
         Target::MpegAudioCodec => MPEG_AUDIO_FORMS,
+        Target::Ac3Codec => AC3_FORMS,
         _ => PCM_FORMS,
       };
       let code = code_of(representations, representation)?;

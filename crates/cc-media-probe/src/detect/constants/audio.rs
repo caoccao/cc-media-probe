@@ -30,44 +30,9 @@ pub(crate) const ADIF_FIXED_BITS: u32 = 31;
 /// The bits of the copyright identifier, where its flag is set.
 pub(crate) const COPYRIGHT_IDENTIFIER_BITS: u32 = 72;
 
-/// The `syncword` of AC-3 and E-AC-3, 0x0B77 (ETSI TS 102 366, section 4.4.1.1).
-pub(crate) const AC3_SYNCHRONIZATION: u32 = 0x0B77;
-/// The bits of the `syncword`.
-pub(crate) const AC3_SYNCHRONIZATION_BITS: u32 = 16;
-/// The bits of `crc1`, which follows the `syncword` in an AC-3 syncframe.
-pub(crate) const CRC_BITS: u32 = 16;
 /// The bytes up to and with the `bsid`, in both syntaxes.
 pub(crate) const AC3_HEADER_LENGTH: usize = 6;
-/// The bits of `bsid`.
-pub(crate) const AC3_BSID_BITS: u32 = 5;
-/// The largest `bsid` of AC-3: 8 in section 4.4.2.1, and 9 and 10 for the sample rates that the Matroska codec mapping
-/// halves and quarters (`ietf-draft-cellar-codec` sections 3.4.12 and 3.4.13), which the maintainer chose to read in
-/// every carriage at the second review of plan Phase 4, task 2.
-pub(crate) const LARGEST_AC3_BSID: u32 = 10;
-/// The largest `bsid` of an AC-3 syncframe in an E-AC-3 stream, whose decoders do not decode 9 or 10 (annex E,
-/// section E.1.3.1.6).
-pub(crate) const LARGEST_ENHANCED_STREAM_AC3_BSID: u32 = 8;
-/// The smallest `bsid` of E-AC-3 (annex E, section E.1.3.1.6).
-pub(crate) const SMALLEST_ENHANCED_BSID: u32 = 11;
-/// The largest `bsid` of E-AC-3 that a decoder of this version decodes.
-pub(crate) const LARGEST_ENHANCED_BSID: u32 = 16;
-/// The bits of `fscod`.
-pub(crate) const AC3_RATE_BITS: u32 = 2;
-/// The reserved `fscod`.
-pub(crate) const AC3_RESERVED_RATE: u32 = 3;
-/// The `fscod` of 44.1 kHz, whose odd codes add a word.
-pub(crate) const AC3_ODD_RATE: u32 = 1;
-/// The bits of `frmsizecod`.
-pub(crate) const AC3_CODE_BITS: u32 = 6;
-/// The bits of `strmtyp` (section E.1.3.1.1).
-pub(crate) const STREAM_TYPE_BITS: u32 = 2;
-/// The reserved `strmtyp`.
-pub(crate) const RESERVED_STREAM_TYPE: u32 = 3;
-/// The bits of `substreamid`.
-pub(crate) const SUBSTREAM_BITS: u32 = 3;
-/// The bits of `frmsiz` (section E.1.3.1.3).
-pub(crate) const ENHANCED_SIZE_BITS: u32 = 11;
-/// The bits from `frmsiz` to `bsid`: `fscod`, `numblkscod` or `fscod2`, `acmod` and `lfeon` (section E.1.2.2).
+/// The bits between `frmsiz` and `bsid`: `fscod`, `numblkscod`, `acmod` and `lfeon` (section E.1.2.2).
 pub(crate) const ENHANCED_SKIPPED_BITS: u32 = 8;
 
 /// The bytes of an MLP sync before `major_sync_info()` or the substream directory: `check_nibble`,

@@ -54,12 +54,31 @@ pub(crate) struct Record<'bytes> {
   buffered: usize,
   stream: bool,
   skipped: usize,
+  /// The bytes passed over beyond this call's own, among those that the assembler holds after them.
+  passed: usize,
+  /// The bytes examined before a return to an earlier place, which this call examined although it no longer holds
+  /// them (plan section 7.4, "Work units").
+  rewound: usize,
 }
 
-impl Record<'_> {
+impl<'bytes> Record<'bytes> {
   /// Position of the next byte after resuming. A stream releases the bytes already used.
   pub(super) fn resume_offset(&self) -> usize {
-    if self.stream { 0 } else { self.reader.position() }
+    if self.stream { 0 } else { self.position() }
+  }
+
+  /// The place of the next byte, past the bytes passed over beyond this call's own.
+  pub(crate) fn position(&self) -> usize {
+    self.reader.position().saturating_add(self.passed)
+  }
+
+  /// Returns to `place`, earlier in this call's bytes, where the parser waits for a structure that the delivery cut:
+  /// the bytes read since stay examined, so that the work units pay for the fields they gave, though a later call
+  /// reads them again. No byte was passed over since `place`.
+  pub(crate) fn rewind(&mut self, place: ByteReader<'bytes>) {
+    let read = self.reader.position().saturating_sub(place.position());
+    self.rewound = self.rewound.saturating_add(read);
+    self.reader = place;
   }
 
   /// Read bit fields from the start, charging just the bytes loaded, including a partial final byte.
@@ -94,7 +113,7 @@ impl Record<'_> {
 
   /// A record with an optional suffix needs either one byte of it or proof of its absence.
   pub(crate) fn has_more(&self) -> Result<bool, Stop> {
-    let position = self.reader.position();
+    let position = self.position();
     if self.available > position {
       Ok(true)
     } else if let Some(length) = self.length {
@@ -102,6 +121,11 @@ impl Record<'_> {
     } else {
       Err(Stop::Resume(None))
     }
+  }
+
+  /// Whether the assembler holds bytes after this call's own, which the call's allowance cut.
+  pub(crate) fn is_cut(&self) -> bool {
+    self.buffered > self.available
   }
 
   /// A packet extent can prove a surplus before reading the body (plan section 7.4). A stream
@@ -113,6 +137,24 @@ impl Record<'_> {
     } else {
       Ok(())
     }
+  }
+
+  /// The bytes from the next one to a packet's known end, none for a stream, which keeps every field before its end
+  /// whatever the deliveries were (plan section 7.4).
+  pub(crate) fn packet_room(&self) -> Option<usize> {
+    let length = self.length.filter(|_| !self.stream)?;
+    Some(length.saturating_sub(self.reader.position()))
+  }
+
+  /// Whether the record is a stream, which releases what it passed over, rather than a packet.
+  pub(crate) fn is_stream(&self) -> bool {
+    self.stream
+  }
+
+  /// Whether the record's known end, a packet's or that of a stream that ended, comes before `total` bytes from the
+  /// start of this call, so that a structure that claims them overruns the record.
+  pub(crate) fn beyond(&self, total: usize) -> bool {
+    self.length.is_some_and(|length| total > length)
   }
 
   /// Require the fields to fill their enclosing record.
@@ -127,15 +169,20 @@ impl Record<'_> {
     Ok(())
   }
 
-  /// In a stream, drop the prefix and any available bytes of the unread suffix on each call.
-  /// Only the remaining length and the fields already read survive. Packets stay indivisible.
+  /// Pass over an unread suffix of `remaining` bytes, which need no examination: this call's bytes, then those that the
+  /// assembler holds after them, which the work units need not pay for (plan section 7.4). In a stream, drop the prefix
+  /// and the bytes passed over on each call, so that only the remaining length and the fields already read survive. A
+  /// packet stays indivisible: its suffix is passed over whole or not at all.
   pub(crate) fn skip_suffix(&mut self, remaining: &mut usize) -> Result<(), Stop> {
-    if !self.stream {
-      return self.skip(*remaining);
+    let held = self.buffered.saturating_sub(self.position());
+    if !self.stream && held < *remaining {
+      return Err(Stop::Short(self.position().saturating_add(*remaining)));
     }
-    let count = (*remaining).min(self.available.saturating_sub(self.reader.position()));
-    self.skip(count)?;
-    *remaining = remaining.saturating_sub(count);
+    let within = (*remaining).min(self.available.saturating_sub(self.reader.position()));
+    self.skip(within)?;
+    let beyond = remaining.saturating_sub(within).min(held.saturating_sub(within));
+    self.passed = self.passed.saturating_add(beyond);
+    *remaining = remaining.saturating_sub(within).saturating_sub(beyond);
     if *remaining == 0 {
       Ok(())
     } else {
@@ -344,6 +391,8 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
       buffered,
       stream: input.0 == Framing::Stream,
       skipped: 0,
+      passed: 0,
+      rewound: 0,
     };
     let mut established = continuation;
     let mut saved = continuation;
@@ -351,7 +400,7 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
     // A packet can resume only where the saved fields place the next byte. An opaque
     // suffix keeps the offset of its start, even while waiting for the packet end.
     let mut save = |record: &Record<'_>, fields: Values| {
-      let position = record.reader.position();
+      let position = record.position();
       if record.stream {
         prefix = position;
         saved = fields;
@@ -388,8 +437,12 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
       Err(Stop::Malformed) => Outcome::Malformed,
     };
     let waiting = matches!(outcome, Outcome::NeedsMoreBytes { .. });
-    let finished = record.reader.position();
-    let examined = finished.saturating_sub(record.skipped);
+    let finished = record.position();
+    let examined = record
+      .reader
+      .position()
+      .saturating_sub(record.skipped)
+      .saturating_add(record.rewound);
     let consumption = match input.0 {
       Framing::Packet => Consumption::Packet { finished: !waiting },
       Framing::Stream => Consumption::Stream {

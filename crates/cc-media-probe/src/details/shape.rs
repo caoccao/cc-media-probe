@@ -42,6 +42,9 @@ pub(crate) enum Shape {
   Future {
     stopped: bool,
   },
+  /// A later version's prefix that lacks part of what its own fields declare: a parser that stopped at its version, a
+  /// cut or malformed syntax leaves it, but no writer that parsed the header whole.
+  FuturePrefix,
 }
 
 impl Shape {
@@ -55,7 +58,9 @@ impl Shape {
       return false;
     }
     match (status.state(), status.identification()) {
-      (HeaderState::Identified, Some(Identification::UnsupportedVersion)) => self == Self::Future { stopped: true },
+      (HeaderState::Identified, Some(Identification::UnsupportedVersion)) => {
+        matches!(self, Self::Future { stopped: true } | Self::FuturePrefix)
+      }
       (HeaderState::Identified, Some(Identification::Unrecognized(_))) | (HeaderState::Unrecognized(_), _) => true,
       (HeaderState::Malformed, _) => !matches!(self, Self::Frame { forbidden: false, .. }),
       (HeaderState::Parsed | HeaderState::PartiallyParsedByDesign, _) if matches!(self, Self::Future { .. }) => true,

@@ -1,0 +1,10 @@
+description: E-AC-3 specific box of one independent substream with a dependent substream of the back pair
+source: ETSI TS 102 366 annex F section F.6
+target: ac3_codec
+representation: enhanced_ac3_specific_box
+context: 0000000007
+outcome: parsed
+length: 7
+---
+## ETSI TS 102 366 annex F section F.6
+18 00 20 0f 02 02 00                                # data_rate 768, num_ind_sub 0; fscod 0, bsid 16, asvc 0, bsmod 0, acmod 7, lfeon, num_dep_sub 1, chan_loc of Lrs/Rrs; a reserved byte

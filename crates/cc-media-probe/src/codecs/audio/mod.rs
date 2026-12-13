@@ -18,6 +18,7 @@
 //! The audio codecs' header parsers (plan section 7.2), one directory each.
 
 pub(crate) mod aac;
+pub(crate) mod ac3;
 pub(crate) mod alac;
 mod bits;
 mod constants;

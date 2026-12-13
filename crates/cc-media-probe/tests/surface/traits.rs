@@ -51,10 +51,47 @@ fn shared<Value: Clone + Debug + Send + Sync>() {}
 /// A type that a spawned thread can own.
 fn owned<Value: Send + 'static>() {}
 
-/// Asserts that each type is a model type.
+/// Marks the implementation of a probe below that a type has only through the trait that the probe is named after.
+struct Implemented;
+
+/// A probe that builds only for a type without `Default`: a type with it has two implementations, and the call of
+/// `check` cannot choose between them.
+trait WithoutDefault<Marker> {
+  fn check() {}
+}
+
+impl<Value> WithoutDefault<()> for Value {}
+impl<Value: Default> WithoutDefault<Implemented> for Value {}
+
+/// A probe that builds only for a type without `Copy`, as `WithoutDefault` does.
+trait WithoutCopy<Marker> {
+  fn check() {}
+}
+
+impl<Value> WithoutCopy<()> for Value {}
+impl<Value: Copy> WithoutCopy<Implemented> for Value {}
+
+/// Asserts that each type is a model type without a default, since a value that no probe made would read as a probe's
+/// result, and is not copied, since only the value types that accessors return by value are (`api.md` section 3.3),
+/// as the review of revision 181 of plan Phase 4, task 5, asked, which found both on `EnhancedAc3Substream`.
 macro_rules! model_types {
   ($($type:ty),* $(,)?) => {
-    $(model_type::<$type>();)*
+    $(
+      model_type::<$type>();
+      <$type as WithoutDefault<_>>::check();
+      <$type as WithoutCopy<_>>::check();
+    )*
+  };
+}
+
+/// Asserts that each type is a value type that accessors return by value: a model type without a default, copied.
+macro_rules! value_types {
+  ($($type:ty),* $(,)?) => {
+    $(
+      model_type::<$type>();
+      <$type as WithoutDefault<_>>::check();
+      copied::<$type>();
+    )*
   };
 }
 
@@ -64,8 +101,10 @@ fn every_model_type_is_cloned_compared_hashed_and_shared() {
   use model::{Estimate, Seconds, StreamKind, TagValue, UnrecognizedKind, UnrecognizedValue};
 
   model_types! {
-    Codec, Format, Limit, Limits,
+    Codec, Format, Limit,
   }
+  // The options have a default that `new` gives (C-CTOR).
+  model_type::<Limits>();
   model_types! {
     completeness::CompanionStatus, completeness::Completeness, completeness::DetectionStatus,
     completeness::DiscoveryStatus, completeness::Feature, completeness::HeaderState, completeness::HeaderStatus,
@@ -90,29 +129,28 @@ fn every_model_type_is_cloned_compared_hashed_and_shared() {
     model::ByteOrder, model::Candidate, model::ChannelLayout, model::ChannelPosition, model::Chapter,
     model::ChapterEdition, model::ChapterOrigin, model::ChromaFormat, model::ChromaSubsampling, model::Chromaticity,
     model::CodecCandidate, model::CodecInformation, model::CodecNamespace, model::ColorDescription, model::ColorRange,
-    model::Component, model::ComponentDepth, model::Confidence, model::ContentLightLevel, model::DeclarationRange,
+    model::Component, model::ComponentDepth, model::ContentLightLevel, model::DeclarationRange,
     model::Detection, model::DetectionOutcome, model::Disposition, model::DynamicRange, model::DynamicRangeMark,
     model::DynamicRangeTransfer, model::EncodingName, model::EntityKind, model::EntityLocation, Estimate<Seconds>,
     model::EstimateMethod, model::ExternalReference, model::FieldOrder, model::FloatingPointValue,
-    model::FloatingPointWidth, model::FrameRateMode, model::Guid, model::Hint, model::HintOrigin, model::Identifier,
+    model::FloatingPointWidth, model::FrameRateMode, model::Hint, model::HintOrigin, model::Identifier,
     model::IdentifierNamespace, model::ImmersiveAudio, model::ImmersiveKind, model::IntegerValue, model::InventoryClass,
     model::Language, model::LanguageCodeSystem, model::LanguageRole, model::Level, model::LocalizedText,
     model::MapState, model::MasteringDisplay, model::MediaReport, model::MediaType, model::NativeScope, model::Profile,
     model::Program, model::Projection, model::ProjectionKind, model::Protection, model::ProtectionDeclaration,
     model::ProtectionScheme, model::ProtectionSchemeNamespace, model::ProtectionScope, model::Provenance,
-    model::Rational, model::RawCodecIdentifier, model::ReferenceKind, model::ReferenceOwner, model::ReferenceRole,
+    model::RawCodecIdentifier, model::ReferenceKind, model::ReferenceOwner, model::ReferenceRole,
     model::Rotation, model::SampleDescriptionProtection, model::SampleDescriptionState, model::SampleEncoding,
-    model::SampleFormat, model::ScanType, model::Seconds, model::SectionRequest, model::SegmentReference, model::Size,
+    model::SampleFormat, model::ScanType, model::SectionRequest, model::SegmentReference,
     model::Speaker, model::StereoLayout, model::StereoMode, model::Stream, model::StreamKind, model::StreamLanguage,
     model::SubtitleInformation, model::SubtitleKind, model::SupportLevel, model::Tag, model::TagKey, model::TagName,
     model::TagSet, model::TagValue, model::TargetLevel, model::TargetReference, model::TargetReferenceKind,
-    model::TargetScope, model::TextEncoding, model::Tier, model::TimeRange, model::Timecode, model::TimecodeLabel,
-    model::UndecodedText, UnrecognizedKind<TagValue>, UnrecognizedValue<StreamKind>, model::Usage, model::UtcTime,
-    model::VideoInformation,
+    model::TargetScope, model::TextEncoding, model::Tier, model::Timecode, model::UndecodedText,
+    UnrecognizedKind<TagValue>, UnrecognizedValue<StreamKind>, model::Usage, model::VideoInformation,
   }
   model_types! {
     source::AttemptedIdentity, source::PortablePath, source::RawPath, source::RawPathEncoding, source::SourceEntry,
-    source::SourceIdentifier, source::SourceOffset, source::SourceOutcome, source::SourceRole,
+    source::SourceOffset, source::SourceOutcome, source::SourceRole,
   }
 }
 
@@ -124,6 +162,9 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
     details::flac::FlacDetails,
     details::aac::AacDetails,
     details::mpeg_audio::MpegAudioDetails,
+    details::ac3::Ac3Details,
+    details::enhanced_ac3::EnhancedAc3Details,
+    details::enhanced_ac3::EnhancedAc3Substream,
     details::audio_specific_configuration::AudioSpecificConfigurationDetails,
     details::opus::OpusDetails,
     details::vorbis::VorbisDetails,
@@ -132,6 +173,9 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
   }
   let _: fn(details::aac::AacDetails) -> details::AacDetails = std::convert::identity;
   let _: fn(details::mpeg_audio::MpegAudioDetails) -> details::MpegAudioDetails = std::convert::identity;
+  let _: fn(details::ac3::Ac3Details) -> details::Ac3Details = std::convert::identity;
+  let _: fn(details::enhanced_ac3::EnhancedAc3Details) -> details::EnhancedAc3Details = std::convert::identity;
+  let _: fn(details::enhanced_ac3::EnhancedAc3Substream) -> details::EnhancedAc3Substream = std::convert::identity;
   let _: fn(
     details::audio_specific_configuration::AudioSpecificConfigurationDetails,
   ) -> details::AudioSpecificConfigurationDetails = std::convert::identity;
@@ -149,21 +193,19 @@ fn every_type_of_the_document_is_a_model_type() {
 
   model_types! {
     document::DeriveOutcomeError, document::Document, document::DocumentEntry, document::EntryOutcome,
-    document::Generator, document::SchemaVersion, document::UsageError,
+    document::Generator, document::UsageError,
+  }
+  value_types! {
+    document::SchemaVersion,
   }
 }
 
 #[test]
 fn the_value_types_that_accessors_return_by_value_are_copy() {
-  copied::<model::Rational>();
-  copied::<model::Seconds>();
-  copied::<model::Size>();
-  copied::<model::TimeRange>();
-  copied::<model::UtcTime>();
-  copied::<model::Guid>();
-  copied::<model::Confidence>();
-  copied::<model::TimecodeLabel>();
-  copied::<source::SourceIdentifier>();
+  value_types! {
+    model::Rational, model::Seconds, model::Size, model::TimeRange, model::UtcTime, model::Guid, model::Confidence,
+    model::TimecodeLabel, source::SourceIdentifier,
+  }
 }
 
 #[cfg(feature = "serde")]

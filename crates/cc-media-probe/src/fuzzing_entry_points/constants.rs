@@ -24,7 +24,7 @@ use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 14] = [
+pub const TARGETS: [Target; 15] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -34,6 +34,7 @@ pub const TARGETS: [Target; 14] = [
   Target::Pcm,
   Target::AacCodec,
   Target::MpegAudioCodec,
+  Target::Ac3Codec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -67,6 +68,23 @@ pub const AAC_FORMS: &[(&str, u8)] = &[
   ("adts", ADTS),
 ];
 pub const MPEG_AUDIO_FORMS: &[(&str, u8)] = &[("frame_header", FRAME_HEADER)];
+/// Phase 4 task 5, part 5a. The raw-file target name `ac3` is reserved for Phase 11.
+pub const AC3_CODEC: &str = "ac3_codec";
+/// Syncframes of a track that the registry names AC-3.
+pub const AC3_FRAMES: u8 = 0;
+/// Syncframes of a track that the registry names E-AC-3.
+pub const ENHANCED_AC3_FRAMES: u8 = 1;
+/// The AC-3 specific box after its header.
+pub const AC3_SPECIFIC_BOX: u8 = 2;
+/// The E-AC-3 specific box after its header.
+pub const ENHANCED_AC3_SPECIFIC_BOX: u8 = 3;
+/// The representations of the AC-3 codec's target.
+pub const AC3_FORMS: &[(&str, u8)] = &[
+  ("ac3_frames", AC3_FRAMES),
+  ("enhanced_ac3_frames", ENHANCED_AC3_FRAMES),
+  ("ac3_specific_box", AC3_SPECIFIC_BOX),
+  ("enhanced_ac3_specific_box", ENHANCED_AC3_SPECIFIC_BOX),
+];
 /// The name of detection's target.
 pub const DETECTION: &str = "detection";
 /// The name of the full public probe's target.

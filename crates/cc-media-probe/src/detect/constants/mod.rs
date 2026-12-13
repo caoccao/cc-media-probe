@@ -22,7 +22,6 @@ pub(crate) mod checks;
 pub(crate) mod common;
 pub(crate) mod containers;
 pub(crate) mod segments;
-pub(crate) mod tables;
 pub(crate) mod text;
 pub(crate) mod video;
 pub(crate) mod xml;

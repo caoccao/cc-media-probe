@@ -20,9 +20,11 @@
 use super::Ambisonics;
 use super::constants::{
   BACK_CENTER_NAME, BACK_LEFT_NAME, BACK_RIGHT_NAME, FRONT_CENTER_NAME, FRONT_LEFT_NAME, FRONT_LEFT_OF_CENTER_NAME,
-  FRONT_RIGHT_NAME, FRONT_RIGHT_OF_CENTER_NAME, LOW_FREQUENCY_NAME, SIDE_LEFT_NAME, SIDE_RIGHT_NAME,
-  TOP_BACK_CENTER_NAME, TOP_BACK_LEFT_NAME, TOP_BACK_RIGHT_NAME, TOP_CENTER_NAME, TOP_FRONT_CENTER_NAME,
-  TOP_FRONT_LEFT_NAME, TOP_FRONT_RIGHT_NAME,
+  FRONT_RIGHT_NAME, FRONT_RIGHT_OF_CENTER_NAME, LOW_FREQUENCY_2_NAME, LOW_FREQUENCY_NAME, SIDE_LEFT_NAME,
+  SIDE_RIGHT_NAME, SURROUND_DIRECT_LEFT_NAME, SURROUND_DIRECT_RIGHT_NAME, TOP_BACK_CENTER_NAME, TOP_BACK_LEFT_NAME,
+  TOP_BACK_RIGHT_NAME, TOP_CENTER_NAME, TOP_FRONT_CENTER_NAME, TOP_FRONT_LEFT_NAME, TOP_FRONT_RIGHT_NAME,
+  VERTICAL_HEIGHT_FRONT_CENTER_NAME, VERTICAL_HEIGHT_FRONT_LEFT_NAME, VERTICAL_HEIGHT_FRONT_RIGHT_NAME,
+  VERTICAL_HEIGHT_SURROUND_LEFT_NAME, VERTICAL_HEIGHT_SURROUND_RIGHT_NAME, WIDE_LEFT_NAME, WIDE_RIGHT_NAME,
 };
 use crate::Rational;
 use crate::form_record::form_record;
@@ -239,6 +241,26 @@ string_enumeration! {
     TopBackCenter => TOP_BACK_CENTER_NAME,
     /// The top back right speaker, bit 17 of a WAVEFORMATEXTENSIBLE channel mask.
     TopBackRight => TOP_BACK_RIGHT_NAME,
+    /// The left wide speaker, `Lw` of the pair `Lw/Rw` (ETSI TS 102 366, table E.1.4).
+    WideLeft => WIDE_LEFT_NAME,
+    /// The right wide speaker, `Rw` of the pair `Lw/Rw` (ETSI TS 102 366, table E.1.4).
+    WideRight => WIDE_RIGHT_NAME,
+    /// The left surround direct speaker, `Lsd` of the pair `Lsd/Rsd` (ETSI TS 102 366, table E.1.4).
+    SurroundDirectLeft => SURROUND_DIRECT_LEFT_NAME,
+    /// The right surround direct speaker, `Rsd` of the pair `Lsd/Rsd` (ETSI TS 102 366, table E.1.4).
+    SurroundDirectRight => SURROUND_DIRECT_RIGHT_NAME,
+    /// The left front vertical height speaker, `Vhl` of the pair `Vhl/Vhr` (ETSI TS 102 366, table E.1.4 and annex I).
+    VerticalHeightFrontLeft => VERTICAL_HEIGHT_FRONT_LEFT_NAME,
+    /// The right front vertical height speaker, `Vhr` of the pair `Vhl/Vhr` (ETSI TS 102 366, table E.1.4 and annex I).
+    VerticalHeightFrontRight => VERTICAL_HEIGHT_FRONT_RIGHT_NAME,
+    /// The center front vertical height speaker, `Vhc` (ETSI TS 102 366, table E.1.4 and annex I).
+    VerticalHeightFrontCenter => VERTICAL_HEIGHT_FRONT_CENTER_NAME,
+    /// The left vertical height surround speaker, `Lts` of the pair `Lts/Rts` (ETSI TS 102 366, table E.1.4 and annex I).
+    VerticalHeightSurroundLeft => VERTICAL_HEIGHT_SURROUND_LEFT_NAME,
+    /// The right vertical height surround speaker, `Rts` of the pair `Lts/Rts` (ETSI TS 102 366, table E.1.4 and annex I).
+    VerticalHeightSurroundRight => VERTICAL_HEIGHT_SURROUND_RIGHT_NAME,
+    /// The second low frequency speaker, `LFE2` (ETSI TS 102 366, table E.1.4).
+    LowFrequency2 => LOW_FREQUENCY_2_NAME,
   }
 }
 

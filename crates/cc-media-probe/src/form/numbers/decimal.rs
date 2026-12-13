@@ -17,7 +17,8 @@
 
 //! Integers that are always decimal strings (`api.md` section 12): the omitted counts of the fixed-size record, so
 //! that their JSON type never depends on their value, and integer identifiers, which are strings at every coded
-//! width (R24). A field names `write_decimal` and `read_decimal` in its `serialize_with` and `deserialize_with`.
+//! width (R24). A field names `write_decimal` and `read_decimal` in its `serialize_with` and `deserialize_with`, or
+//! `write_optional_decimal` and `read_optional_decimal` where it may be absent.
 
 use std::fmt::Display;
 use std::str::FromStr;
@@ -47,4 +48,32 @@ pub(crate) fn read_decimal<'input, Number: FromStr + Display, Input: Deserialize
   deserializer: Input,
 ) -> Result<Number, Input::Error> {
   canonical(&String::deserialize(deserializer)?).ok_or_else(|| Input::Error::custom(DECIMAL_MESSAGE))
+}
+
+/// An integer that a field may hold, as Serde hands the field to `serialize_with`.
+pub(crate) trait StoredDecimal {
+  /// The integer, when the field holds one.
+  fn stored(&self) -> Option<&dyn Display>;
+}
+
+impl<Number: Display> StoredDecimal for Option<Number> {
+  fn stored(&self) -> Option<&dyn Display> {
+    self.as_ref().map(|number| number as &dyn Display)
+  }
+}
+
+/// Writes a present integer as its decimal text; the field skips an absent one.
+pub(crate) fn write_optional_decimal<Stored: StoredDecimal, Output: Serializer>(
+  stored: &Stored,
+  serializer: Output,
+) -> Result<Output::Ok, Output::Error> {
+  super::super::optional::write_optional_text(stored.stored(), serializer)
+}
+
+/// Reads a present integer from canonical decimal text within its width; the field gives an absent one `None` by its
+/// `default`.
+pub(crate) fn read_optional_decimal<'input, Number: FromStr + Display, Input: Deserializer<'input>>(
+  deserializer: Input,
+) -> Result<Option<Number>, Input::Error> {
+  read_decimal(deserializer).map(Some)
 }

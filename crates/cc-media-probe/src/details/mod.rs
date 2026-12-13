@@ -23,6 +23,7 @@
 //! fuzzing, the first known kind, came with the review of plan Phase 3, task 6.
 
 pub mod aac;
+pub mod ac3;
 pub mod alac;
 pub mod audio_specific_configuration;
 mod codec_details;
@@ -32,6 +33,7 @@ mod constants;
 mod detail_value;
 #[cfg(feature = "serde")]
 mod details_kind;
+pub mod enhanced_ac3;
 mod enumeration;
 mod exact_value;
 pub mod flac;
@@ -55,6 +57,7 @@ mod unrecognized;
 pub mod vorbis;
 
 pub use aac::AacDetails;
+pub use ac3::Ac3Details;
 pub use alac::AlacDetails;
 pub use audio_specific_configuration::AudioSpecificConfigurationDetails;
 pub use codec_details::CodecDetails;
@@ -65,6 +68,7 @@ pub(crate) use constants::{DETAILS_CODEC_MESSAGE, DETAILS_FORMAT_MESSAGE, DETAIL
 pub(crate) use detail_value::DetailValue;
 #[cfg(feature = "serde")]
 pub(crate) use details_kind::{DetailsKind, read_once, read_value_once, write_details, write_value};
+pub use enhanced_ac3::{EnhancedAc3Details, EnhancedAc3Substream};
 pub(crate) use enumeration::SharedDetails;
 pub use exact_value::{ExactInput, ExactValue};
 pub use flac::FlacDetails;

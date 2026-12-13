@@ -20,13 +20,13 @@
 
 use super::assembled::{assembled, out_of_reach};
 use super::constants::{
-  ADTS, AUDIO_SPECIFIC_CONFIGURATION, CODE_SEPARATOR, CONFIGURATION_BOX_CODE, COOKIE, FRAME_HEADER, IDENTIFICATION,
-  LEGACY, MISMATCH, PCM_BOX, SOUND, WAVE,
+  AC3_FRAMES, AC3_SPECIFIC_BOX, ADTS, AUDIO_SPECIFIC_CONFIGURATION, CODE_SEPARATOR, CONFIGURATION_BOX_CODE, COOKIE,
+  ENHANCED_AC3_FRAMES, ENHANCED_AC3_SPECIFIC_BOX, FRAME_HEADER, IDENTIFICATION, LEGACY, MISMATCH, PCM_BOX, SOUND, WAVE,
 };
 use super::encoding::decode_context;
 use super::{Parser, Reached};
 use crate::codecs::audio::{
-  aac, alac, mpeg_audio, opus, pcm,
+  aac, ac3, alac, mpeg_audio, opus, pcm,
   record::{Fields, Parser as RecordParser},
   vorbis,
 };
@@ -108,6 +108,19 @@ pub fn mpeg_audio_codec(input: &[u8]) -> Reached {
   single::<mpeg_audio::MpegAudioHeader>(input, FRAME_HEADER, Parser::MpegAudioCodec)
 }
 
+/// Runs the AC-3 and E-AC-3 syncframe and specific box reader.
+#[must_use]
+pub fn ac3_codec(input: &[u8]) -> Reached {
+  let (format, rest) = match input {
+    [AC3_FRAMES, rest @ ..] => (ac3::Format::Ac3Frames, rest),
+    [ENHANCED_AC3_FRAMES, rest @ ..] => (ac3::Format::EnhancedFrames, rest),
+    [AC3_SPECIFIC_BOX, rest @ ..] => (ac3::Format::Ac3Box, rest),
+    [ENHANCED_AC3_SPECIFIC_BOX, rest @ ..] => (ac3::Format::EnhancedBox, rest),
+    _ => return Reached::malformed_input(),
+  };
+  check::<ac3::Ac3Header>(Parser::Ac3Codec, format, rest)
+}
+
 fn single<Header: Fields<Format = ()>>(input: &[u8], representation: u8, parser: Parser) -> Reached {
   match input {
     [code, rest @ ..] if *code == representation => check::<Header>(parser, (), rest),
@@ -165,6 +178,17 @@ fn check<Header: Fields>(parser: Parser, format: Header::Format, rest: &[u8]) ->
         (CodecDetails::AudioSpecificConfiguration(value), Parser::AacCodec) => {
           value.fits_status(&status) && configuration_agrees(value.audio_object_type(), mapped.audio.codec.as_ref())
         }
+        (CodecDetails::Ac3(value), Parser::Ac3Codec) => {
+          value.fits_status(&status) && mapped.audio.codec.as_ref().is_none_or(|codec| *codec == Codec::Ac3)
+        }
+        (CodecDetails::EnhancedAc3(value), Parser::Ac3Codec) => {
+          value.fits_status(&status)
+            && mapped
+              .audio
+              .codec
+              .as_ref()
+              .is_none_or(|codec| *codec == Codec::EnhancedAc3)
+        }
         (CodecDetails::Opus(value), Parser::Opus) => value.fits_status(&status),
         (CodecDetails::Vorbis(value), Parser::Vorbis) => value.fits_status(&status),
         (CodecDetails::Alac(value), Parser::Alac) => value.fits_status(&status),
@@ -194,12 +218,12 @@ fn check<Header: Fields>(parser: Parser, format: Header::Format, rest: &[u8]) ->
 
 #[cfg(test)]
 mod tests {
-  use super::{aac_codec, alac, mpeg_audio_codec, opus, pcm, vorbis};
+  use super::{aac_codec, ac3_codec, alac, mpeg_audio_codec, opus, pcm, vorbis};
   use crate::fuzzing_entry_points::{EncodingError, Target, encode};
 
   #[test]
   fn rejects_unknown_representations_and_incomplete_contexts_before_parsing() {
-    for target in [opus, vorbis, alac, pcm, aac_codec, mpeg_audio_codec] {
+    for target in [opus, vorbis, alac, pcm, aac_codec, mpeg_audio_codec, ac3_codec] {
       for input in [&[][..], &[255], &[0, 0], &[0, 0, 0, 0, 0, 2, 1]] {
         assert_eq!(target(input).parser(), None);
       }

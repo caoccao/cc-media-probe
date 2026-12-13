@@ -19,6 +19,10 @@
 //! stand alone (`json-output.md`), read from JSON documents and written back with `serde_json`.
 
 #[cfg(test)]
+mod ac3;
+#[cfg(test)]
+mod ac3_versions;
+#[cfg(test)]
 mod activity_counters;
 #[cfg(test)]
 mod activity_usage;
