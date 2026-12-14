@@ -53,6 +53,7 @@ mod shape;
 mod stored_value;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod toy;
+pub mod truehd;
 mod unrecognized;
 pub mod vorbis;
 
@@ -88,5 +89,6 @@ pub use stored_value::StoredValue;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 #[doc(hidden)]
 pub use toy::{ToyDetails, ToyUndecodedTitle};
+pub use truehd::TrueHdDetails;
 pub use unrecognized::UnrecognizedDetails;
 pub use vorbis::VorbisDetails;

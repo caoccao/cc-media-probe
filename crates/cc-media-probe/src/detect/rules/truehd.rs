@@ -23,8 +23,7 @@
 use super::ac3::ac3_frame;
 use crate::detect::constants::audio::{
   AC3_HEADER_LENGTH, CHANNEL_MEANING_EXTRA_FLAG, CHANNEL_MEANING_EXTRA_FLAG_AT, CHANNEL_MEANING_EXTRA_LENGTH_AT,
-  DIRECTORY_ENTRY_LENGTH, EXTRA_SUBSTREAM_WORD, FRAME_RUN, MAJOR_SYNCHRONIZATION_INFORMATION_LENGTH, NIBBLE_BITS,
-  NIBBLE_MASK, SUBSTREAMS_AT, TRUEHD_CHECK, TRUEHD_FORMAT_SYNCHRONIZATION, TRUEHD_LENGTH_BITS,
+  DIRECTORY_ENTRY_LENGTH, EXTRA_SUBSTREAM_WORD, FRAME_RUN, MAJOR_SYNCHRONIZATION_INFORMATION_LENGTH, SUBSTREAMS_AT,
   TRUEHD_SYNCHRONIZATION_OFFSET, TRUEHD_UNIT_HEADER_LENGTH, WORD_LENGTH,
 };
 use crate::detect::evaluation::Evaluation;
@@ -32,6 +31,10 @@ use crate::detect::fields::Fields;
 use crate::detect::run::{Shape, Unit, run};
 use crate::detect::view::View;
 use crate::utilities::ac3::constants::LARGEST_AC3_BSID;
+use crate::utilities::truehd::constants::{
+  NIBBLE_BITS, TRUEHD_CHECK, TRUEHD_FORMAT_SYNCHRONIZATION, TRUEHD_LENGTH_BITS,
+};
+use crate::utilities::truehd::nibbles;
 
 /// Whether the 32 bits at bit offset 32 of an access unit are `format_sync`, as far as the bytes read hold them: a
 /// major sync, a minor sync, or not known yet (section 3.1).
@@ -174,13 +177,6 @@ fn access_unit(view: &View, offset: usize, major: bool, substreams: Option<u32>)
     Some(length) if combined == TRUEHD_CHECK && length >= synchronization => (Unit::Valid(length), own),
     _ => (Unit::Invalid, None),
   }
-}
-
-/// The nibbles of `bytes` combined by exclusive or.
-fn nibbles(bytes: &[u8]) -> u32 {
-  bytes.iter().fold(0_u32, |combined, byte| {
-    combined ^ u32::from(byte.checked_shr(NIBBLE_BITS).unwrap_or_default()) ^ u32::from(byte & NIBBLE_MASK)
-  })
 }
 
 /// TrueHD: a run of access units, the first of which carries a major sync, interleaved with AC-3 syncframes, holding

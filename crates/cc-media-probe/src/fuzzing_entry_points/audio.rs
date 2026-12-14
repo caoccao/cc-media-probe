@@ -20,15 +20,15 @@
 
 use super::assembled::{assembled, out_of_reach};
 use super::constants::{
-  AC3_FRAMES, AC3_SPECIFIC_BOX, ADTS, AUDIO_SPECIFIC_CONFIGURATION, CODE_SEPARATOR, CONFIGURATION_BOX_CODE, COOKIE,
-  ENHANCED_AC3_FRAMES, ENHANCED_AC3_SPECIFIC_BOX, FRAME_HEADER, IDENTIFICATION, LEGACY, MISMATCH, PCM_BOX, SOUND, WAVE,
+  AAC_ROUTES, AC3_ROUTES, CODE_SEPARATOR, CONFIGURATION_BOX_CODE, COOKIE, FRAME_HEADER, IDENTIFICATION, LEGACY,
+  MISMATCH, PCM_BOX, SOUND, TRUEHD_ROUTES, WAVE,
 };
 use super::encoding::decode_context;
 use super::{Parser, Reached};
 use crate::codecs::audio::{
   aac, ac3, alac, mpeg_audio, opus, pcm,
   record::{Fields, Parser as RecordParser},
-  vorbis,
+  truehd, vorbis,
 };
 use crate::codecs::{Assembled, Framing, HeaderParser, Outcome};
 use crate::completeness::{Reason, ReasonKind};
@@ -94,12 +94,7 @@ pub fn pcm(input: &[u8]) -> Reached {
 /// Runs the MPEG-4 audio configuration or ADTS reader.
 #[must_use]
 pub fn aac_codec(input: &[u8]) -> Reached {
-  let (format, rest) = match input {
-    [AUDIO_SPECIFIC_CONFIGURATION, rest @ ..] => (aac::Format::AudioSpecificConfiguration, rest),
-    [ADTS, rest @ ..] => (aac::Format::Adts, rest),
-    _ => return Reached::malformed_input(),
-  };
-  check::<aac::AacHeader>(Parser::AacCodec, format, rest)
+  routed::<aac::AacHeader>(input, Parser::AacCodec, AAC_ROUTES)
 }
 
 /// Runs the MPEG audio layer I, II or III header reader.
@@ -111,14 +106,24 @@ pub fn mpeg_audio_codec(input: &[u8]) -> Reached {
 /// Runs the AC-3 and E-AC-3 syncframe and specific box reader.
 #[must_use]
 pub fn ac3_codec(input: &[u8]) -> Reached {
-  let (format, rest) = match input {
-    [AC3_FRAMES, rest @ ..] => (ac3::Format::Ac3Frames, rest),
-    [ENHANCED_AC3_FRAMES, rest @ ..] => (ac3::Format::EnhancedFrames, rest),
-    [AC3_SPECIFIC_BOX, rest @ ..] => (ac3::Format::Ac3Box, rest),
-    [ENHANCED_AC3_SPECIFIC_BOX, rest @ ..] => (ac3::Format::EnhancedBox, rest),
-    _ => return Reached::malformed_input(),
+  routed::<ac3::Ac3Header>(input, Parser::Ac3Codec, AC3_ROUTES)
+}
+
+/// Runs the TrueHD major sync and MLP specific box reader.
+#[must_use]
+pub fn truehd_codec(input: &[u8]) -> Reached {
+  routed::<truehd::TrueHdHeader>(input, Parser::TrueHdCodec, TRUEHD_ROUTES)
+}
+
+/// Runs `input` through `Header`'s reader in the representation of `forms` whose code begins it.
+fn routed<Header: Fields>(input: &[u8], parser: Parser, forms: &[(u8, Header::Format)]) -> Reached {
+  let Some((code, rest)) = input.split_first() else {
+    return Reached::malformed_input();
   };
-  check::<ac3::Ac3Header>(Parser::Ac3Codec, format, rest)
+  match forms.iter().find(|(known, _)| known == code) {
+    Some(&(_, format)) => check::<Header>(parser, format, rest),
+    None => Reached::malformed_input(),
+  }
 }
 
 fn single<Header: Fields<Format = ()>>(input: &[u8], representation: u8, parser: Parser) -> Reached {
@@ -189,6 +194,9 @@ fn check<Header: Fields>(parser: Parser, format: Header::Format, rest: &[u8]) ->
               .as_ref()
               .is_none_or(|codec| *codec == Codec::EnhancedAc3)
         }
+        (CodecDetails::TrueHd(value), Parser::TrueHdCodec) => {
+          value.fits_status(&status) && mapped.audio.codec.is_none()
+        }
         (CodecDetails::Opus(value), Parser::Opus) => value.fits_status(&status),
         (CodecDetails::Vorbis(value), Parser::Vorbis) => value.fits_status(&status),
         (CodecDetails::Alac(value), Parser::Alac) => value.fits_status(&status),
@@ -218,12 +226,21 @@ fn check<Header: Fields>(parser: Parser, format: Header::Format, rest: &[u8]) ->
 
 #[cfg(test)]
 mod tests {
-  use super::{aac_codec, ac3_codec, alac, mpeg_audio_codec, opus, pcm, vorbis};
+  use super::{aac_codec, ac3_codec, alac, mpeg_audio_codec, opus, pcm, truehd_codec, vorbis};
   use crate::fuzzing_entry_points::{EncodingError, Target, encode};
 
   #[test]
   fn rejects_unknown_representations_and_incomplete_contexts_before_parsing() {
-    for target in [opus, vorbis, alac, pcm, aac_codec, mpeg_audio_codec, ac3_codec] {
+    for target in [
+      opus,
+      vorbis,
+      alac,
+      pcm,
+      aac_codec,
+      mpeg_audio_codec,
+      ac3_codec,
+      truehd_codec,
+    ] {
       for input in [&[][..], &[255], &[0, 0], &[0, 0, 0, 0, 0, 2, 1]] {
         assert_eq!(target(input).parser(), None);
       }

@@ -20,11 +20,12 @@
 
 use super::target::Target;
 use crate::codecs::audio::flac::Representation as FlacRepresentation;
+use crate::codecs::audio::{aac, ac3, truehd};
 use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 15] = [
+pub const TARGETS: [Target; 16] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -35,6 +36,7 @@ pub const TARGETS: [Target; 15] = [
   Target::AacCodec,
   Target::MpegAudioCodec,
   Target::Ac3Codec,
+  Target::TrueHdCodec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -78,12 +80,40 @@ pub const ENHANCED_AC3_FRAMES: u8 = 1;
 pub const AC3_SPECIFIC_BOX: u8 = 2;
 /// The E-AC-3 specific box after its header.
 pub const ENHANCED_AC3_SPECIFIC_BOX: u8 = 3;
+/// The representation of each code of the AAC codec's target.
+pub(super) const AAC_ROUTES: &[(u8, aac::Format)] = &[
+  (AUDIO_SPECIFIC_CONFIGURATION, aac::Format::AudioSpecificConfiguration),
+  (ADTS, aac::Format::Adts),
+];
 /// The representations of the AC-3 codec's target.
 pub const AC3_FORMS: &[(&str, u8)] = &[
   ("ac3_frames", AC3_FRAMES),
   ("enhanced_ac3_frames", ENHANCED_AC3_FRAMES),
   ("ac3_specific_box", AC3_SPECIFIC_BOX),
   ("enhanced_ac3_specific_box", ENHANCED_AC3_SPECIFIC_BOX),
+];
+/// The representation of each code of the AC-3 codec's target.
+pub(super) const AC3_ROUTES: &[(u8, ac3::Format)] = &[
+  (AC3_FRAMES, ac3::Format::Ac3Frames),
+  (ENHANCED_AC3_FRAMES, ac3::Format::EnhancedFrames),
+  (AC3_SPECIFIC_BOX, ac3::Format::Ac3Box),
+  (ENHANCED_AC3_SPECIFIC_BOX, ac3::Format::EnhancedBox),
+];
+/// Phase 4 task 5, part 5b. The raw-file target name `truehd` is reserved for Phase 11.
+pub const TRUEHD_CODEC: &str = "truehd_codec";
+/// Access units of a TrueHD track.
+pub const TRUEHD_ACCESS_UNITS: u8 = 0;
+/// The MLP specific box after its header.
+pub const MLP_SPECIFIC_BOX: u8 = 1;
+/// The representations of the TrueHD codec's target.
+pub const TRUEHD_FORMS: &[(&str, u8)] = &[
+  ("truehd_access_units", TRUEHD_ACCESS_UNITS),
+  ("mlp_specific_box", MLP_SPECIFIC_BOX),
+];
+/// The representation of each code of the TrueHD codec's target.
+pub(super) const TRUEHD_ROUTES: &[(u8, truehd::Format)] = &[
+  (TRUEHD_ACCESS_UNITS, truehd::Format::AccessUnits),
+  (MLP_SPECIFIC_BOX, truehd::Format::ConfigurationBox),
 ];
 /// The name of detection's target.
 pub const DETECTION: &str = "detection";

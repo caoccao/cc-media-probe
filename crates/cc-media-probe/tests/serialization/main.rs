@@ -109,6 +109,8 @@ mod stream_records;
 #[cfg(test)]
 mod trees;
 #[cfg(test)]
+mod truehd;
+#[cfg(test)]
 mod version_first;
 #[cfg(test)]
 mod wire_values;

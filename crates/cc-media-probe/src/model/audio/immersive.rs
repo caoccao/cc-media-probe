@@ -39,6 +39,12 @@ form_record! {
 }
 
 impl ImmersiveAudio {
+  /// The signaling of `kinds`, in stored order.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn of_kinds(kinds: Vec<ImmersiveKind>) -> ImmersiveAudio {
+    ImmersiveAudio { kinds }
+  }
+
   /// The kinds of immersive audio, in stored order.
   #[must_use]
   pub fn kinds(&self) -> &[ImmersiveKind] {

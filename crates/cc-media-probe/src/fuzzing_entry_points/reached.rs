@@ -46,6 +46,8 @@ pub enum Parser {
   MpegAudioCodec,
   /// The AC-3 and E-AC-3 header parser.
   Ac3Codec,
+  /// The TrueHD major sync and MLP specific box parser.
+  TrueHdCodec,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

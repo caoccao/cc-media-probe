@@ -1,0 +1,27 @@
+description: TrueHD access unit with a major sync of one substream, stereo at 48 kHz and a constant rate
+source: Dolby TrueHD high-level bitstream description, sections 3.3 and 4.1 to 4.5
+target: truehd_codec
+representation: truehd_access_units
+context: 0000000034
+outcome: parsed
+length: 52
+---
+## dolby-truehd-bitstream sections 3.3 and 4.1: the MLP sync
+b0 1a                   # check_nibble 0xb, access_unit_length 26 words
+12 34                   # input_timing
+
+## dolby-truehd-bitstream sections 4.2 and 4.3: major_sync_info()
+f8 72 6f ba             # format_sync of the FBA syntax
+00 00 80 01             # format_info: 48 kHz, stereo 2-channel modifier, 6-channel L/R, 8-channel L/R
+b7 52                   # signature
+00 00                   # flags
+00 00                   # reserved
+04 00                   # variable_rate 0, peak_data_rate 1024
+10                      # substreams 1, reserved, extended_substream_info 0
+14                      # substream_info: the 8- and 6-channel presentations copies of the 2-channel one in substream 0
+00 00 00 00 00 00 00 00 # channel_meaning(), extra_channel_meaning_present 0
+12 34                   # major_sync_info_CRC, passed over unverified
+
+## dolby-truehd-bitstream section 4.5: the substream directory
+20 09                   # extra_substream_word 0, restart_nonexistent 0, crc_present 1, substream_end_ptr 9
+00 * 18                 # the substream's segment, a block with its restart header and the check, to access_unit_length

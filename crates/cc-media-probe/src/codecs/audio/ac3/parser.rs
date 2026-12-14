@@ -436,9 +436,15 @@ impl Fields for Ac3Header {
     }
   }
 
+  /// A packet that holds more than the AC-3 specific box keeps none of its fields, as where `at_most` shows the surplus
+  /// before them, whatever the work allowed (the maintainer's choice at the third review of plan Phase 4, task 5, part
+  /// 5b).
   fn suffix(&mut self, format: Format, record: &mut Record<'_>) -> Result<(), Stop> {
     match format {
-      Format::Ac3Box => record.exact_end(),
+      Format::Ac3Box => {
+        let result = record.exact_end();
+        record.settle_packet(result, self, Self::initial(format))
+      }
       Format::EnhancedBox => Ok(()),
       Format::Ac3Frames | Format::EnhancedFrames => {
         let result = self.walk(record);

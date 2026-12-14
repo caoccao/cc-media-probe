@@ -99,6 +99,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "truehd_codec"
+path = "targets/truehd_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

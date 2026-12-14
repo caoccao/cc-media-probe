@@ -129,16 +129,18 @@ fn the_end_of_a_specific_box_of_unknown_length_needs_no_more_work() {
   let (ending, work, _) = offered(Format::Ac3Box, Framing::Packet, &[&bytes, &[]], false, &limits);
   assert!(matches!(ending, Some(Assembled::Parsed(_))), "{ending:?}");
   assert_eq!(work, 3);
+  // A surplus that comes after the box keeps none of its fields, as where `at_most` shows it before them, whatever
+  // the work allowed (the maintainer's choice at the third review of plan Phase 4, task 5, part 5b).
   let mut surplus = bytes.clone();
   surplus.push(0);
-  let (ending, _, _) = offered(
-    Format::Ac3Box,
-    Framing::Packet,
-    &[&bytes, &surplus[3..]],
-    false,
-    &limits,
-  );
-  assert_eq!(ending, Some(Assembled::Malformed));
+  for pieces in [[&bytes[..], &surplus[3..]], [&surplus[..], &[]]] {
+    for work in 3..=5 {
+      let limits = Limits::new().with_work_units(work);
+      let (ending, _, established) = offered(Format::Ac3Box, Framing::Packet, &pieces, false, &limits);
+      assert_eq!(ending, Some(Assembled::Malformed), "{work} {}", pieces[0].len());
+      assert_eq!(established, Ac3Header::initial(Format::Ac3Box), "{work}");
+    }
+  }
 }
 
 #[test]

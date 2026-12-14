@@ -1,0 +1,33 @@
+description: TrueHD access unit with a major sync of four substreams, 7.1 and a 16-channel presentation of loudspeaker feeds with a top pair and dynamic objects
+source: Dolby TrueHD high-level bitstream description, sections 3.3 and 4.1 to 4.5
+target: truehd_codec
+representation: truehd_access_units
+context: 0000000076
+outcome: parsed
+length: 118
+---
+## dolby-truehd-bitstream sections 3.3 and 4.1: the MLP sync
+50 3b                   # check_nibble 0x5, access_unit_length 59 words
+12 34                   # input_timing
+
+## dolby-truehd-bitstream sections 4.2 and 4.3: major_sync_info()
+f8 72 6f ba             # format_sync of the FBA syntax
+00 07 80 4f             # format_info: 48 kHz, 6-channel L/R, C, LFE, Ls/Rs, 8-channel those and Lb/Rb
+b7 52                   # signature
+00 00                   # flags
+00 00                   # reserved
+8c 7f                   # variable_rate 1, peak_data_rate 3199
+40                      # substreams 4, reserved, extended_substream_info 0: the 16-channel presentation in substream 3
+fc                      # substream_info: a 16-channel presentation, the 8-channel in substreams 0, 1 and 2, the 6-channel in 0 and 1
+00 00 00 00 00 00 00 01 # channel_meaning(), extra_channel_meaning_present 1
+
+## dolby-truehd-bitstream sections 3.3, 4.3.10 and 4.4: the extra channel meaning
+2f 80 f2 88 7e 50       # extra_channel_meaning_length 2; 16ch_dialogue_norm 31, 16ch_mix_level 0, 16ch_channel_count 15, dyn_object_only 0, 16ch_content_description 0101, chan_distribute 0, lfe_only 0, the reserved bit 1, 16ch_channel_assignment of L/R, C, LFE, Ls/Rs, Lb/Rb and Tfl/Tfr, 16ch_dynamic_object_count 5, reserved
+12 34                   # major_sync_info_CRC, passed over unverified
+
+## dolby-truehd-bitstream section 4.5: the substream directory
+20 09                   # substream 0: crc_present 1, substream_end_ptr 9
+20 12                   # substream 1: crc_present 1, substream_end_ptr 18
+20 1b                   # substream 2: crc_present 1, substream_end_ptr 27
+20 24                   # substream 3: crc_present 1, substream_end_ptr 36
+00 * 72                 # the substreams' segments, each a block with its restart header and the check, to access_unit_length

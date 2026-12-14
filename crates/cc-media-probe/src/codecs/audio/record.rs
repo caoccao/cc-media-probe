@@ -162,6 +162,23 @@ impl<'bytes> Record<'bytes> {
     if self.has_more()? { Err(Stop::Malformed) } else { Ok(()) }
   }
 
+  /// The ending of the bytes after a header whose packet must hold it exactly, which a packet's known length, or a
+  /// surplus that `at_most` finds, shows before the header's first field: a packet that the bytes after the header
+  /// show malformed keeps no field either, `bare` taking the place of `values`, so that neither the deliveries nor the
+  /// work allowed change what it keeps (plan section 7.4, the maintainer's choice at the third review of plan Phase 4,
+  /// task 5, part 5b). A stream keeps every field before its end.
+  pub(crate) fn settle_packet<Values>(
+    &self,
+    result: Result<(), Stop>,
+    values: &mut Values,
+    bare: Values,
+  ) -> Result<(), Stop> {
+    if !self.stream && matches!(result, Err(Stop::Malformed)) {
+      *values = bare;
+    }
+    result
+  }
+
   /// Pass over fixed padding or an opaque suffix without charging it as examined data.
   pub(crate) fn skip(&mut self, count: usize) -> Result<(), Stop> {
     self.reader.skip(count)?;

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Written for G3.6 on 2026-12-09, at revision 157 of the plan, and revised at revision 158 after the review of G3.6's items, which asked the check to read every cell whole, and at revision 159 after its second review, which asked every row of section 3 to list a module, as the skeleton of plan Phase 3: the areas of the library that have code, `detect/`, `codecs/` and `utilities/`. Each format phase adds its modules and the specifications that they follow (plan section 11). Plan Phase 4, task 1, at revision 161 on 2026-12-10, added the FLAC codec's modules, the shared mapping of `codecs/` and `tags/`, with RFC 9639, the FLAC binding to ISO base media and the Vorbis comment. Plan Phase 4, task 2, at revision 166 on 2026-12-11, added the codec registry, `registry/`, with the sources of its tables, and the review of task 2, at revision 167 the same day, the sources of a codec that a configuration names and of two format tags, and its second review, at revision 168 the same day, the 2015 edition of ISO/IEC 14496-12 for the ISO sample entries and the Matroska codec mapping for AC-3's detection, and its third review, at revision 169 on 2026-12-12, Apple's technical note TN2162 and Microsoft's page of 10-bit and 16-bit YUV formats for two codes of the registry, and ETSI TS 102 366 and the Matroska codec mapping for TrueHD's detection, which reads AC-3 syncframes. Phase 4 task 3 added the Opus, Vorbis, ALAC and PCM readers at revision 171 on 2026-12-12. Revision 172 ties the WAVE frame and rate checks to the RIFF PCM formulas and the six fixed fields to QuickTime sound sample description version 2. Revision 173 traces whole-byte sample storage to the RIFF examples and the channel and fixed fields to all three QuickTime versions. Revision 174 traces unrecognized Opus identification families to RFC 8486 sections 5.2 and 6 and the PCM placeholders to QuickTime version 1. Revision 175 adds AAC and MPEG audio and moves the shared frame arithmetic into the utilities. |
+| **Status** | Written for G3.6 on 2026-12-09, at revision 157 of the plan, and revised at revision 158 after the review of G3.6's items, which asked the check to read every cell whole, and at revision 159 after its second review, which asked every row of section 3 to list a module, as the skeleton of plan Phase 3: the areas of the library that have code, `detect/`, `codecs/` and `utilities/`. Each format phase adds its modules and the specifications that they follow (plan section 11). Plan Phase 4, task 1, at revision 161 on 2026-12-10, added the FLAC codec's modules, the shared mapping of `codecs/` and `tags/`, with RFC 9639, the FLAC binding to ISO base media and the Vorbis comment. Plan Phase 4, task 2, at revision 166 on 2026-12-11, added the codec registry, `registry/`, with the sources of its tables, and the review of task 2, at revision 167 the same day, the sources of a codec that a configuration names and of two format tags, and its second review, at revision 168 the same day, the 2015 edition of ISO/IEC 14496-12 for the ISO sample entries and the Matroska codec mapping for AC-3's detection, and its third review, at revision 169 on 2026-12-12, Apple's technical note TN2162 and Microsoft's page of 10-bit and 16-bit YUV formats for two codes of the registry, and ETSI TS 102 366 and the Matroska codec mapping for TrueHD's detection, which reads AC-3 syncframes. Phase 4 task 3 added the Opus, Vorbis, ALAC and PCM readers at revision 171 on 2026-12-12. Revision 172 ties the WAVE frame and rate checks to the RIFF PCM formulas and the six fixed fields to QuickTime sound sample description version 2. Revision 173 traces whole-byte sample storage to the RIFF examples and the channel and fixed fields to all three QuickTime versions. Revision 174 traces unrecognized Opus identification families to RFC 8486 sections 5.2 and 6 and the PCM placeholders to QuickTime version 1. Revision 175 adds AAC and MPEG audio and moves the shared frame arithmetic into the utilities. Revision 185 adds the TrueHD reader and the MLP sync's check that it shares with detection, and the Dolby descriptions to the shared audio layout. Revision 186, after the review of revision 185, gives the 16-channel presentation's immersive signaling a module of its own. |
 | **Plan** | Section [5.5](../plans/plan-init-project.md#55-spec-traceability), spec traceability, and section [10](../plans/plan-init-project.md#10-documentation-plan) |
 | **Checked by** | `node scripts/check.ts`, among the checks of the specification tables (`scripts/checks/specifications/spec-map/`) |
 
@@ -143,7 +143,7 @@ flowchart TD
 | `codecs/audio/flac/parser.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
 | `codecs/audio/flac/stream_information.rs` | `rfc9639` |
 | `codecs/audio/flac/types.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
-| `codecs/audio/layout.rs` | `rfc7845`, `xiph-vorbis-specification` |
+| `codecs/audio/layout.rs` | `dolby-truehd-bitstream`, `etsi-ts-102366`, `rfc7845`, `xiph-vorbis-specification` |
 | `codecs/audio/mpeg_audio/constants.rs` | `iso-iec-11172-3.md`, `iso-iec-13818-3.md`, `mp4ra-oti`, `rfc6381` |
 | `codecs/audio/mpeg_audio/details.rs` | None: building typed details from completed fields |
 | `codecs/audio/mpeg_audio/map.rs` | `iso-iec-11172-3.md`, `iso-iec-13818-3.md` |
@@ -160,6 +160,13 @@ flowchart TD
 | `codecs/audio/pcm/quicktime.rs` | `apple-quicktime-file-format` |
 | `codecs/audio/pcm/wave.rs` | `microsoft-waveformatex`, `microsoft-waveformatextensible` |
 | `codecs/audio/record.rs` | None: the parser contract for one bounded record (plan section 7.4) |
+| `codecs/audio/truehd/constants.rs` | `dolby-truehd-bitstream`, `dolby-truehd-isobmff` |
+| `codecs/audio/truehd/details.rs` | None: building typed details from completed fields |
+| `codecs/audio/truehd/immersive.rs` | `dolby-truehd-bitstream` |
+| `codecs/audio/truehd/layout.rs` | `dolby-truehd-bitstream`, `dolby-truehd-isobmff` |
+| `codecs/audio/truehd/map.rs` | `dolby-truehd-bitstream`, `dolby-truehd-isobmff` |
+| `codecs/audio/truehd/parser.rs` | `dolby-truehd-bitstream`, `dolby-truehd-isobmff`, `ietf-draft-cellar-codec` |
+| `codecs/audio/truehd/syntax.rs` | `dolby-truehd-bitstream`, `dolby-truehd-isobmff`, `ietf-draft-cellar-codec` |
 | `codecs/audio/vorbis/constants.rs` | `xiph-vorbis-specification` |
 | `codecs/audio/vorbis/details.rs` | None: building typed details from completed fields |
 | `codecs/audio/vorbis/map.rs` | `xiph-vorbis-specification` |
@@ -237,6 +244,8 @@ flowchart TD
 | `utilities/text/finding.rs` | None: what a format reports of a text that it guessed or could not decode |
 | `utilities/text/tables.rs` | `whatwg-encoding` |
 | `utilities/text/undeclared.rs` | None: the guess for a text that declares no encoding, by G3.4 |
+| `utilities/truehd/check.rs` | `dolby-truehd-bitstream` |
+| `utilities/truehd/constants.rs` | `dolby-truehd-bitstream` |
 | `utilities/widths.rs` | None: conversions between `usize` and `u64` |
 
 ## 3. Specifications
@@ -254,7 +263,8 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `apple-quicktime-file-format` | `codecs/audio/pcm/constants.rs`, `codecs/audio/pcm/map.rs`, `codecs/audio/pcm/quicktime.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/iso.rs`, `registry/quicktime.rs` |
 | `apple-tn2162` | `registry/quicktime.rs` |
 | `bda-bd-j-baseline-application` | `detect/inventory.rs`, `detect/rules/streams.rs` |
-| `dolby-truehd-bitstream` | `codecs/audio/ac3/constants.rs`, `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/truehd.rs` |
+| `dolby-truehd-bitstream` | `codecs/audio/ac3/constants.rs`, `codecs/audio/layout.rs`, `codecs/audio/truehd/constants.rs`, `codecs/audio/truehd/immersive.rs`, `codecs/audio/truehd/layout.rs`, `codecs/audio/truehd/map.rs`, `codecs/audio/truehd/parser.rs`, `codecs/audio/truehd/syntax.rs`, `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/truehd.rs`, `utilities/truehd/check.rs`, `utilities/truehd/constants.rs` |
+| `dolby-truehd-isobmff` | `codecs/audio/truehd/constants.rs`, `codecs/audio/truehd/layout.rs`, `codecs/audio/truehd/map.rs`, `codecs/audio/truehd/parser.rs`, `codecs/audio/truehd/syntax.rs` |
 | `dvdinfo-ifo` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `dvdinfo-ifo-vts` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
 | `ebu-tech-3306-v1-1` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/riff.rs` |
@@ -262,13 +272,13 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `etsi-ts-102005` | `codecs/audio/aac/constants.rs`, `codecs/audio/aac/map.rs` |
 | `etsi-ts-102114` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/dts.rs` |
 | `etsi-ts-102114-v1-2-1` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/dts.rs` |
-| `etsi-ts-102366` | `codecs/audio/ac3/boxes.rs`, `codecs/audio/ac3/constants.rs`, `codecs/audio/ac3/enhanced.rs`, `codecs/audio/ac3/layout.rs`, `codecs/audio/ac3/map.rs`, `codecs/audio/ac3/parser.rs`, `codecs/audio/ac3/syntax.rs`, `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/truehd.rs`, `utilities/ac3/constants.rs`, `utilities/ac3/frame.rs` |
+| `etsi-ts-102366` | `codecs/audio/ac3/boxes.rs`, `codecs/audio/ac3/constants.rs`, `codecs/audio/ac3/enhanced.rs`, `codecs/audio/ac3/layout.rs`, `codecs/audio/ac3/map.rs`, `codecs/audio/ac3/parser.rs`, `codecs/audio/ac3/syntax.rs`, `codecs/audio/layout.rs`, `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/truehd.rs`, `utilities/ac3/constants.rs`, `utilities/ac3/frame.rs` |
 | `iana-wave-avi-codec-registry` | `registry/wave_format.rs` |
 | `id3-v2-2` | `utilities/id3v2_skip/constants.rs`, `utilities/id3v2_skip/header.rs`, `utilities/id3v2_skip/skip.rs` |
 | `id3-v2-3` | `utilities/id3v2_skip/constants.rs`, `utilities/id3v2_skip/header.rs`, `utilities/id3v2_skip/skip.rs` |
 | `id3-v2-4-structure` | `detect/id3v2.rs`, `utilities/id3v2_skip/constants.rs`, `utilities/id3v2_skip/header.rs`, `utilities/id3v2_skip/skip.rs` |
 | `iec-61834-2.md` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
-| `ietf-draft-cellar-codec` | `codecs/audio/ac3/boxes.rs`, `codecs/audio/ac3/map.rs`, `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/text/first_line.rs`, `detect/rules/truehd.rs`, `registry/matroska.rs`, `utilities/ac3/constants.rs`, `utilities/ac3/frame.rs` |
+| `ietf-draft-cellar-codec` | `codecs/audio/ac3/boxes.rs`, `codecs/audio/ac3/map.rs`, `codecs/audio/truehd/parser.rs`, `codecs/audio/truehd/syntax.rs`, `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/text/first_line.rs`, `detect/rules/truehd.rs`, `registry/matroska.rs`, `utilities/ac3/constants.rs`, `utilities/ac3/frame.rs` |
 | `iso-iec-11172-1.md` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
 | `iso-iec-11172-2.md` | `detect/constants/video.rs`, `detect/inventory.rs`, `detect/rules/video.rs` |
 | `iso-iec-11172-3.md` | `codecs/audio/mpeg_audio/constants.rs`, `codecs/audio/mpeg_audio/map.rs`, `codecs/audio/mpeg_audio/parser.rs`, `detect/inventory.rs`, `detect/rules/audio_frames.rs`, `utilities/mpeg_audio/constants.rs`, `utilities/mpeg_audio/frame.rs` |

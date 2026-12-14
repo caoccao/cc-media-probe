@@ -116,6 +116,14 @@ pub const VERTICAL_HEIGHT_SURROUND_LEFT_NAME: &str = "vertical_height_surround_l
 pub const VERTICAL_HEIGHT_SURROUND_RIGHT_NAME: &str = "vertical_height_surround_right";
 /// The serialized name of `Speaker::LowFrequency2`.
 pub const LOW_FREQUENCY_2_NAME: &str = "low_frequency_2";
+/// The serialized name of `Speaker::TopSideLeft`.
+pub const TOP_SIDE_LEFT_NAME: &str = "top_side_left";
+/// The serialized name of `Speaker::TopSideRight`.
+pub const TOP_SIDE_RIGHT_NAME: &str = "top_side_right";
+/// The serialized name of `Speaker::ScreenLeft`.
+pub const SCREEN_LEFT_NAME: &str = "screen_left";
+/// The serialized name of `Speaker::ScreenRight`.
+pub const SCREEN_RIGHT_NAME: &str = "screen_right";
 
 /// The speaker of each bit of a WAVEFORMATEXTENSIBLE channel mask, from the least significant bit up
 /// (`microsoft-waveformatextensible`, "dwChannelMask"; RFC 9639 section 8.6.2, Table 8).

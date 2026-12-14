@@ -1,0 +1,12 @@
+description: MLP specific box of a 5.1 stream at 48 kHz
+source: MLP (Dolby TrueHD) streams within the ISO base media file format, section 2.5
+target: truehd_codec
+representation: mlp_specific_box
+context: 000000000a
+outcome: parsed
+length: 10
+---
+## dolby-truehd-isobmff section 2.5
+00 07 80 0f             # format_info: 48 kHz, 6-channel and 8-channel L/R, C, LFE, Ls/Rs
+18 fe                   # peak_data_rate 3199, reserved
+00 00 00 00             # reserved

@@ -30,4 +30,5 @@ pub(crate) mod pcm;
 pub(crate) mod record;
 #[cfg(test)]
 mod tests;
+pub(crate) mod truehd;
 pub(crate) mod vorbis;

@@ -20,9 +20,10 @@
 use super::Ambisonics;
 use super::constants::{
   BACK_CENTER_NAME, BACK_LEFT_NAME, BACK_RIGHT_NAME, FRONT_CENTER_NAME, FRONT_LEFT_NAME, FRONT_LEFT_OF_CENTER_NAME,
-  FRONT_RIGHT_NAME, FRONT_RIGHT_OF_CENTER_NAME, LOW_FREQUENCY_2_NAME, LOW_FREQUENCY_NAME, SIDE_LEFT_NAME,
-  SIDE_RIGHT_NAME, SURROUND_DIRECT_LEFT_NAME, SURROUND_DIRECT_RIGHT_NAME, TOP_BACK_CENTER_NAME, TOP_BACK_LEFT_NAME,
-  TOP_BACK_RIGHT_NAME, TOP_CENTER_NAME, TOP_FRONT_CENTER_NAME, TOP_FRONT_LEFT_NAME, TOP_FRONT_RIGHT_NAME,
+  FRONT_RIGHT_NAME, FRONT_RIGHT_OF_CENTER_NAME, LOW_FREQUENCY_2_NAME, LOW_FREQUENCY_NAME, SCREEN_LEFT_NAME,
+  SCREEN_RIGHT_NAME, SIDE_LEFT_NAME, SIDE_RIGHT_NAME, SURROUND_DIRECT_LEFT_NAME, SURROUND_DIRECT_RIGHT_NAME,
+  TOP_BACK_CENTER_NAME, TOP_BACK_LEFT_NAME, TOP_BACK_RIGHT_NAME, TOP_CENTER_NAME, TOP_FRONT_CENTER_NAME,
+  TOP_FRONT_LEFT_NAME, TOP_FRONT_RIGHT_NAME, TOP_SIDE_LEFT_NAME, TOP_SIDE_RIGHT_NAME,
   VERTICAL_HEIGHT_FRONT_CENTER_NAME, VERTICAL_HEIGHT_FRONT_LEFT_NAME, VERTICAL_HEIGHT_FRONT_RIGHT_NAME,
   VERTICAL_HEIGHT_SURROUND_LEFT_NAME, VERTICAL_HEIGHT_SURROUND_RIGHT_NAME, WIDE_LEFT_NAME, WIDE_RIGHT_NAME,
 };
@@ -261,6 +262,18 @@ string_enumeration! {
     VerticalHeightSurroundRight => VERTICAL_HEIGHT_SURROUND_RIGHT_NAME,
     /// The second low frequency speaker, `LFE2` (ETSI TS 102 366, table E.1.4).
     LowFrequency2 => LOW_FREQUENCY_2_NAME,
+    /// The top side left speaker, `Tsl` of the pair `Tsl/Tsr`, ITU-R BS.2051's `TpSiL` (Dolby TrueHD high-level
+    /// bitstream description, section 1.4 and table 11).
+    TopSideLeft => TOP_SIDE_LEFT_NAME,
+    /// The top side right speaker, `Tsr` of the pair `Tsl/Tsr`, ITU-R BS.2051's `TpSiR` (Dolby TrueHD high-level
+    /// bitstream description, section 1.4 and table 11).
+    TopSideRight => TOP_SIDE_RIGHT_NAME,
+    /// The left screen speaker, `Lsc` of the pair `Lsc/Rsc` (Dolby TrueHD high-level bitstream description, section
+    /// 1.4 and table 10).
+    ScreenLeft => SCREEN_LEFT_NAME,
+    /// The right screen speaker, `Rsc` of the pair `Lsc/Rsc` (Dolby TrueHD high-level bitstream description, section
+    /// 1.4 and table 10).
+    ScreenRight => SCREEN_RIGHT_NAME,
   }
 }
 

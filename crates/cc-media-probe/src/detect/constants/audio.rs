@@ -38,18 +38,8 @@ pub(crate) const ENHANCED_SKIPPED_BITS: u32 = 8;
 /// The bytes of an MLP sync before `major_sync_info()` or the substream directory: `check_nibble`,
 /// `access_unit_length` and `input_timing` (Dolby TrueHD description, sections 3.3 and 4.1).
 pub(crate) const TRUEHD_UNIT_HEADER_LENGTH: usize = 4;
-/// The bits of a nibble.
-pub(crate) const NIBBLE_BITS: u32 = 4;
-/// The low nibble of a byte.
-pub(crate) const NIBBLE_MASK: u8 = 0x0F;
-/// What the nibbles of an MLP sync give when combined by exclusive or (section 4.1).
-pub(crate) const TRUEHD_CHECK: u32 = 0xF;
-/// The bits of `access_unit_length`, in 16-bit words.
-pub(crate) const TRUEHD_LENGTH_BITS: u32 = 12;
 /// Where `format_sync` is, 32 bits from the access unit's start (section 3.1).
 pub(crate) const TRUEHD_SYNCHRONIZATION_OFFSET: usize = 4;
-/// The `format_sync` of the FBA syntax (section 4.2).
-pub(crate) const TRUEHD_FORMAT_SYNCHRONIZATION: &[u8] = &[0xF8, 0x72, 0x6F, 0xBA];
 /// The length of `major_sync_info()` without an extra channel meaning: 144 bits up to `substream_info`, 64 of
 /// `channel_meaning()` and the 16 of `major_sync_info_CRC` (sections 3.3 and 4.3).
 pub(crate) const MAJOR_SYNCHRONIZATION_INFORMATION_LENGTH: usize = 28;

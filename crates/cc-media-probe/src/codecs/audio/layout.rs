@@ -24,6 +24,40 @@ use crate::input::{Budget, POSITION_CHARGE};
 use crate::model::{ChannelLayout, ChannelPosition, Speaker};
 use crate::{Limit, Rational};
 
+/// Output positions in stream order, each once, before the output list is allocated: AC-3's program 0 adds a location
+/// that it has as a replacement channel (ETSI TS 102 366, sections E.1.3.1.7 and F.6.2.13), and TrueHD's presentation
+/// assigns each once (the Dolby TrueHD high-level bitstream description, tables 10 and 11).
+#[derive(Default)]
+pub(super) struct Positions(Vec<&'static Speaker>);
+
+impl Positions {
+  /// Adds each of `speakers` that the positions do not have yet.
+  pub(super) fn add(&mut self, speakers: &'static [Speaker]) {
+    for speaker in speakers {
+      if !self.0.contains(&speaker) {
+        self.0.push(speaker);
+      }
+    }
+  }
+
+  /// The number of output positions.
+  pub(super) fn count(&self) -> u64 {
+    u64::try_from(self.0.len()).unwrap_or(u64::MAX)
+  }
+
+  /// The layout, with each position charged to retained data.
+  pub(super) fn keep(&self, budget: &mut Budget) -> Result<ChannelLayout, Limit> {
+    let mut kept = positions(self.0.len(), budget)?;
+    kept.extend(
+      self
+        .0
+        .iter()
+        .map(|&speaker| ChannelPosition::at_speaker(speaker.clone())),
+    );
+    Ok(ChannelLayout::of_positions(kept))
+  }
+}
+
 /// A validated speaker order or component assignment, before allocating the output list.
 pub(super) enum Assignment {
   Speakers(&'static [Speaker]),

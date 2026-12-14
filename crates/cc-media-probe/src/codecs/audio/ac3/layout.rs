@@ -19,19 +19,14 @@
 //! section E.1.3.1.8 and table E.1.4, section F.6.2.13 and table F.6.1), with each output position counted once, as
 //! the field guide's section 5.5 asks.
 
-use super::super::layout::positions;
+use super::super::layout::Positions;
 use super::constants::{
   CHANNEL_LOCATION_SPEAKERS, CHANNEL_MAP_SPEAKERS, DUAL_MONO_CHANNELS, LOW_FREQUENCY_SPEAKER, MODE_SPEAKERS,
 };
-use crate::Limit;
 use crate::details::enhanced_ac3::constants::CHANNEL_MAP_BITS;
-use crate::input::Budget;
-use crate::model::{ChannelLayout, ChannelPosition, Speaker};
+use crate::model::Speaker;
 
-/// The positions of program 0 in stream order, each once.
-#[derive(Default)]
-pub(super) struct Positions(Vec<&'static Speaker>);
-
+/// Program 0's positions in stream order, each once.
 impl Positions {
   /// The channels of `acmod` in the order of its channel array, then the low frequency effects channel (table 4.3,
   /// section 4.4.2.7); none for the 1+1 mode, whose two programs have no positions.
@@ -57,16 +52,6 @@ impl Positions {
     true
   }
 
-  /// Adds each of `speakers` that the program does not have yet: a location that it has is a replacement channel
-  /// (sections E.1.3.1.7 and F.6.2.13).
-  pub(super) fn add(&mut self, speakers: &'static [Speaker]) {
-    for speaker in speakers {
-      if !self.0.contains(&speaker) {
-        self.0.push(speaker);
-      }
-    }
-  }
-
   /// Adds the locations of a dependent substream's `chanmap`, from bit 0, the most significant (table E.1.4).
   pub(super) fn add_map(&mut self, map: u16) {
     for speakers in map_locations(map) {
@@ -81,23 +66,6 @@ impl Positions {
         self.add(speakers);
       }
     }
-  }
-
-  /// The number of output positions.
-  pub(super) fn count(&self) -> u64 {
-    u64::try_from(self.0.len()).unwrap_or(u64::MAX)
-  }
-
-  /// The layout, with each position charged to retained data.
-  pub(super) fn keep(&self, budget: &mut Budget) -> Result<ChannelLayout, Limit> {
-    let mut kept = positions(self.0.len(), budget)?;
-    kept.extend(
-      self
-        .0
-        .iter()
-        .map(|&speaker| ChannelPosition::at_speaker(speaker.clone())),
-    );
-    Ok(ChannelLayout::of_positions(kept))
   }
 }
 

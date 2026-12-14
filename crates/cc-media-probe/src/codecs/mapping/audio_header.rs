@@ -19,7 +19,7 @@
 //! absent where the header does not state it or where a rule withheld it, and with the provenance given by the codec mapping.
 
 use crate::Rational;
-use crate::model::ChannelLayout;
+use crate::model::{ChannelLayout, ImmersiveAudio};
 
 /// The normalized audio fields that a codec header states, with the provenance of the codec or its container.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -36,6 +36,8 @@ pub(crate) struct AudioHeader {
   pub(crate) channel_count: Option<u64>,
   /// The position of each of those channels.
   pub(crate) channel_layout: Option<ChannelLayout>,
+  /// The immersive signaling that the header states, such as a TrueHD 16-channel presentation's objects.
+  pub(crate) immersive: Option<ImmersiveAudio>,
   /// The bits per sample.
   pub(crate) bit_depth: Option<u64>,
   /// The declared encoding, sign and byte order of PCM samples.

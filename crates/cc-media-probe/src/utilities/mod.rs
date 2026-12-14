@@ -80,6 +80,7 @@ mod natural;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod readers;
 mod text;
+pub(crate) mod truehd;
 mod widths;
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]

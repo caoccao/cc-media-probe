@@ -23,7 +23,7 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe::details];
-  CodecDetails { Flac(..), Aac(..), MpegAudio(..), Ac3(..), EnhancedAc3(..), AudioSpecificConfiguration(..), Opus(..), Vorbis(..), Alac(..), Pcm(..), Unrecognized(..) }
+  CodecDetails { Flac(..), Aac(..), MpegAudio(..), Ac3(..), EnhancedAc3(..), TrueHd(..), AudioSpecificConfiguration(..), Opus(..), Vorbis(..), Alac(..), Pcm(..), Unrecognized(..) }
   FormatDetails { Unrecognized(..); if any(fuzzing, cc_media_probe_repository) => Toy(..) }
   ObservedValue { Count(..), Time(..), Unrecognized(..) }
 }
@@ -40,6 +40,7 @@ no_struct_literal! {
   Ac3Details,
   EnhancedAc3Details,
   EnhancedAc3Substream,
+  TrueHdDetails,
   AudioSpecificConfigurationDetails,
   OpusDetails,
   VorbisDetails,

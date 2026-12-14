@@ -19,14 +19,14 @@
 //! sample rate of `fscod`, halved and quartered for AC-3's `bsid` 9 and 10 (`ietf-draft-cellar-codec` sections 3.4.12
 //! and 3.4.13), and program 0's channels; a syncframe's own rate and the box's `data_rate` stay in the details.
 
-use super::super::layout::rate;
+use super::super::layout::{Positions, rate};
 use super::super::record::MapAudio;
 use super::constants::{
   AC3_BIT_RATE, AC3_RATE, AC3_RESERVED, AC3_SIZE, DEPENDENT_BLOCKS, DEPENDENT_RATE, ENHANCED_CHANNEL_MAP,
   ENHANCED_CHANNELS, ENHANCED_DEPENDENTS, ENHANCED_IDENTIFICATION, ENHANCED_RATE, ENHANCED_RESERVED, ENHANCED_SIZE,
   INDEPENDENT_RATE, KILOBIT, PROGRAM_CHANNELS, PROGRAM_DEPENDENTS,
 };
-use super::layout::{Positions, coded_channels, map_channels};
+use super::layout::{coded_channels, map_channels};
 use super::parser::{Ac3Header, Family};
 use crate::Limit;
 use crate::codecs::{AudioHeader, CodecFinding};
