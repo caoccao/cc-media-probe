@@ -24,6 +24,7 @@
 
 pub mod aac;
 pub mod ac3;
+pub mod ac4;
 pub mod alac;
 pub mod audio_specific_configuration;
 mod codec_details;
@@ -46,6 +47,8 @@ mod lowest_terms;
 pub mod mpeg_audio;
 mod observed_bound;
 pub mod opus;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) mod ordered;
 #[cfg(feature = "serde")]
 mod owner;
 pub mod pcm;
@@ -60,6 +63,7 @@ pub mod vorbis;
 
 pub use aac::AacDetails;
 pub use ac3::Ac3Details;
+pub use ac4::{Ac4Details, Ac4Presentation, Ac4Substream, Ac4SubstreamGroup, Ac4Target};
 pub use alac::AlacDetails;
 pub use audio_specific_configuration::AudioSpecificConfigurationDetails;
 pub use codec_details::CodecDetails;

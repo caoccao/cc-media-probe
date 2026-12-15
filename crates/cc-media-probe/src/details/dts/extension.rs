@@ -21,12 +21,13 @@
 //! bits, so a place that they would make the header overrun is not known (the reviews of plan Phase 4, task 5, part
 //! 5c).
 
-use super::alone::{self, Field};
+use super::alone;
 use super::constants::{ACTIVE_ASSET_MASK_BITS, ASSET_COUNT_PLACE, CHECK_BYTES, CORE_INDICES_BITS};
 use super::least::{Least, assets_least, descriptor_bytes, descriptor_stop, mixing_least, presentations_least};
 use super::validation::size_widths;
 use super::{DtsAssetValues, DtsPresentationValues, DtsValues};
 use crate::details::Shape;
+use crate::details::ordered::{self, Field};
 
 /// The fields after the frame duration, in the order that the header reads them: the counts, each presentation's
 /// masks, the mixing flag, each asset's size, each asset's descriptor, then each presentation's flag of a
@@ -104,7 +105,7 @@ pub(super) fn rest(
   for presentation in &presentations {
     fields.extend(alone::presentation_indices(presentation));
   }
-  let shape = alone::ordered(&fields);
+  let shape = ordered::ordered(&fields);
   let header = Header {
     values,
     statics,
@@ -121,7 +122,7 @@ pub(super) fn rest(
   let Some(place) = header.stop(&presentations, &assets, least) else {
     return shape;
   };
-  if shape == Shape::Invalid || alone::any_after(&fields, place) {
+  if shape == Shape::Invalid || ordered::any_after(&fields, place) {
     Shape::Invalid
   } else {
     Shape::Malformed

@@ -69,6 +69,16 @@ impl<'bytes> Bits<'bytes> {
     }
   }
 
+  /// The latest end of the fields, in bits from the first byte: the end of a structure that states its own length, or
+  /// the record's known end, whichever comes first; none where neither is known.
+  pub(super) fn known_end(&self) -> u64 {
+    self.end.into_iter().chain(self.length).min().map_or(u64::MAX, |bytes| {
+      u64::try_from(bytes)
+        .unwrap_or(u64::MAX)
+        .saturating_mul(u64::from(u8::BITS))
+    })
+  }
+
   /// The bits read from the first byte, for fields that start at a byte boundary, as without a remainder.
   pub(super) fn position(&self) -> u64 {
     u64::try_from(self.loaded())
@@ -116,9 +126,19 @@ impl<'bytes> Bits<'bytes> {
     if self.flag()? { self.skip(width) } else { Ok(()) }
   }
 
+  /// The bytes from the first through those that `width` more bits need.
+  fn end_for(&self, width: u32) -> usize {
+    self.loaded().saturating_add(self.remainder().bytes_for(width))
+  }
+
+  /// Whether the bytes to the record's known end, or those that the assembler holds, hold `width` more bits.
+  pub(super) fn holds(&self, width: u32) -> bool {
+    self.length.unwrap_or(self.buffered) >= self.end_for(width)
+  }
+
   /// The optional sync extension is meaningful only if its identifier fits at this boundary.
   pub(super) fn has(&self, width: u32) -> Result<bool, Stop> {
-    let end = self.loaded().saturating_add(self.remainder().bytes_for(width));
+    let end = self.end_for(width);
     if let Some(length) = self.length {
       Ok(length >= end)
     } else if self.buffered >= end {

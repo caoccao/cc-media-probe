@@ -19,17 +19,23 @@
 
 pub(crate) mod aac;
 pub(crate) mod ac3;
+pub(crate) mod ac4;
 pub(crate) mod alac;
 mod bits;
 mod constants;
 pub(crate) mod dts;
+mod due;
 pub(crate) mod flac;
+mod immersive;
 mod layout;
 pub(crate) mod mpeg_audio;
 pub(crate) mod opus;
 pub(crate) mod pcm;
 pub(crate) mod record;
+mod span;
 #[cfg(test)]
 mod tests;
 pub(crate) mod truehd;
 pub(crate) mod vorbis;
+#[cfg(test)]
+mod writer;

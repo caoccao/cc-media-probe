@@ -20,13 +20,13 @@
 
 use super::assembled::{assembled, out_of_reach};
 use super::constants::{
-  AAC_ROUTES, AC3_ROUTES, CODE_SEPARATOR, CONFIGURATION_BOX_CODE, COOKIE, DTS_ROUTES, FRAME_HEADER, IDENTIFICATION,
-  LEGACY, MISMATCH, PCM_BOX, SOUND, TRUEHD_ROUTES, WAVE,
+  AAC_ROUTES, AC3_ROUTES, AC4_CODEC_STRING, AC4_ROUTES, CODE_SEPARATOR, CONFIGURATION_BOX_CODE, COOKIE, DTS_ROUTES,
+  FRAME_HEADER, IDENTIFICATION, LEGACY, MISMATCH, PCM_BOX, SOUND, TRUEHD_ROUTES, WAVE,
 };
 use super::encoding::decode_context;
 use super::{Parser, Reached};
 use crate::codecs::audio::{
-  aac, ac3, alac, dts, mpeg_audio, opus, pcm,
+  aac, ac3, ac4, alac, dts, mpeg_audio, opus, pcm,
   record::{Fields, Parser as RecordParser},
   truehd, vorbis,
 };
@@ -121,6 +121,37 @@ pub fn dts_codec(input: &[u8]) -> Reached {
   routed::<dts::DtsHeader>(input, Parser::DtsCodec, DTS_ROUTES)
 }
 
+/// Runs the AC-4 specific box reader, whose codecs parameter a parsed header gives in its form and a cut never gives (TS
+/// 103 190-2 section E.13).
+#[must_use]
+pub fn ac4_codec(input: &[u8]) -> Reached {
+  let reached = routed::<ac4::Ac4Header>(input, Parser::Ac4Codec, AC4_ROUTES);
+  if reached.parser().is_none() || codec_string_holds(input) {
+    reached
+  } else {
+    Reached::at(Parser::Ac4Codec, MISMATCH, Vec::new())
+  }
+}
+
+/// Whether the AC-4 codecs parameter of `input`'s header has its form where the header is parsed, which alone a container
+/// asks it of, and is absent where a cut or a later version stops the reading before the presentations' end; a box
+/// whose fields its end contradicts after them is malformed whatever it would give.
+fn codec_string_holds(input: &[u8]) -> bool {
+  let Some((framing, context, bytes)) = input.get(1..).and_then(decode_context) else {
+    return true;
+  };
+  let input = (framing, ac4::Format::ConfigurationBox);
+  let result = RecordParser::<ac4::Ac4Header>::parse(input, context, bytes, ac4::Ac4Header::default(), true);
+  let (prefix, length) = AC4_CODEC_STRING;
+  match result.outcome {
+    Outcome::Parsed(header) => {
+      ac4::codec_string(&header).is_none_or(|string| string.starts_with(prefix) && string.len() == length)
+    }
+    Outcome::Malformed => true,
+    _ => ac4::codec_string(&result.established).is_none(),
+  }
+}
+
 /// Runs `input` through `Header`'s reader in the representation of `forms` whose code begins it.
 fn routed<Header: Fields>(input: &[u8], parser: Parser, forms: &[(u8, Header::Format)]) -> Reached {
   let Some((code, rest)) = input.split_first() else {
@@ -204,6 +235,7 @@ fn check<Header: Fields>(parser: Parser, format: Header::Format, rest: &[u8]) ->
           value.fits_status(&status) && mapped.audio.codec.is_none()
         }
         (CodecDetails::Dts(value), Parser::DtsCodec) => value.fits_status(&status) && mapped.audio.codec.is_none(),
+        (CodecDetails::Ac4(value), Parser::Ac4Codec) => value.fits_status(&status) && mapped.audio.codec.is_none(),
         (CodecDetails::Opus(value), Parser::Opus) => value.fits_status(&status),
         (CodecDetails::Vorbis(value), Parser::Vorbis) => value.fits_status(&status),
         (CodecDetails::Alac(value), Parser::Alac) => value.fits_status(&status),
@@ -233,7 +265,7 @@ fn check<Header: Fields>(parser: Parser, format: Header::Format, rest: &[u8]) ->
 
 #[cfg(test)]
 mod tests {
-  use super::{aac_codec, ac3_codec, alac, dts_codec, mpeg_audio_codec, opus, pcm, truehd_codec, vorbis};
+  use super::{aac_codec, ac3_codec, ac4_codec, alac, dts_codec, mpeg_audio_codec, opus, pcm, truehd_codec, vorbis};
   use crate::fuzzing_entry_points::{EncodingError, Target, encode};
 
   #[test]
@@ -248,6 +280,7 @@ mod tests {
       ac3_codec,
       truehd_codec,
       dts_codec,
+      ac4_codec,
     ] {
       for input in [&[][..], &[255], &[0, 0], &[0, 0, 0, 0, 0, 2, 1]] {
         assert_eq!(target(input).parser(), None);

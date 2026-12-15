@@ -18,7 +18,8 @@
 //! WAVEFORMATEX and WAVEFORMATEXTENSIBLE (Members), QuickTime Sound sample descriptions and ISO/IEC 23003-5
 //! section 5.1. The record starts at the first field of the codec header.
 
-use super::super::record::{Fields, Record, Span, Stop};
+use super::super::record::{Fields, Record, Stop};
+use super::super::span::Span;
 use super::constants::CONTINUATION_SIZE;
 use crate::details::pcm::PcmValues;
 use crate::details::pcm::constants::CODE_BYTES;

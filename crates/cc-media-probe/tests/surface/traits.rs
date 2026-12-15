@@ -169,6 +169,11 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
     details::dts::DtsDetails,
     details::dts::DtsPresentation,
     details::dts::DtsAsset,
+    details::ac4::Ac4Details,
+    details::ac4::Ac4Presentation,
+    details::ac4::Ac4SubstreamGroup,
+    details::ac4::Ac4Substream,
+    details::ac4::Ac4Target,
     details::audio_specific_configuration::AudioSpecificConfigurationDetails,
     details::opus::OpusDetails,
     details::vorbis::VorbisDetails,
@@ -184,6 +189,11 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
   let _: fn(details::dts::DtsDetails) -> details::DtsDetails = std::convert::identity;
   let _: fn(details::dts::DtsPresentation) -> details::DtsPresentation = std::convert::identity;
   let _: fn(details::dts::DtsAsset) -> details::DtsAsset = std::convert::identity;
+  let _: fn(details::ac4::Ac4Details) -> details::Ac4Details = std::convert::identity;
+  let _: fn(details::ac4::Ac4Presentation) -> details::Ac4Presentation = std::convert::identity;
+  let _: fn(details::ac4::Ac4SubstreamGroup) -> details::Ac4SubstreamGroup = std::convert::identity;
+  let _: fn(details::ac4::Ac4Substream) -> details::Ac4Substream = std::convert::identity;
+  let _: fn(details::ac4::Ac4Target) -> details::Ac4Target = std::convert::identity;
   let _: fn(
     details::audio_specific_configuration::AudioSpecificConfigurationDetails,
   ) -> details::AudioSpecificConfigurationDetails = std::convert::identity;

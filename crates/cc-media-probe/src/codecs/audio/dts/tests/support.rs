@@ -20,6 +20,7 @@
 
 use super::super::super::record::{Fields, Mapped, Parser};
 use super::super::super::tests::read;
+pub(super) use super::super::super::writer::Writer;
 use super::super::{DtsHeader, Format};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
@@ -27,45 +28,6 @@ use crate::details::{CodecDetails, DtsDetails};
 use crate::input::{Budget, NoOptionalMemory};
 use crate::model::Speaker;
 use crate::{Limit, Limits};
-
-/// Bits written most significant first.
-#[derive(Clone, Default)]
-pub(super) struct Writer {
-  bits: Vec<bool>,
-}
-
-impl Writer {
-  /// Appends each field of `fields`, a width and a value.
-  pub(super) fn put(&mut self, fields: &[(u32, u64)]) -> &mut Writer {
-    for &(width, value) in fields {
-      for bit in (0..width).rev() {
-        self.bits.push(value.checked_shr(bit).unwrap() & 1 == 1);
-      }
-    }
-    self
-  }
-
-  /// The bits written.
-  pub(super) fn length(&self) -> usize {
-    self.bits.len()
-  }
-
-  /// The bytes, the last padded with zero bits.
-  pub(super) fn bytes(&self) -> Vec<u8> {
-    self
-      .bits
-      .chunks(8)
-      .map(|byte| {
-        let filled = byte
-          .iter()
-          .fold(0_u8, |packed, &bit| packed.checked_shl(1).unwrap() | u8::from(bit));
-        filled
-          .checked_shl(u32::try_from(8_usize.checked_sub(byte.len()).unwrap()).unwrap())
-          .unwrap()
-      })
-      .collect()
-  }
-}
 
 /// A core frame's header fields, as stored (table 5-1).
 #[derive(Clone)]

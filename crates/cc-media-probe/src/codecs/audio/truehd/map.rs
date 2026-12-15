@@ -21,6 +21,7 @@
 //! rate, and the immersive signaling of a 16-channel presentation (the maintainer's choices at plan Phase 4, task 5,
 //! part 5b).
 
+use super::super::immersive::Kinds;
 use super::super::layout::{count, rate};
 use super::super::record::MapAudio;
 use super::constants::{
@@ -30,7 +31,7 @@ use super::constants::{
   SIX_CHANNEL_COPY, SIX_CHANNEL_LAST_SUBSTREAM, SIX_CHANNELS, SIXTEEN_CHANNEL_COUNT_RESERVED,
   SIXTEEN_CHANNEL_SUBSTREAMS, SUBSTREAM_INFORMATION, SUBSTREAM_RESERVED, TWO_CHANNEL_COUNTS,
 };
-use super::immersive::{Kinds, immersive};
+use super::immersive::immersive;
 use super::layout::{eight_channel, six_channel_count};
 use super::parser::{Format, TrueHdHeader};
 use crate::Limit;
@@ -122,7 +123,7 @@ impl MapAudio for TrueHdHeader {
     } else {
       Kinds::default()
     };
-    audio.immersive = budget.map(|budget| kinds.keep(budget)).transpose()?.flatten();
+    audio.immersive = budget.map(|budget| kinds.keep(false, budget)).transpose()?.flatten();
     Ok(audio)
   }
 }

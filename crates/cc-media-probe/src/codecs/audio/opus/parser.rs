@@ -18,7 +18,8 @@
 //! RFC 7845 section 5.1, RFC 8486 sections 3, 5 and 6 and the Opus ISO binding section 4.3.2. The record starts at the
 //! first field of the codec header.
 
-use super::super::record::{Fields, Record, Span, Stop};
+use super::super::record::{Fields, Record, Stop};
+use super::super::span::Span;
 use super::constants::{
   BEFORE_TABLE, COEFFICIENT_BYTES, CONTINUATION_SIZE, COUNTS_SIZE, MATRIX_OFFSET, SIGNATURE, SILENCE,
 };

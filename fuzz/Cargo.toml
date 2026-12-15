@@ -113,6 +113,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "ac4_codec"
+path = "targets/ac4_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

@@ -23,6 +23,8 @@ mod ac3;
 #[cfg(test)]
 mod ac3_versions;
 #[cfg(test)]
+mod ac4;
+#[cfg(test)]
 mod activity_counters;
 #[cfg(test)]
 mod activity_usage;

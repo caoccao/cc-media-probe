@@ -27,8 +27,9 @@
 //! day.
 
 use super::constants::{
-  AAC_FORMS, AC3_FORMS, ALAC_FORMS, CODEC_CONTEXT_LENGTH, DTS_FORMS, FLAC_CODEC_REPRESENTATIONS, MAXIMUM_INPUT_LENGTH,
-  MPEG_AUDIO_FORMS, OPUS_FORMS, PCM_FORMS, TOY_CODEC_REPRESENTATIONS, TRUEHD_FORMS, VORBIS_FORMS, WAVE,
+  AAC_FORMS, AC3_FORMS, AC4_FORMS, ALAC_FORMS, CODEC_CONTEXT_LENGTH, DTS_FORMS, FLAC_CODEC_REPRESENTATIONS,
+  MAXIMUM_INPUT_LENGTH, MPEG_AUDIO_FORMS, OPUS_FORMS, PCM_FORMS, TOY_CODEC_REPRESENTATIONS, TRUEHD_FORMS, VORBIS_FORMS,
+  WAVE,
 };
 use super::readers::{READER_REPRESENTATIONS, has_whole_reads, reads_bytes};
 use super::target::Target;
@@ -104,7 +105,8 @@ pub fn encode(
     | Target::MpegAudioCodec
     | Target::Ac3Codec
     | Target::TrueHdCodec
-    | Target::DtsCodec => {
+    | Target::DtsCodec
+    | Target::Ac4Codec => {
       let representations: &[(&str, u8)] = match target {
         Target::ToyCodec => &TOY_CODEC_REPRESENTATIONS,
         Target::FlacCodec => &FLAC_CODEC_REPRESENTATIONS,
@@ -116,6 +118,7 @@ pub fn encode(
         Target::Ac3Codec => AC3_FORMS,
         Target::TrueHdCodec => TRUEHD_FORMS,
         Target::DtsCodec => DTS_FORMS,
+        Target::Ac4Codec => AC4_FORMS,
         _ => PCM_FORMS,
       };
       let code = code_of(representations, representation)?;

@@ -25,6 +25,7 @@
 //! its component cannot hold where it is stated (the reviews of part 5c).
 
 use super::super::bits::Bits;
+use super::super::due::Due;
 use super::super::layout::mask_channels;
 use super::super::record::Stop;
 use super::constants::{
@@ -34,7 +35,6 @@ use super::constants::{
   REMAPPING_FIELD_BITS, REMAPPING_SETS, SIX_CHANNEL_DOWNMIX, STEREO_DOWNMIX, SYNCHRONIZATION_DISTANCE_BITS,
   SYNCHRONIZATION_WORD_BYTES,
 };
-use super::due::Due;
 use crate::details::dts::DtsAssetValues;
 use crate::details::dts::constants::{
   ASSET_INDEX_BITS, AUXILIARY_CODEC_BITS, BIT_RESOLUTION_BITS, CHANNELS_BITS, CODING_MODE_BITS, COMPONENT_MODE,

@@ -1,0 +1,17 @@
+description: AC-4 specific box of TS 103 190-1's decoder specific information of version 0, one stereo presentation of a single substream at 48 kHz and 24 frames a second, in German
+source: ETSI TS 103 190-1 V1.4.1, annex E sections E.4 to E.4b
+target: ac4_codec
+representation: ac4_specific_box
+context: 000000000c
+outcome: parsed
+length: 12
+---
+## etsi-ts-103190-1 annex E section E.4: ac4_dsi
+00 22 01                # ac4_dsi_version 0, bitstream_version 0, fs_index 1 (48 kHz), frame_rate_index 1 (24), n_presentations 1
+## etsi-ts-103190-1 annex E section E.4a: ac4_presentation_v0_dsi
+80                      # b_single_substream 1, presentation_config 0, presentation_version from its first bits
+00 00 00                # presentation_version 0, md_compat 0, b_presentation_id 0, dsi_frame_rate_multiply_info 0, presentation_emdf_version 0, presentation_key_id 0
+## etsi-ts-103190-1 annex E section E.4b: ac4_substream_dsi
+08                      # channel_mode 1 (stereo), dsi_sf_multiplier 0, b_substream_bitrate_indicator 0
+88                      # b_content_type 1, content_classifier 0 (complete main), b_language_indicator 1, n_language_tag_bytes from its first bits
+4c 8c a0                # n_language_tag_bytes 2, language_tag_bytes "de", b_pre_virtualized 0, b_add_emdf_substreams 0, byte_align

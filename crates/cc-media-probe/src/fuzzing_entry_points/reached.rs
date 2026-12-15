@@ -50,6 +50,8 @@ pub enum Parser {
   TrueHdCodec,
   /// The DTS frame and DTS specific box parser.
   DtsCodec,
+  /// The AC-4 specific box parser.
+  Ac4Codec,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

@@ -57,6 +57,8 @@ details_enumeration! {
     /// Fields of a DTS frame's core frame header and first extension substream, or of the DTS specific box (plan
     /// Phase 4, task 5).
     Dts(crate::details::DtsDetails) => crate::codec::DTS_NAME,
+    /// The decoder specific information of the AC-4 specific box (plan Phase 4, task 5).
+    Ac4(crate::details::Ac4Details) => crate::codec::AC4_NAME,
     /// Common configuration fields of an unknown MPEG-4 audio object type.
     AudioSpecificConfiguration(crate::details::AudioSpecificConfigurationDetails) => crate::details::constants::AUDIO_SPECIFIC_CONFIGURATION,
     /// Fields of the Opus codec header.
@@ -88,6 +90,7 @@ impl CodecDetails {
           | (CodecDetails::EnhancedAc3(_), Some(Codec::EnhancedAc3))
           | (CodecDetails::TrueHd(_), Some(Codec::TrueHd))
           | (CodecDetails::Dts(_), Some(Codec::Dts))
+          | (CodecDetails::Ac4(_), Some(Codec::Ac4))
           | (CodecDetails::AudioSpecificConfiguration(_), Some(Codec::Unknown))
           | (CodecDetails::Opus(_), Some(Codec::Opus))
           | (CodecDetails::Vorbis(_), Some(Codec::Vorbis))
@@ -108,6 +111,7 @@ impl CodecDetails {
       CodecDetails::EnhancedAc3(value) => value.fits_status(status),
       CodecDetails::TrueHd(value) => value.fits_status(status),
       CodecDetails::Dts(value) => value.fits_status(status),
+      CodecDetails::Ac4(value) => value.fits_status(status),
       CodecDetails::AudioSpecificConfiguration(value) => value.fits_status(status),
       CodecDetails::Opus(opus) => opus.fits_status(status),
       CodecDetails::Vorbis(vorbis) => vorbis.fits_status(status),

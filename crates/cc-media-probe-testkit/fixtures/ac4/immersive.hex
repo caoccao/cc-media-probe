@@ -1,0 +1,41 @@
+description: AC-4 specific box of two immersive presentations at 48 kHz, 7.1.4 channels with an alternative name and target, and A-JOC objects over a 5.1 core
+source: ETSI TS 103 190-2 V1.3.1, annex E sections E.5 to E.12
+target: ac4_codec
+representation: ac4_specific_box
+context: 0000000038
+outcome: parsed
+length: 56
+---
+## etsi-ts-103190-2 annex E section E.6: ac4_dsi_v1
+20 a4 02                # ac4_dsi_version 1, bitstream_version 2, fs_index 1 (48 kHz), frame_rate_index 2 (25), n_presentations 2
+89 1a 30                # b_program_id 1, short_program_id 0x1234, b_uuid 0, bit_rate_mode 3 (variable)
+00 00 00 0f             # bit_rate 0 (unknown), bit_rate_precision from its first bits
+ff ff ff f0             # bit_rate_precision 0xFFFFFFFF (unknown), byte_align
+01 1b                   # presentation_version 1, pres_bytes 27
+## etsi-ts-103190-2 annex E section E.10: the first ac4_presentation_v1_dsi
+fa 84                   # presentation_config_v1 31, md_compat 2, b_presentation_id 1, presentation_id 1, dsi_frame_rate_multiply_info 0
+00 00                   # dsi_frame_rate_fraction_info 0, presentation_emdf_version 0, presentation_key_id from its first bits
+59 80                   # presentation_key_id 0, b_presentation_channel_coded 1, dsi_presentation_ch_mode 12 (7.1.4), back and top flags, reserved_zero 0
+00 1f f7                # presentation_v1_channel_groups 0x7F, the core 5.1, b_presentation_filter 1, b_enable_presentation 1
+00                      # n_filter_bytes 0
+## etsi-ts-103190-2 annex E section E.11: its ac4_substream_group_dsi
+a0 20                   # b_substreams_present 1, b_hsf_ext 0, b_channel_coded 1, n_substreams 1, dsi_sf_multiplier 0, its bit rate flag 0
+00 01 fc                # reserved_zero 0, dsi_substream_channel_groups 0x7F, b_content_type 0, b_pre_virtualized 0
+20                      # b_add_emdf_substreams 0, b_presentation_bitrate_info 0, b_alternative 1, byte_align
+## etsi-ts-103190-2 annex E section E.12: its alternative_info
+00 06                   # name_len 6
+"Cinema"                # presentation_name
+0a 01                   # n_targets 1, target_md_compat 2, target_device_category 1, byte_align
+## etsi-ts-103190-2 annex E section E.10: the first presentation's indicators
+c0                      # de_indicator 1, immersive_audio_indicator 1, reserved 0, b_extended_presentation_id 0, reserved 0
+## etsi-ts-103190-2 annex E section E.6: the second presentation
+01 0b                   # presentation_version 1, pres_bytes 11
+## etsi-ts-103190-2 annex E section E.10: the second ac4_presentation_v1_dsi
+f9 88                   # presentation_config_v1 31, md_compat 1, b_presentation_id 1, presentation_id 2, dsi_frame_rate_multiply_info 0
+00 00                   # dsi_frame_rate_fraction_info 0, presentation_emdf_version 0, presentation_key_id from its first bits
+35                      # presentation_key_id 0, b_presentation_channel_coded 0, the core 5.1, b_presentation_filter 0, b_substreams_present 1
+## etsi-ts-103190-2 annex E section E.11: its ac4_substream_group_dsi of objects
+00 44                   # b_hsf_ext 0, b_channel_coded 0, n_substreams 1, dsi_sf_multiplier 0, its bit rate flag 0, b_ajoc 1, b_static_dmx 0
+87 e4                   # n_dmx_objects_minus1 4, n_umx_objects_minus1 15, bed and dynamic objects 1, ISF objects 0, b_content_type 1
+00                      # content_classifier 0, b_language_indicator 0, b_pre_virtualized 0, b_add_emdf_substreams 0, the bit rate and alternative flags 0
+c0                      # de_indicator 1, immersive_audio_indicator 1, reserved 0, b_extended_presentation_id 0, reserved 0

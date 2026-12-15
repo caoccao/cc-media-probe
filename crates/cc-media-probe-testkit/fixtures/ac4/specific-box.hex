@@ -1,0 +1,27 @@
+description: AC-4 specific box of one 5.1 presentation at 48 kHz and 25 frames a second, its substream group in English, at a constant 256 kbit/s
+source: ETSI TS 103 190-2 V1.3.1, annex E sections E.5 to E.11
+target: ac4_codec
+representation: ac4_specific_box
+context: 0000000020
+outcome: parsed
+length: 32
+---
+## etsi-ts-103190-2 annex E section E.6: ac4_dsi_v1
+20 a4 01                # ac4_dsi_version 1, bitstream_version 2, fs_index 1 (48 kHz), frame_rate_index 2 (25), n_presentations 1
+20 00 7d 00             # b_program_id 0, bit_rate_mode 1 (constant), bit_rate from its first bits
+00 00 00 00 00          # bit_rate 256000, bit_rate_precision 0, byte_align
+01 12                   # presentation_version 1, pres_bytes 18
+## etsi-ts-103190-2 annex E section E.10: ac4_presentation_v1_dsi
+f9                      # presentation_config_v1 31 (one substream group), md_compat 1
+00 00                   # b_presentation_id 0, frame rate information 0, presentation_emdf_version 0, presentation_key_id from its first bits
+09 00                   # presentation_key_id 0, b_presentation_channel_coded 1, dsi_presentation_ch_mode 4 (5.1), reserved_zero 0
+00 11                   # presentation_v1_channel_groups 0x47 from its first bits: groups 0, 1, 2 and 6
+ca                      # its last bits, b_presentation_core_differs 0, b_presentation_filter 0
+## etsi-ts-103190-2 annex E section E.11: ac4_substream_group_dsi
+                        # (from the last bits of the byte above) b_substreams_present 1, b_hsf_ext 0, b_channel_coded 1
+02                      # n_substreams 1, dsi_sf_multiplier 0
+00 00 11                # b_substream_bitrate_indicator 0, reserved_zero 0, dsi_substream_channel_groups 0x47
+e2 13                   # b_content_type 1, content_classifier 0 (complete main), b_language_indicator 1, n_language_tag_bytes 2
+2b 70                   # language_tag_bytes "en", b_pre_virtualized 0, b_add_emdf_substreams 0, b_presentation_bitrate_info 0
+00                      # b_alternative 0, byte_align
+80                      # de_indicator 1, immersive_audio_indicator 0, reserved 0, b_extended_presentation_id 0, reserved 0

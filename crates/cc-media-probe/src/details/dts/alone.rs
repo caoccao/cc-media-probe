@@ -29,66 +29,12 @@ use super::constants::{
 use super::least::mask_width;
 use super::{DtsAssetValues, DtsPresentationValues};
 use crate::details::Shape;
+use crate::details::ordered::Field;
+#[cfg(feature = "serde")]
+use crate::details::ordered::{any_after, ordered};
 #[cfg(feature = "serde")]
 use crate::utilities::dts::constants::SMALL_SIZE_BITS;
 use crate::utilities::dts::constants::{DTS_SUBSTREAM_INDEX_BITS, LARGE_SIZE_BITS};
-
-/// A field in the order of the syntax, with whether it is present.
-#[derive(Clone, Copy)]
-pub(super) enum Field {
-  /// A field that the syntax reads here: once one is absent, every field after it is.
-  Required(bool),
-  /// A field that a presence flag that the details do not keep may leave out.
-  Optional(bool),
-  /// A field that the branch taken leaves out.
-  Absent(bool),
-}
-
-impl Field {
-  /// A field that the syntax reads where `read`, and leaves out otherwise.
-  pub(super) fn when(read: bool, present: bool) -> Field {
-    if read {
-      Field::Required(present)
-    } else {
-      Field::Absent(present)
-    }
-  }
-}
-
-/// The shape of `fields` in the order of the syntax: every required field present, the leading ones up to a cut, or
-/// none; a field present after a cut, or one that the branch leaves out, is invalid.
-pub(super) fn ordered(fields: &[Field]) -> Shape {
-  let mut cut = false;
-  let mut any = false;
-  for &field in fields {
-    match field {
-      Field::Absent(true) => return Shape::Invalid,
-      Field::Required(true) | Field::Optional(true) if cut => return Shape::Invalid,
-      Field::Required(true) | Field::Optional(true) => any = true,
-      Field::Required(false) => cut = true,
-      Field::Optional(false) | Field::Absent(false) => {}
-    }
-  }
-  match (any, cut) {
-    (false, _) => Shape::Empty,
-    (true, true) => Shape::Prefix,
-    (true, false) => Shape::Complete,
-  }
-}
-
-/// Whether any of `fields` after the one at `place` is present.
-pub(super) fn any_after(fields: &[Field], place: usize) -> bool {
-  fields
-    .get(place.saturating_add(1)..)
-    .unwrap_or_default()
-    .iter()
-    .any(|field| {
-      matches!(
-        field,
-        Field::Required(true) | Field::Optional(true) | Field::Absent(true)
-      )
-    })
-}
 
 /// Whether each field of `presentation` fits its syntax element, and its asset masks name only the substreams that
 /// `nuActiveExSSMask` activates.

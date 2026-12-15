@@ -23,54 +23,15 @@
 //! 4.4.7 and 4.4.8); the details keep the fields as stored (plan section 7.4, and the reviews of plan Phase 4, task 5,
 //! part 5b).
 
+use super::super::immersive::Kinds;
 use super::super::layout::mask_channels;
 use super::constants::{
   CONTENT_DESCRIPTIONS, INTERMEDIATE_SPATIAL_FORMATS, LOW_FREQUENCY_EFFECTS_FEEDS, SIXTEEN_CHANNEL_ASSIGNMENT,
   SIXTEEN_CHANNEL_COUNT, SIXTEEN_CHANNEL_COUNTS, SIXTEEN_CHANNEL_MEANING, SIXTEEN_CHANNELS, TOP_PAIRS,
 };
-use crate::Limit;
 use crate::codecs::CodecFinding;
 use crate::details::truehd::TrueHdValues;
 use crate::details::truehd::constants::{DYNAMIC_OBJECTS, INTERMEDIATE_SPATIAL_FORMAT, LOUDSPEAKER_FEEDS};
-use crate::input::Budget;
-use crate::model::{ImmersiveAudio, ImmersiveKind};
-
-/// The kinds of immersive audio that a 16-channel presentation's channel meaning shows, in its channels' order.
-#[derive(Default)]
-pub(super) struct Kinds {
-  /// Loudspeaker feeds with a top pair (table 18).
-  height: bool,
-  /// Intermediate spatial format audio (table 17).
-  format: bool,
-  /// Dynamic objects (table 17).
-  objects: bool,
-}
-
-impl Kinds {
-  /// The kinds shown, in their channels' order.
-  fn shown(&self) -> impl Iterator<Item = ImmersiveKind> {
-    [
-      (self.height, ImmersiveKind::HeightChannels),
-      (self.format, ImmersiveKind::IntermediateSpatialFormat),
-      (self.objects, ImmersiveKind::Objects),
-    ]
-    .into_iter()
-    .filter_map(|(shown, kind)| shown.then_some(kind))
-  }
-
-  /// The immersive signaling of the kinds shown, none where none is, charged to retained data.
-  pub(super) fn keep(&self, budget: &mut Budget) -> Result<Option<ImmersiveAudio>, Limit> {
-    let count = self.shown().count();
-    if count == 0 {
-      return Ok(None);
-    }
-    let each = u64::try_from(size_of::<ImmersiveKind>()).unwrap_or(u64::MAX);
-    budget.charge_retained(each.saturating_mul(u64::try_from(count).unwrap_or(u64::MAX)))?;
-    let mut kept = budget.try_list(count)?;
-    kept.extend(self.shown());
-    Ok(Some(ImmersiveAudio::of_kinds(kept)))
-  }
-}
 
 /// One part of the presentation that its content description names: whether it shows its kind, and its channels.
 #[derive(Default)]

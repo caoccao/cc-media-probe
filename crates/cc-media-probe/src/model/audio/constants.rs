@@ -124,6 +124,12 @@ pub const TOP_SIDE_RIGHT_NAME: &str = "top_side_right";
 pub const SCREEN_LEFT_NAME: &str = "screen_left";
 /// The serialized name of `Speaker::ScreenRight`.
 pub const SCREEN_RIGHT_NAME: &str = "screen_right";
+/// The serialized name of `Speaker::BottomFrontLeft`.
+pub const BOTTOM_FRONT_LEFT_NAME: &str = "bottom_front_left";
+/// The serialized name of `Speaker::BottomFrontRight`.
+pub const BOTTOM_FRONT_RIGHT_NAME: &str = "bottom_front_right";
+/// The serialized name of `Speaker::BottomFrontCenter`.
+pub const BOTTOM_FRONT_CENTER_NAME: &str = "bottom_front_center";
 
 /// The speaker of each bit of a WAVEFORMATEXTENSIBLE channel mask, from the least significant bit up
 /// (`microsoft-waveformatextensible`, "dwChannelMask"; RFC 9639 section 8.6.2, Table 8).

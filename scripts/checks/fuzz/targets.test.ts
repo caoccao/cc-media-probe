@@ -60,6 +60,7 @@ test('reads the targets of the fuzz workspace from its manifest', () => {
     'ac3_codec',
     'truehd_codec',
     'dts_codec',
+    'ac4_codec',
     'detection',
     'probe',
     'readers',

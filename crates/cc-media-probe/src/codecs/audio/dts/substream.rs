@@ -26,9 +26,9 @@
 //! reviews of part 5c).
 
 use super::super::bits::Bits;
+use super::super::due::Due;
 use super::super::record::Stop;
 use super::asset::{self, Context, speakers};
-use super::due::Due;
 use super::extent::Extent;
 use super::parser::Kept;
 use crate::details::dts::DtsValues;

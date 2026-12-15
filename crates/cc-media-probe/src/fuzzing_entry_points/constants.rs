@@ -20,12 +20,12 @@
 
 use super::target::Target;
 use crate::codecs::audio::flac::Representation as FlacRepresentation;
-use crate::codecs::audio::{aac, ac3, dts, truehd};
+use crate::codecs::audio::{aac, ac3, ac4, dts, truehd};
 use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 17] = [
+pub const TARGETS: [Target; 18] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -38,6 +38,7 @@ pub const TARGETS: [Target; 17] = [
   Target::Ac3Codec,
   Target::TrueHdCodec,
   Target::DtsCodec,
+  Target::Ac4Codec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -129,6 +130,17 @@ pub(super) const DTS_ROUTES: &[(u8, dts::Format)] = &[
   (DTS_FRAMES, dts::Format::Frames),
   (DTS_SPECIFIC_BOX, dts::Format::ConfigurationBox),
 ];
+/// Phase 4 task 5, part 5d. The raw-file target name `ac4` is reserved for the AC-4 sync frames of Phase 10.
+pub const AC4_CODEC: &str = "ac4_codec";
+/// The AC-4 specific box after its header.
+pub const AC4_SPECIFIC_BOX: u8 = 0;
+/// The representations of the AC-4 codec's target.
+pub const AC4_FORMS: &[(&str, u8)] = &[("ac4_specific_box", AC4_SPECIFIC_BOX)];
+/// The representation of each code of the AC-4 codec's target.
+pub(super) const AC4_ROUTES: &[(u8, ac4::Format)] = &[(AC4_SPECIFIC_BOX, ac4::Format::ConfigurationBox)];
+/// The text that begins every AC-4 codecs parameter, and its length, with three bytes of two hexadecimal digits after
+/// it (TS 103 190-2 section E.13).
+pub(super) const AC4_CODEC_STRING: (&str, usize) = ("ac-4.", 13);
 /// The name of detection's target.
 pub const DETECTION: &str = "detection";
 /// The name of the full public probe's target.

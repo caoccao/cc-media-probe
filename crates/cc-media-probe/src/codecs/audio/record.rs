@@ -19,6 +19,7 @@
 //! the next field, never joining two packets. A stream can drop a suffix as it passes over it unread.
 //! Variable fields are offsets into the caller's bounded record, copied only when building details.
 
+use super::span::Place;
 use crate::Limit;
 use crate::codecs::{
   Assembled, AudioHeader, CodecFinding, Consumption, Context, Framing, HeaderParser, Outcome, ParseResult,
@@ -62,6 +63,21 @@ pub(crate) struct Record<'bytes> {
 }
 
 impl<'bytes> Record<'bytes> {
+  /// The record of `bytes` as a call at `place` reads it, from its first byte: a reader whose details are lists builds
+  /// them by reading again the bytes that it parsed.
+  pub(crate) fn again(bytes: &'bytes [u8], place: Place) -> Self {
+    Self {
+      reader: ByteReader::new(bytes.get(..place.available).unwrap_or(bytes)),
+      length: place.length,
+      available: place.available,
+      buffered: place.buffered,
+      stream: place.stream,
+      skipped: 0,
+      passed: 0,
+      rewound: 0,
+    }
+  }
+
   /// Position of the next byte after resuming. A stream releases the bytes already used.
   pub(super) fn resume_offset(&self) -> usize {
     if self.stream { 0 } else { self.position() }
@@ -166,6 +182,17 @@ impl<'bytes> Record<'bytes> {
     self.length.is_some_and(|length| total > length)
   }
 
+  /// Waits, in a stream whose end is still unknown, until the assembler holds `total` bytes from the start of this
+  /// call, which a structure claims: the stream's end, which only its last call knows, could show the structure
+  /// malformed before any field within it, so none is read before then, whatever the deliveries (plan section 7.4).
+  pub(crate) fn hold(&self, total: usize) -> Result<(), Stop> {
+    if self.stream && self.length.is_none() && total > self.buffered {
+      Err(Stop::Short(total))
+    } else {
+      Ok(())
+    }
+  }
+
   /// Require the fields to fill their enclosing record.
   pub(crate) fn exact_end(&self) -> Result<(), Stop> {
     if self.has_more()? { Err(Stop::Malformed) } else { Ok(()) }
@@ -214,39 +241,6 @@ impl<'bytes> Record<'bytes> {
     } else {
       Err(Stop::Resume(Some(1)))
     }
-  }
-
-  /// A variable field, marked only once its last byte is present.
-  pub(crate) fn span(&mut self, count: usize) -> Result<Span, Stop> {
-    self.span_from(self.reader.position(), count)
-  }
-
-  /// A span that also contains fields just read, such as a WAVE extension.
-  pub(crate) fn span_from(&mut self, start: usize, count: usize) -> Result<Span, Stop> {
-    let end = start.saturating_add(count);
-    self.reader.skip(end.saturating_sub(self.reader.position()))?;
-    Ok(Span {
-      start,
-      end: self.reader.position(),
-    })
-  }
-}
-
-/// A complete variable field, absent until its length has been checked against the bytes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Span {
-  start: usize,
-  end: usize,
-}
-
-impl Span {
-  /// Copy only verified bytes, charged to retained data.
-  pub(crate) fn keep(self, input: &[u8], budget: &mut Budget) -> Result<Option<Vec<u8>>, Limit> {
-    input
-      .get(self.start..self.end)
-      .filter(|bytes| !bytes.is_empty())
-      .map(|bytes| budget.retain_bytes(bytes, 0))
-      .transpose()
   }
 }
 
@@ -410,16 +404,16 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
   ) -> ParseResult<Values, (), Values> {
     let available = bytes.len();
     let length = context.packet_length.or(ended.then_some(available));
-    let mut record = Record {
-      reader: ByteReader::new(bytes),
-      length,
-      available,
-      buffered,
-      stream: input.0 == Framing::Stream,
-      skipped: 0,
-      passed: 0,
-      rewound: 0,
-    };
+    let stream = input.0 == Framing::Stream;
+    let mut record = Record::again(
+      bytes,
+      Place {
+        available,
+        buffered,
+        length,
+        stream,
+      },
+    );
     let mut established = continuation;
     let mut saved = continuation;
     let mut prefix = 0;
