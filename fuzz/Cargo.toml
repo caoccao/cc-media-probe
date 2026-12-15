@@ -106,6 +106,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "dts_codec"
+path = "targets/dts_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

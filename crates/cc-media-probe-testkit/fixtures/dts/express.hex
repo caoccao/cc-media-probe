@@ -1,0 +1,26 @@
+description: DTS frame of an extension substream alone, a stereo LBR asset at 48 kHz in English
+source: ETSI TS 102 114 V1.6.1, sections 7.5.2 and 7.5.3
+target: dts_codec
+representation: dts_frames
+context: 0000000020
+outcome: parsed
+length: 32
+---
+## etsi-ts-102114 section 7.5.2: the extension substream header
+64 58 20 25             # SYNCEXTSSH
+00                      # UserDefinedBits
+03 60 03                # nExtSSIndex 0, bHeaderSizeType 0, nuExtSSHeaderSize 28, nuExtSSFsize from its first bits
+f8 00                   # nuExtSSFsize 32, bStaticFieldsPresent 1, nuRefClockCode 2 (48 kHz), duration code 0
+80 80 00                # bTimeStampFlag 0, one presentation and one asset, nuActiveExSSMask 1, nuActiveAssetMask 1
+c1 61                   # bMixMetadataEnbl 0, nuAssetFsize 4, the asset descriptor's first bits
+
+## etsi-ts-102114 section 7.5.3: the asset descriptor, of 12 bytes
+65 6e 67 3f 00 70 81 00 07 00 # nuAssetDescriptFsize 12, nuAssetIndex 0, the language "eng", no text, 16 bits, 48 kHz,
+                        # 2 channels one-to-one, the 4-bit mask 0x2 (L/R), no remapping, no DRC or dialog normalization,
+                        # nuCodingMode 2, nuExSSLBRFsize 4, bExSSLBRSyncPresent 1, its distance code 0,
+                        # bDecodeAssetInSecondaryDecoder 0, bDRCMetadataRev2Present 0, and the descriptor's padding
+00                      # the descriptor's padding, bBcCorePresent 0, ByteAlign
+00 00                   # nCRC16ExtSSHeader, passed over unverified
+
+## etsi-ts-102114 section 7.5.2: the asset's data
+00 * 4                  # passed over unread

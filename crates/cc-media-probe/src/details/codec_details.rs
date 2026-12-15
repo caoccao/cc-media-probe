@@ -54,6 +54,9 @@ details_enumeration! {
     EnhancedAc3(crate::details::EnhancedAc3Details) => crate::codec::ENHANCED_AC3_NAME,
     /// Fields of a TrueHD major sync or the MLP specific box (plan Phase 4, task 5).
     TrueHd(crate::details::TrueHdDetails) => crate::codec::TRUEHD_NAME,
+    /// Fields of a DTS frame's core frame header and first extension substream, or of the DTS specific box (plan
+    /// Phase 4, task 5).
+    Dts(crate::details::DtsDetails) => crate::codec::DTS_NAME,
     /// Common configuration fields of an unknown MPEG-4 audio object type.
     AudioSpecificConfiguration(crate::details::AudioSpecificConfigurationDetails) => crate::details::constants::AUDIO_SPECIFIC_CONFIGURATION,
     /// Fields of the Opus codec header.
@@ -84,6 +87,7 @@ impl CodecDetails {
           | (CodecDetails::Ac3(_), Some(Codec::Ac3))
           | (CodecDetails::EnhancedAc3(_), Some(Codec::EnhancedAc3))
           | (CodecDetails::TrueHd(_), Some(Codec::TrueHd))
+          | (CodecDetails::Dts(_), Some(Codec::Dts))
           | (CodecDetails::AudioSpecificConfiguration(_), Some(Codec::Unknown))
           | (CodecDetails::Opus(_), Some(Codec::Opus))
           | (CodecDetails::Vorbis(_), Some(Codec::Vorbis))
@@ -103,6 +107,7 @@ impl CodecDetails {
       CodecDetails::Ac3(value) => value.fits_status(status),
       CodecDetails::EnhancedAc3(value) => value.fits_status(status),
       CodecDetails::TrueHd(value) => value.fits_status(status),
+      CodecDetails::Dts(value) => value.fits_status(status),
       CodecDetails::AudioSpecificConfiguration(value) => value.fits_status(status),
       CodecDetails::Opus(opus) => opus.fits_status(status),
       CodecDetails::Vorbis(vorbis) => vorbis.fits_status(status),

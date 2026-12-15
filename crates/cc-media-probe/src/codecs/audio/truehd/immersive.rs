@@ -23,6 +23,7 @@
 //! 4.4.7 and 4.4.8); the details keep the fields as stored (plan section 7.4, and the reviews of plan Phase 4, task 5,
 //! part 5b).
 
+use super::super::layout::mask_channels;
 use super::constants::{
   CONTENT_DESCRIPTIONS, INTERMEDIATE_SPATIAL_FORMATS, LOW_FREQUENCY_EFFECTS_FEEDS, SIXTEEN_CHANNEL_ASSIGNMENT,
   SIXTEEN_CHANNEL_COUNT, SIXTEEN_CHANNEL_COUNTS, SIXTEEN_CHANNEL_MEANING, SIXTEEN_CHANNELS, TOP_PAIRS,
@@ -138,7 +139,7 @@ pub(super) fn immersive(values: &TrueHdValues, without_extra_meaning: bool, find
     let assignment = values.sixteen_channel_assignment?;
     Some(Part {
       shown: assignment & TOP_PAIRS != 0,
-      channels: allocated(assignment),
+      channels: mask_channels(u32::from(assignment), &SIXTEEN_CHANNEL_COUNTS),
     })
   });
   let format = part(description, INTERMEDIATE_SPATIAL_FORMAT, || {
@@ -182,14 +183,4 @@ fn part(description: u8, bit: u8, read: impl FnOnce() -> Option<Part>) -> Option
   } else {
     read()
   }
-}
-
-/// The loudspeaker feeds of a `16ch_channel_assignment`, by table 18.
-fn allocated(assignment: u16) -> u64 {
-  SIXTEEN_CHANNEL_COUNTS
-    .iter()
-    .zip(0_u32..)
-    .filter(|&(_, bit)| assignment.checked_shr(bit).unwrap_or_default() & 1 == 1)
-    .map(|(&channels, _)| channels)
-    .sum()
 }

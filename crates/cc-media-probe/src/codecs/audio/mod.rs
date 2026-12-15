@@ -22,6 +22,7 @@ pub(crate) mod ac3;
 pub(crate) mod alac;
 mod bits;
 mod constants;
+pub(crate) mod dts;
 pub(crate) mod flac;
 mod layout;
 pub(crate) mod mpeg_audio;

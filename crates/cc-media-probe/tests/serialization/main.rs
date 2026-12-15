@@ -57,6 +57,10 @@ mod document_writer;
 #[cfg(test)]
 mod documents;
 #[cfg(test)]
+mod dts;
+#[cfg(test)]
+mod dts_sizes;
+#[cfg(test)]
 mod endings;
 #[cfg(test)]
 mod entity_rules;

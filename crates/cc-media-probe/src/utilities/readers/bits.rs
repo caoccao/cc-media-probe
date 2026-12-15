@@ -100,6 +100,11 @@ impl BitRemainder {
     let extra = width.saturating_sub(self.unread).div_ceil(u8::BITS);
     usize::try_from(extra).unwrap_or(usize::MAX)
   }
+
+  /// The bits of the byte loaded last that are not read yet.
+  pub(crate) fn unread(self) -> u32 {
+    self.unread
+  }
 }
 
 /// A reader of fields of bits from bytes in memory, from the first bit of their first byte, in `Order`.

@@ -1,0 +1,17 @@
+description: DTS core frame of a 5.1 stream at 48 kHz, which holds its core alone
+source: ETSI TS 102 114 V1.6.1, section 5.4.2
+target: dts_codec
+representation: dts_frames
+context: 0000000060
+outcome: parsed
+length: 96
+---
+## etsi-ts-102114 section 5.4.2: the core frame header
+7f fe 80 01             # SYNC
+fc 3c 05                # FTYPE 1, SHORT 31, CPF 0, NBLKS 15, FSIZE from its first bits
+f2 77 a0                # FSIZE 95, AMODE 9, SFREQ 13, RATE 29 (open), FixedBit, DYNF, TIMEF, AUXF and HDCD 0
+05                      # EXT_AUDIO_ID 0, EXT_AUDIO 0, ASPF 0, LFF 2, HFLAG 1
+39 80                   # FILTS 0, VERNUM 7, CHIST 0, PCMR 6 (24 bits), SUMF 0, SUMS 0, DIALNORM 0
+
+## etsi-ts-102114 section 5.2: the rest of the frame, to FSIZE + 1 bytes
+00 * 83                 # the primary audio coding header and the audio data, passed over unread

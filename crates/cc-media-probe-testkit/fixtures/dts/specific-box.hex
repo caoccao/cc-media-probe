@@ -1,0 +1,17 @@
+description: DTS specific box of a 7.1 stream of a 5.1 core and XLL at 48 kHz, rendered in 24 bits
+source: ETSI TS 102 114 V1.6.1, annex E section E.2.2.3
+target: dts_codec
+representation: dts_specific_box
+context: 0000000014
+outcome: parsed
+length: 20
+---
+## etsi-ts-102114 annex E section E.2.2.3.1
+00 00 bb 80             # DTSSamplingFrequency 48000
+00 00 00 00             # maxBitrate 0, unknown
+00 2d c6 c0             # avgBitrate 3000000
+18                      # pcmSampleDepth 24
+1d                      # FrameDuration 0 (512), StreamConstruction 14 (core and XLL), CoreLFEPresent 1
+24 3e e0                # CoreLayout 9, CoreSize 1006, StereoDownmix 0, RepresentationType 0
+00 4f                   # ChannelLayout 0x004F: C, L/R, Ls/Rs, LFE1 and Lsr/Rsr
+00                      # MultiAssetFlag 0, LBRDurationMod 0, ReservedBoxPresent 0, Reserved 0

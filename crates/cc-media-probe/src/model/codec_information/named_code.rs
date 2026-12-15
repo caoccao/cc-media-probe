@@ -134,12 +134,17 @@ impl Tier {
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Profile {
-  /// A coded audio profile with its optional specification name, charged once to the result.
-  pub(crate) fn audio(name: Option<&str>, code: u8, budget: &mut crate::input::Budget) -> Result<Self, crate::Limit> {
-    let code = crate::utilities::decimal(u64::from(code));
+  /// An audio profile with its optional specification name and its optional coded value, written in decimal, each
+  /// charged once to the result: DTS names a core frame's profile without a coded value.
+  pub(crate) fn audio(
+    name: Option<&str>,
+    code: Option<u64>,
+    budget: &mut crate::input::Budget,
+  ) -> Result<Self, crate::Limit> {
+    let code = code.map(crate::utilities::decimal);
     Ok(Self(NamedCode {
       name: name.map(|value| budget.try_retain_copy(value)).transpose()?,
-      code: Some(budget.try_retain_copy(&code)?),
+      code: code.map(|value| budget.try_retain_copy(&value)).transpose()?,
     }))
   }
 }

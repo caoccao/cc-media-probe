@@ -100,8 +100,9 @@ impl Synchronization {
 }
 
 /// An access unit's MLP sync through its substream directory (sections 3.3, 4.1, 4.2 and 4.5). Its
-/// `access_unit_length` must fill `room`, a packet's known length, since a packet holds one access unit
-/// (`ietf-draft-cellar-codec` section 3.4.39, `dolby-truehd-isobmff` section 2.7), and must hold the sync, its
+/// `access_unit_length` must fill `room`, a packet's known length, and reach `held`, the bytes that the packet holds
+/// at least, since a packet holds one access unit (`ietf-draft-cellar-codec` section 3.4.39, `dolby-truehd-isobmff`
+/// section 2.7; the fifth review of plan Phase 4, task 5, part 5c, for the bytes held), and must hold the sync, its
 /// directory and the segments that the directory places, a length too short for them being malformed as soon as the
 /// byte that shows it is read (plan section 7.4); `format_sync` must open a major sync, since the first access unit
 /// carries one (sections 5.1 and 5.3; `dolby-truehd-isobmff` sections 2.7.2 and 2.8); and the sync's nibbles must give
@@ -111,11 +112,12 @@ pub(super) fn access_unit(
   values: &mut TrueHdValues,
   found: &mut Synchronization,
   room: Option<usize>,
+  held: Option<usize>,
 ) -> Result<usize, Stop> {
   let first: u16 = bits.read(WORD_BITS)?; // check_nibble, access_unit_length
   let length = usize::from(first & LENGTH_MASK).saturating_mul(WORD_BYTES);
   found.length = Some(length);
-  if room.is_some_and(|room| room != length) {
+  if room.is_some_and(|room| room != length) || held.is_some_and(|held| held > length) {
     return Err(Stop::Malformed);
   }
   found.needs(MAJOR_SYNCHRONIZATION_BYTES)?;

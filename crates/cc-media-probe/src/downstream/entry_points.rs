@@ -26,8 +26,8 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe::fuzzing_entry_points];
-  Parser { ToyContainer, ToyCodec, FlacCodec, Opus, Vorbis, Alac, Pcm, AacCodec, MpegAudioCodec, Ac3Codec, TrueHdCodec, Readers, Values, Id3v2Skip, Detection, PublicProbe }
-  Target { Toy, ToyCodec, FlacCodec, Opus, Vorbis, Alac, Pcm, AacCodec, MpegAudioCodec, Ac3Codec, TrueHdCodec, Detection, Probe, Readers, Values, Id3v2Skip }
+  Parser { ToyContainer, ToyCodec, FlacCodec, Opus, Vorbis, Alac, Pcm, AacCodec, MpegAudioCodec, Ac3Codec, TrueHdCodec, DtsCodec, Readers, Values, Id3v2Skip, Detection, PublicProbe }
+  Target { Toy, ToyCodec, FlacCodec, Opus, Vorbis, Alac, Pcm, AacCodec, MpegAudioCodec, Ac3Codec, TrueHdCodec, DtsCodec, Detection, Probe, Readers, Values, Id3v2Skip }
   EncodingError {
     MissingRepresentation,
     UnknownRepresentation(_),

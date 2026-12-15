@@ -53,6 +53,7 @@ mod constants;
 mod crc32;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod decimal;
+pub(crate) mod dts;
 mod exact_float;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod exact_fraction;

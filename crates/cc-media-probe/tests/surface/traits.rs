@@ -166,6 +166,9 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
     details::enhanced_ac3::EnhancedAc3Details,
     details::enhanced_ac3::EnhancedAc3Substream,
     details::truehd::TrueHdDetails,
+    details::dts::DtsDetails,
+    details::dts::DtsPresentation,
+    details::dts::DtsAsset,
     details::audio_specific_configuration::AudioSpecificConfigurationDetails,
     details::opus::OpusDetails,
     details::vorbis::VorbisDetails,
@@ -178,6 +181,9 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
   let _: fn(details::enhanced_ac3::EnhancedAc3Details) -> details::EnhancedAc3Details = std::convert::identity;
   let _: fn(details::enhanced_ac3::EnhancedAc3Substream) -> details::EnhancedAc3Substream = std::convert::identity;
   let _: fn(details::truehd::TrueHdDetails) -> details::TrueHdDetails = std::convert::identity;
+  let _: fn(details::dts::DtsDetails) -> details::DtsDetails = std::convert::identity;
+  let _: fn(details::dts::DtsPresentation) -> details::DtsPresentation = std::convert::identity;
+  let _: fn(details::dts::DtsAsset) -> details::DtsAsset = std::convert::identity;
   let _: fn(
     details::audio_specific_configuration::AudioSpecificConfigurationDetails,
   ) -> details::AudioSpecificConfigurationDetails = std::convert::identity;

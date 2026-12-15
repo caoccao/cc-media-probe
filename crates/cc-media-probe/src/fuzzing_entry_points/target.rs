@@ -20,8 +20,8 @@
 //! that the seed check and the binaries of `fuzz/` run each target through one function.
 
 use super::constants::{
-  AAC_CODEC, AC3_CODEC, ALAC, DETECTION, FLAC_CODEC, ID3V2_SKIP, MPEG_AUDIO_CODEC, OPUS, PCM, PROBE, READERS, TARGETS,
-  TOY, TOY_CODEC, TRUEHD_CODEC, VALUES, VORBIS,
+  AAC_CODEC, AC3_CODEC, ALAC, DETECTION, DTS_CODEC, FLAC_CODEC, ID3V2_SKIP, MPEG_AUDIO_CODEC, OPUS, PCM, PROBE,
+  READERS, TARGETS, TOY, TOY_CODEC, TRUEHD_CODEC, VALUES, VORBIS,
 };
 use super::flac_codec::flac_codec;
 use super::id3v2_skip::id3v2_skip;
@@ -58,6 +58,8 @@ pub enum Target {
   Ac3Codec,
   /// The TrueHD major sync and MLP specific box parser.
   TrueHdCodec,
+  /// The DTS frame and DTS specific box parser.
+  DtsCodec,
   /// Detection: a file-name hint and the bytes.
   Detection,
   /// The full public probe: a file-name hint and the bytes. Every fixture with a target is its seed.
@@ -108,6 +110,7 @@ impl Target {
       Target::MpegAudioCodec => (MPEG_AUDIO_CODEC, Parser::MpegAudioCodec),
       Target::Ac3Codec => (AC3_CODEC, Parser::Ac3Codec),
       Target::TrueHdCodec => (TRUEHD_CODEC, Parser::TrueHdCodec),
+      Target::DtsCodec => (DTS_CODEC, Parser::DtsCodec),
       Target::Detection => (DETECTION, Parser::Detection),
       Target::Probe => (PROBE, Parser::PublicProbe),
       Target::Readers => (READERS, Parser::Readers),
@@ -132,6 +135,7 @@ pub fn run(target: Target, input: &[u8]) -> Reached {
     Target::MpegAudioCodec => super::audio::mpeg_audio_codec(input),
     Target::Ac3Codec => super::audio::ac3_codec(input),
     Target::TrueHdCodec => super::audio::truehd_codec(input),
+    Target::DtsCodec => super::audio::dts_codec(input),
     Target::Detection => detection(input),
     Target::Probe => probe(input),
     Target::Readers => readers(input),
@@ -146,7 +150,7 @@ mod tests {
 
   #[test]
   fn each_target_is_found_by_its_name_and_names_its_parser() {
-    assert_eq!(Target::all().len(), 16);
+    assert_eq!(Target::all().len(), 17);
     for &target in Target::all() {
       assert_eq!(Target::from_name(target.name()), Some(target));
     }
@@ -156,7 +160,7 @@ mod tests {
 
   #[test]
   fn each_target_reaches_its_parser_or_rejects_its_input_before_any() {
-    let inputs: [(Target, &[u8]); 16] = [
+    let inputs: [(Target, &[u8]); 17] = [
       (Target::Toy, b"CCToy\0\x01\0\0\0\0\x0cTITL\0"),
       (Target::ToyCodec, b"\x00\x01\x00\x00\x00\x00\x00\x02\x05\x05"),
       (Target::FlacCodec, b"\x00\x01\x00\x00\x00\x00\x80"),
@@ -168,6 +172,7 @@ mod tests {
       (Target::MpegAudioCodec, b"\x00\x01\x00\x00\x00\x00\x01"),
       (Target::Ac3Codec, b"\x00\x01\x00\x00\x00\x00\x01"),
       (Target::TrueHdCodec, b"\x00\x01\x00\x00\x00\x00\x01"),
+      (Target::DtsCodec, b"\x00\x01\x00\x00\x00\x00\x01"),
       (Target::Detection, b"\x00RIFF"),
       (Target::Probe, b"\x00RIFF"),
       (Target::Readers, b"\x00\x02\x00\x08\x01"),
@@ -189,6 +194,7 @@ mod tests {
       Target::MpegAudioCodec,
       Target::Ac3Codec,
       Target::TrueHdCodec,
+      Target::DtsCodec,
       Target::Detection,
       Target::Probe,
       Target::Readers,

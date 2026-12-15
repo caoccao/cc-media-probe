@@ -1,0 +1,32 @@
+description: DTS frame of a 5.1 core and an extension substream whose asset adds XLL to it, 7.1 at 48 kHz in 24 bits
+source: ETSI TS 102 114 V1.6.1, sections 5.4.2, 7.5.1, 7.5.2 and 7.5.3
+target: dts_codec
+representation: dts_frames
+context: 0000000080
+outcome: parsed
+length: 128
+---
+## etsi-ts-102114 section 5.4.2: the core frame header
+7f fe 80 01             # SYNC
+fc 3c 05 f2 77 a0 05 39 80 # FTYPE 1, SHORT 31, CPF 0, NBLKS 15, FSIZE 95, AMODE 9, SFREQ 13, RATE 29, LFF 2, VERNUM 7, PCMR 6
+00 * 83                 # the rest of the core frame, to FSIZE + 1 bytes, which ends at 32 bits
+
+## etsi-ts-102114 section 7.5.2: the extension substream header
+64 58 20 25             # SYNCEXTSSH
+00                      # UserDefinedBits
+03 60 03                # nExtSSIndex 0, bHeaderSizeType 0, nuExtSSHeaderSize 28, nuExtSSFsize from its first bits
+f8 00                   # nuExtSSFsize 32, bStaticFieldsPresent 1, nuRefClockCode 2 (48 kHz), duration code 0
+80 80 00                # bTimeStampFlag 0, one presentation and one asset, nuActiveExSSMask 1, nuActiveAssetMask 1
+c1 60                   # bMixMetadataEnbl 0, nuAssetFsize 4, the asset descriptor's first bits
+
+## etsi-ts-102114 section 7.5.3: the asset descriptor, of 12 bytes
+5f 01 ef 00 4f 00 40 20 00 60 # nuAssetDescriptFsize 12, nuAssetIndex 0, no type, language or text, 24 bits, 48 kHz, 8 channels
+                        # one-to-one, bEmbeddedStereoFlag 0, bEmbeddedSixChFlag 1, the 16-bit mask 0x004F, no remapping,
+                        # no DRC or dialog normalization, nuCodingMode 0, nuCoreExtensionMask 0x201 (core and XLL),
+                        # nuExSSXLLFsize 4, bExSSXLLSyncPresent 0, nuDTSHDStreamID 0, bDecodeAssetInSecondaryDecoder 0,
+                        # bDRCMetadataRev2Present 0, and the descriptor's padding
+20                      # bBcCorePresent 1, nuBcCoreExtSSIndex 0, nuBcCoreAssetIndex 0, ByteAlign
+00 00                   # nCRC16ExtSSHeader, passed over unverified
+
+## etsi-ts-102114 section 7.5.2: the asset's data
+00 * 4                  # passed over unread

@@ -20,12 +20,12 @@
 
 use super::target::Target;
 use crate::codecs::audio::flac::Representation as FlacRepresentation;
-use crate::codecs::audio::{aac, ac3, truehd};
+use crate::codecs::audio::{aac, ac3, dts, truehd};
 use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 16] = [
+pub const TARGETS: [Target; 17] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -37,6 +37,7 @@ pub const TARGETS: [Target; 16] = [
   Target::MpegAudioCodec,
   Target::Ac3Codec,
   Target::TrueHdCodec,
+  Target::DtsCodec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -114,6 +115,19 @@ pub const TRUEHD_FORMS: &[(&str, u8)] = &[
 pub(super) const TRUEHD_ROUTES: &[(u8, truehd::Format)] = &[
   (TRUEHD_ACCESS_UNITS, truehd::Format::AccessUnits),
   (MLP_SPECIFIC_BOX, truehd::Format::ConfigurationBox),
+];
+/// Phase 4 task 5, part 5c. The raw-file target name `dts` is reserved for Phase 11.
+pub const DTS_CODEC: &str = "dts_codec";
+/// Frames of a DTS track.
+pub const DTS_FRAMES: u8 = 0;
+/// The DTS specific box after its header.
+pub const DTS_SPECIFIC_BOX: u8 = 1;
+/// The representations of the DTS codec's target.
+pub const DTS_FORMS: &[(&str, u8)] = &[("dts_frames", DTS_FRAMES), ("dts_specific_box", DTS_SPECIFIC_BOX)];
+/// The representation of each code of the DTS codec's target.
+pub(super) const DTS_ROUTES: &[(u8, dts::Format)] = &[
+  (DTS_FRAMES, dts::Format::Frames),
+  (DTS_SPECIFIC_BOX, dts::Format::ConfigurationBox),
 ];
 /// The name of detection's target.
 pub const DETECTION: &str = "detection";

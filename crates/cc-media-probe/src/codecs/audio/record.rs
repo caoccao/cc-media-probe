@@ -128,11 +128,11 @@ impl<'bytes> Record<'bytes> {
     self.buffered > self.available
   }
 
-  /// A packet extent can prove a surplus before reading the body (plan section 7.4). A stream
-  /// has no declared length. It keeps all complete fields up to the extra byte in `exact_end`.
+  /// A packet extent can prove a surplus before reading the body (plan section 7.4), by its known length or by the
+  /// bytes that it holds, whatever the allowance. A stream has no declared length. It keeps all complete fields up to
+  /// the extra byte in `exact_end`.
   pub(crate) fn at_most(&self, remaining: usize) -> Result<(), Stop> {
-    let end = self.reader.position().saturating_add(remaining);
-    if !self.stream && (self.available > end || self.length.is_some_and(|length| length > end)) {
+    if self.packet_least().is_some_and(|least| least > remaining) {
       Err(Stop::Malformed)
     } else {
       Ok(())
@@ -144,6 +144,15 @@ impl<'bytes> Record<'bytes> {
   pub(crate) fn packet_room(&self) -> Option<usize> {
     let length = self.length.filter(|_| !self.stream)?;
     Some(length.saturating_sub(self.reader.position()))
+  }
+
+  /// The bytes from the next one that a packet holds at least: those to its known end, or those that the assembler
+  /// holds, which a call counts without examining them, so that they show a surplus after a structure that must end the
+  /// packet whatever the allowance (plan section 7.4; the fifth review of plan Phase 4, task 5, part 5c). None for a
+  /// stream.
+  pub(crate) fn packet_least(&self) -> Option<usize> {
+    let end = self.length.unwrap_or(self.buffered);
+    (!self.stream).then(|| end.saturating_sub(self.reader.position()))
   }
 
   /// Whether the record is a stream, which releases what it passed over, rather than a packet.
@@ -485,12 +494,15 @@ mod tests {
   use super::{BuildDetails, Fields, Parser};
   use crate::Limits;
   use crate::codecs::audio::aac::{AacHeader, Format as Aac};
+  use crate::codecs::audio::ac3::{Ac3Header, Format as Ac3};
   use crate::codecs::audio::alac::{AlacHeader, Format as Alac};
   use crate::codecs::audio::mpeg_audio::MpegAudioHeader;
   use crate::codecs::audio::opus::{Format as Opus, OpusHeader};
   use crate::codecs::audio::pcm::{Format as Pcm, PcmHeader};
   use crate::codecs::audio::tests::{assemble, deliver, fixture};
+  use crate::codecs::audio::truehd::{Format as TrueHd, TrueHdHeader};
   use crate::codecs::{Assembled, Assembler, Context, Framing, HeaderParser, Outcome};
+  use crate::completeness::{Reason, ReasonKind};
   use crate::details::CodecDetails;
   use crate::input::{Budget, NoOptionalMemory};
 
@@ -701,6 +713,63 @@ mod tests {
         Assembled::Parsed(_)
       ));
     }
+  }
+
+  /// The ending and the fields of `pieces` of a packet of `format` whose length comes with its last piece, with the
+  /// work units of `work`.
+  fn unstated<Header: Fields>(
+    format: Header::Format,
+    pieces: &[&[u8]],
+    work: u64,
+  ) -> (Option<Assembled<Header, ()>>, Header) {
+    let mut budget = Budget::new(&Limits::new().with_work_units(work));
+    let mut assembler = Assembler::<Parser<Header>>::new((Framing::Packet, format));
+    if assembler.start_packet(&mut budget, None) {
+      for (index, piece) in pieces.iter().enumerate() {
+        let last = index.checked_add(1).unwrap() == pieces.len();
+        if !assembler.offer(&mut budget, &mut NoOptionalMemory, piece, last) {
+          break;
+        }
+      }
+    }
+    assembler.finish(&mut budget, &Reason::of_kind(ReasonKind::TruncatedInput));
+    (assembler.ending().cloned(), *assembler.established())
+  }
+
+  /// A packet whose length comes with its end, and that holds two bytes after the record of `name`, ends alike with
+  /// the same fields at every work allowance, delivered whole, held before its end comes or with its last byte alone:
+  /// the bytes held show the surplus where its known length does (the fifth review of plan Phase 4, task 5, part 5c).
+  fn held<Header: Fields + std::fmt::Debug>(format: Header::Format, name: &str) {
+    let bytes = [fixture(name), vec![0, 0]].concat();
+    let last = bytes.len().checked_sub(1).unwrap();
+    for work in 0..=u64::try_from(bytes.len()).unwrap() {
+      let whole = unstated::<Header>(format, &[&bytes], work);
+      for pieces in [[&bytes[..last], &bytes[last..]], [&bytes[..], &[]]] {
+        assert_eq!(
+          unstated::<Header>(format, &pieces, work),
+          whole,
+          "{name} {work} {}",
+          pieces[0].len()
+        );
+      }
+    }
+    assert_eq!(
+      unstated::<Header>(format, &[&bytes], u64::MAX).0,
+      Some(Assembled::Malformed),
+      "{name}"
+    );
+  }
+
+  #[test]
+  fn the_bytes_that_a_packet_holds_show_a_surplus_whatever_the_work() {
+    held::<PcmHeader>(Pcm::Configuration(*b"ipcm"), "pcm/integer");
+    held::<OpusHeader>(Opus::Identification, "opus/matrix");
+    held::<OpusHeader>(Opus::Configuration, "opus/configuration");
+    held::<AlacHeader>(Alac::Cookie, "alac/layout");
+    held::<AlacHeader>(Alac::Legacy, "alac/legacy");
+    held::<Ac3Header>(Ac3::Ac3Box, "ac3/specific-box");
+    held::<TrueHdHeader>(TrueHd::ConfigurationBox, "truehd/specific-box");
+    held::<TrueHdHeader>(TrueHd::AccessUnits, "truehd/stereo");
   }
 
   #[test]

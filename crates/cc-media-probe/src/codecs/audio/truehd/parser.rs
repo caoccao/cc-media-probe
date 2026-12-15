@@ -57,14 +57,16 @@ pub(crate) struct TrueHdHeader {
 impl TrueHdHeader {
   /// The first access unit's MLP sync. A delivery that cuts it after `access_unit_length` past the record's known end
   /// is malformed, since the unit then overruns the record, which a stream learns only once it ends; a packet's known
-  /// length must be the unit's from the start (plan section 7.4).
+  /// length must be the unit's from the start, and the bytes that a packet holds no more than the unit's, whatever the
+  /// allowance (plan section 7.4; the fifth review of plan Phase 4, task 5, part 5c).
   fn unit(&mut self, record: &mut Record<'_>) -> Result<(), Stop> {
     let room = record.packet_room();
+    let held = record.packet_least();
     let mut found = Synchronization::default();
     let values = &mut self.values;
     let mut synchronization = 0;
     let result = record.bits(BitRemainder::default(), |bits| {
-      synchronization = syntax::access_unit(bits, values, &mut found, room)?;
+      synchronization = syntax::access_unit(bits, values, &mut found, room, held)?;
       Ok(())
     });
     self.observed = found.observed;
@@ -89,9 +91,9 @@ impl TrueHdHeader {
   }
 
   /// The access unit's segments after its MLP sync. A packet holds the unit exactly: the first word showed it where
-  /// the first call knew the packet's length, and where the length became known only on a later call, the bytes after
-  /// the sync must be the unit's that remain. One of unknown length must end with the unit, and a stream must hold the
-  /// unit's bytes, passed over unread, before its end.
+  /// the first call knew the packet's length, or held bytes past the unit, and where the length became known only on a
+  /// later call, the bytes after the sync must be the unit's that remain. One of unknown length must end with the unit,
+  /// and a stream must hold the unit's bytes, passed over unread, before its end.
   fn pass(&mut self, record: &mut Record<'_>) -> Result<(), Stop> {
     let result = match record.packet_room() {
       None => self.segments(record),

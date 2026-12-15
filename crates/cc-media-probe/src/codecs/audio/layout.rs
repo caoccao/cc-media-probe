@@ -103,6 +103,18 @@ pub(super) fn vorbis_order(count: u8) -> Option<Assignment> {
     .map(|order| Assignment::Speakers(order))
 }
 
+/// The channels of a mask of positions, each set bit counting those of its place in `channels`, in bit order: a
+/// TrueHD `16ch_channel_assignment`'s (the Dolby TrueHD high-level bitstream description, table 18) and a DTS
+/// loudspeaker mask's (ETSI TS 102 114, table 7-10, `NumSpkrTableLookUp`).
+pub(super) fn mask_channels(mask: u32, channels: &[u64]) -> u64 {
+  channels
+    .iter()
+    .zip(0_u32..)
+    .filter(|&(_, bit)| mask.checked_shr(bit).unwrap_or_default() & 1 == 1)
+    .map(|(&count, _)| count)
+    .sum()
+}
+
 /// A zero is preserved in the details alone.
 pub(super) fn count(value: Option<impl Into<u64>>, findings: &mut Vec<CodecFinding>) -> Option<u64> {
   let channels = value?.into();

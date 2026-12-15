@@ -69,6 +69,14 @@ impl<'bytes> Bits<'bytes> {
     }
   }
 
+  /// The bits read from the first byte, for fields that start at a byte boundary, as without a remainder.
+  pub(super) fn position(&self) -> u64 {
+    u64::try_from(self.loaded())
+      .unwrap_or(u64::MAX)
+      .saturating_mul(u64::from(u8::BITS))
+      .saturating_sub(u64::from(self.remainder().unread()))
+  }
+
   /// A short read past the end of a structure that states its own length is malformed, since no byte can complete it.
   fn failed(&self, error: ReadError) -> Stop {
     match (error, self.end) {

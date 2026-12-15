@@ -48,6 +48,8 @@ pub enum Parser {
   Ac3Codec,
   /// The TrueHD major sync and MLP specific box parser.
   TrueHdCodec,
+  /// The DTS frame and DTS specific box parser.
+  DtsCodec,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

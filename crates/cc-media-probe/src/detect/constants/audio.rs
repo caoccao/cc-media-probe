@@ -57,10 +57,6 @@ pub(crate) const DIRECTORY_ENTRY_LENGTH: usize = 2;
 /// `extra_substream_word`, the first bit of an entry, which adds a word to it.
 pub(crate) const EXTRA_SUBSTREAM_WORD: u8 = 0x80;
 
-/// The core frame's `SYNC`, 0x7FFE8001, as the bitstream holds it (ETSI TS 102 114 V1.6.1, section 5.4.2).
-pub(crate) const DTS_SYNCHRONIZATION: u32 = 0x7FFE_8001;
-/// The bits of `SYNC`.
-pub(crate) const DTS_SYNCHRONIZATION_BITS: u32 = 32;
 /// The bytes of the core header up to `FSIZE` in 16-bit words: 60 bits.
 pub(crate) const DTS_HEADER_LENGTH: usize = 8;
 /// The same in 14-bit words stored least significant byte first: five words of 14 bits hold the 60 (V1.2.1, section
@@ -81,25 +77,7 @@ pub(crate) const DTS_FRAME_TYPE_BITS: u32 = 6;
 pub(crate) const DTS_NORMAL_FRAME: u32 = 0x3F;
 /// The bits of `CPF` and `NBLKS`.
 pub(crate) const DTS_CORE_FIELDS_BITS: u32 = 8;
-/// The bits of `FSIZE`.
-pub(crate) const DTS_SIZE_BITS: u32 = 14;
-/// The smallest valid `FSIZE`, "Valid range for FSIZE: 95 to 16 383" (V1.2.1, section 5.4.1).
-pub(crate) const DTS_SMALLEST_SIZE: u32 = 95;
-/// `SYNCEXTSSH`, 0x64582025 (V1.6.1, section 7.5.2, table 7-2).
-pub(crate) const DTS_SUBSTREAM_SYNCHRONIZATION: u32 = 0x6458_2025;
 /// The bytes of the substream header up to `nuExtSSFsize` where `bHeaderSizeType` is 1: 75 bits.
 pub(crate) const DTS_SUBSTREAM_HEADER_LENGTH: usize = 10;
 /// The same where `bHeaderSizeType` is 0: 67 bits.
 pub(crate) const DTS_SMALL_SUBSTREAM_HEADER_LENGTH: usize = 9;
-/// The bits of `UserDefinedBits`.
-pub(crate) const DTS_USER_BITS: u32 = 8;
-/// The bits of `nExtSSIndex`.
-pub(crate) const DTS_SUBSTREAM_INDEX_BITS: u32 = 2;
-/// The bits of `nuExtSSHeaderSize` where `bHeaderSizeType` is 0.
-pub(crate) const SMALL_HEADER_BITS: u32 = 8;
-/// The bits of `nuExtSSFsize` where `bHeaderSizeType` is 0.
-pub(crate) const SMALL_SIZE_BITS: u32 = 16;
-/// The bits of `nuExtSSHeaderSize` where `bHeaderSizeType` is 1.
-pub(crate) const LARGE_HEADER_BITS: u32 = 12;
-/// The bits of `nuExtSSFsize` where `bHeaderSizeType` is 1.
-pub(crate) const LARGE_SIZE_BITS: u32 = 20;

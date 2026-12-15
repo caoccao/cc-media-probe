@@ -79,7 +79,7 @@ impl MapAudio for AacHeader {
       let name = PROFILES
         .iter()
         .find_map(|&(code, name)| (object == code).then_some(name));
-      audio.profile = Some(Profile::audio(name, object, budget)?);
+      audio.profile = Some(Profile::audio(name, Some(u64::from(object)), budget)?);
     }
     if values.spectral_band_replication == Some(true) {
       if values.extension_sampling_frequency == Some(0) {
