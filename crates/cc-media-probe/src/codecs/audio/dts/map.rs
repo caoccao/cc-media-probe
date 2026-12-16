@@ -25,7 +25,6 @@
 //! mask warns where it is read (the review of part 5c).
 
 use super::super::layout::{count, rate};
-use super::super::record::MapAudio;
 use super::asset::speakers;
 use super::constants::{
   BOX_REPRESENTATIONS, CHANNEL_COUNT, CODING_COMPONENTS, CORE_SUBSTREAM_CORE, CORE_SUBSTREAM_X96, DEFICIT_SAMPLE_COUNT,
@@ -39,13 +38,16 @@ use super::layout::{Channels, Extension, core_channels, core_doubled, core_rate,
 use super::parser::{DtsHeader, Format};
 use super::profile::{self, Named};
 use crate::Limit;
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::details::dts::constants::{COMPONENT_MODE, SUBSTREAM_X96};
 use crate::details::dts::{DtsAssetValues, DtsValues};
 use crate::input::Budget;
 use crate::model::Profile;
 
-impl MapAudio for DtsHeader {
+impl MapHeader for DtsHeader {
+  type Output = AudioHeader;
+
   fn map(
     &self,
     _complete: bool,
@@ -73,7 +75,7 @@ impl MapAudio for DtsHeader {
       }
     }
     audio.profile = named
-      .map(|named| Profile::audio(Some(&named.name), named.code, budget))
+      .map(|named| Profile::retained(Some(&named.name), named.code, budget))
       .transpose()?;
     Ok(audio)
   }

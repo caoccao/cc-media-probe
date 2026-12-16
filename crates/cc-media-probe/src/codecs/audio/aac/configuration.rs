@@ -18,7 +18,7 @@
 //! ISO/IEC 14496-3 description section 2, Amd 1:2009 table 1.15 and Cor 1:2001 table 80.
 //! An extension is considered only at the end of a known general audio configuration.
 
-use super::super::{bits::Bits, record::Stop};
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::aac::{
   AacValues,
   constants::{BSAC, DELAY_BITS, IDENTIFIER_BITS, STEREO_EXTENSION, STEREO_MARKER_BITS, SYNCHRONIZATION_EXTENSION},

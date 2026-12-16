@@ -19,7 +19,6 @@
 //! Members. QuickTime Sound sample descriptions and LPCM flag values. ISO/IEC 23003-5 section 5.1.
 
 use super::super::layout::{count, rate};
-use super::super::record::MapAudio;
 use super::PcmHeader;
 use super::constants::{
   A_LAW, A_LAW_CODE, BIG_FLAG, BYTE_BITS, CLOCK, EIGHT, FLAGS, FLOAT, FLOAT_32, FLOAT_64, FLOAT_ENTRY, FLOAT_FLAG,
@@ -27,6 +26,7 @@ use super::constants::{
   MASK, MU_LAW, MU_LAW_CODE, NONE, PRECISION, RANGE, RAW, SIGNED_FLAG, SIXTEEN, SIXTY_FOUR, THIRTY_TWO, TWENTY_FOUR,
   TWOS, UNSPECIFIED, WIDTH,
 };
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::details::pcm::{
   PcmValues,
@@ -37,7 +37,9 @@ use crate::model::{ByteOrder, ChannelLayout, FloatingPointValue, FloatingPointWi
 use crate::utilities::FixedPoint;
 use crate::{Limit, Rational};
 
-impl MapAudio for PcmHeader {
+impl MapHeader for PcmHeader {
+  type Output = AudioHeader;
+
   fn map(&self, _: bool, findings: &mut Vec<CodecFinding>, budget: Option<&mut Budget>) -> Result<AudioHeader, Limit> {
     let values = &self.values;
     if let Some(tag) = values.format_tag {
@@ -374,8 +376,8 @@ fn sound_rate(bits: u64, findings: &mut Vec<CodecFinding>) -> Option<Rational> {
 #[cfg(test)]
 mod tests {
   use crate::codecs::audio::pcm::{Format, PcmHeader};
-  use crate::codecs::audio::record::{Fields, Parser};
-  use crate::codecs::audio::tests::{fixture, read};
+  use crate::codecs::reading::{Fields, Parser};
+  use crate::codecs::reading::{fixture, read};
   use crate::codecs::{Assembled, Context, Framing, HeaderParser};
   use crate::details::CodecDetails;
   use crate::input::Budget;

@@ -19,12 +19,11 @@
 //! codecs parameter, bit rate and immersive signaling, which the presentations that a decoder may select give where
 //! they agree (the maintainer's choices at plan Phase 4, task 5, part 5d).
 
-use super::super::super::record::Fields;
-use super::super::super::tests::{assemble, read};
 use super::super::{Ac4Header, Format, codec_string};
 use super::support::{Group, Presentation, dsi, speakers, version_one, whole};
 use crate::Limits;
 use crate::Rational;
+use crate::codecs::reading::{Fields, assemble, read};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 use crate::model::ImmersiveKind;

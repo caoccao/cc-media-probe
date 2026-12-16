@@ -18,8 +18,8 @@
 //! ISO/IEC 13818-7 description section 2 and US 7,039,850 B2 columns 4 and 5.
 //! The last field is the CRC before the first block. The container owns the frame payload.
 
-use super::super::{bits::Bits, record::Stop};
 use super::constants::{LENGTH_HEAD_BITS, LENGTH_TAIL_BITS};
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::aac::AacValues;
 use crate::utilities::mpeg_audio::constants::{
   ADTS_BLOCKS_BITS, ADTS_CHANNEL_BITS, ADTS_FULLNESS_BITS, ADTS_LAYER_BITS, ADTS_LENGTH_BITS, ADTS_PROFILE_BITS,
@@ -89,8 +89,8 @@ pub(super) fn read(values: &mut AacValues, bits: &mut Bits<'_>) -> Result<(), St
 mod tests {
   use crate::Limits;
   use crate::codecs::audio::aac::{AacHeader, Format::Adts};
-  use crate::codecs::audio::record::Fields;
-  use crate::codecs::audio::tests::{assemble, fixture, read};
+  use crate::codecs::reading::Fields;
+  use crate::codecs::reading::{assemble, fixture, read};
   use crate::codecs::{Assembled, AudioHeader, Framing};
   use crate::details::CodecDetails;
 

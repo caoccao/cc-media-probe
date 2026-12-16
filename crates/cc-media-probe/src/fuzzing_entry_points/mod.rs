@@ -45,10 +45,12 @@ mod prober;
 mod public;
 mod reached;
 mod readers;
+mod records;
 mod seeds;
 mod target;
 mod targets;
 mod values;
+mod video;
 
 pub use audio::{aac_codec, ac3_codec, ac4_codec, alac, dts_codec, mpeg_audio_codec, opus, pcm, truehd_codec, vorbis};
 pub use configuration::{Configuration, configuration};
@@ -63,3 +65,4 @@ pub use seeds::{EncodingError, encode};
 pub use target::{Target, run};
 pub use targets::{toy, toy_codec};
 pub use values::values;
+pub use video::{vp8, vp9};

@@ -22,12 +22,11 @@
 //! read for their syntax alone (the maintainer's choices at plan Phase 4, task 5, part 5d). Each field that states
 //! more fields makes them due, which the presentation's bytes, or the record's known end, must hold (`due.rs`).
 
-use super::super::bits::Bits;
 use super::super::due::Due;
-use super::super::record::Stop;
 use super::constants::{EMDF_VERSION_BITS, INDICATOR_RESERVED_BITS, KEY_IDENTIFIER_BITS, RESERVED_ZERO_BITS};
 use super::most;
 use super::sink::{Observation, Sink};
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::ac4::constants::{
   ADDITIONAL_EMDF_SUBSTREAMS_BITS, ALTERNATIVE_BITS, BIT_RATE_BITS, BIT_RATE_INFORMATION_BITS, BIT_RATE_MODE_BITS,
   CHANNEL_CODED_BITS, CHANNEL_GROUPS_BITS, CHANNEL_MODE_BITS, CONFIGURATION_BITS, CORE_CHANNEL_MODE_BITS,

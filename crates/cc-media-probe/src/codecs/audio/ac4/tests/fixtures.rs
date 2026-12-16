@@ -18,10 +18,10 @@
 //! ETSI TS 103 190-2 V1.3.1, annex E sections E.5 to E.12, and ETSI TS 103 190-1 V1.4.1, annex E sections E.4 to
 //! E.4b: the fixtures, read whole and through every split, delivery and cut.
 
-use super::super::super::tests::verify;
 use super::super::{Ac4Header, Format, codec_string};
 use super::support::{details, speakers};
 use crate::Rational;
+use crate::codecs::reading::verify;
 use crate::model::ImmersiveKind;
 use crate::model::Speaker::{FrontCenter, FrontLeft, FrontRight, LowFrequency, SideLeft, SideRight};
 
@@ -157,18 +157,18 @@ fn reads_two_immersive_presentations_that_agree_on_their_rate_alone() {
 
 #[test]
 fn gives_the_codecs_parameter_on_which_the_presentations_agree() {
-  let bytes = super::super::super::tests::fixture("ac4/specific-box");
+  let bytes = crate::codecs::reading::fixture("ac4/specific-box");
   let header = parsed(&bytes);
   assert_eq!(codec_string(&header).as_deref(), Some("ac-4.02.01.01"));
-  let bytes = super::super::super::tests::fixture("ac4/version-zero");
+  let bytes = crate::codecs::reading::fixture("ac4/version-zero");
   assert_eq!(codec_string(&parsed(&bytes)).as_deref(), Some("ac-4.00.00.00"));
-  let bytes = super::super::super::tests::fixture("ac4/immersive");
+  let bytes = crate::codecs::reading::fixture("ac4/immersive");
   assert_eq!(codec_string(&parsed(&bytes)), None);
 }
 
 /// The header of `bytes`, read whole.
 fn parsed(bytes: &[u8]) -> Ac4Header {
-  let (ending, _) = super::super::super::tests::read::<Ac4Header>(Format::ConfigurationBox, bytes);
+  let (ending, _) = crate::codecs::reading::read::<Ac4Header>(Format::ConfigurationBox, bytes);
   let crate::codecs::Assembled::Parsed(header) = ending else {
     panic!()
   };

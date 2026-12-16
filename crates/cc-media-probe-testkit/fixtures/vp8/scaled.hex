@@ -1,0 +1,15 @@
+description: VP8 key frame of version 3 at 640 by 480, hidden, upscaled by 5/4 horizontally and 5/3 vertically
+source: RFC 6386 sections 9.1 and 19.1
+target: vp8
+representation: vp8_frame
+context: 000000000c
+outcome: parsed
+length: 12
+---
+## rfc6386 section 9.1: the uncompressed data chunk of a key frame
+46 00 00                # frame tag: key frame, version 3, show_frame 0, first_part_size 2
+9d 01 2a                # start code
+80 42                   # width 640, horizontal_scale 1 (5/4)
+e0 81                   # height 480, vertical_scale 2 (5/3)
+## rfc6386 section 9.2 onward: the first partition, not read
+00 00                   # 2 bytes

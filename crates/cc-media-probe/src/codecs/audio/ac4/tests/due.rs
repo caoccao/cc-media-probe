@@ -20,10 +20,9 @@
 //! malformed where it is read, whatever bytes follow and whatever the work allowed (plan section 7.4, as the reviews of
 //! plan Phase 4, task 5, part 5c, asked of DTS's sizes).
 
-use super::super::super::record::Fields;
-use super::super::super::writer::Writer;
 use super::super::constants::CHARGE;
 use super::support::{Group, Presentation, decided_at, details, dsi, offered, whole, wrap};
+use crate::codecs::reading::{Fields, Writer};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 use crate::{Limit, Limits};

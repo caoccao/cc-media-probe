@@ -18,10 +18,9 @@
 //! The work units of the walk (plan section 7.4): the audio passed over costs none in either framing mode, and the
 //! bytes of a header that a stream reads again after a cut are paid each time, as the review of revision 180 asked.
 
-use super::super::super::record::{Fields, Parser};
-use super::super::super::tests::{assemble, fixture};
 use super::super::{Ac3Header, Format};
 use super::support::changed;
+use crate::codecs::reading::{Fields, Parser, assemble, fixture};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

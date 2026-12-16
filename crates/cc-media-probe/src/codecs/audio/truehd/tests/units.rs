@@ -18,11 +18,9 @@
 //! The Dolby TrueHD high-level bitstream description, sections 3.3 and 4.1 to 4.5, and `dolby-truehd-isobmff` section
 //! 2.5: the fixtures, and the access unit that a packet or a stream must hold.
 
-use super::super::super::record::Parser;
-use super::super::super::tests::{deliver, fixture, read, verify};
 use super::super::{Format, TrueHdHeader};
 use super::support::{Unit, codes, details, malformed_at_once, speakers, with_length};
-use crate::codecs::audio::record::Fields;
+use crate::codecs::reading::{Fields, Parser, deliver, fixture, read, verify};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::fuzzing_entry_points::{Target, run};

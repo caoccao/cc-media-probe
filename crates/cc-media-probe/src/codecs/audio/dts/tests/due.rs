@@ -18,12 +18,11 @@
 //! descriptor holds, or more bytes than its asset's data holds, is malformed where it is read, with the work of the
 //! bytes through it (the second and third reviews of plan Phase 4, task 5, part 5c).
 
-use super::super::super::record::Fields;
-use super::super::super::tests::fixture;
 use super::super::Format;
 use super::sizes::{DESCRIPTOR_BIT, agrees, ended, put};
 use super::support::{Asset, Core, Presentation, Substream, Writer, details, frame, limited, offered, packet};
 use crate::Limits;
+use crate::codecs::reading::{Fields, fixture};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 

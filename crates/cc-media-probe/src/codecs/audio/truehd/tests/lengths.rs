@@ -19,12 +19,11 @@
 //! segments, each of a block with its restart header at least; its restart flags; the byte at which a length too short
 //! for what the fields show is malformed (plan section 7.4); and a packet whose length comes only after the MLP sync.
 
-use super::super::super::record::{Fields, Parser};
-use super::super::super::tests::{fixture, read};
 use super::super::constants::RESTART_BLOCK_WORDS;
 use super::super::{Format, TrueHdHeader};
 use super::support::{Unit, codes, extra, feeds_and_objects, malformed_at_once, with_length};
 use crate::Limits;
+use crate::codecs::reading::{Fields, Parser, fixture, read};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

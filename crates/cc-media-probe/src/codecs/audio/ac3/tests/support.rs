@@ -17,8 +17,7 @@
 
 //! The helpers that the tests of the AC-3 and E-AC-3 reader share.
 
-use super::super::super::record::Mapped;
-use super::super::super::tests::fixture;
+use crate::codecs::reading::{Mapped, fixture};
 use crate::model::Speaker;
 
 pub(super) fn speakers(mapped: &Mapped) -> Vec<Speaker> {

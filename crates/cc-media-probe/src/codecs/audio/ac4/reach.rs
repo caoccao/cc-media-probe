@@ -26,12 +26,12 @@
 //! box takes every length from the fewest bytes that `n_presentations` makes due to the most that its presentations
 //! take. A known end that cuts `n_presentations` contradicts none of the fields before it.
 
-use super::super::record::{Record, Stop};
 use super::constants::{
   ADDITIONAL_PRESENTATION_BYTES_BITS, EXTENDED_PRESENTATION_BYTES, HEADER_FORMS, PART_ONE_PRESENTATION_BITS,
   PRESENTATION_HEAD_BYTES, PROGRAM_IDENTIFIER_DUE_BITS,
 };
 use super::most;
+use crate::codecs::reading::{Record, Stop};
 use crate::details::ac4::constants::{
   BIT_RATE_INFORMATION_BITS, BITSTREAM_VERSION_BITS, DSI_VERSION_BITS, FRAME_RATE_INDEX_BITS, PRESENTATION_COUNT_BITS,
   PROGRAM_UNIQUE_IDENTIFIER_BITS,

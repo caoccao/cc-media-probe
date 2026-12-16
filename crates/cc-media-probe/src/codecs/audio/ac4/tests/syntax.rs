@@ -18,10 +18,10 @@
 //! ETSI TS 103 190-2 V1.3.1, annex E sections E.6 to E.12, and ETSI TS 103 190-1 V1.4.1, annex E sections E.4 to
 //! E.4b: each branch of the syntax, and what the details keep of it.
 
-use super::super::super::writer::Writer;
 use super::support::{Group, Presentation, codes, details, dsi, part_one, speakers, version_one, whole, wrap};
 use crate::Rational;
 use crate::codecs::Assembled;
+use crate::codecs::reading::Writer;
 use crate::model::Speaker::{FrontCenter, FrontLeft, FrontRight, SideLeft, SideRight};
 
 #[test]

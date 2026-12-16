@@ -272,6 +272,7 @@ impl Scan {
       continuation: self.continuation,
       established: self.continuation,
       examined,
+      waited_at: None,
     }
   }
 }

@@ -18,8 +18,8 @@
 //! ISO/IEC 14496-3 description section 2 and ISO/IEC 13818-7 description section 2.
 //! An audio object type can resolve the registry's MPEG-4 audio entry to a different codec.
 
-use super::super::record::{Fields, Record, Stop};
 use crate::Codec;
+use crate::codecs::reading::{Fields, Record, Stop};
 use crate::details::aac::{
   AacValues,
   constants::{IDENTIFIER_BITS, STEREO_MARKER_BITS},

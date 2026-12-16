@@ -24,7 +24,7 @@
 //! takes them from the most end where it is read, and a most end short of those bytes is malformed there (the third
 //! review of part 5d).
 
-use super::record::Stop;
+use crate::codecs::reading::Stop;
 
 /// The least end of a structure's fields, as the fields read show it, and the end that its size states, each in bits
 /// from the bits' first byte; with the most end of the fields and the bytes that a packet holds for them, which the

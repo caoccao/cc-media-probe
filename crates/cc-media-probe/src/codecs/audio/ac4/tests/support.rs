@@ -17,10 +17,8 @@
 
 //! The helpers that the tests of the AC-4 reader share: the details and the speakers that a reading gives.
 
-use super::super::super::record::{Fields, Mapped, Parser};
-use super::super::super::tests::read;
-use super::super::super::writer::Writer;
 use super::super::{Ac4Header, Format};
+use crate::codecs::reading::{Fields, Mapped, Parser, Writer, read};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::details::{Ac4Details, CodecDetails};

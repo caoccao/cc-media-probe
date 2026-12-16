@@ -23,9 +23,9 @@
 //! whose box holds more keeps no field, as the AC-3 and MLP specific boxes (the maintainer's choice at the third
 //! review of plan Phase 4, task 5, part 5b).
 
-use super::super::record::{Fields, Record, Stop};
 use super::constants::CHARGE;
 use super::summary::{Summarizing, Summary};
+use crate::codecs::reading::{Fields, Record, Stop};
 use crate::details::ac4::Ac4Values;
 
 /// The representations that a container hands over.

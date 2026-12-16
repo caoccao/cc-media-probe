@@ -20,12 +20,11 @@
 //! kept field is set as it completes; the fields that the details do not keep are passed over (the maintainer's choice
 //! at plan Phase 4, task 5, part 5b).
 
-use super::super::bits::Bits;
-use super::super::record::Stop;
 use super::constants::{
   BOX_RESERVED_BITS, CRC_BITS, CRC_PRESENT, END_POINTER_MASK, EXTRA_SUBSTREAM_WORD, LENGTH_MASK,
   MAJOR_SYNCHRONIZATION_BYTES, RESTART_BLOCK_WORDS, RESTART_NONEXISTENT, SIGNATURE, WORD_BYTES,
 };
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::truehd::TrueHdValues;
 use crate::details::truehd::constants::{
   CHANNEL_MEANING_BITS, CONTENT_DESCRIPTION_BITS, DYNAMIC_OBJECT_COUNT_BITS, DYNAMIC_OBJECTS,

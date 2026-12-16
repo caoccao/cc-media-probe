@@ -87,4 +87,4 @@ pub use video::{
   Projection, ProjectionKind, Rotation, ScanType, StereoLayout, StereoMode, VideoInformation,
 };
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use video::{CodePoint, ColorComponent};
+pub(crate) use video::{COLOR_CODE_POINTS, CodePoint, ColorComponent, UNSPECIFIED_CODE_POINT};

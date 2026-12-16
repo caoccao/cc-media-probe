@@ -22,8 +22,8 @@
 //! `ReservedBox`, which ends the `ddts` box, must reach the bytes that the packet holds, so a size that disagrees with
 //! the packet's end is malformed where it is read (the reviews of plan Phase 4, task 5, part 5c).
 
-use super::super::record::Record;
 use super::constants::HIGHEST_SUBSTREAM_INDEX;
+use crate::codecs::reading::Record;
 
 /// What a structure's header states of its bytes, as its fields are read, and what its packet shows of its end.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

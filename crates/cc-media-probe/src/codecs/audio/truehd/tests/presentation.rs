@@ -20,10 +20,9 @@
 //! that `substream_info` names; the warnings of reserved values; a constant rate; and the immersive signaling of a
 //! 16-channel presentation (the maintainer's choices at plan Phase 4, task 5, part 5b).
 
-use super::super::super::record::{Fields, Mapped};
-use super::super::super::tests::{assemble, fixture, read};
 use super::super::{Format, TrueHdHeader};
 use super::support::{Unit, codes, details, extra, feeds_and_objects, speakers};
+use crate::codecs::reading::{Fields, Mapped, assemble, fixture, read};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 use crate::model::ImmersiveKind;

@@ -18,8 +18,8 @@
 //! Apple Lossless Magic Cookie Description, ALAC Specific Info, Channel Layout Info and Compatibility. The record
 //! starts at the first field of the codec header.
 
-use super::super::record::{Fields, Record, Stop};
 use super::constants::{CONFIGURATION_REMAINDER, CONTINUATION_SIZE, LAYOUT, TERMINATOR, WRAPPER};
+use crate::codecs::reading::{Fields, Record, Stop};
 use crate::details::alac::AlacValues;
 use crate::details::alac::constants::LAYOUT_SIZE;
 

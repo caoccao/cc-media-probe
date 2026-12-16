@@ -20,9 +20,8 @@
 //! incompatible revision (table 5-16), at which the header stops (the maintainer's choice at plan Phase 4, task 5,
 //! part 5c).
 
-use super::super::bits::Bits;
-use super::super::record::Stop;
 use super::extent::Extent;
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::dts::DtsValues;
 use crate::details::dts::constants::{
   CHANNEL_ARRANGEMENT_BITS, COPY_HISTORY_BITS, DEFICIT_SAMPLE_COUNT_BITS, DIALOG_NORMALIZATION_BITS,

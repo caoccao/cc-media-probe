@@ -18,15 +18,13 @@
 //! Field guide section 5.4. ISO/IEC 14496-3 description sections 2 to 4, ISO/IEC 13818-7
 //! description section 2, US 7,039,850 B2 columns 4 and 5, and RFC 6416 section 7.4.1.
 
-use super::super::{
-  layout::{Assignment, rate},
-  record::MapAudio,
-};
+use super::super::layout::{Assignment, rate};
 use super::AacHeader;
 use super::constants::{
   CHANNELS, EXTENSION_FREQUENCY, EXTENSION_INDEX, LAYER, ORDERS, POSITION, PROFILE, PROFILES, RATE, STEREO_CONFLICT,
   STEREO_OUTPUT,
 };
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::details::{
   aac::{
@@ -39,7 +37,9 @@ use crate::input::Budget;
 use crate::model::Profile;
 use crate::{Codec, Limit, Rational};
 
-impl MapAudio for AacHeader {
+impl MapHeader for AacHeader {
+  type Output = AudioHeader;
+
   fn map(
     &self,
     _: bool,
@@ -79,7 +79,7 @@ impl MapAudio for AacHeader {
       let name = PROFILES
         .iter()
         .find_map(|&(code, name)| (object == code).then_some(name));
-      audio.profile = Some(Profile::audio(name, Some(u64::from(object)), budget)?);
+      audio.profile = Some(Profile::retained(name, Some(u64::from(object)), budget)?);
     }
     if values.spectral_band_replication == Some(true) {
       if values.extension_sampling_frequency == Some(0) {
@@ -161,7 +161,7 @@ mod tests {
   use crate::Rational;
   use crate::codecs::CodecFinding;
   use crate::codecs::audio::aac::{AacHeader, Format::AudioSpecificConfiguration};
-  use crate::codecs::audio::tests::read;
+  use crate::codecs::reading::read;
   use crate::details::CodecDetails;
 
   #[test]

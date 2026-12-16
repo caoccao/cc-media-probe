@@ -21,11 +21,12 @@
 use super::target::Target;
 use crate::codecs::audio::flac::Representation as FlacRepresentation;
 use crate::codecs::audio::{aac, ac3, ac4, dts, truehd};
+use crate::codecs::video::vp_header;
 use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 18] = [
+pub const TARGETS: [Target; 20] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -39,6 +40,8 @@ pub const TARGETS: [Target; 18] = [
   Target::TrueHdCodec,
   Target::DtsCodec,
   Target::Ac4Codec,
+  Target::Vp8,
+  Target::Vp9,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -141,6 +144,36 @@ pub(super) const AC4_ROUTES: &[(u8, ac4::Format)] = &[(AC4_SPECIFIC_BOX, ac4::Fo
 /// The text that begins every AC-4 codecs parameter, and its length, with three bytes of two hexadecimal digits after
 /// it (TS 103 190-2 section E.13).
 pub(super) const AC4_CODEC_STRING: (&str, usize) = ("ac-4.", 13);
+/// Phase 4 task 6, part 6a: no format has the name, so the target takes it, as Opus's does.
+pub const VP8: &str = "vp8";
+/// Phase 4 task 6, part 6a.
+pub const VP9: &str = "vp9";
+/// A packet that starts with a frame, which the VP8 and VP9 codecs' targets take in packets only.
+pub const VP_FRAME: u8 = 0;
+/// The VP codec configuration box `vpcC` after its header, from its full box's version.
+pub const VP_CODEC_CONFIGURATION_BOX: u8 = 1;
+/// The representations of the VP8 codec's target.
+pub const VP8_FORMS: &[(&str, u8)] = &[
+  ("vp8_frame", VP_FRAME),
+  ("vp_codec_configuration_box", VP_CODEC_CONFIGURATION_BOX),
+];
+/// The representations of the VP9 codec's target.
+pub const VP9_FORMS: &[(&str, u8)] = &[
+  ("vp9_frame", VP_FRAME),
+  ("vp_codec_configuration_box", VP_CODEC_CONFIGURATION_BOX),
+];
+/// The representation of each code of the VP8 and VP9 codecs' targets.
+pub(super) const VP_ROUTES: &[(u8, vp_header::Format)] = &[
+  (VP_FRAME, vp_header::Format::Frame),
+  (VP_CODEC_CONFIGURATION_BOX, vp_header::Format::ConfigurationBox),
+];
+/// The length of every VP codecs parameter: the sample entry code, then eight fields of a period and two digits
+/// (VP Codec ISO Media File Format Binding v1.0, "Codecs Parameter String").
+pub(super) const VP_CODEC_STRING_LENGTH: usize = 28;
+/// The periods of every VP codecs parameter, one before each of its eight fields.
+pub(super) const VP_CODEC_STRING_SEPARATORS: usize = 8;
+/// The bits per component that a video header may give: 8, 10 or 12.
+pub(super) const VIDEO_BIT_DEPTHS: &[u64] = &[8, 10, 12];
 /// The name of detection's target.
 pub const DETECTION: &str = "detection";
 /// The name of the full public probe's target.

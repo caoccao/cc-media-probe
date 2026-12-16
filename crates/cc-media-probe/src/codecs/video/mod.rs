@@ -1,0 +1,27 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! The video codecs' header parsers (plan section 7.2), one directory each, which read their records through
+//! `codecs/reading/`: VP8 and VP9 from plan Phase 4, task 6, with the VP codec configuration box that the two share,
+//! and the normalized color that every video header's code points give.
+
+mod color;
+mod constants;
+pub(crate) mod vp8;
+pub(crate) mod vp9;
+mod vp_codec_configuration;
+pub(crate) mod vp_header;

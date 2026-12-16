@@ -21,7 +21,7 @@
 
 use super::constants::{
   AAC_CODEC, AC3_CODEC, AC4_CODEC, ALAC, DETECTION, DTS_CODEC, FLAC_CODEC, ID3V2_SKIP, MPEG_AUDIO_CODEC, OPUS, PCM,
-  PROBE, READERS, TARGETS, TOY, TOY_CODEC, TRUEHD_CODEC, VALUES, VORBIS,
+  PROBE, READERS, TARGETS, TOY, TOY_CODEC, TRUEHD_CODEC, VALUES, VORBIS, VP8, VP9,
 };
 use super::flac_codec::flac_codec;
 use super::id3v2_skip::id3v2_skip;
@@ -62,6 +62,10 @@ pub enum Target {
   DtsCodec,
   /// The AC-4 specific box parser.
   Ac4Codec,
+  /// The VP8 key frame and VP codec configuration box parser.
+  Vp8,
+  /// The VP9 uncompressed header and VP codec configuration box parser.
+  Vp9,
   /// Detection: a file-name hint and the bytes.
   Detection,
   /// The full public probe: a file-name hint and the bytes. Every fixture with a target is its seed.
@@ -114,6 +118,8 @@ impl Target {
       Target::TrueHdCodec => (TRUEHD_CODEC, Parser::TrueHdCodec),
       Target::DtsCodec => (DTS_CODEC, Parser::DtsCodec),
       Target::Ac4Codec => (AC4_CODEC, Parser::Ac4Codec),
+      Target::Vp8 => (VP8, Parser::Vp8),
+      Target::Vp9 => (VP9, Parser::Vp9),
       Target::Detection => (DETECTION, Parser::Detection),
       Target::Probe => (PROBE, Parser::PublicProbe),
       Target::Readers => (READERS, Parser::Readers),
@@ -140,6 +146,8 @@ pub fn run(target: Target, input: &[u8]) -> Reached {
     Target::TrueHdCodec => super::audio::truehd_codec(input),
     Target::DtsCodec => super::audio::dts_codec(input),
     Target::Ac4Codec => super::audio::ac4_codec(input),
+    Target::Vp8 => super::video::vp8(input),
+    Target::Vp9 => super::video::vp9(input),
     Target::Detection => detection(input),
     Target::Probe => probe(input),
     Target::Readers => readers(input),
@@ -154,7 +162,7 @@ mod tests {
 
   #[test]
   fn each_target_is_found_by_its_name_and_names_its_parser() {
-    assert_eq!(Target::all().len(), 18);
+    assert_eq!(Target::all().len(), 20);
     for &target in Target::all() {
       assert_eq!(Target::from_name(target.name()), Some(target));
     }
@@ -164,7 +172,7 @@ mod tests {
 
   #[test]
   fn each_target_reaches_its_parser_or_rejects_its_input_before_any() {
-    let inputs: [(Target, &[u8]); 18] = [
+    let inputs: [(Target, &[u8]); 20] = [
       (Target::Toy, b"CCToy\0\x01\0\0\0\0\x0cTITL\0"),
       (Target::ToyCodec, b"\x00\x01\x00\x00\x00\x00\x00\x02\x05\x05"),
       (Target::FlacCodec, b"\x00\x01\x00\x00\x00\x00\x80"),
@@ -178,6 +186,8 @@ mod tests {
       (Target::TrueHdCodec, b"\x00\x01\x00\x00\x00\x00\x01"),
       (Target::DtsCodec, b"\x00\x01\x00\x00\x00\x00\x01"),
       (Target::Ac4Codec, b"\x00\x01\x00\x00\x00\x00\x01"),
+      (Target::Vp8, b"\x01\x01\x00\x00\x00\x00\x01"),
+      (Target::Vp9, b"\x01\x01\x00\x00\x00\x00\x01"),
       (Target::Detection, b"\x00RIFF"),
       (Target::Probe, b"\x00RIFF"),
       (Target::Readers, b"\x00\x02\x00\x08\x01"),
@@ -201,6 +211,8 @@ mod tests {
       Target::TrueHdCodec,
       Target::DtsCodec,
       Target::Ac4Codec,
+      Target::Vp8,
+      Target::Vp9,
       Target::Detection,
       Target::Probe,
       Target::Readers,

@@ -18,11 +18,10 @@
 //! The work units of the DTS reader (plan section 7.4): the headers' bytes are examined, the structures after them
 //! are passed over for none, and more work never turns a reading into another.
 
-use super::super::super::record::Fields;
-use super::super::super::tests::fixture;
 use super::super::Format;
 use super::support::{Asset, Core, Substream, frame, limited, offered};
 use crate::Limits;
+use crate::codecs::reading::{Fields, fixture};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 

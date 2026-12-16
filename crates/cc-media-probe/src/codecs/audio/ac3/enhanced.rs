@@ -19,13 +19,12 @@
 //! `dialnorm`, `dialnorm2`, `chanmap` and the `bsmod` of the informational metadata; the other fields are passed over
 //! (the maintainer's choice at plan Phase 4, task 5).
 
-use super::super::bits::Bits;
-use super::super::record::Stop;
 use super::constants::{
   BLOCK_MIXING_BITS, BLOCKS, BYTE_FIELD_BITS, ENHANCED_PRODUCTION_BITS, LOW_FREQUENCY_MIX_BITS, MIX_LEVEL_CODE_BITS,
   MIXING_LENGTH_BITS, MIXING_LENGTH_OFFSET, PAN_BITS, PROGRAM_SCALE_BITS, SECOND_MIXING_BITS, THIRD_MIXING_BITS,
   THIRD_MIXING_OPTION,
 };
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::ac3::constants::{
   BIT_STREAM_MODE_BITS, BOTH_SURROUNDS, CONVERTED, DIALOGUE_NORMALIZATION_BITS, FIELD_PAIR, MODE_BITS, SIX_BLOCKS,
   STEREO_MODE, SURROUND_FLAG,

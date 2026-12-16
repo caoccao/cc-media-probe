@@ -19,10 +19,10 @@
 //! read once the bytes that it states cannot hold it with what the syntax still needs after it, whatever the work
 //! allowed (the review of plan Phase 4, task 5, part 5c).
 
-use super::super::super::tests::fixture;
 use super::super::Format;
 use super::support::{Asset, Core, Substream, Writer, details, frame, offered, packet};
 use crate::Limits;
+use crate::codecs::reading::fixture;
 use crate::codecs::{Assembled, Framing};
 use crate::fuzzing_entry_points::{Target, encode, run};
 

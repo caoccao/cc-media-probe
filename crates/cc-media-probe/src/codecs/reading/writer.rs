@@ -20,13 +20,13 @@
 
 /// Bits written most significant first.
 #[derive(Clone, Default)]
-pub(super) struct Writer {
+pub(crate) struct Writer {
   bits: Vec<bool>,
 }
 
 impl Writer {
   /// Appends each field of `fields`, a width and a value.
-  pub(super) fn put(&mut self, fields: &[(u32, u64)]) -> &mut Writer {
+  pub(crate) fn put(&mut self, fields: &[(u32, u64)]) -> &mut Writer {
     for &(width, value) in fields {
       for bit in (0..width).rev() {
         self.bits.push(value.checked_shr(bit).unwrap() & 1 == 1);
@@ -36,7 +36,7 @@ impl Writer {
   }
 
   /// Zero bits up to the next byte.
-  pub(super) fn align(&mut self) -> &mut Writer {
+  pub(crate) fn align(&mut self) -> &mut Writer {
     while !self.bits.len().is_multiple_of(byte_width()) {
       self.bits.push(false);
     }
@@ -44,12 +44,12 @@ impl Writer {
   }
 
   /// The bits written.
-  pub(super) fn length(&self) -> usize {
+  pub(crate) fn length(&self) -> usize {
     self.bits.len()
   }
 
   /// The bytes, the last padded with zero bits.
-  pub(super) fn bytes(&self) -> Vec<u8> {
+  pub(crate) fn bytes(&self) -> Vec<u8> {
     self
       .bits
       .chunks(byte_width())

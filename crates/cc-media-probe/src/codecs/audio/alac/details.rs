@@ -18,9 +18,9 @@
 //! Typed details from the fields established so far. Apple Lossless Magic Cookie Description, ALAC Specific Info,
 //! Channel Layout Info and Compatibility.
 
-use super::super::record::BuildDetails;
 use super::parser::AlacHeader;
 use crate::Limit;
+use crate::codecs::reading::BuildDetails;
 use crate::details::{AlacDetails, CodecDetails};
 use crate::input::Budget;
 

@@ -21,12 +21,11 @@
 //! the language tags' lengths are read for their syntax alone (the maintainer's choices at plan Phase 4, task 5, part
 //! 5d). Each count and flag makes the fields that it states due, which the presentation's bytes must hold (`due.rs`).
 
-use super::super::bits::Bits;
 use super::super::due::Due;
-use super::super::record::Stop;
 use super::constants::{DEVICE_CATEGORY_BITS, NAME_LENGTH_BITS, SUBSTREAM_COUNT_BITS, UPMIX_OBJECTS_BITS};
 use super::most;
 use super::sink::{Kind, Observation, Owner, Sink, Text};
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::ac4::constants::{
   BIT_RATE_INDICATOR_BITS, CHANNEL_GROUPS_BITS, CHANNEL_MODE_BITS, CODED_SUBSTREAM_BITS, CONTENT_BITS,
   CONTENT_CLASSIFIER_BITS, COUPLED_CHANNEL_MODES, DOWNMIX_OBJECTS_BITS, JOINT_OBJECT_BITS, LANGUAGE_TAG_LENGTH_BITS,

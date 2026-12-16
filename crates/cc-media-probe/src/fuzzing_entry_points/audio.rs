@@ -18,24 +18,19 @@
 //! Codec targets for self-contained audio records (test kit sections 6.2 and 6.3). Compare a single
 //! call with one-byte assembly, then check the normalized fields, diagnostics and the detail status.
 
-use super::assembled::{assembled, out_of_reach};
 use super::constants::{
-  AAC_ROUTES, AC3_ROUTES, AC4_CODEC_STRING, AC4_ROUTES, CODE_SEPARATOR, CONFIGURATION_BOX_CODE, COOKIE, DTS_ROUTES,
-  FRAME_HEADER, IDENTIFICATION, LEGACY, MISMATCH, PCM_BOX, SOUND, TRUEHD_ROUTES, WAVE,
+  AAC_ROUTES, AC3_ROUTES, AC4_CODEC_STRING, AC4_ROUTES, CONFIGURATION_BOX_CODE, COOKIE, DTS_ROUTES, FRAME_HEADER,
+  IDENTIFICATION, LEGACY, MISMATCH, PCM_BOX, SOUND, TRUEHD_ROUTES, WAVE,
 };
 use super::encoding::decode_context;
+use super::records::{check, routed};
 use super::{Parser, Reached};
-use crate::codecs::audio::{
-  aac, ac3, ac4, alac, dts, mpeg_audio, opus, pcm,
-  record::{Fields, Parser as RecordParser},
-  truehd, vorbis,
-};
-use crate::codecs::{Assembled, Framing, HeaderParser, Outcome};
-use crate::completeness::{Reason, ReasonKind};
+use crate::Codec;
+use crate::codecs::audio::{aac, ac3, ac4, alac, dts, mpeg_audio, opus, pcm, truehd, vorbis};
+use crate::codecs::reading::{Fields, Mapped, Parser as RecordParser};
+use crate::codecs::{Assembled, HeaderParser, Outcome, VideoHeader};
 use crate::details::CodecDetails;
-use crate::input::Budget;
 use crate::registry::{Found, Support};
-use crate::{Codec, Limits};
 
 /// Runs the identification header or the Opus-specific ISO box.
 #[must_use]
@@ -48,7 +43,7 @@ pub fn opus(input: &[u8]) -> Reached {
     CONFIGURATION_BOX_CODE => opus::Format::Configuration,
     _ => return Reached::malformed_input(),
   };
-  check::<opus::OpusHeader>(Parser::Opus, format, rest)
+  check::<opus::OpusHeader>(Parser::Opus, format, rest, audio_holds)
 }
 
 /// Runs a Vorbis I identification header.
@@ -61,8 +56,8 @@ pub fn vorbis(input: &[u8]) -> Reached {
 #[must_use]
 pub fn alac(input: &[u8]) -> Reached {
   match input {
-    [COOKIE, rest @ ..] => check::<alac::AlacHeader>(Parser::Alac, alac::Format::Cookie, rest),
-    [LEGACY, rest @ ..] => check::<alac::AlacHeader>(Parser::Alac, alac::Format::Legacy, rest),
+    [COOKIE, rest @ ..] => check::<alac::AlacHeader>(Parser::Alac, alac::Format::Cookie, rest, audio_holds),
+    [LEGACY, rest @ ..] => check::<alac::AlacHeader>(Parser::Alac, alac::Format::Legacy, rest, audio_holds),
     _ => Reached::malformed_input(),
   }
 }
@@ -88,13 +83,13 @@ pub fn pcm(input: &[u8]) -> Reached {
     }
     _ => return Reached::malformed_input(),
   };
-  check::<pcm::PcmHeader>(Parser::Pcm, format, rest)
+  check::<pcm::PcmHeader>(Parser::Pcm, format, rest, audio_holds)
 }
 
 /// Runs the MPEG-4 audio configuration or ADTS reader.
 #[must_use]
 pub fn aac_codec(input: &[u8]) -> Reached {
-  routed::<aac::AacHeader>(input, Parser::AacCodec, AAC_ROUTES)
+  routed::<aac::AacHeader>(input, Parser::AacCodec, AAC_ROUTES, audio_holds)
 }
 
 /// Runs the MPEG audio layer I, II or III header reader.
@@ -106,26 +101,26 @@ pub fn mpeg_audio_codec(input: &[u8]) -> Reached {
 /// Runs the AC-3 and E-AC-3 syncframe and specific box reader.
 #[must_use]
 pub fn ac3_codec(input: &[u8]) -> Reached {
-  routed::<ac3::Ac3Header>(input, Parser::Ac3Codec, AC3_ROUTES)
+  routed::<ac3::Ac3Header>(input, Parser::Ac3Codec, AC3_ROUTES, audio_holds)
 }
 
 /// Runs the TrueHD major sync and MLP specific box reader.
 #[must_use]
 pub fn truehd_codec(input: &[u8]) -> Reached {
-  routed::<truehd::TrueHdHeader>(input, Parser::TrueHdCodec, TRUEHD_ROUTES)
+  routed::<truehd::TrueHdHeader>(input, Parser::TrueHdCodec, TRUEHD_ROUTES, audio_holds)
 }
 
 /// Runs the DTS frame and DTS specific box reader.
 #[must_use]
 pub fn dts_codec(input: &[u8]) -> Reached {
-  routed::<dts::DtsHeader>(input, Parser::DtsCodec, DTS_ROUTES)
+  routed::<dts::DtsHeader>(input, Parser::DtsCodec, DTS_ROUTES, audio_holds)
 }
 
 /// Runs the AC-4 specific box reader, whose codecs parameter a parsed header gives in its form and a cut never gives (TS
 /// 103 190-2 section E.13).
 #[must_use]
 pub fn ac4_codec(input: &[u8]) -> Reached {
-  let reached = routed::<ac4::Ac4Header>(input, Parser::Ac4Codec, AC4_ROUTES);
+  let reached = routed::<ac4::Ac4Header>(input, Parser::Ac4Codec, AC4_ROUTES, audio_holds);
   if reached.parser().is_none() || codec_string_holds(input) {
     reached
   } else {
@@ -152,20 +147,9 @@ fn codec_string_holds(input: &[u8]) -> bool {
   }
 }
 
-/// Runs `input` through `Header`'s reader in the representation of `forms` whose code begins it.
-fn routed<Header: Fields>(input: &[u8], parser: Parser, forms: &[(u8, Header::Format)]) -> Reached {
-  let Some((code, rest)) = input.split_first() else {
-    return Reached::malformed_input();
-  };
-  match forms.iter().find(|(known, _)| known == code) {
-    Some(&(_, format)) => check::<Header>(parser, format, rest),
-    None => Reached::malformed_input(),
-  }
-}
-
 fn single<Header: Fields<Format = ()>>(input: &[u8], representation: u8, parser: Parser) -> Reached {
   match input {
-    [code, rest @ ..] if *code == representation => check::<Header>(parser, (), rest),
+    [code, rest @ ..] if *code == representation => check::<Header>(parser, (), rest, audio_holds),
     _ => Reached::malformed_input(),
   }
 }
@@ -182,85 +166,52 @@ fn configuration_agrees(object: Option<u8>, mapped: Option<&Codec>) -> bool {
   mapped == Some(&resolved) && mpeg_audio::codec_string(mpeg_audio::CONFIGURATION, Some(object)).is_some()
 }
 
-fn check<Header: Fields>(parser: Parser, format: Header::Format, rest: &[u8]) -> Reached {
-  let Some((framing, context, bytes)) = decode_context(rest) else {
-    return Reached::malformed_input();
-  };
-  let input = (framing, format);
-  let result = RecordParser::<Header>::parse(input, context, bytes, Header::default(), true);
-  let ending = match result.outcome {
-    Outcome::Parsed(fields) => Assembled::Parsed(fields),
-    Outcome::PartiallyParsedByDesign(()) => Assembled::PartiallyParsedByDesign(()),
-    Outcome::Malformed => Assembled::Malformed,
-    Outcome::UnsupportedVersion => Assembled::UnsupportedVersion,
-    _ => Assembled::Ended {
-      reason: Reason::of_kind(ReasonKind::TruncatedInput),
-      fields: result.established.has_fields(),
-      attempted: framing == Framing::Packet || !bytes.is_empty(),
-    },
-  };
-  let mut budget = Budget::new(&Limits::new().with_retained_data(u64::MAX));
-  let holds = result
-    .established
-    .mapped(&ending, bytes, &mut budget, 0)
-    .is_ok_and(|mapped| {
-      let status = ending.status();
-      let fits = match (&mapped.details, parser) {
-        (CodecDetails::Aac(value), Parser::AacCodec) => {
-          value.fits_status(&status)
-            && match value.audio_object_type() {
-              None => matches!(ending, Assembled::Malformed) || mapped.audio.codec == Some(Codec::Aac),
-              object => configuration_agrees(object, mapped.audio.codec.as_ref()),
-            }
+/// What the mapping of an audio record holds: the details fit the header's status and name the codec that the parser
+/// reached, a channel layout has as many channels as the count, and no video field is given.
+fn audio_holds<Header: Fields>(mapped: &Mapped, ending: &Assembled<Header, ()>, parser: Parser) -> bool {
+  let status = ending.status();
+  let fits = match (&mapped.details, parser) {
+    (CodecDetails::Aac(value), Parser::AacCodec) => {
+      value.fits_status(&status)
+        && match value.audio_object_type() {
+          None => matches!(ending, Assembled::Malformed) || mapped.audio.codec == Some(Codec::Aac),
+          object => configuration_agrees(object, mapped.audio.codec.as_ref()),
         }
-        (CodecDetails::MpegAudio(value), Parser::MpegAudioCodec) => value.fits_status(&status),
-        (CodecDetails::MpegAudio(value), Parser::AacCodec) => {
-          value.fits_status(&status) && configuration_agrees(value.audio_object_type(), mapped.audio.codec.as_ref())
-        }
-        (CodecDetails::AudioSpecificConfiguration(value), Parser::AacCodec) => {
-          value.fits_status(&status) && configuration_agrees(value.audio_object_type(), mapped.audio.codec.as_ref())
-        }
-        (CodecDetails::Ac3(value), Parser::Ac3Codec) => {
-          value.fits_status(&status) && mapped.audio.codec.as_ref().is_none_or(|codec| *codec == Codec::Ac3)
-        }
-        (CodecDetails::EnhancedAc3(value), Parser::Ac3Codec) => {
-          value.fits_status(&status)
-            && mapped
-              .audio
-              .codec
-              .as_ref()
-              .is_none_or(|codec| *codec == Codec::EnhancedAc3)
-        }
-        (CodecDetails::TrueHd(value), Parser::TrueHdCodec) => {
-          value.fits_status(&status) && mapped.audio.codec.is_none()
-        }
-        (CodecDetails::Dts(value), Parser::DtsCodec) => value.fits_status(&status) && mapped.audio.codec.is_none(),
-        (CodecDetails::Ac4(value), Parser::Ac4Codec) => value.fits_status(&status) && mapped.audio.codec.is_none(),
-        (CodecDetails::Opus(value), Parser::Opus) => value.fits_status(&status),
-        (CodecDetails::Vorbis(value), Parser::Vorbis) => value.fits_status(&status),
-        (CodecDetails::Alac(value), Parser::Alac) => value.fits_status(&status),
-        (CodecDetails::Pcm(value), Parser::Pcm) => value.fits_status(&status),
-        _ => false,
-      };
-      fits
+    }
+    (CodecDetails::MpegAudio(value), Parser::MpegAudioCodec) => value.fits_status(&status),
+    (CodecDetails::MpegAudio(value), Parser::AacCodec) => {
+      value.fits_status(&status) && configuration_agrees(value.audio_object_type(), mapped.audio.codec.as_ref())
+    }
+    (CodecDetails::AudioSpecificConfiguration(value), Parser::AacCodec) => {
+      value.fits_status(&status) && configuration_agrees(value.audio_object_type(), mapped.audio.codec.as_ref())
+    }
+    (CodecDetails::Ac3(value), Parser::Ac3Codec) => {
+      value.fits_status(&status) && mapped.audio.codec.as_ref().is_none_or(|codec| *codec == Codec::Ac3)
+    }
+    (CodecDetails::EnhancedAc3(value), Parser::Ac3Codec) => {
+      value.fits_status(&status)
         && mapped
           .audio
-          .channel_layout
+          .codec
           .as_ref()
-          .is_none_or(|layout| u64::try_from(layout.channels().len()).ok() == mapped.audio.channel_count)
-        && mapped
-          .findings
-          .iter()
-          .all(|finding| finding.description().1.contains(CODE_SEPARATOR))
-    });
-  // A malformed record also has a prefix. A change of delivery must preserve its details.
-  let delivered = assembled::<RecordParser<Header>>(&out_of_reach(), input, context, bytes);
-  let agrees = holds && delivered.ending() == Some(&ending) && *delivered.established() == result.established;
-  Reached::at(
-    parser,
-    if agrees { result.outcome.name() } else { MISMATCH },
-    Vec::new(),
-  )
+          .is_none_or(|codec| *codec == Codec::EnhancedAc3)
+    }
+    (CodecDetails::TrueHd(value), Parser::TrueHdCodec) => value.fits_status(&status) && mapped.audio.codec.is_none(),
+    (CodecDetails::Dts(value), Parser::DtsCodec) => value.fits_status(&status) && mapped.audio.codec.is_none(),
+    (CodecDetails::Ac4(value), Parser::Ac4Codec) => value.fits_status(&status) && mapped.audio.codec.is_none(),
+    (CodecDetails::Opus(value), Parser::Opus) => value.fits_status(&status),
+    (CodecDetails::Vorbis(value), Parser::Vorbis) => value.fits_status(&status),
+    (CodecDetails::Alac(value), Parser::Alac) => value.fits_status(&status),
+    (CodecDetails::Pcm(value), Parser::Pcm) => value.fits_status(&status),
+    _ => false,
+  };
+  fits
+    && mapped
+      .audio
+      .channel_layout
+      .as_ref()
+      .is_none_or(|layout| u64::try_from(layout.channels().len()).ok() == mapped.audio.channel_count)
+    && mapped.video == VideoHeader::default()
 }
 
 #[cfg(test)]

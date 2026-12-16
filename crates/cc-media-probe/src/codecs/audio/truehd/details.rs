@@ -17,9 +17,9 @@
 
 //! The typed details of what the parser read: the major sync's fields or the MLP specific box's.
 
-use super::super::record::BuildDetails;
 use super::parser::TrueHdHeader;
 use crate::Limit;
+use crate::codecs::reading::BuildDetails;
 use crate::details::{CodecDetails, TrueHdDetails};
 use crate::input::Budget;
 

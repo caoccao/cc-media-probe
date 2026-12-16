@@ -18,10 +18,9 @@
 //! The work units of the TrueHD reader (plan section 7.4): the MLP sync's bytes are examined, the segments of the
 //! access unit after it are passed over for none, and more work never turns a reading into another.
 
-use super::super::super::record::{Fields, Parser};
-use super::super::super::tests::fixture;
 use super::super::{Format, TrueHdHeader};
 use super::support::{Unit, codes};
+use crate::codecs::reading::{Fields, Parser, fixture};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

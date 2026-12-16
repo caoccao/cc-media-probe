@@ -18,14 +18,16 @@
 //! Vorbis I sections 4.2.2 and 4.3.9. The three bit rates are hints only.
 
 use super::super::layout::{count, rate, vorbis_order};
-use super::super::record::MapAudio;
 use super::VorbisHeader;
 use super::constants::{BLOCKS, EXPONENTS, FRAMING};
 use crate::Limit;
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::input::Budget;
 
-impl MapAudio for VorbisHeader {
+impl MapHeader for VorbisHeader {
+  type Output = AudioHeader;
+
   fn map(&self, _: bool, findings: &mut Vec<CodecFinding>, budget: Option<&mut Budget>) -> Result<AudioHeader, Limit> {
     let values = self.values;
     if let Some((short, long)) = values.block_size_zero.zip(values.block_size_one)

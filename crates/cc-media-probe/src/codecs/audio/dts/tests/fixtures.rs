@@ -18,10 +18,10 @@
 //! ETSI TS 102 114 V1.6.1, sections 5.4.2, 7.5.2 and 7.5.3, annex E section E.2.2.3: the fixtures, read whole and
 //! through every split, delivery and cut.
 
-use super::super::super::tests::verify;
 use super::super::{DtsHeader, Format};
 use super::support::{Core, Substream, details, frame, speakers};
 use crate::Rational;
+use crate::codecs::reading::verify;
 use crate::model::Speaker::{
   BackLeft, BackRight, FrontCenter, FrontLeft, FrontRight, LowFrequency, SideLeft, SideRight,
 };
@@ -58,10 +58,7 @@ fn reads_a_core_frame_alone() {
   assert_eq!((profile.name(), profile.code()), (Some("Core"), None));
   assert_eq!(mapped.audio.bit_depth, None);
   assert_eq!(mapped.audio.bit_rate, None);
-  assert_eq!(
-    super::super::super::tests::fixture("dts/core"),
-    Core::surround().frame()
-  );
+  assert_eq!(crate::codecs::reading::fixture("dts/core"), Core::surround().frame());
 }
 
 #[test]
@@ -124,7 +121,7 @@ fn reads_a_core_and_its_extension_substream() {
   let profile = mapped.audio.profile.as_ref().unwrap();
   assert_eq!((profile.name(), profile.code()), (Some("Core+XLL"), Some("513")));
   let built = frame(Some(&Core::surround()), &[Substream::master()]);
-  assert_eq!(super::super::super::tests::fixture("dts/master"), built);
+  assert_eq!(crate::codecs::reading::fixture("dts/master"), built);
 }
 
 #[test]

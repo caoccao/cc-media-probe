@@ -1,0 +1,15 @@
+description: VP codec configuration box of a vp08 sample entry, level 1, 8 bits, 4:2:0 colocated, BT.709 in the legal range
+source: VP Codec ISO Media File Format Binding v1.0, VP Codec Configuration Box and Codecs Parameter String
+target: vp8
+representation: vp_codec_configuration_box
+context: 000000000c
+outcome: parsed
+length: 12
+---
+## webm-vp-codec-isobmff VP Codec Configuration Box: the full box's version and flags
+01 00 00 00             # version 1, flags 0
+## webm-vp-codec-isobmff VP Codec Configuration Box: VPCodecConfigurationRecord
+00 0a                   # profile 0, level 10 (level 1)
+82                      # bitDepth 8, chromaSubsampling 1 (colocated), videoFullRangeFlag 0
+01 01 01                # colourPrimaries, transferCharacteristics and matrixCoefficients 1 (BT.709)
+00 00                   # codecInitializationDataSize 0

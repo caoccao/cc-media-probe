@@ -1,0 +1,254 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+//! One bounded record that a codec's parser reads (plan section 7.4), with its enclosing boundary when known, and
+//! the stops of a read. The assembler keeps the prefix through the next field, never joining two packets. A stream
+//! can drop a suffix as it passes over it unread. Variable fields are offsets into the caller's bounded record, copied
+//! only when building details.
+
+use super::span::Place;
+use crate::utilities::{ByteReader, ReadError};
+
+/// A stop while reading the next field.
+pub(crate) enum Stop {
+  Short(usize),
+  /// Wait until the assembler holds this total from the start of the call, before reading on from the place of the
+  /// wait: the bytes given after that place decide nothing, so that a later call given them again reads on
+  /// (`Record::hold`; the review of revision 200 of plan Phase 4, task 6, part 6a).
+  Hold(usize),
+  /// A stream can release everything read. A packet can save the offset and resume there.
+  /// Wait for another byte or a boundary. Bit fields may carry a partially used byte.
+  Resume(Option<usize>),
+  Malformed,
+  Version,
+  /// Well-formed data that holds no header, such as a frame that refers to earlier frames: a later packet may hold one
+  /// (plan section 7.4, "Outcome").
+  Absent,
+}
+
+impl From<ReadError> for Stop {
+  fn from(error: ReadError) -> Self {
+    match error {
+      ReadError::Short { needed } => Self::Short(needed),
+      ReadError::Invalid => Self::Malformed,
+    }
+  }
+}
+
+/// One record with its enclosing boundary when known.
+pub(crate) struct Record<'bytes> {
+  pub(crate) reader: ByteReader<'bytes>,
+  length: Option<usize>,
+  available: usize,
+  buffered: usize,
+  pub(super) stream: bool,
+  pub(super) skipped: usize,
+  /// The bytes passed over beyond this call's own, among those that the assembler holds after them.
+  passed: usize,
+  /// The bytes examined before a return to an earlier place, which this call examined although it no longer holds
+  /// them (plan section 7.4, "Work units").
+  pub(super) rewound: usize,
+}
+
+impl<'bytes> Record<'bytes> {
+  /// The record of `bytes` as a call at `place` reads it, from its first byte: a reader whose details are lists builds
+  /// them by reading again the bytes that it parsed.
+  pub(crate) fn again(bytes: &'bytes [u8], place: Place) -> Self {
+    Self {
+      reader: ByteReader::new(bytes.get(..place.available).unwrap_or(bytes)),
+      length: place.length,
+      available: place.available,
+      buffered: place.buffered,
+      stream: place.stream,
+      skipped: 0,
+      passed: 0,
+      rewound: 0,
+    }
+  }
+
+  /// Position of the next byte after resuming. A stream releases the bytes already used.
+  pub(crate) fn resume_offset(&self) -> usize {
+    if self.stream { 0 } else { self.position() }
+  }
+
+  /// The place of the next byte, past the bytes passed over beyond this call's own.
+  pub(crate) fn position(&self) -> usize {
+    self.reader.position().saturating_add(self.passed)
+  }
+
+  /// Returns to `place`, earlier in this call's bytes, where the parser waits for a structure that the delivery cut:
+  /// the bytes read since stay examined, so that the work units pay for the fields they gave, though a later call
+  /// reads them again. No byte was passed over since `place`.
+  pub(crate) fn rewind(&mut self, place: ByteReader<'bytes>) {
+    let read = self.reader.position().saturating_sub(place.position());
+    self.rewound = self.rewound.saturating_add(read);
+    self.reader = place;
+  }
+
+  /// Read bit fields from the start, charging just the bytes loaded, including a partial final byte.
+  pub(crate) fn bits(
+    &mut self,
+    remainder: crate::utilities::BitRemainder,
+    read: impl FnOnce(&mut super::bits::Bits<'_>) -> Result<(), Stop>,
+  ) -> Result<(), Stop> {
+    let start = self.reader.position();
+    let remaining = self.length.map(|length| length.saturating_sub(start));
+    let buffered = self.buffered.saturating_sub(start);
+    let mut fields = super::bits::Bits::new(self.reader.clone().rest(), buffered, remaining, remainder);
+    let result = read(&mut fields);
+    self.reader.skip(fields.loaded())?;
+    // A bit reader started in a suffix counts from its own first byte. The assembler
+    // subtracts the released prefix from a total relative to the whole delivery.
+    match result {
+      Err(Stop::Short(needed)) => Err(Stop::Short(start.saturating_add(needed))),
+      other => other,
+    }
+  }
+
+  /// Compare a signature as it arrives, stopping at its first differing byte.
+  pub(crate) fn require(&mut self, signature: &[u8]) -> Result<(), Stop> {
+    for &expected in signature {
+      if self.reader.byte()? != expected {
+        return Err(Stop::Malformed);
+      }
+    }
+    Ok(())
+  }
+
+  /// A record with an optional suffix needs either one byte of it or proof of its absence.
+  pub(crate) fn has_more(&self) -> Result<bool, Stop> {
+    let position = self.position();
+    if self.available > position {
+      Ok(true)
+    } else if let Some(length) = self.length {
+      Ok(length > position)
+    } else {
+      Err(Stop::Resume(None))
+    }
+  }
+
+  /// Whether the assembler holds bytes after this call's own, which the call's allowance cut.
+  pub(crate) fn is_cut(&self) -> bool {
+    self.buffered > self.available
+  }
+
+  /// A packet extent can prove a surplus before reading the body (plan section 7.4), by its known length or by the
+  /// bytes that it holds, whatever the allowance. A stream has no declared length. It keeps all complete fields up to
+  /// the extra byte in `exact_end`.
+  pub(crate) fn at_most(&self, remaining: usize) -> Result<(), Stop> {
+    if self.packet_least().is_some_and(|least| least > remaining) {
+      Err(Stop::Malformed)
+    } else {
+      Ok(())
+    }
+  }
+
+  /// The bytes from the next one to a packet's known end, none for a stream, which keeps every field before its end
+  /// whatever the deliveries were (plan section 7.4).
+  pub(crate) fn packet_room(&self) -> Option<usize> {
+    let length = self.length.filter(|_| !self.stream)?;
+    Some(length.saturating_sub(self.reader.position()))
+  }
+
+  /// The bytes from the next one that a packet holds at least: those to its known end, or those that the assembler
+  /// holds, which a call counts without examining them, so that they show a surplus after a structure that must end the
+  /// packet whatever the allowance (plan section 7.4; the fifth review of plan Phase 4, task 5, part 5c). None for a
+  /// stream.
+  pub(crate) fn packet_least(&self) -> Option<usize> {
+    let end = self.length.unwrap_or(self.buffered);
+    (!self.stream).then(|| end.saturating_sub(self.reader.position()))
+  }
+
+  /// Whether the record is a stream, which releases what it passed over, rather than a packet.
+  pub(crate) fn is_stream(&self) -> bool {
+    self.stream
+  }
+
+  /// Whether the record's known end, a packet's or that of a stream that ended, comes before `total` bytes from the
+  /// start of this call, so that a structure that claims them overruns the record.
+  pub(crate) fn beyond(&self, total: usize) -> bool {
+    self.length.is_some_and(|length| total > length)
+  }
+
+  /// Waits, in a stream whose end is still unknown, until the assembler holds `total` bytes from the start of this
+  /// call, which a structure claims: the stream's end, which only its last call knows, could show the structure
+  /// malformed before any field within it, so none is read before then, whatever the deliveries (plan section 7.4).
+  pub(crate) fn hold(&self, total: usize) -> Result<(), Stop> {
+    if self.stream { self.hold_any(total) } else { Ok(()) }
+  }
+
+  /// Waits as `hold` does in a packet whose length is still unknown too, as a compressed packet's is until its last
+  /// delivery: a structure whose bytes no field reaches, such as a VP8 frame's first partition, gives no field after
+  /// its claim until the record holds them or shows its end, which a packet's known length shows at the claim (the
+  /// review of revision 199 of plan Phase 4, task 6, part 6a).
+  pub(crate) fn hold_any(&self, total: usize) -> Result<(), Stop> {
+    if self.length.is_none() && total > self.buffered {
+      Err(Stop::Hold(total))
+    } else {
+      Ok(())
+    }
+  }
+
+  /// Require the fields to fill their enclosing record.
+  pub(crate) fn exact_end(&self) -> Result<(), Stop> {
+    if self.has_more()? { Err(Stop::Malformed) } else { Ok(()) }
+  }
+
+  /// The ending of the bytes after a header whose packet must hold it exactly, which a packet's known length, or a
+  /// surplus that `at_most` finds, shows before the header's first field: a packet that the bytes after the header
+  /// show malformed keeps no field either, `bare` taking the place of `values`, so that neither the deliveries nor the
+  /// work allowed change what it keeps (plan section 7.4, the maintainer's choice at the third review of plan Phase 4,
+  /// task 5, part 5b). A stream keeps every field before its end.
+  pub(crate) fn settle_packet<Values>(
+    &self,
+    result: Result<(), Stop>,
+    values: &mut Values,
+    bare: Values,
+  ) -> Result<(), Stop> {
+    if !self.stream && matches!(result, Err(Stop::Malformed)) {
+      *values = bare;
+    }
+    result
+  }
+
+  /// Pass over fixed padding or an opaque suffix without charging it as examined data.
+  pub(crate) fn skip(&mut self, count: usize) -> Result<(), Stop> {
+    self.reader.skip(count)?;
+    self.skipped = self.skipped.saturating_add(count);
+    Ok(())
+  }
+
+  /// Pass over an unread suffix of `remaining` bytes, which need no examination: this call's bytes, then those that the
+  /// assembler holds after them, which the work units need not pay for (plan section 7.4). In a stream, drop the prefix
+  /// and the bytes passed over on each call, so that only the remaining length and the fields already read survive. A
+  /// packet stays indivisible: its suffix is passed over whole or not at all.
+  pub(crate) fn skip_suffix(&mut self, remaining: &mut usize) -> Result<(), Stop> {
+    let held = self.buffered.saturating_sub(self.position());
+    if !self.stream && held < *remaining {
+      return Err(Stop::Short(self.position().saturating_add(*remaining)));
+    }
+    let within = (*remaining).min(self.available.saturating_sub(self.reader.position()));
+    self.skip(within)?;
+    let beyond = remaining.saturating_sub(within).min(held.saturating_sub(within));
+    self.passed = self.passed.saturating_add(beyond);
+    *remaining = remaining.saturating_sub(within).saturating_sub(beyond);
+    if *remaining == 0 {
+      Ok(())
+    } else {
+      Err(Stop::Resume(Some(1)))
+    }
+  }
+}

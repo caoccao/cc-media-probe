@@ -60,6 +60,9 @@ mod toy;
 pub mod truehd;
 mod unrecognized;
 pub mod vorbis;
+pub mod vp8;
+pub mod vp9;
+pub mod vp_codec_configuration;
 
 pub use aac::AacDetails;
 pub use ac3::Ac3Details;
@@ -98,3 +101,6 @@ pub use toy::{ToyDetails, ToyUndecodedTitle};
 pub use truehd::TrueHdDetails;
 pub use unrecognized::UnrecognizedDetails;
 pub use vorbis::VorbisDetails;
+pub use vp_codec_configuration::VpCodecConfigurationDetails;
+pub use vp8::Vp8Details;
+pub use vp9::Vp9Details;

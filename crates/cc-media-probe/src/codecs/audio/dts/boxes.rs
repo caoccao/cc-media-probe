@@ -22,10 +22,9 @@
 //! A size that its header or what a packet shows of its end contradicts is malformed where it is read (the fourth and
 //! fifth reviews of that part).
 
-use super::super::bits::Bits;
-use super::super::record::Stop;
 use super::constants::{BOX_HEADER_BYTES, LARGE_BOX_HEADER_BYTES, LARGE_BOX_SIZE, LARGE_BOX_SIZE_BITS};
 use super::extent::Extent;
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::dts::DtsValues;
 use crate::details::dts::constants::{
   BOX_FRAME_DURATION_BITS, BOX_REPRESENTATION_TYPE_BITS, BOX_RESERVED_BITS, BOX_WORD_BITS, CHANNEL_LAYOUT_BITS,

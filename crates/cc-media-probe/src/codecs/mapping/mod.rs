@@ -18,11 +18,13 @@
 //! What a codec header gives the report beside its details (plan section 7.3, "Normalize"), which every codec's
 //! mapping shares and a container's walk takes over: the normalized fields that the header states, with the
 //! provenance in the field guide, which the container sets beside its own declarations by the field guide's precedence, and
-//! the findings that the header gave (plan Phase 4, task 1).
+//! the findings that the header gave (plan Phase 4, task 1), audio's first and video's from task 6.
 
 mod audio_header;
 mod constants;
 mod finding;
+mod video_header;
 
 pub(crate) use audio_header::AudioHeader;
 pub(crate) use finding::CodecFinding;
+pub(crate) use video_header::VideoHeader;

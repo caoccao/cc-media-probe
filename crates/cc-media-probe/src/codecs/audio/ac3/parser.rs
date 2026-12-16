@@ -22,11 +22,10 @@
 //! Phase 4, task 5). A syncframe that the walk cannot read is malformed, and so is a header that runs past the length
 //! that its own syncframe states, as the review of revision 180 found.
 
-use super::super::bits::Bits;
-use super::super::record::{Fields, Record, Stop};
 use super::boxes;
 use super::syntax::{self, Syntax};
 use crate::Codec;
+use crate::codecs::reading::{Bits, Fields, Record, Stop};
 use crate::details::ac3::constants::BOX_LENGTH;
 use crate::details::enhanced_ac3::EnhancedAc3SubstreamValues;
 use crate::details::enhanced_ac3::EnhancedAc3Values;

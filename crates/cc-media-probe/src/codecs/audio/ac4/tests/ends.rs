@@ -19,10 +19,9 @@
 //! presentation's bytes, which bound its fields, a cut, and the work units and retained data that a reading takes
 //! (plan sections 7.4 and 7.5).
 
-use super::super::super::record::{Fields, Parser};
-use super::super::super::tests::fixture;
 use super::super::{Ac4Header, Format};
 use super::support::{Presentation, details, dsi, limited, offered, version_one, whole, wrap};
+use crate::codecs::reading::{Fields, Parser, fixture};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

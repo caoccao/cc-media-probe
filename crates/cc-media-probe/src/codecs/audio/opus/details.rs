@@ -18,9 +18,9 @@
 //! Typed details from the fields established so far. RFC 7845 section 5.1, RFC 8486 section 3 and the Opus ISO
 //! binding section 4.3.2.
 
-use super::super::record::BuildDetails;
 use super::parser::OpusHeader;
 use crate::Limit;
+use crate::codecs::reading::BuildDetails;
 use crate::details::{CodecDetails, OpusDetails};
 use crate::input::Budget;
 

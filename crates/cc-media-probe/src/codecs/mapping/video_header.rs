@@ -1,0 +1,42 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! `VideoHeader`, the normalized video fields that a codec header states (field guide sections 3.1 and 5): each
+//! absent where the header does not state it or where a rule withheld it. A codec record such as `vpcC` states its
+//! fields as the bitstream does (field guide section 5), so every field here has the bitstream's provenance, and the
+//! container sets them beside its own declarations by the field guide's precedence (plan Phase 4, task 6).
+
+use crate::model::{ChromaFormat, ColorDescription, Level, Profile, Size};
+
+/// The normalized video fields that a codec header states.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct VideoHeader {
+  /// The coded profile and, where specified, its name.
+  pub(crate) profile: Option<Profile>,
+  /// The coded level and, where specified, its name.
+  pub(crate) level: Option<Level>,
+  /// The dimensions of the coded frame, in pixels, where the header describes a whole frame.
+  pub(crate) coded_size: Option<Size>,
+  /// The dimensions of the frame that the decoder outputs before any container cropping, in pixels.
+  pub(crate) visible_size: Option<Size>,
+  /// The bits of every component, where all components share one precision.
+  pub(crate) bit_depth: Option<u64>,
+  /// How the chroma is subsampled.
+  pub(crate) chroma_format: Option<ChromaFormat>,
+  /// The ITU-T H.273 code points and the range that the header states.
+  pub(crate) color: Option<ColorDescription>,
+}

@@ -19,16 +19,18 @@
 //! bit rate supplies no whole-stream rate (field guide section 5.4).
 
 use super::super::layout::{rate, vorbis_order};
-use super::super::record::MapAudio;
 use super::MpegAudioHeader;
 use super::constants::{BIT_RATE, DUAL_CHANNEL, EMPHASIS, LAYER, MODE, PAIR, RATE, VERSION};
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::details::mpeg_audio::FrameIssue;
 use crate::input::Budget;
 use crate::utilities::mpeg_audio::{constants::SINGLE_CHANNEL, sample_rate};
 use crate::{Codec, Limit};
 
-impl MapAudio for MpegAudioHeader {
+impl MapHeader for MpegAudioHeader {
+  type Output = AudioHeader;
+
   fn map(&self, _: bool, findings: &mut Vec<CodecFinding>, budget: Option<&mut Budget>) -> Result<AudioHeader, Limit> {
     let fields = self.values;
     findings.extend(fields.frame_issues().map(|issue| match issue {

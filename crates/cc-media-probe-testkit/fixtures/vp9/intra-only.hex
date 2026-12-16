@@ -1,0 +1,13 @@
+description: VP9 intra-only frame of profile 0 at 320 by 240, hidden, which implies 8 bits, 4:2:0 and BT.601
+source: VP9 Bitstream & Decoding Process Specification v0.7, sections 6.2 and 7.2
+target: vp9
+representation: vp9_frame
+context: 000000000e
+outcome: parsed
+length: 14
+---
+## webm-vp9-bitstream-0-7 section 6.2: uncompressed_header
+84 89 30 68             # frame_marker 2, profile 0, a hidden non-key frame, intra_only 1, reset_frame_context 0, frame_sync_code
+40 20 27 e0 1d e0       # refresh_frame_flags 1, frame size 320 by 240, render size the same
+## webm-vp9-bitstream-0-7 section 6.2: the rest of the frame, not read
+00 00 00 00             # 4 bytes

@@ -19,14 +19,16 @@
 //! Apple's CAF specification, Channel Bitmaps, Ls, Rs and Cs name back left, back right and back center.
 
 use super::super::layout::{Assignment, count, rate, vorbis_order};
-use super::super::record::MapAudio;
 use super::AlacHeader;
 use super::constants::{ASSIGNMENT, DEPTH, DEPTH_LIMIT, LAYOUTS, RESERVED, STEREO};
 use crate::Limit;
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::input::Budget;
 
-impl MapAudio for AlacHeader {
+impl MapHeader for AlacHeader {
+  type Output = AudioHeader;
+
   fn map(
     &self,
     complete: bool,

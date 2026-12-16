@@ -18,8 +18,7 @@
 //! ETSI TS 102 366 annex F sections F.4 and F.6: the AC-3 and E-AC-3 specific boxes after their headers, which the
 //! Matroska codec mapping stores as a track's private data (`ietf-draft-cellar-codec` sections 3.4.11 and 3.4.19).
 
-use super::super::bits::Bits;
-use super::super::record::Stop;
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::ac3::constants::{
   AUDIO_CODING_MODE_BITS, BIT_RATE_CODE_BITS, BIT_STREAM_MODE_BITS, BOX_RESERVED_BITS,
 };

@@ -18,9 +18,9 @@
 //! WAVEFORMATEX and WAVEFORMATEXTENSIBLE, Members. The common fields precede the subformat
 //! decision, so an enclosing reader can also use them for compressed formats.
 
-use super::super::record::{Record, Stop};
 use super::PcmHeader;
 use super::constants::INTEGER;
+use crate::codecs::reading::{Record, Stop};
 use crate::details::pcm::constants::{EXTENSIBLE, EXTENSION};
 
 pub(super) fn read(header: &mut PcmHeader, record: &mut Record<'_>) -> Result<(), Stop> {

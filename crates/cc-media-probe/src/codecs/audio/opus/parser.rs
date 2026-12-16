@@ -18,11 +18,10 @@
 //! RFC 7845 section 5.1, RFC 8486 sections 3, 5 and 6 and the Opus ISO binding section 4.3.2. The record starts at the
 //! first field of the codec header.
 
-use super::super::record::{Fields, Record, Stop};
-use super::super::span::Span;
 use super::constants::{
   BEFORE_TABLE, COEFFICIENT_BYTES, CONTINUATION_SIZE, COUNTS_SIZE, MATRIX_OFFSET, SIGNATURE, SILENCE,
 };
+use crate::codecs::reading::{Fields, Record, Span, Stop};
 use crate::details::opus::OpusValues;
 use crate::details::opus::constants::{FIRST_INCOMPATIBLE, MATRIX};
 
@@ -169,8 +168,8 @@ pub(crate) enum Format {
 #[cfg(test)]
 mod tests {
   use super::{Format, OpusHeader};
-  use crate::codecs::audio::record::{Fields, Parser};
-  use crate::codecs::audio::tests::{assemble, deliver, fixture, read};
+  use crate::codecs::reading::{Fields, Parser};
+  use crate::codecs::reading::{assemble, deliver, fixture, read};
   use crate::codecs::{Assembled, Assembler, Context, Framing, HeaderParser, Outcome};
   use crate::completeness::{Reason, ReasonKind};
   use crate::details::CodecDetails;

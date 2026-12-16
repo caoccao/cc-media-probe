@@ -18,9 +18,8 @@
 //! The helpers that the tests of the TrueHD reader share: an access unit built from its fields, with its length and
 //! check nibble computed (the Dolby TrueHD high-level bitstream description, sections 3.3 and 4.1 to 4.5).
 
-use super::super::super::record::{Mapped, Parser};
-use super::super::super::tests::read;
 use super::super::{Format, TrueHdHeader};
+use crate::codecs::reading::{Mapped, Parser, read};
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
 use crate::details::{CodecDetails, TrueHdDetails};
 use crate::model::Speaker;

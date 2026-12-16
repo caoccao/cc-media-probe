@@ -25,12 +25,11 @@
 //! `nuExtSSHeaderSize`, so each field that makes more bits due than it holds is malformed where it is read (the
 //! reviews of part 5c).
 
-use super::super::bits::Bits;
 use super::super::due::Due;
-use super::super::record::Stop;
 use super::asset::{self, Context, speakers};
 use super::extent::Extent;
 use super::parser::Kept;
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::dts::DtsValues;
 use crate::details::dts::constants::{
   ACTIVE_ASSET_MASK_BITS, CHECK_BYTES, CORE_ASSET_INDEX_BITS, CORE_INDICES_BITS, CORE_SUBSTREAM_INDEX_BITS, COUNT_BITS,

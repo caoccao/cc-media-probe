@@ -117,6 +117,11 @@ pub(crate) struct ParseResult<Header, Partial, Continuation> {
   pub(crate) established: Continuation,
   /// The bytes that the call examined, which the work counter is charged with, at most the bytes that it was given.
   pub(crate) examined: usize,
+  /// Where the call waited, before reading on, for the bytes held to reach the total that it states, counted from the
+  /// first byte that it was given: the bytes given after that place decided nothing, so that a later call given no
+  /// more bytes than this one still reads on once the bytes held reach the total (plan section 7.4, "Bound on
+  /// repeated work"). None where the call read all that it could of the bytes given.
+  pub(crate) waited_at: Option<usize>,
 }
 
 /// A codec's header parser, which the header assembler drives (plan section 7.4): a pure function of what the

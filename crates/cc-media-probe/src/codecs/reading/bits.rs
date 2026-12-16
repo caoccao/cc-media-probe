@@ -21,7 +21,7 @@
 use super::record::Stop;
 use crate::utilities::{BitReader, BitRemainder, MostSignificantFirst, ReadError};
 
-pub(super) struct Bits<'bytes> {
+pub(crate) struct Bits<'bytes> {
   reader: BitReader<'bytes, MostSignificantFirst>,
   // Includes bytes held by the assembler beyond this call's examination allowance.
   buffered: usize,
@@ -31,7 +31,7 @@ pub(super) struct Bits<'bytes> {
 }
 
 impl<'bytes> Bits<'bytes> {
-  pub(super) fn new(bytes: &'bytes [u8], buffered: usize, length: Option<usize>, remainder: BitRemainder) -> Self {
+  pub(crate) fn new(bytes: &'bytes [u8], buffered: usize, length: Option<usize>, remainder: BitRemainder) -> Self {
     Self {
       reader: BitReader::resume(bytes, remainder),
       buffered,
@@ -40,26 +40,26 @@ impl<'bytes> Bits<'bytes> {
     }
   }
 
-  pub(super) fn remainder(&self) -> BitRemainder {
+  pub(crate) fn remainder(&self) -> BitRemainder {
     self.reader.remainder()
   }
 
-  pub(super) fn loaded(&self) -> usize {
+  pub(crate) fn loaded(&self) -> usize {
     self.reader.loaded()
   }
 
-  pub(super) fn read<Value: TryFrom<u64>>(&mut self, bits: u32) -> Result<Value, Stop> {
+  pub(crate) fn read<Value: TryFrom<u64>>(&mut self, bits: u32) -> Result<Value, Stop> {
     let value = self.reader.bits(bits).map_err(|error| self.failed(error))?;
     Value::try_from(value).map_err(|_| Stop::Malformed)
   }
 
-  pub(super) fn flag(&mut self) -> Result<bool, Stop> {
+  pub(crate) fn flag(&mut self) -> Result<bool, Stop> {
     self.reader.bit().map_err(|error| self.failed(error))
   }
 
   /// Ends the fields at `end` bytes from the reader's first byte, as a structure that states its own length ends them:
   /// a field that needs a byte past it is malformed, whatever bytes follow, and so is a structure already read past it.
-  pub(super) fn bound(&mut self, end: usize) -> Result<(), Stop> {
+  pub(crate) fn bound(&mut self, end: usize) -> Result<(), Stop> {
     self.end = Some(end);
     self.reader.bound(end);
     if self.loaded() > end {
@@ -71,7 +71,7 @@ impl<'bytes> Bits<'bytes> {
 
   /// The latest end of the fields, in bits from the first byte: the end of a structure that states its own length, or
   /// the record's known end, whichever comes first; none where neither is known.
-  pub(super) fn known_end(&self) -> u64 {
+  pub(crate) fn known_end(&self) -> u64 {
     self.end.into_iter().chain(self.length).min().map_or(u64::MAX, |bytes| {
       u64::try_from(bytes)
         .unwrap_or(u64::MAX)
@@ -80,7 +80,7 @@ impl<'bytes> Bits<'bytes> {
   }
 
   /// The bits read from the first byte, for fields that start at a byte boundary, as without a remainder.
-  pub(super) fn position(&self) -> u64 {
+  pub(crate) fn position(&self) -> u64 {
     u64::try_from(self.loaded())
       .unwrap_or(u64::MAX)
       .saturating_mul(u64::from(u8::BITS))
@@ -96,7 +96,7 @@ impl<'bytes> Bits<'bytes> {
   }
 
   /// The two frame syntaxes start with a run of ones. Reject the first differing bit immediately.
-  pub(super) fn synchronize(&mut self, width: u32) -> Result<(), Stop> {
+  pub(crate) fn synchronize(&mut self, width: u32) -> Result<(), Stop> {
     for _ in 0..width {
       if !self.flag()? {
         return Err(Stop::Malformed);
@@ -106,7 +106,7 @@ impl<'bytes> Bits<'bytes> {
   }
 
   /// A synchronization word of `width` bits, compared bit by bit, so that its first differing bit rejects it.
-  pub(super) fn expect(&mut self, width: u32, pattern: u32) -> Result<(), Stop> {
+  pub(crate) fn expect(&mut self, width: u32, pattern: u32) -> Result<(), Stop> {
     for index in (0..width).rev() {
       let expected = pattern.checked_shr(index).unwrap_or_default() & 1 == 1;
       if self.flag()? != expected {
@@ -117,12 +117,12 @@ impl<'bytes> Bits<'bytes> {
   }
 
   /// Pass over `count` bits of fields that the details do not keep.
-  pub(super) fn skip(&mut self, count: u32) -> Result<(), Stop> {
+  pub(crate) fn skip(&mut self, count: u32) -> Result<(), Stop> {
     self.reader.skip(u64::from(count)).map_err(|error| self.failed(error))
   }
 
   /// A field of `width` bits that follows a set flag of one bit, passed over.
-  pub(super) fn optional(&mut self, width: u32) -> Result<(), Stop> {
+  pub(crate) fn optional(&mut self, width: u32) -> Result<(), Stop> {
     if self.flag()? { self.skip(width) } else { Ok(()) }
   }
 
@@ -132,12 +132,12 @@ impl<'bytes> Bits<'bytes> {
   }
 
   /// Whether the bytes to the record's known end, or those that the assembler holds, hold `width` more bits.
-  pub(super) fn holds(&self, width: u32) -> bool {
+  pub(crate) fn holds(&self, width: u32) -> bool {
     self.length.unwrap_or(self.buffered) >= self.end_for(width)
   }
 
   /// The optional sync extension is meaningful only if its identifier fits at this boundary.
-  pub(super) fn has(&self, width: u32) -> Result<bool, Stop> {
+  pub(crate) fn has(&self, width: u32) -> Result<bool, Stop> {
     let end = self.end_for(width);
     if let Some(length) = self.length {
       Ok(length >= end)

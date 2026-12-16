@@ -18,8 +18,8 @@
 //! ISO/IEC 14496-3 description section 2. The outer object type selects the details
 //! even when the object-specific syntax is outside the parser's scope.
 
-use super::super::record::BuildDetails;
 use super::AacHeader;
+use crate::codecs::reading::BuildDetails;
 use crate::details::{
   AacDetails, AudioSpecificConfigurationDetails, CodecDetails, MpegAudioDetails,
   audio_specific_configuration::AudioSpecificConfigurationValues, mpeg_audio::MpegAudioValues,

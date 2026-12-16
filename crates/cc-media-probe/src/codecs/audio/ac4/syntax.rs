@@ -24,9 +24,7 @@
 //! where it is read (`due.rs`), and a packet whose known length the fields read let the box take no longer, or that
 //! holds more bytes than the most that they let it take, is malformed there (`reach.rs`, `most.rs`).
 
-use super::super::bits::Bits;
 use super::super::due::Due;
-use super::super::record::{Record, Stop};
 use super::constants::{
   ADDITIONAL_PRESENTATION_BYTES_BITS, EXTENDED_PRESENTATION_BYTES, LATEST_PRESENTATION_VERSION,
   PART_ONE_PRESENTATION_BITS, PRESENTATION_BYTES_BITS, PRESENTATION_HEAD_BITS, PRESENTATION_HEAD_BYTES,
@@ -35,6 +33,7 @@ use super::constants::{
 use super::most;
 use super::reach::{Held, Lengths, Program, lead_bits};
 use super::sink::{Kind, Sink};
+use crate::codecs::reading::{Bits, Record, Stop};
 use crate::details::ac4::Ac4Values;
 use crate::details::ac4::constants::{
   BIT_RATE_BITS, BIT_RATE_INFORMATION_BITS, BIT_RATE_MODE_BITS, BITSTREAM_VERSION_BITS, DSI_VERSION_BITS,

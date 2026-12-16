@@ -49,7 +49,11 @@
 //! the allowance would cut to no more bytes than the last call was given, without the end, is not made: the parser, a
 //! pure function, would only examine again bytes that it examined, and establish less than they did, so the stream
 //! ends with what they established, as the review of plan revision 117 asked, which read a setup's fields lost to a
-//! call that the work units cut at its packet's end. In stream mode a call that the allowance cut, and that finished
+//! call that the work units cut at its packet's end. A call that waited for the bytes held to reach its total, before
+//! reading on, was given only the bytes before its wait, since those after it decided nothing, so that the next call
+//! reads on once they come, as the review of revision 200 of plan Phase 4, task 6, part 6a, asked, which read a VP8
+//! key frame that waited for its first partition end with the work units that paid for it. In stream mode a call that
+//! the allowance cut, and that finished
 //! bytes, is followed at once by a call on the bytes after them, within what the allowance then leaves, so that bytes
 //! passed over unexamined do not end the stream while the work units would pay for the rest, as the second review of
 //! plan Phase 4, task 1, asked.
@@ -87,7 +91,8 @@ pub(crate) struct Assembler<Parser: HeaderParser> {
   buffer: Vec<u8>,
   /// Where the room of the piece last given starts in the buffer.
   piece_start: usize,
-  /// The prefix given on the previous call, excluding a suffix left unread pending a length check.
+  /// The prefix given on the previous call, excluding a suffix left unread pending a length check and the bytes after
+  /// a place where the call waited for bytes held.
   given: usize,
   /// The continuation value of the next call.
   continuation: Parser::Continuation,
@@ -281,7 +286,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// the limit that set it. At the cap a parser can continue only if it needs no further examination. In stream
   /// mode an end signal still establishes the end of input. A call that the
   /// allowance cuts to no more bytes than the last call was given is not made, and ends the stream as the cut would,
-  /// with what the bytes established kept. In stream mode a call that the allowance cut and that finished bytes, such
+  /// with what the bytes established kept; a call that waited for bytes held was given those before its wait alone. In stream mode a call that the allowance cut and that finished bytes, such
   /// as a body passed over unexamined, is followed by a call on the bytes after them, within what the allowance then
   /// leaves, as the second review of plan Phase 4, task 1, asked; so is a call in packet mode whose continuation moved
   /// the packet's prefix past bytes passed over, as the review of plan Phase 4, task 5, part 5a, asked. A continuation
@@ -324,7 +329,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       );
       let examined = widen(result.examined.min(bytes.len()));
       self.attempted = true;
-      self.given = given;
+      self.given = result.waited_at.map_or(given, |place| place.min(given));
       self.pending.new_bytes = false;
       self.continuation = result.continuation;
       self.established = result.established;

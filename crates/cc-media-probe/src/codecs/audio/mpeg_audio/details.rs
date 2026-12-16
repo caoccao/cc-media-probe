@@ -17,9 +17,9 @@
 
 //! ISO/IEC 11172-3 description sections 2 to 5. Preserve every complete field of the frame header.
 
-use super::super::record::BuildDetails;
 use super::MpegAudioHeader;
 use crate::Limit;
+use crate::codecs::reading::BuildDetails;
 use crate::details::{CodecDetails, MpegAudioDetails};
 use crate::input::Budget;
 

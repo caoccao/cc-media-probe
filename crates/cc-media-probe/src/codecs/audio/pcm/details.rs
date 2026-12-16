@@ -18,9 +18,9 @@
 //! Typed details from the fields established so far. WAVEFORMATEX and WAVEFORMATEXTENSIBLE (Members), QuickTime
 //! Sound sample descriptions and ISO/IEC 23003-5 section 5.1.
 
-use super::super::record::BuildDetails;
 use super::parser::PcmHeader;
 use crate::Limit;
+use crate::codecs::reading::BuildDetails;
 use crate::details::pcm::constants::{RATE_FIELD, RATE_INPUT};
 use crate::details::{CodecDetails, ExactInput, ExactValue, PcmDetails};
 use crate::input::{Budget, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, NoOptionalMemory, Workspace};

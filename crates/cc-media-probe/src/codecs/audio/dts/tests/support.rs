@@ -18,10 +18,9 @@
 //! The helpers that the tests of the DTS reader share: core frames and extension substreams built from their fields,
 //! with their sizes computed (ETSI TS 102 114 V1.6.1, sections 5.4.2, 7.5.2 and 7.5.3).
 
-use super::super::super::record::{Fields, Mapped, Parser};
-use super::super::super::tests::read;
-pub(super) use super::super::super::writer::Writer;
 use super::super::{DtsHeader, Format};
+pub(super) use crate::codecs::reading::Writer;
+use crate::codecs::reading::{Fields, Mapped, Parser, read};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::details::{CodecDetails, DtsDetails};

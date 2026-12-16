@@ -21,12 +21,11 @@
 //! cut, and the bytes that it read of that header stay examined; a call whose allowance cut its bytes, and which
 //! passed a structure over, stops at the next structure's start (plan section 7.4, "Bound on repeated work").
 
-use super::super::bits::Bits;
-use super::super::record::{Record, Stop};
 use super::constants::{ALIGNMENT, HIGHEST_SUBSTREAM_INDEX, SYNCHRONIZATION_REST_BITS};
 use super::extent::Extent;
 use super::parser::{DtsHeader, Stage};
 use super::{core, substream};
+use crate::codecs::reading::{Bits, Record, Stop};
 use crate::utilities::BitRemainder;
 use crate::utilities::dts::constants::{DTS_SUBSTREAM_SYNCHRONIZATION, DTS_SYNCHRONIZATION};
 

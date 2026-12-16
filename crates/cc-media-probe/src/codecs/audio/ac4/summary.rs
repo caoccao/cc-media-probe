@@ -23,7 +23,6 @@
 //! task 5, part 5d); and the records begun, which the details' builder reserves room for.
 
 use super::super::immersive::Kinds;
-use super::super::record::Stop;
 use super::constants::{
   BASE_RATES, DEPRECATED_TOP_SIDE_GROUP, LATEST_PRESENTATION_CHANNEL_MODE, LATEST_PRESENTATION_VERSION, MULTIPLIERS,
   OBSERVED_CHANNEL_MODE, OBSERVED_COMPATIBILITY, OBSERVED_CONFIGURATION, OBSERVED_LANGUAGE_TAG, OBSERVED_MULTIPLIER,
@@ -31,6 +30,7 @@ use super::constants::{
   RESERVED_LANGUAGE_LENGTHS, TOP_GROUPS, TOP_SIDE_GROUP,
 };
 use super::sink::{Kind, Observation, Sink, Text};
+use crate::codecs::reading::Stop;
 use crate::details::ac4::constants::{EMDF_CONFIGURATION, SINGLE_CONFIGURATION};
 use crate::details::ac4::{
   Ac4PresentationValues, Ac4SubstreamGroupValues, Ac4SubstreamValues, Ac4TargetValues, Ac4Values,

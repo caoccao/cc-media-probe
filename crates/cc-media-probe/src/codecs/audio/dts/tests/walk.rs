@@ -18,11 +18,11 @@
 //! ETSI TS 102 114 V1.6.1, sections 5.3, 7.4 and 7.5.1: the walk over a frame's structures, their alignment and
 //! sizes, and the record that a packet or a stream must hold.
 
-use super::super::super::tests::fixture;
 use super::super::Format;
 use super::sizes::agrees;
 use super::support::{Core, Substream, Writer, declared, details, frame, has_fields, limited, offered, packet};
 use crate::Limits;
+use crate::codecs::reading::fixture;
 use crate::codecs::{Assembled, Framing};
 use crate::fuzzing_entry_points::{Target, encode, run};
 

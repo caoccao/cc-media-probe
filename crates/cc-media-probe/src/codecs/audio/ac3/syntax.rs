@@ -19,9 +19,8 @@
 //! `bsid` that it gives the syntax of, and AC-3's bit stream information. Each field is kept as it completes; the
 //! fields that the details do not keep are passed over (the maintainer's choice at plan Phase 4, task 5).
 
-use super::super::bits::Bits;
-use super::super::record::Stop;
 use super::constants::{ADDITIONAL_LENGTH_BITS, BYTE_FIELD_BITS, MIDDLE_BYTES, PRODUCTION_BITS, TIMECODE_BITS};
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::ac3::constants::{AUDIO_CODING_MODE_BITS, BIT_STREAM_MODE_BITS, DIALOGUE_NORMALIZATION_BITS};
 use crate::details::ac3::mix_level_bits;
 use crate::details::enhanced_ac3::EnhancedAc3SubstreamValues;

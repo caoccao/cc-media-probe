@@ -21,9 +21,9 @@
 //! maintainer's choices at plan Phase 4, task 5, part 5b). The MLP specific box holds `format_info` and
 //! `peak_data_rate`.
 
-use super::super::record::{Fields, Record, Stop};
 use super::constants::{BOX_LENGTH, CHARGE};
 use super::syntax::{self, Observed, Synchronization};
+use crate::codecs::reading::{Fields, Record, Stop};
 use crate::details::truehd::TrueHdValues;
 use crate::utilities::BitRemainder;
 

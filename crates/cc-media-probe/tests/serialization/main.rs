@@ -119,4 +119,6 @@ mod truehd;
 #[cfg(test)]
 mod version_first;
 #[cfg(test)]
+mod vp;
+#[cfg(test)]
 mod wire_values;

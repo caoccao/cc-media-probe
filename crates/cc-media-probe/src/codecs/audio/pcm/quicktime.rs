@@ -18,8 +18,8 @@
 //! QuickTime File Format, Sound sample descriptions versions 0, 1 and 2, starting at version.
 //! The container supplies the data format and reads extension atoms separately.
 
-use super::super::record::{Record, Stop};
 use super::PcmHeader;
+use crate::codecs::reading::{Record, Stop};
 use crate::details::pcm::constants::{CODE_BYTES, MINIMUM_SIZE, SECOND};
 
 pub(super) fn read(header: &mut PcmHeader, record: &mut Record<'_>, code: [u8; CODE_BYTES]) -> Result<(), Stop> {

@@ -23,12 +23,11 @@
 //! does not stop it: a record past those that the parser began ends it instead, so that no list outgrows what was
 //! charged (the second review of part 5d).
 
-use super::super::record::{BuildDetails, Record, Stop};
-use super::super::span::Place;
 use super::parser::Ac4Header;
 use super::sink::{Kind, Observation, Owner, Sink, Text};
 use super::summary::Counts;
 use crate::Limit;
+use crate::codecs::reading::{BuildDetails, Place, Record, Stop};
 use crate::details::ac4::{
   Ac4PresentationValues, Ac4SubstreamGroupValues, Ac4SubstreamValues, Ac4TargetValues, Ac4Values,
 };

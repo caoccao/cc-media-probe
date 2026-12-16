@@ -24,10 +24,8 @@
 //! where the asset's data cannot hold it with a byte for each component after it, and each synchronization word that
 //! its component cannot hold where it is stated (the reviews of part 5c).
 
-use super::super::bits::Bits;
 use super::super::due::Due;
 use super::super::layout::mask_channels;
-use super::super::record::Stop;
 use super::constants::{
   AUXILIARY_DISTANCE_BITS, BUFFER_SIZE_BITS, CUSTOM_DYNAMIC_RANGE, DELAY_SIZE_BITS, DIALOG_CODE_BITS,
   DYNAMIC_RANGE_BITS, DYNAMIC_RANGE_LIMIT_BITS, INFORMATION_TEXT_LEAST_BITS, INFORMATION_TEXT_SIZE_BITS,
@@ -35,6 +33,7 @@ use super::constants::{
   REMAPPING_FIELD_BITS, REMAPPING_SETS, SIX_CHANNEL_DOWNMIX, STEREO_DOWNMIX, SYNCHRONIZATION_DISTANCE_BITS,
   SYNCHRONIZATION_WORD_BYTES,
 };
+use crate::codecs::reading::{Bits, Stop};
 use crate::details::dts::DtsAssetValues;
 use crate::details::dts::constants::{
   ASSET_INDEX_BITS, AUXILIARY_CODEC_BITS, BIT_RESOLUTION_BITS, CHANNELS_BITS, CODING_MODE_BITS, COMPONENT_MODE,

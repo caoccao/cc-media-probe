@@ -17,168 +17,17 @@
 
 //! Parser contract (plan section 7.4), direct fixture assertions and header-specific edge cases.
 
-use cc_media_probe_testkit::fixture::Fixture;
-
 use super::{
   alac::{AlacHeader, Format as Alac},
   opus::{Format as Opus, OpusHeader},
   pcm::{Format as Pcm, PcmHeader},
-  record::{Fields, Mapped, Parser},
   vorbis::VorbisHeader,
 };
-use crate::codecs::{Assembled, Assembler, Context, Framing, HeaderParser, Outcome};
-use crate::completeness::{Reason, ReasonKind};
+use crate::codecs::reading::{Fields, Parser, deliver, fixture, read, verify};
+use crate::codecs::{Assembled, Context, Framing, HeaderParser};
 use crate::details::CodecDetails;
-use crate::fuzzing_entry_points::{Target, encode, run};
-use crate::input::{Budget, NoOptionalMemory};
 use crate::model::{ByteOrder, SampleEncoding, Speaker};
 use crate::{Limits, Rational};
-
-pub(super) fn fixture(name: &str) -> Vec<u8> {
-  let fixture = Fixture::load(name).unwrap();
-  let seed = fixture.seeds().into_iter().next().unwrap();
-  let target = Target::from_name(&seed.route.target).unwrap();
-  let form = seed.route.representation.as_deref();
-  for end in 0..=seed.bytes.len() {
-    let mut context = seed.route.context.clone();
-    let length = context.len();
-    context[length.checked_sub(4).unwrap()..].copy_from_slice(&u32::try_from(end).unwrap().to_be_bytes());
-    let input = encode(target, form, &context, seed.file_name, &seed.bytes[..end]).unwrap();
-    let reached = run(target, &input);
-    assert_eq!(reached.parser(), Some(target.parser()));
-    assert_ne!(reached.outcome(), "mismatch", "{name} at {end}");
-    if end == seed.bytes.len() {
-      assert_eq!(reached.outcome(), seed.route.outcome);
-    }
-  }
-  seed.bytes.to_vec()
-}
-
-pub(super) fn read<Header: Fields>(format: Header::Format, bytes: &[u8]) -> (Assembled<Header, ()>, Mapped) {
-  let input = (Framing::Packet, format);
-  let context = Context {
-    packet_length: Some(bytes.len()),
-  };
-  let result = Parser::<Header>::parse(input, context, bytes, Header::default(), true);
-  assert!(result.examined <= bytes.len());
-  let ending = match result.outcome {
-    Outcome::Parsed(fields) => Assembled::Parsed(fields),
-    Outcome::PartiallyParsedByDesign(()) => Assembled::PartiallyParsedByDesign(()),
-    Outcome::NeedsMoreBytes { total } => {
-      assert!(total.unwrap() > bytes.len());
-      Assembled::Ended {
-        reason: Reason::of_kind(ReasonKind::TruncatedInput),
-        fields: result.established.has_fields(),
-        attempted: !bytes.is_empty(),
-      }
-    }
-    Outcome::Malformed => Assembled::Malformed,
-    Outcome::UnsupportedVersion => Assembled::UnsupportedVersion,
-    Outcome::NoHeaderPresent => panic!("a record has a single header"),
-  };
-  let mapped = result
-    .established
-    .mapped(&ending, bytes, &mut Budget::new(&Limits::new()), 3)
-    .unwrap();
-  #[cfg(feature = "serde")]
-  {
-    let serialized = serde_json::to_string(&mapped.details).unwrap();
-    let decoded: CodecDetails =
-      serde_json::from_str(&serialized).unwrap_or_else(|error| panic!("{serialized}: {error}"));
-    assert_eq!(decoded, mapped.details);
-    assert!(decoded.fits_status(&ending.status()), "{serialized}");
-  }
-  (ending, mapped)
-}
-
-pub(super) fn deliver<Header: Fields + std::fmt::Debug>(
-  format: Header::Format,
-  framing: Framing,
-  bytes: &[u8],
-  pieces: &[&[u8]],
-  limits: &Limits,
-) -> Assembled<Header, ()> {
-  assemble::<Header>(format, framing, bytes, pieces, limits).0
-}
-
-pub(super) fn assemble<Header: Fields>(
-  format: Header::Format,
-  framing: Framing,
-  bytes: &[u8],
-  pieces: &[&[u8]],
-  limits: &Limits,
-) -> (Assembled<Header, ()>, Header) {
-  let mut budget = Budget::new(limits);
-  let mut assembler = Assembler::<Parser<Header>>::new((framing, format));
-  let length = (framing == Framing::Packet).then_some(bytes.len());
-  if assembler.start_packet(&mut budget, length) {
-    for (index, piece) in pieces.iter().enumerate() {
-      let last = index.saturating_add(1) == pieces.len();
-      if !assembler.offer(&mut budget, &mut NoOptionalMemory, piece, last) {
-        break;
-      }
-    }
-  }
-  assembler.finish(&mut budget, &Reason::of_kind(ReasonKind::TruncatedInput));
-  (assembler.ending().unwrap().clone(), *assembler.established())
-}
-
-/// Every two- and three-piece split, all one-byte deliveries and every cut, with both enclosing boundaries.
-pub(super) fn verify<Header: Fields + std::fmt::Debug>(format: Header::Format, name: &str) -> Mapped {
-  let bytes = fixture(name);
-  assert!(std::mem::size_of::<Header>() <= Header::CHARGE, "{name}");
-  let (whole, mapped) = read::<Header>(format, &bytes);
-  let parsed = matches!(whole, Assembled::Parsed(_));
-  let partial = whole == Assembled::PartiallyParsedByDesign(());
-  assert!(parsed || partial, "{name}");
-  assert!(mapped.findings.is_empty(), "{name} {:?}", mapped.findings);
-  let limits = Limits::new();
-  for framing in [Framing::Packet, Framing::Stream] {
-    let assembled = |pieces: &[&[u8]]| deliver::<Header>(format, framing, &bytes, pieces, &limits);
-    let single_bytes = bytes.chunks(1).collect::<Vec<_>>();
-    assert_eq!(assembled(&single_bytes), whole);
-    let exact = limits
-      .clone()
-      .with_header_bytes_per_stream(u64::try_from(Header::CHARGE.checked_add(bytes.len()).unwrap()).unwrap());
-    for deliveries in [&[bytes.as_slice()][..], single_bytes.as_slice()] {
-      assert_eq!(
-        deliver::<Header>(format, framing, &bytes, deliveries, &exact),
-        whole,
-        "{name}"
-      );
-    }
-    for first in 0..=bytes.len() {
-      assert_eq!(assembled(&[&bytes[..first], &bytes[first..]]), whole, "{name} {first}");
-      for second in first..=bytes.len() {
-        assert_eq!(
-          assembled(&[&bytes[..first], &bytes[first..second], &bytes[second..]]),
-          whole
-        );
-      }
-      let cut = &bytes[..first];
-      let (expected, _) = read::<Header>(format, cut);
-      let pieces = cut.chunks(1).collect::<Vec<_>>();
-      assert_eq!(
-        deliver::<Header>(format, framing, cut, &pieces, &limits),
-        expected,
-        "{name} {first}"
-      );
-    }
-    let small = limits
-      .clone()
-      .with_header_bytes_per_stream(u64::try_from(Header::CHARGE.saturating_add(1)).unwrap());
-    assert!(matches!(
-      deliver::<Header>(format, framing, &bytes, &[&bytes], &small),
-      Assembled::Ended { .. }
-    ));
-    let refused = limits.clone().with_work_units(0);
-    assert!(matches!(
-      deliver::<Header>(format, framing, &bytes, &[&bytes], &refused),
-      Assembled::Ended { .. }
-    ));
-  }
-  mapped
-}
 
 #[test]
 fn opus_headers_use_the_output_clock_and_distinguish_mapping_tables() {

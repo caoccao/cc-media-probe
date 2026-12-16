@@ -1,0 +1,133 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! Codec targets of the VP family's records (test kit sections 6.2 and 6.3): a packet that starts with a VP8 or VP9
+//! frame, or the `vpcC` box of its ISO sample entry, through the record check that every codec target shares, with the
+//! video mapping's own rules and the form of the codecs string. Every carriage of plan section 4.3 delivers a frame in
+//! a packet; a stream of frames, which states no boundary between them, is read too, and is malformed where its first
+//! frame holds no header.
+
+use super::constants::{
+  CODE_SEPARATOR, MISMATCH, VIDEO_BIT_DEPTHS, VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH,
+  VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
+};
+use super::encoding::decode_context;
+use super::records::routed;
+use super::{Parser, Reached};
+use crate::codecs::reading::{Mapped, Parser as RecordParser};
+use crate::codecs::video::vp_header::{Format, VpFrame, VpHeader, codec_string};
+use crate::codecs::video::vp8::Vp8Frame;
+use crate::codecs::video::vp9::Vp9Frame;
+use crate::codecs::{Assembled, AudioHeader, HeaderParser, Outcome};
+use crate::details::CodecDetails;
+
+/// Runs a packet that starts with a VP8 frame, or the `vpcC` box of a `vp08` sample entry.
+#[must_use]
+pub fn vp8(input: &[u8]) -> Reached {
+  family::<Vp8Frame>(input, Parser::Vp8)
+}
+
+/// Runs a packet that starts with a VP9 frame, or the `vpcC` box of a `vp09` sample entry.
+#[must_use]
+pub fn vp9(input: &[u8]) -> Reached {
+  family::<Vp9Frame>(input, Parser::Vp9)
+}
+
+/// Runs `input` through the reader of `Frame`'s codec, a frame in a packet or a box, and checks its codecs string.
+fn family<Frame: VpFrame>(input: &[u8], parser: Parser) -> Reached {
+  let reached = routed::<VpHeader<Frame>>(input, parser, VP_ROUTES, video_holds::<Frame>);
+  if reached.parser().is_none() || codec_string_holds::<Frame>(input) {
+    reached
+  } else {
+    Reached::at(parser, MISMATCH, Vec::new())
+  }
+}
+
+/// What the mapping of a record of the VP family holds: the details fit the header's status and are its codec's, no
+/// audio field is given, the coded and visible sizes agree and have no dimension of 0, and a bit depth is 8, 10 or 12.
+fn video_holds<Frame: VpFrame>(mapped: &Mapped, ending: &Assembled<VpHeader<Frame>, ()>, parser: Parser) -> bool {
+  let status = ending.status();
+  let fits = match (&mapped.details, parser) {
+    (CodecDetails::Vp8(value), Parser::Vp8) => value.fits_status(&status),
+    (CodecDetails::Vp9(value), Parser::Vp9) => value.fits_status(&status),
+    _ => false,
+  };
+  let video = &mapped.video;
+  fits
+    && mapped.audio == AudioHeader::default()
+    && video.coded_size == video.visible_size
+    && video
+      .coded_size
+      .is_none_or(|size| size.width() > 0 && size.height() > 0)
+    && video.bit_depth.is_none_or(|depth| VIDEO_BIT_DEPTHS.contains(&depth))
+}
+
+/// Whether the codecs parameter of `input`'s header has its form where a box is parsed, which alone a container asks it
+/// of, and is absent for a frame and where a cut or another version stops the box before its end; a box that its end
+/// shows malformed after its fields gives whatever it would.
+fn codec_string_holds<Frame: VpFrame>(input: &[u8]) -> bool {
+  let Some((&code, rest)) = input.split_first() else {
+    return true;
+  };
+  let Some((framing, context, bytes)) = decode_context(rest) else {
+    return true;
+  };
+  let format = if code == VP_CODEC_CONFIGURATION_BOX {
+    Format::ConfigurationBox
+  } else {
+    Format::Frame
+  };
+  let result = RecordParser::<VpHeader<Frame>>::parse((framing, format), context, bytes, VpHeader::default(), true);
+  match result.outcome {
+    Outcome::Parsed(header) => codec_string(&header).is_none_or(|string| {
+      format == Format::ConfigurationBox
+        && string.len() == VP_CODEC_STRING_LENGTH
+        && string.matches(CODE_SEPARATOR).count() == VP_CODEC_STRING_SEPARATORS
+    }),
+    Outcome::Malformed => true,
+    _ => codec_string(&result.established).is_none(),
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::{vp8, vp9};
+
+  #[test]
+  fn a_stream_of_a_box_that_claims_more_than_it_holds_agrees_however_delivered() {
+    // The fuzz targets' first findings: a box in stream framing whose initialization data runs past its end.
+    let first = [
+      0x01, 0x01, 0, 0, 0, 0, 0x01, 0x01, 0x00, 0xfe, 0xff, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    ];
+    assert_eq!(vp8(&first).outcome(), "malformed");
+    let second = [
+      0x01, 0x01, 0, 0, 0, 0, 0x01, 0x00, 0x01, 0x01, 0x3d, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa3, 0x09,
+    ];
+    assert_eq!(vp9(&second).outcome(), "malformed");
+    // Their next: a shown frame other than a key frame, in a packet that ends before `error_resilient_mode`.
+    assert_eq!(vp9(&[0, 0, 0, 0, 0, 1, 0xb3]).outcome(), "no_header_present");
+  }
+
+  #[test]
+  fn rejects_unknown_representations_and_incomplete_contexts_before_parsing() {
+    for target in [vp8, vp9] {
+      for input in [&[][..], &[255], &[0, 0], &[2, 0, 0, 0, 0, 0]] {
+        assert_eq!(target(input).parser(), None);
+      }
+    }
+  }
+}

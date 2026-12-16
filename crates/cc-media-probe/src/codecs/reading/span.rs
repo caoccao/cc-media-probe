@@ -44,10 +44,10 @@ impl Span {
 /// end, and whether it is a stream, which `Record::again` reads once more from the same first byte.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Place {
-  pub(super) available: usize,
-  pub(super) buffered: usize,
-  pub(super) length: Option<usize>,
-  pub(super) stream: bool,
+  pub(crate) available: usize,
+  pub(crate) buffered: usize,
+  pub(crate) length: Option<usize>,
+  pub(crate) stream: bool,
 }
 
 impl Record<'_> {

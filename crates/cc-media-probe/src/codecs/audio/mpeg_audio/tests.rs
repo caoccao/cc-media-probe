@@ -17,12 +17,12 @@
 
 //! ISO/IEC 11172-3 sections 2 to 5, 13818-3 section 2 and RFC 6381 section 3.3.
 
-use super::super::tests::{read, verify};
 use super::{
   MpegAudioHeader,
   string::{codec_string, resolve},
 };
 use crate::codecs::Assembled;
+use crate::codecs::reading::{read, verify};
 use crate::details::CodecDetails;
 use crate::model::Speaker;
 use crate::registry::{Code, Found, Support, identify};

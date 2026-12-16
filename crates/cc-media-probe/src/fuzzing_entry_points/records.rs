@@ -1,0 +1,92 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! The check that every codec target of a bounded record runs (test kit sections 6.2 and 6.3): one call of the
+//! reader compared with a delivery of one byte at a time, then the mapping's normalized fields, its diagnostics and
+//! the details' fit with the header's status, which each kind of codec, audio or video, adds to.
+
+use super::assembled::{assembled, out_of_reach};
+use super::constants::{CODE_SEPARATOR, MISMATCH};
+use super::encoding::decode_context;
+use super::{Parser, Reached};
+use crate::Limits;
+use crate::codecs::reading::{Fields, Mapped, Parser as RecordParser};
+use crate::codecs::{Assembled, Framing, HeaderParser, Outcome};
+use crate::completeness::{Reason, ReasonKind};
+use crate::input::Budget;
+
+/// Runs `input` through `Header`'s reader in the representation of `forms` whose code begins it, its mapping held to
+/// `holds`.
+pub(super) fn routed<Header: Fields>(
+  input: &[u8],
+  parser: Parser,
+  forms: &[(u8, Header::Format)],
+  holds: fn(&Mapped, &Assembled<Header, ()>, Parser) -> bool,
+) -> Reached {
+  let Some((code, rest)) = input.split_first() else {
+    return Reached::malformed_input();
+  };
+  match forms.iter().find(|(known, _)| known == code) {
+    Some(&(_, format)) => check::<Header>(parser, format, rest, holds),
+    None => Reached::malformed_input(),
+  }
+}
+
+/// Runs `rest`, a context and the bytes, through `Header`'s reader in `format`, once whole and once a byte at a time,
+/// and checks the mapping of what it established with `holds` and the diagnostics' codes.
+pub(super) fn check<Header: Fields>(
+  parser: Parser,
+  format: Header::Format,
+  rest: &[u8],
+  holds: fn(&Mapped, &Assembled<Header, ()>, Parser) -> bool,
+) -> Reached {
+  let Some((framing, context, bytes)) = decode_context(rest) else {
+    return Reached::malformed_input();
+  };
+  let input = (framing, format);
+  let result = RecordParser::<Header>::parse(input, context, bytes, Header::default(), true);
+  let ending = match result.outcome {
+    Outcome::Parsed(fields) => Assembled::Parsed(fields),
+    Outcome::PartiallyParsedByDesign(()) => Assembled::PartiallyParsedByDesign(()),
+    Outcome::Malformed => Assembled::Malformed,
+    Outcome::UnsupportedVersion => Assembled::UnsupportedVersion,
+    _ => Assembled::Ended {
+      reason: Reason::of_kind(ReasonKind::TruncatedInput),
+      fields: result.established.has_fields(),
+      attempted: framing == Framing::Packet || !bytes.is_empty(),
+    },
+  };
+  let mut budget = Budget::new(&Limits::new().with_retained_data(u64::MAX));
+  let mapping = result
+    .established
+    .mapped(&ending, bytes, &mut budget, 0)
+    .is_ok_and(|mapped| {
+      holds(&mapped, &ending, parser)
+        && mapped
+          .findings
+          .iter()
+          .all(|finding| finding.description().1.contains(CODE_SEPARATOR))
+    });
+  // A malformed record also has a prefix. A change of delivery must preserve its details.
+  let delivered = assembled::<RecordParser<Header>>(&out_of_reach(), input, context, bytes);
+  let agrees = mapping && delivered.ending() == Some(&ending) && *delivered.established() == result.established;
+  Reached::at(
+    parser,
+    if agrees { result.outcome.name() } else { MISMATCH },
+    Vec::new(),
+  )
+}

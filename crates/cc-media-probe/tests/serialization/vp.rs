@@ -1,0 +1,269 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! VP8 and VP9 details with the VP codec configuration box, JSON guide section 8.8.
+
+use cc_media_probe::details::VpCodecConfigurationDetails;
+use serde_json::{Value, json};
+
+use crate::ac3::{parsed, round_trip, truncated, unsupported};
+use crate::fixtures::{stream, with};
+use crate::stream_records::reads_stream;
+
+/// A video stream of `codec` whose header has `status` and whose details have `members`.
+fn header(codec: &str, status: &Value, members: &Value) -> Value {
+  let mut details = json!({ "kind": codec, "conflicts": [], "observed_lower_bounds": [], "exact_values": [] });
+  for (name, value) in members.as_object().unwrap() {
+    details[name] = value.clone();
+  }
+  let mut stream = with(stream(0, "video"), "header_status", status.clone());
+  stream["codec"]["codec"] = json!(codec);
+  with(stream, "codec_details", details)
+}
+
+fn malformed() -> Value {
+  json!({"state": "malformed", "reason": {"kind": "damaged_structure"}})
+}
+
+fn without(mut value: Value, field: &str) -> Value {
+  value.as_object_mut().unwrap().remove(field);
+  value
+}
+
+fn key_frame() -> Value {
+  json!({
+    "frame_type": 0, "version": 0, "show_frame": true, "first_partition_size": 4, "width": 176,
+    "horizontal_scale": 0, "height": 144, "vertical_scale": 0
+  })
+}
+
+fn configuration() -> Value {
+  json!({
+    "version": 1, "flags": 0, "profile": 2, "level": 10, "bit_depth": 10, "chroma_subsampling": 1,
+    "video_full_range_flag": true, "color_primaries": 9, "transfer_characteristics": 16, "matrix_coefficients": 9,
+    "initialization_data_size": 0
+  })
+}
+
+fn vp9_key_frame() -> Value {
+  json!({
+    "profile": 0, "show_existing_frame": false, "frame_type": 0, "show_frame": true, "error_resilient_mode": false,
+    "color_space": 2, "color_range": false, "frame_width_minus_one": 351, "frame_height_minus_one": 287,
+    "render_and_frame_size_different": false
+  })
+}
+
+#[test]
+fn vp8_details_follow_the_key_frame() {
+  round_trip(&header("vp8", &parsed(), &key_frame()));
+  for (field, wrong) in [
+    ("frame_type", json!(1)),
+    ("version", json!(8)),
+    ("first_partition_size", json!(1 << 19)),
+    ("width", json!(1 << 14)),
+    ("vertical_scale", json!(4)),
+  ] {
+    assert!(
+      !reads_stream(&header("vp8", &parsed(), &with(key_frame(), field, wrong))),
+      "{field}"
+    );
+  }
+  // The frame tag's fields come together, and so do a dimension and its scale.
+  assert!(!reads_stream(&header(
+    "vp8",
+    &truncated(),
+    &without(key_frame(), "show_frame")
+  )));
+  assert!(!reads_stream(&header(
+    "vp8",
+    &parsed(),
+    &without(key_frame(), "vertical_scale")
+  )));
+  let tag = json!({"frame_type": 0, "version": 0, "show_frame": true, "first_partition_size": 4});
+  round_trip(&header("vp8", &truncated(), &tag));
+  round_trip(&header("vp8", &malformed(), &tag));
+  assert!(!reads_stream(&header("vp8", &parsed(), &tag)));
+  // A later version keeps its frame tag alone where the reader stopped at it.
+  let later = with(tag, "version", json!(5));
+  round_trip(&header("vp8", &unsupported(), &later));
+  assert!(!reads_stream(&header(
+    "vp8",
+    &unsupported(),
+    &with(key_frame(), "version", json!(5))
+  )));
+}
+
+#[test]
+fn the_box_holds_alone_and_beside_a_frame() {
+  let boxed = json!({ "configuration": configuration() });
+  round_trip(&header("vp9", &parsed(), &boxed));
+  round_trip(&header("vp8", &parsed(), &boxed));
+  let read: VpCodecConfigurationDetails = serde_json::from_value(configuration()).unwrap();
+  assert_eq!(
+    (read.profile(), read.bit_depth(), read.matrix_coefficients()),
+    (Some(2), Some(10), Some(9))
+  );
+  for (field, wrong) in [
+    ("flags", json!(1 << 24)),
+    ("bit_depth", json!(16)),
+    ("chroma_subsampling", json!(8)),
+  ] {
+    let record = with(configuration(), field, wrong);
+    assert!(
+      serde_json::from_value::<VpCodecConfigurationDetails>(record.clone()).is_err(),
+      "{field}"
+    );
+    assert!(
+      !reads_stream(&header("vp9", &parsed(), &json!({ "configuration": record }))),
+      "{field}"
+    );
+  }
+  // The three fields of one byte come together, and the fields in order.
+  let split = without(configuration(), "chroma_subsampling");
+  assert!(serde_json::from_value::<VpCodecConfigurationDetails>(split).is_err());
+  let gap = without(configuration(), "level");
+  assert!(serde_json::from_value::<VpCodecConfigurationDetails>(gap).is_err());
+  let cut = json!({ "configuration": {"version": 1, "flags": 0, "profile": 2} });
+  round_trip(&header("vp9", &truncated(), &cut));
+  assert!(!reads_stream(&header("vp9", &parsed(), &cut)));
+  round_trip(&header(
+    "vp9",
+    &unsupported(),
+    &json!({ "configuration": {"version": 0} }),
+  ));
+  // A frame comes after a box read whole, never after a cut one.
+  let both = with(key_frame(), "configuration", configuration());
+  round_trip(&header("vp8", &parsed(), &both));
+  assert!(!reads_stream(&header(
+    "vp8",
+    &parsed(),
+    &with(key_frame(), "configuration", json!({"version": 1}))
+  )));
+}
+
+#[test]
+fn a_box_of_a_newer_version_stands_beside_a_frame_and_an_empty_box_nowhere() {
+  // The review of revision 199: a newer reader may read a box of version 2 whole, with members that this version
+  // does not know, alone or before a frame (section 9); a box holds its version wherever it is read (section 8.8).
+  let newer = with(configuration(), "version", json!(2));
+  for (codec, frame) in [("vp8", key_frame()), ("vp9", vp9_key_frame())] {
+    for record in [newer.clone(), json!({"version": 2})] {
+      round_trip(&header(codec, &parsed(), &json!({ "configuration": record })));
+      round_trip(&header(
+        codec,
+        &parsed(),
+        &with(frame.clone(), "configuration", record.clone()),
+      ));
+      assert!(!reads_stream(&header(
+        codec,
+        &unsupported(),
+        &with(frame.clone(), "configuration", record)
+      )));
+    }
+    assert!(!reads_stream(&header(
+      codec,
+      &parsed(),
+      &with(frame.clone(), "configuration", json!({}))
+    )));
+    assert!(!reads_stream(&header(
+      codec,
+      &truncated(),
+      &json!({ "configuration": {} })
+    )));
+  }
+  assert!(serde_json::from_value::<VpCodecConfigurationDetails>(json!({})).is_err());
+}
+
+#[test]
+fn a_frame_after_a_box_of_a_newer_version_keeps_its_own_completeness() {
+  // The review of revision 200: a frame that this version reads keeps beside a newer box the completeness that it
+  // has alone, as an E-AC-3 record after a newer one does: a cut frame reads as cut, never as parsed, and a VP8 frame
+  // of a later version that stopped at its frame tag as an unsupported version.
+  let tag = json!({"frame_type": 0, "version": 0, "show_frame": true, "first_partition_size": 4});
+  let before = json!({
+    "profile": 0, "show_existing_frame": false, "frame_type": 0, "show_frame": true, "error_resilient_mode": false
+  });
+  for record in [with(configuration(), "version", json!(2)), json!({"version": 2})] {
+    for (codec, cut) in [("vp8", &tag), ("vp9", &before)] {
+      let details = with(cut.clone(), "configuration", record.clone());
+      assert!(!reads_stream(&header(codec, &parsed(), &details)), "{details}");
+      round_trip(&header(codec, &truncated(), &details));
+      round_trip(&header(codec, &malformed(), &details));
+    }
+    let later = with(with(tag.clone(), "version", json!(5)), "configuration", record);
+    round_trip(&header("vp8", &unsupported(), &later));
+  }
+}
+
+#[test]
+fn vp9_details_follow_the_branch_of_the_frame() {
+  round_trip(&header("vp9", &parsed(), &vp9_key_frame()));
+  let intra = json!({
+    "profile": 0, "show_existing_frame": false, "frame_type": 1, "show_frame": false, "error_resilient_mode": false,
+    "intra_only": true, "reset_frame_context": 0, "refresh_frame_flags": 1, "frame_width_minus_one": 319,
+    "frame_height_minus_one": 239, "render_and_frame_size_different": false
+  });
+  round_trip(&header("vp9", &parsed(), &intra));
+  // An intra-only frame of profile 0 has no color configuration, and a key frame no refresh flags.
+  assert!(!reads_stream(&header(
+    "vp9",
+    &parsed(),
+    &with(intra.clone(), "color_space", json!(1))
+  )));
+  assert!(!reads_stream(&header(
+    "vp9",
+    &parsed(),
+    &with(vp9_key_frame(), "refresh_frame_flags", json!(1))
+  )));
+  // Frames that hold no header keep nothing.
+  for (field, value) in [
+    ("show_existing_frame", json!(true)),
+    ("intra_only", json!(false)),
+    ("reserved_zero", json!(false)),
+    ("subsampling_x", json!(true)),
+  ] {
+    assert!(
+      !reads_stream(&header("vp9", &parsed(), &with(vp9_key_frame(), field, value))),
+      "{field}"
+    );
+  }
+  let shown = with(with(intra, "show_frame", json!(true)), "intra_only", json!(true));
+  assert!(!reads_stream(&header("vp9", &parsed(), &shown)));
+  // sRGB reads no range.
+  let srgb = with(vp9_key_frame(), "color_space", json!(7));
+  assert!(!reads_stream(&header("vp9", &parsed(), &srgb)));
+  round_trip(&header("vp9", &parsed(), &without(srgb, "color_range")));
+  // A cut inside the sync code keeps the fields before it, which need no byte after their own.
+  let before = json!({
+    "profile": 0, "show_existing_frame": false, "frame_type": 0, "show_frame": true, "error_resilient_mode": false
+  });
+  round_trip(&header("vp9", &truncated(), &before));
+  round_trip(&header("vp9", &malformed(), &before));
+  // The render flag shares a byte with the height, so a cut falls before the height and not between them.
+  let short = without(vp9_key_frame(), "render_and_frame_size_different");
+  assert!(!reads_stream(&header("vp9", &truncated(), &short)));
+  round_trip(&header("vp9", &truncated(), &without(short, "frame_height_minus_one")));
+  // A render size follows only its flag.
+  let rendered = with(vp9_key_frame(), "render_and_frame_size_different", json!(true));
+  assert!(!reads_stream(&header("vp9", &parsed(), &rendered)));
+  let rendered = with(
+    with(rendered, "render_width_minus_one", json!(3)),
+    "render_height_minus_one",
+    json!(3),
+  );
+  round_trip(&header("vp9", &parsed(), &rendered));
+}

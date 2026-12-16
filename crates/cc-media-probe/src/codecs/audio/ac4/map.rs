@@ -22,17 +22,19 @@
 //! read, so a cut header gives none of them; its warnings stand.
 
 use super::super::layout::{Positions, count, rate};
-use super::super::record::MapAudio;
 use super::constants::{
   BITSTREAM_VERSION, CONSTANT_BIT_RATE, FRAME_RATE_INDEX, FRAME_RATE_INDEXES, GROUP_SPEAKERS, LATEST_BITSTREAM_VERSION,
   OBSERVED_WARNINGS,
 };
 use super::parser::Ac4Header;
 use crate::Limit;
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::input::Budget;
 
-impl MapAudio for Ac4Header {
+impl MapHeader for Ac4Header {
+  type Output = AudioHeader;
+
   fn map(
     &self,
     complete: bool,

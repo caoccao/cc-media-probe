@@ -18,9 +18,9 @@
 //! ETSI TS 102 366 sections 4.3 and 4.4, annexes D, E and F: fixture assertions, the walk of an E-AC-3 access unit and
 //! the codec that the bit stream decides.
 
-use super::super::super::tests::{deliver, fixture, read, verify};
 use super::super::{Ac3Header, Format};
 use super::support::{changed, codes, speakers};
+use crate::codecs::reading::{deliver, fixture, read, verify};
 use crate::codecs::{Assembled, Framing};
 use crate::details::CodecDetails;
 use crate::model::Speaker::{

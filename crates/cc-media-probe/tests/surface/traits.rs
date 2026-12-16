@@ -179,6 +179,9 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
     details::vorbis::VorbisDetails,
     details::alac::AlacDetails,
     details::pcm::PcmDetails,
+    details::vp8::Vp8Details,
+    details::vp9::Vp9Details,
+    details::vp_codec_configuration::VpCodecConfigurationDetails,
   }
   let _: fn(details::aac::AacDetails) -> details::AacDetails = std::convert::identity;
   let _: fn(details::mpeg_audio::MpegAudioDetails) -> details::MpegAudioDetails = std::convert::identity;
@@ -198,6 +201,10 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
     details::audio_specific_configuration::AudioSpecificConfigurationDetails,
   ) -> details::AudioSpecificConfigurationDetails = std::convert::identity;
   let _: fn(details::opus::OpusDetails) -> details::OpusDetails = std::convert::identity;
+  let _: fn(details::vp8::Vp8Details) -> details::Vp8Details = std::convert::identity;
+  let _: fn(details::vp9::Vp9Details) -> details::Vp9Details = std::convert::identity;
+  let _: fn(details::vp_codec_configuration::VpCodecConfigurationDetails) -> details::VpCodecConfigurationDetails =
+    std::convert::identity;
   let _: fn(details::vorbis::VorbisDetails) -> details::VorbisDetails = std::convert::identity;
   let _: fn(details::alac::AlacDetails) -> details::AlacDetails = std::convert::identity;
   let _: fn(details::pcm::PcmDetails) -> details::PcmDetails = std::convert::identity;

@@ -19,7 +19,7 @@
 //! fields of each record from its first. The parser keeps what the stream's fields need, and the details' builder,
 //! which reads the same bytes again, keeps every record (`json-output.md` section 8.7).
 
-use super::super::record::Stop;
+use crate::codecs::reading::Stop;
 use crate::details::ac4::{
   Ac4PresentationValues, Ac4SubstreamGroupValues, Ac4SubstreamValues, Ac4TargetValues, Ac4Values,
 };

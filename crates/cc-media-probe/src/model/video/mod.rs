@@ -42,6 +42,8 @@ pub use chroma_format::{ChromaFormat, ChromaSubsampling};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use code_points::{CodePoint, ColorComponent};
 pub use color::{ColorDescription, ColorRange};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use constants::{COLOR_CODE_POINTS, UNSPECIFIED_CODE_POINT};
 pub use content_light_level::ContentLightLevel;
 pub use dynamic_range::{DynamicRange, DynamicRangeMark, DynamicRangeTransfer};
 pub use frame_rate_mode::FrameRateMode;

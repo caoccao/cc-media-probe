@@ -18,10 +18,9 @@
 //! ETSI TS 103 190-2 V1.3.1 and ETSI TS 103 190-1 V1.4.1: the values that their tables reserve or do not define, each
 //! of which warns and keeps the header, the value kept in the details.
 
-use super::super::super::record::{Fields, Mapped, Parser};
-use super::super::super::writer::Writer;
 use super::super::{Ac4Header, Format};
 use super::support::{Group, Presentation, Substream, codes, dsi, offered, part_one, version_one, whole, wrap};
+use crate::codecs::reading::{Fields, Mapped, Parser, Writer};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

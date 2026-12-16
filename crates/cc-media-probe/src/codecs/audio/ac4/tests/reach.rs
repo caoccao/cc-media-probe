@@ -20,11 +20,10 @@
 //! and whose most the bytes that it holds must not exceed, malformed at the field that shows it whatever the work after
 //! it allowed (plan section 7.4; the reviews of plan Phase 4, task 5, part 5d).
 
-use super::super::super::record::{Fields, Parser};
-use super::super::super::writer::Writer;
 use super::super::{Ac4Header, Format};
 use super::support::{Presentation, decided_at, details, dsi, limited, offered, whole, wrap};
 use crate::Limits;
+use crate::codecs::reading::{Fields, Parser, Writer};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

@@ -1,0 +1,15 @@
+description: VP codec configuration box of the binding's example vp09.02.10.10.01.09.16.09.01, BT.2100 PQ in the full range
+source: VP Codec ISO Media File Format Binding v1.0, VP Codec Configuration Box and Codecs Parameter String
+target: vp9
+representation: vp_codec_configuration_box
+context: 000000000c
+outcome: parsed
+length: 12
+---
+## webm-vp-codec-isobmff VP Codec Configuration Box: the full box's version and flags
+01 00 00 00             # version 1, flags 0
+## webm-vp-codec-isobmff VP Codec Configuration Box: VPCodecConfigurationRecord
+02 0a                   # profile 2, level 10 (level 1)
+a3                      # bitDepth 10, chromaSubsampling 1 (colocated), videoFullRangeFlag 1
+09 10 09                # colourPrimaries 9, transferCharacteristics 16 (ST 2084), matrixCoefficients 9
+00 00                   # codecInitializationDataSize 0

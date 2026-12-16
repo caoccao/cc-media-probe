@@ -18,11 +18,11 @@
 //! ETSI TS 102 366 annex E sections E.1.3.1 and E.2.8: program 0's channels from its syncframes and from the E-AC-3
 //! specific box, and the warnings of the substreams that give them.
 
-use super::super::super::tests::{fixture, read};
 use super::super::{Ac3Header, Format};
 use super::support::{changed, codes};
 use crate::Rational;
 use crate::codecs::Assembled;
+use crate::codecs::reading::{fixture, read};
 
 /// The independent substream 0 of `enhanced-ac3/dependent`, then its dependent substream once for each of `dependents`:
 /// the identification, the byte of `fscod` to `lfeon`, and the three bytes that hold `chanmap` (section E.1.2.2).

@@ -18,7 +18,7 @@
 //! ISO/IEC 11172-3 description section 2. Only the first 32 bits belong to the header.
 //! Detection separately checks runs of complete frames, including their spacing.
 
-use super::super::record::{Fields, Record, Stop};
+use crate::codecs::reading::{Fields, Record, Stop};
 use crate::details::mpeg_audio::MpegAudioValues;
 use crate::utilities::mpeg_audio::constants::{
   LAYER_BITS, MODE_BITS, MPEG_AUDIO_SYNCHRONIZATION_BITS, RATE_BITS, SAMPLE_RATE_BITS, VERSION_BITS,

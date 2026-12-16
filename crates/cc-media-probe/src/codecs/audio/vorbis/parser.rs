@@ -17,8 +17,8 @@
 
 //! Vorbis I sections 4.2.1, 4.2.2 and 4.3.9. The record starts at the first field of the codec header.
 
-use super::super::record::{Fields, Record, Stop};
 use super::constants::{CONTINUATION_SIZE, EXPONENT_BITS, SIGNATURE};
+use crate::codecs::reading::{Fields, Record, Stop};
 use crate::details::vorbis::VorbisValues;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

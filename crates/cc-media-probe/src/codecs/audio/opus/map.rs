@@ -18,16 +18,18 @@
 //! RFC 7845 sections 4 and 5.1, RFC 8486 sections 3.1 to 3.3 and 5.2 and the Opus ISO binding sections 4.3.2 and 4.4.
 
 use super::super::layout::{Assignment, count, vorbis_order};
-use super::super::record::MapAudio;
 use super::OpusHeader;
 use super::constants::{CLOCK, COMPONENTS, FAMILY, HIGHEST_ORDER, MAPPING, MINIMUM_PRE_SKIP, PAIR, PRE_SKIP};
 use crate::Limit;
 use crate::Rational;
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::details::opus::constants::MATRIX;
 use crate::input::Budget;
 
-impl MapAudio for OpusHeader {
+impl MapHeader for OpusHeader {
+  type Output = AudioHeader;
+
   fn map(
     &self,
     complete: bool,

@@ -17,11 +17,11 @@
 
 //! ETSI TS 102 114 V1.6.1, annex E section E.2.2.3: the DTS specific box, its end and what it maps to.
 
-use super::super::super::tests::fixture;
 use super::super::Format;
 use super::sizes::agrees_as;
 use super::support::{Writer, codes, declared, details, has_fields, limited, offered, packet};
 use crate::Limits;
+use crate::codecs::reading::fixture;
 use crate::codecs::{Assembled, Framing};
 
 /// A box of the fixture's fields with `construction`, `layout`, `representation`, `multiple`, `reserved_box`,

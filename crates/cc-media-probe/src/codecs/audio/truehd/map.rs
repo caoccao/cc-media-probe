@@ -23,7 +23,6 @@
 
 use super::super::immersive::Kinds;
 use super::super::layout::{count, rate};
-use super::super::record::MapAudio;
 use super::constants::{
   COPIED_PRESENTATION, COPIES, EIGHT_CHANNEL_CARRIAGE_MASK, EIGHT_CHANNEL_CARRIAGE_SHIFT, EIGHT_CHANNEL_COPY,
   EIGHT_CHANNEL_LAST_SUBSTREAM, MULTICHANNEL_TYPE, PEAK_DATA_RATE_DIVISOR, PERMITTED_CARRIAGES, RATE, RESERVED,
@@ -35,6 +34,7 @@ use super::immersive::immersive;
 use super::layout::{eight_channel, six_channel_count};
 use super::parser::{Format, TrueHdHeader};
 use crate::Limit;
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::details::truehd::TrueHdValues;
 use crate::details::truehd::constants::SIXTEEN_CHANNEL_PRESENTATION;
@@ -56,7 +56,9 @@ struct Codes {
   eight: u8,
 }
 
-impl MapAudio for TrueHdHeader {
+impl MapHeader for TrueHdHeader {
+  type Output = AudioHeader;
+
   fn map(
     &self,
     _complete: bool,

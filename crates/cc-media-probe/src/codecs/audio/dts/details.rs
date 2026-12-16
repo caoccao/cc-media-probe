@@ -18,9 +18,9 @@
 //! The typed details of what the parser read: the core frame header's and the first extension substream's fields,
 //! with its presentations and assets, or the DTS specific box's, each record charged to retained data.
 
-use super::super::record::BuildDetails;
 use super::parser::DtsHeader;
 use crate::Limit;
+use crate::codecs::reading::BuildDetails;
 use crate::details::{CodecDetails, DtsAsset, DtsDetails, DtsPresentation};
 use crate::input::Budget;
 

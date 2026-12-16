@@ -20,7 +20,6 @@
 //! and 3.4.13), and program 0's channels; a syncframe's own rate and the box's `data_rate` stay in the details.
 
 use super::super::layout::{Positions, rate};
-use super::super::record::MapAudio;
 use super::constants::{
   AC3_BIT_RATE, AC3_RATE, AC3_RESERVED, AC3_SIZE, DEPENDENT_BLOCKS, DEPENDENT_RATE, ENHANCED_CHANNEL_MAP,
   ENHANCED_CHANNELS, ENHANCED_DEPENDENTS, ENHANCED_IDENTIFICATION, ENHANCED_RATE, ENHANCED_RESERVED, ENHANCED_SIZE,
@@ -29,6 +28,7 @@ use super::constants::{
 use super::layout::{coded_channels, map_channels};
 use super::parser::{Ac3Header, Family};
 use crate::Limit;
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::details::ac3::constants::SIX_BLOCKS;
 use crate::details::enhanced_ac3::EnhancedAc3SubstreamValues;
@@ -36,7 +36,9 @@ use crate::input::Budget;
 use crate::utilities::ac3::constants::{AC3_RESERVED_RATE, LARGEST_AC3_BSID, LARGEST_ENHANCED_STREAM_AC3_BSID};
 use crate::utilities::ac3::{frame_words, nominal_kilobits, sample_rate};
 
-impl MapAudio for Ac3Header {
+impl MapHeader for Ac3Header {
+  type Output = AudioHeader;
+
   fn map(
     &self,
     complete: bool,

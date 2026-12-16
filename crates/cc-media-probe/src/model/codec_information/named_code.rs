@@ -21,6 +21,8 @@
 use std::fmt;
 
 use crate::form_record::form_record;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::{Limit, input::Budget};
 
 form_record! {
   /// The shape that `Profile`, `Level` and `Tier` share: the specification's name and the coded value as written,
@@ -133,19 +135,33 @@ impl Tier {
 }
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-impl Profile {
-  /// An audio profile with its optional specification name and its optional coded value, written in decimal, each
-  /// charged once to the result: DTS names a core frame's profile without a coded value.
-  pub(crate) fn audio(
-    name: Option<&str>,
-    code: Option<u64>,
-    budget: &mut crate::input::Budget,
-  ) -> Result<Self, crate::Limit> {
+impl NamedCode {
+  /// The optional specification name and the optional coded value, written in decimal, each charged once to `budget`.
+  fn retained(name: Option<&str>, code: Option<u64>, budget: &mut Budget) -> Result<Self, Limit> {
     let code = code.map(crate::utilities::decimal);
-    Ok(Self(NamedCode {
+    Ok(Self {
       name: name.map(|value| budget.try_retain_copy(value)).transpose()?,
       code: code.map(|value| budget.try_retain_copy(&value)).transpose()?,
-    }))
+    })
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Profile {
+  /// A profile with its optional specification name and its optional coded value, written in decimal, each charged
+  /// once to the result: DTS names a core frame's profile without a coded value, and VP9 numbers its profiles without
+  /// naming them.
+  pub(crate) fn retained(name: Option<&str>, code: Option<u64>, budget: &mut Budget) -> Result<Self, Limit> {
+    NamedCode::retained(name, code, budget).map(Self)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Level {
+  /// A level with its optional specification name, such as "4.1", and its optional coded value, written in decimal,
+  /// such as `41`, each charged once to the result.
+  pub(crate) fn retained(name: Option<&str>, code: Option<u64>, budget: &mut Budget) -> Result<Self, Limit> {
+    NamedCode::retained(name, code, budget).map(Self)
   }
 }
 

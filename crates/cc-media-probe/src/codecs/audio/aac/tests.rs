@@ -18,14 +18,11 @@
 //! ISO/IEC 14496-3 description sections 2 to 4, RFC 6416 section 7.4.1,
 //! ISO/IEC 13818-7 description section 2 and US 7,039,850 B2 columns 4 and 5.
 
-use super::super::{
-  record::{Fields, Mapped},
-  tests::{assemble, fixture, read, verify},
-};
 use super::{
   AacHeader,
   Format::{Adts, AudioSpecificConfiguration},
 };
+use crate::codecs::reading::{Fields, Mapped, assemble, fixture, read, verify};
 use crate::codecs::{Assembled, Framing};
 use crate::details::{AacDetails, CodecDetails};
 use crate::model::Speaker;

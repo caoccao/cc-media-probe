@@ -17,9 +17,9 @@
 
 //! Typed details from the fields established so far. Vorbis I sections 4.2.1, 4.2.2 and 4.3.9.
 
-use super::super::record::BuildDetails;
 use super::parser::VorbisHeader;
 use crate::Limit;
+use crate::codecs::reading::BuildDetails;
 use crate::details::{CodecDetails, VorbisDetails};
 use crate::input::Budget;
 

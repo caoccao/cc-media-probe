@@ -18,9 +18,9 @@
 //! The typed details of what the parser read: an AC-3 header's fields, or an E-AC-3 stream's substreams, each charged
 //! to retained data.
 
-use super::super::record::BuildDetails;
 use super::parser::{Ac3Header, Family};
 use crate::Limit;
+use crate::codecs::reading::BuildDetails;
 use crate::details::{Ac3Details, CodecDetails, EnhancedAc3Details, EnhancedAc3Substream, ac3::Ac3Values};
 use crate::input::Budget;
 

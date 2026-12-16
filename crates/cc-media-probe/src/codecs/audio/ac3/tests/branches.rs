@@ -18,10 +18,10 @@
 //! Every branch of the bit stream information (ETSI TS 102 366, section 4.3.2, annex E section E.1.2.2) and of the
 //! E-AC-3 specific box (annex F section F.6.1), from packed fields.
 
-use super::super::super::tests::read;
 use super::super::{Ac3Header, Format};
 use super::support::speakers;
 use crate::codecs::Assembled;
+use crate::codecs::reading::read;
 use crate::details::CodecDetails;
 use crate::model::Speaker::{FrontLeft, FrontRight};
 

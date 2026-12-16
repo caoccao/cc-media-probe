@@ -22,9 +22,9 @@
 //! by the sizes that they state, which must fit the frame (the maintainer's choices at plan Phase 4, task 5, part 5c).
 //! A packet holds one frame; a stream ends the header after its first extension substream, or at the next frame.
 
-use super::super::record::{Fields, Record, Stop};
 use super::constants::CHARGE;
 use super::extent::Extent;
+use crate::codecs::reading::{Fields, Record, Stop};
 use crate::details::dts::constants::MOST_ENTRIES;
 use crate::details::dts::{DtsAssetValues, DtsPresentationValues, DtsValues};
 use crate::utilities::BitRemainder;

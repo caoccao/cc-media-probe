@@ -80,6 +80,13 @@ impl ChromaSubsampling {
   pub fn vertical(&self) -> u64 {
     self.vertical
   }
+
+  /// The subsampling of a header's stored factors, such as VP9's `subsampling_x` and `subsampling_y` of its 4:4:0
+  /// format, which no named chroma format describes.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn of_factors(horizontal: u64, vertical: u64) -> ChromaSubsampling {
+    ChromaSubsampling { horizontal, vertical }
+  }
 }
 
 #[cfg(test)]

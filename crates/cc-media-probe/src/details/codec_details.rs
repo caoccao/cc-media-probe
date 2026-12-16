@@ -69,6 +69,10 @@ details_enumeration! {
     Alac(crate::details::AlacDetails) => crate::codec::ALAC_NAME,
     /// Fields of the PCM codec header.
     Pcm(crate::details::PcmDetails) => crate::codec::PCM_NAME,
+    /// Fields of the VP8 codec header: a key frame's uncompressed data chunk, or the VP codec configuration box.
+    Vp8(crate::details::Vp8Details) => crate::codec::VP8_NAME,
+    /// Fields of the VP9 codec header: a frame's uncompressed header, or the VP codec configuration box.
+    Vp9(crate::details::Vp9Details) => crate::codec::VP9_NAME,
   }
 }
 
@@ -96,6 +100,8 @@ impl CodecDetails {
           | (CodecDetails::Vorbis(_), Some(Codec::Vorbis))
           | (CodecDetails::Alac(_), Some(Codec::Alac))
           | (CodecDetails::Pcm(_), Some(Codec::Pcm))
+          | (CodecDetails::Vp8(_), Some(Codec::Vp8))
+          | (CodecDetails::Vp9(_), Some(Codec::Vp9))
       )
   }
 
@@ -117,6 +123,8 @@ impl CodecDetails {
       CodecDetails::Vorbis(vorbis) => vorbis.fits_status(status),
       CodecDetails::Alac(alac) => alac.fits_status(status),
       CodecDetails::Pcm(pcm) => pcm.fits_status(status),
+      CodecDetails::Vp8(value) => value.fits_status(status),
+      CodecDetails::Vp9(value) => value.fits_status(status),
       CodecDetails::Unrecognized(_) => true,
     }
   }

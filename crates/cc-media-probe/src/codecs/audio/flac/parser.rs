@@ -426,6 +426,7 @@ impl Walk<'_> {
       continuation,
       established,
       examined,
+      waited_at: None,
     }
   }
 
@@ -464,6 +465,7 @@ impl Walk<'_> {
       continuation,
       established,
       examined,
+      waited_at: None,
     }
   }
 }
