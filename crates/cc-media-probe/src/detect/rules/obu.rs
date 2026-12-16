@@ -24,15 +24,16 @@
 //! asked, which read two empty temporal delimiters followed by a sequence header and a frame identify at `High`, a
 //! sequence header of the second temporal unit.
 
-use crate::detect::constants::video::{
-  LARGEST_SIZE_BYTES, LARGEST_SIZE_VALUE, OBU_EXTENSION_RESERVED_BITS, OBU_EXTENSION_SKIPPED_BITS, OBU_FRAME_TYPES,
-  OBU_RUN, OBU_SEQUENCE_HEADER, OBU_TEMPORAL_DELIMITER, OBU_TYPE_BITS, OBU_VALID_TYPES, SIZE_CONTINUES,
-  SIZE_VALUE_BITS, SMALLEST_OBU,
-};
+use crate::detect::constants::video::{OBU_EXTENSION_SKIPPED_BITS, OBU_RUN, OBU_VALID_TYPES, SMALLEST_OBU};
 use crate::detect::evaluation::Evaluation;
 use crate::detect::fields::{Fields, Verdict};
 use crate::detect::run::{Shape, Unit, run};
 use crate::detect::view::View;
+use crate::utilities::av1::constants::{
+  LARGEST_SIZE_BYTES, OBU_EXTENSION_RESERVED_BITS, OBU_FRAME_TYPES, OBU_SEQUENCE_HEADER, OBU_TEMPORAL_DELIMITER,
+  OBU_TYPE_BITS, SIZE_CONTINUES,
+};
+use crate::utilities::av1::{SizeStep, size_step};
 
 /// AV1: a run of OBUs that starts with an empty temporal delimiter, its only one, and holds a sequence header before
 /// any frame.
@@ -125,18 +126,14 @@ enum Size {
 fn obu_size(view: &View, at: usize) -> Size {
   let mut value = 0_u64;
   let bytes = view.available(at, LARGEST_SIZE_BYTES);
-  for (count, byte) in bytes.iter().enumerate() {
-    let shift = SIZE_VALUE_BITS.saturating_mul(u32::try_from(count).unwrap_or(u32::MAX));
-    value |= u64::from(byte & !SIZE_CONTINUES).checked_shl(shift).unwrap_or_default();
-    if value > LARGEST_SIZE_VALUE {
-      return Size::Invalid;
+  for (count, &byte) in bytes.iter().enumerate() {
+    match size_step(value, byte, count) {
+      SizeStep::More(more) => value = more,
+      SizeStep::Whole(whole) => {
+        return usize::try_from(whole).map_or(Size::Invalid, |whole| Size::Whole(whole, count.saturating_add(1)));
+      }
+      SizeStep::Invalid => return Size::Invalid,
     }
-    if byte & SIZE_CONTINUES == 0 {
-      return usize::try_from(value).map_or(Size::Invalid, |value| Size::Whole(value, count.saturating_add(1)));
-    }
-  }
-  if bytes.len() >= LARGEST_SIZE_BYTES {
-    return Size::Invalid;
   }
   Size::Cut {
     least: usize::try_from(value).unwrap_or(usize::MAX),

@@ -27,7 +27,7 @@ mod string;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use constants::{EIGHT_BITS, FIRST_HIGH_DEPTH_PROFILE};
+pub(crate) use constants::FIRST_HIGH_DEPTH_PROFILE;
 pub(crate) use map::normalized;
 pub(crate) use reader::VpConfiguration;
 pub(crate) use rules::VpCodec;

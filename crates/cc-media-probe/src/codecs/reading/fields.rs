@@ -72,6 +72,11 @@ pub(crate) trait MapHeader {
     findings: &mut Vec<CodecFinding>,
     budget: Option<&mut Budget>,
   ) -> Result<Self::Output, Limit>;
+
+  /// The warnings of the fields that a header of a version that this version does not read keeps, beside the finding
+  /// that names the version: none, unless fields before the version have rules of their own, as an AV1 record's do
+  /// before its sequence header's reserved profile (the review of revision 203 of plan Phase 4, task 6, part 6b).
+  fn map_version(&self, _findings: &mut Vec<CodecFinding>) {}
 }
 
 /// The codec-specific fields and rules for a record.
@@ -152,6 +157,7 @@ pub(crate) trait Fields: BuildDetails + MapHeader + Copy + Default + Eq {
       }
       Assembled::UnsupportedVersion => {
         findings.push(CodecFinding::ConfigurationVersionUnsupported);
+        self.map_version(&mut findings);
         None
       }
       _ => Some(
@@ -260,7 +266,11 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
       save(&record, established);
       result = established.suffix(input.1, &mut record);
     }
-    let waited_at = matches!(result, Err(Stop::Hold(_))).then(|| record.position());
+    let waited_at = match result {
+      Err(Stop::Hold(_)) => Some(record.position()),
+      Err(Stop::Resume(_)) => record.waited,
+      _ => None,
+    };
     let outcome = match result {
       Ok(()) if established.partial() => Outcome::PartiallyParsedByDesign(()),
       Ok(()) => Outcome::Parsed(established),
@@ -274,8 +284,11 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
       Err(Stop::Version) => Outcome::UnsupportedVersion,
       Err(Stop::Malformed) => Outcome::Malformed,
       Err(Stop::Absent) => {
-        // What the packet held establishes nothing: a later packet starts afresh.
-        established = continuation;
+        // What the packet held establishes nothing, nor any place in it: a later packet starts afresh, from its first
+        // byte, as a walk over the units of a packet, such as AV1's OBUs, keeps no place of one in the next (plan
+        // Phase 4, task 6, part 6b).
+        established = Values::initial(input.1);
+        saved = established;
         Outcome::NoHeaderPresent
       }
     };

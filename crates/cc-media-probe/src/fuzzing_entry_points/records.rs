@@ -46,6 +46,16 @@ pub(super) fn routed<Header: Fields>(
   }
 }
 
+/// `reached`, or a mismatch of `parser` where `reached` reached its parser and `holds`, the check of the codecs
+/// parameter that the header gives, does not hold.
+pub(super) fn with_codec_string(reached: Reached, parser: Parser, holds: impl FnOnce() -> bool) -> Reached {
+  if reached.parser().is_none() || holds() {
+    reached
+  } else {
+    Reached::at(parser, MISMATCH, Vec::new())
+  }
+}
+
 /// Runs `rest`, a context and the bytes, through `Header`'s reader in `format`, once whole and once a byte at a time,
 /// and checks the mapping of what it established with `holds` and the diagnostics' codes.
 pub(super) fn check<Header: Fields>(

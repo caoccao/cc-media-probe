@@ -38,10 +38,12 @@ The library's manifest declares the three required features with each example's 
 
 ## 2. Building and running them
 
-- **Every example, with every feature:** `cargo build --examples --all-features -p cc-media-probe`. `node scripts/check.ts` lints them that way and runs the tests of the quick start and of `dump_tags`.
-- **Every combination of features:** `cargo hack build --all-targets --feature-powerset -p cc-media-probe` builds each example wherever its required features are on, so an example that uses a feature it does not declare fails in the combination that lacks it. CI's feature-combination job runs that build for every crate, the tests included, and documents every combination (plan section 9.8); the tarball job of plan section 9.7 runs each example with exactly its required features.
-- **One example:** `cargo run -p cc-media-probe --example list_streams`, adding `--features serde`, `--features tokio` or `--features futures-io` for the three that need one.
-- **The tests of the quick start and of `dump_tags`:** `cargo test -p cc-media-probe --features serde --example list_streams --example dump_tags`.
+Every command builds the release version, as every command of the repository does (the maintainer's rule of 2026-12-16, which `CLAUDE.md` states).
+
+- **Every example, with every feature:** `cargo build --release --examples --all-features -p cc-media-probe`. `node scripts/check.ts` lints them that way and runs the tests of the quick start and of `dump_tags`.
+- **Every combination of features:** `cargo hack build --release --all-targets --feature-powerset -p cc-media-probe` builds each example wherever its required features are on, so an example that uses a feature it does not declare fails in the combination that lacks it. CI's feature-combination job runs that build for every crate, the tests included, and documents every combination (plan section 9.8); the tarball job of plan section 9.7 runs each example with exactly its required features.
+- **One example:** `cargo run --release -p cc-media-probe --example list_streams`, adding `--features serde`, `--features tokio` or `--features futures-io` for the three that need one.
+- **The tests of the quick start and of `dump_tags`:** `cargo test --release -p cc-media-probe --features serde --example list_streams --example dump_tags`.
 
 An example reads the file that its scenario names, such as `movie.mkv`, from the working directory.
 

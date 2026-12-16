@@ -20,7 +20,7 @@
 //! fields as the bitstream does (field guide section 5), so every field here has the bitstream's provenance, and the
 //! container sets them beside its own declarations by the field guide's precedence (plan Phase 4, task 6).
 
-use crate::model::{ChromaFormat, ColorDescription, Level, Profile, Size};
+use crate::model::{ChromaFormat, ColorDescription, Level, Profile, Rational, Size, Tier};
 
 /// The normalized video fields that a codec header states.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -29,6 +29,8 @@ pub(crate) struct VideoHeader {
   pub(crate) profile: Option<Profile>,
   /// The coded level and, where specified, its name.
   pub(crate) level: Option<Level>,
+  /// The coded tier and, where specified, its name.
+  pub(crate) tier: Option<Tier>,
   /// The dimensions of the coded frame, in pixels, where the header describes a whole frame.
   pub(crate) coded_size: Option<Size>,
   /// The dimensions of the frame that the decoder outputs before any container cropping, in pixels.
@@ -39,4 +41,6 @@ pub(crate) struct VideoHeader {
   pub(crate) chroma_format: Option<ChromaFormat>,
   /// The ITU-T H.273 code points and the range that the header states.
   pub(crate) color: Option<ColorDescription>,
+  /// The constant frame rate that the header states, in frames per second.
+  pub(crate) frame_rate: Option<Rational>,
 }

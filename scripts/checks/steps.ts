@@ -17,12 +17,14 @@
 
 // The commands of the check runner's steps.
 
+import { RELEASE } from './constants.ts';
+
 /** Runs the scripts' own tests with the built-in test runner; the test files follow. */
 export const SCRIPT_TESTS_ARGUMENTS = ['--test'];
 /** Checks the formatting of every crate. */
 export const FORMATTING_ARGUMENTS = ['fmt', '--all', '--check'];
 /** Lints every target of every crate with every feature. */
-export const LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', '--workspace', '--all-targets', '--all-features'];
+export const LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', RELEASE, '--workspace', '--all-targets', '--all-features'];
 /** Names the manifest of a workspace other than the root's; its path follows. */
 export const MANIFEST_PATH_OPTION = '--manifest-path';
 /** Checks the formatting of the fuzz workspace, which `--all` leaves out, since the root workspace excludes it; the
@@ -31,22 +33,23 @@ export const FUZZ_FORMATTING_ARGUMENTS = ['fmt', '--check'];
 /** Lints every target of the fuzz workspace with the root's pinned stable release, which needs none of the `-Z`
  * flags that cargo-fuzz passes; the manifest follows. The scheduled fuzz workflow builds and runs the targets with
  * the workspace's nightly (the maintainer's choice on 2026-12-08, plan Phase 3, task 20). */
-export const FUZZ_LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', '--all-targets'];
+export const FUZZ_LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', RELEASE, '--all-targets'];
 /** The library's test target of the truncation and mutation sweeps, which Cargo builds, tests and lints only where a
  * command names it, since it is `test = false` and `--all-targets` passes over such a target (plan Phase 3, task 19). */
 const ROBUSTNESS_TEST = ['--test', 'robustness'];
 /** The sweeps' target in its package. */
 const ROBUSTNESS_TARGET = ['--package', 'cc-media-probe', ...ROBUSTNESS_TEST];
 /** Lints the sweeps' target with every feature. */
-export const ROBUSTNESS_LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', '--all-features', ...ROBUSTNESS_TARGET];
-/** Runs the sweeps in release with every feature, once, since a debug build takes about ten times as long. */
-export const ROBUSTNESS_ARGUMENTS = ['test', '--quiet', '--locked', '--release', '--all-features', ...ROBUSTNESS_TARGET];
+export const ROBUSTNESS_LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', RELEASE, '--all-features', ...ROBUSTNESS_TARGET];
+/** Runs the sweeps with every feature, once. */
+export const ROBUSTNESS_ARGUMENTS = ['test', '--quiet', '--locked', RELEASE, '--all-features', ...ROBUSTNESS_TARGET];
 /** Runs every test of every crate. */
-export const TESTS_ARGUMENTS = ['test', '--quiet', '--locked', '--workspace', '--all-features'];
+export const TESTS_ARGUMENTS = ['test', '--quiet', '--locked', RELEASE, '--workspace', '--all-features'];
 /** The library alone, without its default feature `zlib` and with every other feature, which a selected package
  * that depends on the library with its default features would turn back on (`docs/design/test-kit.md` section 4.3). */
 const LIBRARY_WITHOUT_ZLIB = [
   '--locked',
+  RELEASE,
   '--package',
   'cc-media-probe',
   '--no-default-features',
@@ -61,13 +64,15 @@ export const ROBUSTNESS_LINTS_WITHOUT_ZLIB_ARGUMENTS = ['clippy', '--quiet', ...
  * golden tests, which require the feature (plan Phase 3, task 14). */
 export const TESTS_WITHOUT_ZLIB_ARGUMENTS = ['test', '--quiet', ...LIBRARY_WITHOUT_ZLIB];
 /** Builds the documentation of every crate. */
-export const DOCUMENTATION_ARGUMENTS = ['doc', '--quiet', '--locked', '--workspace', '--no-deps', '--all-features'];
-/** Packages both published crates in one command, with their verification builds (Appendix C.2.1, step 3). The
+export const DOCUMENTATION_ARGUMENTS = ['doc', '--quiet', '--locked', RELEASE, '--workspace', '--no-deps', '--all-features'];
+/** Packages both published crates in one command (Appendix C.2.1, step 3), without the build that verifies each
+ * package, since `cargo package` builds it in the debug version alone (the maintainer's choice on 2026-12-16). The
  * support crates are never selected. Uncommitted changes are allowed, so that the check runs before a commit. */
 export const JOINT_PACKAGING_ARGUMENTS = [
   'package',
   '--quiet',
   '--locked',
+  '--no-verify',
   '--allow-dirty',
   '--package',
   'cc-media-probe',
@@ -104,6 +109,7 @@ export const COVERAGE_ARGUMENTS = [
   'llvm-cov',
   '--quiet',
   '--locked',
+  RELEASE,
   '--workspace',
   '--all-features',
   '--lcov',

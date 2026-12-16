@@ -20,31 +20,9 @@
 
 use super::parser::DtsHeader;
 use crate::Limit;
-use crate::codecs::reading::BuildDetails;
+use crate::codecs::reading::{BuildDetails, charged, filled};
 use crate::details::{CodecDetails, DtsAsset, DtsDetails, DtsPresentation};
 use crate::input::Budget;
-
-/// The records of `records` up to the last that holds a field.
-fn filled<Record: Default + PartialEq>(records: &[Record]) -> &[Record] {
-  let count = records
-    .iter()
-    .rposition(|record| *record != Record::default())
-    .map_or(0, |last| last.saturating_add(1));
-  records.get(..count).unwrap_or_default()
-}
-
-/// The records of `filled`, each charged to retained data.
-fn charged<Values: Copy, Item: 'static>(
-  filled: &[Values],
-  budget: &mut Budget,
-  item: impl Fn(Values) -> Item,
-) -> Result<Vec<Item>, Limit> {
-  let each = u64::try_from(size_of::<Item>()).unwrap_or(u64::MAX);
-  budget.charge_retained(each.saturating_mul(u64::try_from(filled.len()).unwrap_or(u64::MAX)))?;
-  let mut kept = budget.try_list(filled.len())?;
-  kept.extend(filled.iter().copied().map(item));
-  Ok(kept)
-}
 
 impl BuildDetails for DtsHeader {
   fn details(&self, _: &[u8], budget: &mut Budget, _: usize) -> Result<CodecDetails, Limit> {

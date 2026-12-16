@@ -18,6 +18,8 @@
 // Programs, arguments, limits and messages of a fuzz run (plan section 9.5, `docs/design/test-kit.md` sections 6.4
 // and 6.5).
 
+import { RELEASE } from '../constants.ts';
+
 /** The fuzz workspace, relative to the repository root, by component. */
 export const FUZZ_WORKSPACE = ['fuzz'];
 /** The fuzz workspace's manifest, relative to the repository root, by component (plan section 9.5). */
@@ -35,6 +37,7 @@ export const SEED_CHECK_ARGUMENTS = [
   'test',
   '--quiet',
   '--locked',
+  RELEASE,
   '--package',
   'cc-media-probe',
   '--all-features',

@@ -61,26 +61,8 @@ pub(crate) fn shape(values: &VpCodecConfigurationValues) -> Shape {
   if fields == Shape::Empty { Shape::Invalid } else { fields }
 }
 
-/// The shape of a box's fields, `Empty` where the details hold no box, beside a frame's: either alone, or a frame's
-/// after a box read whole, which a newer reader may have done with a box of a newer version, whatever members this
-/// version knows of it (`json-output.md` section 9). A frame after a newer box keeps the completeness that it has
-/// alone, as an E-AC-3 record after a newer one does: whole, it reads as the newer version does, and cut, or stopped
-/// at a later frame version, as it does alone (the review of revision 200 of plan Phase 4, task 6, part 6a).
-pub(crate) fn combined(configuration: Shape, frame: Shape) -> Shape {
-  match (configuration, frame) {
-    (Shape::Invalid, _) | (_, Shape::Invalid) => Shape::Invalid,
-    (configuration, Shape::Empty) => configuration,
-    (Shape::Empty | Shape::Complete, frame)
-    | (Shape::Future { .. }, frame @ (Shape::Prefix | Shape::Future { .. })) => frame,
-    (Shape::Future { .. }, Shape::Complete) => Shape::Future { stopped: false },
-    _ => Shape::Invalid,
-  }
-}
-
 /// Whether the record follows the rules of its own members, alone as inside its details.
 #[cfg(feature = "serde")]
 pub(super) fn check_alone(values: &VpCodecConfigurationValues) -> Result<(), &'static str> {
-  (shape(values) != Shape::Invalid)
-    .then_some(())
-    .ok_or(super::constants::RECORD_MESSAGE)
+  shape(values).alone(super::constants::RECORD_MESSAGE)
 }

@@ -27,11 +27,12 @@
 use super::Vp9Frame;
 use super::constants::{
   COLOR_SPACE, COLOR_SPACE_MATRICES, COLOR_SPACE_PROFILE, IMPLIED_COLOR_SPACE, RESERVED, RESERVED_COLOR_SPACE,
-  SUBSAMPLING, TEN_BITS, TWELVE_BITS,
+  SUBSAMPLING,
 };
 use crate::Limit;
 use crate::codecs::video::color::described;
-use crate::codecs::video::vp_codec_configuration::{EIGHT_BITS, FIRST_HIGH_DEPTH_PROFILE};
+use crate::codecs::video::constants::{EIGHT_BITS, TEN_BITS, TWELVE_BITS};
+use crate::codecs::video::vp_codec_configuration::FIRST_HIGH_DEPTH_PROFILE;
 use crate::codecs::{CodecFinding, VideoHeader};
 use crate::details::vp9::constants::{KEY_FRAME, RGB_COLOR_SPACE};
 use crate::input::Budget;
@@ -103,7 +104,7 @@ pub(super) fn frame(
   } else {
     values
       .ten_or_twelve_bit
-      .map(|twelve| if twelve { TWELVE_BITS } else { TEN_BITS })
+      .map(|twelve| u64::from(if twelve { TWELVE_BITS } else { TEN_BITS }))
   };
   let size = values
     .frame_width_minus_one

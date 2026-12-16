@@ -48,6 +48,7 @@
 //! a tag in plan Phase 9, as the maintainer chose for task 15 on 2026-12-01.
 
 pub(crate) mod ac3;
+pub(crate) mod av1;
 mod constants;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod crc32;

@@ -15,20 +15,21 @@
 * limitations under the License.
 */
 
-//! Codec targets of the VP family's records (test kit sections 6.2 and 6.3): a packet that starts with a VP8 or VP9
-//! frame, or the `vpcC` box of its ISO sample entry, through the record check that every codec target shares, with the
-//! video mapping's own rules and the form of the codecs string. Every carriage of plan section 4.3 delivers a frame in
-//! a packet; a stream of frames, which states no boundary between them, is read too, and is malformed where its first
-//! frame holds no header.
+//! Codec targets of the video records (test kit sections 6.2 and 6.3): a packet that starts with a VP8 or VP9 frame,
+//! or the `vpcC` box of its ISO sample entry, and AV1's temporal units of OBUs, in packets or a stream, or its
+//! configuration record, through the record check that every codec target shares, with the video mapping's own rules
+//! and the form of the codecs string. Every carriage of plan section 4.3 delivers a VP frame in a packet; a stream of
+//! frames, which states no boundary between them, is read too, and is malformed where its first frame holds no header.
 
 use super::constants::{
-  CODE_SEPARATOR, MISMATCH, VIDEO_BIT_DEPTHS, VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH,
-  VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
+  AV1_CODEC_STRING_ELEMENTS, AV1_CODEC_STRING_ENTRY, AV1_CONFIGURATION_RECORD, AV1_ROUTES, CODE_SEPARATOR,
+  VIDEO_BIT_DEPTHS, VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
 };
 use super::encoding::decode_context;
-use super::records::routed;
+use super::records::{routed, with_codec_string};
 use super::{Parser, Reached};
 use crate::codecs::reading::{Mapped, Parser as RecordParser};
+use crate::codecs::video::av1::{self, Av1Header};
 use crate::codecs::video::vp_header::{Format, VpFrame, VpHeader, codec_string};
 use crate::codecs::video::vp8::Vp8Frame;
 use crate::codecs::video::vp9::Vp9Frame;
@@ -47,14 +48,17 @@ pub fn vp9(input: &[u8]) -> Reached {
   family::<Vp9Frame>(input, Parser::Vp9)
 }
 
+/// Runs a packet or a stream of AV1 temporal units, or an AV1 codec configuration record.
+#[must_use]
+pub fn av1_codec(input: &[u8]) -> Reached {
+  let reached = routed::<Av1Header>(input, Parser::Av1Codec, AV1_ROUTES, av1_holds);
+  with_codec_string(reached, Parser::Av1Codec, || av1_codec_string_holds(input))
+}
+
 /// Runs `input` through the reader of `Frame`'s codec, a frame in a packet or a box, and checks its codecs string.
 fn family<Frame: VpFrame>(input: &[u8], parser: Parser) -> Reached {
   let reached = routed::<VpHeader<Frame>>(input, parser, VP_ROUTES, video_holds::<Frame>);
-  if reached.parser().is_none() || codec_string_holds::<Frame>(input) {
-    reached
-  } else {
-    Reached::at(parser, MISMATCH, Vec::new())
-  }
+  with_codec_string(reached, parser, || codec_string_holds::<Frame>(input))
 }
 
 /// What the mapping of a record of the VP family holds: the details fit the header's status and are its codec's, no
@@ -74,6 +78,47 @@ fn video_holds<Frame: VpFrame>(mapped: &Mapped, ending: &Assembled<VpHeader<Fram
       .coded_size
       .is_none_or(|size| size.width() > 0 && size.height() > 0)
     && video.bit_depth.is_none_or(|depth| VIDEO_BIT_DEPTHS.contains(&depth))
+}
+
+/// What the mapping of an AV1 header holds: the details fit the header's status and are AV1's, no audio field is
+/// given, a coded size is the visible size, a bit depth is 8, 10 or 12, and a frame rate is above 0.
+fn av1_holds(mapped: &Mapped, ending: &Assembled<Av1Header, ()>, _parser: Parser) -> bool {
+  let CodecDetails::Av1(details) = &mapped.details else {
+    return false;
+  };
+  let video = &mapped.video;
+  details.fits_status(&ending.status())
+    && mapped.audio == AudioHeader::default()
+    && video.coded_size.is_none_or(|size| Some(size) == video.visible_size)
+    && video.bit_depth.is_none_or(|depth| VIDEO_BIT_DEPTHS.contains(&depth))
+    && video.frame_rate.is_none_or(|rate| rate.numerator() > 0)
+}
+
+/// Whether the AV1 codecs parameter of `input`'s header has its form, the sample entry code with four or ten elements,
+/// where a configuration record is parsed, and is absent for temporal units and wherever the record is not parsed,
+/// malformed after its fields among them (the review of revision 202 of plan Phase 4, task 6, part 6b).
+fn av1_codec_string_holds(input: &[u8]) -> bool {
+  let Some((&code, rest)) = input.split_first() else {
+    return true;
+  };
+  let Some((framing, context, bytes)) = decode_context(rest) else {
+    return true;
+  };
+  let format = if code == AV1_CONFIGURATION_RECORD {
+    av1::Format::ConfigurationRecord
+  } else {
+    av1::Format::TemporalUnits
+  };
+  let result = RecordParser::<Av1Header>::parse((framing, format), context, bytes, Av1Header::default(), true);
+  match result.outcome {
+    Outcome::Parsed(header) => av1::codec_string(&header).is_none_or(|string| {
+      let elements: Vec<&str> = string.split(CODE_SEPARATOR).collect();
+      format == av1::Format::ConfigurationRecord
+        && elements.first() == Some(&AV1_CODEC_STRING_ENTRY)
+        && AV1_CODEC_STRING_ELEMENTS.contains(&elements.len())
+    }),
+    _ => av1::codec_string(&result.established).is_none(),
+  }
 }
 
 /// Whether the codecs parameter of `input`'s header has its form where a box is parsed, which alone a container asks it
@@ -105,7 +150,7 @@ fn codec_string_holds<Frame: VpFrame>(input: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-  use super::{vp8, vp9};
+  use super::{av1_codec, vp8, vp9};
 
   #[test]
   fn a_stream_of_a_box_that_claims_more_than_it_holds_agrees_however_delivered() {
@@ -124,7 +169,7 @@ mod tests {
 
   #[test]
   fn rejects_unknown_representations_and_incomplete_contexts_before_parsing() {
-    for target in [vp8, vp9] {
+    for target in [vp8, vp9, av1_codec] {
       for input in [&[][..], &[255], &[0, 0], &[2, 0, 0, 0, 0, 0]] {
         assert_eq!(target(input).parser(), None);
       }

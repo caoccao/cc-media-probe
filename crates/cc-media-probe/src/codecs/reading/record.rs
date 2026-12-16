@@ -61,6 +61,8 @@ pub(crate) struct Record<'bytes> {
   /// The bytes examined before a return to an earlier place, which this call examined although it no longer holds
   /// them (plan section 7.4, "Work units").
   pub(super) rewound: usize,
+  /// Where a hold stopped the call before it returned to an earlier place to wait there, from its first byte.
+  pub(super) waited: Option<usize>,
 }
 
 impl<'bytes> Record<'bytes> {
@@ -76,6 +78,7 @@ impl<'bytes> Record<'bytes> {
       skipped: 0,
       passed: 0,
       rewound: 0,
+      waited: None,
     }
   }
 
@@ -89,13 +92,27 @@ impl<'bytes> Record<'bytes> {
     self.reader.position().saturating_add(self.passed)
   }
 
-  /// Returns to `place`, earlier in this call's bytes, where the parser waits for a structure that the delivery cut:
-  /// the bytes read since stay examined, so that the work units pay for the fields they gave, though a later call
-  /// reads them again. No byte was passed over since `place`.
-  pub(crate) fn rewind(&mut self, place: ByteReader<'bytes>) {
+  /// Returns to `place`, earlier in this call's bytes, to wait there for `total` bytes from the start of this call,
+  /// which the structure that starts there needs, a stream releasing the bytes before it, so that the next call reads
+  /// that structure from its first byte with what the allowance then leaves: the bytes read since stay examined, so
+  /// that the work units pay for the fields they gave, though a later call reads them again. No byte was passed over
+  /// since `place`.
+  pub(crate) fn wait_at(&mut self, place: ByteReader<'bytes>, total: usize) -> Stop {
+    let released = if self.stream { place.position() } else { 0 };
     let read = self.reader.position().saturating_sub(place.position());
     self.rewound = self.rewound.saturating_add(read);
     self.reader = place;
+    Stop::Resume(Some(total.saturating_sub(released)))
+  }
+
+  /// Waits at `place` as `wait_at` does for the `total` of a hold, `Stop::Hold`, that stopped the call where it is:
+  /// the bytes given after this place decided nothing, so the call reports it as the place of its wait, and a later
+  /// call given no more bytes than this one still reads on once the bytes held reach the total, as after a hold that
+  /// waits where it stopped (plan section 7.4, "Bound on repeated work"; the review of revision 202 of plan Phase 4,
+  /// task 6, part 6b).
+  pub(crate) fn hold_at(&mut self, place: ByteReader<'bytes>, total: usize) -> Stop {
+    self.waited = Some(self.position());
+    self.wait_at(place, total)
   }
 
   /// Read bit fields from the start, charging just the bytes loaded, including a partial final byte.

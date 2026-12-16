@@ -21,12 +21,12 @@
 use super::target::Target;
 use crate::codecs::audio::flac::Representation as FlacRepresentation;
 use crate::codecs::audio::{aac, ac3, ac4, dts, truehd};
-use crate::codecs::video::vp_header;
+use crate::codecs::video::{av1, vp_header};
 use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 20] = [
+pub const TARGETS: [Target; 21] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -42,6 +42,7 @@ pub const TARGETS: [Target; 20] = [
   Target::Ac4Codec,
   Target::Vp8,
   Target::Vp9,
+  Target::Av1Codec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -172,6 +173,28 @@ pub(super) const VP_ROUTES: &[(u8, vp_header::Format)] = &[
 pub(super) const VP_CODEC_STRING_LENGTH: usize = 28;
 /// The periods of every VP codecs parameter, one before each of its eight fields.
 pub(super) const VP_CODEC_STRING_SEPARATORS: usize = 8;
+/// Phase 4 task 6, part 6b: with `_codec`, since the raw AV1 file's target of plan Phase 12 has the name of the format
+/// (section 6.1).
+pub const AV1_CODEC: &str = "av1_codec";
+/// A packet or a stream of temporal units of low-overhead OBUs.
+pub const AV1_TEMPORAL_UNITS: u8 = 0;
+/// The AV1 codec configuration record, an `av1C` box after its header.
+pub const AV1_CONFIGURATION_RECORD: u8 = 1;
+/// The representations of the AV1 codec's target.
+pub const AV1_FORMS: &[(&str, u8)] = &[
+  ("av1_temporal_units", AV1_TEMPORAL_UNITS),
+  ("av1_codec_configuration_record", AV1_CONFIGURATION_RECORD),
+];
+/// The representation of each code of the AV1 codec's target.
+pub(super) const AV1_ROUTES: &[(u8, av1::Format)] = &[
+  (AV1_TEMPORAL_UNITS, av1::Format::TemporalUnits),
+  (AV1_CONFIGURATION_RECORD, av1::Format::ConfigurationRecord),
+];
+/// The sample entry code that begins every AV1 codecs parameter (`aom-av1-isobmff` 5).
+pub(super) const AV1_CODEC_STRING_ENTRY: &str = "av01";
+/// The elements of an AV1 codecs parameter between its periods: the sample entry code with the four mandatory fields,
+/// or with all ten (`aom-av1-isobmff` 5).
+pub(super) const AV1_CODEC_STRING_ELEMENTS: &[usize] = &[4, 10];
 /// The bits per component that a video header may give: 8, 10 or 12.
 pub(super) const VIDEO_BIT_DEPTHS: &[u64] = &[8, 10, 12];
 /// The name of detection's target.

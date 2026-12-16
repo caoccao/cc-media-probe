@@ -20,7 +20,7 @@
 
 use super::Vp8Frame;
 use crate::Limits;
-use crate::codecs::reading::{Mapped, read, unstated, verify};
+use crate::codecs::reading::{Mapped, read, unstated, unstated_work, verify};
 use crate::codecs::video::vp_header::{Format, VpHeader, codec_string};
 use crate::codecs::{Assembled, Assembler, Context, Framing, HeaderParser};
 use crate::completeness::{Reason, ReasonKind};
@@ -409,6 +409,24 @@ fn the_work_that_reads_the_chunk_again_after_the_wait_parses_it_however_delivere
     assert!(
       matches!(&ending, Some(Assembled::Ended { reason, .. }) if reason.limit() == Some(&crate::Limit::WorkUnits)),
       "{framing:?} {ending:?}"
+    );
+  }
+}
+
+#[test]
+fn a_partition_that_the_late_length_cuts_is_malformed_under_the_work_that_found_it() {
+  // The review of revision 203 of part 6b: a call that waited for the first partition, given no more bytes after the
+  // packet's length comes, reads on, so the 13 bytes of a frame whose partition needs 14 end alike under the work units
+  // that one run charges, wherever a delivery cuts them.
+  let bytes = &KEY_FRAME[..13];
+  for split in 0..=bytes.len() {
+    let pieces = [&bytes[..split], &bytes[split..]];
+    let (ending, charged) = unstated_work::<Header>(Format::Frame, &pieces, None);
+    assert_eq!(ending, Some(Assembled::Malformed), "{split}");
+    assert_eq!(
+      unstated_work::<Header>(Format::Frame, &pieces, Some(charged)),
+      (ending, charged),
+      "{split}"
     );
   }
 }

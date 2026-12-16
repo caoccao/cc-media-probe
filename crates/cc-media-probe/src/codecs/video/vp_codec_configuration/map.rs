@@ -23,12 +23,13 @@
 //! maintainer's choice of 2026-12-10).
 
 use super::constants::{
-  BIT_DEPTH, CHROMA_FORMATS, CHROMA_SUBSAMPLING, EIGHT_BITS, FLAGS, INITIALIZATION_DATA, LEVEL, LEVEL_DIVISOR, PROFILE,
+  BIT_DEPTH, CHROMA_FORMATS, CHROMA_SUBSAMPLING, FLAGS, INITIALIZATION_DATA, LEVEL, LEVEL_DIVISOR, PROFILE,
   UNDEFINED_LEVEL,
 };
 use super::rules::{VpCodec, chroma_allowed, depth_allowed, level_listed, profile_defined};
 use crate::Limit;
 use crate::codecs::video::color::described;
+use crate::codecs::video::constants::EIGHT_BITS;
 use crate::codecs::{CodecFinding, VideoHeader};
 use crate::details::vp_codec_configuration::VpCodecConfigurationValues;
 use crate::input::Budget;

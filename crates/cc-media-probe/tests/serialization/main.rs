@@ -31,6 +31,8 @@ mod activity_usage;
 #[cfg(test)]
 mod agreements;
 #[cfg(test)]
+mod av1;
+#[cfg(test)]
 mod bytes_read;
 #[cfg(test)]
 mod candidate_order;

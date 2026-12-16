@@ -23,8 +23,7 @@ use cc_media_probe_testkit::fixture::Fixture;
 use super::{Fields, Mapped, Parser};
 use crate::Limits;
 use crate::codecs::{Assembled, Assembler, Context, Framing, HeaderParser, Outcome};
-use crate::completeness::{Reason, ReasonKind};
-#[cfg(feature = "serde")]
+use crate::completeness::{HeaderStatus, Reason, ReasonKind};
 use crate::details::CodecDetails;
 use crate::fuzzing_entry_points::{Target, encode, run};
 use crate::input::{Budget, NoOptionalMemory};
@@ -91,6 +90,20 @@ pub(crate) fn read<Header: Fields>(format: Header::Format, bytes: &[u8]) -> (Ass
   (ending, mapped)
 }
 
+/// Whether `details` may stand beside a header of `status`, as the rules of the details require; a build without
+/// `serde` has no rules to check.
+#[cfg(feature = "serde")]
+pub(crate) fn fits_status(details: &CodecDetails, status: &HeaderStatus) -> bool {
+  details.fits_status(status)
+}
+
+/// Whether `details` may stand beside a header of `status`, as the rules of the details require; a build without
+/// `serde` has no rules to check.
+#[cfg(not(feature = "serde"))]
+pub(crate) fn fits_status(_: &CodecDetails, _: &HeaderStatus) -> bool {
+  true
+}
+
 pub(crate) fn deliver<Header: Fields + std::fmt::Debug>(
   format: Header::Format,
   framing: Framing,
@@ -109,7 +122,7 @@ pub(crate) fn assemble<Header: Fields>(
   limits: &Limits,
 ) -> (Assembled<Header, ()>, Header) {
   let length = (framing == Framing::Packet).then_some(bytes.len());
-  let (ending, header) = offered::<Header>(format, framing, length, pieces, limits);
+  let (ending, header, _) = offered::<Header>(format, framing, length, pieces, limits);
   (ending.unwrap(), header)
 }
 
@@ -120,18 +133,31 @@ pub(crate) fn unstated<Header: Fields>(
   pieces: &[&[u8]],
   limits: &Limits,
 ) -> (Option<Assembled<Header, ()>>, Header) {
-  offered::<Header>(format, Framing::Packet, None, pieces, limits)
+  let (ending, header, _) = offered::<Header>(format, Framing::Packet, None, pieces, limits);
+  (ending, header)
 }
 
-/// The ending and the fields of `pieces` offered to an assembler of `framing` and `format`, a packet of `length` where
-/// the container states it, the last piece ending the packet, and then the input's end.
+/// The ending of `pieces` of a packet of `format` whose length comes with its last piece, as `unstated` gives it, under
+/// `work` units where stated, and the work units that it charged.
+pub(crate) fn unstated_work<Header: Fields>(
+  format: Header::Format,
+  pieces: &[&[u8]],
+  work: Option<u64>,
+) -> (Option<Assembled<Header, ()>>, u64) {
+  let limits = work.map_or_else(Limits::new, |work| Limits::new().with_work_units(work));
+  let (ending, _, charged) = offered::<Header>(format, Framing::Packet, None, pieces, &limits);
+  (ending, charged)
+}
+
+/// The ending, the fields and the work units charged of `pieces` offered to an assembler of `framing` and `format`, a
+/// packet of `length` where the container states it, the last piece ending the packet, and then the input's end.
 fn offered<Header: Fields>(
   format: Header::Format,
   framing: Framing,
   length: Option<usize>,
   pieces: &[&[u8]],
   limits: &Limits,
-) -> (Option<Assembled<Header, ()>>, Header) {
+) -> (Option<Assembled<Header, ()>>, Header, u64) {
   let mut budget = Budget::new(limits);
   let mut assembler = Assembler::<Parser<Header>>::new((framing, format));
   if assembler.start_packet(&mut budget, length) {
@@ -143,7 +169,11 @@ fn offered<Header: Fields>(
     }
   }
   assembler.finish(&mut budget, &Reason::of_kind(ReasonKind::TruncatedInput));
-  (assembler.ending().cloned(), *assembler.established())
+  (
+    assembler.ending().cloned(),
+    *assembler.established(),
+    budget.usage().work_units(),
+  )
 }
 
 /// Every two- and three-piece split, all one-byte deliveries and every cut, with both enclosing boundaries.

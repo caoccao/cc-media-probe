@@ -5,6 +5,9 @@
 # changes only with this file (approved through GS.1 on 2026-11-21; docs/design/dependency-dossier.md, section 1.7).
 # The three runners are the supported targets; 32-bit targets are not supported (plan section 2).
 #
+# Every Cargo command that compiles builds the release version, as every step of scripts/check.ts does, never the
+# debug version (the maintainer's rule of 2026-12-16).
+#
 # Phase 1 runs the jobs that apply to an empty workspace (task 19). The others join in the phase that first gives them
 # something to check.
 
@@ -97,7 +100,7 @@ jobs:
       - name: Install current stable
         run: rustup toolchain install stable --profile minimal
       - name: Run the tests on current stable
-        run: cargo +stable test --locked --workspace --all-features
+        run: cargo +stable test --locked --release --workspace --all-features
 
   declared-rust-version:
     name: Tests on the declared rust-version
@@ -140,9 +143,9 @@ jobs:
           CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE: 3 days
           CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: deny
       - name: Build every target of every feature combination of every crate, the examples and the tests included
-        run: cargo hack build --locked --workspace --feature-powerset --all-targets
+        run: cargo hack build --locked --release --workspace --feature-powerset --all-targets
       - name: Document every feature combination of every crate
-        run: cargo hack doc --locked --workspace --no-deps --feature-powerset
+        run: cargo hack doc --locked --release --workspace --no-deps --feature-powerset
 
   audit:
     name: Licenses, advisories and allow-list

@@ -16,12 +16,14 @@
 */
 
 //! What the codecs' header parsers share to read one bounded record (plan section 7.4): the record and its stops, its
-//! bit fields, the places of its bytes that a parser keeps, and the adapter of its fields to the parser contract with
-//! what a header gives the report. The audio codecs' parsers were its first users, and the video codecs' share it from
-//! plan Phase 4, task 6, so it moved out of `audio/` then (R29). The tests build their structures with `Writer`, and run a record with the helpers of `tests.rs`.
+//! bit fields, the places of its bytes that a parser keeps, the lists of records that its details take, and the
+//! adapter of its fields to the parser contract with what a header gives the report. The audio codecs' parsers were its
+//! first users, and the video codecs' share it from plan Phase 4, task 6, so it moved out of `audio/` then (R29). The
+//! tests build their structures with `Writer`, and run a record with the helpers of `tests.rs`.
 
 mod bits;
 mod fields;
+mod lists;
 mod record;
 mod span;
 #[cfg(test)]
@@ -31,9 +33,10 @@ mod writer;
 
 pub(crate) use bits::Bits;
 pub(crate) use fields::{BuildDetails, Fields, MapHeader, Mapped, Parser};
+pub(crate) use lists::{charged, filled};
 pub(crate) use record::{Record, Stop};
 pub(crate) use span::{Place, Span};
 #[cfg(test)]
-pub(crate) use tests::{assemble, deliver, fixture, read, unstated, verify};
+pub(crate) use tests::{assemble, deliver, fits_status, fixture, read, unstated, unstated_work, verify};
 #[cfg(test)]
 pub(crate) use writer::Writer;

@@ -21,7 +21,7 @@
 
 use super::super::{Ac4Header, Format};
 use super::support::{Presentation, details, dsi, limited, offered, version_one, whole, wrap};
-use crate::codecs::reading::{Fields, Parser, fixture};
+use crate::codecs::reading::{Fields, Parser, fits_status, fixture, unstated_work};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};
@@ -96,7 +96,7 @@ fn a_cut_keeps_the_fields_read_and_a_text_only_once_read_whole() {
   assert_eq!(presentation.alternative(), Some(true));
   assert_eq!((presentation.name(), presentation.undecoded_name()), (None, None));
   assert_eq!(presentation.target_count(), None);
-  assert!(mapped.details.fits_status(&ending.status()));
+  assert!(fits_status(&mapped.details, &ending.status()));
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn more_work_never_fails_or_changes_a_reading() {
                   .mapped(ending, bytes, &mut Budget::new(&Limits::new()), 0)
                   .unwrap();
                 assert!(
-                  mapped.details.fits_status(&ending.status()),
+                  fits_status(&mapped.details, &ending.status()),
                   "{name} {framing:?} {stated} {split} {work}"
                 );
                 (mapped.details, mapped.findings)
@@ -162,6 +162,27 @@ fn more_work_never_fails_or_changes_a_reading() {
           }
         }
       }
+    }
+  }
+}
+
+#[test]
+fn a_box_that_its_late_length_shows_malformed_ends_so_under_the_work_that_found_it() {
+  // The review of revision 203 of plan Phase 4, task 6, part 6b: a call given no more bytes than the last one, once the
+  // packet's length comes, still decides what that length shows, so a box less its last byte, in a packet whose length
+  // comes with its last piece, is malformed under the work units that one run charges, wherever a delivery cuts it.
+  for name in ["ac4/specific-box", "ac4/immersive"] {
+    let whole = fixture(name);
+    let bytes = &whole[..whole.len() - 1];
+    for split in 0..=bytes.len() {
+      let pieces = [&bytes[..split], &bytes[split..]];
+      let (ending, charged) = unstated_work::<Ac4Header>(Format::ConfigurationBox, &pieces, None);
+      assert_eq!(ending, Some(Assembled::Malformed), "{name} {split}");
+      assert_eq!(
+        unstated_work::<Ac4Header>(Format::ConfigurationBox, &pieces, Some(charged)),
+        (ending, charged),
+        "{name} {split}"
+      );
     }
   }
 }

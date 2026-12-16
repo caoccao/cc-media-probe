@@ -56,6 +56,8 @@ pub enum Parser {
   Vp8,
   /// The VP9 uncompressed header and VP codec configuration box parser.
   Vp9,
+  /// The AV1 OBU and configuration record parser.
+  Av1Codec,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

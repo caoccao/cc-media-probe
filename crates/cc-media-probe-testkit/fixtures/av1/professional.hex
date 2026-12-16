@@ -1,0 +1,17 @@
+description: AV1 Professional-profile sequence header at 12 bits 4:2:2 with two operating points, a decoder model and an initial display delay, after metadata
+source: AV1 Bitstream & Decoding Process Specification v1.0.0 with Errata 1, sections 5.3, 5.5 and 7.5
+target: av1_codec
+representation: av1_temporal_units
+context: 0000000029
+outcome: parsed
+length: 41
+---
+## aom-av1-specification section 5.8: metadata_obu, not read
+2a 03 01 00 80          # obu_type 5, obu_size 3
+## aom-av1-specification section 5.5: sequence_header_obu with an OBU extension
+0e 00 21                # obu_type 1, obu_extension_flag 1, temporal_id 0, spatial_id 0, obu_size 33
+44 00 00 00 04 00 00 00 # seq_profile 2, timing_info of 1 in 60, unequal intervals
+f1 48 00 00 00 0b df 08 # decoder_model_info, two operating points: 0x103 at level 9 (4.1) High tier with delays
+81 a7 7d 19 04 c4 04 a5 # 0x101 at level 5 (3.1), maximum 4096 by 2160, frame identifiers
+df ff c3 7c 8d 08 b7 e6 # coding tools, superres, 12 bits, full swing, 4:2:2
+e0                      # film grain, trailing bits

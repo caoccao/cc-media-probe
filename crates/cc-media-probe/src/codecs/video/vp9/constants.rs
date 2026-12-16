@@ -36,10 +36,6 @@ pub(super) const RESERVED_COLOR_SPACE: u8 = 6;
 pub(super) const COLOR_SPACE_MATRICES: &[(u8, u8)] = &[(1, 6), (2, 1), (3, 6), (4, 7), (7, 0)];
 /// `CS_BT_601`, which an intra-only frame of profile 0 implies without a color configuration.
 pub(super) const IMPLIED_COLOR_SPACE: u8 = 1;
-/// The bits of a profile of 12 bits where `ten_or_twelve_bit` is set.
-pub(super) const TWELVE_BITS: u64 = 12;
-/// The bits of a profile of 10 bits where `ten_or_twelve_bit` is clear.
-pub(super) const TEN_BITS: u64 = 10;
 
 /// A `reserved_zero` bit that is not 0.
 pub(super) const RESERVED: CodecFinding = CodecFinding::Warning(

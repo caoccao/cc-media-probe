@@ -115,29 +115,10 @@ pub(crate) const VVC_ACCESS_UNIT_DELIMITER: u32 = 20;
 pub(crate) const OBU_RUN: usize = 3;
 /// The least OBU: its header and an `obu_size` of one byte, 0 (sections 5.3.1 and 4.10.5).
 pub(crate) const SMALLEST_OBU: usize = 2;
-/// The bits of `obu_type` (AV1 specification, section 5.3.2).
-pub(crate) const OBU_TYPE_BITS: u32 = 4;
-/// The types that are not reserved (section 6.2.2).
+/// The types that are not reserved (AV1 specification, section 6.2.2).
 pub(crate) const OBU_VALID_TYPES: &[u32] = &[1, 2, 3, 4, 5, 6, 7, 8, 15];
-/// `OBU_SEQUENCE_HEADER`.
-pub(crate) const OBU_SEQUENCE_HEADER: u32 = 1;
-/// `OBU_TEMPORAL_DELIMITER`.
-pub(crate) const OBU_TEMPORAL_DELIMITER: u32 = 2;
-/// The frame headers, tile groups, frames, redundant frame headers and tile lists, none of which precedes the first
-/// sequence header (section 7.5).
-pub(crate) const OBU_FRAME_TYPES: &[u32] = &[3, 4, 6, 7, 8];
 /// The bits of `temporal_id` and `spatial_id` in the extension (section 5.3.3).
 pub(crate) const OBU_EXTENSION_SKIPPED_BITS: u32 = 5;
-/// The bits of `extension_header_reserved_3bits`.
-pub(crate) const OBU_EXTENSION_RESERVED_BITS: u32 = 3;
-/// The most bytes of `leb128()` (section 4.10.5).
-pub(crate) const LARGEST_SIZE_BYTES: usize = 8;
-/// The bits of a `leb128()` byte that hold the value.
-pub(crate) const SIZE_VALUE_BITS: u32 = 7;
-/// The bit of a `leb128()` byte that says more follow.
-pub(crate) const SIZE_CONTINUES: u8 = 0x80;
-/// The largest value of `leb128()`, `(1 << 32) - 1` (section 4.10.5), whatever its bytes.
-pub(crate) const LARGEST_SIZE_VALUE: u64 = 4_294_967_295;
 
 /// `sequence_header_code` (H.262, section 6.3.3).
 pub(crate) const MPEG_VIDEO_SEQUENCE_HEADER: &[u8] = &[0x00, 0x00, 0x01, 0xB3];

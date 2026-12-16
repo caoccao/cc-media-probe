@@ -22,7 +22,7 @@ use super::super::Format;
 use super::sizes::{DESCRIPTOR_BIT, agrees, ended, put};
 use super::support::{Asset, Core, Presentation, Substream, Writer, details, frame, limited, offered, packet};
 use crate::Limits;
-use crate::codecs::reading::{Fields, fixture};
+use crate::codecs::reading::{Fields, fits_status, fixture};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 
@@ -319,7 +319,7 @@ fn a_one_to_one_asset_makes_its_mixing_bit_due_at_its_flag() {
           .mapped(&ending, &bytes, &mut Budget::new(&Limits::new()), 0)
           .unwrap();
         let at = format!("{channels} {framing:?} {allowed} {ending:?}");
-        assert!(mapped.details.fits_status(&ending.status()), "{at}");
+        assert!(fits_status(&mapped.details, &ending.status()), "{at}");
         assert_eq!(allowed >= work, ending == Assembled::Malformed, "{at}");
       }
     }

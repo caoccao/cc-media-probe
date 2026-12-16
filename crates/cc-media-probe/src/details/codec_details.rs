@@ -73,6 +73,9 @@ details_enumeration! {
     Vp8(crate::details::Vp8Details) => crate::codec::VP8_NAME,
     /// Fields of the VP9 codec header: a frame's uncompressed header, or the VP codec configuration box.
     Vp9(crate::details::Vp9Details) => crate::codec::VP9_NAME,
+    /// Fields of the AV1 codec header: a sequence header OBU, from a temporal unit or after the AV1 codec
+    /// configuration record (plan Phase 4, task 6).
+    Av1(crate::details::Av1Details) => crate::codec::AV1_NAME,
   }
 }
 
@@ -102,6 +105,7 @@ impl CodecDetails {
           | (CodecDetails::Pcm(_), Some(Codec::Pcm))
           | (CodecDetails::Vp8(_), Some(Codec::Vp8))
           | (CodecDetails::Vp9(_), Some(Codec::Vp9))
+          | (CodecDetails::Av1(_), Some(Codec::Av1))
       )
   }
 
@@ -125,6 +129,7 @@ impl CodecDetails {
       CodecDetails::Pcm(pcm) => pcm.fits_status(status),
       CodecDetails::Vp8(value) => value.fits_status(status),
       CodecDetails::Vp9(value) => value.fits_status(status),
+      CodecDetails::Av1(value) => value.fits_status(status),
       CodecDetails::Unrecognized(_) => true,
     }
   }

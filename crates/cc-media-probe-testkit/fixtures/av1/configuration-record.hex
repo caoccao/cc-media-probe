@@ -1,0 +1,14 @@
+description: AV1 codec configuration record with its sequence header, the binding's example av01.0.04M.10.0.112.09.16.09.0
+source: AV1 Codec ISO Media File Format Binding v1.3.0, sections 2.3 and 5
+target: av1_codec
+representation: av1_codec_configuration_record
+context: 0000000015
+outcome: parsed
+length: 21
+---
+## aom-av1-isobmff section 2.3.3: AV1CodecConfigurationRecord
+81 04 4e 00             # marker 1, version 1, seq_profile 0, seq_level_idx_0 4, 10 bits, 4:2:0 colocated, no presentation delay
+## aom-av1-isobmff section 2.3.3: configOBUs, a sequence header
+0a 0f                   # obu_type 1, obu_has_size_field 1, obu_size 15
+00 00 00 25 df 7f c3    # seq_profile 0, one operating point at level 4 (3.0), maximum 3840 by 2160
+79 ff f3 a1 22 01 28 80 # 10 bits, BT.2100 primaries 9, PQ transfer 16, matrix 9, studio swing, colocated, trailing bits

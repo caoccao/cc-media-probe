@@ -21,7 +21,7 @@
 use super::super::Format;
 use super::support::{Asset, Core, Substream, frame, limited, offered};
 use crate::Limits;
-use crate::codecs::reading::{Fields, fixture};
+use crate::codecs::reading::{Fields, fits_status, fixture};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 
@@ -83,7 +83,7 @@ fn more_work_never_fails_or_changes_a_reading() {
                   .mapped(ending, bytes, &mut Budget::new(&Limits::new()), 0)
                   .unwrap();
                 assert!(
-                  mapped.details.fits_status(&ending.status()),
+                  fits_status(&mapped.details, &ending.status()),
                   "{name} {framing:?} {stated} {split} {work}"
                 );
                 (mapped.details, mapped.findings)

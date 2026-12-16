@@ -1,0 +1,18 @@
+description: AV1 temporal unit of a temporal delimiter, a Main-profile sequence header at level 4.0 with 30000/1001 frames a second in BT.709, and a frame
+source: AV1 Bitstream & Decoding Process Specification v1.0.0 with Errata 1, sections 5.3, 5.5 and 7.5
+target: av1_codec
+representation: av1_temporal_units
+context: 0000000021
+outcome: parsed
+length: 33
+---
+## aom-av1-specification section 5.6: temporal_delimiter_obu
+12 00                   # obu_type 2, obu_has_size_field 1, obu_size 0
+## aom-av1-specification section 5.5: sequence_header_obu
+0a 17                   # obu_type 1, obu_has_size_field 1, obu_size 23
+04 00 00 0f a4          # seq_profile 0, timing_info: num_units_in_display_tick 1001
+00 01 d4 c3 00 00 08    # time_scale 30000, equal_picture_interval 1, ticks 0, one operating point at level 8 (4.0)
+55 77 f8 6e 7f fc c8    # Main tier, maximum 1920 by 1080, coding tools, order hint bits 7
+08 08 08 20             # 8-bit 4:2:0, BT.709 primaries, transfer and matrix, studio swing, trailing bits
+## aom-av1-specification section 5.10: frame_obu, not read
+32 04 10 00 00 00       # obu_type 6, obu_size 4

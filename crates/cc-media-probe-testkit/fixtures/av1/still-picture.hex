@@ -1,0 +1,11 @@
+description: AV1 reduced still-picture header of the High profile at level 3.0, 640 by 480, 10-bit 4:4:4 in the full swing
+source: AV1 Bitstream & Decoding Process Specification v1.0.0 with Errata 1, sections 5.5 and 6.4
+target: av1_codec
+representation: av1_temporal_units
+context: 0000000009
+outcome: parsed
+length: 9
+---
+## aom-av1-specification section 5.5: sequence_header_obu
+0a 07                   # obu_type 1, obu_has_size_field 1, obu_size 7
+39 26 27 fe fb 54 80    # seq_profile 1, still_picture 1, reduced_still_picture_header 1, level 4 (3.0), 640 by 480, 10 bits, full swing

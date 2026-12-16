@@ -400,12 +400,20 @@ impl Stream {
     {
       return Err(crate::details::DETAILS_STATE_MESSAGE);
     }
-    // A rate beyond the exact range belongs to this stream and leaves its normalized field absent (R24).
+    // A rate beyond the exact range belongs to this stream and leaves its normalized field absent (R24): PCM's sample
+    // rate and AV1's frame rate.
     if self.codec_details.as_ref().is_some_and(|details| {
       details.exact_values().iter().any(|exact| {
-        exact.field() == crate::details::pcm::constants::RATE_FIELD
-          && (exact.stream() != Some(self.index)
-            || self.audio.as_ref().is_some_and(|audio| audio.sample_rate().is_some()))
+        let normalized = match exact.field() {
+          crate::details::pcm::constants::RATE_FIELD => {
+            self.audio.as_ref().is_some_and(|audio| audio.sample_rate().is_some())
+          }
+          crate::details::av1::constants::FRAME_RATE_FIELD => {
+            self.video.as_ref().is_some_and(|video| video.frame_rate().is_some())
+          }
+          _ => return false,
+        };
+        normalized || exact.stream() != Some(self.index)
       })
     }) {
       return Err(crate::details::DETAILS_STATE_MESSAGE);

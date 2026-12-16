@@ -32,8 +32,6 @@ pub(super) const UNDEFINED_LEVEL: u8 = 0;
 pub(super) const LEVEL_DIVISOR: u8 = 10;
 /// The `bitDepth` values that the binding allows.
 pub(super) const BIT_DEPTHS: &[u8] = &[8, 10, 12];
-/// The `bitDepth` of every VP8 stream and of VP9's profiles 0 and 1 (RFC 6386 section 2; VP9 section 7.2).
-pub(crate) const EIGHT_BITS: u8 = 8;
 /// The `chromaSubsampling` of 4:2:0 with chroma "colocated with luma (0,0)"; 0 is 4:2:0 with vertical chroma.
 pub(super) const CHROMA_420_COLOCATED: u8 = 1;
 /// The `chromaSubsampling` of 4:2:2.
@@ -45,10 +43,6 @@ pub(super) const CHROMA_FORMATS: &[(u8, ChromaFormat)] = &[
   (CHROMA_422, ChromaFormat::Chroma422),
   (CHROMA_444, ChromaFormat::Chroma444),
 ];
-/// The `matrixCoefficients` of the identity matrix, "0 (RGB)" in the binding.
-pub(super) const IDENTITY_MATRIX: u8 = 0;
-/// The first value that a field of the codecs string, "double-digit decimals", cannot express.
-pub(super) const TWO_DIGIT_LIMIT: u8 = 100;
 /// The sample entry code of VP8, the first element of its codecs string.
 pub(crate) const VP8_ENTRY: &str = "vp08";
 /// The sample entry code of VP9.

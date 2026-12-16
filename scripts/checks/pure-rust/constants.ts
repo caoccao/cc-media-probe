@@ -17,6 +17,8 @@
 
 // Commands, tools and messages of the pure-Rust verification (D4).
 
+import { RELEASE } from '../constants.ts';
+
 /** The checks-crate command of the first layer. */
 export const INVENTORY_COMMAND = 'inventory';
 /** The checks-crate command of the third layer. */
@@ -24,7 +26,16 @@ export const BUILD_OUTPUT_COMMAND = 'build-output';
 /** The checks-crate command of the fourth layer. */
 export const DYNAMIC_LIBRARIES_COMMAND = 'dynamic-libraries';
 /** Builds the published crates. */
-export const BUILD_ARGUMENTS = ['build', '--quiet', '--locked', '--package', 'cc-media-probe', '--package', 'cc-media-probe-cli'];
+export const BUILD_ARGUMENTS = [
+  'build',
+  '--quiet',
+  '--locked',
+  RELEASE,
+  '--package',
+  'cc-media-probe',
+  '--package',
+  'cc-media-probe-cli',
+];
 /** The feature selections that are built: none, the defaults, all. */
 export const FEATURE_SELECTIONS = [['--no-default-features'], [], ['--all-features']];
 /** The option that names the target directory. */

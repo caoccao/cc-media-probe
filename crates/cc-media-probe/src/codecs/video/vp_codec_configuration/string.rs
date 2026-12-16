@@ -18,9 +18,10 @@
 //! RFC 6381 section 3.3 and the VP Codec ISO Media File Format Binding v1.0, "Codecs Parameter String": the codecs
 //! parameter of an ISO track of VP8 or VP9, which a container with the sample entry `vp08` or `vp09` asks for.
 
-use super::constants::{TWO_DIGIT_LIMIT, VP8_ENTRY, VP9_ENTRY};
+use super::constants::{VP8_ENTRY, VP9_ENTRY};
 use super::reader::VpConfiguration;
 use super::rules::{VpCodec, chroma_allowed, depth_allowed, level_listed, profile_defined};
+use crate::codecs::video::constants::TWO_DIGIT_LIMIT;
 
 /// The sample entry code with all nine fields of a `vpcC` box read whole, each as two decimal digits, as in
 /// `vp09.02.10.10.01.09.16.09.01`: the box states every field, so the optional ones are never left out (the maintainer's

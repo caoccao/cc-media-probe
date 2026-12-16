@@ -246,9 +246,7 @@ impl DtsHeader {
       Err(Stop::Short(total)) => {
         // Either mode waits at the start of a structure whose header a delivery cut, a stream releasing the bytes
         // before it.
-        record.rewind(boundary);
-        let released = if record.is_stream() { start } else { 0 };
-        Err(Stop::Resume(Some(total.saturating_sub(released))))
+        Err(record.wait_at(boundary, total))
       }
       other => other,
     };

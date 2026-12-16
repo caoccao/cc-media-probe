@@ -20,9 +20,9 @@
 //! mapping and its codecs string both check.
 
 use super::constants::{
-  BIT_DEPTHS, CHROMA_420_COLOCATED, CHROMA_444, EIGHT_BITS, FIRST_HIGH_DEPTH_PROFILE, IDENTITY_MATRIX,
-  LARGEST_VP9_PROFILE, LEVELS, VP8_PROFILE,
+  BIT_DEPTHS, CHROMA_420_COLOCATED, CHROMA_444, FIRST_HIGH_DEPTH_PROFILE, LARGEST_VP9_PROFILE, LEVELS, VP8_PROFILE,
 };
+use crate::codecs::video::constants::{EIGHT_BITS, IDENTITY_MATRIX};
 
 /// The codec whose sample entry, `vp08` or `vp09`, holds the box.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

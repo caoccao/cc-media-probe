@@ -25,6 +25,9 @@ pub(crate) enum Shape {
   Invalid,
   Empty,
   Prefix,
+  /// A valid prefix that a cut alone leaves: no malformed syntax ends a header where it ends, as no bound of an AV1
+  /// sequence header stops its reader at its last field (the review of revision 204 of plan Phase 4, task 6, part 6b).
+  Cut,
   /// A valid prefix whose last field already proves malformed syntax.
   Malformed,
   Complete,
@@ -62,7 +65,7 @@ impl Shape {
         matches!(self, Self::Future { stopped: true } | Self::FuturePrefix)
       }
       (HeaderState::Identified, Some(Identification::Unrecognized(_))) | (HeaderState::Unrecognized(_), _) => true,
-      (HeaderState::Malformed, _) => !matches!(self, Self::Frame { forbidden: false, .. }),
+      (HeaderState::Malformed, _) => !matches!(self, Self::Frame { forbidden: false, .. } | Self::Cut),
       (HeaderState::Parsed | HeaderState::PartiallyParsedByDesign, _) if matches!(self, Self::Future { .. }) => true,
       (HeaderState::PartiallyParsedByDesign, _) => {
         matches!(self, Self::Partial | Self::Deferred | Self::Frame { partial: true, .. })
@@ -73,6 +76,32 @@ impl Shape {
       }
       _ => self == Self::Empty,
     }
+  }
+
+  /// The shape of a configuration record's fields, `Empty` where the details hold none, beside those of a header that
+  /// follows it, a VP8 or VP9 frame beside its `vpcC` box or an AV1 sequence header after its configuration record:
+  /// either alone, or the header's after a record read whole, which a newer reader may have done with a record of a
+  /// newer version, whatever members this version knows of it (`json-output.md` section 9). A header after a newer
+  /// record keeps the completeness that it has alone, as an E-AC-3 record after a newer one does: whole, it reads as the
+  /// newer version does, and cut, or stopped at a later version of its own, as it does alone (the review of revision
+  /// 200 of plan Phase 4, task 6, part 6a).
+  pub(crate) fn beside_configuration(configuration: Self, header: Self) -> Self {
+    match (configuration, header) {
+      (Self::Invalid, _) | (_, Self::Invalid) => Self::Invalid,
+      (configuration, Self::Empty) => configuration,
+      (Self::Future { .. }, Self::Complete) => Self::Future { stopped: false },
+      // A header cut, malformed or of a later version keeps that completeness after any record read whole (the review
+      // of revision 202 of plan Phase 4, task 6, part 6b).
+      (Self::Empty | Self::Complete | Self::Future { .. }, header) => header,
+      _ => Self::Invalid,
+    }
+  }
+
+  /// Whether a record whose fields have this shape follows the rules of its own members, alone as inside its details,
+  /// or else `message` (`json-output.md` section 2, "Alone or nested").
+  #[cfg(feature = "serde")]
+  pub(crate) fn alone(self, message: &'static str) -> Result<(), &'static str> {
+    (self != Self::Invalid).then_some(()).ok_or(message)
   }
 
   /// An impossible declared size must be the last field of an otherwise valid prefix.

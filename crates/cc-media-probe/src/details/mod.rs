@@ -27,6 +27,7 @@ pub mod ac3;
 pub mod ac4;
 pub mod alac;
 pub mod audio_specific_configuration;
+pub mod av1;
 mod codec_details;
 mod conflict;
 mod constants;
@@ -69,6 +70,7 @@ pub use ac3::Ac3Details;
 pub use ac4::{Ac4Details, Ac4Presentation, Ac4Substream, Ac4SubstreamGroup, Ac4Target};
 pub use alac::AlacDetails;
 pub use audio_specific_configuration::AudioSpecificConfigurationDetails;
+pub use av1::{Av1CodecConfigurationDetails, Av1Details, Av1OperatingPoint};
 pub use codec_details::CodecDetails;
 pub use conflict::{Conflict, ConflictingValue};
 #[cfg(feature = "serde")]

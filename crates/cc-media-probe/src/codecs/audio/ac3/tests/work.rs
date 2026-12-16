@@ -20,7 +20,7 @@
 
 use super::super::{Ac3Header, Format};
 use super::support::changed;
-use crate::codecs::reading::{Fields, Parser, assemble, fixture};
+use crate::codecs::reading::{Fields, Parser, assemble, fits_status, fixture};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};
@@ -59,7 +59,7 @@ fn fits(ending: &Assembled<Ac3Header, ()>, established: &Ac3Header, bytes: &[u8]
   let mapped = established
     .mapped(ending, bytes, &mut Budget::new(&Limits::new()), 0)
     .unwrap();
-  mapped.details.fits_status(&ending.status())
+  fits_status(&mapped.details, &ending.status())
 }
 
 /// Whether `ending` is the end of the work units.

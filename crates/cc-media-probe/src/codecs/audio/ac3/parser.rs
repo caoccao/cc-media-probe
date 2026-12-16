@@ -263,11 +263,7 @@ impl Ac3Header {
             // Either mode waits at the start of a syncframe whose header a delivery cut, a stream releasing the bytes
             // before it, so that the next call reads that header from its first byte with what the allowance then
             // leaves, as the review of revision 181 asked, where a packet resumed at the header before.
-            Stop::Short(total) => {
-              record.rewind(boundary);
-              let released = if record.is_stream() { start } else { 0 };
-              Stop::Resume(Some(total.saturating_sub(released)))
-            }
+            Stop::Short(total) => record.wait_at(boundary, total),
             other => other,
           });
         }

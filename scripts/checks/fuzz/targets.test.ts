@@ -63,6 +63,7 @@ test('reads the targets of the fuzz workspace from its manifest', () => {
     'ac4_codec',
     'vp8',
     'vp9',
+    'av1_codec',
     'detection',
     'probe',
     'readers',

@@ -23,8 +23,11 @@ import type { StdioOptions } from 'node:child_process';
 export const CARGO = 'cargo';
 /** The Git executable. */
 export const GIT = 'git';
+/** Builds the release profile: no Cargo command of the scripts builds the debug version, whose incremental output
+ * grows without end (the maintainer's rule of 2026-12-16, which `CLAUDE.md` states). */
+export const RELEASE = '--release';
 /** Runs a command of the `cc-media-probe-checks` binary. */
-export const CHECKS_ARGUMENTS = ['run', '--quiet', '--locked', '--package', 'cc-media-probe-checks', '--'];
+export const CHECKS_ARGUMENTS = ['run', '--quiet', '--locked', RELEASE, '--package', 'cc-media-probe-checks', '--'];
 /** Lists tracked files and new files that are not ignored, separated by NUL characters. */
 export const LIST_FILES_ARGUMENTS = ['ls-files', '--cached', '--others', '--exclude-standard', '-z'];
 /** Separates the file names of `git ls-files -z`. */

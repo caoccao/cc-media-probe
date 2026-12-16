@@ -165,6 +165,15 @@ impl Level {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Tier {
+  /// A tier with its optional specification name, such as "High", and its optional coded value, written in decimal,
+  /// such as `1`, each charged once to the result: AV1 names its tiers Main and High (plan Phase 4, task 6).
+  pub(crate) fn retained(name: Option<&str>, code: Option<u64>, budget: &mut Budget) -> Result<Self, Limit> {
+    NamedCode::retained(name, code, budget).map(Self)
+  }
+}
+
 impl fmt::Display for Profile {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     self.0.fmt(formatter)

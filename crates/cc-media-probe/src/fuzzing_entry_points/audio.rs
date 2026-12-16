@@ -20,10 +20,10 @@
 
 use super::constants::{
   AAC_ROUTES, AC3_ROUTES, AC4_CODEC_STRING, AC4_ROUTES, CONFIGURATION_BOX_CODE, COOKIE, DTS_ROUTES, FRAME_HEADER,
-  IDENTIFICATION, LEGACY, MISMATCH, PCM_BOX, SOUND, TRUEHD_ROUTES, WAVE,
+  IDENTIFICATION, LEGACY, PCM_BOX, SOUND, TRUEHD_ROUTES, WAVE,
 };
 use super::encoding::decode_context;
-use super::records::{check, routed};
+use super::records::{check, routed, with_codec_string};
 use super::{Parser, Reached};
 use crate::Codec;
 use crate::codecs::audio::{aac, ac3, ac4, alac, dts, mpeg_audio, opus, pcm, truehd, vorbis};
@@ -121,11 +121,7 @@ pub fn dts_codec(input: &[u8]) -> Reached {
 #[must_use]
 pub fn ac4_codec(input: &[u8]) -> Reached {
   let reached = routed::<ac4::Ac4Header>(input, Parser::Ac4Codec, AC4_ROUTES, audio_holds);
-  if reached.parser().is_none() || codec_string_holds(input) {
-    reached
-  } else {
-    Reached::at(Parser::Ac4Codec, MISMATCH, Vec::new())
-  }
+  with_codec_string(reached, Parser::Ac4Codec, || codec_string_holds(input))
 }
 
 /// Whether the AC-4 codecs parameter of `input`'s header has its form where the header is parsed, which alone a container

@@ -23,7 +23,7 @@
 
 use super::constants::{HEIGHT, WIDTH};
 use crate::Limit;
-use crate::codecs::video::vp_codec_configuration::EIGHT_BITS;
+use crate::codecs::video::constants::EIGHT_BITS;
 use crate::codecs::{CodecFinding, VideoHeader};
 use crate::details::vp8::Vp8Values;
 use crate::input::Budget;

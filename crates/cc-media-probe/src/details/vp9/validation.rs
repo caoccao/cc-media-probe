@@ -28,7 +28,7 @@ use super::constants::{
 };
 use crate::details::Shape;
 use crate::details::VpCodecConfigurationDetails;
-use crate::details::vp_codec_configuration::validation::{combined, shape as box_shape};
+use crate::details::vp_codec_configuration::validation::shape as box_shape;
 
 /// The shape of a VP9 header's fields, those of its frame beside those of its `vpcC` box.
 pub(super) fn shape(values: &Vp9Values, configuration: Option<&VpCodecConfigurationDetails>) -> Shape {
@@ -40,7 +40,7 @@ pub(super) fn shape(values: &Vp9Values, configuration: Option<&VpCodecConfigurat
     return Shape::Invalid;
   }
   let configuration = VpCodecConfigurationDetails::values_of(configuration);
-  combined(configuration.map_or(Shape::Empty, box_shape), frame(values))
+  Shape::beside_configuration(configuration.map_or(Shape::Empty, box_shape), frame(values))
 }
 
 /// The shape of the frame's fields.
