@@ -48,9 +48,14 @@ impl<'input> Visitor<'input> for IdentifierVisitor {
     formatter.write_str(READ_SCOPE_IDENTIFIER_EXPECTING)
   }
 
-  /// The private static itself, and no other bytes of the same content.
+  /// The private static itself, and no other bytes of the same content; before the strict deserializer first
+  /// answers, nothing is.
   fn visit_bytes<Failure: Error>(self, value: &[u8]) -> Result<bool, Failure> {
-    Ok(std::ptr::eq(value.as_ptr(), READ_SCOPE_TOKEN.as_ptr()) && value.len() == READ_SCOPE_TOKEN.len())
+    Ok(
+      READ_SCOPE_TOKEN
+        .get()
+        .is_some_and(|token| std::ptr::eq(value.as_ptr(), token.as_ptr()) && value.len() == token.len()),
+    )
   }
 
   fn visit_borrowed_bytes<Failure: Error>(self, value: &'input [u8]) -> Result<bool, Failure> {
@@ -78,10 +83,11 @@ impl<'input> Visitor<'input> for IdentifierVisitor {
 
 #[cfg(test)]
 mod tests {
-  use serde::de::value::{Error, MapDeserializer, StrDeserializer, U64Deserializer};
+  use serde::de::value::{BorrowedBytesDeserializer, Error, MapDeserializer, StrDeserializer, U64Deserializer};
   use serde::de::{DeserializeSeed, IntoDeserializer};
 
   use super::IdentifierSeed;
+  use crate::form::constants::{READ_SCOPE_BYTES, READ_SCOPE_TOKEN};
 
   #[test]
   fn tells_the_static_from_every_other_identifier() {
@@ -95,6 +101,17 @@ mod tests {
     );
     let bytes = serde::de::value::BytesDeserializer::<Error>::new(b"scope");
     assert_eq!(IdentifierSeed.deserialize(bytes).ok(), Some(false));
+    // The static itself, and a literal of its bytes, which an optimized build may merge into an immutable static but
+    // never into this one (the CI run of revision 205).
+    let token = READ_SCOPE_TOKEN.get_or_init(|| READ_SCOPE_BYTES);
+    let borrowed = |value| {
+      IdentifierSeed
+        .deserialize(BorrowedBytesDeserializer::<Error>::new(value))
+        .ok()
+    };
+    assert_eq!(borrowed(token), Some(true));
+    assert_eq!(borrowed(b"scope"), Some(false));
+    assert_eq!(borrowed(&READ_SCOPE_BYTES), Some(false));
     let members = MapDeserializer::<_, Error>::new(vec![("a", 1_u64)].into_iter());
     assert_eq!(IdentifierSeed.deserialize(members).ok(), Some(false));
     assert!(

@@ -16,9 +16,11 @@
 */
 
 // Runs every repository check: `node scripts/check.ts`. Every change passes it before it is committed; CI runs it on
-// Linux, macOS and Windows.
+// Linux, macOS and Windows, each group of its steps on a runner of its own: `node scripts/check.ts <group>`, where
+// the group is `general`, `tests`, `without-zlib` or `coverage`.
 
-import { runAllChecks } from './checks/all-checks.ts';
+import { runChecks } from './checks/all-checks.ts';
+import { FIRST_ARGUMENT } from './checks/constants.ts';
 import { repositoryRoot } from './checks/repository-files.ts';
 
-process.exitCode = runAllChecks(repositoryRoot());
+process.exitCode = runChecks(repositoryRoot(), process.argv.slice(FIRST_ARGUMENT));

@@ -30,7 +30,7 @@ use serde::{Deserializer, forward_to_deserialize_any};
 
 use super::deserializer::{Holder, Strict};
 use crate::document::SchemaVersion;
-use crate::form::constants::{READ_SCOPE_MESSAGE, READ_SCOPE_TOKEN};
+use crate::form::constants::{READ_SCOPE_BYTES, READ_SCOPE_MESSAGE, READ_SCOPE_TOKEN};
 
 /// The answer: the variant that only `Strict` gives, and what it carries.
 pub(super) struct ScopeAnswer<'slot, Inner> {
@@ -70,7 +70,7 @@ impl<'input, Failure: Error> Deserializer<'input> for TokenDeserializer<Failure>
   type Error = Failure;
 
   fn deserialize_any<Read: Visitor<'input>>(self, visitor: Read) -> Result<Read::Value, Failure> {
-    visitor.visit_borrowed_bytes(&READ_SCOPE_TOKEN)
+    visitor.visit_borrowed_bytes(READ_SCOPE_TOKEN.get_or_init(|| READ_SCOPE_BYTES))
   }
 
   forward_to_deserialize_any! {

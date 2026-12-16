@@ -15,15 +15,25 @@
 * limitations under the License.
 */
 
-// Every repository check that applies to what exists (plan section 1.2), in order. The run stops at the first step
-// that fails. Warnings are denied by the workspace lint table, never through RUSTFLAGS, which would drop the
+// Every repository check that applies to what exists (plan section 1.2), in order, or those of the group that the
+// command line names, as CI runs each group on a runner of its own. The run stops at the first step that fails. Warnings are denied by the workspace lint table, never through RUSTFLAGS, which would drop the
 // repository marker.
 
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { runCommand } from './command.ts';
-import { CARGO, CHECKS_ARGUMENTS, TEST_FILE_SUFFIX } from './constants.ts';
+import {
+  CARGO,
+  CHECK_GROUPS,
+  CHECKS_ARGUMENTS,
+  COVERAGE_GROUP,
+  GENERAL_GROUP,
+  TEST_FILE_SUFFIX,
+  TESTS_GROUP,
+  WITHOUT_ZLIB_GROUP,
+} from './constants.ts';
+import { type CheckGroup, selectedGroups } from './groups.ts';
 import { FUZZ_MANIFEST } from './fuzz/constants.ts';
 import { checkHygiene } from './hygiene/hygiene.ts';
 import { checkMarkdownLinks } from './markdown/links.ts';
@@ -35,6 +45,7 @@ import {
   FAILED_PREFIX,
   FORMATTING_STEP,
   FUZZ_WORKSPACE_STEP,
+  GROUP_SEPARATOR,
   HYGIENE_STEP,
   JOINT_PACKAGING_STEP,
   LINTS_STEP,
@@ -53,6 +64,7 @@ import {
   SPECIFICATIONS_STEP,
   STEP_PREFIX,
   TARGETS_STEP,
+  UNKNOWN_GROUP,
   WITHOUT_ZLIB_STEP,
 } from './messages.ts';
 import { checkNodeVersion } from './node-version.ts';
@@ -92,9 +104,10 @@ import {
   TYPE_CHECKER,
 } from './steps.ts';
 
-/** One check: what it is called and how it runs. */
+/** One check: what it is called, the group that it belongs to, and how it runs. */
 interface Step {
   readonly description: string;
+  readonly group: CheckGroup;
   readonly run: (root: string) => boolean;
 }
 
@@ -165,48 +178,90 @@ function scriptTests(root: string): string[] {
 }
 
 const STEPS: readonly Step[] = [
-  { description: NODE_VERSION_STEP, run: () => passes(checkNodeVersion(process.version, process.release.lts)) },
-  { description: HYGIENE_STEP, run: (root) => passes(checkHygiene(root, repositoryFiles(root))) },
-  { description: MARKDOWN_LINKS_STEP, run: (root) => passes(checkMarkdownLinks(root, repositoryFiles(root))) },
-  { description: SPECIFICATIONS_STEP, run: (root) => passes(checkSpecifications(root, repositoryFiles(root))) },
-  { description: SCRIPT_STRUCTURE_STEP, run: (root) => passes(checkScriptStructure(root, repositoryFiles(root))) },
-  { description: SCRIPT_TYPES_STEP, run: (root) => typeCheck(root) },
-  { description: SCRIPT_DUPLICATES_STEP, run: (root) => scriptDuplicates(root) },
+  {
+    description: NODE_VERSION_STEP,
+    group: GENERAL_GROUP,
+    run: () => passes(checkNodeVersion(process.version, process.release.lts)),
+  },
+  { description: HYGIENE_STEP, group: GENERAL_GROUP, run: (root) => passes(checkHygiene(root, repositoryFiles(root))) },
+  {
+    description: MARKDOWN_LINKS_STEP,
+    group: GENERAL_GROUP,
+    run: (root) => passes(checkMarkdownLinks(root, repositoryFiles(root))),
+  },
+  {
+    description: SPECIFICATIONS_STEP,
+    group: GENERAL_GROUP,
+    run: (root) => passes(checkSpecifications(root, repositoryFiles(root))),
+  },
+  {
+    description: SCRIPT_STRUCTURE_STEP,
+    group: GENERAL_GROUP,
+    run: (root) => passes(checkScriptStructure(root, repositoryFiles(root))),
+  },
+  { description: SCRIPT_TYPES_STEP, group: GENERAL_GROUP, run: (root) => typeCheck(root) },
+  { description: SCRIPT_DUPLICATES_STEP, group: GENERAL_GROUP, run: (root) => scriptDuplicates(root) },
   {
     description: SCRIPT_TESTS_STEP,
+    group: GENERAL_GROUP,
     run: (root) => runCommand(process.execPath, [...SCRIPT_TESTS_ARGUMENTS, ...scriptTests(root)], root),
   },
-  { description: FORMATTING_STEP, run: (root) => runCommand(CARGO, FORMATTING_ARGUMENTS, root) },
+  { description: FORMATTING_STEP, group: GENERAL_GROUP, run: (root) => runCommand(CARGO, FORMATTING_ARGUMENTS, root) },
   {
     description: LINTS_STEP,
+    group: GENERAL_GROUP,
     run: (root) => runCommand(CARGO, LINTS_ARGUMENTS, root) && runCommand(CARGO, ROBUSTNESS_LINTS_ARGUMENTS, root),
   },
-  { description: FUZZ_WORKSPACE_STEP, run: (root) => fuzzWorkspace(root) },
+  { description: FUZZ_WORKSPACE_STEP, group: GENERAL_GROUP, run: (root) => fuzzWorkspace(root) },
   {
     description: RUST_STRUCTURE_STEP,
+    group: GENERAL_GROUP,
     run: (root) => runCommand(CARGO, [...CHECKS_ARGUMENTS, STRUCTURE_COMMAND], root),
   },
-  { description: DUPLICATES_STEP, run: (root) => runCommand(CARGO, DUPLICATES_ARGUMENTS, root) },
-  { description: RUST_TESTS_STEP, run: (root) => runCommand(CARGO, TESTS_ARGUMENTS, root) },
+  { description: DUPLICATES_STEP, group: GENERAL_GROUP, run: (root) => runCommand(CARGO, DUPLICATES_ARGUMENTS, root) },
+  { description: RUST_TESTS_STEP, group: TESTS_GROUP, run: (root) => runCommand(CARGO, TESTS_ARGUMENTS, root) },
   {
     description: WITHOUT_ZLIB_STEP,
+    group: WITHOUT_ZLIB_GROUP,
     run: (root) =>
       runCommand(CARGO, LINTS_WITHOUT_ZLIB_ARGUMENTS, root) &&
       runCommand(CARGO, ROBUSTNESS_LINTS_WITHOUT_ZLIB_ARGUMENTS, root) &&
       runCommand(CARGO, TESTS_WITHOUT_ZLIB_ARGUMENTS, root),
   },
-  { description: ROBUSTNESS_STEP, run: (root) => runCommand(CARGO, ROBUSTNESS_ARGUMENTS, root) },
-  { description: COVERAGE_STEP, run: (root) => coverage(root) },
-  { description: DOCUMENTATION_STEP, run: (root) => runCommand(CARGO, DOCUMENTATION_ARGUMENTS, root) },
-  { description: TARGETS_STEP, run: (root) => runCommand(CARGO, [...CHECKS_ARGUMENTS, TARGETS_COMMAND], root) },
-  { description: PACKAGES_STEP, run: (root) => passes(checkPackages(root)) },
-  { description: JOINT_PACKAGING_STEP, run: (root) => runCommand(CARGO, JOINT_PACKAGING_ARGUMENTS, root) },
-  { description: PURE_RUST_STEP, run: (root) => verifyPureRust(root) },
+  {
+    description: ROBUSTNESS_STEP,
+    group: WITHOUT_ZLIB_GROUP,
+    run: (root) => runCommand(CARGO, ROBUSTNESS_ARGUMENTS, root),
+  },
+  { description: COVERAGE_STEP, group: COVERAGE_GROUP, run: (root) => coverage(root) },
+  {
+    description: DOCUMENTATION_STEP,
+    group: GENERAL_GROUP,
+    run: (root) => runCommand(CARGO, DOCUMENTATION_ARGUMENTS, root),
+  },
+  {
+    description: TARGETS_STEP,
+    group: GENERAL_GROUP,
+    run: (root) => runCommand(CARGO, [...CHECKS_ARGUMENTS, TARGETS_COMMAND], root),
+  },
+  { description: PACKAGES_STEP, group: GENERAL_GROUP, run: (root) => passes(checkPackages(root)) },
+  {
+    description: JOINT_PACKAGING_STEP,
+    group: GENERAL_GROUP,
+    run: (root) => runCommand(CARGO, JOINT_PACKAGING_ARGUMENTS, root),
+  },
+  { description: PURE_RUST_STEP, group: GENERAL_GROUP, run: (root) => verifyPureRust(root) },
 ];
 
-/** Runs every step in `root`; returns the exit status: 0 when all pass, 1 otherwise. */
-export function runAllChecks(root: string): number {
-  for (const step of STEPS) {
+/** Runs in `root` the steps of the groups that `commandArguments` select, every step without an argument; returns the
+ * exit status: 0 when all pass, 1 when one fails or the arguments name no group. */
+export function runChecks(root: string, commandArguments: readonly string[]): number {
+  const groups = selectedGroups(commandArguments);
+  if (groups === undefined) {
+    console.error(`${UNKNOWN_GROUP}${CHECK_GROUPS.join(GROUP_SEPARATOR)}`);
+    return 1;
+  }
+  for (const step of STEPS.filter((candidate) => groups.includes(candidate.group))) {
     console.log(`${STEP_PREFIX}${step.description}`);
     if (!step.run(root)) {
       console.error(`${FAILED_PREFIX}${step.description}`);

@@ -6,7 +6,9 @@
 # The three runners are the supported targets; 32-bit targets are not supported (plan section 2).
 #
 # Every Cargo command that compiles builds the release version, as every step of scripts/check.ts does, never the
-# debug version (the maintainer's rule of 2026-12-16).
+# debug version (the maintainer's rule of 2026-12-16). Since release builds take longer, no job may run an hour: the
+# checks run as four groups of the script's steps on each runner, and the feature combinations on eight runners (the
+# maintainer's choice of the same day).
 #
 # Phase 1 runs the jobs that apply to an empty workspace (task 19). The others join in the phase that first gives them
 # something to check.
@@ -31,11 +33,12 @@ env:
 
 jobs:
   checks:
-    name: Checks (${{ matrix.runner }})
+    name: Checks (${{ matrix.runner }}, ${{ matrix.group }})
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-26.04, macos-26, windows-2025]
+        group: [general, tests, without-zlib, coverage]
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Check out
@@ -48,11 +51,13 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - name: Install the type checker of the scripts
+        if: matrix.group == 'general'
         run: npm ci
         working-directory: scripts
       - name: Install the pinned toolchain of rust-toolchain.toml
         run: rustup toolchain install
       - name: Restore cargo-llvm-cov
+        if: matrix.group == 'coverage'
         id: coverage-tool
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -61,7 +66,7 @@ jobs:
             ~/.cargo/bin/cargo-llvm-cov.exe
           key: cargo-llvm-cov-${{ env.CARGO_LLVM_COV_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Install cargo-llvm-cov
-        if: steps.coverage-tool.outputs.cache-hit != 'true'
+        if: matrix.group == 'coverage' && steps.coverage-tool.outputs.cache-hit != 'true'
         run: cargo install --locked --version ${{ env.CARGO_LLVM_COV_VERSION }} cargo-llvm-cov
         env:
           # cargo install reads only the user's configuration, not .cargo/config.toml, so the dependency cooldown of
@@ -69,6 +74,7 @@ jobs:
           CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE: 3 days
           CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: deny
       - name: Restore cargo-dupes
+        if: matrix.group == 'general'
         id: duplicates-tool
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -77,13 +83,13 @@ jobs:
             ~/.cargo/bin/cargo-dupes.exe
           key: cargo-dupes-${{ env.CARGO_DUPES_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Install cargo-dupes
-        if: steps.duplicates-tool.outputs.cache-hit != 'true'
+        if: matrix.group == 'general' && steps.duplicates-tool.outputs.cache-hit != 'true'
         run: cargo install --locked --version ${{ env.CARGO_DUPES_VERSION }} cargo-dupes
         env:
           CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE: 3 days
           CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: deny
-      - name: Run every check of the repository
-        run: node scripts/check.ts
+      - name: Run the group of the repository's checks
+        run: node scripts/check.ts ${{ matrix.group }}
 
   stable:
     name: Tests on current stable (${{ matrix.runner }})
@@ -120,8 +126,15 @@ jobs:
       - name: Run the tests on the release that the packages declare
         run: node scripts/test-declared-rust-version.ts
 
+  # The feature combinations, built in release, take hours on one runner, so eight runners share them, each the eighth
+  # that cargo-hack's --partition gives it, four runs at most, of which a library's with serde takes about 13 minutes
+  # (the maintainer's choice on 2026-12-16).
   features:
-    name: Feature combinations
+    name: Feature combinations (${{ matrix.partition }} of 8)
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: ubuntu-26.04
     steps:
       - name: Check out
@@ -142,10 +155,14 @@ jobs:
         env:
           CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE: 3 days
           CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: deny
-      - name: Build every target of every feature combination of every crate, the examples and the tests included
-        run: cargo hack build --locked --release --workspace --feature-powerset --all-targets
-      - name: Document every feature combination of every crate
-        run: cargo hack doc --locked --release --workspace --no-deps --feature-powerset
+      - name: Build every target of this eighth of the feature combinations, the examples and the tests included
+        run: >-
+          cargo hack build --locked --release --workspace --feature-powerset --all-targets
+          --partition ${{ matrix.partition }}/8
+      - name: Document this eighth of the feature combinations
+        run: >-
+          cargo hack doc --locked --release --workspace --no-deps --feature-powerset
+          --partition ${{ matrix.partition }}/8
 
   audit:
     name: Licenses, advisories and allow-list

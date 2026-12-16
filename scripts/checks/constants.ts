@@ -26,6 +26,20 @@ export const GIT = 'git';
 /** Builds the release profile: no Cargo command of the scripts builds the debug version, whose incremental output
  * grows without end (the maintainer's rule of 2026-12-16, which `CLAUDE.md` states). */
 export const RELEASE = '--release';
+/** The group of the steps that build little or once: the scripts, the formatting, the lints, the structure, the
+ * duplicate code, the documentation, the packages and the pure-Rust layers. */
+export const GENERAL_GROUP = 'general';
+/** The group of the tests of every crate. */
+export const TESTS_GROUP = 'tests';
+/** The group of the lints and tests of the library without `zlib`, and of the robustness sweeps. */
+export const WITHOUT_ZLIB_GROUP = 'without-zlib';
+/** The group of the coverage run and its bar. */
+export const COVERAGE_GROUP = 'coverage';
+/** The groups of the check run's steps, each of which CI runs on a runner of its own, so that no job takes an hour
+ * (the maintainer's choice on 2026-12-16). */
+export const CHECK_GROUPS = [GENERAL_GROUP, TESTS_GROUP, WITHOUT_ZLIB_GROUP, COVERAGE_GROUP] as const;
+/** The index of the first argument of a script's command line in `process.argv`, after Node.js and the script. */
+export const FIRST_ARGUMENT = 2;
 /** Runs a command of the `cc-media-probe-checks` binary. */
 export const CHECKS_ARGUMENTS = ['run', '--quiet', '--locked', RELEASE, '--package', 'cc-media-probe-checks', '--'];
 /** Lists tracked files and new files that are not ignored, separated by NUL characters. */

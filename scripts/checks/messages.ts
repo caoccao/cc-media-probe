@@ -70,5 +70,9 @@ export const PACKAGES_STEP = 'package contents';
 export const JOINT_PACKAGING_STEP = 'joint packaging (Appendix C.2.1)';
 /** The pure-Rust verification. */
 export const PURE_RUST_STEP = 'pure Rust (D4)';
+/** The command line named something other than one group of the steps. */
+export const UNKNOWN_GROUP = 'name one group of the checks, or none for every step: ';
+/** Separates the names of the groups. */
+export const GROUP_SEPARATOR = ', ';
 /** A tool that `npm ci` installs in `scripts`, the type checker or the duplicate-code check, is not installed. */
 export const NPM_TOOL_MISSING = 'is missing; run `npm ci` in the `scripts` directory (D24)';

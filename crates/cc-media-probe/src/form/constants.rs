@@ -17,6 +17,8 @@
 
 //! The names and messages of the strict reader of the serialized form (R33; `json-output.md` sections 2 and 10).
 
+use std::sync::OnceLock;
+
 /// The member of a root record that holds its version (`json-output.md` section 4.1).
 pub const SCHEMA_VERSION_MEMBER: &str = "schema_version";
 
@@ -35,8 +37,14 @@ pub const ARBITRARY_PRECISION_NAME: &str = "$serde_json::private::Number";
 pub const READ_SCOPE_NAME: &str = "$cc_media_probe::form::scope";
 
 /// The identifier of the strict deserializer's answer to that request, recognized by its address, which no input
-/// can give.
-pub static READ_SCOPE_TOKEN: [u8; READ_SCOPE_TOKEN_LENGTH] = *b"scope";
+/// can give: `READ_SCOPE_BYTES`, kept in the static's own writable memory once the deserializer first answers. An
+/// optimized build may merge a constant of the same bytes into an immutable static, so that a literal `b"scope"` of
+/// any other deserializer would share its address; a static with interior mutability, as `OnceLock` is, is never so
+/// merged (the CI run of revision 205, 2026-12-16).
+pub static READ_SCOPE_TOKEN: OnceLock<[u8; READ_SCOPE_TOKEN_LENGTH]> = OnceLock::new();
+
+/// The bytes of that identifier.
+pub const READ_SCOPE_BYTES: [u8; READ_SCOPE_TOKEN_LENGTH] = *b"scope";
 
 /// The length of that identifier.
 pub const READ_SCOPE_TOKEN_LENGTH: usize = 5;
