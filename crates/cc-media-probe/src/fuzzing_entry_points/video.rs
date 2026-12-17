@@ -23,13 +23,16 @@
 
 use super::constants::{
   AV1_CODEC_STRING_ELEMENTS, AV1_CODEC_STRING_ENTRY, AV1_CONFIGURATION_RECORD, AV1_ROUTES, CODE_SEPARATOR,
-  VIDEO_BIT_DEPTHS, VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
+  MPEG_VIDEO_ROUTES, VIDEO_BIT_DEPTHS, VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS,
+  VP_ROUTES,
 };
 use super::encoding::decode_context;
 use super::records::{routed, with_codec_string};
 use super::{Parser, Reached};
+use crate::Codec;
 use crate::codecs::reading::{Mapped, Parser as RecordParser};
 use crate::codecs::video::av1::{self, Av1Header};
+use crate::codecs::video::mpeg_video::MpegVideoHeader;
 use crate::codecs::video::vp_header::{Format, VpFrame, VpHeader, codec_string};
 use crate::codecs::video::vp8::Vp8Frame;
 use crate::codecs::video::vp9::Vp9Frame;
@@ -53,6 +56,12 @@ pub fn vp9(input: &[u8]) -> Reached {
 pub fn av1_codec(input: &[u8]) -> Reached {
   let reached = routed::<Av1Header>(input, Parser::Av1Codec, AV1_ROUTES, av1_holds);
   with_codec_string(reached, Parser::Av1Codec, || av1_codec_string_holds(input))
+}
+
+/// Runs MPEG-1 or MPEG-2 video, a video sequence's bytes or a configuration, under a container that names a codec.
+#[must_use]
+pub fn mpeg_video_codec(input: &[u8]) -> Reached {
+  routed::<MpegVideoHeader>(input, Parser::MpegVideoCodec, MPEG_VIDEO_ROUTES, mpeg_video_holds)
 }
 
 /// Runs `input` through the reader of `Frame`'s codec, a frame in a packet or a box, and checks its codecs string.
@@ -92,6 +101,29 @@ fn av1_holds(mapped: &Mapped, ending: &Assembled<Av1Header, ()>, _parser: Parser
     && video.coded_size.is_none_or(|size| Some(size) == video.visible_size)
     && video.bit_depth.is_none_or(|depth| VIDEO_BIT_DEPTHS.contains(&depth))
     && video.frame_rate.is_none_or(|rate| rate.numerator() > 0)
+}
+
+/// What the mapping of an MPEG video sequence header holds: the details fit the header's status and are MPEG video's,
+/// beside the codec that they show, no audio field is given, the visible size fits the coded size, and a bit
+/// depth is 8.
+fn mpeg_video_holds(mapped: &Mapped, ending: &Assembled<MpegVideoHeader, ()>, _parser: Parser) -> bool {
+  let CodecDetails::MpegVideo(details) = &mapped.details else {
+    return false;
+  };
+  let video = &mapped.video;
+  // The sequence extension's fields show MPEG-2, which the mapping gives whatever the container named, malformed or not
+  // (the review of revision 207 of plan Phase 4, task 7).
+  let codec_fits = video.codec == Some(Codec::Mpeg2Video) || details.profile_and_level_indication().is_none();
+  details.fits_status(&ending.status())
+    && codec_fits
+    && mapped.audio == AudioHeader::default()
+    && video
+      .coded_size
+      .zip(video.visible_size)
+      .is_none_or(|(coded, visible)| coded.width() >= visible.width() && coded.height() >= visible.height())
+    && video
+      .bit_depth
+      .is_none_or(|depth| VIDEO_BIT_DEPTHS.first() == Some(&depth))
 }
 
 /// Whether the AV1 codecs parameter of `input`'s header has its form, the sample entry code with four or ten elements,

@@ -86,7 +86,7 @@ pub(crate) mod truehd;
 mod widths;
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use crc32::{Crc32, EBML_CRC, OGG_CRC};
+pub(crate) use crc32::{Crc32, EBML_CRC, FFV1_CRC, OGG_CRC};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use decimal::{decimal, decimal_length};
 pub(crate) use exact_float::{signed_to_float, unsigned_to_float};

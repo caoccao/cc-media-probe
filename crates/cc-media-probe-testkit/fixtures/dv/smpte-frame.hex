@@ -1,0 +1,52 @@
+description: SMPTE DV frame of the 25 Mb/s format in the 625/50 system, 4:1:1 and 16:9, its first DIF sequence's header, VAUX and audio DIF blocks with a source control pack of interlaced video that delivers field 1 first and an audio source pack of two 48 kHz channels of 16 bits, as an AVI chunk or an ISO sample holds it
+source: SMPTE ST 314 sections 4.2 to 4.6; the description of IEC 61834-2 sections 2 to 5; RFC 6469 section 2.1
+target: dv_codec
+representation: dv_frame
+context: 0000023280
+outcome: parsed
+length: 144000
+---
+## iec-61834-2.md section 3: the header DIF block (smpte-st-314 table 6)
+1f 07 00                # ID: SCT 000, Dseq 0, FSC 0, DBN 0
+bf f9 79 79 79          # DSF 1 (625/50), APT 001 (SMPTE), TF1 to TF3 0, AP1 to AP3 001
+ff * 72                 # reserved
+## smpte-st-314 section 4.4: the subcode DIF blocks, not read
+3f 07 00 ff * 77        # SC0
+3f 07 01 ff * 77        # SC1
+## iec-61834-2.md section 4: the VAUX DIF blocks (smpte-st-314 table 12)
+5f 07 00 ff * 77        # VA0: packs 0 to 14, no information
+5f 07 01 ff * 77        # VA1: packs 15 to 29, no information
+5f 07 02 ff * 45        # VA2: packs 30 to 38, no information
+60 ff ff e0 ff          # pack 39: VS: 50-field system, STYPE 00000 (4:1:1, 25 Mb/s)
+61 ff ca fc ff          # pack 40: VSC: DISP 010 (16:9), FF 1, FS 1, FC 1, IL 1
+ff * 22                 # packs 41 to 44, reserved bytes
+## iec-61834-2.md section 5: the audio DIF blocks, each after 15 video DIF blocks but the first
+7f 07 00 ff ff ff ff ff  # A0: audio pack 0: no information
+00 * 72                 # audio data, not read
+ff * 1200               # 15 video DIF blocks, not read
+7f 07 01 ff ff ff ff ff  # A1: audio pack 1: no information
+00 * 72                 # audio data, not read
+ff * 1200               # 15 video DIF blocks, not read
+7f 07 02 ff ff ff ff ff  # A2: audio pack 2: no information
+00 * 72                 # audio data, not read
+ff * 1200               # 15 video DIF blocks, not read
+7f 07 03 50 58 10 e0 c0  # A3: audio pack 3: AS: locked, 1920 samples, CHN 00, 2 audio blocks, 48 kHz, 16-bit linear
+00 * 72                 # audio data, not read
+ff * 1200               # 15 video DIF blocks, not read
+7f 07 04 ff ff ff ff ff  # A4: audio pack 4: no information
+00 * 72                 # audio data, not read
+ff * 1200               # 15 video DIF blocks, not read
+7f 07 05 ff ff ff ff ff  # A5: audio pack 5: no information
+00 * 72                 # audio data, not read
+ff * 1200               # 15 video DIF blocks, not read
+7f 07 06 ff ff ff ff ff  # A6: audio pack 6: no information
+00 * 72                 # audio data, not read
+ff * 1200               # 15 video DIF blocks, not read
+7f 07 07 ff ff ff ff ff  # A7: audio pack 7: no information
+00 * 72                 # audio data, not read
+ff * 1200               # 15 video DIF blocks, not read
+7f 07 08 ff ff ff ff ff  # A8: audio pack 8: no information
+00 * 72                 # audio data, not read
+ff * 1200               # 15 video DIF blocks, not read
+## rfc6469 section 2.1: the frame's other DIF sequences, not read
+ff * 132000             # DIF sequences 1 to 11

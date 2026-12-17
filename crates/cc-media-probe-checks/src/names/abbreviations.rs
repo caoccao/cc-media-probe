@@ -15,8 +15,9 @@
 * limitations under the License.
 */
 
-//! The data table of the name check: the known abbreviations, and the whole
-//! names that Rust, its standard library or a dependency fixes.
+//! The data table of the name check: the known abbreviations, the whole
+//! names that Rust, its standard library or a dependency fixes, and the
+//! proper names whose capitals split a word that the abbreviations hold.
 //!
 //! The first list was approved at G1.2. Each abbreviation that a review finds
 //! joins it (R32).
@@ -64,3 +65,10 @@ pub static FIXED_NAMES: &[&str] = &[
   "visit_seq",
   "visit_str",
 ];
+
+/// Proper names of formats, codecs and products as commonly written (R32),
+/// whose capitals would split them into a listed word, such as the `Res` of
+/// Apple's `ProRes` (plan Phase 4, task 7): a defined name is read with each
+/// as one word, its first letter kept as written and the rest in lower case,
+/// so that the word before it stays apart.
+pub static PROPER_NAMES: &[&str] = &["ProRes"];

@@ -185,6 +185,12 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
     details::av1::Av1Details,
     details::av1::Av1CodecConfigurationDetails,
     details::av1::Av1OperatingPoint,
+    details::prores::ProResDetails,
+    details::motion_jpeg::MotionJpegDetails,
+    details::motion_jpeg::MotionJpegComponent,
+    details::mpeg_video::MpegVideoDetails,
+    details::dv::DvDetails,
+    details::ffv1::Ffv1Details,
   }
   let _: fn(details::aac::AacDetails) -> details::AacDetails = std::convert::identity;
   let _: fn(details::mpeg_audio::MpegAudioDetails) -> details::MpegAudioDetails = std::convert::identity;
@@ -212,6 +218,12 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
   let _: fn(details::av1::Av1CodecConfigurationDetails) -> details::Av1CodecConfigurationDetails =
     std::convert::identity;
   let _: fn(details::av1::Av1OperatingPoint) -> details::Av1OperatingPoint = std::convert::identity;
+  let _: fn(details::prores::ProResDetails) -> details::ProResDetails = std::convert::identity;
+  let _: fn(details::motion_jpeg::MotionJpegDetails) -> details::MotionJpegDetails = std::convert::identity;
+  let _: fn(details::motion_jpeg::MotionJpegComponent) -> details::MotionJpegComponent = std::convert::identity;
+  let _: fn(details::mpeg_video::MpegVideoDetails) -> details::MpegVideoDetails = std::convert::identity;
+  let _: fn(details::dv::DvDetails) -> details::DvDetails = std::convert::identity;
+  let _: fn(details::ffv1::Ffv1Details) -> details::Ffv1Details = std::convert::identity;
   let _: fn(details::vorbis::VorbisDetails) -> details::VorbisDetails = std::convert::identity;
   let _: fn(details::alac::AlacDetails) -> details::AlacDetails = std::convert::identity;
   let _: fn(details::pcm::PcmDetails) -> details::PcmDetails = std::convert::identity;

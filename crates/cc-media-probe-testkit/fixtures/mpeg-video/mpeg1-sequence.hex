@@ -1,0 +1,18 @@
+description: MPEG-1 video sequence of 352 by 288 at 25 frames a second with the pel aspect ratio of the 625-line CCIR Rec. 601 and constrained parameters, then a group of pictures and an I-picture, as a packet of a container that names MPEG-1 holds it
+source: ITU-T H.262 sections 6.2.2.1, 6.3.1 and 6.3.3; the description of ISO/IEC 11172-2 section 2
+target: mpeg_video_codec
+representation: mpeg1_video_sequence
+context: 000000001c
+outcome: parsed
+length: 28
+---
+## itu-t-h-262 section 6.2.2.1: sequence_header()
+00 00 01 b3             # sequence_header_code
+16 01 20                # horizontal_size_value 352, vertical_size_value 288
+83                      # pel_aspect_ratio 8 (0.9157), picture_rate 3 (25)
+03 6b 20 a4             # bit_rate 3500, marker_bit, vbv_buffer_size 20, constrained_parameters_flag 1, no matrices
+## iso-iec-11172-2.md section 2: a group of pictures, not a sequence extension, follows, so the sequence is MPEG-1
+00 00 01 b8             # group_start_code
+00 00 00 40             # time_code 0, closed_gop 1, broken_link 0
+00 00 01 00             # picture_start_code, not read
+00 0f ff f8             # temporal_reference 0, picture_coding_type 1 (I), vbv_delay 65535

@@ -23,7 +23,7 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe::details];
-  CodecDetails { Flac(..), Aac(..), MpegAudio(..), Ac3(..), EnhancedAc3(..), TrueHd(..), Dts(..), Ac4(..), AudioSpecificConfiguration(..), Opus(..), Vorbis(..), Alac(..), Pcm(..), Vp8(..), Vp9(..), Av1(..), Unrecognized(..) }
+  CodecDetails { Flac(..), Aac(..), MpegAudio(..), Ac3(..), EnhancedAc3(..), TrueHd(..), Dts(..), Ac4(..), AudioSpecificConfiguration(..), Opus(..), Vorbis(..), Alac(..), Pcm(..), Vp8(..), Vp9(..), Av1(..), ProRes(..), MotionJpeg(..), MpegVideo(..), Dv(..), Ffv1(..), Unrecognized(..) }
   FormatDetails { Unrecognized(..); if any(fuzzing, cc_media_probe_repository) => Toy(..) }
   ObservedValue { Count(..), Time(..), Unrecognized(..) }
 }
@@ -60,6 +60,12 @@ no_struct_literal! {
   Av1Details,
   Av1CodecConfigurationDetails,
   Av1OperatingPoint,
+  ProResDetails,
+  MotionJpegDetails,
+  MotionJpegComponent,
+  MpegVideoDetails,
+  DvDetails,
+  Ffv1Details,
   ObservedBound,
   StoredValue::<bool>,
   UnrecognizedDetails::<cc_media_probe::details::FormatDetails>,

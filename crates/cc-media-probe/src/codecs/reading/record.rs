@@ -189,6 +189,13 @@ impl<'bytes> Record<'bytes> {
     (!self.stream).then(|| end.saturating_sub(self.reader.position()))
   }
 
+  /// The record's known end, a packet's or that of a stream that ended, from the start of this call; none while it is
+  /// unknown. A structure whose decoding depends on where its bytes end, such as FFV1's range-coded configuration record
+  /// (RFC 9043 section 3.8.1.1.1), waits for it.
+  pub(crate) fn known_end(&self) -> Option<usize> {
+    self.length
+  }
+
   /// Whether the record is a stream, which releases what it passed over, rather than a packet.
   pub(crate) fn is_stream(&self) -> bool {
     self.stream
@@ -246,6 +253,17 @@ impl<'bytes> Record<'bytes> {
     self.reader.skip(count)?;
     self.skipped = self.skipped.saturating_add(count);
     Ok(())
+  }
+
+  /// Passes over `remaining` bytes of a walk as `skip_suffix` does, and says whether it passed any: a packet that does
+  /// not hold them yet waits for them where the walk is, which a walk's `needs_only_length` gives the bytes held whole
+  /// (plan section 7.4; the walks of AV1, DTS, AC-3, TrueHD, DV and Motion JPEG share it, R36).
+  pub(crate) fn pass(&mut self, remaining: &mut usize) -> Result<bool, Stop> {
+    let before = self.position();
+    match self.skip_suffix(remaining) {
+      Err(Stop::Short(total)) => Err(Stop::Resume(Some(total))),
+      result => result.map(|()| self.position() > before),
+    }
   }
 
   /// Pass over an unread suffix of `remaining` bytes, which need no examination: this call's bytes, then those that the

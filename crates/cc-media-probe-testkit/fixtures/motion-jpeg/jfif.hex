@@ -1,0 +1,27 @@
+description: JPEG image of 320 by 240 with the JFIF APP0 segment of version 1.02 and a baseline frame header of 4:2:0 YCbCr, whose framing alone does not show a whole frame
+source: ITU-T T.81 sections B.2.1 to B.2.3; ITU-T T.871 sections 6.2 and 6.3
+target: motion_jpeg
+representation: motion_jpeg_image
+context: 0000000039
+outcome: parsed
+length: 57
+---
+## itu-t-t-81 section B.2.1: SOI
+ff d8                   # start of image
+## itu-t-t-871 section 6.3: the JFIF APP0 segment
+ff e0 00 10             # APP0, Lp 16
+4a 46 49 46 00          # identifier "JFIF"
+01 02                   # version 1.02
+00 00 01 00 01 00 00    # units 0, Hdensity 1, Vdensity 1, no thumbnail
+## itu-t-t-81 section B.2.2: the frame header
+ff c0 00 11             # SOF0, the baseline DCT; Lf 17
+08                      # P 8
+00 f0 01 40             # Y 240, X 320
+03                      # Nf 3
+01 22 00                # C1 1 (Y), H1 2, V1 2, Tq1 0
+02 11 01                # C2 2 (Cb), H2 1, V2 1, Tq2 1
+03 11 01                # C3 3 (Cr), H3 1, V3 1, Tq3 1
+## itu-t-t-81 section B.2.3: the scan, not read
+ff da 00 0c 03 01 00 02 11 03 11 00 3f 00 # SOS, Ls 12
+00 00                   # entropy-coded data
+ff d9                   # end of image

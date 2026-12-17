@@ -32,7 +32,7 @@ pub(crate) fn filled<Record: Default + PartialEq>(records: &[Record]) -> &[Recor
 }
 
 /// The records of `filled`, each charged to retained data.
-pub(crate) fn charged<Values: Copy, Item: 'static>(
+pub(crate) fn charged<Values: Clone, Item: 'static>(
   filled: &[Values],
   budget: &mut Budget,
   item: impl Fn(Values) -> Item,
@@ -40,6 +40,6 @@ pub(crate) fn charged<Values: Copy, Item: 'static>(
   let each = u64::try_from(size_of::<Item>()).unwrap_or(u64::MAX);
   budget.charge_retained(each.saturating_mul(u64::try_from(filled.len()).unwrap_or(u64::MAX)))?;
   let mut kept = budget.try_list(filled.len())?;
-  kept.extend(filled.iter().copied().map(item));
+  kept.extend(filled.iter().cloned().map(item));
   Ok(kept)
 }

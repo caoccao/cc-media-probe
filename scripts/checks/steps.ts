@@ -17,7 +17,7 @@
 
 // The commands of the check runner's steps.
 
-import { RELEASE } from './constants.ts';
+import { ALWAYS_RELEASE, RELEASE } from './constants.ts';
 
 /** Runs the scripts' own tests with the built-in test runner; the test files follow. */
 export const SCRIPT_TESTS_ARGUMENTS = ['--test'];
@@ -41,8 +41,8 @@ const ROBUSTNESS_TEST = ['--test', 'robustness'];
 const ROBUSTNESS_TARGET = ['--package', 'cc-media-probe', ...ROBUSTNESS_TEST];
 /** Lints the sweeps' target with every feature. */
 export const ROBUSTNESS_LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', RELEASE, '--all-features', ...ROBUSTNESS_TARGET];
-/** Runs the sweeps with every feature, once. */
-export const ROBUSTNESS_ARGUMENTS = ['test', '--quiet', '--locked', RELEASE, '--all-features', ...ROBUSTNESS_TARGET];
+/** Runs the sweeps with every feature, once, optimized even where CI builds the debug version. */
+export const ROBUSTNESS_ARGUMENTS = ['test', '--quiet', '--locked', ...ALWAYS_RELEASE, '--all-features', ...ROBUSTNESS_TARGET];
 /** Runs every test of every crate. */
 export const TESTS_ARGUMENTS = ['test', '--quiet', '--locked', RELEASE, '--workspace', '--all-features'];
 /** The library alone, without its default feature `zlib` and with every other feature, which a selected package

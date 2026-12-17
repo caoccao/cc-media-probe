@@ -1,0 +1,34 @@
+description: Motion JPEG image of a whole 640 by 480 frame as an AVI chunk holds it, with the OpenDML AVI1 segment, a restart interval, a quantization table and a baseline frame header of 4:2:2 YCbCr
+source: ITU-T T.81 sections B.2.1 to B.2.4; OpenDML AVI File Format Extensions 1.02 section 7.0
+target: motion_jpeg
+representation: motion_jpeg_image
+context: 0000000084
+outcome: parsed
+length: 132
+---
+## itu-t-t-81 section B.2.1: SOI
+ff d8                   # start of image
+## opendml-avi-1-02 section 7.0: the AVI1 APP0 segment
+ff e0 00 10             # APP0, Lp 16
+41 56 49 31 00          # "AVI1", polarity 0: an image of a whole frame
+00 00 00 00 00 00 00 00 00 # reserved, FieldSize and FieldSizeLessPadding, not read
+## itu-t-t-81 section B.2.4.4: DRI, passed over
+ff dd 00 04 00 00       # Lr 4, Ri 0
+## itu-t-t-81 section B.2.4.1: DQT, passed over
+ff db 00 43 00          # Lq 67, Pq 0, Tq 0
+10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 # Q0 to Q15
+10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 # Q16 to Q31
+10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 # Q32 to Q47
+10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 # Q48 to Q63
+## itu-t-t-81 section B.2.2: the frame header
+ff c0 00 11             # SOF0, the baseline DCT; Lf 17
+08                      # P 8
+01 e0 02 80             # Y 480, X 640
+03                      # Nf 3
+01 21 00                # C1 1 (Y), H1 2, V1 1, Tq1 0
+02 11 01                # C2 2 (Cb), H2 1, V2 1, Tq2 1
+03 11 01                # C3 3 (Cr), H3 1, V3 1, Tq3 1
+## itu-t-t-81 section B.2.3: the scan, not read
+ff da 00 0c 03 01 00 02 11 03 11 00 3f 00 # SOS, Ls 12
+00 00                   # entropy-coded data
+ff d9                   # end of image

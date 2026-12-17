@@ -58,6 +58,16 @@ pub enum Parser {
   Vp9,
   /// The AV1 OBU and configuration record parser.
   Av1Codec,
+  /// The ProRes frame header parser.
+  ProRes,
+  /// The Motion JPEG frame header parser.
+  MotionJpeg,
+  /// The MPEG-1 and MPEG-2 video sequence header parser.
+  MpegVideoCodec,
+  /// The DV DIF header and auxiliary pack parser.
+  DvCodec,
+  /// The FFV1 parameters parser.
+  Ffv1,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

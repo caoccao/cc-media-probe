@@ -36,10 +36,12 @@ pub(crate) struct Mapped {
   pub(crate) findings: Vec<CodecFinding>,
 }
 
-/// The normalized fields of one kind of stream that a header gives.
-pub(crate) enum Normalized {
-  Audio(AudioHeader),
-  Video(VideoHeader),
+/// The normalized fields that a header gives: those of its kind of stream, the other kind's left empty, or a video
+/// stream's with those of the audio embedded in it, as DV's auxiliary packs give them (plan Phase 4, task 7).
+#[derive(Default)]
+pub(crate) struct Normalized {
+  audio: AudioHeader,
+  video: VideoHeader,
 }
 
 /// Build owned details separately from parsing and normalization.
@@ -50,22 +52,36 @@ pub(crate) trait BuildDetails {
 /// The normalized fields of one kind of stream, which a header's mapping gives.
 impl From<AudioHeader> for Normalized {
   fn from(audio: AudioHeader) -> Self {
-    Normalized::Audio(audio)
+    Normalized {
+      audio,
+      video: VideoHeader::default(),
+    }
   }
 }
 
 impl From<VideoHeader> for Normalized {
   fn from(video: VideoHeader) -> Self {
-    Normalized::Video(video)
+    Normalized {
+      audio: AudioHeader::default(),
+      video,
+    }
+  }
+}
+
+impl From<(VideoHeader, AudioHeader)> for Normalized {
+  fn from((video, audio): (VideoHeader, AudioHeader)) -> Self {
+    Normalized { audio, video }
   }
 }
 
 /// Validate stored fields and derive the normalized fields of the header's kind of stream.
 pub(crate) trait MapHeader {
-  /// The normalized fields: `AudioHeader` for an audio codec, `VideoHeader` for a video codec.
+  /// The normalized fields: `AudioHeader` for an audio codec, `VideoHeader` for a video codec, and both for a video
+  /// codec whose stream embeds audio.
   type Output: Into<Normalized>;
 
-  /// Without a retention budget, validate the prefix and collect warnings without keeping layouts or text.
+  /// Without a retention budget, validate the prefix and collect warnings without keeping layouts or text, and give no
+  /// field but the codec that the bitstream shows.
   fn map(
     &self,
     complete: bool,
@@ -152,8 +168,13 @@ pub(crate) trait Fields: BuildDetails + MapHeader + Copy + Default + Eq {
     let mut findings = Vec::new();
     let normalized = match ending {
       Assembled::Malformed => {
-        self.map(false, &mut findings, None)?;
-        None
+        // A malformed header gives no field but the codec that its bitstream shows, which its details may need beside
+        // them, as an MPEG-2 sequence extension's fields do (the review of revision 207 of plan Phase 4, task 7).
+        let Normalized { video, .. } = self.map(false, &mut findings, None)?.into();
+        Some(Normalized::from(VideoHeader {
+          codec: video.codec,
+          ..VideoHeader::default()
+        }))
       }
       Assembled::UnsupportedVersion => {
         findings.push(CodecFinding::ConfigurationVersionUnsupported);
@@ -167,11 +188,7 @@ pub(crate) trait Fields: BuildDetails + MapHeader + Copy + Default + Eq {
       ),
     };
     let details = self.details(bytes, budget, stream)?;
-    let (audio, video) = match normalized {
-      Some(Normalized::Audio(audio)) => (audio, VideoHeader::default()),
-      Some(Normalized::Video(video)) => (AudioHeader::default(), video),
-      None => (AudioHeader::default(), VideoHeader::default()),
-    };
+    let Normalized { audio, video } = normalized.unwrap_or_default();
     Ok(Mapped {
       audio,
       video,

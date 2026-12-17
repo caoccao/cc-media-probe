@@ -1,0 +1,28 @@
+description: MPEG-2 video sequence of Main profile at Main level, 720 by 576 interlaced at 25 frames a second, 16:9, with a display extension of 704 by 576 in BT.470 System B and G, then a group of pictures and an I-picture, as a packet of a container that names MPEG-2 holds it
+source: ITU-T H.262 sections 6.2.2.1 to 6.2.2.6, 6.3.3, 6.3.5 and 6.3.6
+target: mpeg_video_codec
+representation: mpeg2_video_sequence
+context: 0000000032
+outcome: parsed
+length: 50
+---
+## itu-t-h-262 section 6.2.2.1: sequence_header()
+00 00 01 b3             # sequence_header_code
+2d 02 40                # horizontal_size_value 720, vertical_size_value 576
+33                      # aspect_ratio_information 3 (16:9), frame_rate_code 3 (25)
+0e a6 23 80             # bit_rate_value 15000, marker_bit, vbv_buffer_size_value 112, no matrices
+## itu-t-h-262 section 6.2.2.3: sequence_extension()
+00 00 01 b5             # extension_start_code
+14 82                   # Sequence Extension ID, profile_and_level_indication 0x48 (Main at Main), progressive_sequence 0, chroma_format 1 (4:2:0)
+00 01 00 00             # size and bit rate extensions 0, marker_bit, low_delay 0, frame_rate_extension_n 0 and _d 0
+## itu-t-h-262 section 6.2.2.4: sequence_display_extension()
+00 00 01 b5             # extension_start_code
+23                      # Sequence Display Extension ID, video_format 1 (PAL), colour_description 1
+05 05 05                # colour_primaries, transfer_characteristics and matrix_coefficients 5
+0b 02 12 00             # display_horizontal_size 704, marker_bit, display_vertical_size 576, zero bits
+## itu-t-h-262 section 6.2.2.6: group_of_pictures_header(), which ends the sequence header
+00 00 01 b8             # group_start_code
+00 00 00 40             # time_code 0, closed_gop 1, broken_link 0
+## itu-t-h-262 section 6.2.3: picture_header(), not read
+00 00 01 00             # picture_start_code
+00 0f ff f8             # temporal_reference 0, picture_coding_type 1 (I), vbv_delay 65535

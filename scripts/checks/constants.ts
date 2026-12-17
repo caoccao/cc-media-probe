@@ -23,9 +23,17 @@ import type { StdioOptions } from 'node:child_process';
 export const CARGO = 'cargo';
 /** The Git executable. */
 export const GIT = 'git';
-/** Builds the release profile: no Cargo command of the scripts builds the debug version, whose incremental output
- * grows without end (the maintainer's rule of 2026-12-16, which `CLAUDE.md` states). */
+/** Builds the release profile: no Cargo command of the scripts builds the debug version on a developer's machine,
+ * whose incremental output grows without end (the maintainer's rule of 2026-12-16, which `CLAUDE.md` states). CI
+ * leaves it out through the variable below. */
 export const RELEASE = '--release';
+/** Builds the release profile wherever the scripts run, CI included: the robustness sweeps, which run optimized
+ * everywhere (plan Phase 3, task 19). */
+export const ALWAYS_RELEASE = ['--profile', 'release'];
+/** The variable, of any value, that makes the scripts' Cargo commands build the debug version, leaving `RELEASE`
+ * out: CI sets it, since its runners' disks go with each job and debug builds compile several times faster (the
+ * maintainer's rule of 2026-12-16). */
+export const DEBUG_BUILDS_VARIABLE = 'CC_MEDIA_PROBE_DEBUG_BUILDS';
 /** The group of the steps that build little or once: the scripts, the formatting, the lints, the structure, the
  * duplicate code, the documentation, the packages and the pure-Rust layers. */
 export const GENERAL_GROUP = 'general';

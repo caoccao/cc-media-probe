@@ -1,0 +1,25 @@
+description: ProRes 422 frame of bitstream version 0 at 1920 by 1080, progressive, 16:9, 30000/1001 frames a second in BT.709, as an ISO sample holds it
+source: SMPTE RDD 36:2022 sections 5.1, 5.1.1 and 6.1.1
+target: prores
+representation: prores_frame
+context: 0000000024
+outcome: parsed
+length: 36
+---
+## smpte-rdd-36 section 5.1: frame()
+00 00 00 24             # frame_size 36
+69 63 70 66             # frame_identifier "icpf"
+## smpte-rdd-36 section 5.1.1: frame_header()
+00 14                   # frame_header_size 20
+00                      # reserved
+00                      # bitstream_version 0
+61 70 6c 30             # encoder_identifier "apl0"
+07 80                   # horizontal_size 1920
+04 38                   # vertical_size 1080
+80                      # chroma_format 2 (4:2:2), interlace_mode 0 (progressive)
+34                      # aspect_ratio_information 3 (16:9), frame_rate_code 4 (30000/1001)
+01 01 01                # color_primaries, transfer_characteristic and matrix_coefficients 1 (BT.709)
+00                      # alpha_channel_type 0
+00 00                   # load_luma_quantization_matrix 0, load_chroma_quantization_matrix 0
+## smpte-rdd-36 section 5.2.1: the picture's header, not read
+40 00 00 00 08 00 00 00 # picture_header_size 8, picture_size 8

@@ -24,7 +24,7 @@ mod constants;
 mod definitions;
 mod words;
 
-pub use abbreviations::{ABBREVIATIONS, FIXED_NAMES};
+pub use abbreviations::{ABBREVIATIONS, FIXED_NAMES, PROPER_NAMES};
 pub use check::check_names;
 pub use definitions::defined_names;
 pub use words::split_words;

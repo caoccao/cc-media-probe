@@ -65,9 +65,13 @@ mod dts;
 #[cfg(test)]
 mod dts_sizes;
 #[cfg(test)]
+mod dv;
+#[cfg(test)]
 mod endings;
 #[cfg(test)]
 mod entity_rules;
+#[cfg(test)]
+mod ffv1;
 #[cfg(test)]
 mod fixtures;
 #[cfg(test)]
@@ -79,7 +83,11 @@ mod model_checks;
 #[cfg(test)]
 mod model_records;
 #[cfg(test)]
+mod motion_jpeg;
+#[cfg(test)]
 mod mpeg_audio;
+#[cfg(test)]
+mod mpeg_video;
 #[cfg(test)]
 mod neutral_values;
 #[cfg(test)]
@@ -94,6 +102,8 @@ mod paths;
 mod pcm_headers;
 #[cfg(test)]
 mod private_numbers;
+#[cfg(test)]
+mod prores;
 #[cfg(test)]
 mod protection_records;
 #[cfg(test)]

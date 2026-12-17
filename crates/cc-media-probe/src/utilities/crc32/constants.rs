@@ -41,3 +41,8 @@ pub static EBML_CRC: Crc32Parameters = Crc32Parameters::new(BitOrder::LeastSigni
 /// The CRC of an Ogg page (RFC 3533 section 6): the "direct algorithm, initial val and final XOR = 0" (the Ogg
 /// framing document, "page checksum"), each byte taken most significant bit first.
 pub static OGG_CRC: Crc32Parameters = Crc32Parameters::new(BitOrder::MostSignificantFirst, 0, 0);
+
+/// The CRC of FFV1's configuration record and slices: "the standard IEEE CRC polynomial (0x104C11DB7) with initial value 0,
+/// without pre-inversion, and without post-inversion" (RFC 9043 section 4.9.3), each byte taken most significant bit
+/// first, the parameters of the Ogg page's CRC.
+pub static FFV1_CRC: Crc32Parameters = Crc32Parameters::new(BitOrder::MostSignificantFirst, 0, 0);

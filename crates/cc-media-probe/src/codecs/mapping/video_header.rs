@@ -20,11 +20,14 @@
 //! fields as the bitstream does (field guide section 5), so every field here has the bitstream's provenance, and the
 //! container sets them beside its own declarations by the field guide's precedence (plan Phase 4, task 6).
 
-use crate::model::{ChromaFormat, ColorDescription, Level, Profile, Rational, Size, Tier};
+use crate::model::{ChromaFormat, ColorDescription, FieldOrder, Level, Profile, Rational, ScanType, Size, Tier};
 
 /// The normalized video fields that a codec header states.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct VideoHeader {
+  /// The codec that the header establishes where its syntax tells it apart from a codec that the container may name,
+  /// as a sequence extension tells MPEG-2 video from MPEG-1 (the maintainer's choice at plan Phase 4, task 7).
+  pub(crate) codec: Option<crate::Codec>,
   /// The coded profile and, where specified, its name.
   pub(crate) profile: Option<Profile>,
   /// The coded level and, where specified, its name.
@@ -35,12 +38,22 @@ pub(crate) struct VideoHeader {
   pub(crate) coded_size: Option<Size>,
   /// The dimensions of the frame that the decoder outputs before any container cropping, in pixels.
   pub(crate) visible_size: Option<Size>,
+  /// The shape of a visible pixel, width over height, where the header states it.
+  pub(crate) pixel_aspect_ratio: Option<Rational>,
+  /// The shape of the displayed picture, width over height, where the header states it.
+  pub(crate) display_aspect_ratio: Option<Rational>,
   /// The bits of every component, where all components share one precision.
   pub(crate) bit_depth: Option<u64>,
   /// How the chroma is subsampled.
   pub(crate) chroma_format: Option<ChromaFormat>,
+  /// Whether the pictures are progressive or interlaced.
+  pub(crate) scan_type: Option<ScanType>,
+  /// Which field of an interlaced picture is displayed first.
+  pub(crate) field_order: Option<FieldOrder>,
   /// The ITU-T H.273 code points and the range that the header states.
   pub(crate) color: Option<ColorDescription>,
   /// The constant frame rate that the header states, in frames per second.
   pub(crate) frame_rate: Option<Rational>,
+  /// Whether the pictures carry an alpha channel of their own.
+  pub(crate) embedded_alpha: Option<bool>,
 }

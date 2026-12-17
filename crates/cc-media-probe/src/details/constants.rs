@@ -19,6 +19,8 @@
 
 /// The common configuration of an object type with no recognized codec.
 pub(super) const AUDIO_SPECIFIC_CONFIGURATION: &str = "audio_specific_configuration";
+/// The kind of the details of an MPEG-1 or MPEG-2 video sequence header, which both codecs share (plan Phase 4, task 7).
+pub(super) const MPEG_VIDEO: &str = "mpeg_video";
 
 /// The serialized kind of `ObservedValue::Count`, also the name of the member that holds the count.
 pub const COUNT_KIND: &str = "count";
@@ -78,7 +80,7 @@ pub const RATIONAL_FIELDS: [&str; 23] = [
 /// accessor's name, as the second review of the third slice's first part found a bit depth and the light levels
 /// missing. Sizes in bytes or pixels, counts, depths and levels.
 #[cfg(feature = "serde")]
-pub const INTEGER_FIELDS: [&str; 14] = [
+pub const INTEGER_FIELDS: [&str; 16] = [
   "size",
   "packet_count",
   "frame_count",
@@ -93,6 +95,8 @@ pub const INTEGER_FIELDS: [&str; 14] = [
   "ambisonic_component",
   "maximum_content",
   "maximum_frame_average",
+  "horizontal",
+  "vertical",
 ];
 
 /// The message of format details of a known kind beside a format whose details they are not, such as the toy

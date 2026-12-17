@@ -21,7 +21,7 @@ use crate::constants::keywords::UNDERSCORE_NAME;
 use crate::constants::punctuation::APOSTROPHE;
 use crate::findings::{Finding, Rule};
 use crate::lexer::TokenKind;
-use crate::names::abbreviations::{ABBREVIATIONS, FIXED_NAMES};
+use crate::names::abbreviations::{ABBREVIATIONS, FIXED_NAMES, PROPER_NAMES};
 use crate::names::constants::{ABBREVIATED_NAME, SINGLE_LETTER_LIFETIME, SINGLE_LETTER_NAME};
 use crate::names::definitions::defined_names;
 use crate::names::words::split_words;
@@ -53,7 +53,10 @@ pub fn check_names(path: &str, parsed: &ParsedSource) -> Vec<Finding> {
     if FIXED_NAMES.contains(&name) {
       continue;
     }
-    let abbreviation = split_words(name)
+    let read = PROPER_NAMES
+      .iter()
+      .fold(name.to_owned(), |read, proper| read.replace(proper, &one_word(proper)));
+    let abbreviation = split_words(&read)
       .into_iter()
       .find(|word| ABBREVIATIONS.contains(&word.to_lowercase().as_str()));
     if let Some(word) = abbreviation {
@@ -67,6 +70,18 @@ pub fn check_names(path: &str, parsed: &ParsedSource) -> Vec<Finding> {
     }
   }
   findings
+}
+
+/// A proper name read as one word: its first letter as written, which keeps the boundary before it, and the rest in
+/// lower case, so that `BufProResHeader` reads as `Buf`, `Prores` and `Header` (the review of revision 206 of plan
+/// Phase 4, task 7).
+fn one_word(proper: &str) -> String {
+  let mut letters = proper.chars();
+  letters
+    .next()
+    .into_iter()
+    .chain(letters.flat_map(char::to_lowercase))
+    .collect()
 }
 
 fn is_single_letter(text: &str) -> bool {
@@ -105,6 +120,23 @@ mod tests {
     );
     assert_eq!(messages("struct Packet { header_len: u8 }").len(), 1);
     assert_eq!(messages("fn parse<'input_buf>() {}").len(), 1);
+  }
+
+  #[test]
+  fn reads_a_proper_name_as_one_word() {
+    assert_eq!(
+      messages("struct ProResHeader; enum Target { ProRes }"),
+      Vec::<String>::new()
+    );
+    assert_eq!(messages("struct ResHeader;").len(), 1);
+    // The name keeps the word boundary before it, so an abbreviation beside it is still found.
+    assert_eq!(
+      messages("struct BufProResHeader; fn prores_buf() {}"),
+      vec![
+        "abbreviation in a defined name; spell the word out: `Buf` (`BufProResHeader`)".to_owned(),
+        "abbreviation in a defined name; spell the word out: `buf` (`prores_buf`)".to_owned()
+      ]
+    );
   }
 
   #[test]

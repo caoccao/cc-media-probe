@@ -5,10 +5,12 @@
 # changes only with this file (approved through GS.1 on 2026-11-21; docs/design/dependency-dossier.md, section 1.7).
 # The three runners are the supported targets; 32-bit targets are not supported (plan section 2).
 #
-# Every Cargo command that compiles builds the release version, as every step of scripts/check.ts does, never the
-# debug version (the maintainer's rule of 2026-12-16). Since release builds take longer, no job may run an hour: the
-# checks run as four groups of the script's steps on each runner, and the feature combinations on eight runners (the
-# maintainer's choice of the same day).
+# CI builds the debug version, which compiles several times faster than the release version, since a runner's disk
+# goes with its job (the maintainer's rule of 2026-12-16): CC_MEDIA_PROBE_DEBUG_BUILDS makes every Cargo command of
+# scripts/check.ts leave --release out, the robustness sweeps aside, which run optimized everywhere, and the commands
+# below name no profile. A developer's machine builds the release version alone (CLAUDE.md). No job may run an hour:
+# the checks run as four groups of the script's steps on each runner, and the feature combinations on eight runners
+# (the maintainer's choices of the same day).
 #
 # Phase 1 runs the jobs that apply to an empty workspace (task 19). The others join in the phase that first gives them
 # something to check.
@@ -25,6 +27,10 @@ permissions:
   contents: read
 
 env:
+  # Debug builds, without incremental output or debug information, which a discarded runner never reuses or reads.
+  CC_MEDIA_PROBE_DEBUG_BUILDS: "1"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
   # The tool versions of docs/design/dependency-dossier.md, section 1.5.
   CARGO_LLVM_COV_VERSION: "0.9.1"
   CARGO_DUPES_VERSION: "0.2.1"
@@ -106,7 +112,7 @@ jobs:
       - name: Install current stable
         run: rustup toolchain install stable --profile minimal
       - name: Run the tests on current stable
-        run: cargo +stable test --locked --release --workspace --all-features
+        run: cargo +stable test --locked --workspace --all-features
 
   declared-rust-version:
     name: Tests on the declared rust-version
@@ -126,9 +132,8 @@ jobs:
       - name: Run the tests on the release that the packages declare
         run: node scripts/test-declared-rust-version.ts
 
-  # The feature combinations, built in release, take hours on one runner, so eight runners share them, each the eighth
-  # that cargo-hack's --partition gives it, four runs at most, of which a library's with serde takes about 13 minutes
-  # (the maintainer's choice on 2026-12-16).
+  # The feature combinations take long on one runner, so eight runners share them, each the eighth that cargo-hack's
+  # --partition gives it (the maintainer's choice on 2026-12-16).
   features:
     name: Feature combinations (${{ matrix.partition }} of 8)
     strategy:
@@ -157,11 +162,11 @@ jobs:
           CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: deny
       - name: Build every target of this eighth of the feature combinations, the examples and the tests included
         run: >-
-          cargo hack build --locked --release --workspace --feature-powerset --all-targets
+          cargo hack build --locked --workspace --feature-powerset --all-targets
           --partition ${{ matrix.partition }}/8
       - name: Document this eighth of the feature combinations
         run: >-
-          cargo hack doc --locked --release --workspace --no-deps --feature-powerset
+          cargo hack doc --locked --workspace --no-deps --feature-powerset
           --partition ${{ matrix.partition }}/8
 
   audit:

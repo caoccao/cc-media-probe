@@ -25,7 +25,7 @@ use crate::fixtures::{stream, with};
 use crate::stream_records::reads_stream;
 
 /// A video stream of `codec` whose header has `status` and whose details have `members`.
-fn header(codec: &str, status: &Value, members: &Value) -> Value {
+pub(crate) fn header(codec: &str, status: &Value, members: &Value) -> Value {
   let mut details = json!({ "kind": codec, "conflicts": [], "observed_lower_bounds": [], "exact_values": [] });
   for (name, value) in members.as_object().unwrap() {
     details[name] = value.clone();
@@ -35,11 +35,11 @@ fn header(codec: &str, status: &Value, members: &Value) -> Value {
   with(stream, "codec_details", details)
 }
 
-fn malformed() -> Value {
+pub(crate) fn malformed() -> Value {
   json!({"state": "malformed", "reason": {"kind": "damaged_structure"}})
 }
 
-fn without(mut value: Value, field: &str) -> Value {
+pub(crate) fn without(mut value: Value, field: &str) -> Value {
   value.as_object_mut().unwrap().remove(field);
   value
 }

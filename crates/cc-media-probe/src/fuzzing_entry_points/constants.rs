@@ -21,12 +21,13 @@
 use super::target::Target;
 use crate::codecs::audio::flac::Representation as FlacRepresentation;
 use crate::codecs::audio::{aac, ac3, ac4, dts, truehd};
-use crate::codecs::video::{av1, vp_header};
+use crate::codecs::video::mpeg_video::{Format as MpegVideo, Named};
+use crate::codecs::video::{av1, dv, ffv1, motion_jpeg, prores, vp_header};
 use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 21] = [
+pub const TARGETS: [Target; 26] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -43,6 +44,11 @@ pub const TARGETS: [Target; 21] = [
   Target::Vp8,
   Target::Vp9,
   Target::Av1Codec,
+  Target::ProRes,
+  Target::MotionJpeg,
+  Target::MpegVideoCodec,
+  Target::DvCodec,
+  Target::Ffv1,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -195,6 +201,72 @@ pub(super) const AV1_CODEC_STRING_ENTRY: &str = "av01";
 /// The elements of an AV1 codecs parameter between its periods: the sample entry code with the four mandatory fields,
 /// or with all ten (`aom-av1-isobmff` 5).
 pub(super) const AV1_CODEC_STRING_ELEMENTS: &[usize] = &[4, 10];
+/// Phase 4 task 7: no format has the name, so the target takes it, as VP8's does.
+pub const PRORES: &str = "prores";
+/// A ProRes frame from `frame_size`, as an ISO sample holds it.
+pub const PRORES_FRAME: u8 = 0;
+/// A ProRes frame from `frame_header_size`, as a Matroska block holds it.
+pub const PRORES_BLOCK: u8 = 1;
+/// The representations of the ProRes codec's target.
+pub const PRORES_FORMS: &[(&str, u8)] = &[("prores_frame", PRORES_FRAME), ("prores_block", PRORES_BLOCK)];
+/// The representation of each code of the ProRes codec's target.
+pub(super) const PRORES_ROUTES: &[(u8, prores::Format)] = &[
+  (PRORES_FRAME, prores::Format::Frame),
+  (PRORES_BLOCK, prores::Format::Block),
+];
+/// Phase 4 task 7: no format has the name, so the target takes it.
+pub const MOTION_JPEG: &str = "motion_jpeg";
+/// A JPEG image from its SOI marker.
+pub const MOTION_JPEG_IMAGE: u8 = 0;
+/// The representations of the Motion JPEG codec's target.
+pub const MOTION_JPEG_FORMS: &[(&str, u8)] = &[("motion_jpeg_image", MOTION_JPEG_IMAGE)];
+/// The representation of each code of the Motion JPEG codec's target.
+pub(super) const MOTION_JPEG_ROUTES: &[(u8, motion_jpeg::Format)] = &[(MOTION_JPEG_IMAGE, motion_jpeg::Format::Image)];
+/// Phase 4 task 7: with `_codec`, since the raw MPEG video file's target of plan Phase 12 has the name of the format.
+pub const MPEG_VIDEO_CODEC: &str = "mpeg_video_codec";
+/// The representations of the MPEG video codec's target: a video sequence's bytes or a configuration, each under a
+/// container that names either codec, MPEG-1 or MPEG-2.
+pub const MPEG_VIDEO_FORMS: &[(&str, u8)] = &[
+  ("mpeg_video_sequence", 0),
+  ("mpeg1_video_sequence", 1),
+  ("mpeg2_video_sequence", 2),
+  ("mpeg_video_configuration", 3),
+  ("mpeg1_video_configuration", 4),
+  ("mpeg2_video_configuration", 5),
+];
+/// The representation of each code of the MPEG video codec's target.
+pub(super) const MPEG_VIDEO_ROUTES: &[(u8, MpegVideo)] = &[
+  (0, MpegVideo::Sequence(Named::Either)),
+  (1, MpegVideo::Sequence(Named::Mpeg1)),
+  (2, MpegVideo::Sequence(Named::Mpeg2)),
+  (3, MpegVideo::Configuration(Named::Either)),
+  (4, MpegVideo::Configuration(Named::Mpeg1)),
+  (5, MpegVideo::Configuration(Named::Mpeg2)),
+];
+/// Phase 4 task 7: with `_codec`, since the raw DV file's target of plan Phase 12 has the name of the format.
+pub const DV_CODEC: &str = "dv_codec";
+/// A DV frame from its first DIF block.
+pub const DV_FRAME: u8 = 0;
+/// The representations of the DV codec's target.
+pub const DV_FORMS: &[(&str, u8)] = &[("dv_frame", DV_FRAME)];
+/// The representation of each code of the DV codec's target.
+pub(super) const DV_ROUTES: &[(u8, dv::Format)] = &[(DV_FRAME, dv::Format::Frame)];
+/// Phase 4 task 7: no format has the name, so the target takes it.
+pub const FFV1: &str = "ffv1";
+/// A frame of version 0 or 1 from its first byte.
+pub const FFV1_FRAME: u8 = 0;
+/// A version 3 configuration record.
+pub const FFV1_CONFIGURATION_RECORD: u8 = 1;
+/// The representations of the FFV1 codec's target.
+pub const FFV1_FORMS: &[(&str, u8)] = &[
+  ("ffv1_frame", FFV1_FRAME),
+  ("ffv1_configuration_record", FFV1_CONFIGURATION_RECORD),
+];
+/// The representation of each code of the FFV1 codec's target.
+pub(super) const FFV1_ROUTES: &[(u8, ffv1::Format)] = &[
+  (FFV1_FRAME, ffv1::Format::Frame),
+  (FFV1_CONFIGURATION_RECORD, ffv1::Format::ConfigurationRecord),
+];
 /// The bits per component that a video header may give: 8, 10 or 12.
 pub(super) const VIDEO_BIT_DEPTHS: &[u64] = &[8, 10, 12];
 /// The name of detection's target.

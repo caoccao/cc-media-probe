@@ -1,0 +1,17 @@
+description: MPEG-2 video configuration of the 4:2:2 profile at Main level, 1920 by 1080 progressive at 30000/1001 frames a second, as an ISO decoder-specific information holds it under a code that either codec may stand under
+source: ITU-T H.262 sections 6.2.2.1, 6.2.2.3, 6.3.3, 6.3.5 and 8.1
+target: mpeg_video_codec
+representation: mpeg_video_configuration
+context: 0000000016
+outcome: parsed
+length: 22
+---
+## itu-t-h-262 section 6.2.2.1: sequence_header()
+00 00 01 b3             # sequence_header_code
+78 04 38                # horizontal_size_value 1920, vertical_size_value 1080
+34                      # aspect_ratio_information 3 (16:9), frame_rate_code 4 (30000/1001)
+7a 12 32 c0             # bit_rate_value 125000, marker_bit, vbv_buffer_size_value 600, no matrices
+## itu-t-h-262 section 6.2.2.3: sequence_extension()
+00 00 01 b5             # extension_start_code
+18 5c                   # Sequence Extension ID, profile_and_level_indication 0x85 (4:2:2 at Main), progressive_sequence 1, chroma_format 2 (4:2:2)
+00 01 00 00             # size and bit rate extensions 0, marker_bit, low_delay 0, frame_rate_extension_n 0 and _d 0

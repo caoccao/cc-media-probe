@@ -67,6 +67,16 @@ impl ExactValue {
     }
   }
 
+  /// An exact integer belonging to a stream, computed from its stored inputs.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn stream_integer(index: usize, field: String, numerator: String, inputs: Vec<ExactInput>) -> Self {
+    let denominator = None;
+    Self {
+      denominator,
+      ..Self::stream_fraction(index, field, (numerator, String::new()), inputs)
+    }
+  }
+
   /// The field's name in the field guide.
   #[must_use]
   pub fn field(&self) -> &str {

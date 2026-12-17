@@ -113,10 +113,7 @@ impl TrueHdHeader {
     if record.beyond(record.position().saturating_add(self.remaining)) {
       return Err(Stop::Malformed);
     }
-    match record.skip_suffix(&mut self.remaining) {
-      Err(Stop::Short(total)) => return Err(Stop::Resume(Some(total))),
-      skipped => skipped?,
-    }
+    record.pass(&mut self.remaining)?;
     self.resume = record.resume_offset();
     if record.is_stream() { Ok(()) } else { record.exact_end() }
   }

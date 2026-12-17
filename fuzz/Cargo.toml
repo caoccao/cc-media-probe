@@ -141,6 +141,41 @@ doc = false
 bench = false
 
 [[bin]]
+name = "prores"
+path = "targets/prores/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "motion_jpeg"
+path = "targets/motion_jpeg/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mpeg_video_codec"
+path = "targets/mpeg_video_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dv_codec"
+path = "targets/dv_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffv1"
+path = "targets/ffv1/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

@@ -239,3 +239,21 @@ fn a_uvlc_whose_width_leaves_too_few_bits_is_malformed_at_its_one_bit() {
   }
   assert_eq!(read::<Av1Header>(Format::TemporalUnits, &bytes).0, Assembled::Malformed);
 }
+
+#[test]
+fn an_obu_passed_over_waits_for_the_packet_s_bytes_whatever_the_allowance() {
+  // Found at the review of revision 206 of plan Phase 4, task 7: a metadata OBU of 1,000 bytes that a packet does not
+  // hold yet, passed over in a call that the allowance cut, waits for the bytes held, so that the 30 units of the
+  // temporal delimiter's header, the metadata OBU's and the sequence header's OBU pay for the unit whatever the
+  // deliveries, as a packet that holds the OBU does, with the 3 of an OBU header that a delivery cuts read again.
+  let unit = fixture("av1/temporal-unit");
+  let bytes = [&unit[..2], &[0x2a, 0xe8, 0x07], &[0; 1000], &unit[2..]].concat();
+  for split in [3, 5, 40, 500, 1004] {
+    let pieces = [&bytes[..split], &bytes[split..]];
+    let limits = Limits::new().with_work_units(33);
+    let stated = assemble::<Av1Header>(Format::TemporalUnits, Framing::Packet, &bytes, &pieces, &limits).0;
+    assert!(matches!(stated, Assembled::Parsed(_)), "{split}: {stated:?}");
+    let late = unstated::<Av1Header>(Format::TemporalUnits, &pieces, &limits).0;
+    assert!(matches!(late, Some(Assembled::Parsed(_))), "{split}: {late:?}");
+  }
+}

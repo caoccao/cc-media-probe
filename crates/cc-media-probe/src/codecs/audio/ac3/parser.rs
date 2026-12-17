@@ -219,12 +219,7 @@ impl Ac3Header {
       if record.beyond(record.position().saturating_add(self.remaining)) {
         return Err(Stop::Malformed);
       }
-      let before = record.position();
-      match record.skip_suffix(&mut self.remaining) {
-        Err(Stop::Short(total)) => return Err(Stop::Resume(Some(total))),
-        skipped => skipped?,
-      }
-      passed = passed || record.position() > before;
+      passed = record.pass(&mut self.remaining)? || passed;
       self.resume = record.resume_offset();
       if !record.has_more()? {
         self.finish();

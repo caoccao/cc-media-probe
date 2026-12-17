@@ -36,16 +36,20 @@ mod detail_value;
 #[cfg(feature = "serde")]
 mod details_kind;
 pub mod dts;
+pub mod dv;
 pub mod enhanced_ac3;
 mod enumeration;
 mod exact_value;
+pub mod ffv1;
 pub mod flac;
 mod format_details;
 mod header;
 mod lists;
 #[cfg(feature = "serde")]
 mod lowest_terms;
+pub mod motion_jpeg;
 pub mod mpeg_audio;
+pub mod mpeg_video;
 mod observed_bound;
 pub mod opus;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
@@ -53,6 +57,7 @@ pub(crate) mod ordered;
 #[cfg(feature = "serde")]
 mod owner;
 pub mod pcm;
+pub mod prores;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod shape;
 mod stored_value;
@@ -80,20 +85,25 @@ pub(crate) use detail_value::DetailValue;
 #[cfg(feature = "serde")]
 pub(crate) use details_kind::{DetailsKind, read_once, read_value_once, write_details, write_value};
 pub use dts::{DtsAsset, DtsDetails, DtsPresentation};
+pub use dv::DvDetails;
 pub use enhanced_ac3::{EnhancedAc3Details, EnhancedAc3Substream};
 pub(crate) use enumeration::SharedDetails;
 pub use exact_value::{ExactInput, ExactValue};
+pub use ffv1::Ffv1Details;
 pub use flac::FlacDetails;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use flac::{FlacValues, MD5_CHECKSUM_LENGTH};
 pub use format_details::FormatDetails;
 pub(crate) use lists::DetailLists;
+pub use motion_jpeg::{MotionJpegComponent, MotionJpegDetails};
 pub use mpeg_audio::MpegAudioDetails;
+pub use mpeg_video::MpegVideoDetails;
 pub use observed_bound::{ObservedBound, ObservedValue};
 pub use opus::OpusDetails;
 #[cfg(feature = "serde")]
 pub(crate) use owner::detail_owners;
 pub use pcm::PcmDetails;
+pub use prores::ProResDetails;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use shape::Shape;
 pub use stored_value::StoredValue;

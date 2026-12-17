@@ -76,6 +76,16 @@ details_enumeration! {
     /// Fields of the AV1 codec header: a sequence header OBU, from a temporal unit or after the AV1 codec
     /// configuration record (plan Phase 4, task 6).
     Av1(crate::details::Av1Details) => crate::codec::AV1_NAME,
+    /// Fields of a ProRes frame's header (plan Phase 4, task 7).
+    ProRes(crate::details::ProResDetails) => crate::codec::PRORES_NAME,
+    /// Fields of a Motion JPEG image's frame header (plan Phase 4, task 7).
+    MotionJpeg(crate::details::MotionJpegDetails) => crate::codec::MOTION_JPEG_NAME,
+    /// Fields of an MPEG-1 or MPEG-2 video sequence header and its extensions (plan Phase 4, task 7).
+    MpegVideo(crate::details::MpegVideoDetails) => crate::details::constants::MPEG_VIDEO,
+    /// Fields of a DV frame's header block and the auxiliary packs of its first DIF sequence (plan Phase 4, task 7).
+    Dv(crate::details::DvDetails) => crate::codec::DV_NAME,
+    /// Fields of FFV1's parameters, in a configuration record or a key frame (plan Phase 4, task 7).
+    Ffv1(crate::details::Ffv1Details) => crate::codec::FFV1_NAME,
   }
 }
 
@@ -106,6 +116,15 @@ impl CodecDetails {
           | (CodecDetails::Vp8(_), Some(Codec::Vp8))
           | (CodecDetails::Vp9(_), Some(Codec::Vp9))
           | (CodecDetails::Av1(_), Some(Codec::Av1))
+          | (CodecDetails::ProRes(_), Some(Codec::ProRes))
+          | (CodecDetails::MotionJpeg(_), Some(Codec::MotionJpeg))
+          | (CodecDetails::MpegVideo(_), Some(Codec::Mpeg2Video))
+          | (CodecDetails::Dv(_), Some(Codec::Dv))
+          | (CodecDetails::Ffv1(_), Some(Codec::Ffv1))
+      )
+      || matches!(
+        (self, codec),
+        (CodecDetails::MpegVideo(details), Some(Codec::Mpeg1Video)) if details.profile_and_level_indication().is_none()
       )
   }
 
@@ -130,6 +149,11 @@ impl CodecDetails {
       CodecDetails::Vp8(value) => value.fits_status(status),
       CodecDetails::Vp9(value) => value.fits_status(status),
       CodecDetails::Av1(value) => value.fits_status(status),
+      CodecDetails::ProRes(value) => value.fits_status(status),
+      CodecDetails::MotionJpeg(value) => value.fits_status(status),
+      CodecDetails::MpegVideo(value) => value.fits_status(status),
+      CodecDetails::Dv(value) => value.fits_status(status),
+      CodecDetails::Ffv1(value) => value.fits_status(status),
       CodecDetails::Unrecognized(_) => true,
     }
   }

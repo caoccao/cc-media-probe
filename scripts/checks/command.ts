@@ -15,11 +15,33 @@
 * limitations under the License.
 */
 
-// Running programs: with shared output, or with captured output.
+// Running programs: with shared output, or with captured output, each Cargo command in the profile that its
+// environment asks for.
 
 import { spawnSync } from 'node:child_process';
 
-import { CAPTURED_STREAMS, INHERITED_STREAMS, TEXT_ENCODING } from './constants.ts';
+import {
+  CAPTURED_STREAMS,
+  CARGO,
+  DEBUG_BUILDS_VARIABLE,
+  INHERITED_STREAMS,
+  RELEASE,
+  TEXT_ENCODING,
+} from './constants.ts';
+
+/** The arguments that `program` is given: a Cargo command's without `RELEASE` where `environment` sets
+ * `DEBUG_BUILDS_VARIABLE`, as CI does, so that it builds the debug version; a profile that a command names itself
+ * stays. */
+export function profiled(
+  program: string,
+  commandArguments: readonly string[],
+  environment: NodeJS.ProcessEnv,
+): readonly string[] {
+  if (program !== CARGO || environment[DEBUG_BUILDS_VARIABLE] === undefined) {
+    return commandArguments;
+  }
+  return commandArguments.filter((argument) => argument !== RELEASE);
+}
 
 /** Runs `program` in `directory` with this process's output; returns whether it succeeded. */
 export function runCommand(
@@ -28,7 +50,8 @@ export function runCommand(
   directory: string,
   environment: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  const result = spawnSync(program, commandArguments, { cwd: directory, env: environment, stdio: INHERITED_STREAMS });
+  const given = profiled(program, commandArguments, environment);
+  const result = spawnSync(program, given, { cwd: directory, env: environment, stdio: INHERITED_STREAMS });
   return result.status === 0;
 }
 
@@ -39,7 +62,7 @@ export function captureCommand(
   directory: string,
   environment: NodeJS.ProcessEnv = process.env,
 ): string | undefined {
-  const result = spawnSync(program, commandArguments, {
+  const result = spawnSync(program, profiled(program, commandArguments, environment), {
     cwd: directory,
     env: environment,
     encoding: TEXT_ENCODING,

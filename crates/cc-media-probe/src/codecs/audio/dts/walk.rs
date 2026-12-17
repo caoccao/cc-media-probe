@@ -173,12 +173,7 @@ impl DtsHeader {
             self.mismatched = true;
             return Err(Stop::Malformed);
           }
-          let before = record.position();
-          match record.skip_suffix(&mut self.remaining) {
-            Err(Stop::Short(total)) => return Err(Stop::Resume(Some(total))),
-            skipped => skipped?,
-          }
-          passed = passed || record.position() > before;
+          passed = record.pass(&mut self.remaining)? || passed;
           self.resume = record.resume_offset();
           if last {
             self.finish();

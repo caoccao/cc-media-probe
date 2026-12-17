@@ -121,6 +121,7 @@ pub(super) fn normalized(
     chroma_format,
     color,
     frame_rate,
+    ..VideoHeader::default()
   })
 }
 

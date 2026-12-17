@@ -27,9 +27,9 @@
 //! day.
 
 use super::constants::{
-  AAC_FORMS, AC3_FORMS, AC4_FORMS, ALAC_FORMS, AV1_FORMS, CODEC_CONTEXT_LENGTH, DTS_FORMS, FLAC_CODEC_REPRESENTATIONS,
-  MAXIMUM_INPUT_LENGTH, MPEG_AUDIO_FORMS, OPUS_FORMS, PCM_FORMS, TOY_CODEC_REPRESENTATIONS, TRUEHD_FORMS, VORBIS_FORMS,
-  VP8_FORMS, VP9_FORMS, WAVE,
+  AAC_FORMS, AC3_FORMS, AC4_FORMS, ALAC_FORMS, AV1_FORMS, CODEC_CONTEXT_LENGTH, DTS_FORMS, DV_FORMS, FFV1_FORMS,
+  FLAC_CODEC_REPRESENTATIONS, MAXIMUM_INPUT_LENGTH, MOTION_JPEG_FORMS, MPEG_AUDIO_FORMS, MPEG_VIDEO_FORMS, OPUS_FORMS,
+  PCM_FORMS, PRORES_FORMS, TOY_CODEC_REPRESENTATIONS, TRUEHD_FORMS, VORBIS_FORMS, VP8_FORMS, VP9_FORMS, WAVE,
 };
 use super::readers::{READER_REPRESENTATIONS, has_whole_reads, reads_bytes};
 use super::target::Target;
@@ -109,7 +109,12 @@ pub fn encode(
     | Target::Ac4Codec
     | Target::Vp8
     | Target::Vp9
-    | Target::Av1Codec => {
+    | Target::Av1Codec
+    | Target::ProRes
+    | Target::MotionJpeg
+    | Target::MpegVideoCodec
+    | Target::DvCodec
+    | Target::Ffv1 => {
       let representations: &[(&str, u8)] = match target {
         Target::ToyCodec => &TOY_CODEC_REPRESENTATIONS,
         Target::FlacCodec => &FLAC_CODEC_REPRESENTATIONS,
@@ -125,6 +130,11 @@ pub fn encode(
         Target::Vp8 => VP8_FORMS,
         Target::Vp9 => VP9_FORMS,
         Target::Av1Codec => AV1_FORMS,
+        Target::ProRes => PRORES_FORMS,
+        Target::MotionJpeg => MOTION_JPEG_FORMS,
+        Target::MpegVideoCodec => MPEG_VIDEO_FORMS,
+        Target::DvCodec => DV_FORMS,
+        Target::Ffv1 => FFV1_FORMS,
         _ => PCM_FORMS,
       };
       let code = code_of(representations, representation)?;
