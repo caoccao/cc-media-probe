@@ -157,6 +157,12 @@ impl CodecDetails {
       CodecDetails::Unrecognized(_) => true,
     }
   }
+
+  /// Whether the details hold a value beyond the exact range that leaves the stream's chroma format absent, kept
+  /// exactly or not: an FFV1 chroma subsampling factor (R24; the review of revision 211 of plan Phase 4, task 7).
+  pub(crate) fn withholds_chroma_format(&self) -> bool {
+    matches!(self, CodecDetails::Ffv1(details) if details.withholds_chroma_format())
+  }
 }
 
 #[cfg(test)]

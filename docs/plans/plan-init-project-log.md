@@ -16041,3 +16041,51 @@ All 13 files parsed whole, with each record's CRC remainder 0 and every value ma
 **Verification.** `node scripts/check.ts` passed every step on 2026-12-17, after the specification map named `codecs/video/ffv1/details.rs`, the count of subsampling factors became a constant, and the package's list took the new modules and revision 209's DV tests: 182 script tests; the library's 1,361 tests, the serialization tests' 366, the surface tests' 19 and the golden tests' 73, and the library's 1,332 without `zlib`; the robustness sweeps' 1,404,177 probes, none failed; line coverage of 98.45% for the library and 97.54% for the CLI, `codecs/` at 99.12%, `detect/` at 98.95%, `input/` at 98.45%, `registry/` at 98.50%, `tags/` at 100% and `utilities/` at 98.21%; no duplicate code; and the pure-Rust layers with no finding. The library's tests build in release with its default features and without any. Clippy passed on the whole workspace's targets, with every feature and with the defaults, and on the nine configurations of the scratch copies; `cargo deny --locked check` passed in both workspaces, the lock files unchanged. The fuzz targets `ffv1`, `dv_codec` and `motion_jpeg` ran five minutes each in parallel, 1,028,466, 1,665,113 and 1,639,366 runs, without a finding.
 
 **Open.** Revision 210 awaits the maintainer's review of task 7. G4.1 remains open.
+
+## 2026-12-17 — Phase 4, task 7: the fifth review, at revision 211
+
+**The review.** The maintainer's review of revision 210 at `7a815fb` held task 7 on two issues of priority 2 in the JSON reading, both reproduced with the reviewer's own probes, and made two corrections that do not block it. G4.1 stays open until tasks 8 to 10 and the phase-wide checks are done. All four hold and were fixed at revision 211 without a question.
+
+**The fixes.**
+
+1. **An FFV1 factor of another stream.** The details' reading checked that an exact value of `horizontal` or `vertical` names a stream, not that it names the stream whose details hold it, so stream 0's factor could belong to stream 1. The stream's own check now holds those two fields as it holds PCM's `sample_rate` and AV1's `frame_rate`: their `stream` and `owner` name that stream (`model/stream/stream_entry.rs`).
+2. **An FFV1 factor beside a chroma format.** The same check passed FFV1's fields by, so an exact vertical factor of 9007199254740992 stood beside a normalized `chroma_420`, against plan section 8.8. A stream with such an exact value now omits its `chroma_format`, which the reader never gives, since a factor beyond the range gives no chroma format (`codecs/video/ffv1/map.rs`). The serialization test `a_subsampling_factor_beyond_the_exact_range_belongs_to_its_stream` reads each factor beside a chroma format and as another stream's, as AV1's test reads the frame rate.
+3. **`api.md` section 11.1** said that each accessor of task 7 returns an optional value; `MotionJpegDetails::components()` returns a slice, empty where no component was read, and the section now says so, with FFV1's exact factors.
+4. **The Matroska pair of MPEG-1 and MPEG-2 video.** Section 4.3 carried the sequence header in Matroska private data and frames, while Appendix D records that the pinned codec mapping gives `V_MPEG1` and `V_MPEG2` no private data. The review asked for the two to agree by Phase 5. Since the row follows the mapping already pinned, it names Matroska frames alone now, as do the pair's rows in `docs/specs/deliverables.tsv` and `coverage.tsv`, under the key `pair.mpeg-video.sequence-header.matroska-frames`, and Phase 5, task 7, checks section 4.3's pairs and their tests against the mapping that it pins.
+
+**Plan revision.** Revision 211 updates the status line, task 7's line, section 4.3's row and Phase 5, task 7, and adds the paragraph of the fifth review and Appendix E's row 211. `json-output.md` sections 8 and 8.10 state the stream's rule.
+
+**Verification.** `node scripts/check.ts` passed every step on 2026-12-17, after the specification tables took the pair's new key: the library's 1,361 tests, the serialization tests' 367, the library's 1,332 without `zlib`; the robustness sweeps' 1,404,177 probes, none failed; line coverage of 98.45% for the library and 97.54% for the CLI, `codecs/` at 99.12%; no duplicate code; and the pure-Rust layers with no finding. `cargo deny --locked check` passed in both workspaces, the lock files unchanged.
+
+**Open.** Revision 211 awaits the maintainer's review of task 7. G4.1 remains open.
+
+## 2026-12-17 — Phase 4, task 7: the sixth review, at revision 212
+
+**The review.** The maintainer's review of the staged revision 211 found three issues, one of priority 2 in the JSON reading, reproduced with the reviewer's own probes in a `Stream` and in a `MediaReport`, and two of priority 3 in the documents. All hold and were fixed at revision 212 without a question.
+
+**The fixes.**
+
+1. **An FFV1 factor past 10,000 digits.** Revision 211 checked a stream's chroma format against the exact values alone, while a factor of more than 10,000 digits, an exponent above 33,219, keeps its exponent alone as the maintainer chose at revision 210, so an exponent of 33,220 stood beside a `chroma_420`. The stream's check now asks its details too: `CodecDetails::withholds_chroma_format` is true where FFV1's stored exponents give a factor of YCbCr's chroma planes beyond the exact range, kept exactly or not (`details/ffv1/subsampling.rs`, whose exponents beyond the range the exact factors share), and such a stream omits its `chroma_format`, as the reader writes it (`model/stream/stream_entry.rs`). The serialization test `a_factor_past_ten_thousand_digits_withholds_the_chroma_format_too` reads exponents of 33,220 and 2^32 − 1 for each factor beside a chroma format, and an RGB and a monochrome stream's large exponents beside one, which give no subsampling and withhold nothing.
+2. **`api.md` section 11.1** promised an exact value for every factor beyond the range; it now states the bound of 10,000 digits, 2^53 to 2^33219, and the stored exponent alone past it, the chroma format absent either way. `json-output.md` sections 8 and 8.10 say the same.
+3. **The plan's status line** took revision 211's number but ended task 7's history at revision 210; it now names revisions 211 and 212 after the fifth and sixth reviews.
+
+**Plan revision.** Revision 212 updates the status line and task 7's line, and adds the paragraph of the sixth review and Appendix E's row 212.
+
+**Verification.** `node scripts/check.ts` passed every step on 2026-12-17, after rustfmt wrapped a call of the new test: the library's 1,361 tests, the serialization tests' 368, the library's 1,332 without `zlib`; the robustness sweeps' 1,404,177 probes, none failed; line coverage of 98.45% for the library and 97.54% for the CLI, `codecs/` at 99.12%; no duplicate code; and the pure-Rust layers with no finding. `cargo deny --locked check` passed in both workspaces, the lock files unchanged.
+
+**Open.** Revision 212 awaits the maintainer's review of task 7. G4.1 remains open.
+
+## 2026-12-17 — Phase 4, task 7: the seventh review, at revision 213
+
+**The review.** The maintainer's review of the staged revision 212 found two issues, one of priority 2 in FFV1's rule of factors beyond the exact range, reproduced with a cut YCbCr header, and one of priority 3 in a regression test. Both hold and were fixed at revision 213 without a question.
+
+**The fixes.**
+
+1. **A header cut between its factors.** The factors beyond the exact range counted only where both `log2_horizontal_chroma_subsample` and `log2_vertical_chroma_subsample` were read, so a header cut after a horizontal exponent of 53 kept no exact value and gave no warning, the reader refused the correct exact value of `horizontal`, and a `chroma_420` passed beside it, as did an exponent of 33,220. Each factor now counts once its log2 field is read, whether or not the other is (`details/ffv1/subsampling.rs`), and the details' exact values, the reader's check of them, the stream's check of its chroma format and the mapping's warning `ffv1.subsampling_factor` share that rule: the mapping asks `withholds_chroma_format` before it needs both exponents (`codecs/video/ffv1/map.rs`), as R24's diagnostic asks. The library test `a_factor_beyond_the_exact_range_is_judged_without_the_other` stops a record `malformed` at a vertical exponent of 2^32 after a horizontal one of 53 and of 33,220, the first kept exactly and the second as its exponent alone, both with the warning; the serialization test `a_header_cut_between_its_factors_judges_the_first_alone` reads a frame cut there, which needs the exact value of `horizontal` and refuses a `chroma_420` beside it, and the same past 10,000 digits.
+2. **The regression test of revision 212** put a `chroma_444` beside a stream without chroma planes, which the mapping gives as `monochrome`; it now uses `monochrome`. Its RGB case had the same flaw, since the mapping gives a subsampled RGB stream no chroma format at all, so that stream now carries none. Both read with exponents of 53 and 33,220 and no exact value.
+
+**Plan revision.** Revision 213 updates the status line and task 7's line, and adds the paragraph of the seventh review and Appendix E's row 213. `api.md` section 11.1, `json-output.md` sections 8 and 8.10 and the FFV1 cell of `fields.md` section 5.3 state that each factor counts once read.
+
+**Verification.** `node scripts/check.ts` passed every step on 2026-12-17, after Clippy's `redundant_closure_for_method_calls` asked for `ExactValue::field` in the new library test: the library's 1,362 tests, the serialization tests' 369, the library's 1,333 without `zlib`; the robustness sweeps' 1,404,177 probes, none failed; line coverage of 98.45% for the library and 97.54% for the CLI, `codecs/` at 99.13%; no duplicate code; and the pure-Rust layers with no finding. `cargo deny --locked check` passed in both workspaces, the lock files unchanged.
+
+**Open.** Revision 213 awaits the maintainer's review of task 7. G4.1 remains open.

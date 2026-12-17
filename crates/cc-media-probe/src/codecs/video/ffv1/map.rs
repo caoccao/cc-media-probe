@@ -27,8 +27,8 @@ use super::constants::{
   RGB, SUBSAMPLING, SUBSAMPLING_FACTOR, SUBSAMPLINGS,
 };
 use crate::codecs::{CodecFinding, VideoHeader};
-use crate::constants::LARGEST_EXACT;
 use crate::details::ffv1::Ffv1Values;
+use crate::details::ffv1::subsampling::withholds_chroma_format;
 use crate::model::{ChromaFormat, ChromaSubsampling};
 
 /// The normalized fields of the parameters, where `kept`, and their warnings in every case.
@@ -70,6 +70,12 @@ pub(super) fn parameters(values: &Ffv1Values, findings: &mut Vec<CodecFinding>, 
 
 /// The chroma format of the chroma planes and their subsampling, which RGB does not take (section 4.2.5).
 fn chroma(values: &Ffv1Values, findings: &mut Vec<CodecFinding>) -> Option<ChromaFormat> {
+  // A factor beyond the exact range gives no chroma format, as R24 asks of a quantity that a report cannot hold, each
+  // factor once read, whether or not the other is (the reviews of revisions 208 and 212 of plan Phase 4, task 7).
+  if withholds_chroma_format(values) {
+    findings.push(SUBSAMPLING_FACTOR);
+    return None;
+  }
   let (Some(space), Some(planes), Some(horizontal), Some(vertical)) = (
     values.colorspace_type,
     values.chroma_planes,
@@ -104,13 +110,8 @@ fn chroma(values: &Ffv1Values, findings: &mut Vec<CodecFinding>) -> Option<Chrom
     .find(|&(&known, _)| known == (horizontal, vertical))
     .map(|(_, format)| format)
     .or_else(|| {
-      // A factor beyond the exact range gives no chroma format, as R24 asks of a quantity that a report cannot hold (the
-      // review of revision 208 of plan Phase 4, task 7).
-      let factor = |power: u32| 1_u64.checked_shl(power).filter(|&factor| factor <= LARGEST_EXACT);
+      let factor = |power: u32| 1_u64.checked_shl(power);
       let factors = factor(horizontal).zip(factor(vertical));
-      if factors.is_none() {
-        findings.push(SUBSAMPLING_FACTOR);
-      }
       factors.map(|(horizontal, vertical)| ChromaFormat::Other(ChromaSubsampling::of_factors(horizontal, vertical)))
     })
 }

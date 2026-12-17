@@ -191,7 +191,7 @@ pair.mpeg-audio.frame-header.raw-file	pair	4.3	MPEG audio	Frame header	raw file	
 pair.mpeg-audio.frame-header.ts-ps	pair	4.3	MPEG audio	Frame header	TS/PS	10
 pair.mpeg-audio.vbr-headers.raw-file	pair	4.3	MPEG audio	VBR headers† (the Xing/Info layout, and the byte and frame counts of the VBRI layout)	Raw file	11
 pair.mpeg-video.sequence-header.avi-chunks	pair	4.3	MPEG-1/2 video	Sequence header and extensions	AVI chunks	7
-pair.mpeg-video.sequence-header.matroska-private-data-and-frames	pair	4.3	MPEG-1/2 video	Sequence header and extensions	Matroska private data and frames	5
+pair.mpeg-video.sequence-header.matroska-frames	pair	4.3	MPEG-1/2 video	Sequence header and extensions	Matroska frames	5
 pair.mpeg-video.sequence-header.mp4-mov-decoder-specific-information-and-samples	pair	4.3	MPEG-1/2 video	Sequence header and extensions	MP4/MOV decoder-specific information and samples	6
 pair.mpeg-video.sequence-header.raw-file	pair	4.3	MPEG-1/2 video	Sequence header and extensions	raw file	12
 pair.mpeg-video.sequence-header.ts-ps	pair	4.3	MPEG-1/2 video	Sequence header and extensions	TS/PS	10

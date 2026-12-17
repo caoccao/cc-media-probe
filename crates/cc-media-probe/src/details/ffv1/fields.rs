@@ -84,4 +84,11 @@ impl Ffv1Details {
     }
     super::validation::shape(&self.kept.values)
   }
+
+  /// Whether a chroma subsampling factor lies beyond the exact range, kept exactly or not, so that the stream's chroma
+  /// format is absent (R24).
+  #[cfg(feature = "serde")]
+  pub(crate) fn withholds_chroma_format(&self) -> bool {
+    super::subsampling::withholds_chroma_format(&self.kept.values)
+  }
 }

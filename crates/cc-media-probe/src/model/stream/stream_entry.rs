@@ -400,21 +400,26 @@ impl Stream {
     {
       return Err(crate::details::DETAILS_STATE_MESSAGE);
     }
-    // A rate beyond the exact range belongs to this stream and leaves its normalized field absent (R24): PCM's sample
-    // rate and AV1's frame rate.
+    // A value beyond the exact range belongs to this stream and leaves its normalized field absent (R24): PCM's sample
+    // rate, AV1's frame rate, and FFV1's chroma subsampling factors, whose chroma format is then absent (the review of
+    // revision 210 of plan Phase 4, task 7), even where a factor past 10,000 digits keeps its exponent alone (the
+    // review of revision 211), each factor once read, whether or not the other is (the review of revision 212).
+    let chroma_format = self.video.as_ref().is_some_and(|video| video.chroma_format().is_some());
     if self.codec_details.as_ref().is_some_and(|details| {
-      details.exact_values().iter().any(|exact| {
-        let normalized = match exact.field() {
-          crate::details::pcm::constants::RATE_FIELD => {
-            self.audio.as_ref().is_some_and(|audio| audio.sample_rate().is_some())
-          }
-          crate::details::av1::constants::FRAME_RATE_FIELD => {
-            self.video.as_ref().is_some_and(|video| video.frame_rate().is_some())
-          }
-          _ => return false,
-        };
-        normalized || exact.stream() != Some(self.index)
-      })
+      (chroma_format && details.withholds_chroma_format())
+        || details.exact_values().iter().any(|exact| {
+          let normalized = match exact.field() {
+            crate::details::pcm::constants::RATE_FIELD => {
+              self.audio.as_ref().is_some_and(|audio| audio.sample_rate().is_some())
+            }
+            crate::details::av1::constants::FRAME_RATE_FIELD => {
+              self.video.as_ref().is_some_and(|video| video.frame_rate().is_some())
+            }
+            field if crate::details::ffv1::constants::SUBSAMPLING_FIELDS.contains(&field) => chroma_format,
+            _ => return false,
+          };
+          normalized || exact.stream() != Some(self.index)
+        })
     }) {
       return Err(crate::details::DETAILS_STATE_MESSAGE);
     }

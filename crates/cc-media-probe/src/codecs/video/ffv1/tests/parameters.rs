@@ -381,6 +381,34 @@ fn the_details_keep_each_subsampling_factor_beyond_the_exact_range_exactly() {
 }
 
 #[test]
+fn a_factor_beyond_the_exact_range_is_judged_without_the_other() {
+  // The review of revision 212: a vertical exponent past 32 bits stops the record malformed after the horizontal one,
+  // whose factor beyond the range warns and stands exactly, or past 10,000 digits as its exponent alone.
+  for (exponent, kept) in [(53, true), (33_220, false)] {
+    let (ending, mapped) = record(&Parameters {
+      log2_subsamples: (exponent, 1 << 32),
+      ..Parameters::record()
+    });
+    assert_eq!(ending, Assembled::Malformed, "{exponent}");
+    let details = details(&mapped);
+    assert_eq!(
+      (
+        details.log2_horizontal_chroma_subsample(),
+        details.log2_vertical_chroma_subsample()
+      ),
+      (Some(u32::try_from(exponent).unwrap()), None)
+    );
+    let fields: Vec<_> = details
+      .exact_values()
+      .iter()
+      .map(crate::details::ExactValue::field)
+      .collect();
+    assert_eq!(fields, if kept { vec!["horizontal"] } else { vec![] }, "{exponent}");
+    assert_eq!(codes(&mapped), ["ffv1.subsampling_factor"], "{exponent}");
+  }
+}
+
+#[test]
 fn a_record_too_short_for_its_parity_is_malformed_before_any_byte_is_read() {
   // The review of revision 209: a record of 3 bytes cannot hold its 4 bytes of parity.
   let limits = Limits::new().with_work_units(1);

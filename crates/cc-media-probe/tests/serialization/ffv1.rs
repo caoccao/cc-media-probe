@@ -147,3 +147,89 @@ fn a_subsampling_factor_beyond_the_exact_range_is_kept_exactly() {
   within["codec_details"]["exact_values"] = exact;
   assert!(!reads_stream(&within));
 }
+
+#[test]
+fn a_subsampling_factor_beyond_the_exact_range_belongs_to_its_stream() {
+  // The review of revision 210: each factor's exact value belongs to the stream, whose normalized chroma format it
+  // leaves absent.
+  let with_chroma = |mut stream: Value| {
+    stream["video"]["chroma_format"] = json!({ "kind": "chroma_420" });
+    stream
+  };
+  assert!(reads_stream(&with_chroma(header("ffv1", &parsed(), &record()))));
+  for (field, input) in [
+    ("horizontal", "log2_horizontal_chroma_subsample"),
+    ("vertical", "log2_vertical_chroma_subsample"),
+  ] {
+    let mut kept = header("ffv1", &parsed(), &with(record(), input, json!(53)));
+    kept["codec_details"]["exact_values"] = json!([{
+      "field": field, "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
+      "numerator": "9007199254740992", "inputs": [{"name": input, "value": "53"}]
+    }]);
+    assert!(reads_stream(&kept), "{field}");
+    assert!(!reads_stream(&with_chroma(kept.clone())), "{field}");
+    let mut elsewhere = kept;
+    elsewhere["codec_details"]["exact_values"][0]["stream"] = json!(1);
+    elsewhere["codec_details"]["exact_values"][0]["owner"]["index"] = json!(1);
+    assert!(!reads_stream(&elsewhere), "{field}");
+  }
+}
+
+#[test]
+fn a_factor_past_ten_thousand_digits_withholds_the_chroma_format_too() {
+  // The review of revision 211: a factor of more than 10,000 digits keeps its exponent alone, and still leaves the
+  // stream's chroma format absent.
+  for input in ["log2_horizontal_chroma_subsample", "log2_vertical_chroma_subsample"] {
+    for exponent in [33_220_u32, u32::MAX] {
+      let stored = header("ffv1", &parsed(), &with(record(), input, json!(exponent)));
+      round_trip(&stored);
+      let mut beside = stored;
+      beside["video"]["chroma_format"] = json!({ "kind": "chroma_420" });
+      assert!(!reads_stream(&beside), "{input} {exponent}");
+    }
+  }
+  // A monochrome stream's factors give no chroma subsampling, so they withhold nothing and its `monochrome` stands, as
+  // the mapper gives it; a subsampled RGB stream's give no chroma format at all; neither keeps an exact value (the
+  // review of revision 212).
+  for exponent in [53, 33_220] {
+    let factor = |field: &str, value: Value| {
+      with(
+        with(record(), "log2_vertical_chroma_subsample", json!(exponent)),
+        field,
+        value,
+      )
+    };
+    let mut monochrome = header("ffv1", &parsed(), &factor("chroma_planes", json!(false)));
+    monochrome["video"]["chroma_format"] = json!({ "kind": "monochrome" });
+    round_trip(&monochrome);
+    round_trip(&header("ffv1", &parsed(), &factor("colorspace_type", json!(1))));
+  }
+}
+
+#[test]
+fn a_header_cut_between_its_factors_judges_the_first_alone() {
+  // The review of revision 212: a frame cut after `log2_horizontal_chroma_subsample` keeps that factor exactly, or past
+  // 10,000 digits its exponent alone, and the stream's chroma format is absent either way.
+  let cut = |exponent: u32| {
+    let beyond = with(frame(), "log2_horizontal_chroma_subsample", json!(exponent));
+    header(
+      "ffv1",
+      &truncated(),
+      &without(without(beyond, "log2_vertical_chroma_subsample"), "extra_plane"),
+    )
+  };
+  let with_chroma = |mut stream: Value| {
+    stream["video"]["chroma_format"] = json!({ "kind": "chroma_420" });
+    stream
+  };
+  let mut kept = cut(53);
+  assert!(!reads_stream(&kept));
+  kept["codec_details"]["exact_values"] = json!([{
+    "field": "horizontal", "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
+    "numerator": "9007199254740992", "inputs": [{"name": "log2_horizontal_chroma_subsample", "value": "53"}]
+  }]);
+  round_trip(&kept);
+  assert!(!reads_stream(&with_chroma(kept)));
+  round_trip(&cut(33_220));
+  assert!(!reads_stream(&with_chroma(cut(33_220))));
+}
