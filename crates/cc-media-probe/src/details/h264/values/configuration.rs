@@ -23,7 +23,8 @@ use crate::form_record::form_record;
 
 form_record! {
   /// The fields of a configuration record, in their order, without its parameter sets, which the details keep in their
-  /// own lists. A cut leaves the fields after it absent; a record of a version other than 1 keeps its version alone.
+  /// own lists. A cut leaves the fields after it absent; a record of a version other than 1 keeps its version alone
+  /// where its reader stopped at it, and a newer reader's the fields that it read.
   #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
   pub(crate) struct H264ConfigurationRecordValues {
     /// `configurationVersion`, 1.

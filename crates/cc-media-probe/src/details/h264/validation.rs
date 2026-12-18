@@ -19,51 +19,52 @@
 //! section 2: the fields that the details of an H.264 header can give together, each record's own as `shapes` rules
 //! them. The parameter sets of the record come first in each list, no more than its counts, each list whole before the
 //! fields after it, its picture parameter sets' scaling lists as its sequence parameter sets' chroma formats give them,
-//! and at most one set read is cut, the last of its list; a record of another version keeps its version alone, with no
-//! set. The limit of 32 sets of a kind holds the stream's own sets alone, a set omitted comes after the 32 kept of its
-//! kind, none of them cut, a count of 0 only after a walk that reached its first coded slice, every set read whole, and
-//! the stream's own sets and the walk's counts only after a record read whole; a walk that lacks either count stopped
-//! before its first coded slice, its header not parsed unless a record read whole stands beside it, since that record
-//! is the header, whose state the stream's own data can only make malformed (the maintainer's choice at plan Phase 4,
-//! task 8; the reviews of revisions 215 to 219).
+//! and at most one set read is cut, the last of its list; a record of another version, whose counts and layout this
+//! version does not know, is read whole where none of its own sets is cut, as a newer reader may have read it, and
+//! keeps its version alone, beside no set and no count, only where its reader stopped at it. The limit of 32 sets of a
+//! kind holds the stream's own sets alone, a set omitted comes after the 32 kept of its kind, none of them cut, a count
+//! of 0 only after a walk that reached its first coded slice, every set read whole, and the stream's own sets and the
+//! walk's counts only after a record read whole; a walk that lacks either count stopped before its first coded slice,
+//! its header not parsed unless a record read whole stands beside it, since that record is the header, whose state the
+//! stream's own data can only make malformed (the maintainer's choice at plan Phase 4, task 8; the reviews of revisions
+//! 215 to 220).
 
+use super::constants::MOST_KEPT_SETS;
 #[cfg(feature = "serde")]
 use super::constants::{CONFIGURATION_MESSAGE, PICTURE_MESSAGE, SEQUENCE_MESSAGE};
-use super::constants::{FOUR_FOUR_FOUR, MOST_KEPT_SETS, SEQUENCE_IDENTIFIERS};
 #[cfg(feature = "serde")]
 use super::shapes::decoder_follows;
 use super::shapes::{configuration_shape, picture_shape, sequence_shape};
 use super::{
-  H264ConfigurationRecordDetails, H264Details, H264ParameterSetOrigin, H264PictureParameterSetDetails,
-  H264SequenceParameterSetDetails, H264Values,
+  Chroma, H264ConfigurationRecordDetails, H264ConfigurationRecordValues, H264Details, H264ParameterSetOrigin,
+  H264PictureParameterSetDetails, H264SequenceParameterSetDetails, H264Values,
 };
 #[cfg(feature = "serde")]
-use super::{
-  H264ConfigurationRecordValues, H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields,
-  H264SequenceParameterSetFields,
-};
+use super::{H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields, H264SequenceParameterSetFields};
 use crate::details::Shape;
 
+/// The chroma formats of the record's sequence parameter sets among `sequences`, the last of each identifier taken, in
+/// one pass, so that each of the record's picture parameter sets finds the set that it names at once, however many sets
+/// the details hold (the review of revision 221 of plan Phase 4, task 8).
+fn record_chroma(sequences: &[H264SequenceParameterSetDetails]) -> Chroma {
+  let mut chroma = Chroma::default();
+  let record = sequences
+    .iter()
+    .filter(|sequence| matches!(sequence.origin(), H264ParameterSetOrigin::ConfigurationRecord));
+  record.for_each(|sequence| chroma.note(sequence.fields()));
+  chroma
+}
+
 /// Whether the sequence parameter set that the record's picture parameter set `set` names is 4:4:4 as the record's
-/// reader took it: the record's last set of that identifier, read before it, and not 4:4:4 where the record holds none,
-/// or the identifier lies beyond 31; not known for a set of another origin, whose reader may have known the record's
-/// sets (section 7.3.2.2).
-fn record_four_four_four(
-  sequences: &[H264SequenceParameterSetDetails],
-  set: &H264PictureParameterSetDetails,
-) -> Option<bool> {
+/// reader took it, by `record`, the chroma formats of the record's sequence parameter sets: not 4:4:4 where the record
+/// holds none of that identifier, or the identifier lies beyond 31; not known for a set of another origin, whose reader
+/// may have known the record's sets (section 7.3.2.2).
+fn record_four_four_four(record: Chroma, set: &H264PictureParameterSetDetails) -> Option<bool> {
   if !matches!(set.origin(), H264ParameterSetOrigin::ConfigurationRecord) {
     return None;
   }
   let identifier = set.fields().sequence_parameter_set_identifier?;
-  let named = sequences.iter().rev().find(|sequence| {
-    matches!(sequence.origin(), H264ParameterSetOrigin::ConfigurationRecord)
-      && sequence.fields().sequence_parameter_set_identifier == Some(identifier)
-  });
-  Some(
-    identifier.0 < SEQUENCE_IDENTIFIERS
-      && named.is_some_and(|sequence| sequence.fields().chroma_format_indication == Some(FOUR_FOUR_FOUR)),
-  )
+  Some(record.of(identifier.0) == Some(true))
 }
 
 /// The sets of `origins` read at `origin`.
@@ -80,24 +81,64 @@ fn record_first<'origin>(mut origins: impl Iterator<Item = &'origin H264Paramete
   origins.by_ref().find(|origin| !record(origin)).is_none() || origins.all(|origin| !record(origin))
 }
 
-/// The shape of the details: the record's, where there is one, beside the shape of each parameter set read.
+/// Whether the record's own sets, `read` of each kind, the sequence parameter sets with `sequences_cut` and both lists with
+/// `lists_cut` where either holds a cut one, stand beside the fields of `record`, of version 1 or absent: no more than
+/// its counts, its count of picture parameter sets only after every sequence parameter set that it declares read whole,
+/// and the extension and the bytes after the record only after both lists read whole; `Some` with whether both lists
+/// are whole.
+fn beside_counts(
+  record: Option<&H264ConfigurationRecordValues>,
+  read: (usize, usize),
+  sequences_cut: bool,
+  lists_cut: bool,
+) -> Option<bool> {
+  let stated = |count: Option<u8>| count.map_or(0, usize::from);
+  let (sequence_count, picture_count) = record.map_or((0, 0), |record| {
+    (
+      stated(record.number_of_sequence_parameter_sets),
+      stated(record.number_of_picture_parameter_sets),
+    )
+  });
+  let sequences_whole = read.0 == sequence_count && !sequences_cut;
+  let lists_whole = sequences_whole && read.1 == picture_count && !lists_cut;
+  let after_sequences = record.is_some_and(|record| record.number_of_picture_parameter_sets.is_some());
+  let after_pictures =
+    record.is_some_and(|record| record.reserved_before_chroma_format.is_some() || record.unread_bytes.is_some());
+  let within = read.0 <= sequence_count
+    && read.1 <= picture_count
+    && (!after_sequences || sequences_whole)
+    && (!after_pictures || lists_whole);
+  within.then_some(lists_whole)
+}
+
+/// The shape of the details: the record's, where there is one, beside the shape of each parameter set read. A record of
+/// another version, whose layout this version does not know, is read whole where none of its own sets is cut, as a
+/// newer reader may have read it, and then stands as the header beside the stream's own data, as a record of version 1
+/// read whole does; only a reader that stopped at its version keeps that alone, beside no set and no count
+/// (`json-output.md` section 9; the review of revision 220 of plan Phase 4, task 8).
 pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
   let record = details.configuration_record();
   let sequences = details.sequence_parameter_sets();
   let pictures = details.picture_parameter_sets();
   let record_values = H264ConfigurationRecordDetails::values_of(record);
   let record_shape = record_values.map_or(Shape::Empty, configuration_shape);
-  let sets = sequences.len().saturating_add(pictures.len());
-  match record_shape {
-    Shape::Invalid => return Shape::Invalid,
-    Shape::Future { .. } if sets > 0 || *values != H264Values::default() => return Shape::Invalid,
-    Shape::Future { .. } => return record_shape,
-    _ => {}
+  if record_shape == Shape::Invalid {
+    return Shape::Invalid;
   }
+  let newer = matches!(record_shape, Shape::Future { .. });
+  let sets = sequences.len().saturating_add(pictures.len());
   let sequence_shapes: Vec<Shape> = sequences.iter().map(|set| sequence_shape(set.fields())).collect();
+  // A newer record's layout is not this version's, so that its sequence parameter sets give its picture parameter sets
+  // no scaling lists, and are not looked up at all (the review of revision 221).
+  let chroma = (!newer).then(|| record_chroma(sequences));
   let picture_shapes: Vec<Shape> = pictures
     .iter()
-    .map(|set| picture_shape(set.fields(), record_four_four_four(sequences, set)))
+    .map(|set| {
+      picture_shape(
+        set.fields(),
+        chroma.and_then(|record| record_four_four_four(record, set)),
+      )
+    })
     .collect();
   let all = sequence_shapes.iter().chain(&picture_shapes);
   if all
@@ -137,34 +178,26 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
   if walk == Shape::Invalid {
     return Shape::Invalid;
   }
-  let stated = |count: Option<u8>| count.map_or(0, usize::from);
-  let (sequence_count, picture_count) = record_values.map_or((0, 0), |record| {
-    (
-      stated(record.number_of_sequence_parameter_sets),
-      stated(record.number_of_picture_parameter_sets),
-    )
-  });
   let order = record_first(sequences.iter().map(H264SequenceParameterSetDetails::origin))
     && record_first(pictures.iter().map(H264PictureParameterSetDetails::origin));
-  // The count of picture parameter sets follows the record's sequence parameter sets read whole, and the extension and
-  // the bytes after the record follow its picture parameter sets read whole.
-  let sequences_whole = record_sequences == sequence_count && !sequences_cut;
-  let lists_whole = sequences_whole && record_pictures == picture_count && !record_cut;
-  let after_sequences = record_values.is_some_and(|record| record.number_of_picture_parameter_sets.is_some());
-  let after_pictures =
-    record_values.is_some_and(|record| record.reserved_before_chroma_format.is_some() || record.unread_bytes.is_some());
-  let within = record_sequences <= sequence_count
-    && record_pictures <= picture_count
-    && (!after_sequences || sequences_whole)
-    && (!after_pictures || lists_whole);
-  if prefixes > 1 || !last_alone(&sequence_shapes) || !last_alone(&picture_shapes) || !order || !within {
+  let lists = if newer {
+    Some(!record_cut)
+  } else {
+    beside_counts(
+      record_values,
+      (record_sequences, record_pictures),
+      sequences_cut,
+      record_cut,
+    )
+  };
+  let Some(lists_whole) = lists else {
+    return Shape::Invalid;
+  };
+  if prefixes > 1 || !last_alone(&sequence_shapes) || !last_alone(&picture_shapes) || !order {
     return Shape::Invalid;
   }
-  let record_whole = record_shape == Shape::Empty
-    || (record_shape == Shape::Complete
-      && !record_cut
-      && record_sequences == sequence_count
-      && record_pictures == picture_count);
+  let record_whole =
+    record_shape == Shape::Empty || (matches!(record_shape, Shape::Complete | Shape::Future { .. }) && lists_whole);
   if !record_whole && (sets > record_sequences.saturating_add(record_pictures) || *values != H264Values::default()) {
     // The stream's own sets and the walk's counts follow a record read whole.
     return Shape::Invalid;
@@ -173,12 +206,17 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
   // first coded slice, can only make its state malformed (the maintainer's choice at plan Phase 4, task 8; the review
   // of revision 219).
   let walk_cut = prefixes > 0 || walk == Shape::Prefix;
+  let own = sets == 0 && *values == H264Values::default();
   if malformed {
     Shape::Malformed
   } else if !record_whole || (walk_cut && record_shape == Shape::Empty) {
     Shape::Prefix
-  } else if record_shape == Shape::Empty && sets == 0 && *values == H264Values::default() {
+  } else if record_shape == Shape::Empty && own {
     Shape::Empty
+  } else if newer {
+    Shape::Future {
+      stopped: own && record_shape == Shape::Future { stopped: true },
+    }
   } else {
     Shape::Complete
   }

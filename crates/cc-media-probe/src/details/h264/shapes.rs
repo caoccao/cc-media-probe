@@ -216,7 +216,10 @@ pub(super) fn picture_shape<Origin>(
   }
 }
 
-/// The shape of a configuration record's own fields: `Future` for another version, which keeps its version alone.
+/// The shape of a configuration record's own fields: `Future` for another version, whose fields keep their widths alone,
+/// since a newer reader may have read the record whole, whatever members of it this version knows, and which stopped at
+/// its version where it keeps that alone (`json-output.md` section 9; the review of revision 220 of plan Phase 4, task
+/// 8).
 pub(super) fn configuration_shape(values: &H264ConfigurationRecordValues) -> Shape {
   let Some(version) = values.configuration_version else {
     return if *values == H264ConfigurationRecordValues::default() {
@@ -225,17 +228,6 @@ pub(super) fn configuration_shape(values: &H264ConfigurationRecordValues) -> Sha
       Shape::Invalid
     };
   };
-  if version != RECORD_VERSION {
-    let alone = H264ConfigurationRecordValues {
-      configuration_version: Some(version),
-      ..H264ConfigurationRecordValues::default()
-    };
-    return if *values == alone {
-      Shape::Future { stopped: true }
-    } else {
-      Shape::Invalid
-    };
-  }
   let widths = Shape::fits_width(values.reserved_before_length_size, SIX_RESERVED_BITS)
     && Shape::fits_width(values.length_size_minus_one, PAIR_BITS)
     && Shape::fits_width(values.reserved_before_sequence_parameter_set_count, THREE_RESERVED_BITS)
@@ -248,6 +240,15 @@ pub(super) fn configuration_shape(values: &H264ConfigurationRecordValues) -> Sha
     && Shape::fits_width(values.bit_depth_chroma_minus_eight, RECORD_DEPTH_BITS);
   if !widths {
     return Shape::Invalid;
+  }
+  if version != RECORD_VERSION {
+    let alone = H264ConfigurationRecordValues {
+      configuration_version: Some(version),
+      ..H264ConfigurationRecordValues::default()
+    };
+    return Shape::Future {
+      stopped: *values == alone,
+    };
   }
   // The reserved bits and the field that share a byte are read together.
   let bytes = [

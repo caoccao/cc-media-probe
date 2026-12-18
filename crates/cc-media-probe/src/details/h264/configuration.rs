@@ -24,7 +24,8 @@ use super::accessors::stored_accessors;
 /// The fields of an `AVCDecoderConfigurationRecord`, the body of an ISO sample entry's `avcC` box, Matroska's
 /// `V_MPEG4/ISO/AVC` private data and an FLV sequence header (the committed description of ISO/IEC 14496-15, section
 /// 2), without its parameter sets, which `H264Details` lists beside the stream's own. Each field is kept as stored; one
-/// that the record does not reach is absent, and a record of a version other than 1 keeps its version alone. No public
+/// that the record does not reach is absent, and a record of a version other than 1, at which this version's reader
+/// stops, keeps its version alone, while a newer reader may keep the fields of such a record that it read. No public
 /// source says how its profile, compatibility byte and level relate to the parameter sets, so a set that states others
 /// is no conflict (`api.md` section 11.5).
 ///

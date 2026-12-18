@@ -23,50 +23,8 @@
 use super::picture::Picture;
 use super::sequence::Sequence;
 use super::warnings::Warnings;
-use crate::details::h264::constants::FOUR_FOUR_FOUR;
-use crate::details::h264::constants::{MOST_KEPT_SETS, SEQUENCE_IDENTIFIERS};
-
-/// Whether the sequence parameter set of each identifier of 0 to 31 read last is 4:4:4, one bit for each.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Chroma {
-  /// The identifiers of the sets read.
-  known: u32,
-  /// The identifiers of the sets read that are 4:4:4.
-  four_four_four: u32,
-}
-
-impl Chroma {
-  /// No set read: the chroma format of a record that a sample's walk does not know.
-  pub(crate) const fn unknown() -> Self {
-    Self {
-      known: 0,
-      four_four_four: 0,
-    }
-  }
-
-  /// Whether the set of `identifier` read last is 4:4:4, where one was read.
-  pub(crate) fn of(self, identifier: u32) -> Option<bool> {
-    let bit = 1_u32.checked_shl(identifier)?;
-    (self.known & bit != 0).then_some(self.four_four_four & bit != 0)
-  }
-
-  /// Notes the chroma format of `set`, read whole, by its identifier; one beyond 31 names no set.
-  pub(crate) fn note(&mut self, set: &Sequence) {
-    let Some(identifier) = set.sequence_parameter_set_identifier.map(|identifier| identifier.0) else {
-      return;
-    };
-    if identifier >= SEQUENCE_IDENTIFIERS {
-      return;
-    }
-    let bit = 1_u32.wrapping_shl(identifier);
-    self.known |= bit;
-    if set.chroma_format_indication == Some(FOUR_FOUR_FOUR) {
-      self.four_four_four |= bit;
-    } else {
-      self.four_four_four &= !bit;
-    }
-  }
-}
+use crate::details::h264::Chroma;
+use crate::details::h264::constants::MOST_KEPT_SETS;
 
 /// The parameter sets that the walk keeps and counts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

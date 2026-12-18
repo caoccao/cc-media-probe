@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The details of an H.264 codec header (`api.md` section 11.5): the configuration record, each parameter set read
+//! The details of an H.264 codec header (`api.md` section 11.5): the configuration record, each parameter set kept
 //! with where it was read, and what the walk of a stream's own data counted.
 
 use super::{H264ConfigurationRecordDetails, H264PictureParameterSetDetails, H264SequenceParameterSetDetails};
@@ -24,9 +24,9 @@ use crate::details::header::header_details;
 header_details! {
   /// The details of an H.264 codec header (ITU-T H.264, sections 7.3.1, 7.3.2.1.1, 7.3.2.2, E.1.1 and E.1.2; the
   /// committed description of ISO/IEC 14496-15, section 2): the configuration record where the header came from one,
-  /// and every parameter set read, in the order read, each with where it was read. A walk of the stream's own data
-  /// keeps its first 32 sets of each kind and counts the others, and a byte stream counts the slices that it passed
-  /// over before its first sequence parameter set (the maintainer's choices at plan Phase 4, task 8).
+  /// and each parameter set kept, in the order read, each with where it was read: every set of the record and the
+  /// first 32 of each kind of the stream's own data, whose walk counts the others. A byte stream counts the slices
+  /// that it passed over before its first sequence parameter set (the maintainer's choices at plan Phase 4, task 8).
   ///
   /// ```
   /// use cc_media_probe::details::{CodecDetails, H264Details};
@@ -52,10 +52,11 @@ header_details! {
     configuration_record: H264ConfigurationRecordDetails => H264ConfigurationRecordDetails,
   }
   lists {
-    /// Each sequence parameter set read, in the order read: the record's first, then the stream's own. Empty where
-    /// none was read.
+    /// Each sequence parameter set kept, in the order read: every set of the record, then the first 32 of the stream's
+    /// own. Empty where none was kept.
     sequence_parameter_sets: H264SequenceParameterSetDetails,
-    /// Each picture parameter set read, in the order read. Empty where none was read.
+    /// Each picture parameter set kept, in the order read: every set of the record, then the first 32 of the stream's
+    /// own. Empty where none was kept.
     picture_parameter_sets: H264PictureParameterSetDetails,
   }
 }

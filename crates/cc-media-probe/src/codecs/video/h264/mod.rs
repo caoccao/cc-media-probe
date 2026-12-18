@@ -42,5 +42,4 @@ mod warnings;
 
 pub(crate) use constants::CODEC_STRING_ENTRIES;
 pub(crate) use parser::{Binding, Format, H264Header};
-pub(crate) use storage::Chroma;
 pub(crate) use string::codec_string;

@@ -21,9 +21,10 @@
 use super::target::Target;
 use crate::codecs::audio::flac::Representation as FlacRepresentation;
 use crate::codecs::audio::{aac, ac3, ac4, dts, truehd};
-use crate::codecs::video::h264::{self, Binding, Chroma};
+use crate::codecs::video::h264::{self, Binding};
 use crate::codecs::video::mpeg_video::{Format as MpegVideo, Named};
 use crate::codecs::video::{av1, dv, ffv1, motion_jpeg, prores, vp_header};
+use crate::details::h264::Chroma;
 use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the

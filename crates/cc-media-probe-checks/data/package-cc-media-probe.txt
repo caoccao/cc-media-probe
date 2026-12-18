@@ -413,6 +413,7 @@ src/details/flac/tests.rs
 src/details/flac/values.rs
 src/details/format_details.rs
 src/details/h264/accessors.rs
+src/details/h264/chroma.rs
 src/details/h264/configuration.rs
 src/details/h264/constants.rs
 src/details/h264/decimal.rs

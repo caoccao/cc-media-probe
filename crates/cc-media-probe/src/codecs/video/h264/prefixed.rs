@@ -32,9 +32,9 @@ use super::constants::UNIT_HEADER_BYTES;
 use super::parser::{H264Header, Stage};
 use super::rbsp::{Ending, Halt};
 use super::record::{Entry, fewest_unit, waited};
-use super::storage::Chroma;
 use super::unit::{Kind, header, read_picture, read_sequence};
 use crate::codecs::reading::{Record, Stop};
+use crate::details::h264::Chroma;
 
 impl H264Header {
   /// The walk from its place to the first coded slice.

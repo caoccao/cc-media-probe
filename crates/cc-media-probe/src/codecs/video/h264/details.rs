@@ -25,10 +25,10 @@ use super::parser::{Format, H264Header, List};
 use super::picture::Picture;
 use super::rbsp::Ending;
 use super::sequence::Sequence;
-use super::storage::Chroma;
 use super::unit::{read_picture, read_sequence};
 use crate::Limit;
 use crate::codecs::reading::{BuildDetails, reserved};
+use crate::details::h264::Chroma;
 use crate::details::h264::H264Values;
 use crate::details::{
   CodecDetails, H264ConfigurationRecordDetails, H264Details, H264ParameterSetOrigin, H264PictureParameterSetDetails,

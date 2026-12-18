@@ -20,14 +20,14 @@
 use cc_media_probe::details::{H264Details, H264HypotheticalReferenceDecoderDetails};
 use serde_json::{Value, json};
 
-use crate::ac3::{parsed, round_trip, truncated, unsupported};
+use crate::ac3::{parsed, round_trip, truncated};
 use crate::fixtures::{stream, with};
 use crate::stream_records::reads_stream;
 use crate::vp::{malformed, without};
 
 /// A video stream of `codec` whose header has `status` and whose H.264 details have `members`, with both lists
 /// unless `members` gives them.
-fn header(codec: &str, status: &Value, members: &Value) -> Value {
+pub(crate) fn header(codec: &str, status: &Value, members: &Value) -> Value {
   let mut details = json!({
     "kind": "h264", "conflicts": [], "observed_lower_bounds": [], "exact_values": [],
     "sequence_parameter_sets": [], "picture_parameter_sets": []
@@ -50,7 +50,7 @@ fn record() -> Value {
 }
 
 /// A High profile sequence parameter set of `origin`, its VUI with a NAL HRD of two buffers.
-fn sequence(origin: &str) -> Value {
+pub(crate) fn sequence(origin: &str) -> Value {
   json!({
     "origin": origin, "network_abstraction_layer_reference_indication": 3, "profile_indication": 100,
     "constraint_set_flags": 0, "reserved_zero_bits": 0, "level_indication": 40,
@@ -79,7 +79,7 @@ fn sequence(origin: &str) -> Value {
 }
 
 /// A picture parameter set of `origin` without the fields that `more_rbsp_data()` announces.
-fn picture(origin: &str) -> Value {
+pub(crate) fn picture(origin: &str) -> Value {
   json!({
     "origin": origin, "network_abstraction_layer_reference_indication": 3, "picture_parameter_set_identifier": "0",
     "sequence_parameter_set_identifier": "0", "entropy_coding_mode_flag": false,
@@ -94,7 +94,7 @@ fn picture(origin: &str) -> Value {
 }
 
 /// The details of the record with its two sets.
-fn whole() -> Value {
+pub(crate) fn whole() -> Value {
   json!({
     "configuration_record": record(),
     "sequence_parameter_sets": [sequence("configuration_record")],
@@ -169,18 +169,6 @@ fn a_set_cut_short_stands_beside_a_header_that_lacks_bytes_or_is_malformed() {
 }
 
 #[test]
-fn a_record_of_another_version_keeps_its_version_alone() {
-  let members = json!({ "configuration_record": { "configuration_version": 2 } });
-  round_trip(&header("h264", &unsupported(), &members));
-  let members = json!({ "configuration_record": { "configuration_version": 2, "profile_indication": 100 } });
-  assert!(!reads_stream(&header("h264", &unsupported(), &members)));
-  let members = json!({
-    "configuration_record": { "configuration_version": 2 }, "sequence_parameter_sets": [sequence("sample")]
-  });
-  assert!(!reads_stream(&header("h264", &unsupported(), &members)));
-}
-
-#[test]
 fn the_record_holds_no_more_sets_than_its_counts_and_they_come_first() {
   let mut members = whole();
   members["sequence_parameter_sets"] = json!([sequence("configuration_record"), sequence("configuration_record")]);
@@ -213,7 +201,7 @@ fn the_details_and_a_decoder_read_and_write_alone() {
 }
 
 /// A sample's sequence parameter set cut within its NAL HRD after `kept`, the HRD's members.
-fn cut_decoder(kept: &Value) -> Value {
+pub(crate) fn cut_decoder(kept: &Value) -> Value {
   let mut set = sequence("sample");
   for name in [
     "video_coding_layer_hypothetical_reference_decoder_present_flag",
@@ -291,7 +279,7 @@ fn the_limit_of_32_sets_holds_the_stream_own_sets_alone() {
 }
 
 /// A sequence parameter set of the stream's own data that its `profile_indication` ends.
-fn cut_sample() -> Value {
+pub(crate) fn cut_sample() -> Value {
   json!({ "origin": "sample", "network_abstraction_layer_reference_indication": 3, "profile_indication": 66 })
 }
 
@@ -438,28 +426,30 @@ fn the_record_fields_follow_its_lists_and_share_their_bytes() {
   assert!(!reads_stream(&header("h264", &truncated(), &alone)));
 }
 
+/// A picture parameter set of `origin` with its 8 by 8 transform and the scaling lists that `flags` mark present.
+pub(crate) fn scaled(origin: &str, flags: u16) -> Value {
+  let mut set = picture(origin);
+  set["transform_8_by_8_mode_flag"] = json!(true);
+  set["picture_scaling_matrix_present_flag"] = json!(true);
+  set["picture_scaling_list_present_flags"] = json!(flags);
+  set["second_chroma_quantization_parameter_index_offset"] = json!(0);
+  set
+}
+
 #[test]
 fn a_record_picture_set_has_the_scaling_lists_of_the_record_set_that_it_names() {
-  let lists = |origin: &str, flags: u16| {
-    let mut set = picture(origin);
-    set["transform_8_by_8_mode_flag"] = json!(true);
-    set["picture_scaling_matrix_present_flag"] = json!(true);
-    set["picture_scaling_list_present_flags"] = json!(flags);
-    set["second_chroma_quantization_parameter_index_offset"] = json!(0);
-    set
-  };
   let mut members = whole();
   // A 4:2:0 set gives eight lists: bit 7 is the last.
-  members["picture_parameter_sets"] = json!([lists("configuration_record", 0x80)]);
+  members["picture_parameter_sets"] = json!([scaled("configuration_record", 0x80)]);
   round_trip(&header("h264", &parsed(), &members));
-  members["picture_parameter_sets"] = json!([lists("configuration_record", 0x400)]);
+  members["picture_parameter_sets"] = json!([scaled("configuration_record", 0x400)]);
   assert!(!reads_stream(&header("h264", &parsed(), &members)));
   // A 4:4:4 set gives twelve, and a sample's set may name one that its reader knew.
   members["sequence_parameter_sets"][0]["chroma_format_indication"] = json!(3);
   members["sequence_parameter_sets"][0]["separate_color_plane_flag"] = json!(false);
   round_trip(&header("h264", &parsed(), &members));
   let sample = json!({
-    "picture_parameter_sets": [lists("sample", 0x400)],
+    "picture_parameter_sets": [scaled("sample", 0x400)],
     "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0
   });
   round_trip(&header("h264", &parsed(), &sample));

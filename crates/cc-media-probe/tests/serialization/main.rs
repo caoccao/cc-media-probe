@@ -77,6 +77,8 @@ mod fixtures;
 #[cfg(test)]
 mod h264;
 #[cfg(test)]
+mod h264_versions;
+#[cfg(test)]
 mod identities;
 #[cfg(test)]
 mod limit_scopes;

@@ -18,11 +18,12 @@
 //! The structures that the H.264 tests build: a raw byte sequence payload written field by field with its Exp-Golomb
 //! codes, a NAL unit with its emulation prevention bytes, and the three representations around the units.
 
-use super::super::{Binding, Chroma, Format, H264Header};
+use super::super::{Binding, Format, H264Header};
 use crate::Limits;
 use crate::codecs::reading::{Mapped, Parser, Writer, read};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
+use crate::details::h264::Chroma;
 use crate::details::{CodecDetails, H264Details};
 use crate::input::{Budget, NoOptionalMemory};
 

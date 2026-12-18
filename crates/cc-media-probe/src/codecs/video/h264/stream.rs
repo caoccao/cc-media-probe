@@ -37,9 +37,9 @@ use super::constants::{
 };
 use super::parser::{H264Header, Stage};
 use super::rbsp::{Ending, Halt};
-use super::storage::Chroma;
 use super::unit::{Kind, header};
 use crate::codecs::reading::{Fields, Record, Stop};
+use crate::details::h264::Chroma;
 
 impl H264Header {
   /// The walk from its place to the first coded slice after a sequence parameter set.

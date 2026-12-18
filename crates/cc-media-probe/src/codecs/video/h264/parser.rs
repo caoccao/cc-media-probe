@@ -23,11 +23,12 @@
 //! parameter set.
 
 use super::constants::{CHARGE, UNIT_HEADER_BYTES};
-use super::storage::{Chroma, Sets};
+use super::storage::Sets;
 use super::unit::Kind;
 use crate::Limit;
 use crate::codecs::reading::{Fields, MapHeader, Mapped, Record, Stop};
 use crate::codecs::{Assembled, CodecFinding, VideoHeader};
+use crate::details::h264::Chroma;
 use crate::details::h264::H264ConfigurationRecordValues;
 use crate::input::Budget;
 
