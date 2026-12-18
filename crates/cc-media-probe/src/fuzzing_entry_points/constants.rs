@@ -21,13 +21,14 @@
 use super::target::Target;
 use crate::codecs::audio::flac::Representation as FlacRepresentation;
 use crate::codecs::audio::{aac, ac3, ac4, dts, truehd};
+use crate::codecs::video::h264::{self, Binding, Chroma};
 use crate::codecs::video::mpeg_video::{Format as MpegVideo, Named};
 use crate::codecs::video::{av1, dv, ffv1, motion_jpeg, prores, vp_header};
 use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 26] = [
+pub const TARGETS: [Target; 27] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -49,6 +50,7 @@ pub const TARGETS: [Target; 26] = [
   Target::MpegVideoCodec,
   Target::DvCodec,
   Target::Ffv1,
+  Target::H264Codec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -267,6 +269,64 @@ pub(super) const FFV1_ROUTES: &[(u8, ffv1::Format)] = &[
   (FFV1_FRAME, ffv1::Format::Frame),
   (FFV1_CONFIGURATION_RECORD, ffv1::Format::ConfigurationRecord),
 ];
+/// Phase 4 task 8: with `_codec`, since the raw H.264 file's target of plan Phase 12 has the name of the format.
+pub const H264_CODEC: &str = "h264_codec";
+/// A configuration record of a binding whose samples hold no parameter set, as `avc1`'s.
+pub const H264_RECORD: u8 = 0;
+/// A configuration record of a binding whose samples may hold parameter sets, as `avc3`'s.
+pub const H264_RECORD_BESIDE_SAMPLES: u8 = 1;
+/// A sample of NAL units behind lengths of four bytes.
+pub const H264_FOUR_BYTE_LENGTHS: u8 = 2;
+/// A sample of NAL units behind lengths of two bytes.
+pub const H264_TWO_BYTE_LENGTHS: u8 = 3;
+/// A sample of NAL units behind lengths of one byte.
+pub const H264_ONE_BYTE_LENGTHS: u8 = 4;
+/// A start-code byte stream.
+pub const H264_BYTE_STREAM: u8 = 5;
+/// The representations of the H.264 codec's target.
+pub const H264_FORMS: &[(&str, u8)] = &[
+  ("h264_configuration_record", H264_RECORD),
+  ("h264_configuration_record_beside_samples", H264_RECORD_BESIDE_SAMPLES),
+  ("h264_four_byte_lengths", H264_FOUR_BYTE_LENGTHS),
+  ("h264_two_byte_lengths", H264_TWO_BYTE_LENGTHS),
+  ("h264_one_byte_lengths", H264_ONE_BYTE_LENGTHS),
+  ("h264_byte_stream", H264_BYTE_STREAM),
+];
+/// The representation of each code of the H.264 codec's target.
+pub(super) const H264_ROUTES: &[(u8, h264::Format)] = &[
+  (H264_RECORD, h264::Format::ConfigurationRecord(Binding::RecordOnly)),
+  (
+    H264_RECORD_BESIDE_SAMPLES,
+    h264::Format::ConfigurationRecord(Binding::SamplesToo),
+  ),
+  (
+    H264_FOUR_BYTE_LENGTHS,
+    h264::Format::LengthPrefixed {
+      length_size: 4,
+      record: Chroma::unknown(),
+    },
+  ),
+  (
+    H264_TWO_BYTE_LENGTHS,
+    h264::Format::LengthPrefixed {
+      length_size: 2,
+      record: Chroma::unknown(),
+    },
+  ),
+  (
+    H264_ONE_BYTE_LENGTHS,
+    h264::Format::LengthPrefixed {
+      length_size: 1,
+      record: Chroma::unknown(),
+    },
+  ),
+  (H264_BYTE_STREAM, h264::Format::ByteStream),
+];
+/// The characters of an H.264 codecs parameter after its entry code: a period and three bytes in hexadecimal (RFC 6381
+/// section 3.3).
+pub(super) const H264_CODEC_STRING_DIGITS: usize = 7;
+/// The bit depths that an H.264 sequence parameter set may give: 8 to 14 (section 7.4.2.1.1).
+pub(super) const H264_BIT_DEPTHS: std::ops::RangeInclusive<u64> = 8..=14;
 /// The bits per component that a video header may give: 8, 10 or 12.
 pub(super) const VIDEO_BIT_DEPTHS: &[u64] = &[8, 10, 12];
 /// The name of detection's target.

@@ -43,6 +43,7 @@ mod exact_value;
 pub mod ffv1;
 pub mod flac;
 mod format_details;
+pub mod h264;
 mod header;
 mod lists;
 #[cfg(feature = "serde")]
@@ -94,6 +95,10 @@ pub use flac::FlacDetails;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use flac::{FlacValues, MD5_CHECKSUM_LENGTH};
 pub use format_details::FormatDetails;
+pub use h264::{
+  H264ConfigurationRecordDetails, H264Details, H264HypotheticalReferenceDecoderDetails, H264ParameterSetOrigin,
+  H264PictureParameterSetDetails, H264SequenceParameterSetDetails,
+};
 pub(crate) use lists::DetailLists;
 pub use motion_jpeg::{MotionJpegComponent, MotionJpegDetails};
 pub use mpeg_audio::MpegAudioDetails;

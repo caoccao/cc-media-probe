@@ -538,7 +538,7 @@ mod tests {
         video: Some(VideoInformation::sample()),
         audio: None,
         subtitle: None,
-        codec_details: Some(CodecDetails::Unrecognized(UnrecognizedDetails::sample("h264"))),
+        codec_details: Some(CodecDetails::Unrecognized(UnrecognizedDetails::sample("future_codec"))),
       }
     }
 

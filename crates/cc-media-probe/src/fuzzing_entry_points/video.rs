@@ -23,8 +23,8 @@
 
 use super::constants::{
   AV1_CODEC_STRING_ELEMENTS, AV1_CODEC_STRING_ENTRY, AV1_CONFIGURATION_RECORD, AV1_ROUTES, CODE_SEPARATOR,
-  MPEG_VIDEO_ROUTES, VIDEO_BIT_DEPTHS, VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS,
-  VP_ROUTES,
+  H264_BIT_DEPTHS, H264_CODEC_STRING_DIGITS, H264_ROUTES, MPEG_VIDEO_ROUTES, VIDEO_BIT_DEPTHS,
+  VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
 };
 use super::encoding::decode_context;
 use super::records::{routed, with_codec_string};
@@ -32,6 +32,7 @@ use super::{Parser, Reached};
 use crate::Codec;
 use crate::codecs::reading::{Mapped, Parser as RecordParser};
 use crate::codecs::video::av1::{self, Av1Header};
+use crate::codecs::video::h264::{CODEC_STRING_ENTRIES, H264Header, codec_string as h264_codec_string};
 use crate::codecs::video::mpeg_video::MpegVideoHeader;
 use crate::codecs::video::vp_header::{Format, VpFrame, VpHeader, codec_string};
 use crate::codecs::video::vp8::Vp8Frame;
@@ -62,6 +63,12 @@ pub fn av1_codec(input: &[u8]) -> Reached {
 #[must_use]
 pub fn mpeg_video_codec(input: &[u8]) -> Reached {
   routed::<MpegVideoHeader>(input, Parser::MpegVideoCodec, MPEG_VIDEO_ROUTES, mpeg_video_holds)
+}
+
+/// Runs H.264, a configuration record, a sample's length-prefixed NAL units or a start-code byte stream.
+#[must_use]
+pub fn h264_codec(input: &[u8]) -> Reached {
+  routed::<H264Header>(input, Parser::H264Codec, H264_ROUTES, h264_holds)
 }
 
 /// Runs `input` through the reader of `Frame`'s codec, a frame in a packet or a box, and checks its codecs string.
@@ -124,6 +131,32 @@ fn mpeg_video_holds(mapped: &Mapped, ending: &Assembled<MpegVideoHeader, ()>, _p
     && video
       .bit_depth
       .is_none_or(|depth| VIDEO_BIT_DEPTHS.first() == Some(&depth))
+}
+
+/// What the mapping of an H.264 header holds: the details fit the header's status and are H.264's, no audio field is
+/// given, the visible size fits the coded size, a bit depth lies in 8 to 14, a frame rate is above 0, and the codecs
+/// parameter of each sequence parameter set read whole has its form, an entry code and three bytes in hexadecimal.
+fn h264_holds(mapped: &Mapped, ending: &Assembled<H264Header, ()>, _parser: Parser) -> bool {
+  let CodecDetails::H264(details) = &mapped.details else {
+    return false;
+  };
+  let video = &mapped.video;
+  let strings = details.sequence_parameter_sets().iter().all(|set| {
+    CODEC_STRING_ENTRIES.iter().all(|entry| {
+      h264_codec_string(entry, set.fields()).is_none_or(|string| {
+        string.len() == entry.len().saturating_add(H264_CODEC_STRING_DIGITS) && string.starts_with(entry)
+      })
+    })
+  });
+  details.fits_status(&ending.status())
+    && mapped.audio == AudioHeader::default()
+    && video
+      .coded_size
+      .zip(video.visible_size)
+      .is_none_or(|(coded, visible)| coded.width() >= visible.width() && coded.height() >= visible.height())
+    && video.bit_depth.is_none_or(|depth| H264_BIT_DEPTHS.contains(&depth))
+    && video.frame_rate.is_none_or(|rate| rate.numerator() > 0)
+    && strings
 }
 
 /// Whether the AV1 codecs parameter of `input`'s header has its form, the sample entry code with four or ten elements,

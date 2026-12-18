@@ -75,6 +75,8 @@ mod ffv1;
 #[cfg(test)]
 mod fixtures;
 #[cfg(test)]
+mod h264;
+#[cfg(test)]
 mod identities;
 #[cfg(test)]
 mod limit_scopes;

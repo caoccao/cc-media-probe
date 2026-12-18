@@ -124,6 +124,8 @@ pub(crate) struct BitReader<'bytes, Order> {
   unread: u32,
   /// How many zero bytes of the payload were loaded in a row, up to the two before an emulation prevention byte.
   zeros: u8,
+  /// The emulation prevention bytes skipped, which hold no bit of the raw byte sequence payload.
+  skipped: usize,
 }
 
 impl<'bytes> BitReader<'bytes, MostSignificantFirst> {
@@ -174,12 +176,22 @@ impl<'bytes, Order: FieldOrder> BitReader<'bytes, Order> {
       current: 0,
       unread: 0,
       zeros: 0,
+      skipped: 0,
     }
   }
 
   /// Bytes fetched so far, including a partially consumed byte.
   pub(crate) fn loaded(&self) -> usize {
     self.next
+  }
+
+  /// The bits read of the raw byte sequence payload: those of the bytes loaded, but for the emulation prevention bytes
+  /// skipped, less those of the byte loaded last that are unread (ITU-T H.264 clause 7.3.1).
+  pub(crate) fn position(&self) -> u64 {
+    let bytes = u64::try_from(self.next.saturating_sub(self.skipped)).unwrap_or(u64::MAX);
+    bytes
+      .saturating_mul(u64::from(u8::BITS))
+      .saturating_sub(u64::from(self.unread))
   }
 
   /// Ends the bytes `end` bytes from their first, as a structure that states its own length ends them, so that a read
@@ -276,6 +288,7 @@ impl<'bytes, Order: FieldOrder> BitReader<'bytes, Order> {
           }
           self.next = after;
           self.zeros = 0;
+          self.skipped = self.skipped.saturating_add(1);
         }
         Ordering::Greater => {}
       }

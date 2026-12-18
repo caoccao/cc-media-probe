@@ -146,8 +146,8 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// Starts a packet of `packet_length` bytes where the container knows it, before any of it is read, and says
   /// whether the stream wants it: a stream whose per-stream header limit holds no byte beside its continuation value
   /// ends here with the limit named. In packet mode, units are never concatenated across packets, so its bytes start
-  /// afresh while the continuation value stays, as does what it established. In stream mode a new delivery changes
-  /// nothing else.
+  /// afresh while the continuation value stays, as the parser's `next_packet` gives it, and so does what it
+  /// established. In stream mode a new delivery changes nothing else.
   pub(crate) fn start_packet(&mut self, budget: &mut Budget, packet_length: Option<usize>) -> bool {
     if self.ending.is_none() && !Self::holds_bytes(budget) {
       self.exceed(budget);
@@ -159,6 +159,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
         packet_length,
         ..Pending::default()
       };
+      self.continuation = Parser::next_packet(&self.continuation);
       self.established = self.continuation;
     }
     self.wants_more()
@@ -283,7 +284,8 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// within what the allowance then leaves, as the second review of plan Phase 4, task 1, asked; so is a call in packet
   /// mode whose continuation moved the packet's prefix past bytes passed over, as the review of plan Phase 4, task 5,
   /// part 5a, asked. A continuation that needs only the length of the current buffer can use it in full without
-  /// examining a byte, including in packet mode.
+  /// examining a byte, including in packet mode, and the bytes that an earlier call examined and that the parser holds
+  /// and passes over unexamined come beyond the allowance, as the review of revision 215 of plan Phase 4, task 8, asked.
   fn call(&mut self, budget: &mut Budget, ended: bool) -> bool {
     loop {
       let examinable = Self::cap(budget).saturating_sub(self.examined);
@@ -297,9 +299,10 @@ impl<Parser: HeaderParser> Assembler<Parser> {
           Framing::Packet => Parser::packet_prefix(&self.continuation),
           Framing::Stream => 0,
         };
+        let held = Parser::held_examined(&self.continuation);
         self
           .buffer
-          .get(..prefix.saturating_add(allowance))
+          .get(..prefix.saturating_add(held).saturating_add(allowance))
           .unwrap_or(&self.buffer)
       };
       let given = bytes.len();

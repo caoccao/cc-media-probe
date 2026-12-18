@@ -69,6 +69,7 @@ test('reads the targets of the fuzz workspace from its manifest', () => {
     'mpeg_video_codec',
     'dv_codec',
     'ffv1',
+    'h264_codec',
     'detection',
     'probe',
     'readers',

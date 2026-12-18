@@ -27,7 +27,7 @@ use super::parser::Ac4Header;
 use super::sink::{Kind, Observation, Owner, Sink, Text};
 use super::summary::Counts;
 use crate::Limit;
-use crate::codecs::reading::{BuildDetails, Place, Record, Stop};
+use crate::codecs::reading::{BuildDetails, Place, Record, Stop, reserved};
 use crate::details::ac4::{
   Ac4PresentationValues, Ac4SubstreamGroupValues, Ac4SubstreamValues, Ac4TargetValues, Ac4Values,
 };
@@ -64,13 +64,6 @@ struct Spare {
   group: Ac4SubstreamGroupValues,
   substream: Ac4SubstreamValues,
   target: Ac4TargetValues,
-}
-
-/// A list reserved for `count` records, charged to retained data.
-fn reserved<Value: 'static>(count: usize, budget: &mut Budget) -> Result<Vec<Value>, Limit> {
-  let each = u64::try_from(size_of::<Value>()).unwrap_or(u64::MAX);
-  budget.charge_retained(each.saturating_mul(u64::try_from(count).unwrap_or(u64::MAX)))?;
-  budget.try_list(count)
 }
 
 /// Begins a record in `records`, reserved for the `count` that the parser began: one more is past where the parser

@@ -191,6 +191,12 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
     details::mpeg_video::MpegVideoDetails,
     details::dv::DvDetails,
     details::ffv1::Ffv1Details,
+    details::h264::H264Details,
+    details::h264::H264ConfigurationRecordDetails,
+    details::h264::H264SequenceParameterSetDetails,
+    details::h264::H264HypotheticalReferenceDecoderDetails,
+    details::h264::H264PictureParameterSetDetails,
+    details::h264::H264ParameterSetOrigin,
   }
   let _: fn(details::aac::AacDetails) -> details::AacDetails = std::convert::identity;
   let _: fn(details::mpeg_audio::MpegAudioDetails) -> details::MpegAudioDetails = std::convert::identity;
@@ -224,6 +230,17 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
   let _: fn(details::mpeg_video::MpegVideoDetails) -> details::MpegVideoDetails = std::convert::identity;
   let _: fn(details::dv::DvDetails) -> details::DvDetails = std::convert::identity;
   let _: fn(details::ffv1::Ffv1Details) -> details::Ffv1Details = std::convert::identity;
+  let _: fn(details::h264::H264Details) -> details::H264Details = std::convert::identity;
+  let _: fn(details::h264::H264ConfigurationRecordDetails) -> details::H264ConfigurationRecordDetails =
+    std::convert::identity;
+  let _: fn(details::h264::H264SequenceParameterSetDetails) -> details::H264SequenceParameterSetDetails =
+    std::convert::identity;
+  let _: fn(
+    details::h264::H264HypotheticalReferenceDecoderDetails,
+  ) -> details::H264HypotheticalReferenceDecoderDetails = std::convert::identity;
+  let _: fn(details::h264::H264PictureParameterSetDetails) -> details::H264PictureParameterSetDetails =
+    std::convert::identity;
+  let _: fn(details::h264::H264ParameterSetOrigin) -> details::H264ParameterSetOrigin = std::convert::identity;
   let _: fn(details::vorbis::VorbisDetails) -> details::VorbisDetails = std::convert::identity;
   let _: fn(details::alac::AlacDetails) -> details::AlacDetails = std::convert::identity;
   let _: fn(details::pcm::PcmDetails) -> details::PcmDetails = std::convert::identity;
@@ -413,5 +430,17 @@ fn every_type_with_a_form_reads_and_writes_it() {
     model::Usage, model::UtcTime, model::VideoInformation, source::AttemptedIdentity, source::RawPath,
     source::RawPathEncoding, source::SourceEntry, source::SourceIdentifier, source::SourceOffset, source::SourceOutcome,
     source::SourceRole,
+  }
+  // Each kind's details read and write the form of their variant, with its `kind`, as the review of revision 214 of
+  // plan Phase 4, task 8, asked, which found `H264Details` without either.
+  serialized_types! {
+    details::FlacDetails, details::AacDetails, details::MpegAudioDetails, details::Ac3Details,
+    details::EnhancedAc3Details, details::TrueHdDetails, details::DtsDetails, details::Ac4Details,
+    details::AudioSpecificConfigurationDetails, details::OpusDetails, details::VorbisDetails, details::AlacDetails,
+    details::PcmDetails, details::Vp8Details, details::Vp9Details, details::Av1Details, details::ProResDetails,
+    details::MotionJpegDetails, details::MpegVideoDetails, details::DvDetails, details::Ffv1Details,
+    details::H264Details, details::H264ConfigurationRecordDetails, details::H264SequenceParameterSetDetails,
+    details::H264HypotheticalReferenceDecoderDetails, details::H264PictureParameterSetDetails,
+    details::H264ParameterSetOrigin,
   }
 }

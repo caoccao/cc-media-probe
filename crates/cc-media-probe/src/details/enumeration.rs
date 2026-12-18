@@ -189,6 +189,38 @@ macro_rules! details_enumeration {
         $crate::form::read_alone(deserializer)
       }
     }
+
+    // Each kind's type has the form that its variant writes, its `kind` first (`api.md` section 3.3, C-SERDE): read
+    // alone, it is read as the enum is, and a detail of another kind is refused.
+    $(
+      $(#[cfg($condition)])?
+      #[cfg(feature = "serde")]
+      impl serde::Serialize for $details {
+        fn serialize<Output: serde::Serializer>(&self, serializer: Output) -> Result<Output::Ok, Output::Error> {
+          $crate::details::write_details(serializer, $kind, self)
+        }
+      }
+
+      $(#[cfg($condition)])?
+      #[cfg(feature = "serde")]
+      impl<'input> $crate::form::ReadAlone<'input> for $details {
+        fn read_members<Input: serde::Deserializer<'input>>(deserializer: Input) -> Result<Self, Input::Error> {
+          match <$name as $crate::form::ReadAlone<'input>>::read_members(deserializer)? {
+            $name::$variant(details) => Ok(details),
+            #[allow(unreachable_patterns)]
+            _ => Err(<Input::Error as serde::de::Error>::custom($crate::form::KIND_MESSAGE)),
+          }
+        }
+      }
+
+      $(#[cfg($condition)])?
+      #[cfg(feature = "serde")]
+      impl<'input> serde::Deserialize<'input> for $details {
+        fn deserialize<Input: serde::Deserializer<'input>>(deserializer: Input) -> Result<Self, Input::Error> {
+          $crate::form::read_alone(deserializer)
+        }
+      }
+    )*
   };
 }
 

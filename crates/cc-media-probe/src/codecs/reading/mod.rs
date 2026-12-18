@@ -33,7 +33,7 @@ mod writer;
 
 pub(crate) use bits::Bits;
 pub(crate) use fields::{BuildDetails, Fields, MapHeader, Mapped, Parser};
-pub(crate) use lists::{charged, filled};
+pub(crate) use lists::{charged, filled, reserved};
 pub(crate) use record::{Record, Stop};
 pub(crate) use span::{Place, Span};
 #[cfg(test)]

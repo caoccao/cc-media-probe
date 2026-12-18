@@ -31,6 +31,14 @@ pub(crate) fn filled<Record: Default + PartialEq>(records: &[Record]) -> &[Recor
   records.get(..count).unwrap_or_default()
 }
 
+/// An empty list with room for `count` records, each charged to retained data, which a reader of the details fills as it
+/// reads a record again (AC-4's presentations were its first user; H.264's parameter sets share it, R36).
+pub(crate) fn reserved<Value: 'static>(count: usize, budget: &mut Budget) -> Result<Vec<Value>, Limit> {
+  let each = u64::try_from(size_of::<Value>()).unwrap_or(u64::MAX);
+  budget.charge_retained(each.saturating_mul(u64::try_from(count).unwrap_or(u64::MAX)))?;
+  budget.try_list(count)
+}
+
 /// The records of `filled`, each charged to retained data.
 pub(crate) fn charged<Values: Clone, Item: 'static>(
   filled: &[Values],

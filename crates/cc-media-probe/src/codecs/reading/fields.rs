@@ -127,6 +127,17 @@ pub(crate) trait Fields: BuildDetails + MapHeader + Copy + Default + Eq {
     self.opaque_suffix()
   }
 
+  /// The bytes after the packet offset, or from a stream's first byte kept, that an earlier call examined and that the
+  /// next call passes over unexamined, which come beyond the examination allowance (plan section 7.4).
+  fn held_examined(&self) -> usize {
+    0
+  }
+
+  /// The fields with which a new packet starts in packet mode, by default these (plan section 7.4, "Framing mode").
+  fn next_packet(&self) -> Self {
+    *self
+  }
+
   /// Can this delivery be decided without loading any of its bytes?
   fn needs_only_length(&self, _available: usize) -> bool {
     self.opaque_suffix().is_some()
@@ -218,6 +229,14 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
 
   fn packet_prefix(continuation: &Values) -> usize {
     continuation.packet_offset().unwrap_or_default()
+  }
+
+  fn held_examined(continuation: &Values) -> usize {
+    continuation.held_examined()
+  }
+
+  fn next_packet(continuation: &Values) -> Values {
+    continuation.next_packet()
   }
 
   fn needs_only_length(continuation: &Values, available: usize) -> bool {

@@ -158,6 +158,23 @@ pub(crate) trait HeaderParser {
     0
   }
 
+  /// The bytes after a packet's prefix, or from a stream's first byte kept, that an earlier call examined and that the
+  /// parser passes over unexamined, as H.264's byte stream passes over the part of a parameter set that it scanned for
+  /// the set's end: the examination allowance starts after them, in either framing (plan section 7.4, "Bound on
+  /// repeated work"; the review of revision 215 of plan Phase 4, task 8).
+  fn held_examined(_continuation: &Self::Continuation) -> usize {
+    0
+  }
+
+  /// The continuation with which a new packet starts in packet mode: by default the one that the last packet left, so
+  /// that a header that a packet's end leaves waiting goes on in the next; a parser whose continuation holds a place
+  /// within a packet, as H.264's walk does within a parameter set that the packet's end cut, starts afresh, since
+  /// units are never concatenated across packets (plan section 7.4, "Framing mode"; the review of revision 216 of plan
+  /// Phase 4, task 8).
+  fn next_packet(continuation: &Self::Continuation) -> Self::Continuation {
+    *continuation
+  }
+
   /// Whether a call with the given number of buffered bytes needs only their length and the boundary.
   /// A parser opting in must examine zero bytes on this call (plan section 7.4). Check again when
   /// more bytes arrive, since a previously incomplete optional field might now fit.

@@ -40,13 +40,23 @@ pub(crate) fn described(
   full_range: Option<bool>,
   findings: &mut Vec<CodecFinding>,
 ) -> Option<ColorDescription> {
-  if COMPONENTS
+  if reserved(code_points) {
+    findings.push(RESERVED_CODE_POINT);
+  }
+  stated(code_points, full_range)
+}
+
+/// Whether a code point of `code_points`, the primaries first, is one that its table reserves, which `described` warns
+/// of.
+pub(crate) fn reserved(code_points: [u8; COLOR_CODE_POINTS]) -> bool {
+  COMPONENTS
     .iter()
     .zip(code_points)
     .any(|(component, value)| component.code_point(value) == CodePoint::Reserved)
-  {
-    findings.push(RESERVED_CODE_POINT);
-  }
+}
+
+/// The color of `code_points` and of the range that `full_range` states, as `described` gives it, without its warning.
+pub(crate) fn stated(code_points: [u8; COLOR_CODE_POINTS], full_range: Option<bool>) -> Option<ColorDescription> {
   let color = ColorDescription::of_code_points(code_points, full_range, &Provenance::Bitstream);
   let stated = color.primaries().is_some()
     || color.transfer_characteristics().is_some()

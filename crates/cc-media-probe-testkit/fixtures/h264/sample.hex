@@ -1,0 +1,23 @@
+description: H.264 sample of an access unit delimiter, a High profile sequence parameter set of 1920 by 1080 frames, a picture parameter set, an SEI unit and the first slice of an IDR picture, each NAL unit behind a length of four bytes, as an avc3 sample holds it
+source: the committed description of ISO/IEC 14496-15 section 4; ITU-T H.264 sections 7.3.1, 7.3.2.1.1, 7.3.2.2, 7.4.1.2.3 and E.1.1
+target: h264_codec
+representation: h264_four_byte_lengths
+context: 000000003d
+outcome: parsed
+length: 61
+---
+## iso-iec-14496-15.md section 4 and itu-t-h-264 section 7.4.1.2.3: an access unit's NAL units, each behind its length
+00 00 00 02             # NAL unit length 2
+09 10                   # access unit delimiter: primary_pic_type 0, stop bit
+00 00 00 1a             # NAL unit length 26
+67                      # NAL unit header: nal_ref_idc 3, nal_unit_type 7, a sequence parameter set
+64 00 28                # profile_idc 100 (High), no constraint flags, reserved_zero_2bits 0, level_idc 40
+ac d9 40 78 02 27 e5 c0 # seq_parameter_set_id 0, chroma_format_idc 1, bit depths 8, no scaling matrix, log2 fields, pic_order_cnt_type 0, max_num_ref_frames 4, 120 by 68 macroblocks of frames
+5a 80 80 80             # frame cropping of 4 chroma rows at the bottom, vui_parameters_present_flag, aspect_ratio_idc 1 (square samples)
+a0 00 00 7d 20 00 1d 4c 10 80 # video_format 5, limited range, BT.709 code points, num_units_in_tick 1001, time_scale 60000, fixed_frame_rate_flag; no HRD; stop bit
+00 00 00 04             # NAL unit length 4
+68 ce 3c 80             # nal_unit_type 8; pic_parameter_set_id 0, seq_parameter_set_id 0, CAVLC, one slice group, deblocking control; stop bit
+00 00 00 05             # NAL unit length 5
+06 05 01 aa 80          # supplemental enhancement information, passed over by its length
+00 00 00 04             # NAL unit length 4
+65 88 84 00             # coded slice of an IDR picture, nal_ref_idc 3: the walk ends at its header

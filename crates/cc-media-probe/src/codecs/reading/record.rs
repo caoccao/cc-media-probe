@@ -105,14 +105,32 @@ impl<'bytes> Record<'bytes> {
     Stop::Resume(Some(total.saturating_sub(released)))
   }
 
+  /// Waits at `place` as `wait_at` does, where this call passed over the first `passed` bytes after `place` with
+  /// `skip`, since an earlier call examined them: returning before them undoes their skip rather than counting them as
+  /// read again, so that a scan that a call resumes and then waits at its start pays for each byte once, however the
+  /// bytes came (H.264's byte stream, the review of revision 214 of plan Phase 4, task 8).
+  pub(crate) fn wait_after_skip(&mut self, place: ByteReader<'bytes>, passed: usize, total: usize) -> Stop {
+    let stop = self.wait_at(place, total);
+    self.skipped = self.skipped.saturating_sub(passed);
+    self.rewound = self.rewound.saturating_sub(passed);
+    stop
+  }
+
   /// Waits at `place` as `wait_at` does for the `total` of a hold, `Stop::Hold`, that stopped the call where it is:
   /// the bytes given after this place decided nothing, so the call reports it as the place of its wait, and a later
   /// call given no more bytes than this one still reads on once the bytes held reach the total, as after a hold that
   /// waits where it stopped (plan section 7.4, "Bound on repeated work"; the review of revision 202 of plan Phase 4,
   /// task 6, part 6b).
   pub(crate) fn hold_at(&mut self, place: ByteReader<'bytes>, total: usize) -> Stop {
+    self.hold_after_skip(place, 0, total)
+  }
+
+  /// Holds at `place` as `hold_at` does, where this call passed over the first `passed` bytes after `place` with
+  /// `skip`, since an earlier call examined them, as `wait_after_skip` waits: an H.264 unit's header byte that an
+  /// earlier call judged (the review of revision 218 of plan Phase 4, task 8).
+  pub(crate) fn hold_after_skip(&mut self, place: ByteReader<'bytes>, passed: usize, total: usize) -> Stop {
     self.waited = Some(self.position());
-    self.wait_at(place, total)
+    self.wait_after_skip(place, passed, total)
   }
 
   /// Read bit fields from the start, charging just the bytes loaded, including a partial final byte.

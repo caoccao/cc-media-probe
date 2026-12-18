@@ -86,6 +86,8 @@ details_enumeration! {
     Dv(crate::details::DvDetails) => crate::codec::DV_NAME,
     /// Fields of FFV1's parameters, in a configuration record or a key frame (plan Phase 4, task 7).
     Ffv1(crate::details::Ffv1Details) => crate::codec::FFV1_NAME,
+    /// Fields of an H.264 configuration record and of the parameter sets read (plan Phase 4, task 8).
+    H264(crate::details::H264Details) => crate::codec::H264_NAME,
   }
 }
 
@@ -121,6 +123,7 @@ impl CodecDetails {
           | (CodecDetails::MpegVideo(_), Some(Codec::Mpeg2Video))
           | (CodecDetails::Dv(_), Some(Codec::Dv))
           | (CodecDetails::Ffv1(_), Some(Codec::Ffv1))
+          | (CodecDetails::H264(_), Some(Codec::H264))
       )
       || matches!(
         (self, codec),
@@ -154,6 +157,7 @@ impl CodecDetails {
       CodecDetails::MpegVideo(value) => value.fits_status(status),
       CodecDetails::Dv(value) => value.fits_status(status),
       CodecDetails::Ffv1(value) => value.fits_status(status),
+      CodecDetails::H264(value) => value.fits_status(status),
       CodecDetails::Unrecognized(_) => true,
     }
   }
@@ -172,8 +176,8 @@ mod tests {
 
   #[test]
   fn a_newer_kind_lists_no_values() {
-    let details = CodecDetails::Unrecognized(UnrecognizedDetails::sample("h264"));
-    assert_eq!(details.as_str(), "h264");
+    let details = CodecDetails::Unrecognized(UnrecognizedDetails::sample("future_codec"));
+    assert_eq!(details.as_str(), "future_codec");
     assert_eq!(details.conflicts(), []);
     assert_eq!(details.observed_lower_bounds(), []);
     assert_eq!(details.exact_values(), []);
