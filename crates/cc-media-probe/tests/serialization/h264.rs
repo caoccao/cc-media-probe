@@ -256,8 +256,13 @@ fn a_cut_record_set_ends_the_lists_and_sample_sets_keep_32_before_any_omitted() 
   counted["sequence_parameter_sets"] = json!(vec![sequence("sample"); 33]);
   counted["omitted_sequence_parameter_sets"] = json!(0);
   assert!(!reads_stream(&header("h264", &parsed(), &counted)));
+  // The pool of the sequence parameter sets' RBSPs can fill before 32 are kept (part 8b), so a sequence parameter set
+  // omitted stands after fewer, while a picture parameter set omitted still comes after 32 kept.
   counted["sequence_parameter_sets"] = json!([]);
   counted["omitted_sequence_parameter_sets"] = json!(1);
+  round_trip(&header("h264", &parsed(), &counted));
+  counted["omitted_sequence_parameter_sets"] = json!(0);
+  counted["omitted_picture_parameter_sets"] = json!(1);
   assert!(!reads_stream(&header("h264", &parsed(), &counted)));
 }
 
@@ -273,7 +278,8 @@ fn the_limit_of_32_sets_holds_the_stream_own_sets_alone() {
     }),
   ));
   let linked = json!({
-    "sequence_parameter_sets": vec![sequence("parameter_set_track"); 32], "omitted_sequence_parameter_sets": 1
+    "picture_parameter_sets": vec![picture("parameter_set_track"); 32], "omitted_sequence_parameter_sets": 0,
+    "omitted_picture_parameter_sets": 1
   });
   assert!(!reads_stream(&header("h264", &parsed(), &linked)));
 }

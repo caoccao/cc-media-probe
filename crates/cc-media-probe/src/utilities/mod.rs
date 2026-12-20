@@ -123,7 +123,7 @@ pub(crate) use natural::{EXACT_DIGITS_BOUND_BITS, LimbSource};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use readers::{
   BitOrder, BitReader, BitRemainder, ByteReader, FOUR_CHARACTER_CODE_LENGTH, FieldOrder, FixedPoint,
-  LeastSignificantFirst, MostSignificantFirst, ReadError,
+  LeastSignificantFirst, MAXIMUM_LEADING_ZERO_BITS, MostSignificantFirst, ReadError,
 };
 #[cfg(feature = "serde")]
 pub(crate) use text::decodes;

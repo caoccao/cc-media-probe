@@ -68,6 +68,7 @@ no_struct_literal! {
   DvDetails,
   Ffv1Details,
   H264Details,
+  H264ActivationDetails,
   H264ConfigurationRecordDetails,
   H264SequenceParameterSetDetails,
   H264HypotheticalReferenceDecoderDetails,

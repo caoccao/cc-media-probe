@@ -18,8 +18,11 @@
 //! `CodecFinding`, what a codec header's mapping reports, with the severity, the code and the message of its
 //! diagnostic (`api.md` section 6.13), which a container's walk records with the stream that it concerns.
 
+use std::borrow::Cow;
+
 use super::constants::{CONFIGURATION_VERSION_UNSUPPORTED_CODE, CONFIGURATION_VERSION_UNSUPPORTED_MESSAGE};
 use crate::codecs::audio::flac::FlacFinding;
+use crate::codecs::video::h264::H264Finding;
 use crate::diagnostics::Severity;
 
 /// What a codec header's mapping reports.
@@ -30,21 +33,28 @@ pub(crate) enum CodecFinding {
   ConfigurationVersionUnsupported,
   /// A finding of the FLAC codec header.
   Flac(FlacFinding),
+  /// A finding of the H.264 activation and of the candidates' agreement, whose message names identifiers and fields
+  /// (`api.md` section 11.5).
+  H264(H264Finding),
   /// A forbidden value in a syntactically readable header (plan section 7.4).
   Warning(&'static str, &'static str),
 }
 
 impl CodecFinding {
   /// The severity, the code and the message of the finding's diagnostic.
-  pub(crate) fn description(self) -> (Severity, &'static str, &'static str) {
+  pub(crate) fn description(self) -> (Severity, &'static str, Cow<'static, str>) {
     match self {
       CodecFinding::ConfigurationVersionUnsupported => (
         Severity::Warning,
         CONFIGURATION_VERSION_UNSUPPORTED_CODE,
-        CONFIGURATION_VERSION_UNSUPPORTED_MESSAGE,
+        Cow::Borrowed(CONFIGURATION_VERSION_UNSUPPORTED_MESSAGE),
       ),
-      CodecFinding::Warning(code, message) => (Severity::Warning, code, message),
-      CodecFinding::Flac(finding) => finding.description(),
+      CodecFinding::Warning(code, message) => (Severity::Warning, code, Cow::Borrowed(message)),
+      CodecFinding::Flac(finding) => {
+        let (severity, code, message) = finding.description();
+        (severity, code, Cow::Borrowed(message))
+      }
+      CodecFinding::H264(finding) => finding.description(),
     }
   }
 }

@@ -23,7 +23,7 @@
 
 use super::constants::{
   AV1_CODEC_STRING_ELEMENTS, AV1_CODEC_STRING_ENTRY, AV1_CONFIGURATION_RECORD, AV1_ROUTES, CODE_SEPARATOR,
-  H264_BIT_DEPTHS, H264_CODEC_STRING_DIGITS, H264_ROUTES, MPEG_VIDEO_ROUTES, VIDEO_BIT_DEPTHS,
+  H264_BIT_DEPTHS, H264_CODEC_STRING_DIGITS, H264_RECORD_WITH_SAMPLE, H264_ROUTES, MPEG_VIDEO_ROUTES, VIDEO_BIT_DEPTHS,
   VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
 };
 use super::encoding::decode_context;
@@ -68,6 +68,9 @@ pub fn mpeg_video_codec(input: &[u8]) -> Reached {
 /// Runs H.264, a configuration record, a sample's length-prefixed NAL units or a start-code byte stream.
 #[must_use]
 pub fn h264_codec(input: &[u8]) -> Reached {
+  if let Some((&H264_RECORD_WITH_SAMPLE, rest)) = input.split_first() {
+    return super::h264::record_with_sample(rest, Parser::H264Codec);
+  }
   routed::<H264Header>(input, Parser::H264Codec, H264_ROUTES, h264_holds)
 }
 
@@ -136,7 +139,7 @@ fn mpeg_video_holds(mapped: &Mapped, ending: &Assembled<MpegVideoHeader, ()>, _p
 /// What the mapping of an H.264 header holds: the details fit the header's status and are H.264's, no audio field is
 /// given, the visible size fits the coded size, a bit depth lies in 8 to 14, a frame rate is above 0, and the codecs
 /// parameter of each sequence parameter set read whole has its form, an entry code and three bytes in hexadecimal.
-fn h264_holds(mapped: &Mapped, ending: &Assembled<H264Header, ()>, _parser: Parser) -> bool {
+pub(super) fn h264_holds(mapped: &Mapped, ending: &Assembled<H264Header, ()>, _parser: Parser) -> bool {
   let CodecDetails::H264(details) = &mapped.details else {
     return false;
   };

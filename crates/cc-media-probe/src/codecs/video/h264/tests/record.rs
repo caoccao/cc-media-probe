@@ -20,8 +20,9 @@
 
 use super::super::{Binding, H264Header};
 use super::support::{baseline_picture, codes, configuration, details, high_sequence, packet, record, unit};
-use crate::codecs::Assembled;
-use crate::codecs::reading::verify;
+use crate::Limits;
+use crate::codecs::reading::{assemble, verify};
+use crate::codecs::{Assembled, Declared, DeclaredField, Framing};
 use crate::details::H264ParameterSetOrigin;
 use crate::model::{ChromaFormat, Rational, Size};
 
@@ -71,10 +72,16 @@ fn a_record_of_a_binding_without_sample_sets_gives_its_sole_set() {
 }
 
 #[test]
-fn a_record_of_a_binding_with_sample_sets_gives_no_field_of_its_sets() {
+fn a_record_of_a_binding_with_sample_sets_declares_its_profile_and_level_alone() {
+  // Part 8b: the samples may hold candidates, so the sets give no field, and the record declares its profile and level.
   let (ending, mapped) = packet(configuration(Binding::SamplesToo), &high_record(&[]));
   assert!(matches!(ending, Assembled::Parsed(_)));
-  assert_eq!(mapped.video, crate::codecs::VideoHeader::default());
+  let video = &mapped.video;
+  assert_eq!(video.profile.as_ref().and_then(|profile| profile.name()), Some("High"));
+  assert_eq!(video.level.as_ref().and_then(|level| level.name()), Some("4"));
+  assert!(video.declared.contains(DeclaredField::Profile) && video.declared.contains(DeclaredField::Level));
+  assert!(video.coded_size.is_none() && video.bit_depth.is_none());
+  assert_eq!(codes(&mapped), ["h264.candidates_missing"]);
   assert_eq!(details(&mapped).sequence_parameter_sets().len(), 1);
 }
 
@@ -166,15 +173,20 @@ fn the_record_warns_of_its_reserved_bits_and_its_forbidden_length_size() {
 }
 
 #[test]
-fn several_sequence_parameter_set_identifiers_give_no_field_in_this_part() {
+fn candidates_of_two_identifiers_that_agree_give_their_common_fields() {
+  // Part 8b: every candidate of an avc1 record agrees, so the sets give their fields without a primary set.
   let first = unit(3, 7, &high_sequence(0).trailed());
   let second = unit(3, 7, &high_sequence(1).trailed());
   let picture = unit(3, 8, &baseline_picture(0, 0).trailed());
   let bytes = record(100, 0, 40, (&[&first, &second], &[&picture]), &[]);
   let (ending, mapped) = packet(configuration(Binding::RecordOnly), &bytes);
   assert!(matches!(ending, Assembled::Parsed(_)));
-  assert!(mapped.video.coded_size.is_none());
-  assert_eq!(details(&mapped).sequence_parameter_sets().len(), 2);
+  assert!(mapped.video.coded_size.is_some());
+  assert_eq!(mapped.video.declared, Declared::default());
+  assert_eq!(codes(&mapped), Vec::<&str>::new());
+  let details = details(&mapped);
+  assert_eq!(details.sequence_parameter_sets().len(), 2);
+  assert!(details.primary_sequence_parameter_set().is_none() && details.activation().is_none());
 }
 
 #[test]
@@ -182,4 +194,42 @@ fn a_record_that_no_call_reached_keeps_its_representation_as_one_call_does() {
   // The fuzz target's first finding: an empty record in a stream, whose end left the assembler without a call.
   let reached = crate::fuzzing_entry_points::h264_codec(&[1, 1, 0, 0, 0, 0]);
   assert_ne!(reached.outcome(), "mismatch");
+}
+
+#[test]
+fn a_sequence_parameter_set_extension_of_reference_indication_0_warns_however_its_bytes_come() {
+  // The review of revision 226: the first of the record's two extensions has the header 0x0d, of nal_ref_idc 0, which
+  // section 7.4.1 does not allow for its type; its header warns once the extension is passed whole, in one call or a
+  // byte at a time, and the header 0x6d does not.
+  let mut bytes = vec![
+    0x01, 0x64, 0x00, 0x28, 0xff, 0xe0, 0x00, 0xfd, 0xf8, 0xf8, 0x02, 0x00, 0x03, 0x0d, 0x11, 0x40, 0x00, 0x02, 0x6d,
+    0xd0,
+  ];
+  let format = configuration(Binding::RecordOnly);
+  let limits = Limits::new();
+  for (header, expected) in [(0x0d, vec!["h264.reference_indication"]), (0x6d, Vec::new())] {
+    bytes[13] = header;
+    let (ending, mapped) = packet(format, &bytes);
+    assert!(matches!(ending, Assembled::Parsed(_)), "{ending:?}");
+    assert_eq!(codes(&mapped), expected);
+    let singles: Vec<&[u8]> = bytes.chunks(1).collect();
+    let (_, whole) = assemble::<H264Header>(format, Framing::Stream, &bytes, &[&bytes], &limits);
+    let (_, single) = assemble::<H264Header>(format, Framing::Stream, &bytes, &singles, &limits);
+    assert_eq!(single, whole, "{header:#x}");
+  }
+  // The fuzz run of revision 227: the first extension ends at the record's end, which leaves no room for the second. One
+  // call, which knows the end, finds the record malformed before the first extension's header, and a stream given a
+  // byte at a time passes the extension before the end shows; its header counts only once the record holds the rest at
+  // its fewest, so that both establish the same, without the warning.
+  bytes.truncate(16);
+  bytes[13] = 0x0d;
+  let singles: Vec<&[u8]> = bytes.chunks(1).collect();
+  let (ending, whole) = assemble::<H264Header>(format, Framing::Stream, &bytes, &[&bytes], &limits);
+  let (_, single) = assemble::<H264Header>(format, Framing::Stream, &bytes, &singles, &limits);
+  assert_eq!(ending, Assembled::Malformed);
+  assert_eq!(single, whole);
+  assert_eq!(single.sets.warnings.findings().count(), 0);
+  let mut input = vec![1, 1, 0, 0, 0, 0];
+  input.extend(&bytes);
+  assert_eq!(crate::fuzzing_entry_points::h264_codec(&input).outcome(), "malformed");
 }

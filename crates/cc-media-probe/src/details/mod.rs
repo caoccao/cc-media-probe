@@ -96,8 +96,8 @@ pub use flac::FlacDetails;
 pub(crate) use flac::{FlacValues, MD5_CHECKSUM_LENGTH};
 pub use format_details::FormatDetails;
 pub use h264::{
-  H264ConfigurationRecordDetails, H264Details, H264HypotheticalReferenceDecoderDetails, H264ParameterSetOrigin,
-  H264PictureParameterSetDetails, H264SequenceParameterSetDetails,
+  H264ActivationDetails, H264ConfigurationRecordDetails, H264Details, H264HypotheticalReferenceDecoderDetails,
+  H264ParameterSetOrigin, H264PictureParameterSetDetails, H264SequenceParameterSetDetails,
 };
 pub(crate) use lists::DetailLists;
 pub use motion_jpeg::{MotionJpegComponent, MotionJpegDetails};

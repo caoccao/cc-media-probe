@@ -62,6 +62,6 @@ The quick start has two parts (plan section 9.7). Its probing call is `main` of 
 
 ## 5. What later phases add
 
-- **The typed details** (plan Phases 4 and 5). In Phase 2, `FormatDetails` and `CodecDetails` have only their catch-all, so `format_details` shows the stable name and the three lists that every kind shares. The H.264 part of the approved sketch in `api.md` section 15.10 joins it with Phase 4, and the Matroska part with Phase 5, as the maintainer chose at the approval review of 2026-11-27.
+- **The typed details** (plan Phases 4 and 5). In Phase 2, `FormatDetails` and `CodecDetails` have only their catch-all, so `format_details` shows the stable name and the three lists that every kind shares. The H.264 part of the approved sketch in `api.md` section 15.10 joined it with plan Phase 4, task 8, part 8b, on 2026-12-18: the primary set's `pic_width_in_mbs_minus1`, each set's profile and level, and what the first picture's activation named. The Matroska part joins it with Phase 5, as the maintainer chose at the approval review of 2026-11-27.
 - **Running.** From Phase 5, each example runs against the shipped sample, and the tarball job of plan section 9.7 runs every example with exactly its required features and fails on one that is skipped.
 - **New examples.** An entry point or a feature that a later phase adds gets its example, and a row here, in the same change.

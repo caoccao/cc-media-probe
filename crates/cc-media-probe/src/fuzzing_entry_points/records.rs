@@ -25,7 +25,7 @@ use super::encoding::decode_context;
 use super::{Parser, Reached};
 use crate::Limits;
 use crate::codecs::reading::{Fields, Mapped, Parser as RecordParser};
-use crate::codecs::{Assembled, Framing, HeaderParser, Outcome};
+use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::Budget;
 
@@ -68,6 +68,28 @@ pub(super) fn check<Header: Fields>(
     return Reached::malformed_input();
   };
   let input = (framing, format);
+  let (established, ending, name) = whole::<Header>(input, context, bytes);
+  let mut budget = Budget::new(&Limits::new().with_retained_data(u64::MAX));
+  let mapping = established.mapped(&ending, bytes, &mut budget, 0).is_ok_and(|mapped| {
+    holds(&mapped, &ending, parser)
+      && mapped
+        .findings
+        .iter()
+        .all(|finding| finding.description().1.contains(CODE_SEPARATOR))
+  });
+  // A malformed record also has a prefix. A change of delivery must preserve its details.
+  let delivered = assembled::<RecordParser<Header>>(&out_of_reach(), input, context, bytes);
+  let agrees = mapping && delivered.ending() == Some(&ending) && *delivered.established() == established;
+  Reached::at(parser, if agrees { name } else { MISMATCH }, Vec::new())
+}
+
+/// What `Header`'s reader established of `bytes` in `input`, one call given every byte, how it ended, as an assembler
+/// would end it at the end of the input, and the name of its outcome.
+pub(super) fn whole<Header: Fields>(
+  input: (Framing, Header::Format),
+  context: Context,
+  bytes: &[u8],
+) -> (Header, Assembled<Header, ()>, &'static str) {
   let result = RecordParser::<Header>::parse(input, context, bytes, Header::default(), true);
   let ending = match result.outcome {
     Outcome::Parsed(fields) => Assembled::Parsed(fields),
@@ -77,26 +99,8 @@ pub(super) fn check<Header: Fields>(
     _ => Assembled::Ended {
       reason: Reason::of_kind(ReasonKind::TruncatedInput),
       fields: result.established.has_fields(),
-      attempted: framing == Framing::Packet || !bytes.is_empty(),
+      attempted: input.0 == Framing::Packet || !bytes.is_empty(),
     },
   };
-  let mut budget = Budget::new(&Limits::new().with_retained_data(u64::MAX));
-  let mapping = result
-    .established
-    .mapped(&ending, bytes, &mut budget, 0)
-    .is_ok_and(|mapped| {
-      holds(&mapped, &ending, parser)
-        && mapped
-          .findings
-          .iter()
-          .all(|finding| finding.description().1.contains(CODE_SEPARATOR))
-    });
-  // A malformed record also has a prefix. A change of delivery must preserve its details.
-  let delivered = assembled::<RecordParser<Header>>(&out_of_reach(), input, context, bytes);
-  let agrees = mapping && delivered.ending() == Some(&ending) && *delivered.established() == result.established;
-  Reached::at(
-    parser,
-    if agrees { result.outcome.name() } else { MISMATCH },
-    Vec::new(),
-  )
+  (result.established, ending, result.outcome.name())
 }

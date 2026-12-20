@@ -53,10 +53,14 @@ fn unsupported_version_holds_the_version_alone() {
   });
   assert!(!reads_stream(&header("h264", &unsupported(), &members)));
   assert!(!reads_stream(&header("h264", &unsupported(), &newer(whole()))));
-  let mut counted = alone;
+  let mut counted = alone.clone();
   counted["omitted_sequence_parameter_sets"] = json!(0);
   counted["omitted_picture_parameter_sets"] = json!(0);
   assert!(!reads_stream(&header("h264", &unsupported(), &counted)));
+  // Nor beside an activation, even of a buffering-period message's identifier alone (the review of revision 228).
+  let mut activated = alone;
+  activated["activation"] = json!({ "buffering_period_sequence_parameter_set_identifier": "0" });
+  assert!(!reads_stream(&header("h264", &unsupported(), &activated)));
 }
 
 #[test]

@@ -47,7 +47,7 @@ fn field(item: Item) -> Field {
 
 /// Whether no value of `numbers` is the one that an Exp-Golomb code within 31 leading zero bits never gives (section
 /// 9.1): `u32::MAX` for a `ue(v)`, `i32::MIN` for an `se(v)`.
-fn codes_fit(unsigned: &[Option<u32>], signed: &[Option<i32>]) -> bool {
+pub(super) fn codes_fit(unsigned: &[Option<u32>], signed: &[Option<i32>]) -> bool {
   !unsigned.contains(&Some(u32::MAX)) && !signed.contains(&Some(i32::MIN))
 }
 

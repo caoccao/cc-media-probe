@@ -15,31 +15,53 @@
 * limitations under the License.
 */
 
-//! H.264/AVC (plan Phase 4, task 8, part 8a): the readers of its three representations, the decoder configuration
-//! record, length-prefixed NAL units and the start-code byte stream (ITU-T H.264, sections 7.3.1, 7.3.2.1.1, 7.3.2.2,
-//! E.1.1, E.1.2 and Annex B; the committed description of ISO/IEC 14496-15, sections 2 and 4), with the details that
-//! they keep and the normalized fields of a sole candidate. The rules of activation are part 8b's.
+//! H.264/AVC (plan Phase 4, task 8): the readers of its three representations, the decoder configuration record,
+//! length-prefixed NAL units and the start-code byte stream (ITU-T H.264, sections 7.3.1, 7.3.2.1.1, 7.3.2.2, 7.3.3,
+//! D.1.2, E.1.1, E.1.2 and Annex B; the committed description of ISO/IEC 14496-15, sections 2 and 4), with the details
+//! that they keep (part 8a); and the first picture's activation, resolved among the candidates, which gives the
+//! primary set or shows the stream damaged, the candidates' agreement, the record's declared values and the step that
+//! joins a record and its first access unit (part 8b; `api.md` section 11.5).
 
+mod activation;
+mod agreement;
+mod combine;
 mod constants;
+mod contents;
+mod declared;
+mod delays;
 mod details;
+mod escaping;
+mod extension;
+mod finding;
+mod identifiers;
+mod links;
 mod map;
+mod message;
 mod names;
+mod normalized;
 mod parser;
 mod picture;
 mod prefixed;
 mod rbsp;
 mod reading;
 mod record;
+mod recovery;
+mod resolution;
 mod sequence;
+mod slice;
+mod source;
 mod storage;
 mod stream;
 mod string;
+mod suffixes;
 #[cfg(test)]
 mod tests;
 mod unit;
 mod usability;
 mod warnings;
 
+pub(crate) use combine::combined;
 pub(crate) use constants::CODEC_STRING_ENTRIES;
+pub(crate) use finding::H264Finding;
 pub(crate) use parser::{Binding, Format, H264Header};
 pub(crate) use string::codec_string;

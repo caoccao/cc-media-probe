@@ -46,6 +46,10 @@ pub(crate) const SEQUENCE_MESSAGE: &str = "the fields of an H.264 sequence param
 /// The message of a picture parameter set whose fields no reader gives together.
 #[cfg(feature = "serde")]
 pub(crate) const PICTURE_MESSAGE: &str = "the fields of an H.264 picture parameter set do not follow its syntax";
+/// The message of an activation that names no set, or whose identifiers no Exp-Golomb code gives.
+#[cfg(feature = "serde")]
+pub(crate) const ACTIVATION_MESSAGE: &str =
+  "an H.264 activation names no set, or its identifiers do not follow their syntax";
 /// The message of a configuration record whose fields no reader gives together.
 #[cfg(feature = "serde")]
 pub(crate) const CONFIGURATION_MESSAGE: &str = "the fields of an H.264 configuration record do not follow its syntax";

@@ -284,6 +284,9 @@ pub const H264_TWO_BYTE_LENGTHS: u8 = 3;
 pub const H264_ONE_BYTE_LENGTHS: u8 = 4;
 /// A start-code byte stream.
 pub const H264_BYTE_STREAM: u8 = 5;
+/// A configuration record beside its first sample, which the step that combines them joins (part 8b): the record's
+/// binding, its length in two bytes, the record and the sample.
+pub const H264_RECORD_WITH_SAMPLE: u8 = 6;
 /// The representations of the H.264 codec's target.
 pub const H264_FORMS: &[(&str, u8)] = &[
   ("h264_configuration_record", H264_RECORD),
@@ -292,6 +295,7 @@ pub const H264_FORMS: &[(&str, u8)] = &[
   ("h264_two_byte_lengths", H264_TWO_BYTE_LENGTHS),
   ("h264_one_byte_lengths", H264_ONE_BYTE_LENGTHS),
   ("h264_byte_stream", H264_BYTE_STREAM),
+  ("h264_record_with_sample", H264_RECORD_WITH_SAMPLE),
 ];
 /// The representation of each code of the H.264 codec's target.
 pub(super) const H264_ROUTES: &[(u8, h264::Format)] = &[
@@ -323,6 +327,10 @@ pub(super) const H264_ROUTES: &[(u8, h264::Format)] = &[
   ),
   (H264_BYTE_STREAM, h264::Format::ByteStream),
 ];
+/// The bytes of the record's length in the payload of `H264_RECORD_WITH_SAMPLE`.
+pub(super) const H264_RECORD_LENGTH_BYTES: usize = 2;
+/// The bytes of each NAL unit's length in a sample beside a record that states none.
+pub(super) const H264_SAMPLE_LENGTH_SIZE: u8 = 4;
 /// The characters of an H.264 codecs parameter after its entry code: a period and three bytes in hexadecimal (RFC 6381
 /// section 3.3).
 pub(super) const H264_CODEC_STRING_DIGITS: usize = 7;

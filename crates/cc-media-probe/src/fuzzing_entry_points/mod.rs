@@ -40,6 +40,7 @@ mod configuration;
 mod constants;
 mod encoding;
 mod flac_codec;
+mod h264;
 mod id3v2_skip;
 mod intra_video;
 mod prober;

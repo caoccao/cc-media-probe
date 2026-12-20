@@ -99,7 +99,11 @@ fn sets_beyond_the_first_32_of_a_kind_are_counted() {
   let details = details(&mapped);
   assert_eq!(details.sequence_parameter_sets().len(), 32);
   assert_eq!(details.omitted_sequence_parameter_sets(), Some(1));
-  assert_eq!(codes(&mapped), ["h264.omitted_parameter_sets"]);
+  // A sample mapped alone lacks its record's candidates, and its slice names no set that it holds (part 8b).
+  assert_eq!(
+    codes(&mapped),
+    ["h264.omitted_parameter_sets", "h264.candidates_missing"]
+  );
   assert!(mapped.video.coded_size.is_none());
 }
 

@@ -18,6 +18,10 @@
 //! The structures that the H.264 tests build: a raw byte sequence payload written field by field with its Exp-Golomb
 //! codes, a NAL unit with its emulation prevention bytes, and the three representations around the units.
 
+use super::super::picture::Picture;
+use super::super::rbsp::{Ending, Halt};
+use super::super::sequence::Sequence;
+use super::super::unit::{read_picture, read_sequence, record_parts};
 use super::super::{Binding, Format, H264Header};
 use crate::Limits;
 use crate::codecs::reading::{Mapped, Parser, Writer, read};
@@ -260,4 +264,22 @@ pub(super) fn baseline_picture(identifier: u32, sequence: u32) -> Payload {
     .signed(0);
   payload.flag(true).flag(false).flag(false);
   payload
+}
+
+/// The sequence parameter set of `unit`, a whole NAL unit, read from its payload as the walk reads it after it judged
+/// the unit's header.
+pub(super) fn sequence_of(unit: &[u8], ending: Ending) -> (Sequence, Result<(), Halt>) {
+  let (reference, payload) = record_parts(unit).unwrap();
+  read_sequence(payload, reference, ending)
+}
+
+/// The picture parameter set of `unit`, as `sequence_of` reads a sequence parameter set, beside the chroma format that
+/// `four_four_four` gives of the sequence parameter set that it names.
+pub(super) fn picture_of(
+  unit: &[u8],
+  ending: Ending,
+  four_four_four: impl Fn(u32) -> Option<bool>,
+) -> (Picture, Result<(), Halt>) {
+  let (reference, payload) = record_parts(unit).unwrap();
+  read_picture(payload, reference, ending, four_four_four)
 }

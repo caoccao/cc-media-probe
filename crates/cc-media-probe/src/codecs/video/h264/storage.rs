@@ -16,10 +16,13 @@
 */
 
 //! The parameter sets that the walk of a stream's own data keeps, the first 32 of each kind in storage of a fixed size,
-//! the others counted with their warnings (the maintainer's choice at plan Phase 4, task 8; the review of revision 215),
-//! and the chroma formats of the sequence parameter sets read, which a picture parameter set's scaling lists depend on
-//! (section 7.3.2.2).
+//! the sequence parameter sets with their RBSP while it fits the pool of `contents`, the others counted with their
+//! warnings and identifiers (the maintainer's choices at plan Phase 4, task 8, and part 8b; the review of revision
+//! 215), and the chroma formats of the sequence parameter sets read, which a picture parameter set's scaling lists
+//! depend on (section 7.3.2.2).
 
+use super::contents::Contents;
+use super::identifiers::Identifiers;
 use super::picture::Picture;
 use super::sequence::Sequence;
 use super::warnings::Warnings;
@@ -43,8 +46,15 @@ pub(crate) struct Sets {
   pub(crate) omitted_pictures: u32,
   /// The chroma formats of the sequence parameter sets read.
   pub(crate) chroma: Chroma,
-  /// The warnings of the sets read and not kept.
+  /// The warnings of the sets read and not kept, and of the walk's other units read, its first SEI NAL unit and its
+  /// first slice (the review of revision 224 of plan Phase 4, task 8).
   pub(crate) warnings: Warnings,
+  /// The RBSP of each sequence parameter set kept.
+  pub(crate) contents: Contents,
+  /// The identifiers of the sequence parameter sets read and not kept.
+  pub(crate) omitted_sequence_identifiers: Identifiers,
+  /// The identifiers of the picture parameter sets read and not kept.
+  pub(crate) omitted_picture_identifiers: Identifiers,
 }
 
 impl Sets {
@@ -61,19 +71,27 @@ impl Sets {
     self.pictures.get(..usize::from(self.picture_count)).unwrap_or_default()
   }
 
-  /// Keeps `set`, or counts it with its warnings where the storage is full.
-  pub(crate) fn keep_sequence(&mut self, set: &Sequence) {
+  /// Keeps `set` with `content`, its RBSP, or counts it with its warnings and its identifier where the storage or the
+  /// pool of contents is full.
+  pub(crate) fn keep_sequence(&mut self, set: &Sequence, content: impl Iterator<Item = u8>) {
     self.chroma.note(set);
-    if let Some(slot) = self.sequences.get_mut(usize::from(self.sequence_count)) {
-      *slot = *set;
-      self.sequence_count = self.sequence_count.saturating_add(1);
-    } else {
-      self.omitted_sequences = self.omitted_sequences.saturating_add(1);
-      self.warnings.sequence(set);
+    let index = usize::from(self.sequence_count);
+    match self.sequences.get_mut(index) {
+      Some(slot) if self.contents.keep(content) => {
+        *slot = *set;
+        self.sequence_count = self.sequence_count.saturating_add(1);
+      }
+      _ => {
+        self.omitted_sequences = self.omitted_sequences.saturating_add(1);
+        self.warnings.sequence(set);
+        self
+          .omitted_sequence_identifiers
+          .insert(set.sequence_parameter_set_identifier.map(|identifier| identifier.0));
+      }
     }
   }
 
-  /// Keeps `set`, or counts it with its warnings where the storage is full.
+  /// Keeps `set`, or counts it with its warnings and its identifier where the storage is full.
   pub(crate) fn keep_picture(&mut self, set: Picture) {
     if let Some(slot) = self.pictures.get_mut(usize::from(self.picture_count)) {
       *slot = set;
@@ -81,6 +99,9 @@ impl Sets {
     } else {
       self.omitted_pictures = self.omitted_pictures.saturating_add(1);
       self.warnings.picture(&set);
+      self
+        .omitted_picture_identifiers
+        .insert(set.picture_parameter_set_identifier.map(|identifier| identifier.0));
     }
   }
 }

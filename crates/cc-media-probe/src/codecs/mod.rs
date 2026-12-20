@@ -35,4 +35,4 @@ pub(crate) use assemble::{
   Assembled, Assembler, Consumption, Context, Framing, HeaderParser, Outcome, PACKET_FINISHED, PACKET_UNFINISHED,
   PIECE_LENGTH, ParseResult,
 };
-pub(crate) use mapping::{AudioHeader, CodecFinding, VideoHeader};
+pub(crate) use mapping::{AudioHeader, CodecFinding, Declared, DeclaredField, VideoHeader};

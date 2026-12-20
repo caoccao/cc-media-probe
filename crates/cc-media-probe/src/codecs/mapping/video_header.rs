@@ -18,8 +18,11 @@
 //! `VideoHeader`, the normalized video fields that a codec header states (field guide sections 3.1 and 5): each
 //! absent where the header does not state it or where a rule withheld it. A codec record such as `vpcC` states its
 //! fields as the bitstream does (field guide section 5), so every field here has the bitstream's provenance, and the
-//! container sets them beside its own declarations by the field guide's precedence (plan Phase 4, task 6).
+//! container sets them beside its own declarations by the field guide's precedence (plan Phase 4, task 6), except those
+//! that `declared` marks, which a configuration states for the stream, as an H.264 record's profile and level beside
+//! parameter sets that establish none (`api.md` section 11.5).
 
+use super::Declared;
 use crate::model::{ChromaFormat, ColorDescription, FieldOrder, Level, Profile, Rational, ScanType, Size, Tier};
 
 /// The normalized video fields that a codec header states.
@@ -56,4 +59,6 @@ pub(crate) struct VideoHeader {
   pub(crate) frame_rate: Option<Rational>,
   /// Whether the pictures carry an alpha channel of their own.
   pub(crate) embedded_alpha: Option<bool>,
+  /// The fields whose value a configuration declares rather than the bitstream states, with the provenance `Declared`.
+  pub(crate) declared: Declared,
 }

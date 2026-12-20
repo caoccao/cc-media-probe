@@ -20,9 +20,12 @@
 //! and a caller matches the variants it knows. What every kind shares is read without matching on a variant: its
 //! stable name, and the three lists that each kind keeps beside its own fields. A kind that a newer version wrote
 //! keeps its name, and keeps its members as written but unread, its lists among them: its three lists are always
-//! empty, which says nothing about what it recorded.
+//! empty, which says nothing about what it recorded. The H.264 part, which plan Phase 4 adds, reads the set that
+//! supplied the normalized profile and level, and what the first picture's activation named.
 
-use cc_media_probe::details::{CodecDetails, Conflict, ExactValue, FormatDetails, ObservedBound, ObservedValue};
+use cc_media_probe::details::{
+  CodecDetails, Conflict, ExactValue, FormatDetails, H264Details, ObservedBound, ObservedValue,
+};
 use cc_media_probe::{Error, probe_file};
 
 fn main() -> Result<(), Error> {
@@ -53,9 +56,45 @@ fn main() -> Result<(), Error> {
           details.exact_values(),
         );
       }
+      if let CodecDetails::H264(h264) = details {
+        print_h264(stream.index(), h264);
+      }
     }
   }
   Ok(())
+}
+
+/// The coded values of the H.264 set that supplied the normalized profile and level, which are in `stream.codec()`,
+/// and the identifiers that the first picture's activation named.
+fn print_h264(index: usize, h264: &H264Details) {
+  // The primary set was read up to its identifier, which follows `profile_idc` and `level_idc`, so a cut falls after
+  // them. A set cut short keeps the fields read before the cut.
+  if let Some(set) = h264.primary_sequence_parameter_set() {
+    match set.picture_width_in_macroblocks_minus_one() {
+      Some(width) => println!("#{index}: primary set, pic_width_in_mbs_minus1 {width}"),
+      None => println!("#{index}: primary set, cut before pic_width_in_mbs_minus1"),
+    }
+  }
+  // Any set read can be cut before its profile or its level; such a set is never primary.
+  for set in h264.sequence_parameter_sets() {
+    match (set.profile_indication(), set.level_indication()) {
+      (Some(profile), Some(level)) => println!("#{index}: profile_idc {profile}, level_idc {level}"),
+      (Some(profile), None) => println!("#{index}: profile_idc {profile}, cut before level_idc"),
+      _ => println!("#{index}: cut before profile_idc"),
+    }
+  }
+  // A link that resolved to nothing, or that the probe could not follow, shows in what the activation named. An
+  // activation may hold the buffering-period message's link alone, where the probe read no slice header as far as its
+  // picture parameter set, whether no slice came or one was cut.
+  if let Some(activation) = h264.activation() {
+    match activation.picture_parameter_set_identifier() {
+      Some(picture) => println!("#{index}: the first slice names picture parameter set {picture}"),
+      None => println!("#{index}: no slice header read names a picture parameter set"),
+    }
+    if let Some(sequence) = activation.buffering_period_sequence_parameter_set_identifier() {
+      println!("#{index}: the buffering-period message names sequence parameter set {sequence}");
+    }
+  }
 }
 
 /// The three lists that every kind of details keeps, the same for formats and codecs.

@@ -23,24 +23,31 @@
 //! version does not know, is read whole where none of its own sets is cut, as a newer reader may have read it, and
 //! keeps its version alone, beside no set and no count, only where its reader stopped at it. The limit of 32 sets of a
 //! kind holds the stream's own sets alone, a set omitted comes after the 32 kept of its kind, none of them cut, a count
-//! of 0 only after a walk that reached its first coded slice, every set read whole, and the stream's own sets and the
-//! walk's counts only after a record read whole; a walk that lacks either count stopped before its first coded slice,
-//! its header not parsed unless a record read whole stands beside it, since that record is the header, whose state the
-//! stream's own data can only make malformed (the maintainer's choice at plan Phase 4, task 8; the reviews of revisions
-//! 215 to 220).
+//! of 0 only after a walk that reached its first coded slice, every set read whole, and the stream's own sets, the
+//! walk's counts and its message only after a record read whole; a walk that lacks either count stopped before its
+//! first coded slice, its header not parsed unless a record read whole stands beside it, since that record is the
+//! header, whose state the stream's own data can only make malformed (the maintainer's choice at plan Phase 4, task 8;
+//! the reviews of revisions 215 to 220). The activation stands beside a walk that reached its first slice, or, of a
+//! buffering-period message's identifier alone, beside one that stopped before it, which it makes a walk, whatever
+//! counts above 0 the walk gives (the reviews of revisions 227 and 228); a record that its reader stopped at the
+//! version of keeps no activation either, and the primary set is a set within its list read with its profile, its level
+//! and the identifier that both links of the activation name: the last picture parameter set of the slice's identifier,
+//! which the list holds, and the buffering-period message where there is one, without which the set is the last of it
+//! read, and beside which every later set of it holds the primary set's values; the primary set alone may be cut, after
+//! its identifier, beside the walk's counts (part 8b; the reviews of revisions 223 and 224).
 
 use super::constants::MOST_KEPT_SETS;
 #[cfg(feature = "serde")]
-use super::constants::{CONFIGURATION_MESSAGE, PICTURE_MESSAGE, SEQUENCE_MESSAGE};
+use super::constants::{ACTIVATION_MESSAGE, CONFIGURATION_MESSAGE, PICTURE_MESSAGE, SEQUENCE_MESSAGE};
 #[cfg(feature = "serde")]
-use super::shapes::decoder_follows;
+use super::shapes::{codes_fit, decoder_follows};
 use super::shapes::{configuration_shape, picture_shape, sequence_shape};
 use super::{
   Chroma, H264ConfigurationRecordDetails, H264ConfigurationRecordValues, H264Details, H264ParameterSetOrigin,
-  H264PictureParameterSetDetails, H264SequenceParameterSetDetails, H264Values,
+  H264PictureParameterSetDetails, H264SequenceParameterSetDetails, H264SequenceParameterSetFields, H264Values,
 };
 #[cfg(feature = "serde")]
-use super::{H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields, H264SequenceParameterSetFields};
+use super::{H264ActivationDetails, H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields};
 use crate::details::Shape;
 
 /// The chroma formats of the record's sequence parameter sets among `sequences`, the last of each identifier taken, in
@@ -81,11 +88,11 @@ fn record_first<'origin>(mut origins: impl Iterator<Item = &'origin H264Paramete
   origins.by_ref().find(|origin| !record(origin)).is_none() || origins.all(|origin| !record(origin))
 }
 
-/// Whether the record's own sets, `read` of each kind, the sequence parameter sets with `sequences_cut` and both lists with
-/// `lists_cut` where either holds a cut one, stand beside the fields of `record`, of version 1 or absent: no more than
-/// its counts, its count of picture parameter sets only after every sequence parameter set that it declares read whole,
-/// and the extension and the bytes after the record only after both lists read whole; `Some` with whether both lists
-/// are whole.
+/// Whether the record's own sets, `read` of each kind, the sequence parameter sets with `sequences_cut` and both lists
+/// with `lists_cut` where either holds a cut one, stand beside the fields of `record`, of version 1 or absent: no more
+/// than its counts, its count of picture parameter sets only after every sequence parameter set that it declares read
+/// whole, and the extension and the bytes after the record only after both lists read whole; `Some` with whether both
+/// lists are whole.
 fn beside_counts(
   record: Option<&H264ConfigurationRecordValues>,
   read: (usize, usize),
@@ -174,21 +181,26 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
     read_at(picture_origins(), &sample),
     last_cut(&picture_shapes, picture_origins().next_back()),
   );
-  let walk = walk_shape(values, kept_sequences, kept_pictures, prefixes);
-  if walk == Shape::Invalid {
+  // A primary set cut after its identifier, which a newer reader may keep (`api.md` section 11.5), is no cut of the
+  // walk, which reached its first slice (the review of revision 224).
+  let primary_cut = details
+    .primary_index()
+    .and_then(|index| usize::try_from(index).ok())
+    .and_then(|index| sequence_shapes.get(index))
+    == Some(&Shape::Prefix);
+  let walk_prefixes = prefixes.saturating_sub(usize::from(primary_cut));
+  let alone = message_alone(details);
+  let walk = walk_shape(values, kept_sequences, kept_pictures, (walk_prefixes, alone));
+  if walk == Shape::Invalid || !activation_holds(details, values) {
     return Shape::Invalid;
   }
   let order = record_first(sequences.iter().map(H264SequenceParameterSetDetails::origin))
     && record_first(pictures.iter().map(H264PictureParameterSetDetails::origin));
+  let counts = (record_sequences, record_pictures);
   let lists = if newer {
     Some(!record_cut)
   } else {
-    beside_counts(
-      record_values,
-      (record_sequences, record_pictures),
-      sequences_cut,
-      record_cut,
-    )
+    beside_counts(record_values, counts, sequences_cut, record_cut)
   };
   let Some(lists_whole) = lists else {
     return Shape::Invalid;
@@ -198,15 +210,15 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
   }
   let record_whole =
     record_shape == Shape::Empty || (matches!(record_shape, Shape::Complete | Shape::Future { .. }) && lists_whole);
-  if !record_whole && (sets > record_sequences.saturating_add(record_pictures) || *values != H264Values::default()) {
-    // The stream's own sets and the walk's counts follow a record read whole.
+  let own_data = sets > record_sequences.saturating_add(record_pictures) || *values != H264Values::default();
+  if !record_whole && (own_data || alone) {
     return Shape::Invalid;
   }
   // A record read whole is the header, so the stream's own data beside it, a set cut or a walk that stopped before its
   // first coded slice, can only make its state malformed (the maintainer's choice at plan Phase 4, task 8; the review
   // of revision 219).
-  let walk_cut = prefixes > 0 || walk == Shape::Prefix;
-  let own = sets == 0 && *values == H264Values::default();
+  let walk_cut = walk_prefixes > 0 || walk == Shape::Prefix;
+  let own = sets == 0 && *values == H264Values::default() && details.activation().is_none();
   if malformed {
     Shape::Malformed
   } else if !record_whole || (walk_cut && record_shape == Shape::Empty) {
@@ -222,22 +234,41 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
   }
 }
 
-/// The shape of the walk of a stream's own data that `values` count, beside the sets of the origin `sample` that it kept
-/// of each kind, `sequences` and `pictures`, each with whether the last of them is cut, and the `prefixes` among every
-/// set read: invalid where its counts cannot stand beside them; a prefix where it stopped before its first coded slice,
-/// since it lacks a count that a walk that reached the slice gives; and complete otherwise.
-fn walk_shape(values: &H264Values, sequences: (usize, bool), pictures: (usize, bool), prefixes: usize) -> Shape {
-  // A count of 0 stands only where the walk reached its first coded slice, both counts then, after every set read whole,
-  // and the slices passed over only where any was.
+/// Whether the activation holds a buffering-period message alone, which a walk read before its first slice and which
+/// shows the walk, as a set or a count does (the review of revision 227 of plan Phase 4, task 8).
+fn message_alone(details: &H264Details) -> bool {
+  details
+    .activation()
+    .is_some_and(|activation| activation.picture_parameter_set_identifier().is_none())
+}
+
+/// The shape of the walk of a stream's own data that `values` count, beside the sets of the origin `sample` that it
+/// kept of each kind, `sequences` and `pictures`, each with whether the last of them is cut, the `prefixes` among
+/// every set read, and whether the activation holds a buffering-period message alone, which a walk read before its
+/// first coded slice: invalid where its counts cannot stand beside them; a prefix where it stopped before that slice,
+/// since it lacks a count that a walk that reached the slice gives, or holds the message alone, whatever counts above 0
+/// it gives (the review of revision 228); and complete otherwise.
+fn walk_shape(
+  values: &H264Values,
+  sequences: (usize, bool),
+  pictures: (usize, bool),
+  (prefixes, message_alone): (usize, bool),
+) -> Shape {
+  // A count of 0 stands only where the walk reached its first coded slice, both counts then, after every set read
+  // whole, and the slices passed over only where any was.
   let omitted = [
     values.omitted_sequence_parameter_sets,
     values.omitted_picture_parameter_sets,
   ];
-  let misplaced_zero = omitted.contains(&Some(0)) && (omitted.contains(&None) || prefixes > 0);
+  // Both counts stand only after every set read whole, whatever their values, but the primary set cut after its
+  // identifier, which `prefixes` leaves out (the review of revision 225); a walk that stopped before its first coded
+  // slice gives a count above 0 too, and the message alone shows it (the review of revision 228).
+  let reached = !omitted.contains(&None) && !message_alone;
+  let misplaced_zero = (omitted.contains(&Some(0)) && !reached) || (reached && prefixes > 0);
   // A byte stream, which the slices passed over show, reaches its first coded slice, where the walk gives both counts,
   // only after a sequence parameter set, kept or omitted (the review of revision 217).
   let sequence_read = sequences.0 > 0 || values.omitted_sequence_parameter_sets.is_some_and(|count| count > 0);
-  let stream_without_sequence = values.slices_passed_over.is_some() && !omitted.contains(&None) && !sequence_read;
+  let stream_without_sequence = values.slices_passed_over.is_some() && reached && !sequence_read;
   if !retained(values, sequences, pictures)
     || misplaced_zero
     || stream_without_sequence
@@ -247,22 +278,103 @@ fn walk_shape(values: &H264Values, sequences: (usize, bool), pictures: (usize, b
   }
   // A walk, which its sets of the origin `sample` or a count show, gives both counts once it reached its first coded
   // slice: one that lacks either stopped before it, so that its header is not parsed (the review of revision 218).
-  let walk = sequences.0 > 0 || pictures.0 > 0 || *values != H264Values::default();
-  if walk && omitted.contains(&None) {
+  let walk = sequences.0 > 0 || pictures.0 > 0 || *values != H264Values::default() || message_alone;
+  if walk && !reached {
     Shape::Prefix
   } else {
     Shape::Complete
   }
 }
 
-/// Whether the walk of a stream's own data kept no more than 32 sets of a kind, `sequences` and `pictures`, each with
-/// whether the last of them is cut, and counted one omitted only beside 32 kept of its kind, the last of them whole: a
-/// set omitted comes after them, and a cut one is the last read (the review of revision 216 of plan Phase 4, task 8).
-fn retained(values: &H264Values, sequences: (usize, bool), pictures: (usize, bool)) -> bool {
-  let kind = |(kept, cut): (usize, bool), omitted: Option<u32>| {
-    kept <= MOST_KEPT_SETS && (omitted.unwrap_or(0) == 0 || (kept == MOST_KEPT_SETS && !cut))
+/// Whether what the details give of the first picture's activation holds together: the activation, beside a walk that
+/// reached its first slice and gave both counts, or, of a buffering-period message's identifier alone, beside one that
+/// stopped before it, without a primary set, whose counts `walk_shape` judges (the reviews of revisions 227 and 228);
+/// and the primary set, beside an activation that names a picture parameter set, a set within its list read with its
+/// profile and its level, whose identifier both links name: the last picture parameter set of the slice's identifier,
+/// which the list holds, since a link that cannot be followed establishes no primary set, and the buffering-period
+/// message where there is one. Without a message, the slice's link activates the last set of its identifier read.
+/// Beside one, the set is the last of it before the message, which the details do not place, or, where the picture is
+/// not an IDR picture, which they do not say, the last before the slice: every set of it read after the primary set
+/// holds its values, since one read before the message would have replaced it, and one read after it with another RBSP
+/// damages the stream (`api.md` section 11.5; the reviews of revisions 223 and 224 of plan Phase 4, task 8).
+fn activation_holds(details: &H264Details, values: &H264Values) -> bool {
+  let Some(activation) = details.activation() else {
+    return details.primary_index().is_none();
   };
-  kind(sequences, values.omitted_sequence_parameter_sets) && kind(pictures, values.omitted_picture_parameter_sets)
+  let reached = values.omitted_sequence_parameter_sets.is_some() && values.omitted_picture_parameter_sets.is_some();
+  let Some(picture) = activation.picture_parameter_set_identifier() else {
+    let message = activation.buffering_period_sequence_parameter_set_identifier();
+    return message.is_some() && details.primary_index().is_none();
+  };
+  let Some(index) = details.primary_index() else {
+    return reached;
+  };
+  let sequences = details.sequence_parameter_sets();
+  let Some((index, primary)) = usize::try_from(index)
+    .ok()
+    .and_then(|index| Some((index, sequences.get(index)?)))
+  else {
+    return false;
+  };
+  let (Some(_), Some(_), Some(identifier)) = (
+    primary.profile_indication(),
+    primary.level_indication(),
+    primary.sequence_parameter_set_identifier(),
+  ) else {
+    return false;
+  };
+  let named = details
+    .picture_parameter_sets()
+    .iter()
+    .rev()
+    .find(|set| set.picture_parameter_set_identifier() == Some(picture))
+    .and_then(H264PictureParameterSetDetails::sequence_parameter_set_identifier);
+  if named != Some(identifier) {
+    return false;
+  }
+  let mut later = sequences
+    .iter()
+    .skip(index.saturating_add(1))
+    .filter(|later| later.sequence_parameter_set_identifier() == Some(identifier));
+  // The record's sets come before the message, so that the message's set is the last of them (the review of revision
+  // 225).
+  let follows = match activation.buffering_period_sequence_parameter_set_identifier() {
+    None => later.next().is_none(),
+    Some(message) => {
+      let record = H264ParameterSetOrigin::ConfigurationRecord;
+      let values = rbsp_values(primary);
+      message == identifier && later.all(|later| *later.origin() != record && rbsp_values(later) == values)
+    }
+  };
+  reached && follows
+}
+
+/// The values of the sequence parameter set `set` that its RBSP gives, so that two sets of the same RBSP hold the same
+/// (section 7.4.1.2.1): its fields with one origin for every set and without its `nal_ref_idc`, which lies outside the
+/// RBSP. Each set's fields are copied once, its origin with them, so that a long origin, which a newer reader's
+/// catch-all may hold, is copied no more than once, and never compared (the review of revision 225).
+fn rbsp_values(set: &H264SequenceParameterSetDetails) -> H264SequenceParameterSetFields<H264ParameterSetOrigin> {
+  let mut values = set.fields().clone();
+  values.origin = H264ParameterSetOrigin::ConfigurationRecord;
+  values.network_abstraction_layer_reference_indication = None;
+  values
+}
+
+/// Whether the walk of a stream's own data kept no more than 32 sets of a kind, `sequences` and `pictures`, each with
+/// whether the last of them is cut, and counted one omitted only after the sets kept of its kind, the last of them
+/// whole: beside 32 picture parameter sets, and beside any number of sequence parameter sets, since the 8 KiB pool of
+/// their RBSPs can fill before 32 are kept; a set omitted comes after them, and a cut one is the last read (the review
+/// of revision 216 of plan Phase 4, task 8; the maintainer's choice at part 8b).
+fn retained(values: &H264Values, sequences: (usize, bool), pictures: (usize, bool)) -> bool {
+  let kind = |(kept, cut): (usize, bool), omitted: Option<u32>, full: bool| {
+    kept <= MOST_KEPT_SETS && (omitted.unwrap_or(0) == 0 || (full && !cut))
+  };
+  kind(sequences, values.omitted_sequence_parameter_sets, true)
+    && kind(
+      pictures,
+      values.omitted_picture_parameter_sets,
+      pictures.0 == MOST_KEPT_SETS,
+    )
 }
 
 /// Whether one `hrd_parameters()` record follows its syntax, alone as inside a sequence parameter set.
@@ -289,6 +401,21 @@ pub(super) fn check_sequence<Origin>(fields: &H264SequenceParameterSetFields<Ori
 #[cfg(feature = "serde")]
 pub(super) fn check_picture<Origin>(fields: &H264PictureParameterSetFields<Origin>) -> Result<(), &'static str> {
   read_set(picture_shape(fields, None), PICTURE_MESSAGE)
+}
+
+/// Whether the activation names a set, by one link at least, and its identifiers are values that an Exp-Golomb code
+/// within 31 leading zero bits gives, as the identifiers of the parameter sets are, alone as inside the details
+/// (`api.md` section 3.3; the reviews of revisions 223 and 230 of plan Phase 4, task 8).
+#[cfg(feature = "serde")]
+pub(super) fn check_activation(activation: &H264ActivationDetails) -> Result<(), &'static str> {
+  let identifiers = [
+    activation.picture_parameter_set_identifier(),
+    activation.buffering_period_sequence_parameter_set_identifier(),
+  ];
+  let named = identifiers.iter().any(Option::is_some);
+  (named && codes_fit(&identifiers, &[]))
+    .then_some(())
+    .ok_or(ACTIVATION_MESSAGE)
 }
 
 /// Whether a configuration record's own fields follow its syntax, alone as inside the details.

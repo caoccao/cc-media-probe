@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Written on 2026-11-27 for plan Phase 2, task 13, when the API spike `spikes/api-scenarios/` was deleted, as the maintainer asked at the approval review of revision 66 and chose the same day. On 2026-11-29, plan Phase 3, task 6, turned the source protocol's cases into tests of the library and deleted the I/O spike `spikes/input/`, whose cases that no permanent test can hold yet joined this document, as the maintainer chose that day. The review of task 6, the same day, found two of the spike's protocol cases and a bound of the header assembler's memory dropped with it; the library's tests took the first two, section 5.3 the third, and an audit of every test of the spike added four more to sections 5.2 and 5.3. Plan Phase 3, task 7, turned the budget's cases of sections 5.1 and 5.2 into tests of the library on 2026-11-29, and left the two that need the header assembler or companion lookup in the sections of task 16 and Phase 14, then sections 5.1 and 5.2. Plan Phase 3, task 16, turned the header assembler's cases of section 5.1 into tests of the library on 2026-12-02, and they left the document, so companion lookup's are section 5.1 now. |
-| **What it keeps** | The inputs and the expected results of the spikes' cases that the library cannot run before a later phase. From the API spike: the H.264 details of Phase 4, the Matroska details of Phase 5 and the ISO base media details of Phase 6, whose types arrive there. The library's tests took over every other case of that spike's tests (plan Phase 2, tasks 11 and 13), the source protocol among them in plan Phase 3, task 6, when the library made its first reads (`crates/cc-media-probe/src/prober/tests/protocol.rs`). From the I/O spike: companion lookup's cases of Phase 14, section 5. The library's tests took the budget's of plan Phase 3, task 7, and the header assembler's of task 16. |
+| **Status** | Written on 2026-11-27 for plan Phase 2, task 13, when the API spike `spikes/api-scenarios/` was deleted, as the maintainer asked at the approval review of revision 66 and chose the same day. On 2026-11-29, plan Phase 3, task 6, turned the source protocol's cases into tests of the library and deleted the I/O spike `spikes/input/`, whose cases that no permanent test can hold yet joined this document, as the maintainer chose that day. The review of task 6, the same day, found two of the spike's protocol cases and a bound of the header assembler's memory dropped with it; the library's tests took the first two, section 5.3 the third, and an audit of every test of the spike added four more to sections 5.2 and 5.3. Plan Phase 3, task 7, turned the budget's cases of sections 5.1 and 5.2 into tests of the library on 2026-11-29, and left the two that need the header assembler or companion lookup in the sections of task 16 and Phase 14, then sections 5.1 and 5.2. Plan Phase 3, task 16, turned the header assembler's cases of section 5.1 into tests of the library on 2026-12-02, and they left the document, so companion lookup's are section 5.1 now. Plan Phase 4, task 8, part 8b, turned section 2's H.264 cases into tests of the details on 2026-12-18, and moved the picture parameter set of a linked parameter-set track to section 4.6, which plan Phase 6 reads. |
+| **What it keeps** | The inputs and the expected results of the spikes' cases that the library cannot run before a later phase. From the API spike: the Matroska details of Phase 5 and the ISO base media details of Phase 6, the H.264 parameter set of a linked track among them, whose types arrive there; plan Phase 4 took the H.264 details. The library's tests took over every other case of that spike's tests (plan Phase 2, tasks 11 and 13), the source protocol among them in plan Phase 3, task 6, when the library made its first reads (`crates/cc-media-probe/src/prober/tests/protocol.rs`). From the I/O spike: companion lookup's cases of Phase 14, section 5. The library's tests took the budget's of plan Phase 3, task 7, and the header assembler's of task 16. |
 | **Its life** | Each phase turns its cases into tests of its own type, in the form that its gate approves, and removes them from this document in the same change. The document is deleted with the last of them. |
 
 In Phase 2, `FormatDetails` and `CodecDetails` hold only their catch-all, so the library's tests read these details as a kind of a newer version, which keeps its members unread. That shows that a reader of this version keeps them, but neither the typed accessors nor the rules that reading a typed detail checks. The spike's stub had a type for each, and these are the cases that it tested.
@@ -24,56 +24,7 @@ In Phase 2, `FormatDetails` and `CodecDetails` hold only their catch-all, so the
 
 ## 2. H.264 (plan Phase 4)
 
-### 2.1 The picture parameter sets and the links that were read
-
-**Source.** The twelfth review of `api.md`, section 11.5; the spike's `tests/h264.rs`. A caller sees why a slice's reference resolved to nothing: the details keep every picture parameter set read and the identifiers that the first picture's activation named.
-
-**Input.** An `avc1` record whose only sequence parameter set is 0, with a picture parameter set that names set 1, and a second picture parameter set from a linked parameter-set track, cut short after its own identifier:
-
-```json
-{
-  "sequence_parameter_sets": [{
-    "origin": "ConfigurationRecord",
-    "profile_indication": 100,
-    "level_indication": 31,
-    "sequence_parameter_set_identifier": 0
-  }],
-  "picture_parameter_sets": [
-    {
-      "origin": "ConfigurationRecord",
-      "picture_parameter_set_identifier": 0,
-      "sequence_parameter_set_identifier": 1
-    },
-    { "origin": "ParameterSetTrack", "picture_parameter_set_identifier": 2 }
-  ],
-  "activation": { "picture_parameter_set_identifier": 0 },
-  "conflicts": []
-}
-```
-
-**Expected.**
-
-| Accessor | Result |
-|---|---|
-| `sequence_parameter_sets()[0].sequence_parameter_set_identifier()` | `Some(0)` |
-| `sequence_parameter_sets()[0].origin()` | `ConfigurationRecord` |
-| `picture_parameter_sets()[0].picture_parameter_set_identifier()` | `Some(0)` |
-| `picture_parameter_sets()[0].sequence_parameter_set_identifier()` | `Some(1)`, a set that the record does not hold |
-| `picture_parameter_sets()[1].origin()` | `ParameterSetTrack` |
-| `picture_parameter_sets()[1].sequence_parameter_set_identifier()` | `None`: the set was cut short after `pic_parameter_set_id` (ITU-T H.264 7.3.2.2) |
-| `activation().picture_parameter_set_identifier()` | `Some(0)` |
-| `activation().buffering_period_sequence_parameter_set_identifier()` | `None` |
-| `primary_sequence_parameter_set()` | `None`: only an observed chain establishes the primary set (plan Phase 4, the H.264 row; the maintainer's choice at the seventh review) |
-
-The stub's other accessors, which the case does not set: `constraint_set_flags()`, and `picture_width_in_macroblocks_minus_one()`, which follows `seq_parameter_set_id` (7.3.2.1.1), so a primary set can end before it, as the tenth review found and scenario 15.10 shows. The origins are `ConfigurationRecord`, such as an `avcC` box or a Matroska `CodecPrivate`; a sample of the stream itself, as `avc3` allows; and `ParameterSetTrack`, a sample of the track that `avcp` links (plan Phase 6, task 4).
-
-### 2.2 The lists of version 1.0 are required
-
-**Source.** The nineteenth review of `api.md`; the spike's `tests/record_rules.rs`, `the_lists_and_flags_of_version_1_0_are_required`.
-
-**Input.** `{"sequence_parameter_sets": [], "picture_parameter_sets": [], "conflicts": []}`, and the same without `picture_parameter_sets`.
-
-**Expected.** The first reads; the second is refused, with an error that names the missing member `picture_parameter_sets`. A list of the form is written when empty, so a reader of version 1.0 never meets it absent (`json-output.md` section 5.2).
+Plan Phase 4, task 8, part 8b, turned both cases into tests of the H.264 details on 2026-12-18, and they left the document. The picture parameter sets and the links that were read, as the reader of part 8b gives them for an `avc1` record whose only sequence parameter set is 0 while its picture parameter set names 1, beside the first sample's slice that names picture parameter set 0, are `a_record_whose_picture_parameter_set_names_a_set_that_it_lacks_keeps_the_three_identifiers` in `crates/cc-media-probe/tests/serialization/h264_activation.rs` and `an_avc1_record_whose_set_names_a_set_that_it_lacks_damages_the_stream` in `crates/cc-media-probe/src/codecs/video/h264/tests/activation.rs`; the lists of version 1.0, required, are `the_lists_of_version_1_0_are_required` in `crates/cc-media-probe/tests/serialization/h264.rs`. The first case's picture parameter set of a linked parameter-set track waits for plan Phase 6, which reads such a track: it is section 4.6.
 
 ## 3. Matroska (plan Phase 5)
 
@@ -154,6 +105,18 @@ The stub's other accessors: `document_type_version()`, `document_type_read_versi
 **Input.** `{"fragment_track_identifiers": [], "tracks": []}`, and the same without `tracks`.
 
 **Expected.** The first reads and is written back exactly, `"tracks": []` included; the second is refused, with an error that names the missing member `tracks`.
+
+### 4.6 A picture parameter set of a linked parameter-set track
+
+**Source.** The twelfth review of `api.md`, section 11.5; the spike's `tests/h264.rs`, which section 2 kept until plan Phase 4, task 8, part 8b, turned the rest of its case into tests.
+
+**Input.** Beside the `avc1` record of section 2's case, whose picture parameter set 0 names sequence parameter set 1, which the record lacks, a picture parameter set 2 of the parameter-set track that the track links through `avcp`, cut short after its own identifier:
+
+```json
+{ "origin": "ParameterSetTrack", "picture_parameter_set_identifier": 2 }
+```
+
+**Expected.** `picture_parameter_sets()[1].origin()` is `ParameterSetTrack`, and its `sequence_parameter_set_identifier()` is `None`: the set was cut short after `pic_parameter_set_id` (ITU-T H.264 7.3.2.2). Plan Phase 6 decides how the linked track's sets stand in the details beside the walk of the stream's own data, whose form part 8b fixed.
 
 ## 5. The I/O spike (plan Phase 14)
 

@@ -37,6 +37,6 @@ mod integers;
 
 pub(crate) use bits::{BitOrder, BitReader, BitRemainder, FieldOrder, LeastSignificantFirst, MostSignificantFirst};
 pub(crate) use bytes::ByteReader;
-pub(crate) use constants::FOUR_CHARACTER_CODE_LENGTH;
+pub(crate) use constants::{FOUR_CHARACTER_CODE_LENGTH, MAXIMUM_LEADING_ZERO_BITS};
 pub(crate) use error::ReadError;
 pub(crate) use fixed_point::FixedPoint;

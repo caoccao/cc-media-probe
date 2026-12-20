@@ -20,7 +20,10 @@
 //! and both directions of the wire format, so a field cannot be written without a corresponding reader. A list is
 //! read through a slice, empty where no item was found, and written always, as `[]` when empty, and required on input
 //! (`api.md` section 5.1, `json-output.md` section 5.2), as the review of plan Phase 4, task 5, part 5a, revision 183,
-//! asked of the E-AC-3 substreams.
+//! asked of the E-AC-3 substreams. An index names an item of a list by its position, as H.264's primary sequence
+//! parameter set does (plan Phase 4, task 8, part 8b): the form writes it as a number of 32 bits, so that a list as
+//! long as a newer reader keeps can name its item, the rules of the details holding it within its list, and the
+//! details give the item through an accessor of their own (the review of revision 223).
 
 /// Declare one header's fields, their public detail type and its strict form (JSON guide section 8).
 macro_rules! header_details {
@@ -30,6 +33,7 @@ macro_rules! header_details {
     }
     $(owned { $($(#[$note:meta])* $extra:ident: $stored:ty => $view:ty,)* })?
     $(lists { $($(#[$list_note:meta])* $list:ident: $item:ty,)* })?
+    $(indexes { $($(#[$index_note:meta])* $index:ident,)* })?
   ) => {
     use $crate::details::{DetailLists, ExactValue, SharedDetails};
 
@@ -49,16 +53,18 @@ macro_rules! header_details {
       values: $values,
       $($($extra: Option<$stored>,)*)?
       $($($list: Option<Vec<$item>>,)*)?
+      $($($(#[$index_note])* $index: Option<u32>,)*)?
       lists: DetailLists,
     }
 
     impl $details {
       #[cfg(any(fuzzing, cc_media_probe_repository))]
       pub(crate) fn new(
-        values: $values, $($($extra: Option<$stored>,)*)? $($($list: Vec<$item>,)*)? exact: Vec<ExactValue>,
+        values: $values, $($($extra: Option<$stored>,)*)? $($($list: Vec<$item>,)*)? $($($index: Option<u32>,)*)?
+        exact: Vec<ExactValue>,
       ) -> Self {
         let lists = DetailLists::with_exact_values(exact);
-        Self { kept: Box::new(Kept { values, $($($extra,)*)? $($($list: Some($list),)*)? lists }) }
+        Self { kept: Box::new(Kept { values, $($($extra,)*)? $($($list: Some($list),)*)? $($($index,)*)? lists }) }
       }
 
       $(
@@ -104,13 +110,14 @@ macro_rules! header_details {
 
     #[cfg(feature = "serde")]
     impl $crate::details::DetailsKind for $details {
-      const MEMBERS: &'static [&'static str] =
-        &[$(stringify!($field),)* $($(stringify!($extra),)*)? $($(stringify!($list),)*)?];
+      const MEMBERS: &'static [&'static str] = &[
+        $(stringify!($field),)* $($(stringify!($extra),)*)? $($(stringify!($list),)*)? $($(stringify!($index),)*)?
+      ];
 
       fn unread() -> Self {
         let values = $values::default();
         let lists = DetailLists::unread();
-        Self { kept: Box::new(Kept { values, $($($extra: None,)*)? $($($list: None,)*)? lists }) }
+        Self { kept: Box::new(Kept { values, $($($extra: None,)*)? $($($list: None,)*)? $($($index: None,)*)? lists }) }
       }
 
       fn read_member<'input, Members: serde::de::MapAccess<'input>>(
@@ -130,6 +137,7 @@ macro_rules! header_details {
           },)*
           $($(stringify!($extra) => read_value_once(&mut self.kept.$extra, stringify!($extra), member),)*)?
           $($(stringify!($list) => read_value_once(&mut self.kept.$list, stringify!($list), member),)*)?
+          $($(stringify!($index) => read_value_once(&mut self.kept.$index, stringify!($index), member),)*)?
           _ => member.refuse(),
         }
       }
@@ -146,6 +154,7 @@ macro_rules! header_details {
         $(write_value(map, stringify!($field), self.kept.values.$field $(.map($wire))?.as_ref())?;)*
         $($(write_value(map, stringify!($extra), self.kept.$extra.as_ref())?;)*)?
         $($(write_value(map, stringify!($list), Some(self.kept.$list.as_ref().unwrap_or(&Vec::new())))?;)*)?
+        $($(write_value(map, stringify!($index), self.kept.$index.as_ref())?;)*)?
         Ok(())
       }
     }

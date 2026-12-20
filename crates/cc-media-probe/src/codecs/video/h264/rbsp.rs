@@ -24,10 +24,182 @@
 //! well-formed bytes end before its own end, at zero bytes that end it or at a byte sequence that no NAL unit holds,
 //! takes the last bit of 1 before them as its stop bit, so that the fields before them are kept, and is malformed at
 //! its trailing bits (the review of revision 215 of plan Phase 4, task 8). A unit that the end of a stream cut keeps
-//! the fields that its bytes hold, since running out of bytes is never malformed.
+//! the fields that its bytes hold, since running out of bytes is never malformed. The fields that a walk reads as it
+//! meets their bytes, a slice header's first and an SEI NAL unit's first message, share the judgment of those bytes,
+//! the reading of an Exp-Golomb code bit by bit, with the lengths that the rest of a code may take, and the zero bits
+//! that an emulation prevention byte forces on the next byte (sections 7.4.1 and 9.1; R36).
 
-use super::constants::{SCALING_MODULUS, SCALING_START};
-use crate::utilities::{BitReader, MostSignificantFirst, ReadError};
+use super::constants::{
+  EMULATION_PREVENTION, ESCAPED_ZERO_BITS, FORBIDDEN_AFTER_ZEROS, LARGEST_ESCAPED_BYTE, PREFIX_ZEROS, SCALING_MODULUS,
+  SCALING_START,
+};
+use crate::utilities::{BitReader, MAXIMUM_LEADING_ZERO_BITS, MostSignificantFirst, ReadError};
+
+/// The judgment of a NAL unit's payload byte by byte, as a walk meets its bytes: each `emulation_prevention_three_byte`
+/// found, which belongs to no field, and the byte sequences that a NAL unit may not hold refused (section 7.4.1). The
+/// reading of a slice header's first fields and the scan of an SEI NAL unit's first message share it (R36).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Escapes {
+  /// The zero bytes just read, at most the two after which `0x03` is an emulation prevention byte.
+  zero_bytes: u8,
+  /// Whether the last byte read is an emulation prevention byte, after which a byte above `0x03` may not come.
+  escaped: bool,
+}
+
+impl Escapes {
+  /// Judges `byte`, the next of the payload: whether it belongs to the RBSP, as every byte but an emulation prevention
+  /// byte does; malformed where it makes a sequence that a NAL unit may not hold, `0x000000`, `0x000001` or
+  /// `0x000002`, or `0x000003` before a byte above `0x03`.
+  pub(super) fn byte(&mut self, byte: u8) -> Result<bool, Halt> {
+    let after_zeros = self.zero_bytes >= PREFIX_ZEROS;
+    if (after_zeros && byte <= FORBIDDEN_AFTER_ZEROS) || (self.escaped && byte > LARGEST_ESCAPED_BYTE) {
+      return Err(Halt::Malformed);
+    }
+    self.escaped = after_zeros && byte == EMULATION_PREVENTION;
+    self.zero_bytes = if byte == 0 {
+      self.zero_bytes.saturating_add(1).min(PREFIX_ZEROS)
+    } else {
+      0
+    };
+    Ok(!self.escaped)
+  }
+
+  /// Whether the last byte read is an emulation prevention byte, so that the next, `0x00` to `0x03`, starts with six
+  /// zero bits.
+  pub(super) fn escaped(self) -> bool {
+    self.escaped
+  }
+
+  /// The zero bytes just read, at most the two after which an emulation prevention byte may come.
+  pub(super) fn zero_bytes(self) -> u8 {
+    self.zero_bytes
+  }
+}
+
+/// An unsigned Exp-Golomb code, `ue(v)`, read bit by bit as a walk meets the bytes of its unit (section 9.1): the
+/// reading of a slice header's first fields and the scan of an SEI NAL unit's first message share it (R36).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Code {
+  /// The leading zero bits read.
+  zeros: u32,
+  /// The bits of the suffix still to read, once the bit of 1 after the leading zero bits is read.
+  suffix: Option<u32>,
+  /// The bits of the suffix read so far.
+  value: u32,
+}
+
+impl Code {
+  /// Reads the next bit of the code: its value once the bit is its last, after which the next bit starts another
+  /// code; malformed at more than 31 leading zero bits, beyond every range that the specification gives a code.
+  pub(super) fn bit(&mut self, bit: bool) -> Result<Option<u32>, Halt> {
+    let left = match self.suffix {
+      // leadingZeroBits (9-1)
+      None if !bit => {
+        self.zeros = self.zeros.saturating_add(1);
+        return if self.zeros > MAXIMUM_LEADING_ZERO_BITS {
+          Err(Halt::Malformed)
+        } else {
+          Ok(None)
+        };
+      }
+      None => self.zeros,
+      Some(left) => {
+        self.value = self.value.wrapping_shl(1) | u32::from(bit);
+        left.saturating_sub(1)
+      }
+    };
+    self.suffix = Some(left);
+    if left > 0 {
+      return Ok(None);
+    }
+    // codeNum = 2^leadingZeroBits − 1 + read_bits( leadingZeroBits ) (9-2), at most 2^32 − 2 with 31 leading zeros
+    let code = 1_u32
+      .wrapping_shl(self.zeros)
+      .wrapping_sub(1)
+      .saturating_add(self.value);
+    *self = Self::default();
+    Ok(Some(code))
+  }
+
+  /// The fewest bits that the rest of the code takes, whatever bits come next: the rest of its suffix, or, while its
+  /// leading zero bits are read, its bit of 1 and as many bits of suffix as those zero bits.
+  pub(super) fn fewest(&self) -> u32 {
+    self.suffix.unwrap_or_else(|| self.zeros.saturating_add(1))
+  }
+
+  /// The lengths that the rest of the code may take, whatever bits come next, each with the values that the code may
+  /// then have: the rest of its suffix once the bit of 1 after its leading zero bits is read, and before, one length
+  /// for each count of leading zero bits from those read to 31 (section 9.1).
+  pub(super) fn lengths(self) -> impl Iterator<Item = Length> {
+    let most = if self.suffix.is_some() {
+      self.zeros
+    } else {
+      MAXIMUM_LEADING_ZERO_BITS
+    };
+    (self.zeros..=most).map(move |zeros| {
+      // The leading zero bits and the bit of 1 still to read, then the bits of the suffix.
+      let (prefix, suffix) = match self.suffix {
+        Some(left) => (0, left),
+        None => (zeros.saturating_sub(self.zeros).saturating_add(1), zeros),
+      };
+      // codeNum = 2^leadingZeroBits − 1 + read_bits( leadingZeroBits ) (9-2), the bits of the suffix read the highest
+      let lowest = 1_u32
+        .wrapping_shl(zeros)
+        .wrapping_sub(1)
+        .saturating_add(self.value.wrapping_shl(suffix));
+      Length {
+        bits: u64::from(prefix.saturating_add(suffix)),
+        leading: self
+          .suffix
+          .is_none()
+          .then(|| u64::from(zeros.saturating_sub(self.zeros))),
+        suffix: u64::from(suffix),
+        lowest,
+        highest: lowest.saturating_add(1_u32.wrapping_shl(suffix).wrapping_sub(1)),
+      }
+    })
+  }
+}
+
+/// A length that the rest of an Exp-Golomb code may take, with the values that the code may then have.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Length {
+  /// The bits of the code still to read.
+  pub(super) bits: u64,
+  /// The leading zero bits still to read before the bit of 1 that ends them, while the bit is to read.
+  pub(super) leading: Option<u64>,
+  /// The bits of the suffix still to read after that bit, whose value is the code's less the lowest.
+  pub(super) suffix: u64,
+  /// The lowest value of the code.
+  pub(super) lowest: u32,
+  /// The highest value of the code.
+  pub(super) highest: u32,
+}
+
+/// Fields that a walk reads bit by bit as it meets the bytes of their unit, each byte once: the first fields of a slice
+/// header and the first message of an SEI NAL unit, which share the bits that an emulation prevention byte forces on
+/// the next byte (R36).
+pub(super) trait BitFields: Copy {
+  /// Reads the next bit of the payload: malformed where it contradicts the syntax.
+  fn next_bit(&mut self, bit: bool) -> Result<(), Halt>;
+
+  /// The judgment of the bytes read.
+  fn escapes(&self) -> Escapes;
+
+  /// The fields after the bits that the bytes read force on the next byte, with the count of those bits: after an
+  /// emulation prevention byte, the six zero bits that the next byte, 0x00 to 0x03, starts with (section 7.4.1), and
+  /// none otherwise; none where those zero bits contradict the syntax.
+  fn forced(&self) -> Option<(Self, u64)> {
+    let mut after = *self;
+    if !self.escapes().escaped() {
+      return Some((after, 0));
+    }
+    for _ in 0..ESCAPED_ZERO_BITS {
+      after.next_bit(false).ok()?;
+    }
+    Some((after, u64::from(ESCAPED_ZERO_BITS)))
+  }
+}
 
 /// Why the reading of a parameter set stopped before its end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,6 +340,14 @@ impl<'bytes> Rbsp<'bytes> {
     }
     Ok(())
   }
+}
+
+/// The bytes of `payload`, a NAL unit after its header, without its emulation prevention bytes: its RBSP, whose content
+/// the comparison of two parameter sets takes byte for byte (section 7.4.1; `api.md` section 11.5). The bytes after a
+/// sequence that no NAL unit holds are left out, which makes the unit malformed anyway.
+pub(super) fn content(payload: &[u8]) -> impl Iterator<Item = u8> + '_ {
+  let mut bits = BitReader::unescaping(payload);
+  std::iter::from_fn(move || bits.bits(u8::BITS).ok().and_then(|byte| u8::try_from(byte).ok()))
 }
 
 /// The bit of `payload`'s `rbsp_stop_one_bit`, the last bit of 1 of its well-formed bytes, after the emulation

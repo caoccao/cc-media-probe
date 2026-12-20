@@ -22,9 +22,11 @@
 
 mod audio_header;
 mod constants;
+mod declared;
 mod finding;
 mod video_header;
 
 pub(crate) use audio_header::AudioHeader;
+pub(crate) use declared::{Declared, DeclaredField};
 pub(crate) use finding::CodecFinding;
 pub(crate) use video_header::VideoHeader;

@@ -22,11 +22,10 @@
 //! malformed after its fields, each warning once, and the warnings of the sets counted and not kept.
 
 use super::super::rbsp::Ending;
-use super::super::unit::{read_picture, read_sequence};
 use super::super::{Binding, Format, H264Header};
 use super::support::{
   Payload, baseline_picture, byte_stream, codes, colored_sequence, configuration, details, high_sequence, packet,
-  prefixed, record, unit, units, work,
+  picture_of, prefixed, record, sequence_of, unit, units, work,
 };
 use crate::Limits;
 use crate::codecs::reading::{deliver, fixture};
@@ -56,7 +55,7 @@ fn scaling_lists_that_fill_a_set_to_its_stop_bit_are_read() {
     .unsigned(0)
     .unsigned(0);
   sequence.flag(true).flag(true).flag(false).flag(false);
-  let (fields, result) = read_sequence(&unit(1, 7, &sequence.trailed()), Ending::Whole);
+  let (fields, result) = sequence_of(&unit(1, 7, &sequence.trailed()), Ending::Whole);
   assert_eq!(result, Ok(()));
   assert_eq!(fields.sequence_scaling_list_present_flags, Some(0xff));
   let mut picture = baseline_picture(0, 0);
@@ -65,7 +64,7 @@ fn scaling_lists_that_fill_a_set_to_its_stop_bit_are_read() {
     picture.flag(true).signed(-8);
   }
   picture.signed(0);
-  let (fields, result) = read_picture(&unit(1, 8, &picture.trailed()), Ending::Whole, |_| Some(false));
+  let (fields, result) = picture_of(&unit(1, 8, &picture.trailed()), Ending::Whole, |_| Some(false));
   assert_eq!(result, Ok(()));
   assert_eq!(fields.picture_scaling_list_present_flags, Some(0x3f));
 }
@@ -147,16 +146,20 @@ fn every_set_read_is_checked_for_forbidden_values_whatever_the_candidates() {
   // Level 99 names no level of the High profile.
   let sequence = fewest_high(99);
   let picture = unit(3, 8, &baseline_picture(0, 0).trailed());
-  // A binding whose samples may hold sets gives no field, and the record's set still warns.
+  // A binding whose samples may hold sets gives no field, and the record's set still warns, as does the record's own
+  // level, which it declares.
   let bytes = record(100, 0, 99, (&[&sequence], &[&picture]), &[]);
   let (_, mapped) = packet(configuration(Binding::SamplesToo), &bytes);
-  assert_eq!(codes(&mapped), ["h264.level"]);
+  assert_eq!(
+    codes(&mapped),
+    ["h264_configuration.level", "h264.level", "h264.candidates_missing"]
+  );
   // A picture parameter set malformed after the set leaves the set's warning.
   let broken = unit(3, 8, &[0x80]);
   let bytes = record(100, 0, 99, (&[&sequence], &[&broken]), &[]);
   let (ending, mapped) = packet(configuration(Binding::RecordOnly), &bytes);
   assert_eq!(ending, Assembled::Malformed);
-  assert_eq!(codes(&mapped), ["h264.level"]);
+  assert_eq!(codes(&mapped), ["h264_configuration.level", "h264.level"]);
 }
 
 /// A sequence and a picture parameter set and the first slice of an IDR picture.
@@ -202,7 +205,7 @@ fn a_set_whose_bytes_end_malformed_keeps_its_fields_and_warnings() {
     let set = &details(&mapped).sequence_parameter_sets()[0];
     assert_eq!(set.profile_indication(), Some(100));
     assert_eq!(set.level_indication(), Some(99));
-    assert_eq!(codes(&mapped), ["h264.level"]);
+    assert_eq!(codes(&mapped), ["h264_configuration.level", "h264.level"]);
   }
   // In a byte stream, 0x000002 after a set leaves it malformed after its fields.
   let mut bytes = byte_stream(&[&fewest_high(99)]);
@@ -241,6 +244,11 @@ fn the_sets_counted_and_not_kept_keep_their_warnings() {
   assert!(matches!(ending, Assembled::Parsed(_)));
   assert_eq!(
     codes(&mapped),
-    ["h264.reference_indication", "h264.level", "h264.omitted_parameter_sets"]
+    [
+      "h264.reference_indication",
+      "h264.level",
+      "h264.omitted_parameter_sets",
+      "h264.candidates_missing"
+    ]
   );
 }

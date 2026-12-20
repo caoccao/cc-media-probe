@@ -22,8 +22,9 @@ use super::super::Binding;
 use super::super::names::{level_name, profile_name};
 use super::super::rbsp::{Ending, Halt};
 use super::super::string::codec_string;
-use super::super::unit::{read_picture, read_sequence};
-use super::support::{Payload, baseline_picture, codes, configuration, high_sequence, packet, record, unit};
+use super::support::{
+  Payload, baseline_picture, codes, configuration, high_sequence, packet, picture_of, record, sequence_of, unit,
+};
 use crate::codecs::Assembled;
 use crate::model::Size;
 
@@ -67,7 +68,7 @@ fn field_sequence(vui: Option<&dyn Fn(&mut Payload)>) -> Payload {
 #[test]
 fn a_field_coded_set_doubles_its_map_units_and_keeps_its_cycle_count() {
   let set = unit(1, 7, &field_sequence(None).trailed());
-  let (fields, result) = read_sequence(&set, Ending::Whole);
+  let (fields, result) = sequence_of(&set, Ending::Whole);
   assert_eq!(result, Ok(()));
   assert_eq!(fields.picture_order_count_type, Some(1));
   assert_eq!(fields.offset_for_non_reference_picture, Some(-2));
@@ -98,7 +99,7 @@ fn the_hypothetical_reference_decoders_keep_every_buffer() {
     payload.flag(false).flag(false).flag(true).flag(false);
   };
   let set = unit(1, 7, &field_sequence(Some(&tail)).trailed());
-  let (fields, result) = read_sequence(&set, Ending::Whole);
+  let (fields, result) = sequence_of(&set, Ending::Whole);
   assert_eq!(result, Ok(()));
   let decoder = fields.network_abstraction_layer_hypothetical_reference_decoder.unwrap();
   assert_eq!(decoder.bit_rate_values_minus_one.as_slice(), [999, 4999]);
@@ -125,7 +126,7 @@ fn a_buffer_count_beyond_31_is_malformed_at_the_count() {
     payload.bits(32, 0).bits(32, 0);
   };
   let set = unit(1, 7, &field_sequence(Some(&tail)).trailed());
-  let (fields, result) = read_sequence(&set, Ending::Whole);
+  let (fields, result) = sequence_of(&set, Ending::Whole);
   assert_eq!(result, Err(Halt::Malformed));
   let decoder = fields.network_abstraction_layer_hypothetical_reference_decoder.unwrap();
   assert_eq!(decoder.coded_picture_buffer_count_minus_one, Some(32));
@@ -160,7 +161,7 @@ fn scaling_lists_are_passed_over_with_their_flags_kept() {
     .flag(true)
     .flag(true);
   payload.flag(false).flag(false);
-  let (fields, result) = read_sequence(&unit(1, 7, &payload.trailed()), Ending::Whole);
+  let (fields, result) = sequence_of(&unit(1, 7, &payload.trailed()), Ending::Whole);
   assert_eq!(result, Ok(()));
   assert_eq!(fields.sequence_scaling_list_present_flags, Some(1));
   assert_eq!(fields.picture_width_in_macroblocks_minus_one, Some(10));
@@ -170,15 +171,15 @@ fn scaling_lists_are_passed_over_with_their_flags_kept() {
 fn a_code_of_more_than_31_leading_zeros_and_extra_bits_are_malformed() {
   let mut payload = Payload::default();
   payload.bits(8, 66).bits(8, 0).bits(8, 30).bits(32, 0).bits(33, 1);
-  let (fields, result) = read_sequence(&unit(1, 7, &payload.trailed()), Ending::Whole);
+  let (fields, result) = sequence_of(&unit(1, 7, &payload.trailed()), Ending::Whole);
   assert_eq!(result, Err(Halt::Malformed));
   assert_eq!(fields.level_indication, Some(30));
   let mut extra = high_sequence(0);
   extra.flag(true);
-  let (_, result) = read_sequence(&unit(1, 7, &extra.trailed()), Ending::Whole);
+  let (_, result) = sequence_of(&unit(1, 7, &extra.trailed()), Ending::Whole);
   assert_eq!(result, Err(Halt::Malformed));
   // The end of a stream cuts the set: no stop bit is looked for, and the fields read stay.
-  let (fields, result) = read_sequence(&unit(1, 7, &high_sequence(0).bare()[..6]), Ending::Cut);
+  let (fields, result) = sequence_of(&unit(1, 7, &high_sequence(0).bare()[..6]), Ending::Cut);
   assert_eq!(result, Err(Halt::Ended));
   assert_eq!(
     fields.sequence_parameter_set_identifier.map(|identifier| identifier.0),
@@ -196,7 +197,7 @@ fn the_tail_of_a_picture_parameter_set_depends_on_its_sequence_parameter_set() {
   }
   let mut four_two_zero = tail.clone();
   four_two_zero.flag(false).flag(false).signed(3);
-  let (fields, result) = read_picture(&unit(1, 8, &four_two_zero.trailed()), Ending::Whole, |_| Some(false));
+  let (fields, result) = picture_of(&unit(1, 8, &four_two_zero.trailed()), Ending::Whole, |_| Some(false));
   assert_eq!(result, Ok(()));
   assert_eq!(fields.second_chroma_quantization_parameter_index_offset, Some(3));
   let mut four_four_four = tail;
@@ -204,11 +205,11 @@ fn the_tail_of_a_picture_parameter_set_depends_on_its_sequence_parameter_set() {
     four_four_four.flag(false);
   }
   four_four_four.signed(-3);
-  let (fields, result) = read_picture(&unit(1, 8, &four_four_four.trailed()), Ending::Whole, |_| Some(true));
+  let (fields, result) = picture_of(&unit(1, 8, &four_four_four.trailed()), Ending::Whole, |_| Some(true));
   assert_eq!(result, Ok(()));
   assert_eq!(fields.second_chroma_quantization_parameter_index_offset, Some(-3));
   // Without the fields that `more_rbsp_data()` announces, the set ends after `redundant_pic_cnt_present_flag`.
-  let (fields, result) = read_picture(&unit(1, 8, &baseline_picture(2, 0).trailed()), Ending::Whole, |_| None);
+  let (fields, result) = picture_of(&unit(1, 8, &baseline_picture(2, 0).trailed()), Ending::Whole, |_| None);
   assert_eq!(result, Ok(()));
   assert_eq!(fields.transform_8_by_8_mode_flag, None);
 }
@@ -247,7 +248,7 @@ fn the_slice_group_maps_are_passed_over_with_their_fields_kept() {
       .signed(0)
       .signed(0);
     payload.flag(true).flag(false).flag(false);
-    let (fields, result) = read_picture(&unit(1, 8, &payload.trailed()), Ending::Whole, |_| None);
+    let (fields, result) = picture_of(&unit(1, 8, &payload.trailed()), Ending::Whole, |_| None);
     assert_eq!(result, Ok(()), "map {map}");
     assert_eq!(fields.slice_group_map_type, Some(map));
     assert_eq!(fields.deblocking_filter_control_present_flag, Some(true), "map {map}");
@@ -295,6 +296,7 @@ fn the_mapping_warns_of_forbidden_values_and_withholds_their_fields() {
   assert_eq!(
     codes(&mapped),
     [
+      "h264_configuration.level",
       "h264.reference_indication",
       "h264.identifier",
       "h264.level",

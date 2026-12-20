@@ -18,26 +18,47 @@
 //! ITU-T H.264, Annex B and section 7.4.1: the walk over a byte stream's NAL units to the first coded slice after its
 //! first sequence parameter set. Each unit follows a start code prefix, `0x000001`, and ends before the next
 //! byte-aligned `0x000000` or `0x000001`, or at the end of its packet or stream, less the zero bytes after it, and only
-//! zero bytes follow it before the next start code; no unit holds `0x000002`, nor `0x000003` before a byte above
-//! `0x03` (sections 7.4.1, B.1.1 and B.2), the rules of detection's runs too. A parameter set is held until its end
-//! shows, its scan kept between calls so that no byte is examined twice, nor counted against a later call's allowance,
-//! then read, its own bytes checked as its payload is read; a set within which `0x000002`, or `0x000003` before a
-//! byte above `0x03`, shows keeps the fields before it and is malformed there, as soon as the scan meets it. Every
-//! other unit is passed over as the search for the next start code examines it, a stream releasing what it passed. A
-//! packet, an AVI chunk, holds zero bytes alone before its first start code, and one whose first coded slice comes
-//! before any sequence parameter set holds no header, so that a later packet is read; a stream, which a transport or
-//! program stream may begin anywhere, passes such slices over and counts them (the maintainer's choice at plan Phase 4,
-//! task 8). The end of the data within a parameter set cuts it, in a packet as in a stream, and the set keeps the
-//! fields that its bytes hold, since running out of bytes is never malformed; an end before the first coded slice keeps
-//! the sets read and the slices counted, whether a set or another unit came last, and the next packet's walk starts
-//! afresh (the review of revision 216 of plan Phase 4, task 8).
+//! zero bytes follow it before the next start code; no unit holds `0x000002`, nor `0x000003` before a byte above `0x03`
+//! (sections 7.4.1, B.1.1 and B.2), the rules of detection's runs too. A parameter set is held until its end shows, its
+//! scan kept between calls so that no byte is examined twice, nor counted against a later call's allowance, then read,
+//! its own bytes checked as its payload is read; a set within which `0x000002`, or `0x000003` before a byte above
+//! `0x03`, shows keeps the fields before it and is malformed there, as soon as the scan meets it. The access unit's
+//! first SEI NAL unit is held and read so, for its buffering-period message, its first message scanned as the bytes
+//! come, each zero byte once a byte other than 0 shows it the unit's, so that the message is malformed as soon as its
+//! bytes show it (the review of revision 230), a zero byte among them, after which the unit is malformed both where the
+//! zero bytes are its own and where it ended before them, which then reads them as its own (the reviews of revisions
+//! 231 and 232), and the first coded slice after a sequence parameter set, its header kept and its payload read as it
+//! is scanned, each byte once, until a bit of 1 follows the first fields of its header, which ends the walk, its sets
+//! alone the candidates, so that a link that resolves to nothing among them is malformed (part 8b; `api.md` section
+//! 11.5; the review of revision 223); a held unit is read from its payload after the header kept, which no call reads
+//! again (the review of revision 224). Every other unit is passed over as the search for the next start code examines
+//! it, a stream releasing what it passed; an access unit delimiter, or a coded slice passed over, starts another access
+//! unit, and units that section 7.4.1.2.3 places after another, a sequence parameter set extension after its set, or
+//! after the first VCL NAL unit of the primary coded picture of their access unit, slice data partitions B and C, a
+//! slice of an auxiliary coded picture, the end of a sequence, filler data and types 0 and 20 to 31, show where they
+//! lead the walk's units that it began within an access unit, after units that it could not read, the first access
+//! unit delimiter, parameter set, SEI NAL unit or unit of types 14 to 18 after the latter ending it (the reviews of
+//! revisions 231 and 232). A packet, an AVI chunk, holds zero bytes alone before its first start code, and one whose
+//! first coded slice comes before any sequence parameter set holds no header, so that a later packet is read; a stream,
+//! which a transport or program stream may begin anywhere, passes such slices over and counts them (the maintainer's
+//! choice at plan Phase 4, task 8). The end of the data within a parameter set cuts it, in a packet as in a stream, and
+//! the set keeps the fields that its bytes hold, since running out of bytes is never malformed; zero bytes before that
+//! end may be the unit's, which then goes on, or follow a unit that ended before them, so that the unit is malformed
+//! only where it is both ways, keeping then what it holds where it ended before them, and ended the way that is not
+//! (the reviews of revisions 230 and 231); an end before the first coded slice keeps the sets read and the slices
+//! counted, whether a set or another unit came last, and the next packet's walk starts afresh (the review of revision
+//! 216 of plan Phase 4, task 8).
 
+use super::activation::Activation;
 use super::constants::{
   EMULATION_PREVENTION, FORBIDDEN_AFTER_ZEROS, LARGEST_ESCAPED_BYTE, PREFIX_ONE, PREFIX_ZEROS, UNIT_END_ZEROS,
+  UNIT_HEADER_BYTES,
 };
+use super::links::MessageScan;
 use super::parser::{H264Header, Stage};
 use super::rbsp::{Ending, Halt};
-use super::unit::{Kind, header};
+use super::slice::SliceFields;
+use super::unit::{Kind, UnitHeader, header};
 use crate::codecs::reading::{Fields, Record, Stop};
 use crate::details::h264::Chroma;
 
@@ -74,8 +95,13 @@ impl H264Header {
           || (self.zeros >= UNIT_END_ZEROS && byte != 0)
           || (self.escaped && byte > LARGEST_ESCAPED_BYTE)
       } else {
-        // leading_zero_8bits alone may come before a packet's first start code (section B.1.1).
-        packet && byte != 0
+        // leading_zero_8bits alone may come before a packet's first start code (section B.1.1); a stream that holds
+        // other bytes first began within a unit, so that its first access unit may lack its first units, and the
+        // stream the sets before them.
+        let other = byte != 0;
+        self.activation.partial |= other;
+        self.beginning.within |= other;
+        packet && other
       };
       if forbidden {
         return Err(Stop::Malformed);
@@ -121,31 +147,94 @@ impl H264Header {
       return self.exhausted(record);
     };
     let unit_header = header(first).map_err(|_| Stop::Malformed)?;
+    // Every header examined is judged for its nal_ref_idc, whether or not the walk reads its unit (section 7.4.1).
+    self.sets.warnings.header(unit_header);
+    // After the first VCL NAL unit of the primary coded picture of the access unit that the walk began within, the
+    // first unit that starts an access unit after a primary coded picture starts another, which the walk reads from its
+    // start (section 7.4.1.2.3; the reviews of revisions 231 and 232 of plan Phase 4, task 8).
+    if self.activation.past_picture && unit_header.starts_access_unit() {
+      self.activation = Activation::default();
+    }
+    self.lead(unit_header);
+    let sequence_read = self.sets.sequence_count > 0 || self.sets.omitted_sequences > 0;
+    let read_message = !self.activation.supplemental_read();
     match unit_header.kind {
-      Kind::SequenceParameterSet | Kind::PictureParameterSet => {
-        record.reader = boundary;
-        self.resume = record.resume_offset();
-        (self.stage, self.remaining, self.zeros, self.unit_end) = (Stage::Holding, 0, 0, 0);
-        self.escaped = false;
+      Kind::SequenceParameterSet | Kind::PictureParameterSet => self.start_holding(record, boundary, unit_header),
+      Kind::Supplemental if read_message => self.start_holding(record, boundary, unit_header),
+      Kind::FirstSlice if sequence_read => {
+        self.start_holding(record, boundary, unit_header);
+        self.start_slice(unit_header);
       }
-      Kind::FirstSlice if self.sets.sequence_count > 0 || self.sets.omitted_sequences > 0 => self.end(Stage::Done),
       Kind::FirstSlice if !record.is_stream() => return Err(Stop::Absent),
       Kind::FirstSlice => {
+        // A slice passed over ends its access unit, whose message is not the first picture's.
         self.slices = self.slices.saturating_add(1);
-        self.stage = Stage::Between;
+        (self.activation, self.stage) = (Activation::default(), Stage::Between);
       }
-      Kind::Other => self.stage = Stage::Between,
+      Kind::Delimiter => (self.activation, self.stage) = (Activation::default(), Stage::Between),
+      Kind::Supplemental | Kind::Other => self.stage = Stage::Between,
     }
     Ok(())
   }
 
-  /// A parameter set held from its header byte, scanned for its end from where the last call stopped, and read once
-  /// its end shows: a set within which `0x000002`, or `0x000003` before a byte above `0x03`, shows keeps the fields
-  /// that its bytes before them hold, and is malformed.
+  /// Notes what the unit of `unit_header` shows of the bytes before the walk's: one that section 7.4.1.2.3 places after
+  /// another, a sequence parameter set extension right after its set, or another after the first VCL NAL unit of the
+  /// primary coded picture of its access unit, which may follow one another, shows where it leads the walk's units that
+  /// the walk began after that unit, within an access unit and a sequence whose sets it could not read; after any other
+  /// unit, the one that it follows lies within the walk's bytes where the stream conforms, and it shows nothing (the
+  /// reviews of revisions 231 and 232 of plan Phase 4, task 8).
+  fn lead(&mut self, unit_header: UnitHeader) {
+    let picture = unit_header.follows_picture();
+    if !self.beginning.anchored && (picture || unit_header.follows_sequence()) {
+      (self.beginning.within, self.activation.partial) = (true, true);
+      self.activation.past_picture |= picture;
+    }
+    self.beginning.anchored |= !picture;
+  }
+
+  /// Holds the unit of `unit_header` that starts at `boundary`, its header byte, from there, keeping the header, so
+  /// that no call reads or judges the byte again (the reviews of revisions 223 and 224 of plan Phase 4, task 8).
+  fn start_holding<'bytes>(
+    &mut self,
+    record: &mut Record<'bytes>,
+    boundary: crate::utilities::ByteReader<'bytes>,
+    unit_header: UnitHeader,
+  ) {
+    record.reader = boundary;
+    self.resume = record.resume_offset();
+    (self.stage, self.remaining, self.zeros, self.unit_end) = (Stage::Holding, 0, 0, 0);
+    (self.escaped, self.judged, self.slice) = (false, Some(unit_header), SliceFields::default());
+  }
+
+  /// Ends the walk at the first picture, whose slice header named its picture parameter set: a byte stream has no
+  /// configuration record, so its own sets are every candidate where the walk read the stream from its start, and a
+  /// link that resolves to nothing among them, or links that break the rules of activation, make it malformed; one that
+  /// began within a unit, or that passed slices over, may lack sets before it, which establish nothing then (`api.md`
+  /// section 11.5; the reviews of revisions 227 and 229 of plan Phase 4, task 8).
+  fn first_picture(&mut self) -> Result<(), Stop> {
+    if self
+      .sets
+      .resolution(&self.activation, self.read_from_start())
+      .damage
+      .is_some()
+    {
+      return Err(Stop::Malformed);
+    }
+    self.end(Stage::Done);
+    Ok(())
+  }
+
+  /// A unit held from its header byte, of the kind kept, scanned for its end from where the last call stopped, and read
+  /// once its end shows: a set within which `0x000002`, or `0x000003` before a byte above `0x03`, shows keeps the
+  /// fields that its bytes before them hold, and is malformed. The first slice's payload is read as it is scanned, each
+  /// byte once, until a bit of 1 follows the first fields of its header, and is malformed where its end shows first
+  /// (the review of revision 223 of plan Phase 4, task 8).
   fn hold(&mut self, record: &mut Record<'_>) -> Result<(), Stop> {
     let boundary = record.reader.clone();
     let start = record.position();
     let scanned = self.remaining;
+    let unit_header = self.judged.unwrap_or_default();
+    let kind = unit_header.kind;
     record.skip(scanned)?;
     let (mut zeros, mut escaped) = (self.zeros, self.escaped);
     while let Ok(byte) = record.reader.byte() {
@@ -159,9 +248,13 @@ impl H264Header {
         } else {
           Ending::Spoiled
         };
+        if kind == Kind::FirstSlice {
+          // The unit ended before a bit of 1 after the first fields of its header: its stop bit is within them.
+          return Err(Stop::Malformed);
+        }
         let unit = boundary.clone().take(self.unit_end).map_err(Stop::from)?;
         self
-          .keep(unit, unit_kind(unit), ending, Chroma::default())
+          .keep(unit, unit_header, ending, Chroma::default())
           .map_err(|_| Stop::Malformed)?;
         let (zeros, stage) = if byte == PREFIX_ONE {
           (0, Stage::Header)
@@ -173,11 +266,30 @@ impl H264Header {
         return Ok(());
       }
       escaped = zeros >= PREFIX_ZEROS && byte == EMULATION_PREVENTION;
+      let before = zeros;
       if byte == 0 {
         zeros = zeros.saturating_add(1).min(PREFIX_ZEROS);
       } else {
         zeros = 0;
         self.unit_end = offset;
+      }
+      // The slice's payload, read as it is scanned: the zero bytes that may end the unit can give no bit of 1.
+      if kind == Kind::FirstSlice && offset > UNIT_HEADER_BYTES && self.slice_byte(byte)?.is_some() {
+        return self.first_picture();
+      }
+      // The message's bytes, scanned as they come, the zero bytes before a byte other than 0, which shows them the
+      // unit's, and a zero byte, after which the unit is malformed where the zero bytes are its own and where it ended
+      // before them, is malformed at once, the zero bytes read as its own then, as a known length would show them, so
+      // that the fields that they complete stand with their warnings (the reviews of revisions 230 to 232 of plan
+      // Phase 4, task 8).
+      if kind == Kind::Supplemental && offset > UNIT_HEADER_BYTES {
+        if byte != 0 {
+          self.scan_message(std::iter::repeat_n(0, usize::from(before)).chain([byte]))?;
+        } else if self.malformed_both_ways(zeros) {
+          return self
+            .scan_message(std::iter::repeat_n(0, usize::from(zeros)))
+            .and(Err(Stop::Malformed));
+        }
       }
     }
     // The scan's place, the same whatever the deliveries were.
@@ -189,25 +301,77 @@ impl H264Header {
     }
     // The end of the data may have cut the unit, as it would cut a stream at the same byte: a set whose bytes end
     // within a field keeps the fields before it, and the walk ends as at the end of any other unit.
-    let unit = boundary.clone().take(self.unit_end).map_err(Stop::from)?;
-    if self.keep(unit, unit_kind(unit), Ending::Cut, Chroma::default()) == Err(Halt::Malformed) {
-      return Err(Stop::Malformed);
+    if kind != Kind::FirstSlice {
+      let unit = boundary.clone().take(self.unit_end).map_err(Stop::from)?;
+      let held = boundary.clone().take(self.remaining).map_err(Stop::from)?;
+      self.keep_cut((unit, held), zeros, unit_header)?;
     }
     self.leave_unit(0, Stage::Between);
     self.exhausted(record)
+  }
+
+  /// Scans `bytes` of the access unit's first SEI NAL unit, the zero bytes among them shown to be the unit's, so that
+  /// the message is malformed as soon as its own syntax shows it (plan section 7.4, "Malformed"; the review of revision
+  /// 230 of plan Phase 4, task 8).
+  fn scan_message(&mut self, bytes: impl Iterator<Item = u8>) -> Result<(), Stop> {
+    for byte in bytes {
+      let read = self.message.read(byte);
+      let scan = self.message;
+      self.judge_byte(&scan, read, None).map_err(|_| Stop::Malformed)?;
+    }
+    Ok(())
+  }
+
+  /// Whether the access unit's first SEI NAL unit is malformed both where the `zeros` zero bytes scanned after its last
+  /// byte other than 0 are its own, which the scan of its message then reads, and where it ended before them (section
+  /// B.2), so that a zero byte shows the unit malformed as a byte other than 0 would (plan section 7.4, "Malformed";
+  /// the review of revision 231 of plan Phase 4, task 8).
+  fn malformed_both_ways(&self, zeros: u8) -> bool {
+    let scan = self.message;
+    let ended = scan
+      .message(Ending::Whole, None)
+      .and_then(|_| scan.close(Ending::Whole))
+      .is_err();
+    let mut going = scan;
+    ended
+      && std::iter::repeat_n(0, usize::from(zeros)).any(|byte| {
+        let read = going.read(byte);
+        self.judged(&going, read, None).is_err()
+      })
+  }
+
+  /// Keeps the unit of `unit_header` that the end of the data cut, `unit` through its last byte other than 0 and `held`
+  /// with the `zeros` zero bytes after it, which may be the unit's, which then goes on past them, or come after a unit
+  /// that ended before them (section B.2): where they come, the unit is malformed only where it is both ways, keeping
+  /// what it holds where it ended before them, as a unit that three zero bytes end does, and where it is one way, it
+  /// ended the other (the reviews of revisions 230 and 231 of plan Phase 4, task 8).
+  fn keep_cut(&mut self, (unit, held): (&[u8], &[u8]), zeros: u8, unit_header: UnitHeader) -> Result<(), Stop> {
+    let malformed = |header: &mut Self, bytes, ending| {
+      header.keep(bytes, unit_header, ending, Chroma::default()) == Err(Halt::Malformed)
+    };
+    if zeros > 0 {
+      let (mut going, mut ended) = (*self, *self);
+      let going_malformed = malformed(&mut going, held, Ending::Cut);
+      let ended_malformed = malformed(&mut ended, unit, Ending::Whole);
+      if going_malformed || ended_malformed {
+        *self = if going_malformed { ended } else { going };
+        return if going_malformed && ended_malformed {
+          Err(Stop::Malformed)
+        } else {
+          Ok(())
+        };
+      }
+    }
+    if malformed(self, unit, Ending::Cut) {
+      return Err(Stop::Malformed);
+    }
+    Ok(())
   }
 
   /// Leaves a held unit for `stage`, with `zeros` scanned after it, keeping no place of its scan, so that what the walk
   /// established is the same whatever the deliveries were.
   fn leave_unit(&mut self, zeros: u8, stage: Stage) {
     (self.stage, self.remaining, self.unit_end, self.zeros, self.escaped) = (stage, 0, 0, zeros, false);
+    (self.judged, self.slice, self.message) = (None, SliceFields::default(), MessageScan::default());
   }
-}
-
-/// The kind of a held unit, whose header the walk read.
-fn unit_kind(unit: &[u8]) -> Kind {
-  unit
-    .first()
-    .and_then(|&byte| header(byte).ok())
-    .map_or(Kind::Other, |unit_header| unit_header.kind)
 }

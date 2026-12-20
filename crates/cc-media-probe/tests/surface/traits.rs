@@ -197,6 +197,7 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
     details::h264::H264HypotheticalReferenceDecoderDetails,
     details::h264::H264PictureParameterSetDetails,
     details::h264::H264ParameterSetOrigin,
+    details::h264::H264ActivationDetails,
   }
   let _: fn(details::aac::AacDetails) -> details::AacDetails = std::convert::identity;
   let _: fn(details::mpeg_audio::MpegAudioDetails) -> details::MpegAudioDetails = std::convert::identity;
@@ -241,6 +242,7 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
   let _: fn(details::h264::H264PictureParameterSetDetails) -> details::H264PictureParameterSetDetails =
     std::convert::identity;
   let _: fn(details::h264::H264ParameterSetOrigin) -> details::H264ParameterSetOrigin = std::convert::identity;
+  let _: fn(details::h264::H264ActivationDetails) -> details::H264ActivationDetails = std::convert::identity;
   let _: fn(details::vorbis::VorbisDetails) -> details::VorbisDetails = std::convert::identity;
   let _: fn(details::alac::AlacDetails) -> details::AlacDetails = std::convert::identity;
   let _: fn(details::pcm::PcmDetails) -> details::PcmDetails = std::convert::identity;

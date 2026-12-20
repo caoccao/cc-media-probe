@@ -16,15 +16,18 @@
 */
 
 //! ITU-T H.264, sections 7.3.1 and Annex B, and the committed description of ISO/IEC 14496-15, sections 2 and 4: the
-//! three representations of H.264 of plan section 4.3, and the state of the reader, which reads a configuration
-//! record, or walks a stream's own data, length-prefixed NAL units or a start-code byte stream, to its first coded slice,
+//! three representations of H.264 of plan section 4.3, and the state of the reader, which reads a configuration record,
+//! or walks a stream's own data, length-prefixed NAL units or a start-code byte stream, to its first coded slice,
 //! reading each parameter set before it. As the maintainer chose at plan Phase 4, task 8, the record is the header of a
 //! stream that has one, and a byte stream's first access unit is its header, which starts after its first sequence
 //! parameter set.
 
+use super::activation::Activation;
 use super::constants::{CHARGE, UNIT_HEADER_BYTES};
+use super::links::MessageScan;
+use super::slice::SliceFields;
 use super::storage::Sets;
-use super::unit::Kind;
+use super::unit::UnitHeader;
 use crate::Limit;
 use crate::codecs::reading::{Fields, MapHeader, Mapped, Record, Stop};
 use crate::codecs::{Assembled, CodecFinding, VideoHeader};
@@ -86,8 +89,12 @@ pub(super) enum Stage {
   Passing,
   /// Reading a byte stream's NAL unit header after its start code.
   Header,
-  /// Holding a byte stream's parameter set until its end shows.
+  /// Holding a byte stream's parameter set or first SEI NAL unit until its end shows, or its first coded slice until
+  /// the first fields of its header are read.
   Holding,
+  /// Reading the first coded slice of length-prefixed NAL units byte by byte, after its header byte, to the first
+  /// fields of its header.
+  Slice,
   /// The header is read.
   Done,
   /// The reader stopped at a malformed field or at another version.
@@ -101,6 +108,21 @@ pub(crate) enum List {
   Sequences,
   /// The picture parameter sets.
   Pictures,
+}
+
+/// What a byte stream's walk established of the bytes before its own (`api.md` section 11.5; the reviews of revisions
+/// 227, 230 and 232 of plan Phase 4, task 8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Beginning {
+  /// Whether the stream's first start code follows other bytes than zero bytes, or its first unit is one that section
+  /// 7.4.1.2.3 places after another, of its access unit or its sequence parameter set, which came before the walk's
+  /// bytes: the walk began within a unit or an access unit, after sets that it could not read, so that its own sets
+  /// need not be every candidate of the first picture.
+  pub(super) within: bool,
+  /// Whether the walk met a unit other than those that section 7.4.1.2.3 places after the first VCL NAL unit of the
+  /// primary coded picture of their access unit, so that the unit that a later one follows lies within the walk's
+  /// bytes, where the stream conforms, and the later one shows nothing of the bytes before them.
+  pub(super) anchored: bool,
 }
 
 /// What the reader of an H.264 header established, and where it is.
@@ -120,6 +142,14 @@ pub(crate) struct H264Header {
   pub(crate) sets: Sets,
   /// The coded slices that a byte stream passed over before its first sequence parameter set.
   pub(crate) slices: u32,
+  /// What the walk read of the first picture's activation (part 8b).
+  pub(crate) activation: Activation,
+  /// The reading of the first coded slice's header, kept between calls, so that no byte is read twice (the review of
+  /// revision 223 of plan Phase 4, task 8).
+  pub(super) slice: SliceFields,
+  /// The scan of the first message's `payloadType` and `payloadSize` of a sample's first SEI NAL unit, kept between
+  /// calls, so that no byte is read twice (the review of revision 226 of plan Phase 4, task 8).
+  pub(super) message: MessageScan,
   /// Where the reader is.
   pub(super) stage: Stage,
   /// The record's sequence parameter set extensions passed over whole.
@@ -136,10 +166,19 @@ pub(crate) struct H264Header {
   pub(super) unit_end: usize,
   /// Whether a byte stream's walk met its first start code.
   pub(super) started: bool,
-  /// The kind of the NAL unit at the walk's place, whose header byte the walk judged before it waited for the unit's
-  /// bytes: the next call passes over the byte unexamined and takes the unit's kind from here, judging it no more (the
-  /// reviews of revisions 218 and 219 of plan Phase 4, task 8).
-  pub(super) judged: Option<Kind>,
+  /// What a byte stream's walk established of the bytes before its own.
+  pub(super) beginning: Beginning,
+  /// The header of the NAL unit at the walk's place, whose byte the walk judged before it waited for the unit's bytes:
+  /// the next call passes over the byte unexamined and takes the unit's header from here, judging it no more, and so
+  /// does a byte stream's walk that holds the unit, and the reading of a parameter set or an SEI NAL unit, which reads
+  /// its payload after it (the reviews of revisions 218, 219, 223 and 224 of plan Phase 4, task 8).
+  pub(super) judged: Option<UnitHeader>,
+  /// The header of the unit that a sample's walk passes over, or a record's walk at a sequence parameter set extension,
+  /// which counts once the unit is passed whole, its length lying within the sample or the record: its `nal_ref_idc`
+  /// is judged then, and an access unit delimiter starts the access unit again, so that a length that runs past the
+  /// end, which a stream may show only later, leaves both as they were, however the bytes came (the fuzz runs of
+  /// revisions 223 and 226 of plan Phase 4, task 8; the review of revision 226).
+  pub(super) passing: Option<UnitHeader>,
   /// In packet mode, where the walk resumes; a stream releases what it passed over, so the place is 0 there.
   pub(super) resume: usize,
 }
@@ -152,10 +191,20 @@ impl H264Header {
     self
   }
 
+  /// Whether the walk read its data from the start, so that its own sets are every candidate of the first picture
+  /// beside a configuration record's: a byte stream whose first start code follows other bytes than zero bytes, or
+  /// whose first unit is one that section 7.4.1.2.3 places after another, began within a unit or an access unit, and
+  /// one that passed coded slices over before its first sequence parameter set began within a sequence, whose sets came
+  /// before its bytes (`api.md` section 11.5; the reviews of revisions 227, 229, 230 and 232 of plan Phase 4, task 8).
+  pub(super) fn read_from_start(&self) -> bool {
+    !self.beginning.within && self.slices == 0
+  }
+
   /// Ends the reading at `stage`, keeping no place, so that a header keeps what it read whatever the deliveries were.
   pub(super) fn end(&mut self, stage: Stage) {
     (self.stage, self.remaining, self.zeros, self.unit_end, self.resume) = (stage, 0, 0, 0, 0);
     (self.escaped, self.extensions, self.judged) = (false, 0, None);
+    (self.passing, self.slice, self.message) = (None, SliceFields::default(), MessageScan::default());
   }
 }
 
@@ -167,8 +216,10 @@ impl Fields for H264Header {
     Self::default().with_format(format)
   }
 
-  /// The details' fields: the record's, the sets kept or counted, and the coded slices that a byte stream passed over,
-  /// which the details give too (the review of revision 215 of plan Phase 4, task 8).
+  /// The details' fields: the record's, the sets kept or counted, the coded slices that a byte stream passed over, and
+  /// the activation, its buffering-period message's identifier among it before a slice, which the details give too, so
+  /// that a sample of the message alone keeps it for the step that combines it with its record (the reviews of
+  /// revisions 215 and 227 of plan Phase 4, task 8).
   fn has_fields(&self) -> bool {
     self.record != H264ConfigurationRecordValues::default()
       || self.sets.sequence_count > 0
@@ -176,6 +227,8 @@ impl Fields for H264Header {
       || self.sets.omitted_sequences > 0
       || self.sets.omitted_pictures > 0
       || self.slices > 0
+      || self.activation.picture.is_some()
+      || self.activation.buffering_period().is_some()
   }
 
   fn needs_prefix(&self) -> bool {
@@ -190,12 +243,13 @@ impl Fields for H264Header {
   }
 
   /// A byte stream's parameter set held while its end is searched for: the bytes of it scanned, which the next call
-  /// passes over unexamined; or the header byte of a unit judged before a wait for the unit's bytes.
+  /// passes over unexamined; or the header byte of a unit judged before a wait for the unit's bytes, with the bytes of
+  /// a sample's first SEI NAL unit scanned after it.
   fn held_examined(&self) -> usize {
     if self.stage == Stage::Holding {
       self.remaining
     } else if self.judged.is_some() {
-      UNIT_HEADER_BYTES
+      UNIT_HEADER_BYTES.saturating_add(self.message.scanned())
     } else {
       0
     }
@@ -255,9 +309,9 @@ impl Fields for H264Header {
     ending: &Assembled<Self, ()>,
     bytes: &[u8],
     budget: &mut Budget,
-    stream: usize,
+    _stream: usize,
   ) -> Result<Mapped, Limit> {
-    super::map::mapped(self, ending, bytes, budget, stream)
+    super::map::mapped(self, ending, bytes, budget)
   }
 }
 
