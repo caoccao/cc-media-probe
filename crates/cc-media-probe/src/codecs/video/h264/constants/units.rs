@@ -181,6 +181,9 @@ pub(crate) const RECORD_LENGTH_BYTES: usize = 2;
 pub(crate) const PICTURE_COUNT_BYTES: usize = 1;
 /// The bytes of a NAL unit's header (section 7.3.1).
 pub(crate) const UNIT_HEADER_BYTES: usize = 1;
+/// The bits of a sequence parameter set before `seq_parameter_set_id`: `profile_idc`, the constraint flags with
+/// `reserved_zero_2bits`, and `level_idc`, of 8 bits each (section 7.3.2.1.1).
+pub(crate) const BITS_BEFORE_SEQUENCE_IDENTIFIER: u32 = 24;
 /// The fewest bits of `seq_parameter_set_extension_rbsp()` before its stop bit: `seq_parameter_set_id` and
 /// `aux_format_idc`, one bit each at their fewest, then `additional_extension_flag` (sections 7.3.2.1.2 and 9.1).
 pub(crate) const FEWEST_EXTENSION_BITS: u64 = 3;

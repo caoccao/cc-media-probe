@@ -376,7 +376,8 @@ impl Stream {
   /// short, so the state is not final (`api.md` section 6.4), and a protected header needs a protection, whose
   /// absence says that the stream declares none (section 6.3). The codec's details agree with the header state, as
   /// the second review of plan Phase 4, task 1, asked, which read a FLAC header identified as of an unsupported
-  /// version beside a streaminfo field.
+  /// version beside a streaminfo field. And a stream whose header state says that the report could not keep what the
+  /// header gave holds none of it, as the review of revision 244 of plan Phase 4, task 8, asked (`lost_header`).
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     use crate::completeness::HeaderState;
@@ -422,6 +423,9 @@ impl Stream {
         })
     }) {
       return Err(crate::details::DETAILS_STATE_MESSAGE);
+    }
+    if self.lost_its_header() && self.holds_its_header() {
+      return Err(super::constants::LOST_HEADER_MESSAGE);
     }
     let header_fits = (self.codec.has_every_candidate() || !self.header_status.is_final())
       && (self.protection.is_some() || !matches!(self.header_status.state(), HeaderState::Protected));

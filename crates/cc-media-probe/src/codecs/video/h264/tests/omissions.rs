@@ -23,10 +23,10 @@
 //! beside an activated set that the walk read and did not keep.
 
 use super::super::activation::Comparison;
+use super::super::candidates::Candidates;
 use super::super::constants::CONTENT_POOL_BYTES;
 use super::super::contents::{StandIn, Standing};
 use super::super::rbsp::content;
-use super::super::resolution::Candidates;
 use super::super::{Binding, Format, H264Header};
 use super::builders::{decoder_sequence, joined, message, plain_sequence, sequence_unit, slice};
 use super::exact::noted;

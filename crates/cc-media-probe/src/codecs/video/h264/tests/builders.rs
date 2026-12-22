@@ -252,12 +252,7 @@ pub(super) fn joined(binding: Binding, record: &[u8], sample: Option<&[u8]>) -> 
   };
   let unit = sample.map(|bytes| parsed(samples, bytes));
   let mut budget = Budget::new(&Limits::new());
-  combined(
-    &record_header,
-    &record_ending,
-    record,
-    unit.as_ref().map(|(header, ending)| (header, ending)),
-    &mut budget,
-  )
-  .unwrap()
+  let unit = unit.as_ref().map(|(header, ending)| (header, ending));
+  let (state, mapped) = combined(&record_header, &record_ending, record, unit, &mut budget);
+  (state, mapped.unwrap())
 }

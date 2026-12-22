@@ -52,6 +52,12 @@ pub const UNKNOWN_ENTITY_MESSAGE: &str = "a resolved location names an entity th
 #[cfg(feature = "serde")]
 pub const SHORTFALL_MESSAGE: &str = "a record of the report states a shortfall that its completeness does not record";
 
+/// The message of a report whose reasons of the headers do not follow the header states of the streams that they name
+/// (`api.md` section 5.4).
+#[cfg(feature = "serde")]
+pub const HEADER_REASONS_MESSAGE: &str = "a reason of the headers contradicts the header state of the stream that it \
+                                          names";
+
 /// The message of a section that was not requested and holds results (`api.md` section 4.3).
 #[cfg(feature = "serde")]
 pub const SKIPPED_SECTION_MESSAGE: &str = "a section that was not requested holds results";

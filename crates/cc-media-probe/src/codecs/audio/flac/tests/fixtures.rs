@@ -24,9 +24,9 @@ use cc_media_probe_testkit::fixture::{Fixture, names};
 
 use super::support::{BOX, PACKETS};
 use crate::Rational;
-use crate::codecs::audio::flac::{FlacFinding, Input, audio_header, details};
+use crate::codecs::audio::flac::{FlacFinding, Input};
 use crate::codecs::{Assembled, AudioHeader, CodecFinding, Outcome};
-use crate::details::{CodecDetails, FlacDetails};
+use crate::details::FlacDetails;
 use crate::fuzzing_entry_points::{Target, encode, run};
 use crate::model::Speaker;
 
@@ -59,10 +59,7 @@ fn read(input: Input, bytes: &[u8]) -> (Outcome<(), ()>, AudioHeader, Vec<CodecF
     Outcome::UnsupportedVersion => (Assembled::UnsupportedVersion, Outcome::UnsupportedVersion),
     other => panic!("{other:?}"),
   };
-  let (audio, findings) = audio_header(&ending, &result.established);
-  let CodecDetails::Flac(flac) = details(&result.established) else {
-    panic!()
-  };
+  let (audio, findings, flac) = super::support::given(&ending, &result.established);
   (outcome, audio, findings, flac)
 }
 

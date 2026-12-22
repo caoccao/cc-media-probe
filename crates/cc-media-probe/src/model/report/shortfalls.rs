@@ -43,7 +43,8 @@
 //! (`crate::source::requests_agree`); and the reason of each entry not opened and of each header state is kept, the
 //! first reason of its part, or counted among the omitted reasons, with a limit that a header state's reason names
 //! among the exhausted ones (`super::header_reasons`, fourth review), and paired with the part that it stopped
-//! first (fifth review).
+//! first (fifth review). The reasons of the headers follow the header state of the stream that each names
+//! (`header_reasons_follow`; the review of revision 244 of plan Phase 4, task 8).
 //!
 //! The usage states the companion lookup that ran, so, as the maintainer chose at the seventh review of that part,
 //! which read companion requests counted beside companions not applicable, companions that are not applicable or
@@ -53,8 +54,8 @@
 use std::collections::HashSet;
 
 use super::MediaReport;
-use super::constants::{LOOKUP_USAGE_MESSAGE, SHORTFALL_MESSAGE, UNCOUNTED_REASON_MESSAGE};
-use super::header_reasons::{header_reasons_not_kept, header_reasons_stopped};
+use super::constants::{HEADER_REASONS_MESSAGE, LOOKUP_USAGE_MESSAGE, SHORTFALL_MESSAGE, UNCOUNTED_REASON_MESSAGE};
+use super::header_reasons::{header_reasons_follow, header_reasons_not_kept, header_reasons_stopped};
 use crate::completeness::{CompanionStatus, Part, Shortfall, omitted_at_least};
 use crate::model::{Protection, ProtectionDeclaration, ProtectionScope, ReferenceKind, Stream, TagSet, TargetScope};
 use crate::source::{REQUEST_REASON_MESSAGE, SourceEntry, SourceRole, request_reasons_not_kept, requests_agree};
@@ -81,6 +82,9 @@ pub(super) fn check_shortfalls(report: &MediaReport) -> Result<(), &'static str>
   let reasons = completeness.reasons().iter().chain(record.first_reasons());
   if !requests_agree(&report.sources, reasons) {
     return Err(REQUEST_REASON_MESSAGE);
+  }
+  if !header_reasons_follow(report) {
+    return Err(HEADER_REASONS_MESSAGE);
   }
   let counted = omitted_at_least(completeness)
     .saturating_add(request_reasons_not_kept(&report.sources, completeness))

@@ -23,33 +23,61 @@
 //! A value that the specification forbids leaves the header parsed and the details keep it as stored, while a
 //! normalized field that would come from it is withheld, with a warning, as the maintainer chose on 2026-12-10.
 
+use super::super::layout::laid_out;
 use super::constants::{DEFAULT_LAYOUTS, MINIMUM_BITS_PER_SAMPLE, MINIMUM_BLOCK_SIZE};
+use super::details::details;
 use super::finding::FlacFinding;
 use super::types::Continuation;
-use crate::Rational;
-use crate::codecs::{Assembled, AudioHeader, CodecFinding};
+use crate::codecs::reading::Mapped;
+use crate::codecs::{Assembled, AudioHeader, CodecFinding, VideoHeader};
 use crate::details::FlacValues;
+use crate::input::Budget;
 use crate::model::{ChannelLayout, ChannelPosition};
+use crate::{Limit, Rational};
 
-/// The normalized audio fields and the findings of the header whose search ended with `ending`, its parser having
-/// established `established`.
-pub(crate) fn audio_header(
+/// The normalized audio fields, the findings and the details of the header whose search ended with `ending`, its
+/// parser having established `established`: kept whole or not at all, as every codec's are (`Fields::mapped`), with
+/// each position of the channel layout charged to the retained data, which the review of revision 244 of plan Phase 4,
+/// task 8, found uncharged.
+pub(crate) fn mapped(
   ending: &Assembled<Continuation, ()>,
   established: &Continuation,
-) -> (AudioHeader, Vec<CodecFinding>) {
+  budget: &mut Budget,
+) -> Result<Mapped, Limit> {
+  budget.keep_whole(|budget| {
+    let (audio, findings) = audio_header(ending, established, budget)?;
+    Ok(Mapped {
+      audio,
+      video: VideoHeader::default(),
+      details: details(established),
+      findings,
+    })
+  })
+}
+
+/// The normalized audio fields and the findings.
+fn audio_header(
+  ending: &Assembled<Continuation, ()>,
+  established: &Continuation,
+  budget: &mut Budget,
+) -> Result<(AudioHeader, Vec<CodecFinding>), Limit> {
   match ending {
-    Assembled::Parsed(header) => mapped(header, true),
-    Assembled::PartiallyParsedByDesign(()) | Assembled::Ended { .. } => mapped(established, false),
-    Assembled::Malformed => (AudioHeader::default(), Vec::new()),
-    Assembled::UnsupportedVersion => (
+    Assembled::Parsed(header) => fields(header, true, budget),
+    Assembled::PartiallyParsedByDesign(()) | Assembled::Ended { .. } => fields(established, false, budget),
+    Assembled::Malformed => Ok((AudioHeader::default(), Vec::new())),
+    Assembled::UnsupportedVersion => Ok((
       AudioHeader::default(),
       vec![CodecFinding::ConfigurationVersionUnsupported],
-    ),
+    )),
   }
 }
 
 /// The fields and findings of `state`, whose every metadata block was read where `every_block` says so.
-fn mapped(state: &Continuation, every_block: bool) -> (AudioHeader, Vec<CodecFinding>) {
+fn fields(
+  state: &Continuation,
+  every_block: bool,
+  budget: &mut Budget,
+) -> Result<(AudioHeader, Vec<CodecFinding>), Limit> {
   let values = &state.values;
   let mut findings = Vec::new();
   if values.configuration_flags.is_some_and(|flags| flags != 0) {
@@ -77,7 +105,7 @@ fn mapped(state: &Continuation, every_block: bool) -> (AudioHeader, Vec<CodecFin
   let sample_count = values
     .total_interchannel_samples
     .filter(|&total| total > 0 && sample_rate.is_some());
-  let channel_layout = channel_layout(state, every_block, &mut findings);
+  let channel_layout = channel_layout(state, every_block, &mut findings, budget)?;
   let audio = AudioHeader {
     sample_rate,
     channel_count,
@@ -86,7 +114,7 @@ fn mapped(state: &Continuation, every_block: bool) -> (AudioHeader, Vec<CodecFin
     sample_count,
     ..AudioHeader::default()
   };
-  (audio, findings.into_iter().map(CodecFinding::Flac).collect())
+  Ok((audio, findings.into_iter().map(CodecFinding::Flac).collect()))
 }
 
 /// Whether the streaminfo's block sizes break the rule that both lie from 16 to 65535 and the minimum does not exceed
@@ -102,8 +130,14 @@ fn block_sizes_forbidden(values: &FlacValues) -> bool {
 
 /// The channel layout (field guide section 5.6): a valid `WAVEFORMATEXTENSIBLE_CHANNEL_MASK` of the Vorbis comment
 /// block, and otherwise the default assignment for the count (RFC 9639 section 9.1.3), only once every block was read
-/// without a mask field. A comment that breaks a rule gives none, with its finding.
-fn channel_layout(state: &Continuation, every_block: bool, findings: &mut Vec<FlacFinding>) -> Option<ChannelLayout> {
+/// without a mask field. A comment that breaks a rule gives none, with its finding. Each position kept is charged to the
+/// retained data.
+fn channel_layout(
+  state: &Continuation,
+  every_block: bool,
+  findings: &mut Vec<FlacFinding>,
+  budget: &mut Budget,
+) -> Result<Option<ChannelLayout>, Limit> {
   let comments = &state.comments;
   let broken = [
     (comments.damaged, FlacFinding::VorbisCommentDamaged),
@@ -119,29 +153,29 @@ fn channel_layout(state: &Continuation, every_block: bool, findings: &mut Vec<Fl
       usable = false;
     }
   }
-  let channels_minus_one = state.values.number_of_channels_minus_one?;
-  if !usable {
-    return None;
-  }
+  let Some(channels_minus_one) = state.values.number_of_channels_minus_one.filter(|_| usable) else {
+    return Ok(None);
+  };
+  let channels = u16::from(channels_minus_one).saturating_add(1);
   match state.values.channel_mask {
     Some(mask) => {
-      let positions = ChannelLayout::mask_positions(mask, u16::from(channels_minus_one).saturating_add(1));
-      if positions.is_err() {
+      let Ok(positions) = ChannelLayout::mask_positions(mask, channels) else {
         findings.push(FlacFinding::ChannelMaskUnusable);
-      }
-      positions
-        .ok()
-        .map(|positions| ChannelLayout::of_positions(positions.collect()))
+        return Ok(None);
+      };
+      laid_out(usize::from(channels), positions, budget).map(Some)
     }
-    None if every_block => {
-      let speakers = DEFAULT_LAYOUTS.get(usize::from(channels_minus_one))?;
-      let positions = speakers.iter().map(|speaker| {
-        speaker
-          .clone()
-          .map_or_else(ChannelPosition::without_assignment, ChannelPosition::at_speaker)
-      });
-      Some(ChannelLayout::of_positions(positions.collect()))
-    }
-    None => None,
+    None => DEFAULT_LAYOUTS
+      .get(usize::from(channels_minus_one))
+      .filter(|_| every_block)
+      .map(|speakers| {
+        let positions = speakers.iter().map(|speaker| {
+          speaker
+            .clone()
+            .map_or_else(ChannelPosition::without_assignment, ChannelPosition::at_speaker)
+        });
+        laid_out(speakers.len(), positions, budget)
+      })
+      .transpose(),
   }
 }

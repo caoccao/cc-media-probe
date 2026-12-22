@@ -169,7 +169,9 @@ pub(crate) trait Fields: BuildDetails + MapHeader + Clone + Default + Eq {
     Ok(())
   }
 
-  /// Only intact syntax contributes fields. The details retain even a malformed header's prefix.
+  /// Only intact syntax contributes fields. The details retain even a malformed header's prefix. Where a limit refuses
+  /// any of it, none is kept, no charge is left, the limit is marked exhausted, and the header ends as
+  /// `Assembled::not_kept` says.
   fn mapped(
     &self,
     ending: &Assembled<Self, ()>,
@@ -177,14 +179,10 @@ pub(crate) trait Fields: BuildDetails + MapHeader + Clone + Default + Eq {
     budget: &mut Budget,
     stream: usize,
   ) -> Result<Mapped, Limit> {
-    let before = budget.usage().retained_data();
-    self.build(ending, bytes, budget, stream).inspect_err(|_| {
-      let unused = budget.usage().retained_data().saturating_sub(before);
-      budget.release_retained(unused);
-    })
+    budget.keep_whole(|budget| self.build(ending, bytes, budget, stream))
   }
 
-  /// A failure to retain any field releases all charges of the unfinished mapping in `mapped`.
+  /// The mapping, which `mapped` keeps whole or not at all.
   fn build(
     &self,
     ending: &Assembled<Self, ()>,

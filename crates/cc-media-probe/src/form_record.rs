@@ -30,8 +30,9 @@
 
 /// Defines a record of the form: its attributes, its name with at most one type parameter, and its fields, each
 /// with its attributes. After the definition, `pairs` names each field of a value with its provenance, which reading
-/// requires together (`json-output.md` section 7.1), and a `check`, a function of the record that returns its
-/// message as an error, runs on every value read. Both hold alone as inside a report (`api.md` section 3.3).
+/// requires together (`json-output.md` section 7.1) and which tells whether a codec header gave one of them
+/// (`crate::form::HeaderGiven`), and a `check`, a function of the record that returns its message as an error, runs on
+/// every value read. Both hold alone as inside a report (`api.md` section 3.3).
 macro_rules! form_record {
   (
     $(#[$attribute:meta])*
@@ -60,6 +61,14 @@ macro_rules! form_record {
           $name { $($field),* }
         }
       }
+
+      $(
+        impl $crate::form::HeaderGiven for $name {
+          fn header_given(&self) -> bool {
+            $crate::form::any_header_given([$(&self.$provenance),*])
+          }
+        }
+      )?
 
       impl<'input $(, $parameter: serde::Deserialize<'input>)?> $crate::form::ReadAlone<'input>
         for $name $(<$parameter>)?

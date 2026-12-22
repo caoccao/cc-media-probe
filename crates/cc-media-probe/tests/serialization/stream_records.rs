@@ -30,7 +30,7 @@ use serde_json::{Value, json};
 
 use crate::fixtures::{report, stream, with};
 
-fn reads(report: &Value) -> bool {
+pub(super) fn reads(report: &Value) -> bool {
   serde_json::from_value::<MediaReport>(report.clone()).is_ok()
 }
 
@@ -39,13 +39,13 @@ pub(super) fn reads_stream(stream: &Value) -> bool {
 }
 
 /// A report of that format with those streams.
-fn report_of(format: &str, streams: &[&Value]) -> Value {
+pub(super) fn report_of(format: &str, streams: &[&Value]) -> Value {
   let streams = streams.iter().map(|stream| (*stream).clone()).collect();
   with(with(report("1.0"), "format", json!(format)), "streams", streams)
 }
 
 /// A reason of the headers of that stream.
-fn headers(index: usize, reason: &Value) -> Value {
+pub(super) fn headers(index: usize, reason: &Value) -> Value {
   json!({ "part": "headers", "stream": index, "reason": reason })
 }
 

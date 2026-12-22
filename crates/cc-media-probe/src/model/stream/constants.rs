@@ -64,6 +64,12 @@ pub const TIMECODE_MESSAGE: &str = "a timecode's nominal rate is 0";
 #[cfg(feature = "serde")]
 pub const KIND_INFORMATION_MESSAGE: &str = "a stream's video, audio or subtitle information does not match its kind";
 
+/// The message of a stream that holds what its codec header gave beside a state that says that the report could not keep
+/// it (`api.md` section 5.4).
+#[cfg(feature = "serde")]
+pub const LOST_HEADER_MESSAGE: &str = "a stream holds what its codec header gave beside a header state that says that \
+                                       the report could not keep it";
+
 /// The message of a stream whose header state is final while a description that its codec needs is missing, or is
 /// protected beside no protection (`api.md` sections 6.3 and 6.4).
 #[cfg(feature = "serde")]

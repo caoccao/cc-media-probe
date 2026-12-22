@@ -16,22 +16,24 @@
 */
 
 //! The FLAC codec header's mapping to the normalized model (field guide section 5.6) and its details: each field,
-//! the channel layout from the mask or the default assignment, and the values that RFC 9639 forbids.
+//! the channel layout from the mask or the default assignment, each of its positions charged to the retained data, and
+//! the values that RFC 9639 forbids.
 
-use super::support::{PACKETS, STREAM, block, comment, streaminfo, whole_packet};
-use crate::codecs::audio::flac::{Continuation, FlacFinding, audio_header, details, parse};
+use super::support::{PACKETS, STREAM, block, comment, given, streaminfo, whole_packet};
+use crate::codecs::audio::flac::{Continuation, FlacFinding, parse};
 use crate::codecs::{Assembled, AudioHeader, CodecFinding, Context, Outcome};
 use crate::completeness::{Identification, Reason, ReasonKind};
-use crate::details::CodecDetails;
+use crate::input::{Budget, POSITION_CHARGE};
 use crate::model::{ChannelLayout, Speaker};
-use crate::{Limit, Rational};
+use crate::{Limit, Limits, Rational};
 
 /// The mapping of the parsed header of `bytes`, a whole packet of metadata blocks.
 fn mapped(bytes: &[u8]) -> (AudioHeader, Vec<CodecFinding>) {
   let Outcome::Parsed(header) = whole_packet(PACKETS, bytes).outcome else {
     panic!("{bytes:02x?}")
   };
-  audio_header(&Assembled::Parsed(header), &header)
+  let (audio, findings, _) = given(&Assembled::Parsed(header), &header);
+  (audio, findings)
 }
 
 /// A comment's fields, a block after it where one follows, and the finding that they give.
@@ -139,6 +141,45 @@ fn gives_the_default_assignment_of_each_count_with_mono_centered_and_the_surroun
 }
 
 #[test]
+fn the_retained_data_keeps_each_position_of_a_layout_or_nothing_of_the_header() {
+  // The default assignment of each count, and a mask of one speaker among eight channels.
+  let mut masked = channels(7, false);
+  masked.extend(comment(true, &[b"WAVEFORMATEXTENSIBLE_CHANNEL_MASK=0x8"]));
+  let mut cases: Vec<(Vec<u8>, u64)> = (0..8)
+    .map(|minus_one| (channels(minus_one, true), u64::from(minus_one) + 1))
+    .collect();
+  cases.push((masked, 8));
+  for (bytes, positions) in cases {
+    let Outcome::Parsed(header) = whole_packet(PACKETS, &bytes).outcome else {
+      panic!("{bytes:02x?}")
+    };
+    let within = |retained: u64| {
+      let mut budget = Budget::new(&Limits::new().with_retained_data(retained));
+      let mapped = crate::codecs::audio::flac::mapped(&Assembled::Parsed(header), &header, &mut budget);
+      (mapped, budget)
+    };
+    let charge = positions * POSITION_CHARGE;
+    let (whole, budget) = within(charge);
+    assert_eq!(
+      speakers(whole.unwrap().audio.channel_layout.as_ref()).len() as u64,
+      positions
+    );
+    assert_eq!(
+      (budget.usage().retained_data(), budget.exhausted()),
+      (charge, Vec::new())
+    );
+    for retained in [0, charge - 1] {
+      let (refused, budget) = within(retained);
+      assert_eq!(refused.err(), Some(Limit::RetainedData), "{positions} {retained}");
+      assert_eq!(
+        (budget.usage().retained_data(), budget.exhausted()),
+        (0, vec![Limit::RetainedData])
+      );
+    }
+  }
+}
+
+#[test]
 fn a_mask_overrides_the_default_and_a_comment_that_breaks_a_rule_gives_no_layout() {
   let with = |fields: &[&[u8]], extra: Option<Vec<u8>>| {
     let mut bytes = channels(3, false);
@@ -217,11 +258,11 @@ fn a_header_cut_before_its_last_block_gives_no_default_but_keeps_a_mask_read_who
     fields: true,
     attempted: true,
   };
-  let (audio, _) = audio_header(&ended, &established);
+  let (audio, ..) = given(&ended, &established);
   assert_eq!((audio.channel_count, audio.channel_layout), (Some(2), None));
   bytes.extend(comment(false, &[b"WAVEFORMATEXTENSIBLE_CHANNEL_MASK=0x3"]));
   let established = parse(STREAM, Context::default(), &bytes, Continuation::default(), true).established;
-  let (audio, _) = audio_header(&ended, &established);
+  let (audio, ..) = given(&ended, &established);
   assert_eq!(
     speakers(audio.channel_layout.as_ref()),
     [Some(Speaker::FrontLeft), Some(Speaker::FrontRight)]
@@ -239,7 +280,7 @@ fn a_header_cut_before_its_last_block_gives_no_default_but_keeps_a_mask_read_who
     for (input, context) in [(STREAM, Context::default()), (PACKETS, unfinished)] {
       let established = parse(input, context, &cut_short, Continuation::default(), false).established;
       assert_eq!(established.comments.blocks, 2, "{cut}");
-      let (audio, findings) = audio_header(&ended, &established);
+      let (audio, findings, _) = given(&ended, &established);
       assert_eq!(audio.channel_layout, None, "{cut}");
       assert_eq!(
         findings,
@@ -289,19 +330,14 @@ fn a_malformed_header_gives_no_field_and_another_version_its_finding_while_the_d
   bytes.extend(block(127, true, &[]));
   let result = whole_packet(PACKETS, &bytes);
   assert_eq!(result.outcome, Outcome::Malformed);
-  assert_eq!(
-    audio_header(&Assembled::Malformed, &result.established),
-    (AudioHeader::default(), Vec::new())
-  );
-  let CodecDetails::Flac(flac) = details(&result.established) else {
-    panic!()
-  };
+  let (audio, findings, flac) = given(&Assembled::Malformed, &result.established);
+  assert_eq!((audio, findings), (AudioHeader::default(), Vec::new()));
   assert_eq!(
     (flac.sample_rate(), flac.maximum_block_size()),
     (Some(44_100), Some(4096))
   );
   let unsupported = whole_packet(super::support::BOX, &[2, 0, 0, 0]);
-  let (audio, findings) = audio_header(&Assembled::UnsupportedVersion, &unsupported.established);
+  let (audio, findings, flac) = given(&Assembled::UnsupportedVersion, &unsupported.established);
   assert_eq!(
     (audio, findings),
     (
@@ -309,9 +345,6 @@ fn a_malformed_header_gives_no_field_and_another_version_its_finding_while_the_d
       vec![CodecFinding::ConfigurationVersionUnsupported]
     )
   );
-  let CodecDetails::Flac(flac) = details(&unsupported.established) else {
-    panic!()
-  };
   assert_eq!((flac.configuration_version(), flac.sample_rate()), (Some(2), None));
   assert_eq!(
     Assembled::<Continuation, ()>::UnsupportedVersion

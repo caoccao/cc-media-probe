@@ -22,7 +22,6 @@
 //! task 8). A sample mapped alone lacks the record that its stream has, so it never holds every candidate; a byte
 //! stream has no record.
 
-use super::details::Lists;
 use super::parser::{Binding, Format, H264Header};
 use super::resolution::{Read, Resolution, Walk, resolve};
 
@@ -105,14 +104,15 @@ impl<'source> Source<'source> {
     self.every_candidate() && self.walk.is_none_or(|walk| walk.sets.omitted_sequences == 0)
   }
 
-  /// The resolution of the first picture's activation among `lists`, the candidates kept.
-  pub(super) fn resolution(&self, lists: &Lists<'_>) -> Resolution {
+  /// The resolution of the first picture's activation among the candidates kept (`candidates`), which charges nothing.
+  pub(super) fn resolution(&self) -> Resolution {
     let Some(walk) = self.walk else {
       return Resolution::default();
     };
+    let (record_sequences, record_pictures) = self.record_counts();
     let own = Walk {
-      record_sequences: lists.record_sequences,
-      record_pictures: lists.record_pictures,
+      record_sequences,
+      record_pictures,
       activation: &walk.activation,
       omitted_sequences: &walk.sets.omitted_sequence_identifiers,
       omitted_pictures: &walk.sets.omitted_picture_identifiers,
@@ -123,6 +123,6 @@ impl<'source> Source<'source> {
       every_candidate: self.every_candidate(),
       linked: self.linked(),
     };
-    resolve(lists, &own, read)
+    resolve(self, &own, read)
   }
 }

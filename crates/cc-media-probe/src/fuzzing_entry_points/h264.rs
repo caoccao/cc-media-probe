@@ -18,18 +18,19 @@
 //! The route of the H.264 target that a container's walk takes (plan Phase 4, task 8, part 8b; test kit section 6): a
 //! configuration record read whole beside its first sample, read in the framing that the context gives, joined by the
 //! step that combines them, whose mapping must fit the state that the step gives, and whose declared fields must hold
-//! a value; the route's outcome is the state that the step gives.
+//! a value; the state must stand where the retained data lacks a byte of the mapping, or fall short for that limit
+//! alone (the review of revision 243); the route's outcome is the state that the step gives.
 
 use super::constants::{H264_LINKED_TRACK, H264_RECORD_LENGTH_BYTES, H264_SAMPLE_LENGTH_SIZE, MISMATCH};
 use super::encoding::decode_context;
-use super::records::whole;
+use super::records::{refusal_holds, whole};
 use super::video::h264_holds;
 use super::{Parser, Reached};
-use crate::Limits;
 use crate::codecs::reading::Mapped;
 use crate::codecs::video::h264::{self, Binding, H264Header};
 use crate::codecs::{Assembled, Context, DeclaredField, Framing, Outcome};
 use crate::input::Budget;
+use crate::{Limit, Limits};
 
 /// Runs `rest`, a context and its payload: the record's binding, `avc1`'s where its first byte is 0, that of a track
 /// beside a linked parameter-set track where it is 2, and `avc3`'s otherwise, the record's length in two bytes, the
@@ -78,17 +79,25 @@ pub(super) fn record_with_sample(rest: &[u8], parser: Parser) -> Reached {
   );
   // A payload that ends with its record is a stream without a sample, as an initialization segment is.
   let unit = (!sample.is_empty()).then(|| whole::<H264Header>(sample_input, sample_context, sample));
-  let combined = h264::combined(
-    &record,
-    &record_ending,
-    record_bytes,
-    unit.as_ref().map(|(header, ending, _)| (header, ending)),
-    &mut budget,
-  );
-  let Ok((state, mapped)) = combined else {
-    return Reached::at(parser, MISMATCH, Vec::new());
+  let combined = |budget: &mut Budget| {
+    let unit = unit.as_ref().map(|(header, ending, _)| (header, ending));
+    h264::combined(&record, &record_ending, record_bytes, unit, budget)
   };
-  if !h264_holds(&mapped, &state, parser) || !declared_holds(&mapped) {
+  let (state, mapped) = combined(&mut budget);
+  let holds = mapped.is_ok_and(|mapped| h264_holds(&mapped, &state, parser) && declared_holds(&mapped));
+  let mut settled = None;
+  let returned = refusal_holds(&budget, |budget| {
+    let (state, mapped) = combined(budget);
+    settled = Some(state);
+    mapped
+  });
+  let refused = budget.usage().retained_data() > 0;
+  let expected = if refused {
+    state.clone().not_kept(Limit::RetainedData)
+  } else {
+    state.clone()
+  };
+  if !holds || !returned || settled != Some(expected) {
     return Reached::at(parser, MISMATCH, Vec::new());
   }
   // The combined state is the route's outcome: the sample can make the record's state malformed, or leave the header

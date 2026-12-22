@@ -26,12 +26,26 @@
 //! - **Its record.** The reason is kept among the reasons of the headers with the stream, or is the record's first
 //!   reason of the headers, or was counted among the omitted reasons, as a source entry's reason is
 //!   (`crate::source::request_reasons_not_kept`).
+//! - **Its order.** The reasons of the headers that name a stream follow its state (`header_reasons_follow`), as the
+//!   review of revision 244 of plan Phase 4, task 8, asked, which read a parsed header beside a reason of its stream, a
+//!   header that the report could not keep beside its codec details, and the limit that refused a header's fields
+//!   before the reason that had ended its search.
 //!
 //! A state of a newer version is not checked, since only its version knows what its reason records.
 
 use super::MediaReport;
-use crate::completeness::{HeaderState, Part, PartReason, Reason, stated_reasons_not_kept};
+use crate::Limit;
+use crate::completeness::{HeaderState, Part, PartReason, Reason, STORAGE_LIMITS, stated_reasons_not_kept};
 use crate::model::Stream;
+
+/// What a reason of the headers says of the stream that it names.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Told {
+  /// The header's own reason, which its state holds.
+  Own,
+  /// The limit that refused the fields of a header that already had a reason of its own.
+  Refusal,
+}
 
 /// The reason of each stream's header state of this version, with the stream's index.
 fn header_reasons(streams: &[Stream]) -> impl Iterator<Item = (usize, &Reason)> {
@@ -58,4 +72,74 @@ pub(super) fn header_reasons_not_kept(report: &MediaReport) -> u64 {
     PartReason::stream,
     header_reasons(&report.streams),
   )
+}
+
+/// Whether the reasons of the headers follow the header states of the streams that they name (`api.md` section 5.4):
+///
+/// - a stream whose state is final has none, since its headers fell short of nothing;
+/// - a state that holds a reason gives it first, so it is the record's first reason of the headers where that names the
+///   stream, and it comes first, once, among the stream's reasons that the list keeps, in the order recorded;
+/// - one reason more can follow, of a header cut short with fields read or malformed: the storage limit that refused
+///   those fields, whose stream then holds nothing that its header alone gives. Where the state itself says that the
+///   report could not keep them, there is none.
+///
+/// A reason that names no stream is of the headers as a whole. A state or a reason of a newer version is not checked,
+/// and neither is a stream whose state holds no reason, whose turn never came or whose header is compressed.
+pub(super) fn header_reasons_follow(report: &MediaReport) -> bool {
+  let completeness = &report.completeness;
+  let first = completeness.record().first_reason(&Part::Headers);
+  if !first
+    .and_then(|first| told(report, first))
+    .is_none_or(|(_, told)| told == Some(Told::Own))
+  {
+    return false;
+  }
+  let mut last: Vec<Option<Told>> = vec![None; report.streams.len()];
+  completeness
+    .reasons()
+    .iter()
+    .filter(|reason| *reason.part() == Part::Headers)
+    .filter_map(|reason| told(report, reason))
+    .all(|(stream, told)| {
+      last.get_mut(stream).is_some_and(|last| match (*last, told) {
+        (None, Some(_)) | (Some(Told::Own), Some(Told::Refusal)) => {
+          *last = told;
+          true
+        }
+        _ => false,
+      })
+    })
+}
+
+/// The stream that `reason`, one of the headers, names, with what it says of it, `None` where that contradicts the
+/// stream's header state; and nothing where the reason is not checked.
+fn told(report: &MediaReport, reason: &PartReason) -> Option<(usize, Option<Told>)> {
+  let stream = report.streams.get(reason.stream()?)?;
+  let (status, reason) = (stream.header_status(), reason.reason());
+  if matches!(status.state(), HeaderState::Unrecognized(_)) || reason.is_newer() {
+    return None;
+  }
+  if status.is_final() {
+    return Some((stream.index(), None));
+  }
+  let own = status.reason().filter(|own| !own.is_newer())?;
+  let told = if reason.same_apart_from_detail(own) {
+    Some(Told::Own)
+  } else {
+    refused(stream, reason.exhausted_limit()).then_some(Told::Refusal)
+  };
+  Some((stream.index(), told))
+}
+
+/// Whether `limit` can have refused the fields of the stream's header, whose state gives another reason: a storage
+/// limit, beside a header that gave fields and a stream that holds none of them.
+fn refused(stream: &Stream, limit: Option<&Limit>) -> bool {
+  let gave_fields = matches!(
+    stream.header_status().state(),
+    HeaderState::PartiallyParsedForLackOfBytes | HeaderState::Malformed
+  );
+  limit.is_some_and(|limit| STORAGE_LIMITS.contains(limit))
+    && gave_fields
+    && !stream.lost_its_header()
+    && !stream.holds_its_header()
 }

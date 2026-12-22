@@ -19,16 +19,22 @@
 //! target's input encoding and runs the FLAC codec header's parser over bytes in memory: one call, whose outcome by
 //! name is the target's, then the same bytes through the header assembler one byte a delivery (`assembled.rs`), and
 //! the mapping and the details of what the call ended with, as plan Phase 4, task 1, added them, as the maintainer
-//! chose on 2026-12-10, so that the target is their caller until a container of the published build carries FLAC.
+//! chose on 2026-12-10, so that the target is their caller until a container of the published build carries FLAC. The
+//! mapping then runs again with a retained data one byte short, which must refuse it whole, as every codec's does
+//! (`records.rs`; the review of revision 244 of plan Phase 4, task 8).
 
 use super::assembled::assembled_agrees;
 use super::constants::MISMATCH;
 use super::encoding::decode_flac;
 use super::reached::{Parser, Reached};
-use crate::codecs::audio::flac::{Continuation, FlacCodec, MINIMUM_BITS_PER_SAMPLE, audio_header, details, parse};
+use super::records::refusal_holds;
+use crate::Limits;
+use crate::codecs::audio::flac::{Continuation, FlacCodec, MINIMUM_BITS_PER_SAMPLE, mapped, parse};
+use crate::codecs::reading::Mapped;
 use crate::codecs::{Assembled, HeaderParser, Outcome, ParseResult};
 use crate::completeness::{Reason, ReasonKind};
 use crate::details::{CodecDetails, FlacValues};
+use crate::input::Budget;
 
 /// The FLAC codec's entry point: the input is a representation's code, the context, and the bytes of one whole packet,
 /// of the length that the context states, or of a stream to its end, whose context states 0. The parser reads them in
@@ -52,7 +58,7 @@ pub fn flac_codec(input: &[u8]) -> Reached {
 /// unsupported version stands beside another version and no field after it, in every build, as the review of
 /// revision 164 asked, since the check of the header status needs the `serde` feature; a channel layout has a
 /// position for each channel; a bit depth is one that FLAC supports; a sample count stands only beside a sample rate;
-/// and every finding has a dotted code of its family.
+/// every finding has a dotted code of its family; and the retained data keeps the mapping whole or not at all.
 fn mapping_holds(result: &ParseResult<Continuation, (), Continuation>) -> bool {
   let ending = match result.outcome {
     Outcome::Parsed(header) => Assembled::Parsed(header),
@@ -65,10 +71,17 @@ fn mapping_holds(result: &ParseResult<Continuation, (), Continuation>) -> bool {
       attempted: true,
     },
   };
-  let (audio, findings) = audio_header(&ending, &result.established);
-  let CodecDetails::Flac(flac) = details(&result.established) else {
+  let mut budget = Budget::new(&Limits::new().with_retained_data(u64::MAX));
+  let Ok(Mapped {
+    audio,
+    details: CodecDetails::Flac(flac),
+    findings,
+    ..
+  }) = mapped(&ending, &result.established, &mut budget)
+  else {
     return false;
   };
+  let refused_whole = refusal_holds(&budget, |budget| mapped(&ending, &result.established, budget));
   let kept = flac.sample_rate() == result.established.values.sample_rate
     && flac.channel_mask() == result.established.values.channel_mask
     && flac.configuration_version() == result.established.values.configuration_version;
@@ -88,7 +101,8 @@ fn mapping_holds(result: &ParseResult<Continuation, (), Continuation>) -> bool {
   let status_fits = flac.fits_status(&ending.status());
   #[cfg(not(feature = "serde"))]
   let status_fits = true;
-  kept && version_read && layout_fits && depth_supported && count_beside_rate && codes_dotted && status_fits
+  let fields_fit = layout_fits && depth_supported && count_beside_rate;
+  kept && version_read && fields_fit && codes_dotted && status_fits && refused_whole
 }
 
 /// Whether the configuration version of the values that `outcome` stands beside is one that this version gives:

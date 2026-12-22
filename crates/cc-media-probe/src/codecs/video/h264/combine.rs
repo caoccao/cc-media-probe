@@ -29,9 +29,13 @@
 //! work"; the review of revision 242). A first sample compressed with zlib, in a build without the feature `zlib` or
 //! beyond the decompressed output, is one whose walk ended before its first byte, for the reason that names the feature
 //! or the limit, while one that no build of this version can read, encrypted or compressed otherwise, is no sample to
-//! read (the maintainer's choices at that review). A record that this version did not read whole stands alone, since
-//! the stream's own data follows a record read whole. A container of plan Phases 5, 6 and 13 calls it with the record
-//! and the first sample, frame or packet that it reads.
+//! read (the maintainer's choices at that review). The state and the limit that ended the walk are settled before the
+//! mapping charges the retained data, on which neither depends (the review of revision 243): a mapping that does not
+//! fit is not kept, returns every charge and leaves a header read whole partially parsed for the limit that refused it,
+//! and one cut short, or a damaged stream, as it is, beside that limit, a second reason of the headers for the stream
+//! (`api.md` section 5.4; the maintainer's choice at that review). A record that this version did not read whole stands
+//! alone, since the stream's own data follows a record read whole. A container of plan Phases 5, 6 and 13 calls it with
+//! the record and the first sample, frame or packet that it reads.
 
 use super::map::source_mapped;
 use super::parser::H264Header;
@@ -41,16 +45,16 @@ use crate::codecs::Assembled;
 use crate::codecs::reading::Mapped;
 use crate::input::Budget;
 
-/// The state of a stream's header and its mapping: its configuration record's reader, which ended as `record_ending`
-/// after reading `record_bytes`, beside the walk of its first access unit and how that walk ended, where the container
-/// read one.
+/// The state of a stream's header and its mapping, or the limit that refused the mapping, which the state then stands
+/// beside: its configuration record's reader, which ended as `record_ending` after reading `record_bytes`, beside the
+/// walk of its first access unit and how that walk ended, where the container read one.
 pub(crate) fn combined(
   record: &H264Header,
   record_ending: &Assembled<H264Header, ()>,
   record_bytes: &[u8],
   unit: Option<(&H264Header, &Assembled<H264Header, ()>)>,
   budget: &mut Budget,
-) -> Result<(Assembled<H264Header, ()>, Mapped), Limit> {
+) -> (Assembled<H264Header, ()>, Result<Mapped, Limit>) {
   let unit = unit.filter(|_| matches!(record_ending, Assembled::Parsed(_)));
   let source = Source {
     record: Some((record, record_bytes)),
@@ -64,10 +68,9 @@ pub(crate) fn combined(
   } else {
     record_ending
   };
-  // The record's values stand beside a walk cut short, so that the mapping reads the record's ending.
-  let (mapped, damaged) = source_mapped(&source, read, budget)?;
+  let resolution = source.resolution();
   let state = match walked {
-    _ if malformed || damaged => Assembled::Malformed,
+    _ if malformed || resolution.damage.is_some() => Assembled::Malformed,
     Some(Assembled::Ended { reason, .. }) => {
       if let Some(limit) = reason.limit() {
         budget.exhaust(limit);
@@ -80,5 +83,9 @@ pub(crate) fn combined(
     }
     _ => record_ending.clone(),
   };
-  Ok((state, mapped))
+  // The record's values stand beside a walk cut short, so that the mapping reads the record's ending.
+  match budget.keep_whole(|budget| source_mapped(&source, &resolution, read, budget)) {
+    Ok(mapped) => (state, Ok(mapped)),
+    Err(limit) => (state.not_kept(limit.clone()), Err(limit)),
+  }
 }

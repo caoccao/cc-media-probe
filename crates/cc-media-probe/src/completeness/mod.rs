@@ -36,6 +36,8 @@ mod summary;
 
 #[cfg(feature = "serde")]
 pub(crate) use agreement::{Shortfall, omitted_at_least, shortfalls, stated_reasons_not_kept};
+#[cfg(feature = "serde")]
+pub(crate) use constants::STORAGE_LIMITS;
 pub use feature::Feature;
 pub use header_state::{HeaderState, Identification};
 pub use header_status::HeaderStatus;

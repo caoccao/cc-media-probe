@@ -24,6 +24,7 @@ mod alone;
 mod bytes;
 mod constants;
 mod each_once;
+mod header_given;
 mod held;
 mod items;
 mod kept;
@@ -43,6 +44,7 @@ pub(crate) use constants::{
   KIND_MEMBER, KIND_MESSAGE, MINUS_SIGN, PROVENANCE_MESSAGE, SCHEMA_VERSION_MEMBER, VERSION_FORM_MESSAGE,
 };
 pub(crate) use each_once::each_once;
+pub(crate) use header_given::{HeaderGiven, any_header_given};
 pub(crate) use kept::{KeptMembers, KindRead, Member, MemberValue, Outcome, WithKept, read_by_kind, write_kept};
 pub(crate) use kind_value::KindValue;
 pub(crate) use numbers::{

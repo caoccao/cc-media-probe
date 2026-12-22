@@ -19,7 +19,7 @@
 //! 5.4): the end of the stream, which a stream-mode parser is told of once, a source that failed before the stream's
 //! turn or after it, and the header status of each ending.
 
-use super::super::Framing;
+use super::super::{Assembled, Framing};
 use super::support::{Ending, fields, offer_packet, offer_stream, parameters, payload, setup, toy};
 use crate::completeness::{HeaderState, Reason, ReasonKind};
 use crate::input::Budget;
@@ -105,6 +105,32 @@ fn ends_a_stream_that_a_source_failure_stops_by_how_far_its_turn_came() {
   waiting.finish(&mut budget, &Reason::exhausted(Limit::WorkUnits));
   assert_eq!(waiting.status().state(), &HeaderState::NotFoundWithinBudget);
   assert_eq!(toy(Framing::Packet).status().state(), &HeaderState::NotAttempted);
+}
+
+#[test]
+fn a_header_whose_fields_the_report_cannot_keep_falls_short_unless_it_did_already() {
+  // Each final state becomes one cut short by the limit that refused the fields, so that no report without them is
+  // complete, and each other keeps its own reason (`api.md` section 5.4; the review of revision 243 of plan Phase 4,
+  // task 8).
+  let lost = Reason::exhausted(Limit::RetainedData);
+  for read in [
+    Assembled::Parsed('h'),
+    Assembled::PartiallyParsedByDesign('p'),
+    Assembled::UnsupportedVersion,
+  ] {
+    assert!(read.status().is_final());
+    let status = read.not_kept(Limit::RetainedData).status();
+    assert_eq!(status.state(), &HeaderState::PartiallyParsedForLackOfBytes);
+    assert_eq!((status.reason(), status.is_final()), (Some(&lost), false));
+  }
+  let cut = |fields| Assembled::Ended {
+    reason: Reason::exhausted(Limit::WorkUnits),
+    fields,
+    attempted: true,
+  };
+  for short in [Assembled::<char, char>::Malformed, cut(true), cut(false)] {
+    assert_eq!(short.clone().not_kept(Limit::RetainedData), short);
+  }
 }
 
 #[test]

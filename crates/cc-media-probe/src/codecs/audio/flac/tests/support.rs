@@ -18,9 +18,10 @@
 //! What the FLAC codec header's tests share: inputs, blocks built from their fields, and the assembler's route.
 
 use crate::codecs::audio::flac::constants::CONTINUATION_SIZE;
-use crate::codecs::audio::flac::{Continuation, FlacCodec, Input, Representation, parse};
-use crate::codecs::{Assembled, Assembler, Context, Framing};
+use crate::codecs::audio::flac::{Continuation, FlacCodec, Input, Representation, mapped, parse};
+use crate::codecs::{Assembled, Assembler, AudioHeader, CodecFinding, Context, Framing};
 use crate::completeness::{Reason, ReasonKind};
+use crate::details::{CodecDetails, FlacDetails};
 use crate::input::{Budget, NoOptionalMemory};
 use crate::{Limit, Limits};
 
@@ -92,6 +93,19 @@ pub(super) fn known(bytes: &[u8]) -> Context {
     packet_length: Some(bytes.len()),
     last: false,
   }
+}
+
+/// The audio fields, the findings and the details that the header of `ending` and `established` gives within the
+/// default limits, which hold them all.
+pub(super) fn given(
+  ending: &Assembled<Continuation, ()>,
+  established: &Continuation,
+) -> (AudioHeader, Vec<CodecFinding>, FlacDetails) {
+  let mapped = mapped(ending, established, &mut Budget::new(&Limits::new())).unwrap();
+  let CodecDetails::Flac(flac) = mapped.details else {
+    panic!("the details of FLAC")
+  };
+  (mapped.audio, mapped.findings, flac)
 }
 
 /// One call over a whole packet of `bytes` of `input`, ended.

@@ -36,7 +36,7 @@ use crate::input::{Budget, NoOptionalMemory};
 use crate::{Limit, Limits};
 
 /// The bindings of a record.
-const BINDINGS: [Binding; 3] = [Binding::RecordOnly, Binding::SamplesToo, Binding::LinkedTrack];
+pub(super) const BINDINGS: [Binding; 3] = [Binding::RecordOnly, Binding::SamplesToo, Binding::LinkedTrack];
 
 /// The stack of a thread that reads a header in every build, a quarter of the 2 MiB that the standard library gives a
 /// thread by default: the debug version, which copies each value that it moves, needs the most.
@@ -54,12 +54,12 @@ fn zero() -> Vec<u8> {
 
 /// A record of set 0, picture parameter set 0 that names it, and picture parameter set 1 that names set 1, which the
 /// record lacks.
-fn stream_record() -> Vec<u8> {
+pub(super) fn stream_record() -> Vec<u8> {
   record(100, 0, 40, (&[&zero()], &[&picture(0, 0), &picture(1, 1)]), &[])
 }
 
 /// The representation of the samples beside the record that `record` read.
-fn samples(record: &H264Header) -> Format {
+pub(super) fn samples(record: &H264Header) -> Format {
   Format::LengthPrefixed {
     length_size: 4,
     record: record.sets.chroma,
@@ -67,7 +67,7 @@ fn samples(record: &H264Header) -> Format {
 }
 
 /// A sample of an SEI NAL unit of 1,000 bytes of user data, then the first slice, which names picture parameter set 0.
-fn long_sample() -> Vec<u8> {
+pub(super) fn long_sample() -> Vec<u8> {
   let mut message = vec![0x05, 0xff, 0xff, 0xff, 0xeb];
   message.extend([0xaa; 1_000]);
   message.push(0x80);
@@ -91,15 +91,9 @@ fn interrupted(
   let (ending, walk) = walked(&mut budget, input, (sample, &pieces), whole, reason);
   let ending = ending.unwrap();
   assert_eq!(budget.exhausted(), []);
-  let (state, mapped) = combined(
-    &record_header,
-    &record_ending,
-    &bytes,
-    Some((&walk, &ending)),
-    &mut budget,
-  )
-  .unwrap();
-  (state, mapped, budget.exhausted())
+  let unit = Some((&walk, &ending));
+  let (state, mapped) = combined(&record_header, &record_ending, &bytes, unit, &mut budget);
+  (state, mapped.unwrap(), budget.exhausted())
 }
 
 #[test]
@@ -225,8 +219,8 @@ fn a_sample_compressed_beyond_this_build_leaves_the_header_waiting() {
     assembler.finish(&mut budget, &reason);
     let (ending, walk) = (assembler.ending().cloned().unwrap(), assembler.into_established());
     let unit = Some((&walk, &ending));
-    let (state, mapped) = combined(&record_header, &record_ending, &bytes, unit, &mut budget).unwrap();
-    let status = state.status();
+    let (state, mapped) = combined(&record_header, &record_ending, &bytes, unit, &mut budget);
+    let (status, mapped) = (state.status(), mapped.unwrap());
     assert_eq!(status.state(), &HeaderState::PartiallyParsedForLackOfBytes);
     assert_eq!(status.reason(), Some(&reason));
     assert!(

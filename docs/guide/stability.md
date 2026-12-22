@@ -32,6 +32,8 @@ Cargo reads a `0.y.z` version so that a change of `y` may break and a change of 
 | Minor: `0.Y.0`, `X.Y.0` | Compatible changes, deprecations, and breaking changes of the Rust API, the Cargo features and the CLI's options, each one approved at a gate and listed in the changelog; never a break of the serialized form | Compatible changes and deprecations |
 | Major: `X.0.0` | None | Breaking changes |
 
+A version that reached crates.io and was then withdrawn, whether or not its release was completed, counts as released in this table: yanking it leaves it to everyone whose lock file names it, so the version that replaces it is a patch only where it carries fixes only (plan Appendix C.7, "A spent version"; the review of plan revision 244).
+
 The serialized form is the one exception: its major version stays at 1 through every 0.x release, so no 0.x release breaks it, a minor release included (sections 4.2 and 5.2).
 
 A change that this policy rules out in every release gets none: lowering a shipped default limit for any reason but a security problem comes in no release, a major release included (section 4.3), as the eighteenth review asked the chart to say.
@@ -187,7 +189,7 @@ A reader takes root records of its own major version only. An older reader gives
 
 - **An archive per release.** Every release archives the JSON of every fixture, whether or not the form changed, so a fix that changes a value is kept as well. A version spent half-way keeps none (plan Appendix C.7).
 - **Simulated future records.** Hand-written records of a later version, with unknown members, values and kinds, must read and write back.
-- **Real old readers** (R27). Three kinds of release are kept as readers of the current output: the first release of the schema major, the last release of every earlier minor line, and the previous release. Since the major version stays at 1 before 1.0 (section 5.2), the reader of the first release, 0.1.0 unless that version was spent half-way and a later patch version shipped first (plan Phase 8), stays as long as major 1 does.
+- **Real old readers** (R27). Three kinds of release are kept as readers of the current output: the first release of the schema major, the last release of every earlier minor line, and the previous release. Since the major version stays at 1 before 1.0 (section 5.2), the reader of the first release, 0.1.0 unless that version was spent half-way and a later one shipped first (plan Phase 8), stays as long as major 1 does.
 
 ## 6. The command-line tool
 

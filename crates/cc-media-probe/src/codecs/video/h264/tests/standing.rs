@@ -79,7 +79,8 @@ pub(super) fn received_beside_a_record(length: u64, sample: &[u8], damaged: usiz
       let ending = ending.unwrap();
       let mut budget = Budget::new(&Limits::new());
       let walked = Some((&walk, &ending));
-      let (state, mapped) = combined(&record_header, &record_ending, &bytes, walked, &mut budget).unwrap();
+      let (state, mapped) = combined(&record_header, &record_ending, &bytes, walked, &mut budget);
+      let mapped = mapped.unwrap();
       if received < damaged {
         assert!(waits(&state), "{binding:?} {received} {state:?}");
         assert!(

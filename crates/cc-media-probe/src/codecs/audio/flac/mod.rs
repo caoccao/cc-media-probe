@@ -31,8 +31,7 @@ mod tests;
 mod types;
 
 pub(crate) use constants::MINIMUM_BITS_PER_SAMPLE;
-pub(crate) use details::details;
 pub(crate) use finding::FlacFinding;
-pub(crate) use map::audio_header;
+pub(crate) use map::mapped;
 pub(crate) use parser::{FlacCodec, parse};
 pub(crate) use types::{Continuation, Input, Representation};

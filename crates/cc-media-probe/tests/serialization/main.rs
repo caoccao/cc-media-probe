@@ -85,6 +85,8 @@ mod identities;
 #[cfg(test)]
 mod limit_scopes;
 #[cfg(test)]
+mod lost_headers;
+#[cfg(test)]
 mod model_checks;
 #[cfg(test)]
 mod model_records;

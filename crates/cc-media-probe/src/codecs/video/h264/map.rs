@@ -55,23 +55,24 @@ pub(super) fn mapped(
   bytes: &[u8],
   budget: &mut Budget,
 ) -> Result<Mapped, Limit> {
-  source_mapped(&Source::alone(header, bytes), ending, budget).map(|(mapped, _)| mapped)
+  let source = Source::alone(header, bytes);
+  source_mapped(&source, &source.resolution(), ending, budget)
 }
 
-/// The mapping of `source`, whose header ended as `ending`, beside whether its first picture's activation damages the
-/// stream.
+/// The mapping of `source`, whose header ended as `ending` and whose first picture's activation resolved as
+/// `resolution` says.
 pub(super) fn source_mapped(
   source: &Source<'_>,
+  resolution: &Resolution,
   ending: &Assembled<H264Header, ()>,
   budget: &mut Budget,
-) -> Result<(Mapped, bool), Limit> {
+) -> Result<Mapped, Limit> {
   let lists = source.lists(budget)?;
-  let resolution = source.resolution(&lists);
   let mut findings = Vec::new();
   if *ending == Assembled::UnsupportedVersion {
     findings.push(CodecFinding::ConfigurationVersionUnsupported);
   } else {
-    set_findings(source, &lists, &resolution, &mut findings);
+    set_findings(source, &lists, resolution, &mut findings);
   }
   if let Some(damage) = resolution.damage {
     let (sequences, pictures) = read_identifiers(source, &lists);
@@ -84,25 +85,23 @@ pub(super) fn source_mapped(
   // A walk that a delimiter ended before a picture whose syntax no row parses gives its fields as a parsed one does.
   let read = matches!(ending, Assembled::Parsed(_) | Assembled::PartiallyParsedByDesign(()));
   let video = if read && resolution.damage.is_none() {
-    normalized(source, &lists, &resolution, &mut findings, budget)?
+    normalized(source, &lists, resolution, &mut findings, budget)?
   } else {
     VideoHeader::default()
   };
-  let details = CodecDetails::H264(source.details(lists, &resolution));
-  let mapped = Mapped {
+  Ok(Mapped {
     audio: AudioHeader::default(),
     video,
-    details,
+    details: CodecDetails::H264(source.details(lists, resolution)),
     findings,
-  };
-  Ok((mapped, resolution.damage.is_some()))
+  })
 }
 
 /// The findings of the record, of the walk and of each set read, kept or counted, each given once, with those of the
 /// first slice's fields beside the primary set of `resolution`, of the buffering-period message's presence beside the
 /// sets that it names, and of a recovery-point message's fields beside the first picture's sets (the reviews of
 /// revisions 214, 215, 225, 226 and 229).
-fn set_findings(source: &Source<'_>, lists: &Lists<'_>, resolution: &Resolution, findings: &mut Vec<CodecFinding>) {
+fn set_findings(source: &Source<'_>, lists: &Lists, resolution: &Resolution, findings: &mut Vec<CodecFinding>) {
   let mut warnings = source.walk.map_or_default(|walk| walk.sets.warnings);
   if let Some((record, _)) = source.record {
     record_findings(&record.record, findings);
@@ -147,7 +146,7 @@ fn set_findings(source: &Source<'_>, lists: &Lists<'_>, resolution: &Resolution,
 }
 
 /// The identifiers of the sequence and the picture parameter sets read, kept or counted.
-fn read_identifiers(source: &Source<'_>, lists: &Lists<'_>) -> (Identifiers, Identifiers) {
+fn read_identifiers(source: &Source<'_>, lists: &Lists) -> (Identifiers, Identifiers) {
   let (mut sequences, mut pictures) = source.walk.map_or_else(Default::default, |walk| {
     (
       walk.sets.omitted_sequence_identifiers,
@@ -200,7 +199,7 @@ fn record_findings(record: &H264ConfigurationRecordValues, findings: &mut Vec<Co
 /// record's declared profile, level, bit depth and chroma format.
 fn normalized(
   source: &Source<'_>,
-  lists: &Lists<'_>,
+  lists: &Lists,
   resolution: &Resolution,
   findings: &mut Vec<CodecFinding>,
   budget: &mut Budget,
@@ -229,7 +228,7 @@ fn normalized(
 }
 
 /// Whether the sequence parameter set at `index` is the last of its identifier, which a later one would replace.
-fn last_of_identifier(lists: &Lists<'_>, index: usize) -> bool {
+fn last_of_identifier(lists: &Lists, index: usize) -> bool {
   let identifier = lists
     .sequences
     .get(index)

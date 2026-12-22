@@ -233,6 +233,7 @@ src/codecs/video/ffv1/tests/parameters.rs
 src/codecs/video/ffv1/tests/support.rs
 src/codecs/video/h264/activation.rs
 src/codecs/video/h264/agreement.rs
+src/codecs/video/h264/candidates.rs
 src/codecs/video/h264/combine.rs
 src/codecs/video/h264/constants/findings.rs
 src/codecs/video/h264/constants/messages.rs
@@ -289,6 +290,7 @@ src/codecs/video/h264/tests/placements.rs
 src/codecs/video/h264/tests/provenance.rs
 src/codecs/video/h264/tests/record.rs
 src/codecs/video/h264/tests/regressions.rs
+src/codecs/video/h264/tests/retention.rs
 src/codecs/video/h264/tests/scans.rs
 src/codecs/video/h264/tests/sequence.rs
 src/codecs/video/h264/tests/stand_in.rs
@@ -682,6 +684,7 @@ src/form/alone.rs
 src/form/bytes.rs
 src/form/constants.rs
 src/form/each_once.rs
+src/form/header_given.rs
 src/form/held/mod.rs
 src/form/held/reader.rs
 src/form/held/value.rs
@@ -877,6 +880,7 @@ src/model/stream/constants.rs
 src/model/stream/declaration_range.rs
 src/model/stream/disposition.rs
 src/model/stream/kind.rs
+src/model/stream/lost_header.rs
 src/model/stream/mod.rs
 src/model/stream/stream_entry.rs
 src/model/stream/stream_language.rs

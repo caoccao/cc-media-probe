@@ -21,6 +21,8 @@ mod constants;
 mod declaration_range;
 mod disposition;
 mod kind;
+#[cfg(feature = "serde")]
+mod lost_header;
 mod stream_entry;
 mod stream_language;
 mod timecode;

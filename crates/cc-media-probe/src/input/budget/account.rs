@@ -149,6 +149,23 @@ impl Budget {
     self.retained_data = self.retained_data.saturating_sub(bytes);
   }
 
+  /// What `keep` gives, whose parts it charges to the retained data one by one, kept whole or not at all, as a
+  /// header's fields with its details are: where a limit refuses a part, whether the retained data cannot hold it or
+  /// the allocator refuses it, every charge that `keep` made returns, since none of what it charged for is kept, and
+  /// the limit is marked exhausted, since what `keep` was for falls short for it (the review of revision 243 of plan
+  /// Phase 4, task 8).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn keep_whole<Value>(
+    &mut self,
+    keep: impl FnOnce(&mut Budget) -> Result<Value, Limit>,
+  ) -> Result<Value, Limit> {
+    let before = self.retained_data;
+    keep(self).inspect_err(|limit| {
+      self.retained_data = before;
+      self.exhaust(limit);
+    })
+  }
+
   /// Charges `bytes` of working memory, or names the limit when they would not fit, without marking it.
   pub(crate) fn try_charge_memory(&mut self, bytes: u64) -> Result<(), Limit> {
     let total = self
@@ -334,6 +351,30 @@ mod tests {
     budget.release_retained(4);
     assert_eq!(budget.usage().retained_data(), 6);
     assert_eq!(budget.exhausted(), [Limit::RetainedData]);
+  }
+
+  #[test]
+  fn keeps_what_is_charged_in_parts_whole_or_not_at_all() {
+    let mut budget = Budget::new(&Limits::new().with_retained_data(10));
+    budget.charge_retained(3).unwrap();
+    let kept = budget.keep_whole(|budget| budget.charge_retained(4).map(|()| 'a'));
+    assert_eq!((kept, budget.usage().retained_data()), (Ok('a'), 7));
+    // The part that fits returns with the one that does not, whose limit is marked although the charge marks none.
+    let refused = budget.keep_whole(|budget| {
+      budget.try_charge_retained(2)?;
+      budget.try_charge_retained(2)
+    });
+    assert_eq!((refused, budget.usage().retained_data()), (Err(Limit::RetainedData), 7));
+    assert_eq!(budget.exhausted(), [Limit::RetainedData]);
+    let refused: Result<(), Limit> = budget.keep_whole(|budget| {
+      budget.try_charge_retained(3)?;
+      Err(Limit::WorkingMemory)
+    });
+    assert_eq!(
+      (refused, budget.usage().retained_data()),
+      (Err(Limit::WorkingMemory), 7)
+    );
+    assert_eq!(budget.exhausted(), [Limit::WorkingMemory, Limit::RetainedData]);
   }
 
   #[test]

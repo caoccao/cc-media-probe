@@ -18,7 +18,7 @@
 //! PCM fields (field guide sections 4.2, 4.3 and 5.7). WAVEFORMATEX and WAVEFORMATEXTENSIBLE,
 //! Members. QuickTime Sound sample descriptions and LPCM flag values. ISO/IEC 23003-5 section 5.1.
 
-use super::super::layout::{count, rate};
+use super::super::layout::{count, laid_out, rate};
 use super::PcmHeader;
 use super::constants::{
   A_LAW, A_LAW_CODE, BIG_FLAG, BYTE_BITS, CLOCK, EIGHT, FLAGS, FLOAT, FLOAT_32, FLOAT_64, FLOAT_ENTRY, FLOAT_FLAG,
@@ -100,9 +100,7 @@ fn wave(
   {
     if let Ok(positions) = ChannelLayout::mask_positions(mask, channels) {
       if let Some(budget) = budget {
-        let mut kept = super::super::layout::positions(usize::from(channels), budget)?;
-        kept.extend(positions);
-        mapped.channel_layout = Some(ChannelLayout::of_positions(kept));
+        mapped.channel_layout = Some(laid_out(usize::from(channels), positions, budget)?);
       }
     } else {
       findings.push(MASK);

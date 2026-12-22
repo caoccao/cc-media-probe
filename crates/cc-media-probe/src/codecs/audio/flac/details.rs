@@ -22,6 +22,6 @@ use super::types::Continuation;
 use crate::details::{CodecDetails, FlacDetails};
 
 /// The details of the header whose parser established `established`.
-pub(crate) fn details(established: &Continuation) -> CodecDetails {
+pub(super) fn details(established: &Continuation) -> CodecDetails {
   CodecDetails::Flac(FlacDetails::new(established.values))
 }

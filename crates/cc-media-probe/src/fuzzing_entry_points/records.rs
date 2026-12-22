@@ -23,11 +23,11 @@ use super::assembled::{assembled, out_of_reach};
 use super::constants::{CODE_SEPARATOR, MISMATCH};
 use super::encoding::decode_context;
 use super::{Parser, Reached};
-use crate::Limits;
 use crate::codecs::reading::{Fields, Mapped, Parser as RecordParser};
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::Budget;
+use crate::{Limit, Limits};
 
 /// Runs `input` through `Header`'s reader in the representation of `forms` whose code begins it, its mapping held to
 /// `holds`.
@@ -77,10 +77,22 @@ pub(super) fn check<Header: Fields>(
         .iter()
         .all(|finding| finding.description().1.contains(CODE_SEPARATOR))
   });
+  let mapping = mapping && refusal_holds(&budget, |budget| established.mapped(&ending, bytes, budget, 0));
   // A malformed record also has a prefix. A change of delivery must preserve its details.
   let delivered = assembled::<RecordParser<Header>>(&out_of_reach(), input, context, bytes);
   let agrees = mapping && delivered.ending() == Some(&ending) && *delivered.established() == established;
   Reached::at(parser, if agrees { name } else { MISMATCH }, Vec::new())
+}
+
+/// Whether `map`, a mapping whose charges `budget` holds alone, is kept not at all where the retained data lacks a byte
+/// of them: refused for that limit, which is marked exhausted, with every charge returned; one that charges nothing is
+/// kept all the same (the review of revision 243 of plan Phase 4, task 8).
+pub(super) fn refusal_holds(budget: &Budget, map: impl FnOnce(&mut Budget) -> Result<Mapped, Limit>) -> bool {
+  let charge = budget.usage().retained_data();
+  let mut short = Budget::new(&Limits::new().with_retained_data(charge.saturating_sub(1)));
+  let refused = map(&mut short).err();
+  let expected = (charge > 0).then_some(Limit::RetainedData);
+  refused == expected && refused.into_iter().eq(short.exhausted()) && short.usage().retained_data() == 0
 }
 
 /// What `Header`'s reader established of `bytes` in `input`, one call given every byte, how it ended, as an assembler

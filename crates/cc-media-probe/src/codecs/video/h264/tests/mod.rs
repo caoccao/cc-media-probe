@@ -39,6 +39,7 @@ mod placements;
 mod provenance;
 mod record;
 mod regressions;
+mod retention;
 mod scans;
 mod sequence;
 mod stand_in;

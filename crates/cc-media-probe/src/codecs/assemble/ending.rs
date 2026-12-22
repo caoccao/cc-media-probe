@@ -18,6 +18,7 @@
 //! `Assembled`, how the search for one stream's header ended (plan section 7.4, "Outcome" and "End of input,
 //! limits"), and the header status that it gives the stream (`api.md` section 5.4).
 
+use crate::Limit;
 use crate::completeness::{HeaderState, HeaderStatus, Identification, Reason, ReasonKind};
 
 /// How the search for a stream's header ended, with the fields of a parsed header, `Header`, and of one partially
@@ -46,6 +47,24 @@ pub(crate) enum Assembled<Header, Partial> {
 }
 
 impl<Header, Partial> Assembled<Header, Partial> {
+  /// How the stream's header ends where `limit` refused what the report would keep of it, its fields with its details
+  /// (`Fields::mapped`): a search that a final outcome ended falls short for that limit, its fields read and not kept,
+  /// so that no report without them is complete, while one that fell short already keeps the reason for which it did,
+  /// and the limit is a second reason of the headers for the stream (`api.md` section 5.4; the maintainer's choice at
+  /// the review of revision 243 of plan Phase 4, task 8).
+  pub(crate) fn not_kept(self, limit: Limit) -> Self {
+    match self {
+      Assembled::Malformed | Assembled::Ended { .. } => self,
+      Assembled::Parsed(_) | Assembled::PartiallyParsedByDesign(_) | Assembled::UnsupportedVersion => {
+        Assembled::Ended {
+          reason: Reason::exhausted(limit),
+          fields: true,
+          attempted: true,
+        }
+      }
+    }
+  }
+
   /// The stream's header status (`api.md` section 5.4): a search that ended is partially parsed for lack of bytes
   /// where a field was read, not attempted where a source failed before the stream's turn, and not found within the
   /// budget otherwise, each with its reason; a malformed header has the reason `DamagedStructure`; and a configuration

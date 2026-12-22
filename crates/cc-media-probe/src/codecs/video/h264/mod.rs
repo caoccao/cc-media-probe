@@ -24,6 +24,7 @@
 
 mod activation;
 mod agreement;
+mod candidates;
 mod combine;
 mod constants;
 mod contents;

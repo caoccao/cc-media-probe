@@ -47,14 +47,11 @@ impl Positions {
 
   /// The layout, with each position charged to retained data.
   pub(super) fn keep(&self, budget: &mut Budget) -> Result<ChannelLayout, Limit> {
-    let mut kept = positions(self.0.len(), budget)?;
-    kept.extend(
-      self
-        .0
-        .iter()
-        .map(|&speaker| ChannelPosition::at_speaker(speaker.clone())),
-    );
-    Ok(ChannelLayout::of_positions(kept))
+    let given = self
+      .0
+      .iter()
+      .map(|&speaker| ChannelPosition::at_speaker(speaker.clone()));
+    laid_out(self.0.len(), given, budget)
   }
 }
 
@@ -73,9 +70,8 @@ impl Assignment {
   pub(super) fn keep(self, budget: &mut Budget) -> Result<ChannelLayout, Limit> {
     match self {
       Self::Speakers(order) => {
-        let mut kept = positions(order.len(), budget)?;
-        kept.extend(order.iter().cloned().map(ChannelPosition::at_speaker));
-        Ok(ChannelLayout::of_positions(kept))
+        let given = order.iter().cloned().map(ChannelPosition::at_speaker);
+        laid_out(order.len(), given, budget)
       }
       Self::Components {
         channels,
@@ -90,8 +86,19 @@ impl Assignment {
   }
 }
 
+/// The layout of the `count` positions that `given` gives in stream order, each charged to retained data.
+pub(super) fn laid_out(
+  count: usize,
+  given: impl Iterator<Item = ChannelPosition>,
+  budget: &mut Budget,
+) -> Result<ChannelLayout, Limit> {
+  let mut kept = positions(count, budget)?;
+  kept.extend(given);
+  Ok(ChannelLayout::of_positions(kept))
+}
+
 /// Reserve only the positions that will be kept. The record builder rolls back all charges on failure.
-pub(super) fn positions(count: usize, budget: &mut Budget) -> Result<Vec<ChannelPosition>, Limit> {
+fn positions(count: usize, budget: &mut Budget) -> Result<Vec<ChannelPosition>, Limit> {
   let charge = u64::try_from(count).unwrap_or(u64::MAX).saturating_mul(POSITION_CHARGE);
   budget.charge_retained(charge)?;
   budget.try_list(count)

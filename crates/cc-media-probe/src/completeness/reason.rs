@@ -183,6 +183,15 @@ impl Reason {
     }
   }
 
+  /// Whether the reason is of a newer version, by its kind, its limit or its feature, so that only its version knows
+  /// what it records.
+  #[cfg(feature = "serde")]
+  pub(crate) fn is_newer(&self) -> bool {
+    matches!(self.kind, ReasonKind::Unrecognized(_))
+      || matches!(self.limit, Some(Limit::Unrecognized(_)))
+      || matches!(self.feature, Some(Feature::Unrecognized(_)))
+  }
+
   /// Whether the reason is a request's that a source entry keeps: `companion_not_found`, `companion_declined` or
   /// `companion_limited` (`api.md` section 6.15).
   #[cfg(feature = "serde")]

@@ -24,8 +24,9 @@
 use super::streams::{disabled, headers, short_in, unavailable};
 use super::support::{ALL, EVERY_PART, baseline, built, full_report, of, past_inventory_of, record_reads_back};
 use crate::completeness::recording::Shortfalls;
-use crate::completeness::{Part, PartReason, Reason, ReasonKind};
+use crate::completeness::{HeaderState, HeaderStatus, Part, PartReason, Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory, PART_REASON_CHARGE, Room};
+use crate::model::{CodecInformation, Stream, StreamKind};
 use crate::utilities::widen;
 use crate::{Limit, Limits};
 
@@ -98,6 +99,48 @@ fn lists_the_reasons_that_waited_in_the_order_recorded_within_the_retained_data(
     assert_eq!(completeness.reasons(), listed);
     assert_eq!(completeness.record().omitted_reasons(), 1);
     full_report(unavailable(2), completeness);
+  }
+}
+
+/// A stream whose header a limit cut and whose fields the retained data then refused has its own reason before that
+/// limit's, beside a stream whose header was read whole, whose state names the retained data itself: both as they were
+/// recorded, before the inventory and past it, in an order that the reading of the report takes (`api.md` section 5.4;
+/// the review of revision 244 of plan Phase 4, task 8).
+#[test]
+fn lists_the_limit_that_refused_a_headers_fields_after_the_reason_that_ended_its_search() {
+  let (lost, work) = (
+    Reason::exhausted(Limit::RetainedData),
+    Reason::exhausted(Limit::WorkUnits),
+  );
+  let recorded = [(0, &work), (1, &lost), (2, &work), (2, &lost), (0, &lost)];
+  let short = |index: usize, reason: &Reason| {
+    let status = HeaderStatus::sample(HeaderState::PartiallyParsedForLackOfBytes, Some(reason.clone()));
+    Stream::declared(
+      index,
+      None,
+      StreamKind::Unknown,
+      CodecInformation::unnamed(),
+      status,
+      None,
+    )
+  };
+  let streams = || vec![short(0, &work), short(1, &lost), short(2, &work)];
+  for before in 0..=recorded.len() {
+    let (mut shortfalls, mut budget) = before_inventory(&Limits::new());
+    for (index, (stream, reason)) in recorded.into_iter().enumerate() {
+      if index == before {
+        shortfalls.reach_inventory(&mut budget);
+      }
+      short_in(&mut shortfalls, &mut budget, stream, reason);
+    }
+    shortfalls.reach_inventory(&mut budget);
+    let statuses = shortfalls.statuses(baseline(), &streams());
+    let completeness = built(&mut shortfalls, &mut budget, statuses, 0);
+    assert_eq!(
+      completeness.reasons(),
+      recorded.map(|(stream, reason)| headers(stream, reason))
+    );
+    full_report(streams(), completeness);
   }
 }
 

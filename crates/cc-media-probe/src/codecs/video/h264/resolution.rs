@@ -46,31 +46,11 @@
 //! not the primary set is known (section D.2.8; the reviews of revisions 229 and 230).
 
 use super::activation::{Activation, Comparison};
+use super::candidates::Candidates;
 use super::contents::StandIn;
-use super::delays::{Delays, Fit, delays, fit};
+use super::delays::{Fit, fit};
 use super::identifiers::Identifiers;
 use super::storage::Sets;
-
-/// The parameter sets that the first picture could activate and that were kept, in decoding order: those of the
-/// configuration record first, then those of the stream's own data.
-pub(super) trait Candidates {
-  /// The sequence parameter sets.
-  fn sequence_count(&self) -> usize;
-  /// The `seq_parameter_set_id` of the sequence parameter set at `index`.
-  fn sequence_identifier(&self, index: usize) -> Option<u32>;
-  /// Whether the sequence parameter sets at `first` and `second` may have the same RBSP: the same bytes, or, where the
-  /// walk holds the start of one alone, bytes that start the other's (`contents`).
-  fn may_agree(&self, first: usize, second: usize) -> bool;
-  /// Whether the sequence parameter set at `index` may have the RBSP of `stand_in`, as `StandIn::may_be` says.
-  fn may_match(&self, index: usize, stand_in: &StandIn<'_>) -> bool;
-  /// The picture parameter sets.
-  fn picture_count(&self) -> usize;
-  /// The `pic_parameter_set_id` and the `seq_parameter_set_id` of the picture parameter set at `index`.
-  fn picture_identifiers(&self, index: usize) -> (Option<u32>, Option<u32>);
-  /// What the HRD parameters of the sequence parameter set at `index` call for in a buffering-period message, where
-  /// its fields tell it.
-  fn delays(&self, index: usize) -> Option<Delays>;
-}
 
 /// What the walk of the stream's own data read beside the candidates.
 pub(super) struct Walk<'walk> {
@@ -198,8 +178,7 @@ pub(super) fn resolve(candidates: &impl Candidates, walk: &Walk<'_>, read: Read)
     // revision 239).
     let identifier = period.identifier;
     let before = walk.kept_before_message();
-    let mut after =
-      (before..candidates.sequence_count()).filter(|&index| candidates.sequence_identifier(index) == Some(identifier));
+    let mut after = sequences_of(candidates, identifier).skip_while(|&index| index < before);
     let differing = after.next().is_some_and(|first| {
       after.any(|index| !candidates.may_agree(first, index))
         || walk
@@ -216,11 +195,10 @@ pub(super) fn resolve(candidates: &impl Candidates, walk: &Walk<'_>, read: Read)
     // stands for the others, through its RBSP (the maintainer's choices at the reviews of revisions 237 and 239).
     let record = activated < walk.record_sequences;
     let other = record
-      && ((before..candidates.sequence_count()).any(|index| {
-        candidates.sequence_identifier(index) == Some(identifier) && !candidates.may_agree(activated, index)
-      }) || walk
-        .stand_in
-        .is_some_and(|stand_in| !candidates.may_match(activated, &stand_in)));
+      && (sequences_of(candidates, identifier).any(|index| index >= before && !candidates.may_agree(activated, index))
+        || walk
+          .stand_in
+          .is_some_and(|stand_in| !candidates.may_match(activated, &stand_in)));
     changed = (other || differed).then_some(Damage::Changed(identifier));
     unfollowable |= activation.after == Comparison::Hidden;
     // The message's syntax holds the delay fields that the set's HRD parameters call for, then its alignment bits, in a
@@ -265,11 +243,17 @@ pub(super) fn resolve(candidates: &impl Candidates, walk: &Walk<'_>, read: Read)
   }
 }
 
+/// The candidate indexes of the sequence parameter sets of `identifier`, in decoding order.
+fn sequences_of(candidates: &impl Candidates, identifier: u32) -> impl Iterator<Item = usize> {
+  let sets = candidates.sequence_identifiers().enumerate();
+  sets.filter_map(move |(index, found)| (found == Some(identifier)).then_some(index))
+}
+
 /// The last sequence parameter set of `identifier` among the first `count` candidates.
 fn last_sequence(candidates: &impl Candidates, identifier: u32, count: usize) -> Option<usize> {
-  (0..count.min(candidates.sequence_count()))
-    .rev()
-    .find(|&index| candidates.sequence_identifier(index) == Some(identifier))
+  sequences_of(candidates, identifier)
+    .take_while(|&index| index < count)
+    .last()
 }
 
 /// Where the buffering-period message's link to `identifier` ends: at the last sequence parameter set of it before the
@@ -304,62 +288,28 @@ fn slice_end(
   read: Read,
   picture: u32,
 ) -> (End, Option<u32>, Option<usize>) {
-  let found = (0..candidates.picture_count())
-    .rev()
-    .find(|&index| candidates.picture_identifiers(index).0 == Some(picture));
-  let replaceable = read.linked && found.is_none_or(|index| index < walk.record_pictures);
+  let sets = candidates.picture_identifiers().enumerate();
+  let found = sets.filter(|(_, (own, _))| *own == Some(picture)).last();
+  let replaceable = read.linked && found.is_none_or(|(index, _)| index < walk.record_pictures);
   if walk.omitted_pictures.contains(picture) || replaceable {
     return (End::Unfollowable, None, None);
   }
-  let Some(index) = found else {
+  let Some((index, (_, named))) = found else {
     return (End::Unresolved(Damage::Slice(picture)), None, None);
   };
-  let Some(sequence) = candidates.picture_identifiers(index).1 else {
-    return (End::Unfollowable, None, found);
+  let Some(sequence) = named else {
+    return (End::Unfollowable, None, Some(index));
   };
   if walk.omitted_sequences.contains(sequence) {
-    return (End::Unfollowable, Some(sequence), found);
+    return (End::Unfollowable, Some(sequence), Some(index));
   }
-  let last = last_sequence(candidates, sequence, candidates.sequence_count());
-  let end = followed(last, walk, read, Damage::Picture(sequence));
-  (end, Some(sequence), found)
-}
-
-/// The walk's own sets, alone the candidates of a byte stream, which has no configuration record.
-impl Candidates for Sets {
-  fn sequence_count(&self) -> usize {
-    usize::from(self.sequence_count)
-  }
-
-  fn sequence_identifier(&self, index: usize) -> Option<u32> {
-    let set = self.sequences().get(index)?;
-    set.sequence_parameter_set_identifier.map(|identifier| identifier.0)
-  }
-
-  fn may_agree(&self, first: usize, second: usize) -> bool {
-    self.contents().may_agree(first, second)
-  }
-
-  fn may_match(&self, index: usize, stand_in: &StandIn<'_>) -> bool {
-    self.contents().may_match(index, stand_in)
-  }
-
-  fn picture_count(&self) -> usize {
-    usize::from(self.picture_count)
-  }
-
-  fn picture_identifiers(&self, index: usize) -> (Option<u32>, Option<u32>) {
-    self.pictures().get(index).map_or((None, None), |set| {
-      (
-        set.picture_parameter_set_identifier.map(|identifier| identifier.0),
-        set.sequence_parameter_set_identifier.map(|identifier| identifier.0),
-      )
-    })
-  }
-
-  fn delays(&self, index: usize) -> Option<Delays> {
-    self.sequences().get(index).and_then(delays)
-  }
+  let end = followed(
+    sequences_of(candidates, sequence).last(),
+    walk,
+    read,
+    Damage::Picture(sequence),
+  );
+  (end, Some(sequence), Some(index))
 }
 
 impl Sets {
@@ -388,7 +338,7 @@ impl Sets {
     if self.omitted_sequence_identifiers.contains(identifier) {
       return None;
     }
-    last_sequence(self, identifier, self.sequence_count())
+    sequences_of(self, identifier).last()
   }
 
   /// The index of the set that a buffering-period message of `identifier`, read after the first `before` sets kept,
