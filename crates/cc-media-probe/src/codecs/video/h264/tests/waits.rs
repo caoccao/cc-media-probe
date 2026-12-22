@@ -24,7 +24,9 @@
 
 use super::super::unit::Kind;
 use super::super::{Binding, Format, H264Header};
-use super::support::{baseline_picture, byte_stream, configuration, high_sequence, prefixed, unit, units, work};
+use super::support::{
+  baseline_picture, byte_stream, configuration, high_sequence, prefixed, reserved, resumed, unit, units, work,
+};
 use crate::Limits;
 use crate::codecs::reading::{Fields, Parser, assemble, deliver, fixture, unstated_work};
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
@@ -133,8 +135,7 @@ fn a_header_byte_judged_before_a_wait_is_neither_read_nor_judged_again() {
     packet_length: None,
     last: false,
   };
-  let first =
-    Parser::<H264Header>::parse_buffered(input, unknown, &sample[..5], 5, H264Header::initial(units(4)), false);
+  let first = Parser::<H264Header>::parse_buffered(input, unknown, &sample[..5], 5, reserved(units(4)), false);
   assert!(matches!(first.outcome, Outcome::NeedsMoreBytes { .. }));
   let judged = first.continuation.judged.map(|unit_header| unit_header.kind);
   assert_eq!((first.examined, judged), (5, Some(Kind::FirstSlice)));
@@ -145,7 +146,7 @@ fn a_header_byte_judged_before_a_wait_is_neither_read_nor_judged_again() {
     packet_length: Some(8),
     last: false,
   };
-  let second = Parser::<H264Header>::parse_buffered(input, known, &refused, 8, first.continuation, true);
+  let second = Parser::<H264Header>::parse_buffered(input, known, &refused, 8, resumed(first), true);
   assert!(matches!(second.outcome, Outcome::Parsed(_)));
   // The slice header's first fields, in the bytes after the header byte, which part 8b reads to the bit of 1 after
   // them, in the second: the last byte is not read (the review of revision 223).
@@ -183,7 +184,7 @@ fn a_byte_stream_slice_held_over_a_wait_is_neither_judged_nor_read_again() {
     packet_length: None,
     last: false,
   };
-  let initial = H264Header::initial(Format::ByteStream);
+  let initial = reserved(Format::ByteStream);
   let first = Parser::<H264Header>::parse_buffered(input, unknown, &stream[..cut], cut, initial, false);
   assert!(matches!(first.outcome, Outcome::NeedsMoreBytes { .. }));
   let judged = first.continuation.judged.map(|unit_header| unit_header.kind);
@@ -195,7 +196,7 @@ fn a_byte_stream_slice_held_over_a_wait_is_neither_judged_nor_read_again() {
     packet_length: Some(stream.len()),
     last: false,
   };
-  let second = Parser::<H264Header>::parse_buffered(input, known, &changed, stream.len(), first.continuation, true);
+  let second = Parser::<H264Header>::parse_buffered(input, known, &changed, stream.len(), resumed(first), true);
   let Outcome::Parsed(header) = second.outcome else {
     panic!("{:?}", second.outcome);
   };
@@ -276,8 +277,7 @@ fn a_parameter_set_header_judged_before_a_wait_is_not_read_again() {
       packet_length: None,
       last: false,
     };
-    let first =
-      Parser::<H264Header>::parse_buffered(input, unknown, &bytes[..cut], cut, H264Header::initial(format), false);
+    let first = Parser::<H264Header>::parse_buffered(input, unknown, &bytes[..cut], cut, reserved(format), false);
     assert!(matches!(first.outcome, Outcome::NeedsMoreBytes { .. }), "{format:?}");
     let judged = first.continuation.judged.map(|unit_header| unit_header.kind);
     assert_eq!(judged, Some(Kind::SequenceParameterSet), "{format:?}");
@@ -288,10 +288,13 @@ fn a_parameter_set_header_judged_before_a_wait_is_not_read_again() {
       packet_length: Some(bytes.len()),
       last: false,
     };
-    let second = Parser::<H264Header>::parse_buffered(input, known, &refused, bytes.len(), first.continuation, true);
-    let Outcome::Parsed(header) = second.outcome else {
-      panic!("{format:?} {:?}", second.outcome);
-    };
+    let second = Parser::<H264Header>::parse_buffered(input, known, &refused, bytes.len(), resumed(first), true);
+    assert!(
+      matches!(second.outcome, Outcome::Parsed(_)),
+      "{format:?} {:?}",
+      second.outcome
+    );
+    let header = second.established;
     let kept = header.sets.sequences()[0].network_abstraction_layer_reference_indication;
     assert_eq!((kept, header.activation.picture), (Some(3), Some(0)), "{format:?}");
   }

@@ -23,7 +23,8 @@
 //! beside an activated set that the walk read and did not keep.
 
 use super::super::activation::Comparison;
-use super::super::contents::StandIn;
+use super::super::constants::CONTENT_POOL_BYTES;
+use super::super::contents::{StandIn, Standing};
 use super::super::rbsp::content;
 use super::super::resolution::Candidates;
 use super::super::{Binding, Format, H264Header};
@@ -132,15 +133,19 @@ fn a_kept_set_matches_a_stand_in_only_of_its_own_rbsp() {
   // review of revision 239).
   let kept = sequence_unit(3, &decoder_sequence(0, 1, 24));
   let other = sequence_unit(3, &plain_sequence(0, 100, 40, 100));
-  let stand_in = |unit: &[u8]| StandIn::of((content(&unit[1..]), false));
+  let matches = |header: &H264Header, unit: &[u8]| {
+    let mut room = vec![0; CONTENT_POOL_BYTES];
+    let standing = Standing::of(&mut room, (content(&unit[1..]), false));
+    header.sets.may_match(0, &StandIn::new(&room, standing))
+  };
   let bytes = byte_stream(&[&kept, &picture(0)]);
   let (_, header, _) = offered(Format::ByteStream, Framing::Stream, &bytes, &[&bytes], true);
-  assert!(header.sets.may_match(0, &stand_in(&kept)));
-  assert!(!header.sets.may_match(0, &stand_in(&other)));
+  assert!(matches(&header, &kept));
+  assert!(!matches(&header, &other));
   let cut = byte_stream(&[&kept[..kept.len().checked_sub(2).unwrap()]]);
   let (_, header, _) = offered(Format::ByteStream, Framing::Stream, &cut, &[&cut], true);
-  assert!(header.sets.may_match(0, &stand_in(&kept)));
-  assert!(!header.sets.may_match(0, &stand_in(&other)));
+  assert!(matches(&header, &kept));
+  assert!(!matches(&header, &other));
 }
 
 #[test]

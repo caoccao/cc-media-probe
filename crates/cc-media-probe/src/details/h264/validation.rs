@@ -18,27 +18,27 @@
 //! ITU-T H.264, sections 7.3.1, 7.3.2.1.1, 7.3.2.2, E.1.1 and E.1.2, and the committed description of ISO/IEC 14496-15,
 //! section 2: the fields that the details of an H.264 header can give together, each record's own as `shapes` rules
 //! them. The parameter sets of the record come first in each list, no more than its counts, each list whole before the
-//! fields after it, its picture parameter sets' scaling lists as its sequence parameter sets' chroma formats give them,
-//! and at most one set read is cut, the last of its list; a record of another version, whose counts and layout this
+//! fields after it, each picture parameter set's scaling lists as many as any sequence parameter set gives it, since
+//! the details do not say whether a linked track may hold the set that it names (the review of revision 242), and at
+//! most one set read is cut, the last of its list; a record of another version, whose counts and layout this
 //! version does not know, is read whole where none of its own sets is cut, as a newer reader may have read it, and
 //! keeps its version alone, beside no set and no count, only where its reader stopped at it. The limit of 32 sets of a
 //! kind holds the stream's own sets alone, a set omitted comes after the 32 kept of its kind, none of them cut, a count
 //! of 0 only after a walk that reached its first coded slice, every set read whole, and the stream's own sets, the
 //! walk's counts and its message only after a record read whole; a walk that lacks either count stopped before its
-//! first coded slice, its header not parsed unless a record read whole stands beside it, since that record is the
-//! header, whose state the stream's own data can only make malformed (the maintainer's choice at plan Phase 4, task 8;
-//! the reviews of revisions 215 to 220). The activation stands beside a walk that reached its first slice, or, of a
-//! buffering-period message's identifier alone, beside one that stopped before it, which it makes a walk, whatever
-//! counts above 0 the walk gives (the reviews of revisions 227 and 228), or beside one that a delimiter ended at the
-//! end of the access unit of its first SEI NAL unit, before a picture whose syntax no row parses, which gives both
-//! counts, every set read whole, so that both counts without a picture are deferred, the header alone partially parsed
-//! by design, or one that stopped with counts above 0 (the maintainer's choice at the review of revision 235); a record
-//! that its reader stopped at the version of keeps no activation either, and the primary set is a set within its list
-//! read with its profile, its level and the identifier that both links of the activation name: the last picture
-//! parameter set of the slice's identifier, which the list holds, and the buffering-period message where there is one,
-//! without which the set is the last of it read, and beside which every later set of it holds the primary set's values;
-//! the primary set alone may be cut, after its identifier, beside the walk's counts (part 8b; the reviews of revisions
-//! 223 and 224).
+//! first coded slice, its header not parsed, a record read whole beside it or not, since the first picture's activation
+//! is header work (the reviews of revisions 215 to 220; the maintainer's choice at the review of revision 241). The
+//! activation stands beside a walk that reached its first slice, or, of a buffering-period message's identifier alone,
+//! beside one that stopped before it, which it makes a walk, whatever counts above 0 the walk gives (the reviews of
+//! revisions 227 and 228), or beside one that a delimiter ended at the end of the access unit of its first SEI NAL
+//! unit, before a picture whose syntax no row parses, which gives both counts, every set read whole, so that both
+//! counts without a picture are deferred, the header alone partially parsed by design, or one that stopped with counts
+//! above 0 (the maintainer's choice at the review of revision 235); a record that its reader stopped at the version of
+//! keeps no activation either, and the primary set is a set within its list read with its profile, its level and the
+//! identifier that both links of the activation name: the last picture parameter set of the slice's identifier, which
+//! the list holds, and the buffering-period message where there is one, without which the set is the last of it read,
+//! and beside which every later set of it holds the primary set's values; the primary set alone may be cut, after its
+//! identifier, beside the walk's counts (part 8b; the reviews of revisions 223 and 224).
 
 use super::constants::MOST_KEPT_SETS;
 #[cfg(feature = "serde")]
@@ -46,37 +46,13 @@ use super::constants::{ACTIVATION_MESSAGE, CONFIGURATION_MESSAGE, PICTURE_MESSAG
 #[cfg(feature = "serde")]
 use super::shapes::{codes_fit, decoder_follows};
 use super::shapes::{configuration_shape, picture_shape, sequence_shape};
-use super::{
-  Chroma, H264ConfigurationRecordDetails, H264ConfigurationRecordValues, H264Details, H264ParameterSetOrigin,
-  H264PictureParameterSetDetails, H264SequenceParameterSetDetails, H264SequenceParameterSetFields, H264Values,
-};
 #[cfg(feature = "serde")]
 use super::{H264ActivationDetails, H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields};
+use super::{
+  H264ConfigurationRecordDetails, H264ConfigurationRecordValues, H264Details, H264ParameterSetOrigin,
+  H264PictureParameterSetDetails, H264SequenceParameterSetDetails, H264SequenceParameterSetFields, H264Values,
+};
 use crate::details::Shape;
-
-/// The chroma formats of the record's sequence parameter sets among `sequences`, the last of each identifier taken, in
-/// one pass, so that each of the record's picture parameter sets finds the set that it names at once, however many sets
-/// the details hold (the review of revision 221 of plan Phase 4, task 8).
-fn record_chroma(sequences: &[H264SequenceParameterSetDetails]) -> Chroma {
-  let mut chroma = Chroma::default();
-  let record = sequences
-    .iter()
-    .filter(|sequence| matches!(sequence.origin(), H264ParameterSetOrigin::ConfigurationRecord));
-  record.for_each(|sequence| chroma.note(sequence.fields()));
-  chroma
-}
-
-/// Whether the sequence parameter set that the record's picture parameter set `set` names is 4:4:4 as the record's
-/// reader took it, by `record`, the chroma formats of the record's sequence parameter sets: not 4:4:4 where the record
-/// holds none of that identifier, or the identifier lies beyond 31; not known for a set of another origin, whose reader
-/// may have known the record's sets (section 7.3.2.2).
-fn record_four_four_four(record: Chroma, set: &H264PictureParameterSetDetails) -> Option<bool> {
-  if !matches!(set.origin(), H264ParameterSetOrigin::ConfigurationRecord) {
-    return None;
-  }
-  let identifier = set.fields().sequence_parameter_set_identifier?;
-  Some(record.of(identifier.0) == Some(true))
-}
 
 /// The sets of `origins` read at `origin`.
 fn read_at<'origin>(
@@ -139,18 +115,7 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
   let newer = matches!(record_shape, Shape::Future { .. });
   let sets = sequences.len().saturating_add(pictures.len());
   let sequence_shapes: Vec<Shape> = sequences.iter().map(|set| sequence_shape(set.fields())).collect();
-  // A newer record's layout is not this version's, so that its sequence parameter sets give its picture parameter sets
-  // no scaling lists, and are not looked up at all (the review of revision 221).
-  let chroma = (!newer).then(|| record_chroma(sequences));
-  let picture_shapes: Vec<Shape> = pictures
-    .iter()
-    .map(|set| {
-      picture_shape(
-        set.fields(),
-        chroma.and_then(|record| record_four_four_four(record, set)),
-      )
-    })
-    .collect();
+  let picture_shapes: Vec<Shape> = pictures.iter().map(|set| picture_shape(set.fields())).collect();
   let all = sequence_shapes.iter().chain(&picture_shapes);
   if all
     .clone()
@@ -218,14 +183,14 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
   if !record_whole && (own_data || alone) {
     return Shape::Invalid;
   }
-  // A record read whole is the header, so the stream's own data beside it, a set cut or a walk that stopped before its
-  // first coded slice, can only make its state malformed (the maintainer's choice at plan Phase 4, task 8; the review
-  // of revision 219).
+  // The first picture's activation is header work beside a record read whole too, so that a set of the stream's own
+  // data cut, or a walk that stopped before its first coded slice, leaves the header short of it (the maintainer's
+  // choice at the review of revision 241 of plan Phase 4, task 8).
   let walk_cut = walk_prefixes > 0 || walk == Shape::Prefix;
   let own = sets == 0 && *values == H264Values::default() && details.activation().is_none();
   if malformed {
     Shape::Malformed
-  } else if !record_whole || (walk_cut && record_shape == Shape::Empty) {
+  } else if !record_whole || walk_cut {
     Shape::Prefix
   } else if matches!(walk, Shape::Deferred | Shape::DeferredWhole | Shape::Partial) && record_shape == Shape::Empty {
     // A walk that may have ended before a picture whose syntax no row parses alone is the header, `walk_shape` says.
@@ -424,7 +389,7 @@ pub(super) fn check_sequence<Origin>(fields: &H264SequenceParameterSetFields<Ori
 /// Whether a picture parameter set's record follows its syntax, alone as inside the details.
 #[cfg(feature = "serde")]
 pub(super) fn check_picture<Origin>(fields: &H264PictureParameterSetFields<Origin>) -> Result<(), &'static str> {
-  read_set(picture_shape(fields, None), PICTURE_MESSAGE)
+  read_set(picture_shape(fields), PICTURE_MESSAGE)
 }
 
 /// Whether the activation names a set, by one link at least, and its identifiers are values that an Exp-Golomb code

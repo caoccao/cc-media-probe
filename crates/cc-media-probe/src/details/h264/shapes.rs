@@ -23,10 +23,10 @@
 //! details as a whole are `validation`'s.
 
 use super::constants::{
-  BIPREDICTION_BITS, DELAY_LENGTH_BITS, EIGHT_BY_EIGHT_LISTS, EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR, EXTENSION_PROFILES,
-  FIVE_RESERVED_BITS, FOUR_FOUR_FOUR, LARGEST_BUFFER_COUNT_MINUS_ONE, PAIR_BITS, PICTURE_LISTS, RECORD_DEPTH_BITS,
-  RECORD_VERSION, REFERENCE_INDICATION_BITS, RESERVED_ZERO_BITS, SCALE_BITS, SEQUENCE_LISTS,
-  SEQUENCE_LISTS_FOUR_FOUR_FOUR, SET_COUNT_BITS, SIX_RESERVED_BITS, THREE_RESERVED_BITS, VIDEO_FORMAT_BITS,
+  BIPREDICTION_BITS, DELAY_LENGTH_BITS, EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR, EXTENSION_PROFILES, FIVE_RESERVED_BITS,
+  FOUR_FOUR_FOUR, LARGEST_BUFFER_COUNT_MINUS_ONE, PAIR_BITS, PICTURE_LISTS, RECORD_DEPTH_BITS, RECORD_VERSION,
+  REFERENCE_INDICATION_BITS, RESERVED_ZERO_BITS, SCALE_BITS, SEQUENCE_LISTS, SEQUENCE_LISTS_FOUR_FOUR_FOUR,
+  SET_COUNT_BITS, SIX_RESERVED_BITS, THREE_RESERVED_BITS, VIDEO_FORMAT_BITS,
 };
 use super::layout::{Item, Role, picture_items, sequence_items};
 use super::{
@@ -169,12 +169,10 @@ fn kept_order(walk: impl FnOnce(&mut dyn FnMut(Item))) -> Vec<Field> {
 }
 
 /// The shape of a picture parameter set's fields: `Invalid` where they follow no branch of its syntax. Its 8 by 8
-/// scaling lists are those that `four_four_four` gives, whether the sequence parameter set that it names is 4:4:4 where
-/// the reader knew it, and may be either number where not known here.
-pub(super) fn picture_shape<Origin>(
-  fields: &H264PictureParameterSetFields<Origin>,
-  four_four_four: Option<bool>,
-) -> Shape {
+/// scaling lists are at most those of a set that names a 4:4:4 sequence parameter set, whatever set of that identifier
+/// stands beside it, since another, such as one of a linked parameter-set track that the probe did not read, may be the
+/// one that it names (section 7.3.2.2; the review of revision 242 of plan Phase 4, task 8).
+pub(super) fn picture_shape<Origin>(fields: &H264PictureParameterSetFields<Origin>) -> Shape {
   let unsigned = [
     fields.picture_parameter_set_identifier.map(|identifier| identifier.0),
     fields.sequence_parameter_set_identifier.map(|identifier| identifier.0),
@@ -200,11 +198,11 @@ pub(super) fn picture_shape<Origin>(
   {
     return Shape::Invalid;
   }
-  let order = kept_order(|visit| picture_items(fields, four_four_four, visit));
-  let eight = match (fields.transform_8_by_8_mode_flag, four_four_four) {
-    (Some(true), Some(false)) => EIGHT_BY_EIGHT_LISTS,
-    (Some(true), _) => EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR,
-    _ => 0,
+  let order = kept_order(|visit| picture_items(fields, None, visit));
+  let eight = if fields.transform_8_by_8_mode_flag == Some(true) {
+    EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR
+  } else {
+    0
   };
   if Shape::fits_width(
     fields.picture_scaling_list_present_flags,

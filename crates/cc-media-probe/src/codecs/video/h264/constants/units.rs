@@ -20,11 +20,11 @@
 
 use crate::utilities::{Crc32Parameters, EBML_CRC};
 
-/// The bytes that the reader's continuation value is charged at, at least its size on every target (plan section
-/// 7.4, "Continuation"): the 32 sequence and 32 picture parameter sets that the walk of a stream's own data keeps,
-/// the 8 KiB pool of their RBSPs, the 8 KiB of the set that stands for an activated set that the walk holds no bytes
-/// of (the maintainer's choice at the review of revision 239 of plan Phase 4, task 8), what the walk read of the first
-/// picture's activation, and the walk's place.
+/// The bytes that the reader's continuation value is charged at, at least its size on every target with the room of the
+/// sets that it keeps outside itself (plan section 7.4, "Continuation"; `storage`): the 32 sequence and 32 picture
+/// parameter sets that the walk of a stream's own data keeps, the 8 KiB pool of their RBSPs, the 8 KiB of the set that
+/// stands for an activated set that the walk holds no bytes of (the maintainer's choice at the review of revision 239
+/// of plan Phase 4, task 8), what the walk read of the first picture's activation, and the walk's place.
 pub(crate) const CHARGE: usize = 53_248;
 /// The picture parameter set identifiers, 0 to 255 (section 7.4.2.2).
 pub(crate) const PICTURE_IDENTIFIERS: u32 = 256;

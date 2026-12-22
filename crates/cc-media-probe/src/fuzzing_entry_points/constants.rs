@@ -327,6 +327,8 @@ pub(super) const H264_ROUTES: &[(u8, h264::Format)] = &[
   ),
   (H264_BYTE_STREAM, h264::Format::ByteStream),
 ];
+/// The binding byte in the payload of `H264_RECORD_WITH_SAMPLE` of a track beside a linked parameter-set track.
+pub(super) const H264_LINKED_TRACK: u8 = 2;
 /// The bytes of the record's length in the payload of `H264_RECORD_WITH_SAMPLE`.
 pub(super) const H264_RECORD_LENGTH_BYTES: usize = 2;
 /// The bytes of each NAL unit's length in a sample beside a record that states none.

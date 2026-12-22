@@ -349,18 +349,22 @@ fn the_walk_counts_follow_a_record_read_whole() {
     counted[name] = json!(count);
     assert!(!reads_stream(&header("h264", &truncated(), &counted)), "{name}");
   }
-  // A record read whole is the header, so a walk after it that gives neither count, which stopped before its first
-  // slice, stands beside a parsed header too, with its sets whole or the last of them cut: the stream's own data can
-  // only make that header malformed (the maintainer's choice at plan Phase 4, task 8; the review of revision 219).
+  // The first picture's activation is header work beside a record read whole too, so that a walk after it that gives
+  // neither count, which stopped before its first slice, its sets whole or the last of them cut, stands beside a header
+  // that lacks bytes, never a parsed one, while the record alone stands beside either, since a limit can end the walk
+  // before it reads a unit (the maintainer's choice at the review of revision 241 of plan Phase 4, task 8).
   let mut counted = whole();
   counted["slices_passed_over"] = json!(1);
-  round_trip(&header("h264", &truncated(), &counted));
-  round_trip(&header("h264", &parsed(), &counted));
   let mut sample = whole();
   sample["sequence_parameter_sets"] = json!([sequence("configuration_record"), sequence("sample")]);
-  round_trip(&header("h264", &parsed(), &sample));
-  sample["sequence_parameter_sets"][1] = cut_sample();
-  round_trip(&header("h264", &parsed(), &sample));
+  let mut cut = sample.clone();
+  cut["sequence_parameter_sets"][1] = cut_sample();
+  for stopped in [&counted, &sample, &cut] {
+    round_trip(&header("h264", &truncated(), stopped));
+    round_trip(&header("h264", &malformed(), stopped));
+    assert!(!reads_stream(&header("h264", &parsed(), stopped)));
+  }
+  round_trip(&header("h264", &truncated(), &whole()));
   // A set of the stream's own data that its fields show malformed makes the header malformed.
   let beyond = json!({
     "coded_picture_buffer_count_minus_one": 32, "bit_rate_values_minus_one": [],
@@ -443,17 +447,17 @@ pub(crate) fn scaled(origin: &str, flags: u16) -> Value {
 }
 
 #[test]
-fn a_record_picture_set_has_the_scaling_lists_of_the_record_set_that_it_names() {
+fn a_picture_set_has_at_most_the_scaling_lists_of_a_four_four_four_set() {
+  // The record's set 0 is 4:2:0, which gives eight lists, but a set 0 of a linked parameter-set track, of which the
+  // details say nothing, may be the one that the picture parameter set names, and 4:4:4, which gives twelve (the review
+  // of revision 242 of plan Phase 4, task 8).
   let mut members = whole();
-  // A 4:2:0 set gives eight lists: bit 7 is the last.
-  members["picture_parameter_sets"] = json!([scaled("configuration_record", 0x80)]);
-  round_trip(&header("h264", &parsed(), &members));
-  members["picture_parameter_sets"] = json!([scaled("configuration_record", 0x400)]);
+  for flags in [0x80, 0x400, 0x800] {
+    members["picture_parameter_sets"] = json!([scaled("configuration_record", flags)]);
+    round_trip(&header("h264", &parsed(), &members));
+  }
+  members["picture_parameter_sets"] = json!([scaled("configuration_record", 0x1000)]);
   assert!(!reads_stream(&header("h264", &parsed(), &members)));
-  // A 4:4:4 set gives twelve, and a sample's set may name one that its reader knew.
-  members["sequence_parameter_sets"][0]["chroma_format_indication"] = json!(3);
-  members["sequence_parameter_sets"][0]["separate_color_plane_flag"] = json!(false);
-  round_trip(&header("h264", &parsed(), &members));
   let sample = json!({
     "picture_parameter_sets": [scaled("sample", 0x400)],
     "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0

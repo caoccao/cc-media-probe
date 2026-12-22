@@ -303,13 +303,23 @@ impl<'bytes> Rbsp<'bytes> {
     self.stop.map(|stop| self.bits.position() < stop)
   }
 
+  /// Whether the syntax may end here: at the stop bit where the unit's end is known, whatever bytes after it spoil the
+  /// unit, and otherwise where `rbsp_trailing_bits()` ends the bytes held.
+  pub(super) fn ends(&self) -> Result<(), Halt> {
+    match self.stop {
+      Some(stop) if self.bits.position() == stop => Ok(()),
+      Some(_) => Err(Halt::Malformed),
+      None => self.clone().trailing(),
+    }
+  }
+
   /// `rbsp_trailing_bits()`: the stop bit and the zero bits to the end of its byte, the last of the payload.
   pub(super) fn trailing(&mut self) -> Result<(), Halt> {
-    if let Some(stop) = self.stop {
-      return if self.bits.position() == stop && !self.spoiled {
-        Ok(())
-      } else {
+    if self.stop.is_some() {
+      return if self.spoiled {
         Err(Halt::Malformed)
+      } else {
+        self.ends()
       };
     }
     if !self.flag()? {

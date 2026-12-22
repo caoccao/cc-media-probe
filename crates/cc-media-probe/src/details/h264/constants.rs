@@ -28,7 +28,7 @@ pub(crate) const PARAMETER_SET_TRACK_NAME: &str = "parameter_set_track";
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const MOST_KEPT_SETS: usize = 32;
 /// The sequence parameter set identifiers, 0 to 31 (ITU-T H.264, section 7.4.2.1.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const SEQUENCE_IDENTIFIERS: u32 = 32;
 /// The most coded picture buffers that an HRD describes: `cpb_cnt_minus1` + 1, at most 32 (ITU-T H.264, section E.2.2).
 pub(crate) const MOST_BUFFERS: usize = 32;

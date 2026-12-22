@@ -100,6 +100,8 @@ pub(crate) struct Assembler<Parser: HeaderParser> {
   pub(super) pending: Pending,
   /// Whether the stream's turn came: a byte offered, or the parser called.
   pub(super) attempted: bool,
+  /// Whether `established` holds the storage that the stream's values keep outside themselves.
+  pub(super) stored: bool,
   /// The bytes that the parser examined for the stream, which the cap on bytes examined holds.
   examined: u64,
   /// How the search ended, once it did.
@@ -115,10 +117,11 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       buffer: Vec::new(),
       piece_start: 0,
       given: 0,
-      continuation: initial,
+      continuation: initial.clone(),
       established: initial,
       pending: Pending::default(),
       attempted: false,
+      stored: false,
       examined: 0,
       ending: None,
     }
@@ -170,7 +173,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
         ..Pending::default()
       };
       self.continuation = Parser::next_packet(&self.continuation);
-      self.established = self.continuation;
+      self.established = self.lent();
     }
     self.wants_more()
   }
@@ -178,8 +181,9 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// The room for a piece of at most `wanted` bytes after the bytes held, within the per-stream header limit, which
   /// the caller fills and then hands over with `take`, once `start_packet` started the packet or the delivery; or
   /// none where the stream wants no more, or ends here: a stream whose bytes reached the limit while its parser still
-  /// needs more ends with the limit named, and one whose room the working memory cannot hold, once `room` gave back
-  /// optional memory, ends with the working memory named. A piece of no bytes, for an empty packet or the end of one
+  /// needs more ends with the limit named, and one whose room, or whose values' storage outside themselves, reserved
+  /// once before the first piece, the working memory cannot hold, once `room` gave back optional memory, or the
+  /// allocator refuses, ends with the working memory named. A piece of no bytes, for an empty packet or the end of one
   /// of unknown length, has room whatever the bytes held.
   pub(crate) fn piece(&mut self, budget: &mut Budget, room: &mut dyn Room, wanted: usize) -> Option<&mut [u8]> {
     if !self.wants_more() {
@@ -194,8 +198,12 @@ impl<Parser: HeaderParser> Assembler<Parser> {
     }
     // The working memory is marked exhausted only where it ends the search, after the parser's last call (the review
     // of revision 238 of plan Phase 4, task 8).
-    let buffer = &mut self.buffer;
+    let (buffer, established, stored) = (&mut self.buffer, &mut self.established, &mut self.stored);
     let grown = budget.giving_way(Some(room), |budget| {
+      if !*stored {
+        Parser::reserve(established, budget)?;
+        *stored = true;
+      }
       budget.try_grow(buffer, held.saturating_add(length), most)
     });
     if let Err(limit) = grown {
@@ -309,6 +317,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       let work = budget.remaining_work();
       let before = Parser::packet_prefix(&self.continuation);
       let allowance = narrow(examinable.min(work));
+      let continuation = self.lent();
       let bytes = if self.needs_only_length() {
         self.buffer.as_slice()
       } else {
@@ -326,7 +335,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
         context,
         bytes,
         self.buffer.len(),
-        self.continuation,
+        continuation,
         ended && !cut,
       );
       let cut_short = cut && waits_for_bytes(&result) && (result.waited_at.is_none() || ended);
@@ -338,6 +347,8 @@ impl<Parser: HeaderParser> Assembler<Parser> {
         // last call established stands.
         if given == self.given {
           (self.continuation, self.established) = (result.continuation, result.established);
+        } else {
+          self.take_back(result.established);
         }
         self.capped(budget, work <= examinable);
         return false;
@@ -360,7 +371,7 @@ impl<Parser: HeaderParser> Assembler<Parser> {
         self.capped(budget, work <= examinable);
         return false;
       }
-      return self.conclude(budget, ended, &result);
+      return self.conclude(budget, ended, result.outcome, result.consumption);
     }
   }
 
@@ -381,34 +392,37 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       .saturating_mul(EXAMINED_MULTIPLE)
   }
 
-  /// Ends the stream with a final `result` of a call that the allowance did not cut short, or keeps what one that
-  /// still waits stated, and says whether the stream wants more of the packet or of its stream.
+  /// Ends the stream with a final `outcome` of a call that the allowance did not cut short, or keeps what one that
+  /// still waits stated, with the `consumption` of its bytes, and says whether the stream wants more of the packet or
+  /// of its stream.
   fn conclude(
     &mut self,
     budget: &mut Budget,
     ended: bool,
-    result: &ParseResult<Parser::Header, Parser::Partial, Parser::Continuation>,
+    outcome: Outcome<Parser::Header, Parser::Partial>,
+    consumption: Consumption,
   ) -> bool {
-    match result.outcome {
-      Outcome::Parsed(header) => self.settle(budget, Assembled::Parsed(header)),
-      Outcome::PartiallyParsedByDesign(partial) => self.settle(budget, Assembled::PartiallyParsedByDesign(partial)),
-      Outcome::Malformed => self.settle(budget, Assembled::Malformed),
-      Outcome::UnsupportedVersion => self.settle(budget, Assembled::UnsupportedVersion),
-      Outcome::NoHeaderPresent | Outcome::NeedsMoreBytes { .. } => {
-        self.drop_finished(result.consumption);
-        let stream_end = ended && Parser::framing(self.input) == Framing::Stream;
-        if self.needs_only_length() {
-          // A short optional field was only counted. A later delivery can make the
-          // very same prefix examinable for the first time, even at a tight limit.
-          self.given = 0;
-        } else if self.examined >= Self::cap(budget) && !stream_end {
-          self.capped(budget, budget.remaining_work() == 0);
-          return false;
-        }
-        return self.wait(budget, result);
+    let total = match outcome {
+      Outcome::Parsed(header) => return self.settle(budget, Assembled::Parsed(header)),
+      Outcome::PartiallyParsedByDesign(partial) => {
+        return self.settle(budget, Assembled::PartiallyParsedByDesign(partial));
       }
+      Outcome::Malformed => return self.settle(budget, Assembled::Malformed),
+      Outcome::UnsupportedVersion => return self.settle(budget, Assembled::UnsupportedVersion),
+      Outcome::NoHeaderPresent => None,
+      Outcome::NeedsMoreBytes { total } => total,
+    };
+    self.drop_finished(consumption);
+    let stream_end = ended && Parser::framing(self.input) == Framing::Stream;
+    if self.needs_only_length() {
+      // A short optional field was only counted. A later delivery can make the
+      // very same prefix examinable for the first time, even at a tight limit.
+      self.given = 0;
+    } else if self.examined >= Self::cap(budget) && !stream_end {
+      self.capped(budget, budget.remaining_work() == 0);
+      return false;
     }
-    false
+    self.wait(budget, total, consumption)
   }
 
   /// Drops the bytes that a call finished in stream mode, as `consumption` states, and says whether there were any.
@@ -422,28 +436,18 @@ impl<Parser: HeaderParser> Assembler<Parser> {
     finished > 0
   }
 
-  /// Keeps what a call that still needs bytes stated, and says whether the stream wants more of the packet or of its
-  /// stream: a total beyond the bytes that the stream may hold ends it with the per-stream header limit where those
-  /// bytes can still come, and otherwise waits for the packet's end; in packet mode a finished packet wants no more,
-  /// and in stream mode the finished bytes have already been dropped.
-  fn wait(
-    &mut self,
-    budget: &mut Budget,
-    result: &ParseResult<Parser::Header, Parser::Partial, Parser::Continuation>,
-  ) -> bool {
-    self.pending.stated_total = match result.outcome {
-      Outcome::NeedsMoreBytes { total } => total,
-      _ => None,
-    };
-    if self
-      .pending
-      .stated_total
-      .is_some_and(|total| total > Self::limit(budget) && self.can_come(total))
-    {
+  /// Keeps the `total` that a call that still needs bytes stated, with the `consumption` of its bytes, and says
+  /// whether the stream wants more of the packet or of its stream: a total beyond the bytes that the stream may hold
+  /// ends it with the per-stream header limit where those bytes can still come, and otherwise waits for the packet's
+  /// end; in packet mode a finished packet wants no more, and in stream mode the finished bytes have already been
+  /// dropped.
+  fn wait(&mut self, budget: &mut Budget, total: Option<usize>, consumption: Consumption) -> bool {
+    self.pending.stated_total = total;
+    if total.is_some_and(|total| total > Self::limit(budget) && self.can_come(total)) {
       self.exceed(budget);
       return false;
     }
-    match result.consumption {
+    match consumption {
       Consumption::Packet { finished } => {
         self.pending.packet_finished = finished;
         !finished
@@ -456,13 +460,6 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// packet mode within the packet's known length. A packet whose length is unknown can end before them.
   fn can_come(&self, total: usize) -> bool {
     Parser::framing(self.input) == Framing::Stream || self.pending.packet_length.is_some_and(|length| total <= length)
-  }
-
-  /// Returns the charge of the bytes that the assembler holds, as a search that ends does, and as a walk that
-  /// releases its storage does with an assembler that still waits. The assembler itself, with its continuation value,
-  /// is its owner's storage, which the owner charges.
-  pub(crate) fn release(&mut self, budget: &mut Budget) {
-    budget.free(std::mem::take(&mut self.buffer));
   }
 }
 

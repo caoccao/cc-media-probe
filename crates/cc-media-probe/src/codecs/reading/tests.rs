@@ -54,7 +54,10 @@ pub(crate) fn read<Header: Fields>(format: Header::Format, bytes: &[u8]) -> (Ass
     packet_length: Some(bytes.len()),
     last: false,
   };
-  let result = Parser::<Header>::parse(input, context, bytes, Header::default(), true);
+  // The storage outside the fields that some keep, which an assembler reserves before the first byte.
+  let mut start = Header::default();
+  start.reserve(&mut Budget::new(&Limits::new())).unwrap();
+  let result = Parser::<Header>::parse(input, context, bytes, start, true);
   assert!(result.examined <= bytes.len());
   let ending = match result.outcome {
     Outcome::Parsed(fields) => Assembled::Parsed(fields),
@@ -172,7 +175,7 @@ fn offered<Header: Fields>(
   assembler.finish(&mut budget, &Reason::of_kind(ReasonKind::TruncatedInput));
   (
     assembler.ending().cloned(),
-    *assembler.established(),
+    assembler.into_established(),
     budget.usage().work_units(),
   )
 }

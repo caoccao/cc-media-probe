@@ -50,10 +50,12 @@ pub(super) struct Lists<'source> {
   pub(super) pictures: Vec<H264PictureParameterSetDetails>,
   /// The record's sequence parameter sets among them, which come first.
   pub(super) record_sequences: usize,
+  /// The record's picture parameter sets among them, which come first.
+  pub(super) record_pictures: usize,
   /// The record's bytes, which hold the RBSP of its sets.
   record_bytes: &'source [u8],
   /// The RBSP of each sequence parameter set that the walk kept, after the record's.
-  contents: Option<&'source Contents>,
+  contents: Option<Contents<'source>>,
 }
 
 impl<'source> Source<'source> {
@@ -69,7 +71,7 @@ impl<'source> Source<'source> {
     if let Some((header, bytes)) = self.record {
       header.record_lists(bytes, record, &mut sequences, &mut pictures);
     }
-    let record_sequences = sequences.len();
+    let (record_sequences, record_pictures) = (sequences.len(), pictures.len());
     let own = H264ParameterSetOrigin::Sample;
     sequences.extend(walk.0.iter().map(|set| sequence_details(set, own.clone())));
     pictures.extend(walk.1.iter().map(|set| picture_details(set, own.clone())));
@@ -77,8 +79,9 @@ impl<'source> Source<'source> {
       sequences,
       pictures,
       record_sequences,
+      record_pictures,
       record_bytes,
-      contents: self.walk.map(|walk| &walk.sets.contents),
+      contents: self.walk.map(|walk| walk.sets.contents()),
     })
   }
 
@@ -149,7 +152,7 @@ impl H264Header {
       for unit in (0..counts.0).map_while(|_| entry(&mut reader)) {
         let fields =
           record_parts(unit).map_or_default(|(reference, payload)| read_sequence(payload, reference, Ending::Whole).0);
-        chroma.note(&fields);
+        self.note_chroma(&mut chroma, &fields);
         sequences.push(sequence_details(&fields, origin.clone()));
       }
       // numOfPictureParameterSets
@@ -233,7 +236,7 @@ impl Candidates for Lists<'_> {
     )
   }
 
-  fn may_match(&self, index: usize, stand_in: &StandIn) -> bool {
+  fn may_match(&self, index: usize, stand_in: &StandIn<'_>) -> bool {
     stand_in.may_be((self.content(index), self.partial(index)))
   }
 

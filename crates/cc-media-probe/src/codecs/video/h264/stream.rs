@@ -151,8 +151,10 @@ impl H264Header {
         Err(Stop::Absent)
       }
     } else if position == 0 || self.has_fields() {
-      // An empty packet holds no unit to read, as an empty packet of another codec holds no field.
-      Err(Stop::Short(position.saturating_add(1)))
+      // An empty packet holds no unit to read, as an empty packet of another codec holds no field. The wait saves what
+      // the walk established, as every wait of the walk does, so that no later call reads a set again (`storage`; the
+      // review of revision 242 of plan Phase 4, task 8).
+      Err(Stop::Resume(Some(position.saturating_add(1))))
     } else {
       Err(Stop::Absent)
     }
@@ -424,12 +426,12 @@ impl H264Header {
     }
     let unit = boundary.clone().take(self.unit_end).map_err(Stop::from)?;
     let held = boundary.clone().take(self.remaining).map_err(Stop::from)?;
-    let mut cut = *self;
-    let kept = cut.keep_cut((unit, held), zeros, unit_header);
-    if kept.is_ok() && cut.undamaged().is_ok() {
+    let before = self.clone();
+    let kept = self.keep_cut((unit, held), zeros, unit_header);
+    if kept.is_ok() && self.undamaged().is_ok() {
+      self.rewind(before);
       return Ok(());
     }
-    *self = cut;
     kept.and(Err(Stop::Malformed))
   }
 
@@ -437,28 +439,29 @@ impl H264Header {
   /// with the `zeros` zero bytes after it, which may be the unit's, which then goes on past them, or come after a unit
   /// that ended before them (section B.2): where they come, the unit is malformed only where it is both ways, keeping
   /// what it holds where it ended before them, as a unit that three zero bytes end does, and where it is one way, it
-  /// ended the other (the reviews of revisions 230 and 231 of plan Phase 4, task 8).
+  /// ended the other (the reviews of revisions 230 and 231 of plan Phase 4, task 8). The room of the sets holds one of
+  /// the readings at a time, so that the one that stands is made last (the review of revision 242).
   fn keep_cut(&mut self, (unit, held): (&[u8], &[u8]), zeros: u8, unit_header: UnitHeader) -> Result<(), Stop> {
-    let malformed = |header: &mut Self, bytes, ending| {
-      header.keep(bytes, unit_header, ending, Chroma::default()) == Err(Halt::Malformed)
+    let before = self.clone();
+    let mut read = |bytes, ending| {
+      self.rewind(before.clone());
+      match self.keep(bytes, unit_header, ending, Chroma::default()) {
+        Err(Halt::Malformed) => Err(Stop::Malformed),
+        _ => Ok(()),
+      }
     };
     if zeros > 0 {
-      let (mut going, mut ended) = (*self, *self);
-      let going_malformed = malformed(&mut going, held, Ending::Cut);
-      let ended_malformed = malformed(&mut ended, unit, Ending::Whole);
-      if going_malformed || ended_malformed {
-        *self = if going_malformed { ended } else { going };
-        return if going_malformed && ended_malformed {
-          Err(Stop::Malformed)
-        } else {
-          Ok(())
-        };
+      let going = read(held, Ending::Cut);
+      let ended = read(unit, Ending::Whole);
+      match (going, ended) {
+        // It ended before the zero bytes, malformed or not.
+        (Err(_), ended) => return ended,
+        // It goes on past them.
+        (Ok(()), Err(_)) => return read(held, Ending::Cut),
+        (Ok(()), Ok(())) => {}
       }
     }
-    if malformed(self, unit, Ending::Cut) {
-      return Err(Stop::Malformed);
-    }
-    Ok(())
+    read(unit, Ending::Cut)
   }
 
   /// Leaves a held unit for `stage`, with `zeros` scanned after it, keeping no place of its scan, so that what the walk

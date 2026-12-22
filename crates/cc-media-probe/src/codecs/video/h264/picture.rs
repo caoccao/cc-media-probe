@@ -18,8 +18,14 @@
 //! ITU-T H.264, section 7.3.2.2: `pic_parameter_set_rbsp()`, each field kept as it is read, with the room check of the
 //! sequence parameter set's reader. The slice group map's runs, rectangles and identifiers, and the scaling lists,
 //! are passed over. The number of 8 by 8 scaling lists depends on `chroma_format_idc` of the sequence parameter set
-//! that the set names: the latest one read with that identifier, or, where none was, the value 1 that a set which does
-//! not read it takes (section 7.4.2.1.1). The fields that `more_rbsp_data()` announces are read where bits remain
+//! that the set names: the latest one read with that identifier. Where none was, as before a set that comes later, or
+//! beside a linked parameter-set track that the probe did not read, the set is read both ways, with the lists of a
+//! 4:4:4 set and with those of another, and is malformed only where it is both ways, since the bytes contradict the
+//! syntax only then. A whole set is never well-formed both ways: from the end of the lists that both share, one reading
+//! takes one `se(v)` of at most 7 bits there, or one that starts with four zero bits, and the other four flags first,
+//! which either leave such an `se(v)` too few zero bits or start a list of at least 9 bits; so the reading that holds
+//! tells the set's fields, and a set cut keeps those that both readings give (the review of revision 242 of plan Phase
+//! 4, task 8). The fields that `more_rbsp_data()` announces are read where bits remain
 //! before the stop bit, and in a unit that the end of a stream cut, whose end does not show them, where the bits held
 //! after `redundant_pic_cnt_present_flag` cannot be the stop bit and its alignment alone, so that bits that neither
 //! reading can hold make the set malformed whatever bytes come after them (the review of revision 240 of plan Phase
@@ -54,14 +60,14 @@ pub(super) fn picture(
   fields: &mut Picture,
   four_four_four: impl Fn(u32) -> Option<bool>,
 ) -> Result<(), Halt> {
-  // Whether the sequence parameter set that the set names is 4:4:4, once its identifier is read.
+  // Whether the sequence parameter set that the set names is 4:4:4, once its identifier is read, where one was read.
   let wide = |fields: &Picture| {
     fields
       .sequence_parameter_set_identifier
       .and_then(|identifier| four_four_four(identifier.0))
-      .unwrap_or(false)
   };
-  let rest = |fields: &Picture| fewest(fields, wide(fields));
+  // The fields before the scaling lists, and those after them, take the same bits either way.
+  let rest = |fields: &Picture| fewest(fields, wide(fields).unwrap_or(false));
   let mut reading = Reading {
     rbsp,
     fields,
@@ -90,17 +96,48 @@ pub(super) fn picture(
   let four_four_four = wide(reading.fields);
   match reading.rbsp.more_data() {
     Some(false) => {}
-    Some(true) => announced(&mut reading, four_four_four)?,
+    Some(true) => either(&mut reading, four_four_four)?,
     None => {
       // A unit that the end of a stream cut does not show where its syntax ends: where the bits held could be the stop
       // bit and its alignment alone, the set may end there, and stays cut; where they cannot, the fields come.
       if reading.rbsp.clone().trailing() != Err(Halt::Malformed) {
         return Err(Halt::Ended);
       }
-      announced(&mut reading, four_four_four)?;
+      either(&mut reading, four_four_four)?;
     }
   }
   reading.rbsp.trailing()
+}
+
+/// The fields that `more_rbsp_data()` announces, read as `announced` reads them beside a sequence parameter set that
+/// `four_four_four` says is 4:4:4 or not, or, where that set is not known, both ways: one way where the bits contradict
+/// the syntax the other way, and otherwise the fields that both give, malformed where both are, and cut where neither
+/// is, since the end of the data then keeps from the reader which of the two the set is.
+fn either(reading: &mut Reading<'_, '_, Picture>, four_four_four: Option<bool>) -> Result<(), Halt> {
+  if let Some(four_four_four) = four_four_four {
+    return announced(reading, four_four_four);
+  }
+  let start = (reading.rbsp.clone(), *reading.fields);
+  let mut read = |four_four_four| {
+    (*reading.rbsp, *reading.fields) = start.clone();
+    let result = announced(reading, four_four_four).and_then(|()| reading.rbsp.ends());
+    (result, (reading.rbsp.clone(), *reading.fields))
+  };
+  let (narrow, wide) = (read(false), read(true));
+  let malformed = |result| result == Err(Halt::Malformed);
+  let (result, state) = if malformed(narrow.0) == malformed(wide.0) && narrow.1.1 != wide.1.1 {
+    // Both give the fields before the scaling lists, which end alike.
+    let (rbsp, mut fields) = narrow.1;
+    fields.picture_scaling_list_present_flags = None;
+    fields.second_chroma_quantization_parameter_index_offset = None;
+    (narrow.0.and(Err(Halt::Ended)), (rbsp, fields))
+  } else if malformed(narrow.0) {
+    wide
+  } else {
+    narrow
+  };
+  (*reading.rbsp, *reading.fields) = state;
+  result
 }
 
 /// The fields that `more_rbsp_data()` announces after `redundant_pic_cnt_present_flag`, their 8 by 8 scaling lists

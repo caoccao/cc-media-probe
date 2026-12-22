@@ -19,12 +19,14 @@
 //! three representations of H.264 of plan section 4.3, and the state of the reader, which reads a configuration record,
 //! or walks a stream's own data, length-prefixed NAL units or a start-code byte stream, to its first coded slice,
 //! reading each parameter set before it. As the maintainer chose at plan Phase 4, task 8, the record is the header of a
-//! stream that has one, and a byte stream's first access unit is its header, which starts after its first sequence
-//! parameter set.
+//! stream that has one, with the first picture's activation once the container has a sample to read it from
+//! (`combine`), and a byte stream's first access unit is its header, which starts after its first sequence parameter
+//! set.
 
 use super::activation::Activation;
 use super::constants::{CHARGE, SEQUENCE_PARAMETER_SET, UNIT_HEADER_BYTES};
 use super::links::MessageScan;
+use super::sequence::Sequence;
 use super::slice::SliceFields;
 use super::storage::Sets;
 use super::unit::UnitHeader;
@@ -43,6 +45,11 @@ pub(crate) enum Binding {
   RecordOnly,
   /// `avc3`, `avc4`, Matroska's `V_MPEG4/ISO/AVC` and FLV, whose frames may hold parameter sets too.
   SamplesToo,
+  /// Any sample entry of a track that may link a parameter-set track whose sets the probe did not read, or whose
+  /// references it did not read in full (`api.md` section 11.5, "A linked parameter-set track"): a set of that track
+  /// may replace the record's of its identifier, or answer a link that no set read answers (the review of revision
+  /// 241).
+  LinkedTrack,
 }
 
 /// The representations that a container hands over.
@@ -52,7 +59,8 @@ pub(crate) enum Format {
   /// stream of `Binding`.
   ConfigurationRecord(Binding),
   /// The length-prefixed NAL units of a sample, a Matroska frame or an FLV packet, each length of `length_size`
-  /// bytes, 1, 2 or 4, beside the chroma formats of the record's sequence parameter sets.
+  /// bytes, 1, 2 or 4, beside the chroma formats of the record's sequence parameter sets, as the record's reader noted
+  /// them (`H264Header::note_chroma`).
   LengthPrefixed {
     /// The bytes of each NAL unit's length.
     length_size: u8,
@@ -126,7 +134,7 @@ pub(super) struct Beginning {
 }
 
 /// What the reader of an H.264 header established, and where it is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct H264Header {
   /// The representation, which the mapping reads.
   pub(crate) format: Option<Format>,
@@ -195,6 +203,22 @@ impl H264Header {
     self
   }
 
+  /// Whether the header is a configuration record's beside a linked parameter-set track that the probe did not read,
+  /// whose sets may replace the record's or answer a link that none read answers (`Binding::LinkedTrack`).
+  pub(super) fn linked(&self) -> bool {
+    self.format == Some(Format::ConfigurationRecord(Binding::LinkedTrack))
+  }
+
+  /// Notes the chroma format of the record's sequence parameter set `set` in `chroma`, beside which the record's
+  /// picture parameter sets are read, and a sample's that name no set of the sample: none beside a linked track, where
+  /// the set that a picture parameter set names may be another of its identifier, 4:4:4 or not (section 7.3.2.2; the
+  /// review of revision 242 of plan Phase 4, task 8).
+  pub(super) fn note_chroma(&self, chroma: &mut Chroma, set: &Sequence) {
+    if !self.linked() {
+      chroma.note(set);
+    }
+  }
+
   /// Whether the walk read its data from the start, so that its own sets are every candidate of the first picture
   /// beside a configuration record's: a byte stream whose first start code follows other bytes than zero bytes, or
   /// whose first unit is one that section 7.4.1.2.3 places after another, began within a unit or an access unit, and
@@ -233,6 +257,13 @@ impl H264Header {
     self.read_from_start() && self.sequence_read()
   }
 
+  /// Returns to `before`, a copy of this state from before a reading that is not to stand, whose sets the room still
+  /// holds, since a state keeps a set after those that its counts name (`storage`).
+  pub(super) fn rewind(&mut self, mut before: Self) {
+    self.hand_over(&mut before);
+    *self = before;
+  }
+
   /// Ends the reading at `stage`, keeping no place, so that a header keeps what it read whatever the deliveries were.
   pub(super) fn end(&mut self, stage: Stage) {
     (self.stage, self.remaining, self.zeros, self.unit_end, self.resume) = (stage, 0, 0, 0, 0);
@@ -266,6 +297,29 @@ impl Fields for H264Header {
 
   fn needs_prefix(&self) -> bool {
     self.stage == Stage::Start
+  }
+
+  /// The room of the sets that the walk of a stream's own data keeps (`Sets::reserve`): a configuration record's walk
+  /// keeps none, since the details read the record's sets again from its bytes.
+  fn reserve(&mut self, budget: &mut Budget) -> Result<(), Limit> {
+    match self.format {
+      Some(Format::ConfigurationRecord(_)) => Ok(()),
+      _ => self.sets.reserve(budget),
+    }
+  }
+
+  fn release(&mut self, budget: &mut Budget) {
+    self.sets.release(budget);
+  }
+
+  fn hand_over(&mut self, to: &mut Self) {
+    self.sets.hand_over(&mut to.sets);
+  }
+
+  /// A sample is the header of no stream alone, since its stream has a configuration record: the step of `combine`
+  /// tells how the header ended, and marks the limit that ended it.
+  fn concludes(format: Format) -> bool {
+    !matches!(format, Format::LengthPrefixed { .. })
   }
 
   /// A walk that a delimiter, another unit that starts an access unit, the end of a sequence or of the stream, or a
@@ -303,7 +357,7 @@ impl Fields for H264Header {
   /// A packet's walk starts afresh from its first byte, whatever the last packet left, as a parameter set that its end
   /// cut, since units are never concatenated across packets (the review of revision 216 of plan Phase 4, task 8).
   fn next_packet(&self) -> Self {
-    self.format.map_or(*self, Self::initial)
+    self.format.map_or_else(|| self.clone(), Self::initial)
   }
 
   /// A walk that passes a unit over needs only the bytes' length while it holds no byte after the unit, and the bytes

@@ -188,6 +188,13 @@ impl Budget {
     self.refused_reservation = Some(super::growth::Counter::RetainedData);
   }
 
+  /// Has the allocator refuse the next reservation charged to the working memory at a size above 0, once its charge
+  /// fits, as `refuse_next_retained_reservation` does for the retained data.
+  #[cfg(test)]
+  pub(crate) fn refuse_next_working_reservation(&mut self) {
+    self.refused_reservation = Some(super::growth::Counter::WorkingMemory);
+  }
+
   /// Whether the allocator is taken to refuse this reservation charged to `counter`, which uses the refusal up.
   #[cfg(test)]
   pub(super) fn takes_refusal(&mut self, counter: super::growth::Counter) -> bool {

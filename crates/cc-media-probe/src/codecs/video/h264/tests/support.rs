@@ -23,8 +23,8 @@ use super::super::rbsp::{Ending, Halt};
 use super::super::sequence::Sequence;
 use super::super::unit::{read_picture, read_sequence, record_parts};
 use super::super::{Binding, Format, H264Header};
-use crate::codecs::reading::{Mapped, Parser, Writer, read};
-use crate::codecs::{Assembled, Assembler, Framing};
+use crate::codecs::reading::{Fields, Mapped, Parser, Writer, read};
+use crate::codecs::{Assembled, Assembler, Framing, ParseResult};
 use crate::completeness::{Reason, ReasonKind};
 use crate::details::h264::Chroma;
 use crate::details::{CodecDetails, H264Details};
@@ -182,23 +182,52 @@ pub(super) fn delivered(
   reason: &Reason,
 ) -> (Option<Assembled<H264Header, ()>>, H264Header, u64, Vec<Limit>) {
   let mut budget = Budget::new(limits);
+  let (ending, header) = walked(&mut budget, (format, framing), (bytes, pieces), ended, reason);
+  (ending, header, budget.usage().work_units(), budget.exhausted())
+}
+
+/// The ending and the fields that `delivered` gives, under `budget`, which the caller goes on with.
+pub(super) fn walked(
+  budget: &mut Budget,
+  (format, framing): (Format, Framing),
+  (bytes, pieces): (&[u8], &[&[u8]]),
+  ended: bool,
+  reason: &Reason,
+) -> (Option<Assembled<H264Header, ()>>, H264Header) {
   let mut assembler = Assembler::<Parser<H264Header>>::new((framing, format));
   let length = (framing == Framing::Packet).then_some(bytes.len());
-  if assembler.start_packet(&mut budget, length) {
+  if assembler.start_packet(budget, length) {
     for (index, piece) in pieces.iter().enumerate() {
       let last = ended && index.checked_add(1).unwrap() == pieces.len();
-      if !assembler.offer(&mut budget, &mut NoOptionalMemory, piece, last) {
+      if !assembler.offer(budget, &mut NoOptionalMemory, piece, last) {
         break;
       }
     }
   }
-  assembler.finish(&mut budget, reason);
-  (
-    assembler.ending().cloned(),
-    *assembler.established(),
-    budget.usage().work_units(),
-    budget.exhausted(),
-  )
+  assembler.finish(budget, reason);
+  (assembler.ending().cloned(), assembler.into_established())
+}
+
+/// The state that the first call of `format` is given, with the room of the sets that the walk keeps, as an assembler
+/// reserves it before the first byte.
+pub(super) fn reserved(format: Format) -> H264Header {
+  let mut header = H264Header::initial(format);
+  header.reserve(&mut Budget::new(&Limits::new())).unwrap();
+  header
+}
+
+/// The state that the call after `first` is given: what that call saved, with the room of the sets, which what it
+/// established holds.
+pub(super) fn resumed(mut first: ParseResult<H264Header, (), H264Header>) -> H264Header {
+  first.established.hand_over(&mut first.continuation);
+  first.continuation
+}
+
+/// The bytes that the room of the sets of one stream takes of the working memory.
+pub(super) fn room() -> u64 {
+  let mut budget = Budget::new(&Limits::new());
+  H264Header::initial(Format::ByteStream).reserve(&mut budget).unwrap();
+  budget.working_memory()
 }
 
 /// `bytes` read as one packet of `format`.

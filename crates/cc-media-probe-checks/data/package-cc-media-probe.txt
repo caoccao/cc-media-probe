@@ -36,6 +36,7 @@ src/codecs/assemble/ending.rs
 src/codecs/assemble/mod.rs
 src/codecs/assemble/pending.rs
 src/codecs/assemble/stopping.rs
+src/codecs/assemble/storage.rs
 src/codecs/assemble/tests/deliveries.rs
 src/codecs/assemble/tests/endings.rs
 src/codecs/assemble/tests/limits.rs
@@ -271,12 +272,14 @@ src/codecs/video/h264/tests/activation.rs
 src/codecs/video/h264/tests/boundaries.rs
 src/codecs/video/h264/tests/budgets.rs
 src/codecs/video/h264/tests/builders.rs
+src/codecs/video/h264/tests/chroma.rs
 src/codecs/video/h264/tests/delays.rs
 src/codecs/video/h264/tests/deliveries.rs
 src/codecs/video/h264/tests/endings.rs
 src/codecs/video/h264/tests/established.rs
 src/codecs/video/h264/tests/exact.rs
 src/codecs/video/h264/tests/feasibility.rs
+src/codecs/video/h264/tests/interruptions.rs
 src/codecs/video/h264/tests/links.rs
 src/codecs/video/h264/tests/messages.rs
 src/codecs/video/h264/tests/omissions.rs

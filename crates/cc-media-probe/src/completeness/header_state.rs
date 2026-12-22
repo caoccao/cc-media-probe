@@ -60,12 +60,12 @@ string_enumeration! {
     /// ended the search; the reason says which.
     NotFoundWithinBudget => NOT_FOUND_WITHIN_BUDGET_NAME, NOT_FOUND_WITHIN_BUDGET_TEXT,
     /// Some fields were read before the input, a limit, the reach of a forward-only source or a source failure
-    /// ended; the reason says which.
+    /// ended, or before bytes that only a disabled feature reads; the reason says which.
     PartiallyParsedForLackOfBytes => PARTIALLY_PARSED_FOR_LACK_OF_BYTES_NAME, PARTIALLY_PARSED_FOR_LACK_OF_BYTES_TEXT,
     /// The bytes contradict the syntax, or a reference that the specification requires to resolve has nothing to
     /// resolve to.
     Malformed => MALFORMED_NAME, MALFORMED_NAME,
-    /// The header is compressed with zlib, and the `zlib` feature is off.
+    /// The header is compressed with zlib, the `zlib` feature is off, and no header field was read.
     CompressionUnavailable => COMPRESSION_UNAVAILABLE_NAME, COMPRESSION_UNAVAILABLE_TEXT,
     /// The probe stopped before the stream's turn.
     NotAttempted => NOT_ATTEMPTED_NAME, NOT_ATTEMPTED_TEXT,

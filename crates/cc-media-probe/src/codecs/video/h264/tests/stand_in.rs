@@ -20,7 +20,8 @@
 //! hold, and beyond the first 8 KiB of a longer one, one of length or, at the same length, of CRC (section 7.4.1.2.1;
 //! the maintainer's choice at that review).
 
-use super::super::contents::StandIn;
+use super::super::constants::CONTENT_POOL_BYTES;
+use super::super::contents::{StandIn, Standing};
 use super::super::{Format, H264Header};
 use super::builders::{decoder_sequence, message, plain_sequence, sequence_unit};
 use super::deliveries::long_sequence;
@@ -103,7 +104,9 @@ fn a_stand_in_beyond_its_storage_compares_the_rest_by_length_and_crc() {
   let bytes = (0..9_000_u32)
     .map(|index| u8::try_from(index % 251).unwrap())
     .collect::<Vec<_>>();
-  let stand_in = StandIn::of((bytes.iter().copied(), false));
+  let mut room = vec![0; CONTENT_POOL_BYTES];
+  let standing = Standing::of(&mut room, (bytes.iter().copied(), false));
+  let stand_in = StandIn::new(&room, standing);
   let changed = |at: usize| {
     let mut changed = bytes.clone();
     changed[at] ^= 1;
@@ -118,7 +121,9 @@ fn a_stand_in_beyond_its_storage_compares_the_rest_by_length_and_crc() {
   assert!(may_be(&changed(8_500)[..8_600], true));
   assert!(!may_be(&bytes[..8_999], false));
   assert!(!may_be(&[bytes.as_slice(), &[0]].concat(), true));
-  let cut = StandIn::of((bytes[..50].iter().copied(), true));
+  let mut room = vec![0; CONTENT_POOL_BYTES];
+  let standing = Standing::of(&mut room, (bytes[..50].iter().copied(), true));
+  let cut = StandIn::new(&room, standing);
   assert!(cut.may_be((bytes.iter().copied(), false)));
   assert!(!cut.may_be((bytes[..40].iter().copied(), false)));
   assert!(!cut.may_be((changed(10).iter().copied(), false)));

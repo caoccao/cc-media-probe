@@ -20,12 +20,11 @@
 //! them.
 
 use super::super::{Binding, Format, H264Header, combined};
-use super::support::{Payload, configuration, unit};
+use super::support::{Payload, configuration, reserved, unit};
 use crate::Limits;
 use crate::codecs::reading::{Mapped, Parser};
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
 use crate::completeness::{Reason, ReasonKind};
-use crate::details::h264::Chroma;
 use crate::input::Budget;
 
 /// An SEI NAL unit whose first message is a buffering-period message that names sequence parameter set `identifier`,
@@ -221,9 +220,10 @@ pub(super) fn parsed(format: Format, bytes: &[u8]) -> (H264Header, Assembled<H26
     last: false,
   };
   let input = (Framing::Packet, format);
-  let result = Parser::<H264Header>::parse(input, context, bytes, Parser::<H264Header>::initial(input), true);
+  let result = Parser::<H264Header>::parse(input, context, bytes, reserved(format), true);
   let ending = match result.outcome {
     Outcome::Parsed(header) => Assembled::Parsed(header),
+    Outcome::PartiallyParsedByDesign(()) => Assembled::PartiallyParsedByDesign(()),
     Outcome::Malformed => Assembled::Malformed,
     Outcome::UnsupportedVersion => Assembled::UnsupportedVersion,
     _ => Assembled::Ended {
@@ -235,13 +235,20 @@ pub(super) fn parsed(format: Format, bytes: &[u8]) -> (H264Header, Assembled<H26
   (result.established, ending)
 }
 
+/// Whether `state`, that of a record read whole beside a sample, waits for the first picture's activation, which the
+/// input's end cut.
+pub(super) fn waits(state: &Assembled<H264Header, ()>) -> bool {
+  let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
+  matches!(state, Assembled::Ended { reason, fields: true, .. } if *reason == truncated)
+}
+
 /// The record `record` of `binding` and the first sample `sample`, of lengths of four bytes, joined by the step that
 /// combines them.
 pub(super) fn joined(binding: Binding, record: &[u8], sample: Option<&[u8]>) -> (Assembled<H264Header, ()>, Mapped) {
   let (record_header, record_ending) = parsed(configuration(binding), record);
   let samples = Format::LengthPrefixed {
     length_size: 4,
-    record: Chroma::default(),
+    record: record_header.sets.chroma,
   };
   let unit = sample.map(|bytes| parsed(samples, bytes));
   let mut budget = Budget::new(&Limits::new());

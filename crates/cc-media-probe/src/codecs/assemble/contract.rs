@@ -26,6 +26,8 @@ use super::constants::{
   MALFORMED_NAME, NEEDS_MORE_BYTES_NAME, NO_HEADER_PRESENT_NAME, PARSED_NAME, PARTIALLY_PARSED_BY_DESIGN_NAME,
   UNSUPPORTED_VERSION_NAME,
 };
+use crate::Limit;
+use crate::input::Budget;
 
 /// How the container delivers a stream's bytes (plan section 7.4, "Framing mode").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,13 +139,15 @@ pub(crate) struct ParseResult<Header, Partial, Continuation> {
 pub(crate) trait HeaderParser {
   /// What the container states for all of a stream's calls: its framing mode and the representation of its bytes.
   type Input: Copy;
-  /// What the parser established so far, in a fixed-size form of its own, whose size counts toward the stream's
-  /// header limit (plan section 7.4, "Continuation").
-  type Continuation: Copy + Default;
+  /// What the parser established so far, in a form of its own of a bounded size, which counts toward the stream's
+  /// header limit (plan section 7.4, "Continuation"). The calls pass it by value, so that a value of more than about a
+  /// kibibyte keeps the most of it in storage outside itself (`reserve`): by value, H.264's 50 KB in each frame
+  /// overflowed a thread's stack of 2 MiB (the review of revision 241 of plan Phase 4, task 8).
+  type Continuation: Clone + Default;
   /// The fields of a parsed header.
-  type Header: Copy;
+  type Header: Clone;
   /// The fields of a header partially parsed by design.
-  type Partial: Copy;
+  type Partial: Clone;
 
   /// The size of the continuation value, at least the bytes that it takes, which counts toward the stream's header
   /// limit (plan section 7.4, "Continuation"): fixed per codec and stated, since the layout that the compiler gives a
@@ -157,6 +161,33 @@ pub(crate) trait HeaderParser {
   /// Preserve representation hints even if the stream ends before the first call.
   fn initial(_input: Self::Input) -> Self::Continuation {
     Self::Continuation::default()
+  }
+
+  /// Reserves the storage that the values of one stream keep outside themselves, by default none, in `_continuation`,
+  /// which holds it then: once, whole, before the assembler takes the stream's first byte, charged to the working
+  /// memory before it is reserved, at its real capacity, and fallibly, so that no call allocates and none can meet an
+  /// allocator's refusal; one that does not fit or that the allocator refuses names the working memory and leaves no
+  /// charge (plan section 7.5; the review of revision 242 of plan Phase 4, task 8). One value of the stream holds the
+  /// storage at a time, the one that a call is given and then `established`, which the call gives back; a clone of it
+  /// holds none, names what it keeps of it, and holds it again once handed it (`hand_over`). So a parser that keeps
+  /// storage adds to it after what its value names, never over it, and saves what it established at every wait.
+  fn reserve(_continuation: &mut Self::Continuation, _budget: &mut Budget) -> Result<(), Limit> {
+    Ok(())
+  }
+
+  /// Frees that storage, with its charge, where `_continuation` holds it.
+  fn release(_continuation: &mut Self::Continuation, _budget: &mut Budget) {}
+
+  /// Hands that storage over from `_from` to `_to`, another value of the stream, which holds none.
+  fn hand_over(_from: &mut Self::Continuation, _to: &mut Self::Continuation) {}
+
+  /// Whether how the search ends is how the stream's header ends, by default so. It is not where another step concludes
+  /// the header from what the search established and from other bytes, as H.264's does from a sample beside its
+  /// configuration record, whose bytes can show damage that the sample's alone do not: the assembler then marks no
+  /// limit exhausted, and that step marks the one that ends the header (plan section 7.4, "Bound on repeated work"; the
+  /// review of revision 242 of plan Phase 4, task 8).
+  fn concludes(_input: Self::Input) -> bool {
+    true
   }
 
   /// Number of leading packet bytes the parser will skip using its continuation.
@@ -179,7 +210,7 @@ pub(crate) trait HeaderParser {
   /// units are never concatenated across packets (plan section 7.4, "Framing mode"; the review of revision 216 of plan
   /// Phase 4, task 8).
   fn next_packet(continuation: &Self::Continuation) -> Self::Continuation {
-    *continuation
+    continuation.clone()
   }
 
   /// Whether a call with the given number of buffered bytes needs only their length and the boundary.

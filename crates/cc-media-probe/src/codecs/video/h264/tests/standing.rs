@@ -27,7 +27,7 @@
 use super::super::{Binding, Format, H264Header, combined};
 use super::builders::{
   coded_slice, decoder_sequence, decoders_sequence, delimiter, joined, message_with, parsed, plain_sequence,
-  sequence_unit, slice,
+  sequence_unit, slice, waits,
 };
 use super::support::{
   baseline_picture, byte_stream, codes, configuration, offered, packet, prefixed, record, unit, units,
@@ -81,10 +81,7 @@ pub(super) fn received_beside_a_record(length: u64, sample: &[u8], damaged: usiz
       let walked = Some((&walk, &ending));
       let (state, mapped) = combined(&record_header, &record_ending, &bytes, walked, &mut budget).unwrap();
       if received < damaged {
-        assert!(
-          matches!(state, Assembled::Parsed(_)),
-          "{binding:?} {received} {state:?}"
-        );
+        assert!(waits(&state), "{binding:?} {received} {state:?}");
         assert!(
           !codes(&mapped).contains(&"h264.activation_damaged"),
           "{binding:?} {received}"

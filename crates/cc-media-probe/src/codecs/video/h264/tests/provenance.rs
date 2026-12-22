@@ -19,7 +19,7 @@
 //! `api.md` section 11.5): the four rows of the provenance table, the primary set over the other candidates and over
 //! the record, the record's declared values where the sets establish none, and the candidates' disagreement.
 
-use super::super::{Binding, H264Header};
+use super::super::Binding;
 use super::builders::{deep_sequence, joined, plain_sequence, sequence_unit, slice};
 use super::support::{Payload, baseline_picture, byte_stream, codes, details, packet, prefixed, record, unit, units};
 use crate::codecs::reading::Fields;
@@ -153,7 +153,7 @@ fn candidates_that_disagree_on_the_coded_size_give_none() {
 #[test]
 fn a_primary_set_cut_before_its_width_gives_no_coded_size() {
   // The reader never keeps a primary set cut, which a set held whole cannot be; the details of a newer reader can.
-  let mut header = H264Header::initial(units(4));
+  let mut header = super::support::reserved(units(4));
   let mut set = super::super::sequence::Sequence::default();
   (set.profile_indication, set.constraint_set_flags, set.level_indication) = (Some(100), Some(0), Some(40));
   set.sequence_parameter_set_identifier = Some(Decimal(0));
@@ -165,7 +165,9 @@ fn a_primary_set_cut_before_its_width_gives_no_coded_size() {
   header.activation.picture = Some(0);
   header.stage = super::super::parser::Stage::Done;
   let mut budget = Budget::new(&crate::Limits::new());
-  let mapped = header.mapped(&Assembled::Parsed(header), &[], &mut budget, 0).unwrap();
+  let mapped = header
+    .mapped(&Assembled::Parsed(header.clone()), &[], &mut budget, 0)
+    .unwrap();
   assert!(details(&mapped).primary_sequence_parameter_set().is_some());
   assert!(mapped.video.coded_size.is_none());
   assert_eq!(profile(&mapped.video), Some("High"));

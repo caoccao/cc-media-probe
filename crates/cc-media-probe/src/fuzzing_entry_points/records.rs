@@ -90,7 +90,12 @@ pub(super) fn whole<Header: Fields>(
   context: Context,
   bytes: &[u8],
 ) -> (Header, Assembled<Header, ()>, &'static str) {
-  let result = RecordParser::<Header>::parse(input, context, bytes, Header::default(), true);
+  // The storage outside the fields that some keep, which an assembler reserves before the first byte, and which a
+  // budget of the default limits holds.
+  let mut start = Header::initial(input.1);
+  start.reserve(&mut Budget::new(&Limits::new())).unwrap_or_default();
+  let result = RecordParser::<Header>::parse(input, context, bytes, start, true);
+  let name = result.outcome.name();
   let ending = match result.outcome {
     Outcome::Parsed(fields) => Assembled::Parsed(fields),
     Outcome::PartiallyParsedByDesign(()) => Assembled::PartiallyParsedByDesign(()),
@@ -102,5 +107,5 @@ pub(super) fn whole<Header: Fields>(
       attempted: input.0 == Framing::Packet || !bytes.is_empty(),
     },
   };
-  (result.established, ending, result.outcome.name())
+  (result.established, ending, name)
 }

@@ -251,7 +251,9 @@ impl H264Header {
     let result = match list {
       List::Sequences => {
         let (fields, result) = read_sequence(payload, reference, Ending::Whole);
-        self.sets.chroma.note(&fields);
+        let mut chroma = self.sets.chroma;
+        self.note_chroma(&mut chroma, &fields);
+        self.sets.chroma = chroma;
         result
       }
       List::Pictures => {

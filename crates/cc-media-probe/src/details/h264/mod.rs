@@ -22,7 +22,7 @@
 
 mod accessors;
 mod activation;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod chroma;
 mod configuration;
 pub(crate) mod constants;
@@ -42,7 +42,7 @@ pub(crate) mod validation;
 mod values;
 
 pub use activation::H264ActivationDetails;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use chroma::Chroma;
 pub use configuration::H264ConfigurationRecordDetails;
 #[cfg(any(fuzzing, cc_media_probe_repository))]

@@ -22,7 +22,8 @@
 
 use super::super::{Binding, Format, H264Header};
 use super::support::{
-  Payload, baseline_picture, byte_stream, codes, configuration, details, high_sequence, offered, packet, record, unit,
+  Payload, baseline_picture, byte_stream, codes, configuration, details, high_sequence, offered, packet, record,
+  reserved, unit,
 };
 use crate::Limits;
 use crate::codecs::reading::{Fields, Parser, assemble, deliver, unstated};
@@ -45,7 +46,7 @@ fn two_packets(pieces: &[&[u8]], second: &[u8]) -> (Option<Assembled<H264Header,
   assert!(assembler.start_packet(&mut budget, Some(second.len())));
   assembler.offer(&mut budget, &mut NoOptionalMemory, second, true);
   assembler.finish(&mut budget, &Reason::of_kind(ReasonKind::TruncatedInput));
-  (assembler.ending().cloned(), *assembler.established())
+  (assembler.ending().cloned(), assembler.into_established())
 }
 
 #[test]
@@ -135,7 +136,8 @@ fn an_escape_before_a_byte_above_3_spoils_a_held_set_at_once() {
   let mut bytes = byte_stream(&[&picture]);
   bytes.extend([0x00, 0x00, 0x03, 0x04, 0x10]);
   let input = (Framing::Stream, Format::ByteStream);
-  let result = Parser::<H264Header>::parse(input, Context::default(), &bytes, H264Header::default(), false);
+  let start = reserved(Format::ByteStream);
+  let result = Parser::<H264Header>::parse(input, Context::default(), &bytes, start, false);
   assert_eq!(result.outcome, Outcome::Malformed);
   assert_eq!(result.established.sets.picture_count, 1);
   let singles: Vec<&[u8]> = bytes.chunks(1).collect();

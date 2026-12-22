@@ -16,7 +16,7 @@
 */
 
 //! ITU-T H.264, sections 7.4.1 and 7.4.1.2.1: the RBSP of each sequence parameter set that the walk of a stream's own
-//! data keeps, in a pool of 8 KiB of storage of a fixed size, so that the activated set's content can be compared byte
+//! data keeps, in a pool of at most 8 KiB, so that the activated set's content can be compared byte
 //! for byte with a set of its identifier read after the buffering-period message that activated it (`api.md` section
 //! 11.5). A set whose RBSP does not fit in what the pool has left is counted as omitted, as the 33rd set is, and so is
 //! every sequence parameter set after it, so that the sets kept are the first read (the maintainer's choice at plan
@@ -27,23 +27,17 @@
 //! record's or one that it read and could not keep, keeps its RBSP in storage of its own, as large as the pool, and
 //! the CRC-32 and the length of all of it, so that a later set, whole or cut, shows any difference that its bytes
 //! hold, as far as those of the set that stands for it go (the maintainer's choices at the reviews of revisions 237
-//! and 239).
+//! and 239). `storage` holds the bytes, in room that the stream reserved, and this module reads them.
 
-use super::constants::{CONTENT_CRC, CONTENT_POOL_BYTES};
-use crate::details::h264::constants::MOST_KEPT_SETS;
+use super::constants::CONTENT_CRC;
 use crate::utilities::Crc32;
 
-/// The RBSP of the sequence parameter set that stands for an activated set that the walk holds no bytes of
-/// (`Activation::compare`): its first bytes, as many as the pool holds, compared byte for byte, and the CRC-32 and the
-/// length of all of it, which compare the rest of a longer one, so that a set whole or cut shows any difference within
-/// those first bytes, and beyond them one of length or, at the same length, of CRC, while equal CRCs show nothing,
-/// since different RBSPs may share one (the maintainer's choices at the reviews of revisions 237 and 239 of plan Phase
-/// 4, task 8).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct StandIn {
-  /// The RBSP's first bytes.
-  bytes: [u8; CONTENT_POOL_BYTES],
-  /// The RBSP's bytes, all of them, of which `bytes` holds the first.
+/// What the walk keeps of the sequence parameter set that stands for an activated set that it holds no bytes of
+/// (`Activation::compare`), beside the first bytes of its RBSP, as many as the storage has room for: the length and the
+/// CRC-32 of all of it, and whether it is only the start of the set's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Standing {
+  /// The RBSP's bytes, all of them, of which the storage holds the first.
   length: usize,
   /// The CRC of all of the RBSP's bytes.
   value: u32,
@@ -51,44 +45,66 @@ pub(crate) struct StandIn {
   partial: bool,
 }
 
-impl StandIn {
-  /// The stand-in of `content`, a set's RBSP, all of it or its start alone, as the flag beside it says.
-  pub(crate) fn of((content, partial): (impl Iterator<Item = u8>, bool)) -> Self {
-    let mut stand_in = Self {
-      bytes: [0; CONTENT_POOL_BYTES],
-      length: 0,
-      value: 0,
-      partial,
-    };
-    let mut crc = Crc32::new(CONTENT_CRC);
+impl Standing {
+  /// What the walk keeps of `content`, a set's RBSP, all of it or its start alone, as the flag beside it says, whose
+  /// first bytes fill `room` as far as it goes.
+  pub(crate) fn of(room: &mut [u8], (content, partial): (impl Iterator<Item = u8>, bool)) -> Self {
+    let (mut crc, mut length) = (Crc32::new(CONTENT_CRC), 0_usize);
     for byte in content {
-      if let Some(slot) = stand_in.bytes.get_mut(stand_in.length) {
+      if let Some(slot) = room.get_mut(length) {
         *slot = byte;
       }
       crc.update(&[byte]);
-      stand_in.length = stand_in.length.saturating_add(1);
+      length = length.saturating_add(1);
     }
-    stand_in.value = crc.value();
-    stand_in
+    Self {
+      length,
+      value: crc.value(),
+      partial,
+    }
+  }
+}
+
+/// The RBSP of the sequence parameter set that stands for an activated set that the walk holds no bytes of: its first
+/// bytes, as many as the storage has room for, compared byte for byte, and the CRC-32 and the length of all of it,
+/// which compare the rest of a longer one, so that a set whole or cut shows any difference within those first bytes,
+/// and beyond them one of length or, at the same length, of CRC, while equal CRCs show nothing, since different RBSPs
+/// may share one (the maintainer's choices at the reviews of revisions 237 and 239 of plan Phase 4, task 8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct StandIn<'kept> {
+  /// The RBSP's first bytes.
+  bytes: &'kept [u8],
+  /// The length, the CRC and the extent of all of it.
+  standing: Standing,
+}
+
+impl<'kept> StandIn<'kept> {
+  /// The stand-in of `standing`, whose first bytes `room` holds.
+  pub(crate) fn new(room: &'kept [u8], standing: Standing) -> Self {
+    Self {
+      bytes: room.get(..standing.length).unwrap_or(room),
+      standing,
+    }
   }
 
   /// Whether `content`, another set's RBSP, all of it or its start alone, as the flag beside it says, may be the
   /// stand-in's, as `may_agree` says, as far as the stand-in's first bytes, its length and its CRC show it: the same
   /// bytes where both hold all of theirs, or, where one holds its start alone, bytes that start the other's.
   pub(crate) fn may_be(&self, (content, partial): (impl Iterator<Item = u8>, bool)) -> bool {
+    let own = self.standing;
     let (mut crc, mut length) = (Crc32::new(CONTENT_CRC), 0_usize);
     for byte in content {
-      if length < self.length && self.bytes.get(length).is_some_and(|&own| own != byte) {
+      if self.bytes.get(length).is_some_and(|&kept| kept != byte) {
         return false;
       }
       crc.update(&[byte]);
       length = length.saturating_add(1);
     }
-    match (self.partial, partial) {
-      _ if length == self.length => crc.value() == self.value,
+    match (own.partial, partial) {
+      _ if length == own.length => crc.value() == own.value,
       (false, false) => false,
-      (false, true) => length < self.length,
-      (true, false) => length > self.length,
+      (false, true) => length < own.length,
+      (true, false) => length > own.length,
       (true, true) => true,
     }
   }
@@ -96,73 +112,44 @@ impl StandIn {
 
 /// The RBSP of each sequence parameter set kept, in the order kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Contents {
-  /// The pool: each set's RBSP after the one before it.
-  bytes: [u8; CONTENT_POOL_BYTES],
+pub(crate) struct Contents<'kept> {
+  /// The pool, of at most 8 KiB: each set's RBSP after the one before it.
+  bytes: &'kept [u8],
   /// The end of each set's RBSP in the pool, the start of the next.
-  ends: [usize; MOST_KEPT_SETS],
-  /// The sets whose RBSP the pool holds.
-  count: usize,
-  /// Whether a set's RBSP did not fit, after which none is kept.
-  full: bool,
+  ends: &'kept [usize],
   /// Whether the pool holds only the start of the last set's RBSP.
   partial: bool,
 }
 
-impl Default for Contents {
-  fn default() -> Self {
+impl<'kept> Contents<'kept> {
+  /// The RBSPs in `bytes` that end at `ends`, the last of them only the start of its set's where `partial` says so.
+  pub(crate) fn new(bytes: &'kept [u8], ends: &'kept [usize], partial: bool) -> Self {
+    let end = ends.last().copied().unwrap_or_default();
     Self {
-      bytes: [0; CONTENT_POOL_BYTES],
-      ends: [0; MOST_KEPT_SETS],
-      count: 0,
-      full: false,
-      partial: false,
+      bytes: bytes.get(..end).unwrap_or_default(),
+      ends,
+      partial,
     }
   }
-}
 
-impl Contents {
-  /// Keeps `content`, the RBSP of the next set kept, or its start alone where `partial` says so, and says whether it
-  /// fit: once one does not, or the sets kept are 32, none is kept any more.
-  pub(crate) fn keep(&mut self, content: impl Iterator<Item = u8>, partial: bool) -> bool {
-    let start = self.used();
-    if self.full || self.count >= MOST_KEPT_SETS {
-      return false;
-    }
-    let mut end = start;
-    for byte in content {
-      let Some(slot) = self.bytes.get_mut(end) else {
-        self.full = true;
-        return false;
-      };
-      *slot = byte;
-      end = end.saturating_add(1);
-    }
-    if let Some(slot) = self.ends.get_mut(self.count) {
-      *slot = end;
-    }
-    (self.count, self.partial) = (self.count.saturating_add(1), partial);
-    true
+  /// The bytes of the pool that the sets kept take.
+  pub(crate) fn taken(&self) -> usize {
+    self.bytes.len()
   }
 
   /// Whether the pool holds only the start of the RBSP of the set kept at `index`.
   pub(crate) fn partial(&self, index: usize) -> bool {
-    self.partial && index.saturating_add(1) == self.count
+    self.partial && index.saturating_add(1) == self.ends.len()
   }
 
   /// The RBSP of the set kept at `index`, empty where none is.
-  pub(crate) fn content(&self, index: usize) -> &[u8] {
+  pub(crate) fn content(&self, index: usize) -> &'kept [u8] {
     let start = index
       .checked_sub(1)
       .and_then(|before| self.ends.get(before))
       .copied()
       .unwrap_or_default();
-    let end = self
-      .ends
-      .get(index)
-      .copied()
-      .filter(|_| index < self.count)
-      .unwrap_or(start);
+    let end = self.ends.get(index).copied().unwrap_or(start);
     self.bytes.get(start..end).unwrap_or_default()
   }
 
@@ -179,18 +166,8 @@ impl Contents {
   }
 
   /// Whether the set kept at `index` may have the RBSP of `stand_in`, as `StandIn::may_be` says.
-  pub(crate) fn may_match(&self, index: usize, stand_in: &StandIn) -> bool {
+  pub(crate) fn may_match(&self, index: usize, stand_in: &StandIn<'_>) -> bool {
     stand_in.may_be((self.content(index).iter().copied(), self.partial(index)))
-  }
-
-  /// The bytes of the pool that the sets kept fill.
-  fn used(&self) -> usize {
-    self
-      .count
-      .checked_sub(1)
-      .and_then(|last| self.ends.get(last))
-      .copied()
-      .unwrap_or_default()
   }
 }
 

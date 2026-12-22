@@ -25,12 +25,13 @@
 use super::super::{Binding, Format, H264Header};
 use super::builders::{
   coded_slice, decoder_sequence, delimiter, joined, message, message_with, plain_sequence, sequence_unit, slice,
-  slice_extension, user_data,
+  slice_extension, user_data, waits,
 };
-use super::support::{baseline_picture, byte_stream, codes, offered, packet, prefixed, record, unit, units};
+use super::support::{baseline_picture, byte_stream, codes, details, offered, packet, prefixed, record, unit, units};
 use crate::Limits;
 use crate::codecs::reading::{Fields, Mapped};
 use crate::codecs::{Assembled, Framing};
+use crate::details::H264ActivationDetails;
 use crate::input::Budget;
 
 /// A picture parameter set NAL unit `identifier` that names sequence parameter set `sequence`.
@@ -120,11 +121,19 @@ fn judged(set: &[u8], buffering: &[u8], expected: Option<&[&str]>) {
 }
 
 /// Asserts that the record `bytes` of `binding` and the first sample `sample`, joined, parse with the codes `expected`,
-/// or, where `expected` is none, damage the stream.
+/// or wait for the activation where the sample holds no slice, or, where `expected` is none, damage the stream.
 fn combined_as(binding: Binding, (bytes, sample): (&[u8], &[u8]), expected: Option<&[&str]>) {
   let (state, mapped) = joined(binding, bytes, Some(sample));
   if let Some(expected) = expected {
-    assert!(matches!(state, Assembled::Parsed(_)), "{state:?}");
+    let picture = details(&mapped)
+      .activation()
+      .and_then(H264ActivationDetails::picture_parameter_set_identifier);
+    let ended = if picture.is_some() {
+      matches!(state, Assembled::Parsed(_))
+    } else {
+      waits(&state)
+    };
+    assert!(ended, "{state:?}");
     assert_eq!(codes(&mapped), expected);
   } else {
     assert_eq!(state, Assembled::Malformed);

@@ -79,13 +79,14 @@ fn a_newer_reader_keeps_the_fields_sets_and_walk_of_a_record_of_a_newer_version(
   walked["omitted_sequence_parameter_sets"] = json!(0);
   walked["omitted_picture_parameter_sets"] = json!(0);
   round_trip(&header("h264", &parsed(), &walked));
-  // A record read whole is the header, so that a walk after it that stopped before its first slice, its last set cut,
-  // stands beside a parsed header too, as after a record of version 1.
+  // A walk after it that stopped before its first slice, its last set cut, leaves the header short of the activation,
+  // as after a record of version 1 (the review of revision 241).
   let mut stopped = newer(whole());
   stopped["sequence_parameter_sets"] = json!([sequence("configuration_record"), cut_sample()]);
-  round_trip(&header("h264", &parsed(), &stopped));
+  round_trip(&header("h264", &truncated(), &stopped));
+  assert!(!reads_stream(&header("h264", &parsed(), &stopped)));
   // This version knows neither the counts nor the layout of a newer record: its sets may exceed the counts that it
-  // knows, follow no count, and hold scaling lists that its sequence parameter sets do not give.
+  // knows, and follow no count.
   let mut more = newer(whole());
   more["sequence_parameter_sets"] = json!([sequence("configuration_record"), sequence("configuration_record")]);
   round_trip(&header("h264", &parsed(), &more));
@@ -95,11 +96,11 @@ fn a_newer_reader_keeps_the_fields_sets_and_walk_of_a_record_of_a_newer_version(
     "picture_parameter_sets": [picture("configuration_record")]
   });
   round_trip(&header("h264", &parsed(), &sets));
-  // A 4:2:0 set of a record of version 1 gives its picture parameter sets eight lists, so that list 10 stands beside a
-  // record of version 2 alone (the review of revision 221).
+  // List 10, of a picture parameter set that names a 4:4:4 set, stands beside the record's 4:2:0 set of either version,
+  // since the set that it names may be another (the review of revision 242).
   let mut lists = whole();
   lists["picture_parameter_sets"] = json!([scaled("configuration_record", 0x400)]);
-  assert!(!reads_stream(&header("h264", &parsed(), &lists)));
+  round_trip(&header("h264", &parsed(), &lists));
   round_trip(&header("h264", &parsed(), &newer(lists)));
   // Beside the other states a writer may give it.
   round_trip(&header("h264", &truncated(), &newer(whole())));

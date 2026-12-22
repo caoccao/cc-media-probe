@@ -18,10 +18,20 @@
 //! The step that joins a stream's configuration record with its first access unit, which the maintainer chose at plan
 //! Phase 4, task 8: the record is the header, so the stream takes the record's state, and an initialization segment
 //! without samples is parsed; the first access unit, read to its first slice's `pic_parameter_set_id`, adds the sets
-//! that it holds and the activation, resolved among the record's sets and its own, and can only make the state
-//! malformed, where its walk is malformed or its activation damages the stream (`api.md` section 11.5). A record that
-//! this version did not read whole stands alone, since the stream's own data follows a record read whole. A container
-//! of plan Phases 5, 6 and 13 calls it with the record and the first sample, frame or packet that it reads.
+//! that it holds and the activation, resolved among the record's sets and its own, and makes the state malformed where
+//! its walk is malformed or its activation damages the stream (`api.md` section 11.5). The activation is header work
+//! once the container has a first access unit to read: where a limit, the end of the input, a range that was
+//! unavailable or a source that failed ended the walk before it, the state is partially parsed for lack of bytes, for
+//! that reason, whatever the binding, beside the values that the record gives (the maintainer's choice at the review of
+//! revision 241). The sample's assembler names a limit that ended the walk and marks none exhausted, since the record's
+//! sets can show that the bytes read already damage the stream, whatever the bytes that the limit withheld: this step
+//! marks the limit where it ends the header, and none beside a malformed one (plan section 7.4, "Bound on repeated
+//! work"; the review of revision 242). A first sample compressed with zlib, in a build without the feature `zlib` or
+//! beyond the decompressed output, is one whose walk ended before its first byte, for the reason that names the feature
+//! or the limit, while one that no build of this version can read, encrypted or compressed otherwise, is no sample to
+//! read (the maintainer's choices at that review). A record that this version did not read whole stands alone, since
+//! the stream's own data follows a record read whole. A container of plan Phases 5, 6 and 13 calls it with the record
+//! and the first sample, frame or packet that it reads.
 
 use super::map::source_mapped;
 use super::parser::H264Header;
@@ -47,14 +57,28 @@ pub(crate) fn combined(
     walk: unit.map(|(walk, _)| walk),
     record_missing: false,
   };
-  let mut state = if unit.is_some_and(|(_, ending)| *ending == Assembled::Malformed) {
-    Assembled::Malformed
+  let walked = unit.map(|(_, ending)| ending);
+  let malformed = walked == Some(&Assembled::Malformed);
+  let read = if malformed {
+    &Assembled::Malformed
   } else {
-    record_ending.clone()
+    record_ending
   };
-  let (mapped, damaged) = source_mapped(&source, &state, budget)?;
-  if damaged {
-    state = Assembled::Malformed;
-  }
+  // The record's values stand beside a walk cut short, so that the mapping reads the record's ending.
+  let (mapped, damaged) = source_mapped(&source, read, budget)?;
+  let state = match walked {
+    _ if malformed || damaged => Assembled::Malformed,
+    Some(Assembled::Ended { reason, .. }) => {
+      if let Some(limit) = reason.limit() {
+        budget.exhaust(limit);
+      }
+      Assembled::Ended {
+        reason: reason.clone(),
+        fields: true,
+        attempted: true,
+      }
+    }
+    _ => record_ending.clone(),
+  };
   Ok((state, mapped))
 }

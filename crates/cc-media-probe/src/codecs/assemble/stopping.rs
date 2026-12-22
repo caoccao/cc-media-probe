@@ -53,18 +53,19 @@ impl<Parser: HeaderParser> Assembler<Parser> {
     if !self.attempted || self.ending.is_some() {
       return false;
     }
+    let continuation = self.lent();
     let bytes = self.buffer.get(..self.examined_before()).unwrap_or(&self.buffer);
     let context = Context {
       packet_length: self.pending.packet_length,
       last: true,
     };
-    let result = Parser::parse_buffered(self.input, context, bytes, self.buffer.len(), self.continuation, false);
+    let result = Parser::parse_buffered(self.input, context, bytes, self.buffer.len(), continuation, false);
     if !matches!(result.outcome, Outcome::Malformed) {
+      self.take_back(result.established);
       return false;
     }
     (self.continuation, self.established) = (result.continuation, result.established);
-    self.settle(budget, Assembled::Malformed);
-    true
+    !self.settle(budget, Assembled::Malformed)
   }
 
   /// The parser still needs bytes that the work units or the cap on bytes examined keep from it: the work units are
@@ -85,10 +86,12 @@ impl<Parser: HeaderParser> Assembler<Parser> {
 
   /// Ends the search at `limit`, after the parser's last call, which ends it instead where the bytes that earlier calls
   /// examined establish a contradiction, so that no limit is named, nor marked exhausted, for bytes that the parser
-  /// never needed.
+  /// never needed; nor is it marked where another step concludes the header (`HeaderParser::concludes`).
   pub(super) fn stop(&mut self, budget: &mut Budget, limit: Limit) {
     if !self.last_call(budget) {
-      budget.exhaust(&limit);
+      if Parser::concludes(self.input) {
+        budget.exhaust(&limit);
+      }
       self.end(budget, Reason::exhausted(limit));
     }
   }
@@ -103,9 +106,11 @@ impl<Parser: HeaderParser> Assembler<Parser> {
     self.settle(budget, ending);
   }
 
-  /// Ends the search with `ending`, and returns the charges of what the assembler holds.
-  pub(super) fn settle(&mut self, budget: &mut Budget, ending: Assembled<Parser::Header, Parser::Partial>) {
+  /// Ends the search with `ending`, returns the charge of the bytes that the assembler holds, and says that the stream
+  /// wants no more.
+  pub(super) fn settle(&mut self, budget: &mut Budget, ending: Assembled<Parser::Header, Parser::Partial>) -> bool {
     self.ending = Some(ending);
-    self.release(budget);
+    budget.free(std::mem::take(&mut self.buffer));
+    false
   }
 }

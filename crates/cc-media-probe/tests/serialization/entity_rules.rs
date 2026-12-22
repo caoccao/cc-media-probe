@@ -154,6 +154,13 @@ fn a_header_state_holds_the_identification_and_the_reason_that_it_allows() {
       None,
       Some(reason("future_reason")),
     ),
+    // The rest of a header whose record was read, in bytes compressed with zlib (the review of revision 242 of plan
+    // Phase 4, task 8).
+    header(
+      "partially_parsed_for_lack_of_bytes",
+      None,
+      Some(reason("feature_disabled")),
+    ),
     header("malformed", None, Some(reason("damaged_structure"))),
     header("compression_unavailable", None, None),
     header("compression_unavailable", None, Some(reason("feature_disabled"))),
@@ -172,6 +179,7 @@ fn a_header_state_holds_the_identification_and_the_reason_that_it_allows() {
     header("identified", Some("pending_parser"), Some(reason("truncated_input"))),
     header("not_found_within_budget", None, None),
     header("not_found_within_budget", None, Some(reason("damaged_structure"))),
+    header("not_found_within_budget", None, Some(reason("feature_disabled"))),
     header(
       "not_found_within_budget",
       Some("unknown_codec"),
@@ -190,11 +198,12 @@ fn a_header_state_holds_the_identification_and_the_reason_that_it_allows() {
     assert!(!reads::<HeaderStatus>(&status), "{status}");
   }
   let newer_feature = json!({ "kind": "feature_disabled", "feature": "future_feature" });
-  assert!(reads::<HeaderStatus>(&header(
-    "compression_unavailable",
-    None,
-    Some(newer_feature)
-  )));
+  for state in ["compression_unavailable", "partially_parsed_for_lack_of_bytes"] {
+    assert!(
+      reads::<HeaderStatus>(&header(state, None, Some(newer_feature.clone()))),
+      "{state}"
+    );
+  }
 }
 
 fn known_error(kind: &str, format: Option<&str>) -> Value {

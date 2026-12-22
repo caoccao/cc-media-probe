@@ -37,7 +37,7 @@ use super::builders::{
 };
 use super::deliveries::long_sequence;
 use super::exact::noted;
-use super::support::{baseline_picture, byte_stream, codes, delivered, packet, prefixed, record, unit, units};
+use super::support::{baseline_picture, byte_stream, codes, delivered, packet, prefixed, record, room, unit, units};
 use crate::codecs::reading::{Fields, Mapped, assemble};
 use crate::codecs::{Assembled, Framing};
 use crate::completeness::{Reason, ReasonKind};
@@ -140,14 +140,19 @@ fn a_limit_within_a_changed_set_keeps_the_damage_that_its_bytes_show() {
   }
 }
 
+/// Limits whose working memory holds the room of a stream's sets and 96 bytes of its data.
+fn small_memory() -> Limits {
+  Limits::new().with_working_memory(room().checked_add(96).unwrap())
+}
+
 #[test]
 fn more_work_never_hides_the_damage_that_less_work_shows_beside_another_limit() {
   // Set 0, a message that activates it, then a set 0 of another profile, whose 1,000 offsets of its picture order count
   // cycle make it end far beyond 64 bytes of header storage after the continuation's charge, offered whole or a byte at
-  // a time, or beyond 96 bytes of working memory, a byte at a time: once a work limit shows the stream malformed and
-  // damaged, every larger one, and none, does so too, in both framings, the storage or the memory ending the stream
-  // after a call that read every byte held, whose last call judges the set held (plan section 7.4, "Bound on repeated
-  // work"; the maintainer's choice at the review of revision 237).
+  // a time, or beyond 96 bytes of working memory after the room of its sets, a byte at a time: once a work limit
+  // shows the stream malformed and damaged, every larger one, and none, does so too, in both framings, the storage or
+  // the memory ending the stream after a call that read every byte held, whose last call judges the set held (plan
+  // section 7.4, "Bound on repeated work"; the maintainer's choice at the review of revision 237).
   let set = sequence_unit(3, &decoder_sequence(0, 1, 24));
   let replacement = sequence_unit(3, &long_sequence(0, 1_000));
   let bytes = byte_stream(&[&set, &picture(), &message(0), &replacement, &slice(0)]);
@@ -158,7 +163,7 @@ fn more_work_never_hides_the_damage_that_less_work_shows_beside_another_limit() 
   let cases = [
     (&stored, &whole[..]),
     (&stored, &singles[..]),
-    (&Limits::new().with_working_memory(96), &singles[..]),
+    (&small_memory(), &singles[..]),
   ];
   for framing in [Framing::Packet, Framing::Stream] {
     for (other, pieces) in cases {
@@ -334,13 +339,14 @@ fn every_end_of_the_input_keeps_the_damage_that_the_bytes_examined_show() {
 
 #[test]
 fn a_limit_is_marked_exhausted_only_where_it_ends_the_stream() {
-  // The stream of `changed_long` a byte at a time beside 96 bytes of working memory, which cannot hold the second set
-  // 0: the parser's last call shows the stream malformed and damaged, so that the working memory, which did not end the
-  // stream, is not marked exhausted, while beside a second set 0 of the activated set's RBSP, which shows nothing, the
-  // working memory ends the stream and is marked, in both framings (the review of revision 238).
+  // The stream of `changed_long` a byte at a time beside 96 bytes of working memory after the room of its sets,
+  // which cannot hold the second set 0: the parser's last call shows the stream malformed and damaged, so that the
+  // working memory, which did not end the stream, is not marked exhausted, while beside a second set 0 of the activated
+  // set's RBSP, which shows nothing, the working memory ends the stream and is marked, in both framings (the review of
+  // revision 238).
   let set = sequence_unit(3, &long_sequence(0, 1_000));
   let agreeing = byte_stream(&[&set, &picture(), &message(0), &set, &slice(0)]);
-  let limits = Limits::new().with_working_memory(96);
+  let limits = small_memory();
   let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
   for framing in [Framing::Packet, Framing::Stream] {
     for (bytes, malformed) in [(changed_long(), true), (agreeing.clone(), false)] {

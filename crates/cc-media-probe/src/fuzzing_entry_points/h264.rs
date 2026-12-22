@@ -20,23 +20,21 @@
 //! step that combines them, whose mapping must fit the state that the step gives, and whose declared fields must hold
 //! a value; the route's outcome is the state that the step gives.
 
-use super::constants::{H264_RECORD_LENGTH_BYTES, H264_SAMPLE_LENGTH_SIZE, MISMATCH};
+use super::constants::{H264_LINKED_TRACK, H264_RECORD_LENGTH_BYTES, H264_SAMPLE_LENGTH_SIZE, MISMATCH};
 use super::encoding::decode_context;
 use super::records::whole;
 use super::video::h264_holds;
 use super::{Parser, Reached};
 use crate::Limits;
-use crate::codecs::reading::{BuildDetails, Mapped};
+use crate::codecs::reading::Mapped;
 use crate::codecs::video::h264::{self, Binding, H264Header};
 use crate::codecs::{Assembled, Context, DeclaredField, Framing, Outcome};
-use crate::details::CodecDetails;
-use crate::details::h264::Chroma;
 use crate::input::Budget;
 
-/// Runs `rest`, a context and its payload: the record's binding, `avc1`'s where its first byte is 0 and `avc3`'s
-/// otherwise, the record's length in two bytes, the record, then the sample; a payload cut short reads as a record cut
-/// short, a packet of the record's stated length that holds fewer bytes (the review of revision 224 of plan Phase 4,
-/// task 8).
+/// Runs `rest`, a context and its payload: the record's binding, `avc1`'s where its first byte is 0, that of a track
+/// beside a linked parameter-set track where it is 2, and `avc3`'s otherwise, the record's length in two bytes, the
+/// record, then the sample; a payload cut short reads as a record cut short, a packet of the record's stated length
+/// that holds fewer bytes (the review of revision 224 of plan Phase 4, task 8).
 pub(super) fn record_with_sample(rest: &[u8], parser: Parser) -> Reached {
   let Some((framing, _, payload)) = decode_context(rest) else {
     return Reached::malformed_input();
@@ -50,10 +48,10 @@ pub(super) fn record_with_sample(rest: &[u8], parser: Parser) -> Reached {
     length.wrapping_shl(u8::BITS) | usize::from(byte)
   });
   let (record_bytes, sample) = payload.split_at(payload.len().min(length));
-  let binding = if binding == 0 {
-    Binding::RecordOnly
-  } else {
-    Binding::SamplesToo
+  let binding = match binding {
+    0 => Binding::RecordOnly,
+    H264_LINKED_TRACK => Binding::LinkedTrack,
+    _ => Binding::SamplesToo,
   };
   // The record's packet states the record's length, which the bytes after the length may not hold.
   let whole_packet = Context {
@@ -63,13 +61,6 @@ pub(super) fn record_with_sample(rest: &[u8], parser: Parser) -> Reached {
   let record_input = (Framing::Packet, h264::Format::ConfigurationRecord(binding));
   let (record, record_ending, name) = whole::<H264Header>(record_input, whole_packet, record_bytes);
   let mut budget = Budget::new(&Limits::new().with_retained_data(u64::MAX));
-  let Ok(CodecDetails::H264(details)) = record.details(record_bytes, &mut budget, 0) else {
-    return Reached::at(parser, MISMATCH, Vec::new());
-  };
-  let mut chroma = Chroma::default();
-  for set in details.sequence_parameter_sets() {
-    chroma.note(set.fields());
-  }
   let length_size = record
     .record
     .length_size_minus_one
@@ -82,15 +73,16 @@ pub(super) fn record_with_sample(rest: &[u8], parser: Parser) -> Reached {
     framing,
     h264::Format::LengthPrefixed {
       length_size,
-      record: chroma,
+      record: record.sets.chroma,
     },
   );
-  let (unit, unit_ending, _) = whole::<H264Header>(sample_input, sample_context, sample);
+  // A payload that ends with its record is a stream without a sample, as an initialization segment is.
+  let unit = (!sample.is_empty()).then(|| whole::<H264Header>(sample_input, sample_context, sample));
   let combined = h264::combined(
     &record,
     &record_ending,
     record_bytes,
-    Some((&unit, &unit_ending)),
+    unit.as_ref().map(|(header, ending, _)| (header, ending)),
     &mut budget,
   );
   let Ok((state, mapped)) = combined else {
@@ -99,12 +91,12 @@ pub(super) fn record_with_sample(rest: &[u8], parser: Parser) -> Reached {
   if !h264_holds(&mapped, &state, parser) || !declared_holds(&mapped) {
     return Reached::at(parser, MISMATCH, Vec::new());
   }
-  // The combined state is the route's outcome: the sample can only make the record's state malformed (the review of
-  // revision 223 of plan Phase 4, task 8).
-  let name = if state == Assembled::Malformed {
-    Outcome::<(), ()>::Malformed.name()
-  } else {
-    name
+  // The combined state is the route's outcome: the sample can make the record's state malformed, or leave the header
+  // waiting for the first picture's activation (the reviews of revisions 223 and 241 of plan Phase 4, task 8).
+  let name = match state {
+    Assembled::Malformed => Outcome::<(), ()>::Malformed.name(),
+    Assembled::Ended { .. } => Outcome::<(), ()>::NeedsMoreBytes { total: None }.name(),
+    _ => name,
   };
   Reached::at(parser, name, Vec::new())
 }

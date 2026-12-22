@@ -55,7 +55,6 @@
 //! passed over (the review of revision 239; the maintainer's choice there), and a sample's walk judges where a unit
 //! lies from its header alone, before its body (the review of revision 240).
 
-use super::contents::StandIn;
 use super::identifiers::Identifiers;
 use super::message::{BufferingPeriod, Message};
 use super::storage::Sets;
@@ -238,7 +237,7 @@ impl Activation {
   /// 7.4.1.2.1; the maintainer's choice at the review of revision 236 of plan Phase 4, task 8; the review of revision
   /// 237). Where the walk kept no set of that identifier before the message, the activated set is a configuration
   /// record's, which the step of `combine` compares a set kept with, and the first set not kept, which `sets` keeps as
-  /// the set that stands for it (`StandIn`), which a later one not kept with another RBSP shows changed (the
+  /// the set that stands for it (`Sets::stand`), which a later one not kept with another RBSP shows changed (the
   /// maintainer's choice at the review of revision 237). Where the walk read the activated set and did not keep it,
   /// whose link the walk does not follow then, the first set read after the message stands for it, kept or not, and a
   /// later one with another RBSP shows that one of the two changed it (the review of revision 238), a later one cut
@@ -261,7 +260,7 @@ impl Activation {
     let activated = identifier.and_then(|identifier| sets.activated(identifier, self.sequences_before));
     let comparison = match activated.filter(|_| !omitted) {
       Some(index) => {
-        if sets.contents.may_hold(index, content) {
+        if sets.contents().may_hold(index, content) {
           Comparison::Agreed
         } else {
           Comparison::Differed
@@ -271,14 +270,14 @@ impl Activation {
       // A set whose identifier the walk did not read may be of another identifier, and stands for none.
       None if identifier.is_none() => Comparison::Hidden,
       None => {
-        if let Some(stand_in) = &sets.stand_in {
+        if let Some(stand_in) = sets.stand_in() {
           if stand_in.may_be(content) {
             Comparison::Hidden
           } else {
             Comparison::Differed
           }
         } else {
-          sets.stand_in = Some(StandIn::of(content));
+          sets.stand(content);
           Comparison::Hidden
         }
       }

@@ -26,6 +26,7 @@ mod contract;
 mod ending;
 mod pending;
 mod stopping;
+mod storage;
 
 pub(crate) use assembler::Assembler;
 pub(crate) use constants::{PACKET_FINISHED, PACKET_UNFINISHED, PIECE_LENGTH};

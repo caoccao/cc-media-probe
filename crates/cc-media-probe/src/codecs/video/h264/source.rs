@@ -63,9 +63,10 @@ impl<'source> Source<'source> {
   /// the stream's start, reached its first slice, beside the record where the stream has one; or the record keeps the
   /// sets out of the samples, as `avc1` does, and no walk read a set (`api.md` section 11.5). A byte stream whose walk
   /// began within a unit, or passed slices over, may lack sets before it (the reviews of revisions 227 and 229 of plan
-  /// Phase 4, task 8).
+  /// Phase 4, task 8), and so may a track beside a linked parameter-set track that the probe did not read (the review
+  /// of revision 241).
   pub(super) fn every_candidate(&self) -> bool {
-    if self.record_missing {
+    if self.record_missing || self.linked() {
       return false;
     }
     let reached = self
@@ -84,13 +85,19 @@ impl<'source> Source<'source> {
   /// Whether the probe read every set before the buffering-period message: every candidate, a sample's walk, which
   /// starts the stream's own data, beside its record, whether or not it reached its first slice, or a byte stream's
   /// walk that read the stream from its start and a sequence parameter set (the review of revision 234 of plan Phase 4,
-  /// task 8). A byte stream's walk before its first set may yet pass a slice over, which shows that the message's
-  /// access unit began within a sequence, whose sets came before the stream's bytes.
+  /// task 8), but never beside a linked parameter-set track that the probe did not read (the review of revision 241). A
+  /// byte stream's walk before its first set may yet pass a slice over, which shows that the message's access unit
+  /// began within a sequence, whose sets came before the stream's bytes.
   fn every_set_before_message(&self) -> bool {
     let stream = self.record.is_none() && !self.record_missing;
     self.every_candidate()
-      || (self.record.is_some() && self.walk.is_some())
+      || (self.record.is_some() && self.walk.is_some() && !self.linked())
       || (stream && self.walk.is_some_and(H264Header::message_sets_read))
+  }
+
+  /// Whether a linked parameter-set track that the probe did not read may hold sets of the stream.
+  fn linked(&self) -> bool {
+    self.record.is_some_and(|(record, _)| record.linked())
   }
 
   /// Whether every candidate was read and kept, so that the fields on which they agree can be known.
@@ -105,14 +112,16 @@ impl<'source> Source<'source> {
     };
     let own = Walk {
       record_sequences: lists.record_sequences,
+      record_pictures: lists.record_pictures,
       activation: &walk.activation,
       omitted_sequences: &walk.sets.omitted_sequence_identifiers,
       omitted_pictures: &walk.sets.omitted_picture_identifiers,
-      stand_in: walk.sets.stand_in.as_ref(),
+      stand_in: walk.sets.stand_in(),
     };
     let read = Read {
       before_message: self.every_set_before_message(),
       every_candidate: self.every_candidate(),
+      linked: self.linked(),
     };
     resolve(lists, &own, read)
   }

@@ -96,12 +96,28 @@ pub(crate) trait MapHeader {
 }
 
 /// The codec-specific fields and rules for a record.
-pub(crate) trait Fields: BuildDetails + MapHeader + Copy + Default + Eq {
+pub(crate) trait Fields: BuildDetails + MapHeader + Clone + Default + Eq {
   type Format: Copy;
   const CHARGE: usize;
   /// Representation known to the caller before any bytes are available.
   fn initial(_format: Self::Format) -> Self {
     Self::default()
+  }
+
+  /// Reserves the storage that these fields keep outside themselves (`HeaderParser::reserve`), by default none.
+  fn reserve(&mut self, _budget: &mut Budget) -> Result<(), Limit> {
+    Ok(())
+  }
+
+  /// Frees that storage (`HeaderParser::release`).
+  fn release(&mut self, _budget: &mut Budget) {}
+
+  /// Hands that storage over to `_to`, which holds none (`HeaderParser::hand_over`).
+  fn hand_over(&mut self, _to: &mut Self) {}
+
+  /// Whether how the search for this header ends is how the stream's header ends (`HeaderParser::concludes`).
+  fn concludes(_format: Self::Format) -> bool {
+    true
   }
 
   /// Only completed fields count toward a partially read header. A framing hint alone does not.
@@ -135,7 +151,7 @@ pub(crate) trait Fields: BuildDetails + MapHeader + Copy + Default + Eq {
 
   /// The fields with which a new packet starts in packet mode, by default these (plan section 7.4, "Framing mode").
   fn next_packet(&self) -> Self {
-    *self
+    self.clone()
   }
 
   /// Can this delivery be decided without loading any of its bytes?
@@ -227,6 +243,22 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
     Values::initial(input.1)
   }
 
+  fn reserve(continuation: &mut Values, budget: &mut Budget) -> Result<(), Limit> {
+    continuation.reserve(budget)
+  }
+
+  fn release(continuation: &mut Values, budget: &mut Budget) {
+    continuation.release(budget);
+  }
+
+  fn hand_over(from: &mut Values, to: &mut Values) {
+    from.hand_over(to);
+  }
+
+  fn concludes(input: Self::Input) -> bool {
+    Values::concludes(input.1)
+  }
+
   fn packet_prefix(continuation: &Values) -> usize {
     continuation.packet_offset().unwrap_or_default()
   }
@@ -276,33 +308,32 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
         last: context.last,
       },
     );
+    // The storage outside the fields, where they keep any, goes with what the call establishes, and every copy names
+    // what it keeps of it (`HeaderParser::hand_over`).
+    let mut saved = continuation.clone();
+    let (skipped, reads) = (Self::packet_prefix(&continuation), continuation.needs_prefix());
     let mut established = continuation;
-    let mut saved = continuation;
     let mut prefix = 0;
     // A packet can resume only where the saved fields place the next byte. An opaque
     // suffix keeps the offset of its start, even while waiting for the packet end.
-    let mut save = |record: &Record<'_>, fields: Values| {
+    let mut save = |record: &Record<'_>, fields: &Values| {
       let position = record.position();
       if record.stream {
         prefix = position;
-        saved = fields;
+        saved = fields.clone();
       } else if fields.packet_offset() == Some(position) {
-        saved = fields;
+        saved = fields.clone();
       }
     };
     // A packet is offered from its start, including any prefix paid for on an earlier call.
-    let mut result = if record.stream {
-      Ok(())
-    } else {
-      record.skip(Self::packet_prefix(&continuation))
-    };
-    if result.is_ok() && continuation.needs_prefix() {
+    let mut result = if record.stream { Ok(()) } else { record.skip(skipped) };
+    if result.is_ok() && reads {
       result = established.read(input.1, &mut record);
     }
     if result.is_ok() {
       // A stream can drop the mandatory part even when the same delivery includes some
       // of the suffix. Keep the fields read in that suffix in established for a possible cut.
-      save(&record, established);
+      save(&record, &established);
       result = established.suffix(input.1, &mut record);
     }
     let waited_at = match result {
@@ -312,12 +343,12 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
     };
     let outcome = match result {
       Ok(()) if established.partial() => Outcome::PartiallyParsedByDesign(()),
-      Ok(()) => Outcome::Parsed(established),
+      Ok(()) => Outcome::Parsed(established.clone()),
       Err(Stop::Short(total) | Stop::Hold(total)) => Outcome::NeedsMoreBytes {
         total: Some(total.saturating_sub(prefix)),
       },
       Err(Stop::Resume(total)) => {
-        save(&record, established);
+        save(&record, &established);
         Outcome::NeedsMoreBytes { total }
       }
       Err(Stop::Version) => Outcome::UnsupportedVersion,
@@ -326,8 +357,10 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
         // What the packet held establishes nothing, nor any place in it: a later packet starts afresh, from its first
         // byte, as a walk over the units of a packet, such as AV1's OBUs, keeps no place of one in the next (plan
         // Phase 4, task 6, part 6b).
-        established = Values::initial(input.1);
-        saved = established;
+        saved = Values::initial(input.1);
+        let mut fresh = saved.clone();
+        established.hand_over(&mut fresh);
+        established = fresh;
         Outcome::NoHeaderPresent
       }
     };

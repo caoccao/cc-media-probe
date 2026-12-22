@@ -266,6 +266,24 @@ fn the_fuzz_route_gives_the_state_that_the_combining_step_gives() {
   assert_ne!(route(&cut), "parsed");
   cut[2] = 7;
   assert_eq!(route(&cut), "parsed");
+  // The review of revision 241: beside a sample that ends before its slice, the header waits for the activation, and a
+  // track beside a linked parameter-set track that was not read takes no link to a set that none read answers as
+  // damage.
+  let sampled = |binding: u8, unit: &[u8]| {
+    let mut payload = vec![binding];
+    payload.extend(u16::try_from(bytes.len()).unwrap().to_be_bytes());
+    payload.extend(&bytes);
+    payload.extend(prefixed(4, &[unit]));
+    route(&payload)
+  };
+  assert_eq!(
+    [0, 1, 2].map(|binding| sampled(binding, &message(0))),
+    ["needs_more_bytes"; 3]
+  );
+  assert_eq!(
+    [0, 1, 2].map(|binding| sampled(binding, &slice(5))),
+    ["malformed", "malformed", "parsed"]
+  );
 }
 
 #[test]

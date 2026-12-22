@@ -80,13 +80,14 @@ fn an_activation_stands_beside_a_walk_that_reached_its_first_slice() {
 #[test]
 fn a_message_read_before_the_first_slice_stands_beside_a_walk_that_stopped_there() {
   // A sample of the message alone keeps its identifier for the step that combines it with its record: beside a walk
-  // that stopped before its first slice, without the walk's counts and without a primary set, cut alone and parsed
-  // after a record read whole.
+  // that stopped before its first slice, without the walk's counts and without a primary set, cut alone and after a
+  // record read whole, whose header waits for the activation (the review of revision 241).
   let alone = json!({ "activation": { "buffering_period_sequence_parameter_set_identifier": "0" } });
   round_trip(&header("h264", &truncated(), &alone));
   let mut beside = whole();
   beside["activation"] = alone["activation"].clone();
-  round_trip(&header("h264", &parsed(), &beside));
+  round_trip(&header("h264", &truncated(), &beside));
+  assert!(!reads_stream(&header("h264", &parsed(), &beside)));
   // Not parsed alone, nor beside the walk's counts or a primary set; an activation that names nothing stands nowhere.
   assert!(!reads_stream(&header("h264", &parsed(), &alone)));
   let mut counted = alone.clone();
@@ -104,7 +105,7 @@ fn a_message_read_before_the_first_slice_stands_beside_a_walk_that_stopped_there
   assert!(!reads_stream(&header("h264", &parsed(), &omitted)));
   let mut primary = beside.clone();
   primary["primary_sequence_parameter_set"] = json!(0);
-  assert!(!reads_stream(&header("h264", &parsed(), &primary)));
+  assert!(!reads_stream(&header("h264", &truncated(), &primary)));
   let empty = json!({ "activation": {} });
   assert!(!reads_stream(&header("h264", &truncated(), &empty)));
 }

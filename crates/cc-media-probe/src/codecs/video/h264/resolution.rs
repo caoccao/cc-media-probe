@@ -36,12 +36,14 @@
 //! the walk keeps as the set that stands for the others, through its RBSP, which shows a change where it differs, and
 //! hides the comparison otherwise (the maintainer's choices at the reviews of revisions 237 and 239), as two that
 //! differ show one beside an activated set that the walk read and did not keep, whose link it does not follow (the
-//! review of revision 238). The primary set is the one that the message
-//! activated, in an IDR access unit alone, or else the one that the slice's chain names: a message of another access
-//! unit refers to the set already active, which activates nothing (section 7.4.1.2.1, NOTE 3; the review of revision
-//! 224). The slice's picture parameter set, where its link finds one, is the first picture's, which a recovery-point
-//! message's fields are judged beside, whether or not the primary set is known (section D.2.8; the reviews of revisions
-//! 229 and 230).
+//! review of revision 238). Beside a linked parameter-set track that the probe did not read, whose sets may replace the
+//! record's or answer a link that none read answers, a link that ends at the record's sets or nowhere establishes
+//! nothing, while one that ends at the sample's own sets stands, and so does what those sets show of one another (the
+//! review of revision 241). The primary set is the one that the message activated, in an IDR access unit alone, or else
+//! the one that the slice's chain names: a message of another access unit refers to the set already active, which
+//! activates nothing (section 7.4.1.2.1, NOTE 3; the review of revision 224). The slice's picture parameter set, where
+//! its link finds one, is the first picture's, which a recovery-point message's fields are judged beside, whether or
+//! not the primary set is known (section D.2.8; the reviews of revisions 229 and 230).
 
 use super::activation::{Activation, Comparison};
 use super::contents::StandIn;
@@ -60,7 +62,7 @@ pub(super) trait Candidates {
   /// walk holds the start of one alone, bytes that start the other's (`contents`).
   fn may_agree(&self, first: usize, second: usize) -> bool;
   /// Whether the sequence parameter set at `index` may have the RBSP of `stand_in`, as `StandIn::may_be` says.
-  fn may_match(&self, index: usize, stand_in: &StandIn) -> bool;
+  fn may_match(&self, index: usize, stand_in: &StandIn<'_>) -> bool;
   /// The picture parameter sets.
   fn picture_count(&self) -> usize;
   /// The `pic_parameter_set_id` and the `seq_parameter_set_id` of the picture parameter set at `index`.
@@ -74,6 +76,8 @@ pub(super) trait Candidates {
 pub(super) struct Walk<'walk> {
   /// The sequence parameter sets of the configuration record, which come before the walk's.
   pub(super) record_sequences: usize,
+  /// The picture parameter sets of the configuration record, which come before the walk's.
+  pub(super) record_pictures: usize,
   /// The first picture's activation.
   pub(super) activation: &'walk Activation,
   /// The identifiers of the sequence parameter sets read and not kept, which come after those kept.
@@ -81,7 +85,16 @@ pub(super) struct Walk<'walk> {
   /// The identifiers of the picture parameter sets read and not kept.
   pub(super) omitted_pictures: &'walk Identifiers,
   /// The sequence parameter set that stands for an activated set that the walk holds no bytes of, where one does.
-  pub(super) stand_in: Option<&'walk StandIn>,
+  pub(super) stand_in: Option<StandIn<'walk>>,
+}
+
+impl Walk<'_> {
+  /// The sequence parameter sets kept before the buffering-period message, the configuration record's among them.
+  fn kept_before_message(&self) -> usize {
+    self
+      .record_sequences
+      .saturating_add(usize::from(self.activation.sequences_before))
+  }
 }
 
 /// What breaks the rules of activation (`api.md` section 11.5).
@@ -143,6 +156,11 @@ pub(super) struct Read {
   pub(super) before_message: bool,
   /// Whether every candidate was read.
   pub(super) every_candidate: bool,
+  /// Whether a linked parameter-set track that the probe did not read may hold sets of the stream: a link that ends at
+  /// a set of the configuration record, which a linked set may replace, or at none, which a linked set may answer,
+  /// cannot be followed then, while one that ends at a set of the sample can, since the sample's units follow one
+  /// another in decoding order (`api.md` section 11.5; the review of revision 241 of plan Phase 4, task 8).
+  pub(super) linked: bool,
 }
 
 /// The resolution of the first picture's activation that `walk` read among `candidates`, of which `read` says what
@@ -151,8 +169,10 @@ pub(super) struct Read {
 pub(super) fn resolve(candidates: &impl Candidates, walk: &Walk<'_>, read: Read) -> Resolution {
   let activation = walk.activation;
   let period = activation.buffering_period();
-  let message = period.map(|period| message_end(candidates, walk, period.identifier));
-  let slice = activation.picture.map(|picture| slice_end(candidates, walk, picture));
+  let message = period.map(|period| message_end(candidates, walk, read, period.identifier));
+  let slice = activation
+    .picture
+    .map(|picture| slice_end(candidates, walk, read, picture));
   let picture = slice.and_then(|(.., picture)| picture);
   let ends = [message, slice.map(|(end, ..)| end)];
   let unresolved = ends.into_iter().flatten().filter_map(|end| match end {
@@ -172,15 +192,24 @@ pub(super) fn resolve(candidates: &impl Candidates, walk: &Walk<'_>, read: Read)
   let (mut changed, mut delays) = (None, None);
   let differed = activation.after == Comparison::Differed;
   if let (Some(End::Unfollowable), Some(period)) = (message, period) {
-    // The walk read the activated set and did not keep it: two sets of its identifier read after the message whose
-    // RBSPs differ, as far as the bytes held show, show that one of them changed it, whatever it was (the review of
-    // revision 238; the maintainer's choice at the review of revision 239).
-    changed = differed.then_some(Damage::Changed(period.identifier));
+    // The walk read the activated set and did not keep it, or a linked track that was not read may hold it: two sets of
+    // its identifier read after the message whose RBSPs differ, as far as the bytes held show, show that one of them
+    // changed it, whatever it was (the reviews of revisions 238 and 241; the maintainer's choice at the review of
+    // revision 239).
+    let identifier = period.identifier;
+    let before = walk.kept_before_message();
+    let mut after =
+      (before..candidates.sequence_count()).filter(|&index| candidates.sequence_identifier(index) == Some(identifier));
+    let differing = after.next().is_some_and(|first| {
+      after.any(|index| !candidates.may_agree(first, index))
+        || walk
+          .stand_in
+          .is_some_and(|stand_in| !candidates.may_match(first, &stand_in))
+    });
+    changed = (differed || differing).then_some(Damage::Changed(identifier));
   } else if let (Some(End::Followed(activated)), Some(period)) = (message, period) {
     let identifier = period.identifier;
-    let before = walk
-      .record_sequences
-      .saturating_add(usize::from(activation.sequences_before));
+    let before = walk.kept_before_message();
     // The walk compared each set of the identifier read after the message with the activated set as it read it, once,
     // where it kept that set (the maintainer's choice at the review of revision 236; the review of revision 237); beside
     // a configuration record's set, the sets that it kept are compared here, and the first that it did not keep, which
@@ -191,7 +220,7 @@ pub(super) fn resolve(candidates: &impl Candidates, walk: &Walk<'_>, read: Read)
         candidates.sequence_identifier(index) == Some(identifier) && !candidates.may_agree(activated, index)
       }) || walk
         .stand_in
-        .is_some_and(|stand_in| !candidates.may_match(activated, stand_in)));
+        .is_some_and(|stand_in| !candidates.may_match(activated, &stand_in)));
     changed = (other || differed).then_some(Damage::Changed(identifier));
     unfollowable |= activation.after == Comparison::Hidden;
     // The message's syntax holds the delay fields that the set's HRD parameters call for, then its alignment bits, in a
@@ -207,8 +236,11 @@ pub(super) fn resolve(candidates: &impl Candidates, walk: &Walk<'_>, read: Read)
   let mut problems = unresolved.chain(disagreement).chain(changed).chain(delays);
   if problems.clone().next().is_some() {
     // The message's own damages, and a set of its identifier read after it with another RBSP, which no slice can
-    // undo, stand beside every set before it (the reviews of revisions 228 and 233).
+    // undo, stand beside every set before it (the reviews of revisions 228 and 233). Beside a linked track that was not
+    // read, every problem left rests on the sample's own sets, which no set of that track can undo, since the links to
+    // the record's sets and to none are not followed (the review of revision 241).
     let established = |damage: &Damage| match damage {
+      _ if read.linked => true,
       Damage::Message(_) | Damage::Delays(_) | Damage::Changed(_) => read.before_message,
       _ => read.every_candidate,
     };
@@ -241,27 +273,44 @@ fn last_sequence(candidates: &impl Candidates, identifier: u32, count: usize) ->
 }
 
 /// Where the buffering-period message's link to `identifier` ends: at the last sequence parameter set of it before the
-/// message, which a set of it read before the message and not kept, the last of them, hides.
-fn message_end(candidates: &impl Candidates, walk: &Walk<'_>, identifier: u32) -> End {
+/// message, which a set of it read before the message and not kept, the last of them, hides, and so does a linked track
+/// that was not read where that set is the record's.
+fn message_end(candidates: &impl Candidates, walk: &Walk<'_>, read: Read, identifier: u32) -> End {
   if walk.activation.omitted_before.contains(identifier) {
     return End::Unfollowable;
   }
-  let before = walk
-    .record_sequences
-    .saturating_add(usize::from(walk.activation.sequences_before));
-  last_sequence(candidates, identifier, before).map_or(End::Unresolved(Damage::Message(identifier)), End::Followed)
+  let last = last_sequence(candidates, identifier, walk.kept_before_message());
+  followed(last, walk, read, Damage::Message(identifier))
+}
+
+/// Where a link ends whose identifier the sequence parameter set at `found` answers, or none, which is `damage`: at
+/// that set, or nowhere, unless a linked track that was not read may hold a set that replaces the record's or answers
+/// the link.
+fn followed(found: Option<usize>, walk: &Walk<'_>, read: Read, damage: Damage) -> End {
+  match found {
+    Some(index) if !read.linked || index >= walk.record_sequences => End::Followed(index),
+    None if !read.linked => End::Unresolved(damage),
+    _ => End::Unfollowable,
+  }
 }
 
 /// Where the slice's link to the picture parameter set `picture` ends, through the sequence parameter set that the
 /// picture parameter set names, with that identifier where the set holds it, and the candidate index of the picture
-/// parameter set where the link finds it.
-fn slice_end(candidates: &impl Candidates, walk: &Walk<'_>, picture: u32) -> (End, Option<u32>, Option<usize>) {
-  if walk.omitted_pictures.contains(picture) {
-    return (End::Unfollowable, None, None);
-  }
+/// parameter set where the link finds it; a linked track that was not read hides a picture parameter set of the record,
+/// with whatever it names, and one that the link does not find.
+fn slice_end(
+  candidates: &impl Candidates,
+  walk: &Walk<'_>,
+  read: Read,
+  picture: u32,
+) -> (End, Option<u32>, Option<usize>) {
   let found = (0..candidates.picture_count())
     .rev()
     .find(|&index| candidates.picture_identifiers(index).0 == Some(picture));
+  let replaceable = read.linked && found.is_none_or(|index| index < walk.record_pictures);
+  if walk.omitted_pictures.contains(picture) || replaceable {
+    return (End::Unfollowable, None, None);
+  }
   let Some(index) = found else {
     return (End::Unresolved(Damage::Slice(picture)), None, None);
   };
@@ -271,8 +320,8 @@ fn slice_end(candidates: &impl Candidates, walk: &Walk<'_>, picture: u32) -> (En
   if walk.omitted_sequences.contains(sequence) {
     return (End::Unfollowable, Some(sequence), found);
   }
-  let end = last_sequence(candidates, sequence, candidates.sequence_count())
-    .map_or(End::Unresolved(Damage::Picture(sequence)), End::Followed);
+  let last = last_sequence(candidates, sequence, candidates.sequence_count());
+  let end = followed(last, walk, read, Damage::Picture(sequence));
   (end, Some(sequence), found)
 }
 
@@ -288,11 +337,11 @@ impl Candidates for Sets {
   }
 
   fn may_agree(&self, first: usize, second: usize) -> bool {
-    self.contents.may_agree(first, second)
+    self.contents().may_agree(first, second)
   }
 
-  fn may_match(&self, index: usize, stand_in: &StandIn) -> bool {
-    self.contents.may_match(index, stand_in)
+  fn may_match(&self, index: usize, stand_in: &StandIn<'_>) -> bool {
+    self.contents().may_match(index, stand_in)
   }
 
   fn picture_count(&self) -> usize {
@@ -319,14 +368,16 @@ impl Sets {
   pub(super) fn resolution(&self, activation: &Activation, every_candidate: bool) -> Resolution {
     let walk = Walk {
       record_sequences: 0,
+      record_pictures: 0,
       activation,
       omitted_sequences: &self.omitted_sequence_identifiers,
       omitted_pictures: &self.omitted_picture_identifiers,
-      stand_in: self.stand_in.as_ref(),
+      stand_in: self.stand_in(),
     };
     let read = Read {
       before_message: every_candidate,
       every_candidate,
+      linked: false,
     };
     resolve(self, &walk, read)
   }

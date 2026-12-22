@@ -16,9 +16,7 @@
 */
 
 //! ITU-T H.264, section 7.3.2.2: whether the sequence parameter set of each identifier read last is 4:4:4, which a
-//! picture parameter set's scaling lists depend on, as the reader notes it while it reads the sets and as the details
-//! find it among the configuration record's sets, in one pass either way (the review of revision 221 of plan Phase 4,
-//! task 8).
+//! picture parameter set's scaling lists depend on, as the reader notes it while it reads the sets.
 
 use super::H264SequenceParameterSetFields;
 use super::constants::{FOUR_FOUR_FOUR, SEQUENCE_IDENTIFIERS};
@@ -34,7 +32,6 @@ pub(crate) struct Chroma {
 
 impl Chroma {
   /// No set read: the chroma format of a record that a sample's walk does not know.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) const fn unknown() -> Self {
     Self {
       known: 0,
