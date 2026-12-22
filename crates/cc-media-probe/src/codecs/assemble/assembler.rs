@@ -46,25 +46,35 @@
 //! limit at the size that its parser states, which no compilation changes. No call examines more bytes than the work
 //! units and the stream's cap on bytes examined leave, so every field that it establishes was paid for. A parser that
 //! still needs to examine bytes at the cap ends with it named. A call that the allowance cuts to no more bytes than the
-//! last call was given, without the end, and that still needs bytes, is as if not made, and the stream ends with what
-//! the last call established: the parser, a pure function, examined again bytes that it examined, and established no
-//! more than they did, as the review of plan revision 117 asked, which read a setup's fields lost to a call that the
-//! work units cut at its packet's end. Such a call is made all the same, since the bytes held and the packet's length
-//! that it sees may have changed since and decide the header, as the review of revision 203 of plan Phase 4, task 6,
-//! part 6b, asked, which read an AV1 record's first OBU, and a VP8 key frame that its packet's late length cuts, end
-//! with the work units that would pay for them. A call that waited for the bytes held to reach its total, before
-//! reading on, was given only the bytes before its wait, since those after it decided nothing, so that the next call
-//! reads on once they come, as the review of revision 200 of part 6a asked, which read a VP8 key frame that waited for
-//! its first partition end with the work units that paid for it. In stream mode a call that the allowance cut, and that
+//! last call was given, without the end, and that still needs bytes, is as if not made, charged nothing, and the stream
+//! ends with what the last call established: the parser, a pure function, examined again bytes that it examined, and
+//! established no more than they did, as the review of plan revision 117 asked, which read a setup's fields lost to a
+//! call that the work units cut at its packet's end. Such a call is made all the same, since the bytes held and the
+//! packet's length that it sees may have changed since and decide the header, as the review of revision 203 of plan
+//! Phase 4, task 6, part 6b, asked, which read an AV1 record's first OBU, and a VP8 key frame that its packet's late
+//! length cuts, end with the work units that would pay for them, and what they let it establish beside the bytes
+//! examined, such as the end of a unit that it holds, stands where the call was given the very bytes that the last call
+//! was, so that a header shows the same however its bytes came (the review of revision 240 of plan Phase 4, task 8,
+//! which read an H.264 sample's warning lost to deliveries of a byte at a time). A call that waited for the bytes held
+//! to reach its total, before reading on, was given only the bytes before its wait, since those after it decided
+//! nothing, so that the next call reads on once they come, as the review of revision 200 of part 6a asked, which read a
+//! VP8 key frame that waited for its first partition end with the work units that paid for it. In stream mode a call
+//! that the allowance cut, and that
 //! finished bytes, is followed at once by a call on the bytes after them, within what the allowance then leaves, so
 //! that bytes passed over unexamined do not end the stream while the work units would pay for the rest, as the second
-//! review of plan Phase 4, task 1, asked.
+//! review of plan Phase 4, task 1, asked. Whatever ends a stream whose parser still waits, the per-stream header
+//! limit, the working memory, the cap on bytes examined, the work units, a limit that stopped the walk, the end of the
+//! input, a range that was unavailable or a source that failed, gives the parser a last call first, on the bytes that
+//! earlier calls examined, charged no work and read as a call that the allowance cut reads them, and a malformed
+//! outcome there ends the stream instead, since those bytes establish it, as the maintainer chose at the review of
+//! revision 237 of plan Phase 4, task 8, which read a byte stream's parameter set that more work units let the header
+//! limit end without the damage that fewer showed, and as the review of revision 238 asked of the other ends, after
+//! which a limit is marked exhausted only where it ends the stream.
 
 use super::constants::EXAMINED_MULTIPLE;
 use super::contract::{Consumption, Context, Framing, HeaderParser, Outcome, ParseResult};
 use super::ending::Assembled;
 use super::pending::Pending;
-use crate::Limit;
 use crate::completeness::{HeaderState, HeaderStatus, Reason, ReasonKind};
 use crate::input::{Budget, Room};
 use crate::utilities::{narrow, widen};
@@ -73,27 +83,27 @@ use crate::utilities::{narrow, widen};
 #[derive(Debug)]
 pub(crate) struct Assembler<Parser: HeaderParser> {
   /// What the container states for all of the stream's calls.
-  input: Parser::Input,
+  pub(super) input: Parser::Input,
   /// The bytes held: the packet's bytes from its start in packet mode, and the stream's bytes from the consumption
   /// mark in stream mode, charged to the working memory at the buffer's capacity.
-  buffer: Vec<u8>,
+  pub(super) buffer: Vec<u8>,
   /// Where the room of the piece last given starts in the buffer.
   piece_start: usize,
   /// The prefix given on the previous call, excluding a suffix left unread pending a length check and the bytes after
   /// a place where the call waited for bytes held.
   given: usize,
   /// The continuation value of the next call.
-  continuation: Parser::Continuation,
+  pub(super) continuation: Parser::Continuation,
   /// What the bytes established so far, the fields read among it.
-  established: Parser::Continuation,
+  pub(super) established: Parser::Continuation,
   /// What decides the parser's next call.
-  pending: Pending,
+  pub(super) pending: Pending,
   /// Whether the stream's turn came: a byte offered, or the parser called.
-  attempted: bool,
+  pub(super) attempted: bool,
   /// The bytes that the parser examined for the stream, which the cap on bytes examined holds.
   examined: u64,
   /// How the search ended, once it did.
-  ending: Option<Assembled<Parser::Header, Parser::Partial>>,
+  pub(super) ending: Option<Assembled<Parser::Header, Parser::Partial>>,
 }
 
 impl<Parser: HeaderParser> Assembler<Parser> {
@@ -182,12 +192,14 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       self.exceed(budget);
       return None;
     }
+    // The working memory is marked exhausted only where it ends the search, after the parser's last call (the review
+    // of revision 238 of plan Phase 4, task 8).
     let buffer = &mut self.buffer;
-    let grown = budget.require(Some(room), |budget| {
+    let grown = budget.giving_way(Some(room), |budget| {
       budget.try_grow(buffer, held.saturating_add(length), most)
     });
     if let Err(limit) = grown {
-      self.end(budget, Reason::exhausted(limit));
+      self.stop(budget, limit);
       return None;
     }
     self.buffer.resize(held.saturating_add(length), 0);
@@ -244,14 +256,18 @@ impl<Parser: HeaderParser> Assembler<Parser> {
     }
   }
 
-  /// Ends a stream that still waits, for `reason`: the end of the input, a limit that stopped the walk, or a source
-  /// that failed. In stream mode the end of the input is the end of the stream, which the parser is told once before,
-  /// with the bytes held (plan section 7.4, "When the assembler calls again").
+  /// Ends a stream that still waits, for `reason`: the end of the input, a limit that stopped the walk, a range that
+  /// was unavailable or a source that failed. In stream mode the end of the input is the end of the stream, which the
+  /// parser is told once before, with the bytes held (plan section 7.4, "When the assembler calls again"). Whatever the
+  /// reason, the parser that still waits then has its last call, on the bytes that earlier calls examined, whose
+  /// malformed outcome ends the stream instead, since those bytes establish it (the review of revision 238 of plan
+  /// Phase 4, task 8).
   pub(crate) fn finish(&mut self, budget: &mut Budget, reason: &Reason) {
     let stream_ends = *reason.kind() == ReasonKind::TruncatedInput && Parser::framing(self.input) == Framing::Stream;
     if self.ending.is_none() && self.attempted && stream_ends {
       self.call(budget, true);
     }
+    self.last_call(budget);
     if self.ending.is_none() {
       self.end(budget, reason.clone());
     }
@@ -274,9 +290,10 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// more of the packet or of its stream. A parser that needs the bytes beyond that allowance ends with the limit that
   /// set it. At the cap a parser can continue only if it needs no further examination. In stream mode an end signal
   /// still establishes the end of input. A call that the allowance cuts to no more bytes than the last call was given,
-  /// and that still needs bytes, is as if not made, and ends the stream as the cut would, with what the last call
-  /// established kept, since the bytes held and the packet's length, which may have changed since, decided nothing
-  /// more; one that they decide stands (the review of revision 203 of plan Phase 4, task 6, part 6b). A call that
+  /// and that still needs bytes, is as if not made, and ends the stream as the cut would, charged nothing, with what
+  /// the bytes held and the packet's length, which may have changed since, let it establish beside the bytes examined
+  /// kept where it was given the very bytes that the last call was; one that they decide stands (the review of revision
+  /// 203 of plan Phase 4, task 6, part 6b; the review of revision 240 of plan Phase 4, task 8). A call that
   /// waited for bytes held was given those before its wait alone, and one that the allowance cut does not end the
   /// stream, since the bytes held, not the cut, stopped it, unless the end has come, which the cut keeps from the
   /// parser (the review of revision 202 of plan Phase 4, task 6, part 6b). In stream mode a call that the allowance cut
@@ -295,20 +312,14 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       let bytes = if self.needs_only_length() {
         self.buffer.as_slice()
       } else {
-        let prefix = match Parser::framing(self.input) {
-          Framing::Packet => Parser::packet_prefix(&self.continuation),
-          Framing::Stream => 0,
-        };
-        let held = Parser::held_examined(&self.continuation);
-        self
-          .buffer
-          .get(..prefix.saturating_add(held).saturating_add(allowance))
-          .unwrap_or(&self.buffer)
+        let end = self.examined_before().saturating_add(allowance);
+        self.buffer.get(..end).unwrap_or(&self.buffer)
       };
       let given = bytes.len();
       let cut = given < self.buffer.len();
       let context = Context {
         packet_length: self.pending.packet_length,
+        last: false,
       };
       let result = Parser::parse_buffered(
         self.input,
@@ -320,8 +331,14 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       );
       let cut_short = cut && waits_for_bytes(&result) && (result.waited_at.is_none() || ended);
       if cut_short && given <= self.given {
-        // No more bytes than the last call's, of which the bytes held and the packet's length, which it sees as they are
-        // now, decided nothing more: the call is as if not made.
+        // No more bytes than the last call's: the call is as if not made, charged nothing, while what the bytes held
+        // and the packet's length, which it sees as they are now, let it establish beside the very bytes of the last
+        // call, such as the end of a unit that it holds, stands, so that a header shows the same however its bytes came
+        // (the review of revision 240 of plan Phase 4, task 8). One given fewer may establish less, so that what the
+        // last call established stands.
+        if given == self.given {
+          (self.continuation, self.established) = (result.continuation, result.established);
+        }
         self.capped(budget, work <= examinable);
         return false;
       }
@@ -439,39 +456,6 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// packet mode within the packet's known length. A packet whose length is unknown can end before them.
   fn can_come(&self, total: usize) -> bool {
     Parser::framing(self.input) == Framing::Stream || self.pending.packet_length.is_some_and(|length| total <= length)
-  }
-
-  /// The parser still needs bytes that the work units or the cap on bytes examined keep from it: the work units are
-  /// named where `work_out` says that they set the allowance, as on a tie of the two, and the header limit otherwise.
-  fn capped(&mut self, budget: &mut Budget, work_out: bool) {
-    if work_out {
-      budget.exhaust(&Limit::WorkUnits);
-      self.end(budget, Reason::exhausted(Limit::WorkUnits));
-    } else {
-      self.exceed(budget);
-    }
-  }
-
-  /// The parser needs more than the per-stream header limit holds, or more bytes examined than its cap.
-  fn exceed(&mut self, budget: &mut Budget) {
-    budget.exhaust(&Limit::HeaderBytesPerStream);
-    self.end(budget, Reason::exhausted(Limit::HeaderBytesPerStream));
-  }
-
-  /// Ends the search for `reason`, by whether the parser read a field.
-  fn end(&mut self, budget: &mut Budget, reason: Reason) {
-    let ending = Assembled::Ended {
-      reason,
-      fields: Parser::has_fields(&self.established),
-      attempted: self.attempted,
-    };
-    self.settle(budget, ending);
-  }
-
-  /// Ends the search with `ending`, and returns the charges of what the assembler holds.
-  fn settle(&mut self, budget: &mut Budget, ending: Assembled<Parser::Header, Parser::Partial>) {
-    self.ending = Some(ending);
-    self.release(budget);
   }
 
   /// Returns the charge of the bytes that the assembler holds, as a search that ends does, and as a walk that

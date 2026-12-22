@@ -64,7 +64,7 @@ A patch release adds no public item, feature, option, field, parser or format. I
 
 ### 1.2 Which lines receive fixes
 
-Fixes go to the newest minor line, as the maintainer chose on 2026-11-24. An older line gets a patch release only for a security problem, and only when the maintainer decides so. Such a patch is prepared on that line's branch `release/X.Y` (plan [Appendix C.6](../plans/plan-init-project.md#c6-every-later-release)). A release that turns out wrong is yanked, and a new patch release replaces it (plan [Appendix C.8](../plans/plan-init-project.md#c8-if-a-release-is-wrong)).
+Fixes go to the newest minor line, as the maintainer chose on 2026-11-24. An older line gets a patch release only for a security problem, and only when the maintainer decides so. Such a patch is prepared on that line's branch `release/X.Y` (plan [Appendix C.6](../plans/plan-init-project.md#c6-every-later-release)), and its archived JSON output and its old-reader workspace are then carried to `main` and to the branch of every later minor line, so that every later release, a later line's patch among them, is tested against it too (C.6, step 11), and a candidate built before such a patch shipped is checked again before its tag and built again with it, while no release is tagged as long as another release's tag is in flight, so that releases ship in the order of their tags (C.6, step 6). A version spent half-way gets a record that says so, carried the same way, and its candidate's archive leaves its branch, so that no test reads the output of a version that never shipped (C.7). A tagged release that no run can complete is abandoned once the maintainer confirms it, its pending runs rejected, and spent so, so that its tag holds no later release back, and so is one published whose verification fails for good, both versions yanked, unless the maintainer accepts it (C.7). A release that turns out wrong is yanked, and a new patch release replaces it (plan [Appendix C.8](../plans/plan-init-project.md#c8-if-a-release-is-wrong)).
 
 ## 2. The Rust API
 
@@ -185,9 +185,9 @@ A reader takes root records of its own major version only. An older reader gives
 
 ### 5.5 What the tests keep
 
-- **An archive per release.** Every release archives the JSON of every fixture, whether or not the form changed, so a fix that changes a value is kept as well.
+- **An archive per release.** Every release archives the JSON of every fixture, whether or not the form changed, so a fix that changes a value is kept as well. A version spent half-way keeps none (plan Appendix C.7).
 - **Simulated future records.** Hand-written records of a later version, with unknown members, values and kinds, must read and write back.
-- **Real old readers** (R27). Three kinds of release are kept as readers of the current output: the first release of the schema major, the last release of every earlier minor line, and the previous release. Since the major version stays at 1 before 1.0 (section 5.2), the reader of 0.1.0 stays as long as major 1 does.
+- **Real old readers** (R27). Three kinds of release are kept as readers of the current output: the first release of the schema major, the last release of every earlier minor line, and the previous release. Since the major version stays at 1 before 1.0 (section 5.2), the reader of the first release, 0.1.0 unless that version was spent half-way and a later patch version shipped first (plan Phase 8), stays as long as major 1 does.
 
 ## 6. The command-line tool
 

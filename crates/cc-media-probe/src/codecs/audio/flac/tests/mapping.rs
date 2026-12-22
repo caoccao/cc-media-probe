@@ -234,6 +234,7 @@ fn a_header_cut_before_its_last_block_gives_no_default_but_keeps_a_mask_read_who
     cut_short.extend(&second[..cut]);
     let unfinished = Context {
       packet_length: Some(cut_short.len() + second.len() - cut),
+      last: false,
     };
     for (input, context) in [(STREAM, Context::default()), (PACKETS, unfinished)] {
       let established = parse(input, context, &cut_short, Continuation::default(), false).established;

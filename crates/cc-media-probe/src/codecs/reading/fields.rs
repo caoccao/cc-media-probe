@@ -271,6 +271,9 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
         buffered,
         length,
         stream,
+        // The last call, which the stream's end gives, reads the bytes as one that the allowance cut
+        // (`Record::is_limited`).
+        last: context.last,
       },
     );
     let mut established = continuation;
@@ -550,6 +553,7 @@ mod tests {
       (Framing::Packet, format),
       Context {
         packet_length: Some(bytes.len()),
+        last: false,
       },
       &bytes[..prefix],
       Header::default(),

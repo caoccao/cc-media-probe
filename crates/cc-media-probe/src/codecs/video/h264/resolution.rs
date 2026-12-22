@@ -28,13 +28,23 @@
 //! revision 227), and damage the stream once every set before the message was read, which alone its link resolves
 //! among, whether or not every candidate of the slice's was (the review of revision 228), and so does a set of the
 //! activated identifier read after the message whose RBSP differs from the activated set's, which no slice can make
-//! conform (section 7.4.1.2.1; the review of revision 233). The primary set is the one that the message activated, in
-//! an IDR access unit alone, or else the one that the slice's chain names: a message of another access unit refers to
-//! the set already active, which activates nothing (section 7.4.1.2.1, NOTE 3; the review of revision 224). The slice's
-//! picture parameter set, where its link finds one, is the first picture's, which a recovery-point message's fields are
-//! judged beside, whether or not the primary set is known (section D.2.8; the reviews of revisions 229 and 230).
+//! conform (section 7.4.1.2.1; the review of revision 233), a byte stream's set that the end of the data cut only where
+//! the bytes that it holds already differ (`contents`; the review of revision 234), each compared once, as the walk
+//! read it, where the walk kept the activated set, one that the storage could not keep among them
+//! (`Activation::compare`; the maintainer's choice at the review of revision 236; the review of revision 237), and
+//! beside a configuration record's activated set those that the walk kept, and the first that it did not keep, which
+//! the walk keeps as the set that stands for the others, through its RBSP, which shows a change where it differs, and
+//! hides the comparison otherwise (the maintainer's choices at the reviews of revisions 237 and 239), as two that
+//! differ show one beside an activated set that the walk read and did not keep, whose link it does not follow (the
+//! review of revision 238). The primary set is the one that the message
+//! activated, in an IDR access unit alone, or else the one that the slice's chain names: a message of another access
+//! unit refers to the set already active, which activates nothing (section 7.4.1.2.1, NOTE 3; the review of revision
+//! 224). The slice's picture parameter set, where its link finds one, is the first picture's, which a recovery-point
+//! message's fields are judged beside, whether or not the primary set is known (section D.2.8; the reviews of revisions
+//! 229 and 230).
 
-use super::activation::Activation;
+use super::activation::{Activation, Comparison};
+use super::contents::StandIn;
 use super::delays::{Delays, Fit, delays, fit};
 use super::identifiers::Identifiers;
 use super::storage::Sets;
@@ -46,8 +56,11 @@ pub(super) trait Candidates {
   fn sequence_count(&self) -> usize;
   /// The `seq_parameter_set_id` of the sequence parameter set at `index`.
   fn sequence_identifier(&self, index: usize) -> Option<u32>;
-  /// Whether the sequence parameter sets at `first` and `second` have the same RBSP, byte for byte.
-  fn same_content(&self, first: usize, second: usize) -> bool;
+  /// Whether the sequence parameter sets at `first` and `second` may have the same RBSP: the same bytes, or, where the
+  /// walk holds the start of one alone, bytes that start the other's (`contents`).
+  fn may_agree(&self, first: usize, second: usize) -> bool;
+  /// Whether the sequence parameter set at `index` may have the RBSP of `stand_in`, as `StandIn::may_be` says.
+  fn may_match(&self, index: usize, stand_in: &StandIn) -> bool;
   /// The picture parameter sets.
   fn picture_count(&self) -> usize;
   /// The `pic_parameter_set_id` and the `seq_parameter_set_id` of the picture parameter set at `index`.
@@ -67,6 +80,8 @@ pub(super) struct Walk<'walk> {
   pub(super) omitted_sequences: &'walk Identifiers,
   /// The identifiers of the picture parameter sets read and not kept.
   pub(super) omitted_pictures: &'walk Identifiers,
+  /// The sequence parameter set that stands for an activated set that the walk holds no bytes of, where one does.
+  pub(super) stand_in: Option<&'walk StandIn>,
 }
 
 /// What breaks the rules of activation (`api.md` section 11.5).
@@ -155,17 +170,30 @@ pub(super) fn resolve(candidates: &impl Candidates, walk: &Walk<'_>, read: Read)
   // two disagree (the maintainer's choice at the review of revision 223).
   let mut unfollowable = ends.contains(&Some(End::Unfollowable));
   let (mut changed, mut delays) = (None, None);
-  if let (Some(End::Followed(activated)), Some(period)) = (message, period) {
+  let differed = activation.after == Comparison::Differed;
+  if let (Some(End::Unfollowable), Some(period)) = (message, period) {
+    // The walk read the activated set and did not keep it: two sets of its identifier read after the message whose
+    // RBSPs differ, as far as the bytes held show, show that one of them changed it, whatever it was (the review of
+    // revision 238; the maintainer's choice at the review of revision 239).
+    changed = differed.then_some(Damage::Changed(period.identifier));
+  } else if let (Some(End::Followed(activated)), Some(period)) = (message, period) {
     let identifier = period.identifier;
     let before = walk
       .record_sequences
       .saturating_add(usize::from(activation.sequences_before));
-    let other = (before..candidates.sequence_count()).any(|index| {
-      candidates.sequence_identifier(index) == Some(identifier) && !candidates.same_content(activated, index)
-    });
-    changed = other.then_some(Damage::Changed(identifier));
-    // A set of the identifier read after the message and not kept has a content that the probe cannot compare.
-    unfollowable |= walk.omitted_sequences.contains(identifier) && !activation.omitted_before.contains(identifier);
+    // The walk compared each set of the identifier read after the message with the activated set as it read it, once,
+    // where it kept that set (the maintainer's choice at the review of revision 236; the review of revision 237); beside
+    // a configuration record's set, the sets that it kept are compared here, and the first that it did not keep, which
+    // stands for the others, through its RBSP (the maintainer's choices at the reviews of revisions 237 and 239).
+    let record = activated < walk.record_sequences;
+    let other = record
+      && ((before..candidates.sequence_count()).any(|index| {
+        candidates.sequence_identifier(index) == Some(identifier) && !candidates.may_agree(activated, index)
+      }) || walk
+        .stand_in
+        .is_some_and(|stand_in| !candidates.may_match(activated, stand_in)));
+    changed = (other || differed).then_some(Damage::Changed(identifier));
+    unfollowable |= activation.after == Comparison::Hidden;
     // The message's syntax holds the delay fields that the set's HRD parameters call for, then its alignment bits, in a
     // count that leaves the rest of the payload room in its unit (sections 7.4.1, D.1.1 and D.1.2; the review of
     // revision 233).
@@ -259,8 +287,12 @@ impl Candidates for Sets {
     set.sequence_parameter_set_identifier.map(|identifier| identifier.0)
   }
 
-  fn same_content(&self, first: usize, second: usize) -> bool {
-    self.contents.content(first) == self.contents.content(second)
+  fn may_agree(&self, first: usize, second: usize) -> bool {
+    self.contents.may_agree(first, second)
+  }
+
+  fn may_match(&self, index: usize, stand_in: &StandIn) -> bool {
+    self.contents.may_match(index, stand_in)
   }
 
   fn picture_count(&self) -> usize {
@@ -290,6 +322,7 @@ impl Sets {
       activation,
       omitted_sequences: &self.omitted_sequence_identifiers,
       omitted_pictures: &self.omitted_picture_identifiers,
+      stand_in: self.stand_in.as_ref(),
     };
     let read = Read {
       before_message: every_candidate,
@@ -305,5 +338,11 @@ impl Sets {
       return None;
     }
     last_sequence(self, identifier, self.sequence_count())
+  }
+
+  /// The index of the set that a buffering-period message of `identifier`, read after the first `before` sets kept,
+  /// activated among these sets alone: the last of `identifier` among those.
+  pub(super) fn activated(&self, identifier: u32, before: u8) -> Option<usize> {
+    last_sequence(self, identifier, usize::from(before))
   }
 }

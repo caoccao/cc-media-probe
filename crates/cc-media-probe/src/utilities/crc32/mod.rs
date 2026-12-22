@@ -19,7 +19,8 @@
 //! table that its parameters build once, at its first use: the CRC of an EBML CRC-32 element, the ISO 3309 CRC of RFC
 //! 8794 section 11.3.1, whose parameters RFC 2083 section 3.4 states; and the CRC of an Ogg page, RFC 3533 section 6
 //! with the parameters of the Ogg framing document ("page checksum"), which FFV1's configuration record shares (RFC
-//! 9043 section 4.9.3). All divide by the same generator polynomial.
+//! 9043 section 4.9.3). All divide by the same generator polynomial. H.264's reader takes the first as the checksum of
+//! a parameter set's RBSP, which shows two RBSPs different.
 //! They are compiled where the readers are, in repository builds and fuzzing, until a format of the published build
 //! checks them.
 
@@ -29,3 +30,4 @@ mod parameters;
 
 pub(crate) use checksum::Crc32;
 pub(crate) use constants::{EBML_CRC, FFV1_CRC, OGG_CRC};
+pub(crate) use parameters::Crc32Parameters;

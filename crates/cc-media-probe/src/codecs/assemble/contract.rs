@@ -45,6 +45,13 @@ pub(crate) struct Context {
   /// maintainer's approval of plan revision 116 asked. A parser can then call a unit that runs past the packet
   /// malformed on its first piece.
   pub(crate) packet_length: Option<usize>,
+  /// Whether the call is the last, which whatever ends the stream while the parser still waits gives it first, a limit,
+  /// the end of the input, a range that was unavailable or a source that failed, on the bytes that earlier calls
+  /// examined, which it reads as a call that the allowance cut reads them, so that a contradiction that they establish
+  /// is reported rather than lost to that end; a parser that judges nothing more there waits again (plan section 7.4,
+  /// "Bound on repeated work"; the maintainer's choice at the review of revision 237 of plan Phase 4, task 8; the
+  /// review of revision 238).
+  pub(crate) last: bool,
 }
 
 /// The outcome of one call (plan section 7.4, "Outcome"), with the fields of a parsed header, `Header`, and of one

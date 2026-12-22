@@ -223,6 +223,7 @@ pub(super) enum Ending {
 }
 
 /// The payload of a parameter set's NAL unit, read bit by bit.
+#[derive(Clone)]
 pub(super) struct Rbsp<'bytes> {
   /// The reader of the payload after the NAL unit header.
   bits: BitReader<'bytes, MostSignificantFirst>,

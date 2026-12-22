@@ -81,7 +81,9 @@ pub(super) fn source_mapped(
       pictures,
     }));
   }
-  let video = if matches!(ending, Assembled::Parsed(_)) && resolution.damage.is_none() {
+  // A walk that a delimiter ended before a picture whose syntax no row parses gives its fields as a parsed one does.
+  let read = matches!(ending, Assembled::Parsed(_) | Assembled::PartiallyParsedByDesign(()));
+  let video = if read && resolution.damage.is_none() {
     normalized(source, &lists, &resolution, &mut findings, budget)?
   } else {
     VideoHeader::default()

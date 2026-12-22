@@ -52,6 +52,7 @@ pub(crate) fn read<Header: Fields>(format: Header::Format, bytes: &[u8]) -> (Ass
   let input = (Framing::Packet, format);
   let context = Context {
     packet_length: Some(bytes.len()),
+    last: false,
   };
   let result = Parser::<Header>::parse(input, context, bytes, Header::default(), true);
   assert!(result.examined <= bytes.len());

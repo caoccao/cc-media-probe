@@ -52,6 +52,7 @@ fn parsed(parameter_count: u8, parameter_sum: u32) -> Outcome {
 fn known(bytes: &[u8]) -> Context {
   Context {
     packet_length: Some(bytes.len()),
+    last: false,
   }
 }
 
@@ -124,7 +125,10 @@ fn a_unit_that_contradicts_the_syntax_is_malformed_before_its_body_is_needed() {
     let packet_length = Some(bytes.len());
     let result = parse(
       PACKETS,
-      Context { packet_length },
+      Context {
+        packet_length,
+        last: false,
+      },
       &bytes,
       Continuation::default(),
       false,
@@ -261,13 +265,19 @@ fn a_known_packet_length_decides_before_more_bytes_are_asked_for() {
     framing: Framing::Packet,
     representation: Representation::TwoByteLengths,
   };
-  let two_long = Context { packet_length: Some(2) };
+  let two_long = Context {
+    packet_length: Some(2),
+    last: false,
+  };
   let short = parse(two_bytes, two_long, &[1, 0], Continuation::default(), false);
   assert_eq!(
     (short.outcome, short.examined, short.consumption),
     (Outcome::Malformed, 1, PACKET_FINISHED)
   );
-  let nine_long = Context { packet_length: Some(9) };
+  let nine_long = Context {
+    packet_length: Some(9),
+    last: false,
+  };
   let arriving = parse(two_bytes, nine_long, &[1, 0], Continuation::default(), false);
   assert_eq!(arriving.outcome, Outcome::NeedsMoreBytes { total: Some(3) });
   let at_its_end = parse(PACKETS, known(&SETUP), &SETUP, Continuation::default(), false);
@@ -300,7 +310,10 @@ fn what_an_unfinished_packet_established_is_kept_beside_the_continuation_that_it
 
 #[test]
 fn a_unit_of_a_fixed_length_is_malformed_as_soon_as_its_kind_or_a_length_byte_rules_it_out() {
-  let four_long = Context { packet_length: Some(4) };
+  let four_long = Context {
+    packet_length: Some(4),
+    last: false,
+  };
   let in_four_bytes = parse(PACKETS, four_long, &[1], Continuation::default(), false);
   assert_eq!(
     (in_four_bytes.outcome, in_four_bytes.examined, in_four_bytes.consumption),
@@ -308,6 +321,7 @@ fn a_unit_of_a_fixed_length_is_malformed_as_soon_as_its_kind_or_a_length_byte_ru
   );
   let eleven_long = Context {
     packet_length: Some(11),
+    last: false,
   };
   let parameters_beyond = parse(
     PACKETS,

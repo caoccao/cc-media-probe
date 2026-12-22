@@ -294,6 +294,7 @@ fn mapped_values(frame: &[u8]) -> crate::details::prores::ProResValues {
   let input = (crate::codecs::Framing::Packet, Format::Frame);
   let context = crate::codecs::Context {
     packet_length: Some(frame.len()),
+    last: false,
   };
   <crate::codecs::reading::Parser<ProResHeader> as crate::codecs::HeaderParser>::parse(
     input,

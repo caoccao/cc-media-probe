@@ -228,6 +228,7 @@ mod tests {
         (Framing::Packet, Format::Configuration),
         Context {
           packet_length: Some(length),
+          last: false,
         },
         &bytes[..prefix],
         OpusHeader::default(),

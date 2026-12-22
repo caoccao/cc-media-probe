@@ -73,6 +73,7 @@ fn an_extension_that_the_end_cuts_ends_alike_however_its_bytes_come() {
     // its last byte.
     let context = Context {
       packet_length: (framing == Framing::Packet).then_some(bytes.len()),
+      last: false,
     };
     let whole = Parser::<H264Header>::parse((framing, format), context, &bytes, H264Header::default(), true);
     assert!(matches!(whole.outcome, Outcome::Malformed), "{framing:?}");

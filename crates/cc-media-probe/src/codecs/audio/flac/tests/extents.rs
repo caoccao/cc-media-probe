@@ -92,6 +92,7 @@ fn a_last_block_cut_by_its_packet_is_malformed_whether_or_not_the_length_was_sta
   assert_eq!(unknown.outcome, Outcome::NeedsMoreBytes { total: Some(38 + 12) });
   let stated = Context {
     packet_length: Some(38 + 12),
+    last: false,
   };
   let result = parse(PACKETS, stated, &bytes, Continuation::default(), false);
   assert!(matches!(result.outcome, Outcome::Parsed(_)), "{result:?}");

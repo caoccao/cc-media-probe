@@ -20,13 +20,15 @@
 //! to read hold it to each identifier that they may give, those that no set names by the subtrees of the suffix that
 //! hold none; a set of the activated identifier read after the message with another RBSP damages the stream before the
 //! slice's identifier; an emulation prevention byte that forces more leading zero bits than a code holds ends a byte
-//! stream's slice; and the message as far as read stands beside the malformation that its own byte shows.
+//! stream's slice; and the message as far as read stands beside the malformation that its own byte shows. The two cases
+//! of the review of revision 234 that the maintainer wrote are here too, beside the others of that review in
+//! `established`.
 
 use super::super::suffixes::Named;
 use super::super::{Binding, Format};
-use super::builders::{decoder_sequence, joined, message, plain_sequence, sequence_unit, slice};
+use super::builders::{decoder_sequence, delimiter, joined, message, plain_sequence, sequence_unit, slice};
 use super::standing::received_beside_a_record;
-use super::support::{baseline_picture, byte_stream, details, offered, packet, prefixed, record, unit, units};
+use super::support::{baseline_picture, byte_stream, codes, details, offered, packet, prefixed, record, unit, units};
 use crate::codecs::reading::Mapped;
 use crate::codecs::{Assembled, Framing};
 use crate::details::H264ActivationDetails;
@@ -102,6 +104,36 @@ fn a_changed_set_after_the_message_damages_the_stream_before_the_slice_identifie
 }
 
 #[test]
+fn the_byte_stream_does_not_need_the_slice_identifier_to_prove_a_changed_set() {
+  // The review of revision 234: a byte stream read from its start, whose message activates set 0, then a set 0 of
+  // another RBSP and a slice that the end of the data cuts before its identifier: malformed, and damaged, from the
+  // second set on (section 7.4.1.2.1).
+  let set = sequence_unit(3, &decoder_sequence(0, 1, 24));
+  let replacement = sequence_unit(3, &plain_sequence(0, 100, 40, 120));
+  let bytes = byte_stream(&[&set, &picture(), &message(0), &replacement, &[0x65, 0x88]]);
+  let (ending, mapped) = packet(Format::ByteStream, &bytes);
+  assert_eq!(ending, Assembled::Malformed);
+  assert_eq!(codes(&mapped), ["h264.activation_damaged"]);
+  assert_eq!(noted(&mapped), Some(0));
+}
+
+#[test]
+fn a_delimiter_cannot_discard_the_damage_of_a_message_beside_its_record() {
+  // The review of revision 234: a message that names set 1, which the record lacks, then a delimiter, which ends an
+  // access unit without a primary coded picture and is malformed, the message standing beside it, damaged, beside the
+  // record of either binding (definition 3.1; section 7.4.1.2.3; the maintainer's choice at that review).
+  let set = sequence_unit(3, &decoder_sequence(0, 1, 24));
+  let bytes = record(100, 0, 40, (&[&set], &[&picture()]), &[]);
+  let sample = prefixed(4, &[&message(1), &delimiter(), &slice(0)]);
+  for binding in [Binding::RecordOnly, Binding::SamplesToo] {
+    let (ending, mapped) = joined(binding, &bytes, Some(&sample));
+    assert_eq!(ending, Assembled::Malformed);
+    assert_eq!(codes(&mapped), ["h264.activation_damaged"]);
+    assert_eq!(noted(&mapped), Some(1));
+  }
+}
+
+#[test]
 fn an_emulation_prevention_byte_beyond_a_code_ends_a_slice_in_both_representations() {
   // A slice whose first_mb_in_slice, 63, leaves 27 leading zero bits of slice_type before an emulation prevention byte,
   // which forces six more on the next byte, beyond the 31 that a code holds (section 9.1): malformed at that byte,
@@ -117,7 +149,7 @@ fn an_emulation_prevention_byte_beyond_a_code_ends_a_slice_in_both_representatio
 }
 
 /// The identifier of the buffering-period message that the activation of `mapped` holds.
-fn noted(mapped: &Mapped) -> Option<u32> {
+pub(super) fn noted(mapped: &Mapped) -> Option<u32> {
   details(mapped)
     .activation()
     .and_then(H264ActivationDetails::buffering_period_sequence_parameter_set_identifier)

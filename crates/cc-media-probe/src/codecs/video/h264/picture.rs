@@ -20,7 +20,10 @@
 //! are passed over. The number of 8 by 8 scaling lists depends on `chroma_format_idc` of the sequence parameter set
 //! that the set names: the latest one read with that identifier, or, where none was, the value 1 that a set which does
 //! not read it takes (section 7.4.2.1.1). The fields that `more_rbsp_data()` announces are read where bits remain
-//! before the stop bit, and not at all in a unit that the end of a stream cut, whose end does not show them.
+//! before the stop bit, and in a unit that the end of a stream cut, whose end does not show them, where the bits held
+//! after `redundant_pic_cnt_present_flag` cannot be the stop bit and its alignment alone, so that bits that neither
+//! reading can hold make the set malformed whatever bytes come after them (the review of revision 240 of plan Phase
+//! 4, task 8).
 
 use super::rbsp::{Halt, Rbsp};
 use super::reading::Reading;
@@ -84,26 +87,39 @@ pub(super) fn picture(
   reading.flag(|fields| &mut fields.deblocking_filter_control_present_flag)?; // deblocking_filter_control_present_flag
   reading.flag(|fields| &mut fields.constrained_intra_prediction_flag)?; // constrained_intra_pred_flag
   reading.flag(|fields| &mut fields.redundant_picture_count_present_flag)?; // redundant_pic_cnt_present_flag
-  if reading.rbsp.more_data() == Some(true) {
-    let transform = reading.flag(|fields| &mut fields.transform_8_by_8_mode_flag)?; // transform_8x8_mode_flag
-    // pic_scaling_matrix_present_flag
-    if reading.flag(|fields| &mut fields.picture_scaling_matrix_present_flag)? {
-      let eight = match (transform, wide(reading.fields)) {
-        (false, _) => 0,
-        (true, false) => EIGHT_BY_EIGHT_LISTS,
-        (true, true) => EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR,
-      };
-      let present = scaling_lists(reading.rbsp, PICTURE_LISTS.saturating_add(eight))?;
-      reading.fields.picture_scaling_list_present_flags = Some(present);
-      reading.room()?;
+  let four_four_four = wide(reading.fields);
+  match reading.rbsp.more_data() {
+    Some(false) => {}
+    Some(true) => announced(&mut reading, four_four_four)?,
+    None => {
+      // A unit that the end of a stream cut does not show where its syntax ends: where the bits held could be the stop
+      // bit and its alignment alone, the set may end there, and stays cut; where they cannot, the fields come.
+      if reading.rbsp.clone().trailing() != Err(Halt::Malformed) {
+        return Err(Halt::Ended);
+      }
+      announced(&mut reading, four_four_four)?;
     }
-    reading.signed(|fields| &mut fields.second_chroma_quantization_parameter_index_offset)?; // second_chroma_qp_index_offset
-  }
-  if reading.rbsp.more_data().is_none() {
-    // A unit that the end of a stream cut does not show where its syntax ends.
-    return Err(Halt::Ended);
   }
   reading.rbsp.trailing()
+}
+
+/// The fields that `more_rbsp_data()` announces after `redundant_pic_cnt_present_flag`, their 8 by 8 scaling lists
+/// those of a 4:4:4 sequence parameter set where `four_four_four` (section 7.3.2.2).
+fn announced(reading: &mut Reading<'_, '_, Picture>, four_four_four: bool) -> Result<(), Halt> {
+  let transform = reading.flag(|fields| &mut fields.transform_8_by_8_mode_flag)?; // transform_8x8_mode_flag
+  // pic_scaling_matrix_present_flag
+  if reading.flag(|fields| &mut fields.picture_scaling_matrix_present_flag)? {
+    let eight = match (transform, four_four_four) {
+      (false, _) => 0,
+      (true, false) => EIGHT_BY_EIGHT_LISTS,
+      (true, true) => EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR,
+    };
+    let present = scaling_lists(reading.rbsp, PICTURE_LISTS.saturating_add(eight))?;
+    reading.fields.picture_scaling_list_present_flags = Some(present);
+    reading.room()?;
+  }
+  reading.signed(|fields| &mut fields.second_chroma_quantization_parameter_index_offset)?; // second_chroma_qp_index_offset
+  Ok(())
 }
 
 /// The slice group map's fields (section 7.3.2.2), for `groups` + 1 slice groups.

@@ -110,6 +110,7 @@ fn decides_a_first_block_that_is_no_streaminfo_at_each_byte_that_rules_it_out() 
     PACKETS,
     Context {
       packet_length: Some(37),
+      last: false,
     },
     &short,
     Continuation::default(),
@@ -254,6 +255,7 @@ fn a_forbidden_type_a_second_streaminfo_and_a_block_past_its_packet_are_malforme
       PACKETS,
       Context {
         packet_length: Some(packet_length),
+        last: false,
       },
       &bytes,
       Continuation::default(),
@@ -285,6 +287,7 @@ fn a_packet_that_ends_at_a_block_boundary_is_finished_and_the_next_packet_contin
   picture.extend(block(6, false, &[0; 100]));
   let packet_length = Context {
     packet_length: Some(picture.len()),
+    last: false,
   };
   let result = parse(PACKETS, packet_length, &picture[..42], Continuation::default(), false);
   assert_eq!(

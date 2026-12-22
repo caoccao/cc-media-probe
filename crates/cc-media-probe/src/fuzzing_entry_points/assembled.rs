@@ -168,7 +168,13 @@ mod tests {
       representation: Representation::OneByteLengths,
     };
     let packet_length = (framing == Framing::Packet).then_some(bytes.len());
-    (input, Context { packet_length })
+    (
+      input,
+      Context {
+        packet_length,
+        last: false,
+      },
+    )
   }
 
   /// The one call over `bytes` in `framing`.

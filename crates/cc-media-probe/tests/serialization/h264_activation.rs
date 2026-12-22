@@ -110,6 +110,42 @@ fn a_message_read_before_the_first_slice_stands_beside_a_walk_that_stopped_there
 }
 
 #[test]
+fn a_walk_that_a_delimiter_ended_before_any_slice_is_partially_parsed_by_design() {
+  // The review of revision 235: a walk that a delimiter ended at the end of the access unit of its first SEI NAL unit,
+  // before a picture whose syntax no row parses, gives both counts beside the message alone, partially parsed by design
+  // and never parsed. A count of 0 shows that walk, which no walk that stopped before its first slice gives, so that it
+  // stands beside no cut; counts above 0 may be either walk's. Beside no activation, where its first message was of
+  // another type, the counts may be those of a walk that reached its first slice without one too, parsed.
+  let by_design = json!({ "state": "partially_parsed_by_design" });
+  let counted = json!({
+    "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0,
+    "activation": { "buffering_period_sequence_parameter_set_identifier": "0" }
+  });
+  round_trip(&header("h264", &by_design, &counted));
+  assert!(!reads_stream(&header("h264", &parsed(), &counted)));
+  assert!(!reads_stream(&header("h264", &truncated(), &counted)));
+  let other = json!({
+    "sequence_parameter_sets": [sequence("sample")], "picture_parameter_sets": [picture("sample")],
+    "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0
+  });
+  round_trip(&header("h264", &by_design, &other));
+  round_trip(&header("h264", &parsed(), &other));
+  let mut omitted = json!({ "activation": { "buffering_period_sequence_parameter_set_identifier": "0" } });
+  omitted["sequence_parameter_sets"] = json!(vec![sequence("sample"); 32]);
+  omitted["picture_parameter_sets"] = json!(vec![picture("sample"); 32]);
+  omitted["omitted_sequence_parameter_sets"] = json!(1);
+  omitted["omitted_picture_parameter_sets"] = json!(1);
+  round_trip(&header("h264", &by_design, &omitted));
+  round_trip(&header("h264", &truncated(), &omitted));
+  // Beside a record read whole, which is the header, the walk is parsed with it.
+  let mut beside = whole();
+  beside["omitted_sequence_parameter_sets"] = json!(0);
+  beside["omitted_picture_parameter_sets"] = json!(0);
+  beside["activation"] = counted["activation"].clone();
+  round_trip(&header("h264", &parsed(), &beside));
+}
+
+#[test]
 fn the_primary_set_is_one_that_the_activation_names() {
   let read = |members: &Value| reads_stream(&header("h264", &parsed(), members));
   // Beyond the list, without an activation, or of another identifier than the picture parameter set names.

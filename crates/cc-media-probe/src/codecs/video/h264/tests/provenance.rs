@@ -157,7 +157,9 @@ fn a_primary_set_cut_before_its_width_gives_no_coded_size() {
   let mut set = super::super::sequence::Sequence::default();
   (set.profile_indication, set.constraint_set_flags, set.level_indication) = (Some(100), Some(0), Some(40));
   set.sequence_parameter_set_identifier = Some(Decimal(0));
-  header.sets.keep_sequence(&set, [0x64].into_iter());
+  header
+    .sets
+    .keep_sequence(&set, [0x64].into_iter(), super::super::rbsp::Ending::Whole);
   let (picture_fields, _) = super::support::picture_of(&picture(0, 0), super::super::rbsp::Ending::Whole, |_| None);
   header.sets.keep_picture(picture_fields);
   header.activation.picture = Some(0);

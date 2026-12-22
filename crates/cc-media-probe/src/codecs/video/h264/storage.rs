@@ -21,9 +21,10 @@
 //! 215), and the chroma formats of the sequence parameter sets read, which a picture parameter set's scaling lists
 //! depend on (section 7.3.2.2).
 
-use super::contents::Contents;
+use super::contents::{Contents, StandIn};
 use super::identifiers::Identifiers;
 use super::picture::Picture;
+use super::rbsp::Ending;
 use super::sequence::Sequence;
 use super::warnings::Warnings;
 use crate::details::h264::Chroma;
@@ -49,8 +50,12 @@ pub(crate) struct Sets {
   /// The warnings of the sets read and not kept, and of the walk's other units read, its first SEI NAL unit and its
   /// first slice (the review of revision 224 of plan Phase 4, task 8).
   pub(crate) warnings: Warnings,
-  /// The RBSP of each sequence parameter set kept.
+  /// The RBSP of each sequence parameter set kept, or the start of it.
   pub(crate) contents: Contents,
+  /// The RBSP of the first sequence parameter set of the buffering-period message's identifier read after it that
+  /// stands for an activated set that the walk holds no bytes of (`Activation::compare`; the maintainer's choice at the
+  /// review of revision 239 of plan Phase 4, task 8).
+  pub(crate) stand_in: Option<StandIn>,
   /// The identifiers of the sequence parameter sets read and not kept.
   pub(crate) omitted_sequence_identifiers: Identifiers,
   /// The identifiers of the picture parameter sets read and not kept.
@@ -71,15 +76,17 @@ impl Sets {
     self.pictures.get(..usize::from(self.picture_count)).unwrap_or_default()
   }
 
-  /// Keeps `set` with `content`, its RBSP, or counts it with its warnings and its identifier where the storage or the
-  /// pool of contents is full.
-  pub(crate) fn keep_sequence(&mut self, set: &Sequence, content: impl Iterator<Item = u8>) {
+  /// Keeps `set` with `content`, its RBSP, all of it where its bytes end as a whole unit, as `ending` says, and its
+  /// start otherwise, or counts it with its warnings and its identifier where the storage or the pool of contents is
+  /// full, and says whether it kept it.
+  pub(super) fn keep_sequence(&mut self, set: &Sequence, content: impl Iterator<Item = u8>, ending: Ending) -> bool {
     self.chroma.note(set);
     let index = usize::from(self.sequence_count);
     match self.sequences.get_mut(index) {
-      Some(slot) if self.contents.keep(content) => {
+      Some(slot) if self.contents.keep(content, ending != Ending::Whole) => {
         *slot = *set;
         self.sequence_count = self.sequence_count.saturating_add(1);
+        true
       }
       _ => {
         self.omitted_sequences = self.omitted_sequences.saturating_add(1);
@@ -87,6 +94,7 @@ impl Sets {
         self
           .omitted_sequence_identifiers
           .insert(set.sequence_parameter_set_identifier.map(|identifier| identifier.0));
+        false
       }
     }
   }

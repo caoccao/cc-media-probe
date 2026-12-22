@@ -23,7 +23,7 @@
 //! parameter set.
 
 use super::activation::Activation;
-use super::constants::{CHARGE, UNIT_HEADER_BYTES};
+use super::constants::{CHARGE, SEQUENCE_PARAMETER_SET, UNIT_HEADER_BYTES};
 use super::links::MessageScan;
 use super::slice::SliceFields;
 use super::storage::Sets;
@@ -181,6 +181,10 @@ pub(crate) struct H264Header {
   pub(super) passing: Option<UnitHeader>,
   /// In packet mode, where the walk resumes; a stream releases what it passed over, so the place is 0 there.
   pub(super) resume: usize,
+  /// The `nal_unit_type` of the last unit whose header the walk judged, which a sequence parameter set extension must
+  /// be the next unit after, where it is a sequence parameter set (section 7.4.1.2.3; the maintainer's choice at the
+  /// review of revision 240 of plan Phase 4, task 8).
+  pub(super) previous: Option<u8>,
 }
 
 impl H264Header {
@@ -200,10 +204,39 @@ impl H264Header {
     !self.beginning.within && self.slices == 0
   }
 
+  /// Notes the unit of `unit_header`, whose header the walk judged now, as the last, and refuses a sequence parameter
+  /// set extension that is not the next unit after a sequence parameter set (section 7.4.1.2.3), at its header:
+  /// wherever the walk judged the unit before it, before or after any SEI NAL unit, and as a sample's first unit, since
+  /// no access unit starts with one, while a byte stream's first unit shows that the walk began within its access unit
+  /// (`lead`; the maintainer's choice at the review of revision 240 of plan Phase 4, task 8).
+  pub(super) fn follow(&mut self, unit_header: UnitHeader) -> Result<(), Stop> {
+    let previous = self.previous.replace(unit_header.unit_type);
+    let sample = matches!(self.format, Some(Format::LengthPrefixed { .. }));
+    let after_set = previous.map_or(!sample, |previous| previous == SEQUENCE_PARAMETER_SET);
+    if unit_header.follows_sequence() && !after_set {
+      return Err(Stop::Malformed);
+    }
+    Ok(())
+  }
+
+  /// Whether the walk read a sequence parameter set, kept or not, after which a byte stream's walk holds the next coded
+  /// slice as the first picture's.
+  pub(super) fn sequence_read(&self) -> bool {
+    self.sets.sequence_count > 0 || self.sets.omitted_sequences > 0
+  }
+
+  /// Whether a byte stream's walk read every set before its buffering-period message: it read the stream from its start
+  /// and a sequence parameter set, after which it passes no coded slice over and no unit that section 7.4.1.2.3 places
+  /// after another leads it, so that nothing later shows that the stream began within a sequence (`api.md` section
+  /// 11.5; the review of revision 234 of plan Phase 4, task 8).
+  pub(super) fn message_sets_read(&self) -> bool {
+    self.read_from_start() && self.sequence_read()
+  }
+
   /// Ends the reading at `stage`, keeping no place, so that a header keeps what it read whatever the deliveries were.
   pub(super) fn end(&mut self, stage: Stage) {
     (self.stage, self.remaining, self.zeros, self.unit_end, self.resume) = (stage, 0, 0, 0, 0);
-    (self.escaped, self.extensions, self.judged) = (false, 0, None);
+    (self.escaped, self.extensions, self.judged, self.previous) = (false, 0, None, None);
     (self.passing, self.slice, self.message) = (None, SliceFields::default(), MessageScan::default());
   }
 }
@@ -233,6 +266,18 @@ impl Fields for H264Header {
 
   fn needs_prefix(&self) -> bool {
     self.stage == Stage::Start
+  }
+
+  /// A walk that a delimiter, another unit that starts an access unit, the end of a sequence or of the stream, or a
+  /// coded slice after a unit of types 20 to 23 ended at the end of its first access unit, before any slice, the access
+  /// unit's picture one of the units that Table 7-1 classes VCL in some annex that the walk passed over, whose syntax
+  /// no row parses (plan section 4.3), so that a later version may read further, whether or not it read an SEI NAL
+  /// unit: the walk of a stream's own data ends before its slice nowhere else, while a record's reader, which reads no
+  /// slice, ends at no access unit (the maintainer's choices at the reviews of revisions 235, 237 and 238 of plan Phase
+  /// 4, task 8).
+  fn partial(&self) -> bool {
+    let record = matches!(self.format, Some(Format::ConfigurationRecord(_)));
+    self.stage == Stage::Done && self.activation.picture.is_none() && !record
   }
 
   fn packet_offset(&self) -> Option<usize> {

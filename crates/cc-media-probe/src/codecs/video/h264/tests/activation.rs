@@ -87,14 +87,21 @@ fn an_avc3_message_that_names_a_set_before_the_only_set_of_it_damages_the_stream
   assert_eq!(codes(&mapped), ["h264.activation_damaged"]);
   let activation = details(&mapped).activation().unwrap();
   assert_eq!(activation.buffering_period_sequence_parameter_set_identifier(), Some(1));
-  // A byte stream has no record, so its own sets are every candidate, and the reader finds it malformed.
+  // A byte stream has no record, so its own sets are every candidate, and the reader finds it malformed at the
+  // message's identifier, which names no set read before it, before the slice that it would reach (the review of
+  // revision 234).
   let stream = byte_stream(&[&record_set, &message(1), &later, &picture(0, 1), &slice(0)]);
   let (ending, mapped) = packet(Format::ByteStream, &stream);
   assert_eq!(ending, Assembled::Malformed);
   assert_eq!(codes(&mapped), ["h264.activation_damaged"]);
   let details = details(&mapped);
-  assert_eq!(details.omitted_sequence_parameter_sets(), Some(0));
-  assert!(details.activation().is_some());
+  assert_eq!(details.omitted_sequence_parameter_sets(), None);
+  let activation = details.activation().unwrap();
+  let names = (
+    activation.buffering_period_sequence_parameter_set_identifier(),
+    activation.picture_parameter_set_identifier(),
+  );
+  assert_eq!(names, (Some(1), None));
 }
 
 #[test]

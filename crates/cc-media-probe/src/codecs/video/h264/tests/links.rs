@@ -20,7 +20,9 @@
 //! come, and the pool that keeps the RBSP of the sequence parameter sets for their comparison.
 
 use super::super::Format;
-use super::builders::{coded_slice, delimiter, message, plain_sequence, sequence_unit, slice, user_data};
+use super::builders::{
+  coded_slice, delimiter, message, plain_sequence, sequence_unit, slice, slice_extension, user_data,
+};
 use super::support::{Payload, baseline_picture, byte_stream, codes, details, offered, packet, prefixed, unit, units};
 use crate::codecs::{Assembled, Framing};
 
@@ -32,11 +34,12 @@ fn picture(identifier: u32, sequence: u32) -> Vec<u8> {
 /// The buffering-period identifier and the picture parameter set identifier that `bytes`, a sample, name.
 fn named(bytes: &[u8]) -> (Option<u32>, Option<u32>) {
   let (_, mapped) = packet(units(4), bytes);
-  let activation = details(&mapped).activation().unwrap();
-  (
-    activation.buffering_period_sequence_parameter_set_identifier(),
-    activation.picture_parameter_set_identifier(),
-  )
+  details(&mapped).activation().map_or((None, None), |activation| {
+    (
+      activation.buffering_period_sequence_parameter_set_identifier(),
+      activation.picture_parameter_set_identifier(),
+    )
+  })
 }
 
 #[test]
@@ -52,16 +55,37 @@ fn only_the_first_message_of_the_first_sei_unit_is_read() {
     named(&prefixed(4, &[&user_data(), &message(0), &set, &picture_set, &first])),
     (None, Some(0))
   );
-  // An access unit delimiter starts the access unit again, after which an SEI unit is its first.
-  assert_eq!(
-    named(&prefixed(4, &[&message(0), &delimiter(), &set, &picture_set, &first])),
-    (None, Some(0))
-  );
-  let again = prefixed(
-    4,
-    &[&user_data(), &delimiter(), &message(0), &set, &picture_set, &first],
-  );
-  assert_eq!(named(&again), (Some(0), Some(0)));
+  // An access unit delimiter after the first SEI unit and a unit that may hold its access unit's primary coded picture,
+  // a coded slice extension of Annexes F to I, ends that access unit and the walk, whose message stands, so that a
+  // later SEI unit and the slice are not read (section 7.4.1.2.3; the maintainer's choice at the review of revision
+  // 235). A byte stream's walk that read no sequence parameter set yet starts the access unit again there instead, after
+  // which an SEI unit is its first.
+  let extension = slice_extension();
+  let ended: [&[u8]; 6] = [&message(0), &extension, &delimiter(), &set, &picture_set, &first];
+  assert_eq!(named(&prefixed(4, &ended)), (Some(0), None));
+  let again: [&[u8]; 7] = [
+    &user_data(),
+    &extension,
+    &delimiter(),
+    &message(0),
+    &set,
+    &picture_set,
+    &first,
+  ];
+  assert_eq!(named(&prefixed(4, &again)), (None, None));
+  // There, the message after the delimiter, read as the first, names set 0 before the stream read any set, which the
+  // stream read from its start then shows damaged (the review of revision 234).
+  for (units, malformed, expected) in [
+    (&ended[..], false, (None, Some(0))),
+    (&again[..], true, (Some(0), None)),
+  ] {
+    let stream = byte_stream(units);
+    let (ending, header, _) = offered(Format::ByteStream, Framing::Stream, &stream, &[&stream], true);
+    assert_eq!(ending == Some(Assembled::Malformed), malformed, "{ending:?}");
+    let activation = header.activation;
+    let identifier = activation.buffering_period().map(|period| period.identifier);
+    assert_eq!((identifier, activation.picture), expected);
+  }
   // A byte stream's slice passed over before its first sequence parameter set ends that access unit too.
   let stream = byte_stream(&[&message(0), &slice(0), &set, &picture_set, &first]);
   let (ending, header, _) = offered(Format::ByteStream, Framing::Stream, &stream, &[&stream], true);

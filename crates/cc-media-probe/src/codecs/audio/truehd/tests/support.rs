@@ -129,7 +129,10 @@ impl Unit {
 /// Whether one call of a stream that goes on after `bytes` finds them malformed.
 pub(super) fn malformed_at_once(bytes: &[u8]) -> bool {
   let input = (Framing::Stream, Format::AccessUnits);
-  let context = Context { packet_length: None };
+  let context = Context {
+    packet_length: None,
+    last: false,
+  };
   let result = Parser::<TrueHdHeader>::parse(input, context, bytes, TrueHdHeader::default(), false);
   matches!(result.outcome, Outcome::Malformed)
 }

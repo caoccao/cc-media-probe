@@ -28,6 +28,7 @@ use crate::model::{ChromaFormat, ColorRange, Rational, Size};
 fn established(format: Format, bytes: &[u8]) -> Av1Header {
   let context = Context {
     packet_length: Some(bytes.len()),
+    last: false,
   };
   Parser::<Av1Header>::parse((Framing::Packet, format), context, bytes, Av1Header::default(), true).established
 }

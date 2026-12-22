@@ -22,7 +22,7 @@
 //! what the first picture's activation named and the primary sequence parameter set (part 8b).
 
 use super::constants::{RECORD_FIXED_BYTES, UNIT_HEADER_BYTES};
-use super::contents::Contents;
+use super::contents::{Contents, StandIn, may_agree};
 use super::delays::{Delays, delays};
 use super::parser::{H264Header, List, Stage};
 use super::picture::Picture;
@@ -205,6 +205,14 @@ impl Lists<'_> {
       .map_or_default(|(index, contents)| contents.content(index));
     record.chain(own.iter().copied())
   }
+
+  /// Whether the walk holds only the start of the RBSP of the sequence parameter set at `index`, one of its own.
+  fn partial(&self, index: usize) -> bool {
+    index
+      .checked_sub(self.record_sequences)
+      .zip(self.contents)
+      .is_some_and(|(index, contents)| contents.partial(index))
+  }
 }
 
 /// The details' lists, the record's sets first: the candidates of a stream whose record and walk the step of `combine`
@@ -218,8 +226,15 @@ impl Candidates for Lists<'_> {
     self.sequences.get(index)?.sequence_parameter_set_identifier()
   }
 
-  fn same_content(&self, first: usize, second: usize) -> bool {
-    self.content(first).eq(self.content(second))
+  fn may_agree(&self, first: usize, second: usize) -> bool {
+    may_agree(
+      (self.content(first), self.partial(first)),
+      (self.content(second), self.partial(second)),
+    )
+  }
+
+  fn may_match(&self, index: usize, stand_in: &StandIn) -> bool {
+    stand_in.may_be((self.content(index), self.partial(index)))
   }
 
   fn picture_count(&self) -> usize {

@@ -29,12 +29,16 @@
 //! header, whose state the stream's own data can only make malformed (the maintainer's choice at plan Phase 4, task 8;
 //! the reviews of revisions 215 to 220). The activation stands beside a walk that reached its first slice, or, of a
 //! buffering-period message's identifier alone, beside one that stopped before it, which it makes a walk, whatever
-//! counts above 0 the walk gives (the reviews of revisions 227 and 228); a record that its reader stopped at the
-//! version of keeps no activation either, and the primary set is a set within its list read with its profile, its level
-//! and the identifier that both links of the activation name: the last picture parameter set of the slice's identifier,
-//! which the list holds, and the buffering-period message where there is one, without which the set is the last of it
-//! read, and beside which every later set of it holds the primary set's values; the primary set alone may be cut, after
-//! its identifier, beside the walk's counts (part 8b; the reviews of revisions 223 and 224).
+//! counts above 0 the walk gives (the reviews of revisions 227 and 228), or beside one that a delimiter ended at the
+//! end of the access unit of its first SEI NAL unit, before a picture whose syntax no row parses, which gives both
+//! counts, every set read whole, so that both counts without a picture are deferred, the header alone partially parsed
+//! by design, or one that stopped with counts above 0 (the maintainer's choice at the review of revision 235); a record
+//! that its reader stopped at the version of keeps no activation either, and the primary set is a set within its list
+//! read with its profile, its level and the identifier that both links of the activation name: the last picture
+//! parameter set of the slice's identifier, which the list holds, and the buffering-period message where there is one,
+//! without which the set is the last of it read, and beside which every later set of it holds the primary set's values;
+//! the primary set alone may be cut, after its identifier, beside the walk's counts (part 8b; the reviews of revisions
+//! 223 and 224).
 
 use super::constants::MOST_KEPT_SETS;
 #[cfg(feature = "serde")]
@@ -190,7 +194,7 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
     == Some(&Shape::Prefix);
   let walk_prefixes = prefixes.saturating_sub(usize::from(primary_cut));
   let alone = message_alone(details);
-  let walk = walk_shape(values, kept_sequences, kept_pictures, (walk_prefixes, alone));
+  let walk = walk_shape(values, kept_sequences, kept_pictures, (walk_prefixes, details));
   if walk == Shape::Invalid || !activation_holds(details, values) {
     return Shape::Invalid;
   }
@@ -223,6 +227,9 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
     Shape::Malformed
   } else if !record_whole || (walk_cut && record_shape == Shape::Empty) {
     Shape::Prefix
+  } else if matches!(walk, Shape::Deferred | Shape::DeferredWhole | Shape::Partial) && record_shape == Shape::Empty {
+    // A walk that may have ended before a picture whose syntax no row parses alone is the header, `walk_shape` says.
+    walk
   } else if record_shape == Shape::Empty && own {
     Shape::Empty
   } else if newer {
@@ -243,19 +250,27 @@ fn message_alone(details: &H264Details) -> bool {
 }
 
 /// The shape of the walk of a stream's own data that `values` count, beside the sets of the origin `sample` that it
-/// kept of each kind, `sequences` and `pictures`, each with whether the last of them is cut, the `prefixes` among
-/// every set read, and whether the activation holds a buffering-period message alone, which a walk read before its
-/// first coded slice: invalid where its counts cannot stand beside them; a prefix where it stopped before that slice,
-/// since it lacks a count that a walk that reached the slice gives, or holds the message alone, whatever counts above 0
-/// it gives (the review of revision 228); and complete otherwise.
+/// kept of each kind, `sequences` and `pictures`, each with whether the last of them is cut, the `prefixes` among every
+/// set read, and the `details`, whose activation may hold a buffering-period message alone, which a walk read before
+/// its first coded slice, or be absent: invalid where its counts cannot stand beside them; a prefix
+/// where it stopped before that slice, since it lacks a count that a walk that reached the slice gives, or holds the
+/// message alone, whatever counts above 0 it gives (the review of revision 228); deferred where it gives both counts
+/// beside the message alone, every set read whole, as a walk that a delimiter ended at the end of the access unit of
+/// its first SEI NAL unit gives them, before a picture whose syntax no row parses, which a walk that stopped before its
+/// first slice with counts above 0 may seem to be, and wholly deferred where one of them is 0, which no walk that
+/// stopped gives; partial where it gives both counts beside no activation, as a walk that reached its first slice
+/// without one that a writer of part 8a gives, or one that a delimiter ended after a first message of another type,
+/// either parsed or partially parsed by design (the maintainer's choice at the review of revision 235); and complete
+/// otherwise.
 fn walk_shape(
   values: &H264Values,
   sequences: (usize, bool),
   pictures: (usize, bool),
-  (prefixes, message_alone): (usize, bool),
+  (prefixes, details): (usize, &H264Details),
 ) -> Shape {
-  // A count of 0 stands only where the walk reached its first coded slice, both counts then, after every set read
-  // whole, and the slices passed over only where any was.
+  let (message_alone, activated) = (message_alone(details), details.activation().is_some());
+  // A count of 0 stands only where the walk reached its first coded slice, or a delimiter ended it before any, both
+  // counts then, after every set read whole, and the slices passed over only where any was.
   let omitted = [
     values.omitted_sequence_parameter_sets,
     values.omitted_picture_parameter_sets,
@@ -263,12 +278,15 @@ fn walk_shape(
   // Both counts stand only after every set read whole, whatever their values, but the primary set cut after its
   // identifier, which `prefixes` leaves out (the review of revision 225); a walk that stopped before its first coded
   // slice gives a count above 0 too, and the message alone shows it (the review of revision 228).
-  let reached = !omitted.contains(&None) && !message_alone;
-  let misplaced_zero = (omitted.contains(&Some(0)) && !reached) || (reached && prefixes > 0);
+  let counted = !omitted.contains(&None);
+  let reached = counted && !message_alone;
+  let ended = counted && message_alone && prefixes == 0;
+  let misplaced_zero = (omitted.contains(&Some(0)) && !reached && !ended) || (reached && prefixes > 0);
   // A byte stream, which the slices passed over show, reaches its first coded slice, where the walk gives both counts,
-  // only after a sequence parameter set, kept or omitted (the review of revision 217).
+  // or the delimiter that ends it before any, only after a sequence parameter set, kept or omitted (the review of
+  // revision 217).
   let sequence_read = sequences.0 > 0 || values.omitted_sequence_parameter_sets.is_some_and(|count| count > 0);
-  let stream_without_sequence = values.slices_passed_over.is_some() && reached && !sequence_read;
+  let stream_without_sequence = values.slices_passed_over.is_some() && counted && !sequence_read;
   if !retained(values, sequences, pictures)
     || misplaced_zero
     || stream_without_sequence
@@ -279,8 +297,14 @@ fn walk_shape(
   // A walk, which its sets of the origin `sample` or a count show, gives both counts once it reached its first coded
   // slice: one that lacks either stopped before it, so that its header is not parsed (the review of revision 218).
   let walk = sequences.0 > 0 || pictures.0 > 0 || *values != H264Values::default() || message_alone;
-  if walk && !reached {
+  if walk && ended && omitted.contains(&Some(0)) {
+    Shape::DeferredWhole
+  } else if walk && ended {
+    Shape::Deferred
+  } else if walk && !reached {
     Shape::Prefix
+  } else if walk && !activated {
+    Shape::Partial
   } else {
     Shape::Complete
   }

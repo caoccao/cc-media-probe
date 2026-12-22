@@ -23,10 +23,11 @@
 //! ignore them.
 
 use super::constants::{
-  ACCESS_UNIT_DELIMITER, ACCESS_UNIT_STARTS, AFTER_PRIMARY_RANGE, AFTER_PRIMARY_TYPES, FIRST_SLICE_TYPES,
-  FORBIDDEN_BIT, IDR_SLICE, PICTURE_PARAMETER_SET, REFERENCE_INDICATION_MASK, REFERENCED_UNIT_TYPES,
-  SEQUENCE_PARAMETER_SET, SEQUENCE_PARAMETER_SET_EXTENSION, SUPPLEMENTAL_ENHANCEMENT_INFORMATION, UNIT_TYPE_BITS,
-  UNIT_TYPE_MASK, UNREFERENCED_UNIT_TYPES,
+  ACCESS_UNIT_DELIMITER, ACCESS_UNIT_STARTS, AFTER_PRIMARY_RANGE, AFTER_PRIMARY_TYPES, AUXILIARY_SLICE, ENDING_TYPES,
+  EXTENSION_UNIT_TYPES, FIRST_SLICE_TYPES, FORBIDDEN_BIT, IDR_SLICE, PARTITION_B, PARTITION_C, PICTURE_PARAMETER_SET,
+  PICTURE_UNIT_TYPES, REFERENCE_INDICATION_MASK, REFERENCED_UNIT_TYPES, SEQUENCE_PARAMETER_SET,
+  SEQUENCE_PARAMETER_SET_EXTENSION, SUPPLEMENTAL_ENHANCEMENT_INFORMATION, UNIT_TYPE_BITS, UNIT_TYPE_MASK,
+  UNREFERENCED_UNIT_TYPES,
 };
 use super::picture::{Picture, picture};
 use super::rbsp::{Ending, Halt, Rbsp};
@@ -75,11 +76,50 @@ impl UnitHeader {
     !matches!(self.kind, Kind::FirstSlice | Kind::Other) || ACCESS_UNIT_STARTS.contains(&self.unit_type)
   }
 
+  /// Whether Table 7-1 classes a unit of this type VCL in Annex A or in Annexes F to I, so that it may hold a primary
+  /// coded picture.
+  pub(super) fn coded(self) -> bool {
+    PICTURE_UNIT_TYPES.iter().any(|types| types.contains(&self.unit_type))
+  }
+
+  /// Whether Table 7-1 classes a unit of this type VCL in Annexes F to I alone, types 20 to 23, which section 7.4.1.2.3
+  /// places after the first VCL NAL unit of the primary coded picture, so that a coded slice after it begins another
+  /// access unit's picture.
+  pub(super) fn extension(self) -> bool {
+    EXTENSION_UNIT_TYPES.contains(&self.unit_type)
+  }
+
+  /// Whether the unit is the end of a sequence or of the stream, which follows the primary coded picture of its access
+  /// unit, so that no unit of that picture comes after it (sections 7.4.1.2.2 and 7.4.1.2.3).
+  pub(super) fn ending(self) -> bool {
+    ENDING_TYPES.contains(&self.unit_type)
+  }
+
+  /// Whether the unit is a slice of an auxiliary coded picture, which follows the primary coded picture of its access
+  /// unit and its redundant pictures (section 7.4.1.2.3).
+  pub(super) fn auxiliary(self) -> bool {
+    self.unit_type == AUXILIARY_SLICE
+  }
+
+  /// Whether the unit is a slice data partition B or C, which the partition A of its slice precedes within its access
+  /// unit (sections 7.4.1.2.5 and 7.4.2.9.2).
+  pub(super) fn later_partition(self) -> bool {
+    matches!(self.unit_type, PARTITION_B | PARTITION_C)
+  }
+
   /// Whether section 7.4.1.2.3 places a unit of this type after the first VCL NAL unit of the primary coded picture of
-  /// its access unit: a slice data partition B or C, a slice of an auxiliary coded picture, the end of a sequence,
-  /// filler data, or a unit of type 0 or 20 to 31.
+  /// its access unit: a slice data partition B or C, a slice of an auxiliary coded picture, the end of a sequence or of
+  /// the stream, filler data, or a unit of type 0 or 20 to 31.
   pub(super) fn follows_picture(self) -> bool {
     AFTER_PRIMARY_TYPES.contains(&self.unit_type) || AFTER_PRIMARY_RANGE.contains(&self.unit_type)
+  }
+
+  /// Whether section 7.4.1.2.3 places a unit of this type after the first VCL NAL unit of the primary coded picture of
+  /// its access unit while Table 7-1 classes it VCL in no annex, so that it holds none of that picture and shows the
+  /// picture before it: the end of a sequence or of the stream, filler data, a slice of an auxiliary coded picture, or
+  /// a unit of type 0 or 24 to 31.
+  pub(super) fn after_picture(self) -> bool {
+    self.follows_picture() && !self.coded()
   }
 
   /// Whether section 7.4.1.2.3 places a unit of this type right after a sequence parameter set: a sequence parameter

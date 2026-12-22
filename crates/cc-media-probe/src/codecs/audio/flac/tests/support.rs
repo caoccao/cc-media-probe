@@ -90,6 +90,7 @@ pub(super) fn comment(last: bool, fields: &[&[u8]]) -> Vec<u8> {
 pub(super) fn known(bytes: &[u8]) -> Context {
   Context {
     packet_length: Some(bytes.len()),
+    last: false,
   }
 }
 

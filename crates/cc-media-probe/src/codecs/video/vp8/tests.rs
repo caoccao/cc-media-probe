@@ -224,6 +224,7 @@ fn the_box_gives_its_level_color_and_codecs_string_but_no_profile() {
 fn established(format: Format, bytes: &[u8]) -> Header {
   let context = Context {
     packet_length: Some(bytes.len()),
+    last: false,
   };
   let input = (Framing::Packet, format);
   crate::codecs::reading::Parser::<Header>::parse(input, context, bytes, Header::default(), true).established
@@ -329,6 +330,7 @@ fn a_frame_examines_its_header_alone() {
   let bytes = KEY_FRAME;
   let context = Context {
     packet_length: Some(bytes.len()),
+    last: false,
   };
   let input = (Framing::Packet, Format::Frame);
   let result = crate::codecs::reading::Parser::<Header>::parse(input, context, &bytes, Header::default(), true);

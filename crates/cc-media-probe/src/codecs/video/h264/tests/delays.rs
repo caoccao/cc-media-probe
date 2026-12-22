@@ -25,7 +25,7 @@
 use super::super::{Binding, Format, H264Header};
 use super::builders::{
   coded_slice, decoder_sequence, delimiter, joined, message, message_with, plain_sequence, sequence_unit, slice,
-  user_data,
+  slice_extension, user_data,
 };
 use super::support::{baseline_picture, byte_stream, codes, offered, packet, prefixed, record, unit, units};
 use crate::Limits;
@@ -256,12 +256,32 @@ fn an_idr_access_unit_without_the_message_that_its_set_calls_for_warns() {
 
 #[test]
 fn a_message_identifier_beyond_31_warns_whatever_access_unit_holds_it() {
-  // A message that names set 40, then an access unit delimiter, which starts the first picture's access unit again,
-  // and a picture whose links resolve, in both representations (section D.2.2).
+  // A message that names set 40, then a coded slice extension of Annexes F to I, which may hold its access unit's
+  // primary coded picture, an access unit delimiter and a picture whose links resolve (sections 7.4.1.2.3 and D.2.2).
+  // The delimiter ends the message's access unit: a sample's walk ends there, the message standing beside no set, and
+  // a byte stream's, which read no sequence parameter set yet, starts the first picture's access unit again there (the
+  // maintainer's choice at the review of revision 235). Without the extension, the delimiter ends an access unit
+  // without a primary coded picture, and the warning stands beside that malformation, in both representations.
   let set = sequence_unit(3, &plain_sequence(0, 100, 40, 120));
-  let all: [&[u8]; 5] = [&message(40), &delimiter(), &set, &picture(0, 0), &slice(0)];
+  let (extension, named, first) = (slice_extension(), picture(0, 0), slice(0));
+  let all: [&[u8]; 6] = [&message(40), &extension, &delimiter(), &set, &named, &first];
   for (format, ending, mapped) in both(&all) {
-    assert!(matches!(ending, Assembled::Parsed(_)), "{format:?} {ending:?}");
+    // A sample's walk that the delimiter ended is partially parsed by design (the maintainer's choice at that review).
+    if format == Format::ByteStream {
+      assert!(matches!(ending, Assembled::Parsed(_)), "{format:?} {ending:?}");
+    } else {
+      assert_eq!(ending, Assembled::PartiallyParsedByDesign(()), "{format:?}");
+    }
+    let expected: &[&str] = if format == Format::ByteStream {
+      &["h264.identifier"]
+    } else {
+      &["h264.identifier", "h264.candidates_missing"]
+    };
+    assert_eq!(codes(&mapped), expected, "{format:?}");
+  }
+  let all: [&[u8]; 5] = [&message(40), &delimiter(), &set, &named, &first];
+  for (format, ending, mapped) in both(&all) {
+    assert_eq!(ending, Assembled::Malformed, "{format:?}");
     assert_eq!(codes(&mapped), ["h264.identifier"], "{format:?}");
   }
 }

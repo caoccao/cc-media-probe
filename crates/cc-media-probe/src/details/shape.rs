@@ -35,6 +35,9 @@ pub(crate) enum Shape {
   Partial,
   /// This writer stopped at deferred syntax before a known required field.
   Deferred,
+  /// This writer stopped by design at deferred syntax after every field before it, which no cut leaves, as an H.264
+  /// walk that gives a count of 0 does (the maintainer's choice at the review of revision 235 of plan Phase 4, task 8).
+  DeferredWhole,
   /// The final word of a frame header was read, even if payload signaling is still unresolved.
   Frame {
     partial: bool,
@@ -68,12 +71,16 @@ impl Shape {
       (HeaderState::Malformed, _) => !matches!(self, Self::Frame { forbidden: false, .. } | Self::Cut),
       (HeaderState::Parsed | HeaderState::PartiallyParsedByDesign, _) if matches!(self, Self::Future { .. }) => true,
       (HeaderState::PartiallyParsedByDesign, _) => {
-        matches!(self, Self::Partial | Self::Deferred | Self::Frame { partial: true, .. })
+        matches!(
+          self,
+          Self::Partial | Self::Deferred | Self::DeferredWhole | Self::Frame { partial: true, .. }
+        )
       }
       (HeaderState::Parsed, _) => matches!(self, Self::Complete | Self::Partial | Self::Frame { .. }),
-      (HeaderState::PartiallyParsedForLackOfBytes, _) => {
-        !matches!(self, Self::Empty | Self::Malformed | Self::Frame { .. })
-      }
+      (HeaderState::PartiallyParsedForLackOfBytes, _) => !matches!(
+        self,
+        Self::Empty | Self::Malformed | Self::DeferredWhole | Self::Frame { .. }
+      ),
       _ => self == Self::Empty,
     }
   }

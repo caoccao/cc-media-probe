@@ -23,13 +23,13 @@ use super::super::rbsp::{Ending, Halt};
 use super::super::sequence::Sequence;
 use super::super::unit::{read_picture, read_sequence, record_parts};
 use super::super::{Binding, Format, H264Header};
-use crate::Limits;
 use crate::codecs::reading::{Mapped, Parser, Writer, read};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::details::h264::Chroma;
 use crate::details::{CodecDetails, H264Details};
 use crate::input::{Budget, NoOptionalMemory};
+use crate::{Limit, Limits};
 
 /// A payload written field by field, most significant bit first.
 #[derive(Clone, Default)]
@@ -166,22 +166,38 @@ pub(super) fn offered(
   pieces: &[&[u8]],
   ended: bool,
 ) -> (Option<Assembled<H264Header, ()>>, H264Header, u64) {
-  let limits = Limits::new();
-  let mut budget = Budget::new(&limits);
+  let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
+  let (ending, header, work, _) = delivered((format, framing), (bytes, pieces), ended, &Limits::new(), &truncated);
+  (ending, header, work)
+}
+
+/// What `pieces` of `bytes`, of `format` and `framing`, offered to an assembler under `limits`, a packet of all of
+/// `bytes` in packet mode, the last piece ending the packet or the stream where `ended`, then the input's end for
+/// `reason`, gave: the ending, the fields, the work units charged and the limits marked exhausted.
+pub(super) fn delivered(
+  (format, framing): (Format, Framing),
+  (bytes, pieces): (&[u8], &[&[u8]]),
+  ended: bool,
+  limits: &Limits,
+  reason: &Reason,
+) -> (Option<Assembled<H264Header, ()>>, H264Header, u64, Vec<Limit>) {
+  let mut budget = Budget::new(limits);
   let mut assembler = Assembler::<Parser<H264Header>>::new((framing, format));
   let length = (framing == Framing::Packet).then_some(bytes.len());
-  assert!(assembler.start_packet(&mut budget, length));
-  for (index, piece) in pieces.iter().enumerate() {
-    let last = ended && index.checked_add(1).unwrap() == pieces.len();
-    if !assembler.offer(&mut budget, &mut NoOptionalMemory, piece, last) {
-      break;
+  if assembler.start_packet(&mut budget, length) {
+    for (index, piece) in pieces.iter().enumerate() {
+      let last = ended && index.checked_add(1).unwrap() == pieces.len();
+      if !assembler.offer(&mut budget, &mut NoOptionalMemory, piece, last) {
+        break;
+      }
     }
   }
-  assembler.finish(&mut budget, &Reason::of_kind(ReasonKind::TruncatedInput));
+  assembler.finish(&mut budget, reason);
   (
     assembler.ending().cloned(),
     *assembler.established(),
     budget.usage().work_units(),
+    budget.exhausted(),
   )
 }
 

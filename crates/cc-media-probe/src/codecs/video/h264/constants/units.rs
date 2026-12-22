@@ -18,10 +18,14 @@
 //! The values of the H.264 reader (ITU-T H.264, sections 7.3.1, 7.4.1, Annex A, Annex B and Annex E; the committed
 //! description of ISO/IEC 14496-15, section 2) other than those of SEI messages.
 
+use crate::utilities::{Crc32Parameters, EBML_CRC};
+
 /// The bytes that the reader's continuation value is charged at, at least its size on every target (plan section
 /// 7.4, "Continuation"): the 32 sequence and 32 picture parameter sets that the walk of a stream's own data keeps,
-/// the 8 KiB pool of their RBSPs, what the walk read of the first picture's activation, and the walk's place.
-pub(crate) const CHARGE: usize = 45_056;
+/// the 8 KiB pool of their RBSPs, the 8 KiB of the set that stands for an activated set that the walk holds no bytes
+/// of (the maintainer's choice at the review of revision 239 of plan Phase 4, task 8), what the walk read of the first
+/// picture's activation, and the walk's place.
+pub(crate) const CHARGE: usize = 53_248;
 /// The picture parameter set identifiers, 0 to 255 (section 7.4.2.2).
 pub(crate) const PICTURE_IDENTIFIERS: u32 = 256;
 /// The words of 64 bits that hold one bit for each picture parameter set identifier.
@@ -90,22 +94,34 @@ pub(crate) const PARTITION_C: u8 = 4;
 pub(crate) const AUXILIARY_SLICE: u8 = 19;
 /// The `nal_unit_type` values that section 7.4.1.2.3 places after the first VCL NAL unit of the primary coded picture
 /// of their access unit: the slice data partitions B and C, after the partition A of their slice, a slice of an
-/// auxiliary coded picture and the end of a sequence, after the primary coded picture, and filler data and type 0,
-/// which do not precede that unit.
-pub(crate) const AFTER_PRIMARY_TYPES: [u8; 6] = [
+/// auxiliary coded picture and the ends of a sequence and of the stream, after the primary coded picture, and filler
+/// data and type 0, which do not precede that unit.
+pub(crate) const AFTER_PRIMARY_TYPES: [u8; 7] = [
   UNSPECIFIED_UNIT,
   PARTITION_B,
   PARTITION_C,
   END_OF_SEQUENCE,
+  END_OF_STREAM,
   FILLER_DATA,
   AUXILIARY_SLICE,
 ];
+/// The `nal_unit_type` values of the ends of a sequence and of the stream, which follow the primary coded picture of
+/// their access unit, after which no unit of that picture comes (sections 7.4.1.2.2 and 7.4.1.2.3).
+pub(crate) const ENDING_TYPES: [u8; 2] = [END_OF_SEQUENCE, END_OF_STREAM];
 /// `nal_unit_type` 20 to 31, which do not precede the first VCL NAL unit of the primary coded picture of their access
 /// unit either (section 7.4.1.2.3).
 pub(crate) const AFTER_PRIMARY_RANGE: std::ops::RangeInclusive<u8> = 20..=31;
 /// `nal_unit_type` 14 to 18, the first of which after the last VCL NAL unit of a primary coded picture starts another
 /// access unit, as an access unit delimiter, a parameter set or an SEI NAL unit does (section 7.4.1.2.3).
 pub(crate) const ACCESS_UNIT_STARTS: std::ops::RangeInclusive<u8> = 14..=18;
+/// The `nal_unit_type` values that Table 7-1 classes VCL in Annexes F to I alone: 20 to 23, the coded slice extensions
+/// and the types reserved beside them in Annexes H and I, which section 7.4.1.2.3 places after the first VCL NAL unit
+/// of the primary coded picture, so that a coded slice after one begins another access unit's picture.
+pub(crate) const EXTENSION_UNIT_TYPES: std::ops::RangeInclusive<u8> = 20..=23;
+/// The `nal_unit_type` values that Table 7-1 classes VCL in Annex A or in Annexes F to I: 1 to 5, the coded slices and
+/// slice data partitions, and 20 to 23, the coded slice extensions and the types reserved beside them in Annexes H and
+/// I, of which a primary coded picture is made.
+pub(crate) const PICTURE_UNIT_TYPES: [std::ops::RangeInclusive<u8>; 2] = [1..=5, EXTENSION_UNIT_TYPES];
 /// The zero bytes of a start code prefix, `0x000001`, before its 1 (section B.1.1).
 pub(crate) const PREFIX_ZEROS: u8 = 2;
 /// The last byte of a start code prefix.
@@ -141,6 +157,10 @@ pub(crate) const INTRA_SLICE_TYPES: [u32; 4] = [2, 4, 7, 9];
 /// comparison of the activated set's content (`api.md` section 11.5; the maintainer's choice at plan Phase 4, task 8,
 /// part 8b).
 pub(crate) const CONTENT_POOL_BYTES: usize = 8_192;
+/// The CRC that the stand-in of an activated set takes of all of its RBSP, beyond the bytes that it keeps, that of RFC
+/// 2083 section 3.4, which EBML's CRC-32 elements carry: a CRC only shows two RBSPs different, so that any CRC would do
+/// (the maintainer's choices at the reviews of revisions 237 and 239 of plan Phase 4, task 8).
+pub(crate) static CONTENT_CRC: &Crc32Parameters = &EBML_CRC;
 
 /// `lastScale` and `nextScale` before a scaling list's first `delta_scale` (section 7.3.2.1.1.1).
 pub(crate) const SCALING_START: i64 = 8;

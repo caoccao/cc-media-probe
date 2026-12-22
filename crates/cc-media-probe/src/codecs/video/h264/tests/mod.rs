@@ -18,21 +18,28 @@
 //! The tests of the H.264 reader: the configuration record, the parameter sets' syntax and the walks of a stream's
 //! own data, with the structures that they build.
 
+mod access_units;
 mod activation;
+mod boundaries;
 mod budgets;
 mod builders;
 mod delays;
+mod deliveries;
 mod endings;
+mod established;
 mod exact;
 mod feasibility;
 mod links;
 mod messages;
+mod omissions;
 mod payloads;
+mod placements;
 mod provenance;
 mod record;
 mod regressions;
 mod scans;
 mod sequence;
+mod stand_in;
 mod standing;
 mod support;
 mod waits;

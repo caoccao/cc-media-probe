@@ -116,6 +116,7 @@ flowchart TD
 | `codecs/assemble/contract.rs` | None: the codec header parsing contract (plan section 7.4, D17) |
 | `codecs/assemble/ending.rs` | None: how a stream's search for its header ended (plan section 7.4) |
 | `codecs/assemble/pending.rs` | None: what decides a header parser's next call (plan section 7.4) |
+| `codecs/assemble/stopping.rs` | None: how the header assembler ends a stream's search, after the parser's last call at a limit or another end (plan section 7.4) |
 | `codecs/audio/aac/adts.rs` | `iso-iec-13818-7.md`, `multimedia-wiki-adts`, `uspto-us-7039850` |
 | `codecs/audio/aac/configuration.rs` | `iso-iec-14496-3.md`, `iteh-iso-iec-14496-3-amd-1-corrigendum-1`, `iteh-iso-iec-14496-3-amd-1-preview` |
 | `codecs/audio/aac/constants.rs` | `etsi-ts-102005`, `iso-iec-13818-7.md`, `iso-iec-14496-3.md`, `iteh-iso-iec-14496-3-amd-1-corrigendum-1`, `iteh-iso-iec-14496-3-amd-1-preview`, `multimedia-wiki-mpeg-4-audio`, `rfc6416` |

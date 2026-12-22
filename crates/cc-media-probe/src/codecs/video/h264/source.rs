@@ -81,11 +81,16 @@ impl<'source> Source<'source> {
     reached || (record_only && read_none)
   }
 
-  /// Whether the probe read every set before the buffering-period message: every candidate, or a sample's walk, which
-  /// starts the stream's own data, beside its record, whether or not it reached its first slice. A byte stream's walk
-  /// before its first slice may yet pass the message's access unit over, whose sets came before the stream's bytes.
+  /// Whether the probe read every set before the buffering-period message: every candidate, a sample's walk, which
+  /// starts the stream's own data, beside its record, whether or not it reached its first slice, or a byte stream's
+  /// walk that read the stream from its start and a sequence parameter set (the review of revision 234 of plan Phase 4,
+  /// task 8). A byte stream's walk before its first set may yet pass a slice over, which shows that the message's
+  /// access unit began within a sequence, whose sets came before the stream's bytes.
   fn every_set_before_message(&self) -> bool {
-    self.every_candidate() || (self.record.is_some() && self.walk.is_some())
+    let stream = self.record.is_none() && !self.record_missing;
+    self.every_candidate()
+      || (self.record.is_some() && self.walk.is_some())
+      || (stream && self.walk.is_some_and(H264Header::message_sets_read))
   }
 
   /// Whether every candidate was read and kept, so that the fields on which they agree can be known.
@@ -103,6 +108,7 @@ impl<'source> Source<'source> {
       activation: &walk.activation,
       omitted_sequences: &walk.sets.omitted_sequence_identifiers,
       omitted_pictures: &walk.sets.omitted_picture_identifiers,
+      stand_in: walk.sets.stand_in.as_ref(),
     };
     let read = Read {
       before_message: self.every_set_before_message(),

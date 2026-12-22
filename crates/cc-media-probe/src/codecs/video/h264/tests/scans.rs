@@ -27,7 +27,7 @@ use super::super::message::{BufferingPeriod, Message, count_bit};
 use super::super::prefixed::first_message;
 use super::super::rbsp::{Code, Ending, Length};
 use super::super::{Binding, Format, H264Header};
-use super::builders::{coded_slice, delimiter, joined, plain_sequence, sequence_unit};
+use super::builders::{coded_slice, delimiter, joined, plain_sequence, sequence_unit, slice_extension};
 use super::payloads::malformed_at;
 use super::support::{baseline_picture, byte_stream, codes, offered, packet, prefixed, record, unit, units};
 use crate::Limits;
@@ -177,16 +177,18 @@ fn a_recovery_point_message_whose_fields_no_set_allows_warns() {
       assert_eq!(codes(&mapped), expected, "{payload:02x?} {format:?}");
     }
   }
-  // As the walk reads it, in an access unit that a delimiter ends before any slice, so that the mapping does not see
-  // it: recovery_frame_cnt 65,536, at the most frame numbers of any set, and changing_slice_group_idc 3 warn; 65,535
-  // does not.
+  // As the walk reads it, beside no set: in an access unit that a delimiter ends after a coded slice extension of
+  // Annexes F to I, which ends the walk, the message standing beside no slice (the maintainer's choice at the review of
+  // revision 235), recovery_frame_cnt 65,536, at the most frame numbers of any set, and changing_slice_group_idc 3
+  // warn; 65,535 does not.
   for (payload, warned) in [
     (&[0x06, 0x05, 0x00, 0x00, 0x80, 0x00, 0x84, 0x80][..], true),
     (&[0x06, 0x01, 0x9c, 0x80][..], true),
     (&[0x06, 0x05, 0x00, 0x00, 0x80, 0x00, 0x04, 0x80][..], false),
   ] {
     let recovery = unit(0, 6, payload);
-    let (_, mapped) = packet(units(4), &prefixed(4, &[&recovery, &delimiter(), &set]));
+    let all: [&[u8]; 4] = [&recovery, &slice_extension(), &delimiter(), &set];
+    let (_, mapped) = packet(units(4), &prefixed(4, &all));
     assert_eq!(
       codes(&mapped).contains(&"h264.recovery_point"),
       warned,

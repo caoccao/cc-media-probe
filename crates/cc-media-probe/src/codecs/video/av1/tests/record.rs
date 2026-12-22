@@ -55,6 +55,7 @@ fn sequence() -> Vec<u8> {
 fn established(bytes: &[u8]) -> Av1Header {
   let context = Context {
     packet_length: Some(bytes.len()),
+    last: false,
   };
   let input = (Framing::Packet, Format::ConfigurationRecord);
   Parser::<Av1Header>::parse(input, context, bytes, Av1Header::default(), true).established

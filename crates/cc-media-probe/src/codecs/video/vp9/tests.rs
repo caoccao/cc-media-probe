@@ -302,6 +302,7 @@ fn a_cut_keeps_the_fields_whose_bits_arrived() {
 fn established(format: Format, bytes: &[u8]) -> Header {
   let context = Context {
     packet_length: Some(bytes.len()),
+    last: false,
   };
   crate::codecs::reading::Parser::<Header>::parse((Framing::Packet, format), context, bytes, Header::default(), true)
     .established
@@ -402,6 +403,7 @@ fn a_frame_examines_its_header_alone() {
   let bytes = frame(&[0x82, 0x49, 0x83, 0x42, 0x40, 0x15, 0xf0, 0x11, 0xf0]);
   let context = Context {
     packet_length: Some(bytes.len()),
+    last: false,
   };
   let input = (Framing::Packet, Format::Frame);
   let result = crate::codecs::reading::Parser::<Header>::parse(input, context, &bytes, Header::default(), true);

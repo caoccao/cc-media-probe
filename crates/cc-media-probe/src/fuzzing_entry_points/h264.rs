@@ -58,6 +58,7 @@ pub(super) fn record_with_sample(rest: &[u8], parser: Parser) -> Reached {
   // The record's packet states the record's length, which the bytes after the length may not hold.
   let whole_packet = Context {
     packet_length: Some(length),
+    last: false,
   };
   let record_input = (Framing::Packet, h264::Format::ConfigurationRecord(binding));
   let (record, record_ending, name) = whole::<H264Header>(record_input, whole_packet, record_bytes);
@@ -75,6 +76,7 @@ pub(super) fn record_with_sample(rest: &[u8], parser: Parser) -> Reached {
     .map_or(H264_SAMPLE_LENGTH_SIZE, |size| size.saturating_add(1));
   let sample_context = Context {
     packet_length: (framing == Framing::Packet).then_some(sample.len()),
+    last: false,
   };
   let sample_input = (
     framing,

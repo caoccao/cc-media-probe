@@ -41,13 +41,15 @@ impl Span {
 }
 
 /// Where a call read a record: the bytes that it could examine, those that the assembler held, the record's known
-/// end, and whether it is a stream, which `Record::again` reads once more from the same first byte.
+/// end, whether it is a stream, which `Record::again` reads once more from the same first byte, and whether the call is
+/// the last that the stream's end gives (`Context::last`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Place {
   pub(crate) available: usize,
   pub(crate) buffered: usize,
   pub(crate) length: Option<usize>,
   pub(crate) stream: bool,
+  pub(crate) last: bool,
 }
 
 impl Record<'_> {

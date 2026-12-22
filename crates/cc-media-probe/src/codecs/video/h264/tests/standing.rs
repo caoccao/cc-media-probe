@@ -213,14 +213,15 @@ fn a_slice_field_that_a_bit_of_one_follows_stands_beside_a_later_malformation() 
 }
 
 /// The units that section 7.4.1.2.3 places after the first VCL NAL unit of the primary coded picture of their access
-/// unit, other than a partition A: a partition B and C, a slice of an auxiliary coded picture, the end of a sequence,
-/// filler data, and units of types 0 and 24.
-fn after_picture() -> [Vec<u8>; 7] {
+/// unit, other than a partition A: a partition B and C, a slice of an auxiliary coded picture, the ends of a sequence
+/// and of the stream, filler data, and units of types 0 and 24.
+fn after_picture() -> [Vec<u8>; 8] {
   [
     unit(1, 3, &[0x80]),
     unit(1, 4, &[0x80]),
     unit(1, 19, &[0x80]),
     unit(0, 10, &[]),
+    unit(0, 11, &[]),
     unit(0, 12, &[0xff, 0x80]),
     unit(0, 0, &[0x80]),
     unit(0, 24, &[0x80]),
@@ -232,7 +233,12 @@ fn a_unit_placed_after_another_shows_where_it_leads_the_stream_that_it_began_aft
   // A unit that section 7.4.1.2.3 places after another, of its access unit or its set, then set 0 and a non-IDR slice
   // that names picture parameter set 0, which the stream lacks: where it leads the stream, the stream began after units
   // that it could not read, the picture parameter set perhaps among them, and the link establishes nothing; after an
-  // access unit delimiter or a set, the unit that it follows lies within the stream, which the link damages then.
+  // access unit delimiter or a set, the unit that it follows lies within the stream, which the link damages then,
+  // unless a partition B or C follows the set, which may hold the access unit's picture, so that the second set starts
+  // another access unit and ends the walk there, partially parsed by design (the maintainer's choice at the review of
+  // revision 238 of plan Phase 4, task 8); after a delimiter the walk read no set before it, and starts again there,
+  // while a sequence parameter set extension there is malformed at its header, since it is not the next unit after a
+  // sequence parameter set (section 7.4.1.2.3; the maintainer's choice at the review of revision 240).
   let set = sequence_unit(3, &plain_sequence(0, 100, 40, 120));
   let first = coded_slice((1, 2), 0, 0);
   let mut placed = after_picture().to_vec();
@@ -246,8 +252,16 @@ fn a_unit_placed_after_another_shows_where_it_leads_the_stream_that_it_began_aft
         .collect();
       let bytes = byte_stream(&units);
       let (ending, mapped) = packet(Format::ByteStream, &bytes);
+      let partition = matches!(leading.first().map(|byte| byte & 0x1f), Some(3 | 4));
+      let extension = leading.first().map(|byte| byte & 0x1f) == Some(13);
       if before.is_none() {
         assert!(matches!(ending, Assembled::Parsed(_)), "{leading:02x?} {ending:?}");
+        assert_eq!(codes(&mapped), ["h264.candidates_missing"], "{leading:02x?}");
+      } else if extension && before.as_ref() != Some(&set) {
+        assert_eq!(ending, Assembled::Malformed, "{before:02x?}");
+        assert_eq!(codes(&mapped), [] as [&str; 0], "{before:02x?}");
+      } else if partition && before.as_ref() == Some(&set) {
+        assert_eq!(ending, Assembled::PartiallyParsedByDesign(()), "{leading:02x?}");
         assert_eq!(codes(&mapped), ["h264.candidates_missing"], "{leading:02x?}");
       } else {
         assert_eq!(ending, Assembled::Malformed, "{leading:02x?} {before:02x?}");

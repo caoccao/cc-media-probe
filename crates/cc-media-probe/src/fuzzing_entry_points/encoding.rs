@@ -101,6 +101,7 @@ pub(super) fn decode_context(rest: &[u8]) -> Option<(Framing, Context, &[u8])> {
   }
   let context = Context {
     packet_length: (framing == Framing::Packet).then_some(packet_length),
+    last: false,
   };
   Some((framing, context, payload))
 }

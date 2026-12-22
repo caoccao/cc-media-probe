@@ -210,6 +210,7 @@ impl Ac4Header {
       buffered: self.end,
       length: None,
       stream: false,
+      last: false,
     };
     let mut record = Record::again(bytes, place);
     // The parser's ending stands: reading the same bytes again stops where it stopped.

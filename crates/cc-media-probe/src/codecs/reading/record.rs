@@ -63,6 +63,8 @@ pub(crate) struct Record<'bytes> {
   pub(super) rewound: usize,
   /// Where a hold stopped the call before it returned to an earlier place to wait there, from its first byte.
   pub(super) waited: Option<usize>,
+  /// Whether the call is the last that a limit or another end gives before it ends the stream (`Context::last`).
+  last: bool,
 }
 
 impl<'bytes> Record<'bytes> {
@@ -79,6 +81,7 @@ impl<'bytes> Record<'bytes> {
       passed: 0,
       rewound: 0,
       waited: None,
+      last: place.last,
     }
   }
 
@@ -178,6 +181,14 @@ impl<'bytes> Record<'bytes> {
   /// Whether the assembler holds bytes after this call's own, which the call's allowance cut.
   pub(crate) fn is_cut(&self) -> bool {
     self.buffered > self.available
+  }
+
+  /// Whether no later call reads on after this call's bytes: the allowance cut the call, or it is the last call, which
+  /// whatever ends the stream gives on the bytes that earlier calls examined, so that a parser judges what they
+  /// establish there as the end of the data would (plan section 7.4, "Bound on repeated work"; the maintainer's choice
+  /// at the review of revision 237 of plan Phase 4, task 8; the review of revision 238).
+  pub(crate) fn is_limited(&self) -> bool {
+    self.is_cut() || self.last
   }
 
   /// A packet extent can prove a surplus before reading the body (plan section 7.4), by its known length or by the

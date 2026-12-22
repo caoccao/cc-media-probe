@@ -75,6 +75,12 @@ pub(super) fn delimiter() -> Vec<u8> {
   unit(0, 9, &[0x10])
 }
 
+/// A coded slice extension, of type 20, which Table 7-1 classes VCL in Annexes F to I and the walk passes over, so that
+/// it may hold the primary coded picture of an access unit that has no slice of types 1 to 5.
+pub(super) fn slice_extension() -> Vec<u8> {
+  unit(2, 20, &[0x80])
+}
+
 /// The first slice of an IDR picture of I slices that names picture parameter set `identifier`, with a byte of slice
 /// data.
 pub(super) fn slice(identifier: u32) -> Vec<u8> {
@@ -212,6 +218,7 @@ pub(super) fn sequence_unit(reference: u8, payload: &Payload) -> Vec<u8> {
 pub(super) fn parsed(format: Format, bytes: &[u8]) -> (H264Header, Assembled<H264Header, ()>) {
   let context = Context {
     packet_length: Some(bytes.len()),
+    last: false,
   };
   let input = (Framing::Packet, format);
   let result = Parser::<H264Header>::parse(input, context, bytes, Parser::<H264Header>::initial(input), true);

@@ -129,7 +129,10 @@ fn a_header_byte_judged_before_a_wait_is_neither_read_nor_judged_again() {
   // header byte unexamined, so that a byte there that its check would refuse decides nothing.
   let sample = [0x00, 0x00, 0x00, 0x04, 0x65, 0x88, 0x84, 0x00];
   let input = (Framing::Packet, units(4));
-  let unknown = Context { packet_length: None };
+  let unknown = Context {
+    packet_length: None,
+    last: false,
+  };
   let first =
     Parser::<H264Header>::parse_buffered(input, unknown, &sample[..5], 5, H264Header::initial(units(4)), false);
   assert!(matches!(first.outcome, Outcome::NeedsMoreBytes { .. }));
@@ -138,7 +141,10 @@ fn a_header_byte_judged_before_a_wait_is_neither_read_nor_judged_again() {
   let mut refused = sample;
   // forbidden_zero_bit set
   refused[4] = 0xe5;
-  let known = Context { packet_length: Some(8) };
+  let known = Context {
+    packet_length: Some(8),
+    last: false,
+  };
   let second = Parser::<H264Header>::parse_buffered(input, known, &refused, 8, first.continuation, true);
   assert!(matches!(second.outcome, Outcome::Parsed(_)));
   // The slice header's first fields, in the bytes after the header byte, which part 8b reads to the bit of 1 after
@@ -173,7 +179,10 @@ fn a_byte_stream_slice_held_over_a_wait_is_neither_judged_nor_read_again() {
   let stream = byte_stream(&[&set, &picture, &unit(3, 5, &[0x88, 0x84, 0x5a])]);
   let input = (Framing::Packet, Format::ByteStream);
   let cut = stream.len().checked_sub(2).unwrap();
-  let unknown = Context { packet_length: None };
+  let unknown = Context {
+    packet_length: None,
+    last: false,
+  };
   let initial = H264Header::initial(Format::ByteStream);
   let first = Parser::<H264Header>::parse_buffered(input, unknown, &stream[..cut], cut, initial, false);
   assert!(matches!(first.outcome, Outcome::NeedsMoreBytes { .. }));
@@ -184,6 +193,7 @@ fn a_byte_stream_slice_held_over_a_wait_is_neither_judged_nor_read_again() {
   changed[cut.checked_sub(1).unwrap()] = 0xa0;
   let known = Context {
     packet_length: Some(stream.len()),
+    last: false,
   };
   let second = Parser::<H264Header>::parse_buffered(input, known, &changed, stream.len(), first.continuation, true);
   let Outcome::Parsed(header) = second.outcome else {
@@ -262,7 +272,10 @@ fn a_parameter_set_header_judged_before_a_wait_is_not_read_again() {
     (Format::ByteStream, byte_stream(&all), 8),
   ] {
     let input = (Framing::Packet, format);
-    let unknown = Context { packet_length: None };
+    let unknown = Context {
+      packet_length: None,
+      last: false,
+    };
     let first =
       Parser::<H264Header>::parse_buffered(input, unknown, &bytes[..cut], cut, H264Header::initial(format), false);
     assert!(matches!(first.outcome, Outcome::NeedsMoreBytes { .. }), "{format:?}");
@@ -273,6 +286,7 @@ fn a_parameter_set_header_judged_before_a_wait_is_not_read_again() {
     refused[4] = 0x87;
     let known = Context {
       packet_length: Some(bytes.len()),
+      last: false,
     };
     let second = Parser::<H264Header>::parse_buffered(input, known, &refused, bytes.len(), first.continuation, true);
     let Outcome::Parsed(header) = second.outcome else {
