@@ -1,0 +1,33 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! What the readers of H.264's and H.265's parameter sets share (plan Phase 4, tasks 8 and 9; R36): the raw byte
+//! sequence payload of a NAL unit, whose emulation prevention both Recommendations write alike, the fields kept as they
+//! are read, and the NAL units of the configuration records of ISO/IEC 14496-15.
+
+pub(crate) mod agreement;
+pub(crate) mod constants;
+mod header;
+pub(crate) mod normalized;
+pub(crate) mod rbsp;
+pub(crate) mod reading;
+pub(crate) mod record;
+pub(crate) mod signal;
+#[cfg(test)]
+pub(crate) mod tests;
+
+pub(crate) use header::{built_from_sets, header_of_sets};

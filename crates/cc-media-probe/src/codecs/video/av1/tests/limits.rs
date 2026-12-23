@@ -23,7 +23,7 @@
 
 use super::super::{Av1Header, Format};
 use super::support::{main_header, obu};
-use crate::codecs::reading::{Fields, Writer, assemble, fixture, read, unstated, unstated_work};
+use crate::codecs::reading::{Fields, Writer, assemble, faulty_from, fixture, read, unstated, unstated_work};
 use crate::codecs::{Assembled, Framing};
 use crate::{Limit, Limits};
 
@@ -177,6 +177,8 @@ fn leading_zeros_that_no_value_fits_after_are_malformed_at_the_zero_that_shows_i
   let mut payload = writer.bytes();
   payload.resize(16, 0);
   let bytes = obu(1, &payload);
+  // No wait for the OBU's end hides the fault (the review of revision 253 of plan Phase 4, task 9).
+  faulty_from::<Av1Header>(Format::TemporalUnits, &bytes, 12);
   for framing in [Framing::Packet, Framing::Stream] {
     let at = |work: u64| {
       assemble::<Av1Header>(

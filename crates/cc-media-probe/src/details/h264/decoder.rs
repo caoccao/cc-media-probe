@@ -18,7 +18,7 @@
 //! One `hrd_parameters()` of an H.264 sequence parameter set's VUI (ITU-T H.264, sections E.1.2 and E.2.2).
 
 use super::H264HypotheticalReferenceDecoderValues;
-use super::accessors::entries_accessors;
+use crate::details::parameter_sets::entries_accessors;
 
 /// The parameters of one hypothetical reference decoder that a sequence parameter set's VUI states, for the NAL or the
 /// VCL conformance point (ITU-T H.264, sections E.1.2 and E.2.2): its coded picture buffers, each with its bit rate, its

@@ -81,6 +81,11 @@ impl<'slot, Read> StrictVisitor<'slot, Read> {
     }
   }
 
+  /// The wrapped visitor, for a map that it reads strictly itself (`super::root`).
+  pub(super) fn into_read<Failure: Error>(self) -> Result<Read, Failure> {
+    self.refuse_name().map(|()| self.read)
+  }
+
   /// A name that is not a string: no name of JSON is one (fifteenth review).
   fn refuse_name<Failure: Error>(&self) -> Result<(), Failure> {
     match self.note {

@@ -20,48 +20,21 @@
 //! the specification allows (E.2.2) and the details hold, makes the set malformed there, as FFV1's count of quantization
 //! table sets beyond its storage does (plan Phase 4, task 7).
 
-use super::rbsp::Halt;
 use super::sequence::{Sequence, SequenceReading};
-use crate::details::h264::constants::{
-  BYTE_BITS, DELAY_LENGTH_BITS, EXTENDED_SAMPLE_ASPECT_RATIO, LARGEST_BUFFER_COUNT_MINUS_ONE, SAMPLE_ASPECT_RATIO_BITS,
-  SCALE_BITS, TICK_BITS, VIDEO_FORMAT_BITS,
-};
-use crate::details::h264::{Entries, H264HypotheticalReferenceDecoderValues};
+use crate::codecs::video::parameter_sets::rbsp::Halt;
+use crate::codecs::video::parameter_sets::signal::signal;
+use crate::details::h264::H264HypotheticalReferenceDecoderValues;
+use crate::details::h264::constants::MOST_BUFFERS;
+use crate::details::h264::constants::{DELAY_LENGTH_BITS, LARGEST_BUFFER_COUNT_MINUS_ONE, SCALE_BITS};
+use crate::details::parameter_sets::Entries;
+use crate::details::parameter_sets::constants::TICK_BITS;
 
 /// Where a sequence parameter set keeps one `hrd_parameters()`.
 type Decoder = fn(&mut Sequence) -> &mut Option<H264HypotheticalReferenceDecoderValues>;
 
 /// Reads `vui_parameters()` (section E.1.1).
 pub(super) fn usability(reading: &mut SequenceReading<'_, '_>) -> Result<(), Halt> {
-  // aspect_ratio_info_present_flag
-  if reading.flag(|fields| &mut fields.aspect_ratio_information_present_flag)?
-    && reading.bits(BYTE_BITS, |fields| &mut fields.aspect_ratio_indication)? == EXTENDED_SAMPLE_ASPECT_RATIO
-  {
-    reading.bits(SAMPLE_ASPECT_RATIO_BITS, |fields| &mut fields.sample_aspect_ratio_width)?; // sar_width
-    reading.bits(SAMPLE_ASPECT_RATIO_BITS, |fields| {
-      &mut fields.sample_aspect_ratio_height
-    })?; // sar_height
-  }
-  // overscan_info_present_flag
-  if reading.flag(|fields| &mut fields.overscan_information_present_flag)? {
-    reading.flag(|fields| &mut fields.overscan_appropriate_flag)?; // overscan_appropriate_flag
-  }
-  // video_signal_type_present_flag
-  if reading.flag(|fields| &mut fields.video_signal_type_present_flag)? {
-    reading.bits(VIDEO_FORMAT_BITS, |fields| &mut fields.video_format)?; // video_format
-    reading.flag(|fields| &mut fields.video_full_range_flag)?; // video_full_range_flag
-    // colour_description_present_flag
-    if reading.flag(|fields| &mut fields.color_description_present_flag)? {
-      reading.bits(BYTE_BITS, |fields| &mut fields.color_primaries)?; // colour_primaries
-      reading.bits(BYTE_BITS, |fields| &mut fields.transfer_characteristics)?; // transfer_characteristics
-      reading.bits(BYTE_BITS, |fields| &mut fields.matrix_coefficients)?; // matrix_coefficients
-    }
-  }
-  // chroma_loc_info_present_flag
-  if reading.flag(|fields| &mut fields.chroma_location_information_present_flag)? {
-    reading.unsigned(|fields| &mut fields.chroma_sample_location_type_top_field)?; // chroma_sample_loc_type_top_field
-    reading.unsigned(|fields| &mut fields.chroma_sample_location_type_bottom_field)?; // chroma_sample_loc_type_bottom_field
-  }
+  signal(reading)?;
   // timing_info_present_flag
   if reading.flag(|fields| &mut fields.timing_information_present_flag)? {
     reading.bits(TICK_BITS, |fields| &mut fields.number_of_units_in_tick)?; // num_units_in_tick
@@ -160,7 +133,7 @@ fn stored(
 fn pushed<Item: Copy + Default>(
   reading: &mut SequenceReading<'_, '_>,
   place: Decoder,
-  slot: fn(&mut H264HypotheticalReferenceDecoderValues) -> &mut Entries<Item>,
+  slot: fn(&mut H264HypotheticalReferenceDecoderValues) -> &mut Entries<Item, MOST_BUFFERS>,
   value: Item,
 ) -> Result<(), Halt> {
   slot(place(reading.fields).get_or_insert_default()).push(value);

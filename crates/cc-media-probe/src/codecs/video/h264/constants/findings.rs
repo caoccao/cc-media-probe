@@ -26,6 +26,12 @@ pub(crate) const RECORD_RESERVED: CodecFinding = CodecFinding::Warning(
   "h264_configuration.reserved_bits",
   "the configuration record's reserved bits are not all ones",
 );
+/// `AVCProfileIndication` is one that the specification reserves, so the record declares no profile (section A.2; the
+/// maintainer's choice at the review of revision 250 of plan Phase 4, task 9).
+pub(crate) const RECORD_PROFILE: CodecFinding = CodecFinding::Warning(
+  "h264_configuration.profile",
+  "the configuration record's AVCProfileIndication is reserved; the record declares no profile",
+);
 /// `AVCLevelIndication` names no level of Table A-1 for the record's profile, so the record declares no level (section
 /// A.3; the maintainer's choice at plan Phase 4, task 8, part 8b).
 pub(crate) const RECORD_LEVEL: CodecFinding = CodecFinding::Warning(
@@ -41,7 +47,7 @@ pub(crate) const RECORD_LENGTH_SIZE: CodecFinding = CodecFinding::Warning(
 /// revision 224 of plan Phase 4, task 8).
 pub(crate) const RECORD_BIT_DEPTH: CodecFinding = CodecFinding::Warning(
   "h264_configuration.bit_depth",
-  "the configuration record's bit_depth_luma_minus8 or bit_depth_chroma_minus8 lies beyond 6; the record declares no bit depth",
+  "the configuration record's bit_depth_luma_minus8 or bit_depth_chroma_minus8 lies beyond 6; the record declares no bit depth, but a monochrome one whose luma's is allowed declares that",
 );
 /// Bytes after the record were passed over unread (the maintainer's choice at plan Phase 4, task 8).
 pub(crate) const RECORD_UNREAD_BYTES: CodecFinding = CodecFinding::Warning(
@@ -75,7 +81,7 @@ pub(crate) const CHROMA_FORMAT: CodecFinding = CodecFinding::Warning(
 /// A sequence parameter set's bit depth lies beyond 14, so the set gives no bit depth (section 7.4.2.1.1).
 pub(crate) const BIT_DEPTH: CodecFinding = CodecFinding::Warning(
   "h264.bit_depth",
-  "a sequence parameter set's bit_depth_luma_minus8 or bit_depth_chroma_minus8 lies beyond 6; the set gives no bit depth",
+  "a sequence parameter set's bit_depth_luma_minus8 or bit_depth_chroma_minus8 lies beyond 6; the set gives no bit depth, but a monochrome one whose luma's is allowed gives that",
 );
 /// A sequence parameter set's cropping offsets leave no visible picture, so the set gives no visible size (section
 /// 7.4.2.1.1).
@@ -83,11 +89,23 @@ pub(crate) const CROPPING: CodecFinding = CodecFinding::Warning(
   "h264.cropping",
   "a sequence parameter set's frame cropping offsets leave no visible picture; the set gives no visible size",
 );
-/// A sequence parameter set's `aspect_ratio_idc` is reserved, 17 to 254, so the set gives no pixel aspect ratio
-/// (Table E-1).
+/// A sequence parameter set's `aspect_ratio_idc` is reserved, 17 to 254, or its `sar_width` and `sar_height` are not
+/// relatively prime, so the set gives no pixel aspect ratio (section E.2.1; Table E-1).
 pub(crate) const ASPECT_RATIO: CodecFinding = CodecFinding::Warning(
   "h264.aspect_ratio",
-  "a sequence parameter set's aspect_ratio_idc is reserved; the set gives no pixel aspect ratio",
+  "a sequence parameter set's aspect_ratio_idc is reserved, or its sar_width and sar_height are not relatively prime; the set gives no pixel aspect ratio",
+);
+/// A sequence parameter set's `matrix_coefficients` is one that section E.2.1 forbids beside the set's chroma format,
+/// bit depths or `colour_primaries`, so the set gives no matrix coefficients.
+pub(crate) const MATRIX_COEFFICIENTS: CodecFinding = CodecFinding::Warning(
+  "h264.matrix_coefficients",
+  "a sequence parameter set's matrix_coefficients is one that section E.2.1 does not allow beside its chroma format, its bit depths or its colour_primaries; the set gives no matrix coefficients",
+);
+/// A sequence parameter set's `profile_idc` is one that the specification reserves, so the set gives no profile
+/// (section A.2; the maintainer's choice at the review of revision 250 of plan Phase 4, task 9).
+pub(crate) const PROFILE: CodecFinding = CodecFinding::Warning(
+  "h264.profile",
+  "a sequence parameter set's profile_idc is reserved; the set gives no profile",
 );
 /// A sequence parameter set's `num_units_in_tick` or `time_scale` is 0, so the set gives no frame rate (section E.2.1).
 pub(crate) const TIMING: CodecFinding = CodecFinding::Warning(
@@ -156,8 +174,8 @@ pub(crate) const DELAY_LENGTHS: CodecFinding = CodecFinding::Warning(
 );
 /// The warnings that the values of the units read give, each once, in the order that the findings list them: those of
 /// sections 7.4.1, 7.4.2.1.1, 7.4.2.2, 7.4.3, D.2.2 and D.2.8, then those of the fields that a sequence parameter set
-/// gives, from its level to its frame rate, and of the lengths of its HRD parameters (field guide section 5.1).
-pub(crate) const UNIT_WARNINGS: [CodecFinding; 16] = [
+/// gives, from its profile to its frame rate, and of the lengths of its HRD parameters (field guide section 5.1).
+pub(crate) const UNIT_WARNINGS: [CodecFinding; 18] = [
   REFERENCE_INDICATION,
   RESERVED_ZERO_BITS,
   IDENTIFIER,
@@ -166,12 +184,14 @@ pub(crate) const UNIT_WARNINGS: [CodecFinding; 16] = [
   BUFFERING_PERIOD_MISSING,
   BUFFERING_PERIOD_UNEXPECTED,
   RECOVERY_POINT_FIELDS,
+  PROFILE,
   LEVEL,
   CHROMA_FORMAT,
   CROPPING,
   ASPECT_RATIO,
   BIT_DEPTH,
   RESERVED_CODE_POINT,
+  MATRIX_COEFFICIENTS,
   TIMING,
   DELAY_LENGTHS,
 ];
@@ -206,25 +226,11 @@ pub(crate) const PICTURE_SETS_READ: &str = "picture parameter sets read";
 pub(crate) const IDENTIFIERS_NONE: &str = "none";
 /// The item of a list of identifiers that stands for those beyond 255, or not known.
 pub(crate) const IDENTIFIERS_BEYOND: &str = "others beyond 255";
-/// What separates the items of a list in a message.
-pub(crate) const LIST_SEPARATOR: &str = ", ";
 /// The code of candidates that disagree on a field (`api.md` section 11.5).
 pub(crate) const CANDIDATES_DISAGREE_CODE: &str = "h264.candidates_disagree";
 /// The message of candidates that disagree, before the fields that they disagree on.
 pub(crate) const CANDIDATES_DISAGREE_MESSAGE: &str =
   "the parameter sets that the first picture could activate disagree, so that they give none of these fields";
-/// The names of the normalized fields that the candidates can disagree on, in the order of the finding's bits.
-pub(crate) const DISAGREEING_FIELDS: [&str; 9] = [
-  "profile",
-  "level",
-  "coded_size",
-  "visible_size",
-  "pixel_aspect_ratio",
-  "bit_depth",
-  "chroma_format",
-  "color",
-  "frame_rate",
-];
 /// The code of a header whose sets give no field, since not every candidate was read and kept (`api.md` section
 /// 11.5).
 pub(crate) const CANDIDATES_MISSING_CODE: &str = "h264.candidates_missing";

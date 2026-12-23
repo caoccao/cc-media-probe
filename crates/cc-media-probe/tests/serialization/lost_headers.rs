@@ -244,6 +244,26 @@ fn the_reasons_of_a_stream_stand_in_the_order_recorded_each_once() {
 }
 
 #[test]
+fn the_first_reason_of_the_headers_leads_them_where_the_list_keeps_it() {
+  // The case of the review of revision 245: two streams cut by one limit, the first reason of all stream 0's, kept
+  // below stream 1's as though it had been omitted.
+  let work = exhausted("work_units");
+  let streams = lost_streams().map(|stream| with(stream, "header_status", short(&work)));
+  let [first, second] = [headers(0, &work), headers(1, &work)];
+  for omitted in ["0", "1", "2"] {
+    let turned = [second.clone(), first.clone()];
+    assert!(!reads(&report(&streams, &turned, &first, omitted)), "{omitted}");
+  }
+  // In the order recorded, whichever came first, and where the first reason was omitted and counted.
+  assert!(reads(&report(&streams, &[first.clone(), second.clone()], &first, "0")));
+  assert!(reads(&report(&streams, &[second.clone(), first.clone()], &second, "0")));
+  for (omitted, counted) in [("0", false), ("1", true)] {
+    let kept = std::slice::from_ref(&second);
+    assert_eq!(reads(&report(&streams, kept, &first, omitted)), counted, "{omitted}");
+  }
+}
+
+#[test]
 fn a_limit_refuses_the_fields_of_a_header_that_gave_some() {
   let ([video, audio], [first, _, refusal]) = (lost_streams(), every_reason());
   let damaged = json!({ "kind": "damaged_structure" });

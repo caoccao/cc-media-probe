@@ -22,10 +22,11 @@
 //! there, a record whose end is not known waiting for them before its next field. The record's end is known, so a
 //! length or a field that runs past it is malformed where it is read, and so is a count or a length that leaves fewer
 //! bytes than the entries after it take at their fewest, each entry its length and a NAL unit of the fewest bits that
-//! its syntax takes, and a length below the fewest bytes of its own NAL unit. Each length is read once the call is
-//! given both of its bytes, judged at once and kept, and the unit's header byte is checked, its header kept judged,
-//! before the entry waits until the assembler holds the rest of the record at its fewest, so that no set is read that
-//! the end would show malformed, whatever the deliveries; the set is read from its payload after the header kept, which
+//! its syntax takes, and a length below the fewest bytes of its own NAL unit. Each byte of a length is judged as it
+//! comes and kept, so that a first byte that already runs past the end is malformed before the second (the review of
+//! revision 247 of plan Phase 4, task 9), and the unit's header byte is checked, its header kept judged, before the
+//! entry waits until the assembler holds the rest of the record at its fewest, so that no set is read that the end
+//! would show malformed, whatever the deliveries; the set is read from its payload after the header kept, which
 //! no call reads again. Every field is kept as it is read, its place kept first, so that a wait for the next keeps it,
 //! and no later call examines or judges it again (plan section 7.4, "Malformed" and "Bound on repeated work"; the
 //! reviews of revisions 215 to 219 and 224 of plan Phase 4, task 8). After the picture parameter sets, a record of
@@ -35,56 +36,18 @@
 //! plan Phase 4, task 8).
 
 use super::constants::{
-  FEWEST_EXTENSION_BITS, PICTURE_COUNT_BYTES, PICTURE_PARAMETER_SET, RECORD_FIXED_BYTES, RECORD_LENGTH_BYTES,
-  SEQUENCE_PARAMETER_SET, SEQUENCE_PARAMETER_SET_EXTENSION, UNIT_HEADER_BYTES,
+  FEWEST_EXTENSION_BITS, PICTURE_COUNT_BYTES, PICTURE_PARAMETER_SET, RECORD_FIXED_BYTES, SEQUENCE_PARAMETER_SET,
+  SEQUENCE_PARAMETER_SET_EXTENSION, UNIT_HEADER_BYTES,
 };
 use super::parser::{H264Header, List, Stage};
 use super::picture::{Picture, fewest as fewest_picture};
-use super::rbsp::Ending;
 use super::sequence::{Sequence, fewest as fewest_sequence};
-use super::unit::{UnitHeader, header, read_picture, read_sequence};
+use super::unit::{UnitHeader, read_picture, read_sequence, unit_header};
 use crate::codecs::reading::{Record, Stop};
+use crate::codecs::video::parameter_sets::constants::RECORD_LENGTH_BYTES;
+use crate::codecs::video::parameter_sets::rbsp::Ending;
+use crate::codecs::video::parameter_sets::record::{Unit, UnitWalk, claim, field, low, version};
 use crate::details::h264::constants::{PAIR_BITS, RECORD_VERSION, SET_COUNT_BITS};
-use crate::utilities::ByteReader;
-
-/// The next byte of the record: a short read past its known end is malformed, and any other waits at the byte, which
-/// keeps what the walk read before it.
-fn byte(record: &mut Record<'_>) -> Result<u8, Stop> {
-  let boundary = record.reader.clone();
-  match record.reader.byte() {
-    Ok(value) => Ok(value),
-    Err(error) => Err(waited(record, boundary, 0, Stop::from(error))),
-  }
-}
-
-/// The byte of the record's next field, as `byte` reads it, its place kept first as the walk's `resume`, so that a
-/// wait for it keeps the fields before it in the continuation (the review of revision 218 of plan Phase 4, task 8).
-pub(super) fn field(record: &mut Record<'_>, resume: &mut usize) -> Result<u8, Stop> {
-  *resume = record.resume_offset();
-  byte(record)
-}
-
-/// `stop`, or malformed where it is a short read past the record's known end.
-fn bounded(record: &Record<'_>, stop: Stop) -> Stop {
-  match stop {
-    Stop::Short(total) if record.beyond(total) => Stop::Malformed,
-    other => other,
-  }
-}
-
-/// The stop of a read of a structure that starts at `boundary`, after which this call passed over the first `passed`
-/// bytes unexamined: malformed past the record's known end, or a wait there.
-pub(super) fn waited<'bytes>(
-  record: &mut Record<'bytes>,
-  boundary: ByteReader<'bytes>,
-  passed: usize,
-  stop: Stop,
-) -> Stop {
-  match bounded(record, stop) {
-    Stop::Short(total) => record.wait_after_skip(boundary, passed, total),
-    other => other,
-  }
-}
 
 /// What an entry of the record holds, and what a parameter set of a sample is.
 #[derive(Clone, Copy)]
@@ -95,6 +58,23 @@ pub(super) enum Entry {
   Picture,
   /// A sequence parameter set extension.
   Extension,
+}
+
+impl Entry {
+  /// The header of the entry's NAL unit, whose header is `bytes`, which must name the type of the entry: a unit of
+  /// another type, or with `forbidden_zero_bit` set, is malformed at its header, before its bytes are held. A sequence
+  /// parameter set extension is of the kind of any other unit that the walk passes over.
+  fn header(self, bytes: &[u8]) -> Result<Option<UnitHeader>, Stop> {
+    let expected = match self {
+      Self::Sequence => SEQUENCE_PARAMETER_SET,
+      Self::Picture => PICTURE_PARAMETER_SET,
+      Self::Extension => SEQUENCE_PARAMETER_SET_EXTENSION,
+    };
+    match unit_header(bytes) {
+      Ok(header) if header.unit_type == expected => Ok(Some(header)),
+      _ => Err(Stop::Malformed),
+    }
+  }
 }
 
 /// The fewest bytes of a NAL unit that holds `entry`: its header, then the fewest bytes of its payload, the fewest bits
@@ -127,44 +107,10 @@ pub(super) fn rest(entry: Entry, count: Option<u8>, read: u8, tail: usize) -> us
     .saturating_add(tail)
 }
 
-/// Claims the bytes through `total` from the start of the call, which the rest of the record takes at its fewest from
-/// the structure at `boundary`, after which this call passed over the first `passed` bytes unexamined: malformed where
-/// the record's known end comes before them, and while the end is not known, a wait at the structure until the
-/// assembler holds them.
-pub(super) fn claim<'bytes>(
-  record: &mut Record<'bytes>,
-  boundary: ByteReader<'bytes>,
-  passed: usize,
-  total: usize,
-) -> Result<(), Stop> {
-  if record.beyond(total) {
-    return Err(Stop::Malformed);
-  }
-  match record.hold_any(total) {
-    Err(Stop::Hold(total)) => Err(record.hold_after_skip(boundary, passed, total)),
-    other => other,
-  }
-}
-
-/// The low `width` bits of `value`.
-pub(super) fn low(value: u8, width: u32) -> u8 {
-  value & 1_u8.checked_shl(width).map_or(u8::MAX, |power| power.wrapping_sub(1))
-}
-
 impl H264Header {
   /// The record's `configurationVersion`, which must be 1.
   pub(super) fn version(&mut self, record: &mut Record<'_>) -> Result<(), Stop> {
-    if !record.has_more()? {
-      // An empty record holds no field to read, as an empty packet of another codec holds none.
-      return Err(Stop::Short(1));
-    }
-    let version = byte(record)?; // configurationVersion
-    self.record.configuration_version = Some(version);
-    if version == RECORD_VERSION {
-      Ok(())
-    } else {
-      Err(Stop::Version)
-    }
+    version(record, &mut self.record.configuration_version, RECORD_VERSION)
   }
 
   /// The record's fixed fields after its version, `AVCProfileIndication` to `numOfSequenceParameterSets`, each kept as
@@ -246,8 +192,10 @@ impl H264Header {
         0,
       ),
     };
-    let (unit_header, payload) = self.held_unit(record, entry, rest(entry, count, read, tail))?;
-    let reference = unit_header.reference;
+    let rest = rest(entry, count, read, tail);
+    let unit = self.entry_unit(record, entry, rest)?;
+    let reference = unit.header.reference;
+    let payload = self.held_payload(record, unit, rest)?;
     let result = match list {
       List::Sequences => {
         let (fields, result) = read_sequence(payload, reference, Ending::Whole);
@@ -273,117 +221,14 @@ impl H264Header {
     Ok(())
   }
 
-  /// The header and the payload of the NAL unit of the entry at the walk's place, of `entry`, behind its 16-bit length,
-  /// once the record holds it whole and the `rest` of the record after it at its fewest: a wait for them keeps the
-  /// unit's header byte judged.
-  fn held_unit<'bytes>(
+  /// The NAL unit of the entry at the walk's place, of `entry`, before the `rest` of the record at its fewest, its
+  /// header judged (`UnitWalk::unit_entry`).
+  pub(super) fn entry_unit<'bytes>(
     &mut self,
     record: &mut Record<'bytes>,
     entry: Entry,
     rest: usize,
-  ) -> Result<(UnitHeader, &'bytes [u8]), Stop> {
-    let (unit, start, length, (unit_header, passed)) = self.entry_header(record, entry, rest)?;
-    self.judged = Some(unit_header);
-    claim(
-      record,
-      unit.clone(),
-      passed,
-      start.saturating_add(length).saturating_add(rest),
-    )?;
-    // The reader stays after the unit's header, which counts as examined once if the call waits for the rest of the
-    // unit.
-    let mut held = unit.clone();
-    match held.take(length) {
-      Ok(bytes) => {
-        record.reader = held;
-        (self.remaining, self.judged) = (0, None);
-        Ok((unit_header, bytes.get(UNIT_HEADER_BYTES..).unwrap_or_default()))
-      }
-      Err(error) => Err(waited(record, unit, passed, Stop::from(error))),
-    }
-  }
-
-  /// The NAL unit of the entry at the walk's place, of `entry`: its place, where it starts, its length, and its header
-  /// with the bytes passed over to it, once its header byte shows its type. A known end before the entry and the `rest`
-  /// of the record after it at their fewest is malformed before its length; the length is read once the call is given
-  /// both of its bytes and judged at once, malformed below the fewest bytes of the entry's unit or where it leaves
-  /// fewer bytes than the rest takes, and kept, so that a wait for the header byte or for the unit examines it no more
-  /// (the reviews of revisions 216 and 217 of plan Phase 4, task 8).
-  pub(super) fn entry_header<'bytes>(
-    &mut self,
-    record: &mut Record<'bytes>,
-    entry: Entry,
-    rest: usize,
-  ) -> Result<(ByteReader<'bytes>, usize, usize, (UnitHeader, usize)), Stop> {
-    self.resume = record.resume_offset();
-    if self.remaining == 0 {
-      let boundary = record.reader.clone();
-      if record.beyond(
-        record
-          .position()
-          .saturating_add(fewest_entry(entry))
-          .saturating_add(rest),
-      ) {
-        return Err(Stop::Malformed);
-      }
-      // sequenceParameterSetLength, pictureParameterSetLength or sequenceParameterSetExtLength
-      let length = match record.reader.big_endian::<u16>() {
-        Ok(length) => usize::from(length),
-        Err(error) => return Err(waited(record, boundary, 0, Stop::from(error))),
-      };
-      if length < fewest_unit(entry) {
-        return Err(Stop::Malformed);
-      }
-      (self.remaining, self.resume) = (length, record.resume_offset());
-    }
-    let (unit, start, length) = (record.reader.clone(), record.position(), self.remaining);
-    if record.beyond(start.saturating_add(length).saturating_add(rest)) {
-      return Err(Stop::Malformed);
-    }
-    let unit_header = self.unit_type(record, &unit, entry)?;
-    Ok((unit, start, length, unit_header))
-  }
-
-  /// The header of the NAL unit at `unit`, where the reader is, and the bytes passed over to it: the first time, its
-  /// header byte read and judged by `judge`, which gives the header or stops the walk; and once the walk judged it
-  /// before a wait for the unit's bytes, the byte passed over unexamined and its header taken from the continuation,
-  /// since the walk holds the byte (`held_examined`), so that no wait examines or judges it again (plan section 7.4,
-  /// "Bound on repeated work"; the reviews of revisions 218 and 219 of plan Phase 4, task 8). The walk of
-  /// length-prefixed NAL units shares it (R36).
-  pub(super) fn header_byte<'bytes>(
-    &self,
-    record: &mut Record<'bytes>,
-    unit: &ByteReader<'bytes>,
-    judge: impl FnOnce(u8) -> Result<UnitHeader, Stop>,
-  ) -> Result<(UnitHeader, usize), Stop> {
-    if let Some(unit_header) = self.judged {
-      record.skip(UNIT_HEADER_BYTES)?;
-      return Ok((unit_header, UNIT_HEADER_BYTES));
-    }
-    match record.reader.byte() {
-      Ok(first) => Ok((judge(first)?, 0)),
-      Err(error) => Err(waited(record, unit.clone(), 0, Stop::from(error))),
-    }
-  }
-
-  /// The header of the entry's unit at `unit`, and the bytes passed over to it, which must name the type of `entry`: a
-  /// unit of another type, or with `forbidden_zero_bit` set, is malformed at its header, before its bytes are held. A
-  /// sequence parameter set extension is of the kind of any other unit that the walk passes over.
-  fn unit_type<'bytes>(
-    &self,
-    record: &mut Record<'bytes>,
-    unit: &ByteReader<'bytes>,
-    entry: Entry,
-  ) -> Result<(UnitHeader, usize), Stop> {
-    let expected = match entry {
-      Entry::Sequence => SEQUENCE_PARAMETER_SET,
-      Entry::Picture => PICTURE_PARAMETER_SET,
-      Entry::Extension => SEQUENCE_PARAMETER_SET_EXTENSION,
-    };
-    let judge = |first: u8| match header(first) {
-      Ok(unit_header) if unit_header.unit_type == expected => Ok(unit_header),
-      _ => Err(Stop::Malformed),
-    };
-    self.header_byte(record, unit, judge)
+  ) -> Result<Unit<'bytes, UnitHeader>, Stop> {
+    self.unit_entry(record, (fewest_unit(entry), rest), |bytes| entry.header(bytes))
   }
 }

@@ -22,6 +22,7 @@ use super::target::Target;
 use crate::codecs::audio::flac::Representation as FlacRepresentation;
 use crate::codecs::audio::{aac, ac3, ac4, dts, truehd};
 use crate::codecs::video::h264::{self, Binding};
+use crate::codecs::video::h265;
 use crate::codecs::video::mpeg_video::{Format as MpegVideo, Named};
 use crate::codecs::video::{av1, dv, ffv1, motion_jpeg, prores, vp_header};
 use crate::details::h264::Chroma;
@@ -29,7 +30,7 @@ use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 27] = [
+pub const TARGETS: [Target; 28] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -52,6 +53,7 @@ pub const TARGETS: [Target; 27] = [
   Target::DvCodec,
   Target::Ffv1,
   Target::H264Codec,
+  Target::H265Codec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -327,6 +329,30 @@ pub(super) const H264_ROUTES: &[(u8, h264::Format)] = &[
   ),
   (H264_BYTE_STREAM, h264::Format::ByteStream),
 ];
+/// Phase 4 task 9: with `_codec`, since the raw H.265 file's target of plan Phase 12 has the name of the format.
+pub const H265_CODEC: &str = "h265_codec";
+/// A configuration record of a binding whose samples hold no parameter set, as `hvc1`'s.
+pub const H265_RECORD: u8 = 0;
+/// A configuration record of a binding whose samples may hold parameter sets, as `hev1`'s.
+pub const H265_RECORD_BESIDE_SAMPLES: u8 = 1;
+/// The representations of the H.265 codec's target.
+pub const H265_FORMS: &[(&str, u8)] = &[
+  ("h265_configuration_record", H265_RECORD),
+  ("h265_configuration_record_beside_samples", H265_RECORD_BESIDE_SAMPLES),
+];
+/// The representation of each code of the H.265 codec's target.
+pub(super) const H265_ROUTES: &[(u8, h265::Format)] = &[
+  (
+    H265_RECORD,
+    h265::Format::ConfigurationRecord(h265::Binding::RecordOnly),
+  ),
+  (
+    H265_RECORD_BESIDE_SAMPLES,
+    h265::Format::ConfigurationRecord(h265::Binding::SamplesToo),
+  ),
+];
+/// The bit depths that an H.265 header gives.
+pub(super) const H265_BIT_DEPTHS: std::ops::RangeInclusive<u64> = 8..=16;
 /// The binding byte in the payload of `H264_RECORD_WITH_SAMPLE` of a track beside a linked parameter-set track.
 pub(super) const H264_LINKED_TRACK: u8 = 2;
 /// The bytes of the record's length in the payload of `H264_RECORD_WITH_SAMPLE`.

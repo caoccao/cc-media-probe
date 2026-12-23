@@ -33,13 +33,6 @@ pub(crate) const SEQUENCE_IDENTIFIERS: u32 = 32;
 /// The most coded picture buffers that an HRD describes: `cpb_cnt_minus1` + 1, at most 32 (ITU-T H.264, section E.2.2).
 pub(crate) const MOST_BUFFERS: usize = 32;
 
-/// The message of a decimal string that is not a canonical number within its width (`json-output.md` section 5.4).
-#[cfg(feature = "serde")]
-pub(crate) const DECIMAL_MESSAGE: &str =
-  "an H.264 identifier or count is not a canonical decimal string within its width";
-/// The message of a list of an HRD's coded picture buffers that holds more than 32 values.
-#[cfg(feature = "serde")]
-pub(crate) const ENTRIES_MESSAGE: &str = "an H.264 HRD lists more than 32 coded picture buffers";
 /// The message of a sequence parameter set whose fields no reader gives together.
 #[cfg(feature = "serde")]
 pub(crate) const SEQUENCE_MESSAGE: &str = "the fields of an H.264 sequence parameter set do not follow its syntax";
@@ -57,24 +50,12 @@ pub(crate) const CONFIGURATION_MESSAGE: &str = "the fields of an H.264 configura
 /// The bits of `nal_ref_idc` (section 7.3.1).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const REFERENCE_INDICATION_BITS: u32 = 2;
-/// The bits of `profile_idc`, `level_idc`, `aspect_ratio_idc` and each color code point (sections 7.3.2.1.1 and E.1.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) const BYTE_BITS: u32 = 8;
 /// The bits of the six constraint set flags and `reserved_zero_2bits` together (section 7.3.2.1.1).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const CONSTRAINT_BITS: u32 = 8;
 /// The bits of `reserved_zero_2bits`, the low bits of the constraint byte, which the constraint set flags leave clear.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const RESERVED_ZERO_BITS: u32 = 2;
-/// The bits of `sar_width`, `sar_height` (section E.1.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) const SAMPLE_ASPECT_RATIO_BITS: u32 = 16;
-/// The bits of `video_format` (section E.1.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) const VIDEO_FORMAT_BITS: u32 = 3;
-/// The bits of `num_units_in_tick` and `time_scale` (section E.1.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) const TICK_BITS: u32 = 32;
 /// The bits of `bit_rate_scale` and `cpb_size_scale` (section E.1.2).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const SCALE_BITS: u32 = 4;
@@ -87,9 +68,6 @@ pub(crate) const BIPREDICTION_BITS: u32 = 2;
 /// The largest `cpb_cnt_minus1`, 31 (section E.2.2).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const LARGEST_BUFFER_COUNT_MINUS_ONE: u32 = 31;
-/// The fewest bits of an Exp-Golomb code, `1` for codeNum 0 (section 9.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) const FEWEST_CODE_BITS: u64 = 1;
 /// The fewest bits of a present scaling list: `delta_scale` of −8, which ends it at once, a code of 9 bits, rather
 /// than 16 or 64 values of 0 (section 7.3.2.1.1.1, Table 9-3).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
@@ -122,9 +100,6 @@ pub(crate) const ORDER_COUNT_LEAST_SIGNIFICANT_BITS: u32 = 0;
 /// `pic_order_cnt_type` 1, which reads the offsets of the picture order count cycle.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const ORDER_COUNT_CYCLE: u32 = 1;
-/// `aspect_ratio_idc` 255, `Extended_SAR`, which reads `sar_width` and `sar_height` (Table E-1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) const EXTENDED_SAMPLE_ASPECT_RATIO: u8 = 255;
 /// `slice_group_map_type` 0, which reads `run_length_minus1` of each slice group (section 7.3.2.2).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const RUN_LENGTH_MAP: u32 = 0;

@@ -25,13 +25,13 @@ use super::super::delays::{Fit, any_set_delays, fit};
 use super::super::links::MessageScan;
 use super::super::message::{BufferingPeriod, Message, count_bit};
 use super::super::prefixed::first_message;
-use super::super::rbsp::{Code, Ending, Length};
 use super::super::{Binding, Format, H264Header};
 use super::builders::{coded_slice, delimiter, joined, plain_sequence, sequence_unit, slice_extension};
 use super::payloads::malformed_at;
 use super::support::{baseline_picture, byte_stream, codes, offered, packet, prefixed, record, unit, units};
 use crate::Limits;
 use crate::codecs::reading::{Fields, deliver};
+use crate::codecs::video::parameter_sets::rbsp::{Code, Ending, Length};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 

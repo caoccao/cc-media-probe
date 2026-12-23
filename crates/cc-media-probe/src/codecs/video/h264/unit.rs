@@ -30,8 +30,8 @@ use super::constants::{
   UNREFERENCED_UNIT_TYPES,
 };
 use super::picture::{Picture, picture};
-use super::rbsp::{Ending, Halt, Rbsp};
 use super::sequence::{Sequence, sequence};
+use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt, Rbsp};
 
 /// What a NAL unit's header names.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -54,7 +54,7 @@ pub(super) enum Kind {
 
 /// The fields of a NAL unit's header.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct UnitHeader {
+pub(crate) struct UnitHeader {
   /// `nal_ref_idc`.
   pub(super) reference: u8,
   /// `nal_unit_type`.
@@ -159,6 +159,11 @@ pub(super) fn header(byte: u8) -> Result<UnitHeader, Halt> {
     unit_type,
     kind,
   })
+}
+
+/// The header of a NAL unit whose header's bytes are `bytes`, one byte, as `header` reads it.
+pub(super) fn unit_header(bytes: &[u8]) -> Result<UnitHeader, Halt> {
+  bytes.first().map_or(Err(Halt::Malformed), |&first| header(first))
 }
 
 /// The fields of the sequence parameter set whose payload, after its header, is `payload`, of the `nal_ref_idc` that

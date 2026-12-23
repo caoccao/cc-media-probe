@@ -31,15 +31,16 @@
 //! reading can hold make the set malformed whatever bytes come after them (the review of revision 240 of plan Phase
 //! 4, task 8).
 
-use super::rbsp::{Halt, Rbsp};
-use super::reading::Reading;
 use super::sequence::scaling_lists;
+use crate::codecs::video::parameter_sets::rbsp::{Halt, Rbsp};
+use crate::codecs::video::parameter_sets::reading::Reading;
 use crate::details::h264::H264PictureParameterSetFields;
 use crate::details::h264::constants::{
   BIPREDICTION_BITS, CHANGING_MAPS, EIGHT_BY_EIGHT_LISTS, EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR, EXPLICIT_MAP,
   PICTURE_LISTS, RECTANGLE_MAP, RUN_LENGTH_MAP,
 };
-use crate::details::h264::layout::{Fewest, picture_items};
+use crate::details::h264::layout::picture_items;
+use crate::details::parameter_sets::layout::fewest_bits;
 
 /// A picture parameter set's fields as the parser keeps them, without the origin that the details give.
 pub(crate) type Picture = H264PictureParameterSetFields<()>;
@@ -47,9 +48,7 @@ pub(crate) type Picture = H264PictureParameterSetFields<()>;
 /// The fewest bits that the fields of `fields` not read take, its 8 by 8 scaling lists those of a 4:4:4 sequence
 /// parameter set where `four_four_four`.
 pub(super) fn fewest(fields: &Picture, four_four_four: bool) -> u64 {
-  let mut fewest = Fewest::default();
-  picture_items(fields, Some(four_four_four), &mut |item| fewest.visit(item));
-  fewest.total()
+  fewest_bits(|visit| picture_items(fields, Some(four_four_four), visit))
 }
 
 /// Reads the fields of a picture parameter set's payload into `fields`, whose `nal_ref_idc` its header gave, beside

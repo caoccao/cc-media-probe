@@ -136,15 +136,17 @@ impl<'bytes> Bits<'bytes> {
     self.length.unwrap_or(self.buffered) >= self.end_for(width)
   }
 
-  /// The optional sync extension is meaningful only if its identifier fits at this boundary.
+  /// Whether an optional field of `width` bits fits before the record's end, as an extension's identifier must to mean
+  /// anything: a wait for the bytes held to reach the field's end where they do not yet, which examines none of them,
+  /// whether the record's known end shows that it fits or the end is not known (`HeaderParser::needs_only_length`; the
+  /// review of revision 254 of plan Phase 4, task 9).
   pub(crate) fn has(&self, width: u32) -> Result<bool, Stop> {
     let end = self.end_for(width);
-    if let Some(length) = self.length {
-      Ok(length >= end)
-    } else if self.buffered >= end {
-      Ok(true)
-    } else {
-      Err(Stop::Resume(None))
+    match self.length {
+      Some(length) if length < end => Ok(false),
+      _ if self.buffered >= end => Ok(true),
+      Some(_) => Err(Stop::Short(end)),
+      None => Err(Stop::Resume(None)),
     }
   }
 }

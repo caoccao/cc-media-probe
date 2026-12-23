@@ -18,7 +18,8 @@
 //! The fields of an H.264 `hrd_parameters()` (ITU-T H.264, sections E.1.2 and E.2.2), which the parser fills by value
 //! and the public record `H264HypotheticalReferenceDecoderDetails` holds.
 
-use super::super::entries::Entries;
+use super::super::constants::MOST_BUFFERS;
+use crate::details::parameter_sets::Entries;
 use crate::form_record::form_record;
 
 form_record! {
@@ -37,11 +38,11 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) coded_picture_buffer_size_scale: Option<u8>,
     /// `bit_rate_value_minus1` of each buffer read, a list written when empty (`json-output.md` section 5.2).
-    pub(crate) bit_rate_values_minus_one: Entries<u32>,
+    pub(crate) bit_rate_values_minus_one: Entries<u32, MOST_BUFFERS>,
     /// `cpb_size_value_minus1` of each buffer read, a list written when empty.
-    pub(crate) coded_picture_buffer_size_values_minus_one: Entries<u32>,
+    pub(crate) coded_picture_buffer_size_values_minus_one: Entries<u32, MOST_BUFFERS>,
     /// `cbr_flag` of each buffer read, whether the buffer runs at a constant bit rate, a list written when empty.
-    pub(crate) constant_bit_rate_flags: Entries<bool>,
+    pub(crate) constant_bit_rate_flags: Entries<bool, MOST_BUFFERS>,
     /// `initial_cpb_removal_delay_length_minus1`, five bits.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) initial_coded_picture_buffer_removal_delay_length_minus_one: Option<u8>,

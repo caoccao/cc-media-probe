@@ -30,8 +30,7 @@ impl BuildDetails for DtsHeader {
     let assets = charged(filled(&self.kept.assets), budget, DtsAsset::new)?;
     Ok(CodecDetails::Dts(DtsDetails::new(
       self.kept.values,
-      presentations,
-      assets,
+      (presentations, assets),
       Vec::new(),
     )))
   }

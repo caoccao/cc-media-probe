@@ -58,10 +58,10 @@ use super::escaping::Pattern;
 use super::links::MessageScan;
 use super::message::{Message, Rest, count_bit};
 use super::parser::H264Header;
-use super::rbsp::{Ending, Halt};
 use super::recovery::recovery_warnings;
 use super::suffixes::Named;
 use super::warnings::Warnings;
+use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt};
 use crate::details::h264::constants::{DELAY_LENGTH_BITS, LARGEST_BUFFER_COUNT_MINUS_ONE, SEQUENCE_IDENTIFIERS};
 use crate::details::h264::{H264HypotheticalReferenceDecoderValues, H264SequenceParameterSetFields};
 

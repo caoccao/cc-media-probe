@@ -20,9 +20,9 @@
 //! over the set's origin, so that a parser keeps sets of one origin in storage that it copies, without the origin's
 //! catch-all, and the public record keeps the origin as written, with one list of fields for both (R36).
 
-use super::super::decimal::Decimal;
 use super::H264HypotheticalReferenceDecoderValues;
-use super::origin_record::origin_record;
+use crate::details::parameter_sets::Decimal;
+use crate::details::parameter_sets::origin_record;
 
 origin_record! {
   /// The fields of one sequence parameter set NAL unit, in their order: its NAL unit header's `nal_ref_idc`, then

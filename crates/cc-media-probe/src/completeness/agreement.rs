@@ -22,6 +22,9 @@
 //!
 //! - **The kept reasons.** Each reason in `reasons` has the first reason of its part in the record, and a limit
 //!   reason among them names a limit that the record pairs with the part that it stopped first.
+//! - **Their order.** `reasons` keeps the order recorded, so a first reason that it holds leads those of its part, as
+//!   the review of revision 245 of plan Phase 4, task 8, asked, which read the record's first reason of the headers
+//!   counted as omitted and kept all the same, below another stream's (`first_reasons_lead`).
 //! - **The statuses.** A known part whose status records a shortfall has a first reason, and one whose status
 //!   records none has no first reason. A status of a newer version leaves its part open.
 //! - **The omitted reasons.** Each first reason that `reasons` lacks or changes was counted in `omitted_reasons`, on
@@ -50,6 +53,7 @@ use crate::constants::COMPANION_LIMITS;
 /// Whether the statuses, the reasons and the record of a completeness agree.
 pub(super) fn check_agreement(completeness: &Completeness) -> Result<(), &'static str> {
   let agree = kept_reasons_agree(completeness)
+    && first_reasons_lead(completeness)
     && statuses_agree(completeness)
     && omitted_at_least(completeness) <= completeness.record().omitted_reasons();
   if !agree {
@@ -121,23 +125,37 @@ fn statuses_agree(completeness: &Completeness) -> bool {
     .all(|(part, shortfall)| shortfall.is_none_or(|expected| expected == record.first_reason(part).is_some()))
 }
 
-/// The number of the record's first reasons that the kept reasons lack or change.
-fn first_reasons_not_kept(completeness: &Completeness) -> u64 {
+/// The record's first reasons that the kept reasons lack or change: those that do not lead their part's.
+fn first_reasons_lacking(completeness: &Completeness) -> impl Iterator<Item = &PartReason> {
   let mut first_kept: HashMap<&Part, &PartReason> = HashMap::with_capacity(completeness.reasons().len());
   for kept in completeness.reasons() {
     first_kept.entry(kept.part()).or_insert(kept);
   }
-  let not_kept = completeness
-    .record()
-    .first_reasons()
-    .iter()
-    .filter(|first| {
-      !first_kept
-        .get(first.part())
-        .is_some_and(|kept| kept.same_apart_from_detail(first))
-    })
-    .count();
-  u64::try_from(not_kept).unwrap_or(u64::MAX)
+  completeness.record().first_reasons().iter().filter(move |first| {
+    !first_kept
+      .get(first.part())
+      .is_some_and(|kept| kept.same_apart_from_detail(first))
+  })
+}
+
+/// The number of the record's first reasons that the kept reasons lack or change.
+fn first_reasons_not_kept(completeness: &Completeness) -> u64 {
+  u64::try_from(first_reasons_lacking(completeness).count()).unwrap_or(u64::MAX)
+}
+
+/// Whether each first reason that the kept reasons hold leads those of its part: they stand in the order recorded, so
+/// one that does not lead them was not kept, was counted among the omitted reasons, and stands nowhere among them. A
+/// part or a reason of a newer version is not compared, since only its version knows what tells two of them apart.
+fn first_reasons_lead(completeness: &Completeness) -> bool {
+  let lacking: HashMap<&Part, &PartReason> = first_reasons_lacking(completeness)
+    .filter(|first| !matches!(first.part(), Part::Unrecognized(_)) && !first.reason().is_newer())
+    .map(|first| (first.part(), first))
+    .collect();
+  !completeness.reasons().iter().any(|kept| {
+    lacking
+      .get(kept.part())
+      .is_some_and(|first| kept.same_apart_from_detail(first))
+  })
 }
 
 /// Whether an omitted reference's reason, the retained data or the working memory exhausted for a part that finds

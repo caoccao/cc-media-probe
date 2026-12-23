@@ -49,10 +49,12 @@ pub(crate) struct Context {
   pub(crate) packet_length: Option<usize>,
   /// Whether the call is the last, which whatever ends the stream while the parser still waits gives it first, a limit,
   /// the end of the input, a range that was unavailable or a source that failed, on the bytes that earlier calls
-  /// examined, which it reads as a call that the allowance cut reads them, so that a contradiction that they establish
-  /// is reported rather than lost to that end; a parser that judges nothing more there waits again (plan section 7.4,
-  /// "Bound on repeated work"; the maintainer's choice at the review of revision 237 of plan Phase 4, task 8; the
-  /// review of revision 238).
+  /// examined, and on those held after a wait for a structure's end, as far as the work units and the cap allow, which
+  /// it reads as a call that the allowance cut reads them, waiting for no structure's end, so that a contradiction that
+  /// they establish is reported rather than lost to that end; a parser that judges nothing more there waits again, and
+  /// one that passed bytes over there is called again for those after them, as after any call that the allowance cut
+  /// (plan section 7.4, "Bound on repeated work"; the maintainer's choice at the review of revision 237 of plan Phase
+  /// 4, task 8; the review of revision 238; the reviews of revisions 253 and 254 of task 9).
   pub(crate) last: bool,
 }
 
@@ -131,6 +133,17 @@ pub(crate) struct ParseResult<Header, Partial, Continuation> {
   /// more bytes than this one still reads on once the bytes held reach the total (plan section 7.4, "Bound on
   /// repeated work"). None where the call read all that it could of the bytes given.
   pub(crate) waited_at: Option<usize>,
+}
+
+impl<Header, Partial, Continuation> ParseResult<Header, Partial, Continuation> {
+  /// Whether the call was not final and still needs bytes of the same packet or stream.
+  pub(crate) fn waits_for_bytes(&self) -> bool {
+    matches!(self.outcome, Outcome::NeedsMoreBytes { .. })
+      && matches!(
+        self.consumption,
+        Consumption::Stream { .. } | Consumption::Packet { finished: false }
+      )
+  }
 }
 
 /// A codec's header parser, which the header assembler drives (plan section 7.4): a pure function of what the

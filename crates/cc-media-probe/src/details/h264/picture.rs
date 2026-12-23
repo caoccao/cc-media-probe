@@ -17,8 +17,8 @@
 
 //! One H.264 picture parameter set (ITU-T H.264, section 7.3.2.2), with where it was read.
 
-use super::accessors::{identifier_accessors, stored_accessors};
 use super::{H264ParameterSetOrigin, H264PictureParameterSetFields};
+use crate::details::parameter_sets::{identifier_accessors, stored_accessors};
 
 /// One picture parameter set NAL unit read, with where it was read (ITU-T H.264, sections 7.3.1 and 7.3.2.2): its
 /// fields as stored, each absent where the set's branch of the syntax does not read it or where a cut fell before it.

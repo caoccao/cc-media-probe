@@ -186,7 +186,7 @@ impl BuildDetails for MotionJpegHeader {
     })?;
     Ok(CodecDetails::MotionJpeg(MotionJpegDetails::new(
       self.values,
-      components,
+      (components,),
       Vec::new(),
     )))
   }

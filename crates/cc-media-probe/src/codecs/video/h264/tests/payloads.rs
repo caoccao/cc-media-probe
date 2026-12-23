@@ -28,9 +28,11 @@ use super::super::links::MessageScan;
 use super::super::message::{count_bit, ends_aligned};
 use super::super::{Binding, Format, H264Header};
 use super::builders::{coded_slice, decoder_sequence, joined, message, plain_sequence, sequence_unit};
-use super::support::{baseline_picture, byte_stream, codes, details, packet, prefixed, record, unit, units};
+use super::support::{
+  baseline_picture, byte_stream, codes, configuration, details, high_sequence, packet, prefixed, record, unit, units,
+};
 use crate::Limits;
-use crate::codecs::reading::{assemble, deliver, fits_status};
+use crate::codecs::reading::{Fields, assemble, deliver, faulty_from, fits_status, unstated};
 use crate::codecs::{Assembled, Framing};
 
 /// A picture parameter set NAL unit `identifier` that names sequence parameter set `sequence`.
@@ -168,6 +170,60 @@ fn a_payload_that_no_set_fits_is_malformed_beside_no_set() {
       .fold(0, |alignments, count| alignments | count_bit(count));
     assert_eq!(fit(None, room, alignments), expected, "{room} {tail:?}");
   }
+}
+
+#[test]
+fn a_unit_too_short_for_what_the_walk_reads_is_no_limits_to_hide() {
+  // The same units in a packet whose length comes late, of which the header storage holds no byte after their header
+  // byte, the fifth: the byte shows them malformed, with its warning (the review of revision 252 of plan Phase 4, task
+  // 9).
+  for sample in [
+    &[0x00, 0x00, 0x00, 0x03, 0x66, 0x00, 0x80][..],
+    &[0x00, 0x00, 0x00, 0x02, 0x07, 0x42],
+  ] {
+    let whole = assemble::<H264Header>(units(4), Framing::Packet, sample, &[sample], &Limits::new());
+    assert_eq!(whole.0, Assembled::Malformed);
+    assert_eq!(whole.1.sets.warnings.findings().count(), 1);
+    let singles: Vec<&[u8]> = sample.chunks(1).collect();
+    for pieces in [&[sample][..], &[&sample[..5], &sample[5..]], &singles] {
+      for held in 5..=sample.len() {
+        let storage = u64::try_from(H264Header::CHARGE.checked_add(held).unwrap()).unwrap();
+        let limits = Limits::new().with_header_bytes_per_stream(storage);
+        let (ending, fields) = unstated::<H264Header>(units(4), pieces, &limits);
+        assert_eq!(
+          (ending.unwrap(), fields),
+          whole,
+          "{sample:02x?} {} {held}",
+          pieces.len()
+        );
+      }
+    }
+  }
+}
+
+#[test]
+fn no_wait_for_the_rest_hides_a_fault_that_the_bytes_show() {
+  // A record of 31 sequence parameter sets, the first malformed within its fields, by the three bytes of 0 that no NAL
+  // unit holds, or of another type, or after one that is read, before the bytes that the others take at their fewest;
+  // and a sample whose first message's payloadSize runs past its unit, before that unit's end (the review of revision
+  // 253 of plan Phase 4, task 9).
+  let set = unit(3, 7, &high_sequence(0).trailed());
+  let forbidden = [0x67, 100, 0, 40, 0, 0, 0, 0, 0, 0x80];
+  let mistyped = [0x68, 100, 0, 40, 0, 0, 0, 0, 0, 0x80];
+  let format = configuration(Binding::RecordOnly);
+  let cases: [(&[&[u8]], usize); 3] = [
+    (&[&forbidden], 18),
+    (&[&mistyped], 9),
+    (&[&set, &mistyped], 8 + set.len() + 3),
+  ];
+  for (first, read) in cases {
+    let mut sets: Vec<&[u8]> = first.to_vec();
+    sets.resize(31, &set);
+    faulty_from::<H264Header>(format, &record(100, 0, 40, (&sets, &[]), &[]), read);
+  }
+  let mut sample = vec![0, 0, 0, 100, 6, 0, 250];
+  sample.resize(140, 0x55);
+  faulty_from::<H264Header>(units(4), &sample, 7);
 }
 
 #[test]

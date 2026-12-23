@@ -67,16 +67,16 @@
 //! 8).
 
 use super::activation::Activation;
-use super::constants::{
-  EMULATION_PREVENTION, FORBIDDEN_AFTER_ZEROS, LARGEST_ESCAPED_BYTE, PREFIX_ONE, PREFIX_ZEROS, UNIT_END_ZEROS,
-  UNIT_HEADER_BYTES,
-};
+use super::constants::{PREFIX_ONE, UNIT_END_ZEROS, UNIT_HEADER_BYTES};
 use super::links::MessageScan;
 use super::parser::{H264Header, Stage};
-use super::rbsp::{Ending, Halt};
 use super::slice::SliceFields;
 use super::unit::{Kind, UnitHeader, header};
 use crate::codecs::reading::{Fields, Record, Stop};
+use crate::codecs::video::parameter_sets::constants::{
+  EMULATION_PREVENTION, FORBIDDEN_AFTER_ZEROS, LARGEST_ESCAPED_BYTE, PREFIX_ZEROS,
+};
+use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt};
 use crate::details::h264::Chroma;
 use crate::utilities::ByteReader;
 

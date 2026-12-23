@@ -70,6 +70,7 @@ test('reads the targets of the fuzz workspace from its manifest', () => {
     'dv_codec',
     'ffv1',
     'h264_codec',
+    'h265_codec',
     'detection',
     'probe',
     'readers',

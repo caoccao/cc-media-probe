@@ -27,6 +27,10 @@ use crate::input::Budget;
 impl BuildDetails for OpusHeader {
   fn details(&self, bytes: &[u8], budget: &mut Budget, _stream: usize) -> Result<CodecDetails, Limit> {
     let mapping = self.span.keep(bytes, budget)?;
-    Ok(CodecDetails::Opus(OpusDetails::new(self.values, mapping, Vec::new())))
+    Ok(CodecDetails::Opus(OpusDetails::new(
+      self.values,
+      (mapping,),
+      Vec::new(),
+    )))
   }
 }

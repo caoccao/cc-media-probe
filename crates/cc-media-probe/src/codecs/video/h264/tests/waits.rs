@@ -30,7 +30,7 @@ use super::support::{
 use crate::Limits;
 use crate::codecs::reading::{Fields, Parser, assemble, deliver, fixture, unstated_work};
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
-use crate::details::h264::Decimal;
+use crate::details::parameter_sets::Decimal;
 
 /// The record of the fixture with the High-profile extension after its lists, 4:2:0 at 8 bits without an extension set:
 /// 45 bytes.
@@ -88,6 +88,34 @@ fn more_room_for_the_header_never_turns_a_parsed_header_into_a_limit() {
   for bytes_held in 33..=37 {
     let ending = deliver::<H264Header>(format, Framing::Stream, &bytes, &split, &room(bytes_held));
     assert!(matches!(ending, Assembled::Parsed(_)), "{bytes_held} {ending:?}");
+  }
+}
+
+#[test]
+fn a_first_byte_of_a_length_that_shows_the_unit_beyond_the_end_is_no_limits_to_hide() {
+  // The review of revision 247 of plan Phase 4, task 9: the high byte of the length of a record's sequence parameter
+  // set, and the first two of the four of a sample's first unit, each of a unit that runs past the known end.
+  let record = (
+    configuration(Binding::RecordOnly),
+    fixture("h264/configuration-record"),
+    6,
+  );
+  let sample = fixture("h264/sample");
+  for (format, mut bytes, place) in [record, (units(4), sample.clone(), 0), (units(4), sample, 1)] {
+    bytes[place] = 0x7f;
+    let room = |bytes: usize| {
+      let held = H264Header::CHARGE.checked_add(bytes).unwrap();
+      Limits::new().with_header_bytes_per_stream(u64::try_from(held).unwrap())
+    };
+    let singles: Vec<&[u8]> = bytes.chunks(1).collect();
+    for pieces in [&[bytes.as_slice()][..], &singles] {
+      let run = |limits: &Limits| deliver::<H264Header>(format, Framing::Packet, &bytes, pieces, limits);
+      let held = place.checked_add(1).unwrap();
+      assert_eq!(run(&room(held)), Assembled::Malformed, "{place}");
+      let work = Limits::new().with_work_units(u64::try_from(held).unwrap());
+      assert_eq!(run(&work), Assembled::Malformed, "{place}");
+      assert!(matches!(run(&room(place)), Assembled::Ended { .. }), "{place}");
+    }
   }
 }
 

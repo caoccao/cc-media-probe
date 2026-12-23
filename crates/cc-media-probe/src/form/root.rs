@@ -37,6 +37,10 @@
 //! version is: the record that holds it refuses a null, a repeated name and a value that JSON does not carry before
 //! that version, and its own body, read as a record, refuses the name of `serde_json`'s private map after the version
 //! error, as the table of `json-output.md` section 2 orders them (eighteenth review).
+//!
+//! It takes its map from the record that holds it as the format holds it, and wraps it once, as one read alone does,
+//! so that a record is read by the same code at whatever level it stands. Wrapped a second time, every type of a
+//! report would be checked twice in a document, and compiled again for it (revision 249 of the plan).
 
 use std::collections::HashSet;
 use std::fmt;
@@ -49,7 +53,7 @@ use serde::{Deserialize, Deserializer};
 
 use super::constants::{
   ARBITRARY_PRECISION_NAME, HOLDER_VERSION_LABEL, MISSING_VERSION_MESSAGE, NESTED_VERSION_MESSAGE,
-  NOT_JSON_VALUE_MESSAGE, OTHER_MAJOR_VERSION_MESSAGE, READER_VERSION_LABEL, ROOT_RECORD_EXPECTING,
+  NOT_JSON_VALUE_MESSAGE, OTHER_MAJOR_VERSION_MESSAGE, READ_ROOT_NAME, READER_VERSION_LABEL, ROOT_RECORD_EXPECTING,
   SCHEMA_VERSION_MEMBER, VERSION_TEXT_MESSAGE,
 };
 use super::held::HeldValue;
@@ -76,9 +80,13 @@ struct RootRead<Body>(PhantomData<Body>);
 impl<'input, Body: Deserialize<'input>> ScopedRead<'input> for RootRead<Body> {
   type Value = Rooted<Body>;
 
-  /// A root record read alone is read as one nested in no record, against this version's major.
+  /// A root record read alone, against this version's major.
   fn alone<Input: Deserializer<'input>>(self, deserializer: Input) -> Result<Rooted<Body>, Input::Error> {
-    self.within(deserializer, None)
+    deserializer.deserialize_any(RootVisitor {
+      nested: false,
+      holder: None,
+      body: PhantomData,
+    })
   }
 
   fn within<Input: Deserializer<'input>>(
@@ -86,17 +94,47 @@ impl<'input, Body: Deserialize<'input>> ScopedRead<'input> for RootRead<Body> {
     deserializer: Input,
     holder: Holder,
   ) -> Result<Rooted<Body>, Input::Error> {
-    deserializer.deserialize_any(RootVisitor {
+    let visitor = RootVisitor {
+      nested: true,
       holder,
       body: PhantomData,
-    })
+    };
+    deserializer.deserialize_unit_struct(READ_ROOT_NAME, visitor)
   }
 }
 
+/// The members of a root record before its version, in their order, each with its name where that is a string.
+type HeldMembers = Vec<(Option<String>, HeldValue)>;
+
 /// Reads a root record's map, version first, beside the version of the record that holds it, if any.
 struct RootVisitor<Body> {
+  /// Whether the record is read inside another read of the form, which is strict from the record's first member on.
+  nested: bool,
   holder: Holder,
   body: PhantomData<Body>,
+}
+
+impl<'input, Body: Deserialize<'input>> RootVisitor<Body> {
+  /// The members through the version, which each read holds or takes as any value.
+  fn through_version<Members: MapAccess<'input>>(
+    &self,
+    mut members: Members,
+  ) -> Result<(HeldMembers, SchemaVersion), Members::Error> {
+    let mut held = Vec::new();
+    loop {
+      let Some(name) = members.next_key::<HeldValue>()? else {
+        return Err(missing_version(&held, self));
+      };
+      let name = match name {
+        HeldValue::Text(name) if name == SCHEMA_VERSION_MEMBER => {
+          return Ok((held, version_of(members.next_value::<HeldValue>()?)?));
+        }
+        HeldValue::Text(name) => Some(name),
+        _ => None,
+      };
+      held.push((name, members.next_value::<HeldValue>()?));
+    }
+  }
 }
 
 impl<'input, Body: Deserialize<'input>> Visitor<'input> for RootVisitor<Body> {
@@ -112,19 +150,10 @@ impl<'input, Body: Deserialize<'input>> Visitor<'input> for RootVisitor<Body> {
   }
 
   fn visit_map<Members: MapAccess<'input>>(self, mut members: Members) -> Result<Rooted<Body>, Members::Error> {
-    let mut held = Vec::new();
-    let version = loop {
-      let Some(name) = members.next_key::<HeldValue>()? else {
-        return Err(missing_version(&held, &self));
-      };
-      let name = match name {
-        HeldValue::Text(name) if name == SCHEMA_VERSION_MEMBER => {
-          break version_of(members.next_value::<HeldValue>()?)?;
-        }
-        HeldValue::Text(name) => Some(name),
-        _ => None,
-      };
-      held.push((name, members.next_value::<HeldValue>()?));
+    let (held, version) = if self.nested {
+      self.through_version(StrictMap::new(&mut members, self.holder, false))?
+    } else {
+      self.through_version(&mut members)?
     };
     check_version::<Members::Error>(version, self.holder)?;
     let body = Body::deserialize(MapAccessDeserializer::new(StrictMap::with_names(
@@ -215,5 +244,65 @@ impl<'input, Members: MapAccess<'input>> MapAccess<'input> for ChainedMembers<Me
       Some(value) => seed.deserialize(IntoDeserializer::<Members::Error>::into_deserializer(value)),
       None => self.live.next_value_seed(seed),
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use serde::Deserialize;
+
+  use super::Rooted;
+
+  /// The body of a root record that holds another of its kind, as an error record holds a report.
+  #[derive(Deserialize)]
+  struct Body {
+    name: String,
+    inner: Option<Box<Rooted<Body>>>,
+  }
+
+  /// The names of the records of that text, the outermost first, or why it does not read.
+  fn names(text: &str) -> Result<Vec<String>, String> {
+    let mut next = Some(serde_json::from_str::<Rooted<Body>>(text).map_err(|error| error.to_string())?);
+    let mut names = Vec::new();
+    while let Some(Rooted { body, .. }) = next {
+      names.push(body.name);
+      next = body.inner.map(|inner| *inner);
+    }
+    Ok(names)
+  }
+
+  /// This compiles only while a record inside another is read by the code that reads one alone: were its map wrapped
+  /// once more at each level, the types of a record that holds its own kind would never end.
+  #[test]
+  fn a_record_that_holds_its_own_kind_is_read_by_one_reader_at_every_level() {
+    let text = r#"{"schema_version": "1.0", "name": "a", "inner":
+      {"name": "b", "inner": {"schema_version": "1.0", "name": "c"}, "schema_version": "1.0"}}"#;
+    assert_eq!(names(text), Ok(vec!["a".to_owned(), "b".to_owned(), "c".to_owned()]));
+    // Each record inside is held to the version around it, and read strictly before its version and after it.
+    let refused = |inner: &str, message: &str| {
+      let read = names(&format!(
+        r#"{{"schema_version": "1.0", "name": "a", "inner": {inner}}}"#
+      ));
+      assert!(
+        read.as_ref().is_err_and(|error| error.contains(message)),
+        "{inner}: {read:?}"
+      );
+    };
+    refused(r#"{"name": 1, "schema_version": "1.1"}"#, "version");
+    refused(r#"{"name": null, "schema_version": "2.0"}"#, "null");
+    refused(r#"{"name": "b", "name": "b", "schema_version": "2.0"}"#, "twice");
+    refused(r#"{"schema_version": "1.0", "name": null}"#, "null");
+    refused(r#"{"name": "b", "schema_version": "1.0", "name": "b"}"#, "twice");
+    refused(
+      r#"{"schema_version": "1.0", "name": "b", "schema_version": "1.0"}"#,
+      "twice",
+    );
+    refused(
+      r#"{"schema_version": "1.0", "name": "b", "$serde_json::private::Number": "1"}"#,
+      "private number",
+    );
+    refused("null", "null");
+    refused("[]", "sequence");
+    refused("1", "integer");
   }
 }

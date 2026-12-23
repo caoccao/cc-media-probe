@@ -17217,3 +17217,392 @@ The maintainer reviewed revision 244 as staged, with its plan and documents. The
 **Open.**
 
 - Revision 245 awaits the maintainer's review of part 8b. G4.1 remains open.
+
+## 2026-12-22 — Phase 4, task 8, part 8b: approval at revision 245
+
+The maintainer reviewed the whole plan at revision 245 (`1ec1998`), approved it, reopened no approved gate, and approved part 8b, and with it task 8, H.264. G4.1 stays open for tasks 9 and 10 and the checks of the whole phase. They passed 2,163 tests in release builds and changed no file. Their four findings held nothing; each names the gate or the phase before which it is to be resolved, and all four are fixed at revision 246.
+
+**The CI run of `1ec1998`** (51113553306). 23 of its 25 jobs passed. GitHub gave the other two, macOS's coverage and general checks, no runner within its time, and canceled them, as it did two macOS jobs of `c423516`; macOS's tests, without `zlib` and on current stable among them, passed. macOS's coverage last passed at `4432b93`: it failed on `a3b6760` with the stack overflow that revision 242 fixed, and was canceled on every push since.
+
+**Findings and fixes.**
+
+1. **A replacement was compared with the approved candidate, not with the published package** (P2, for G8.1). Where the registry holds another digest than the approved one, the package that people can have is not the candidate. The comparison that gives the replacement's number, and that its go/no-go shows, now fetches each spent version's package from the registry, which a yank leaves possible, and compares its SHA-256 with the index's checksum. The approved candidate's commit stands for it only where the digest is the approved one, or where no file of the unpacked package differs. Otherwise the API comparison takes the package itself as its baseline, and a scratch workspace that depends on it by path writes the JSON of every fixture. Since nobody approved those bytes, their differences are read first, and they are built only in a disposable machine or container without a credential; a package that cannot be compared counts as one that the replacement breaks (Appendix C.7, "A spent version", step 3).
+2. **A version given up before any upload lifted the promises of the one before it** (P2, for G8.1). The table gave the next patch version to any change once nothing had been uploaded, so that a break after a published `1.0.0` and an abandoned `1.0.1` became `1.0.2`. The number is now the lowest above the spent one that section 8.10 allows for what changed since each version published before it, the last completed release and every spent version since that reached the registry; a table of six cases shows it. Section 8.10, Phase 16 and `stability.md` section 1 follow.
+3. **A track of several sample descriptions did not say which one its header state describes** (P3, for Phase 6). The first question below. The first sample's description alone gives the stream's fields and its header state. Each later description in use keeps a header status of its own in the track's details, and where that is not final, discovery falls short for its reason, naming the stream, so that a stream can be `parsed` while the report is incomplete and `--strict` exits with 1 (Phase 6, tasks 7 and 8 and tests; `api.md` section 5.4; the field guide). Discovery holds the reason because a final header state has none of the headers, and because a protection that was not established is discovery's already. I added without asking that the first sample's description of every track is read before any later one, so that a later one never takes the budget of a stream's own header.
+4. **Reading took a first reason as omitted and kept at once** (P3, for G4.1). The record's first reason of the headers named stream 0, and `reasons` held it below stream 1's, with one reason omitted. `api.md` section 5.3 says that a first reason that does not lead its part's kept reasons was not kept, so that it can stand nowhere among them. The rule names no stream and no part, and the same report could be written of the tags or of discovery, so the fix is in the completeness, for every part (`first_reasons_lead`, `completeness/agreement.rs`), and a completeness read alone is checked too. A part or a reason of a newer version is not compared, since only its version knows what tells two of them apart. I did not make reading refuse a later reason that stands twice in a part other than the headers, since the contract states no such rule.
+
+**Choices.** I asked two rounds of questions, of four and three; the maintainer chose each recommended option:
+
+- the first sample's description decides the header state, and a later one's shortfall is discovery's, over a later one read from its configuration record alone, and over one state for every description in use;
+- task 9 in three parts: 9a H.265's parameter sets and configuration record, 9b its first access unit, 9c H.266; over two parts, and over one task;
+- H.265's primary set is the one that the first slice reaches, and the SEI message of active parameter sets is not read, over comparing its set with the slice's, and over judging it as deeply as H.264's buffering-period message;
+- ITU-T H.274 joins the approved sources now, through GS.2, over before Phase 12;
+- the two HDR10 messages are read, from the record and from the stream, over the record alone, and over neither;
+- the details keep the HRD parameters without their buffers' values, over every field;
+- the details keep as many parameter sets as the identifiers allow, 16, 16 and 64, whichever representation holds them, over H.264's rule.
+
+**GS.2.** ITU-T H.274, edition 01/2026, the one in force, is stored and in the manifest with its SHA-256. Finding F17 of the field guide says so; part 9c fills the gaps that it names.
+
+**Online checks.** Cargo's documentation of `cargo yank` and of the registry index; Semantic Versioning 2.0.0, items 3 and 6 to 9; the ITU's page of H.274's editions. ITU-T H.265 (01/2026), section 7.4.2.4.2, from the stored text. Appendix D has them.
+
+**Changed output.** None. Reading refuses one more form, which no probe writes.
+
+**Plan revision.** Revision 246 amends the status line; the lines of tasks 8 and 9; section 8.10; Phase 6, tasks 7 and 8 and tests; Phase 16; Appendix B.2, C.7 and D; and adds the paragraphs of the approval and of task 9's choices and Appendix E's row 246. `api.md` sections 5.3 and 5.4, `json-output.md` sections 7.2 and 10, `stability.md` section 1 and the field guide follow.
+
+**Verification.** The two new tests, of the review's case and of every part, fail against revision 245's reader and pass against this one. The library's tests 1,582 passed, serialization 411, golden 73, the public API surface 19, and the command line 52 and 28; coverage was 98.37% for the library, 97.54% for the CLI, and for the areas 98.87% codecs, 98.95% detect, 98.47% input, 98.50% registry, 100% tags and 98.22% utilities. The group `without-zlib` stopped at a Clippy lint in one of the new tests, a clone made only to build a slice; it and `general` passed after the fix, on the final text.
+
+**Open.**
+
+- Task 9, part 9a, comes next. The two macOS jobs of `1ec1998` that never got a runner run again with the next push. G4.1 remains open.
+
+## 2026-12-22 — Phase 4, task 9, part 9a: H.265's parameter sets and configuration record, revision 247
+
+Part 9a reads H.265's decoder configuration record, the header of a stream that has one, as the maintainer's choices of the same day set it out (revision 246, above). It has no gate; it is ready for the maintainer's review.
+
+**What it reads.** `codecs/video/h265/` reads the `HEVCDecoderConfigurationRecord` field by field, then its arrays. Each NAL unit is held whole behind its length, must be of its array's type, and is read where it is a video, sequence or picture parameter set of the base layer. The video parameter set is read through its timing. The sequence parameter set is read whole with its VUI, the common and sub-layer fields of its HRD parameters and the flags of its extensions; its scaling lists, its reference picture sets and the buffers of the HRD are read past. The picture parameter set gives its two identifiers. The first mastering display and the first content light level message of the record's SEI NAL units give the two HDR10 fields.
+
+**What it gives.** The details keep the record, the header of each array, the first 16 video, 16 sequence and 64 picture parameter sets with where each was read, a count of the others, and both messages as stored. The normalized fields come from the sequence parameter sets where every one agrees and the record alone holds them, as for `hvc1`; the record declares the profile, tier, level, bit depth and chroma format otherwise. A profile is named by the constraint flags of Tables A.2, A.3, A.5 and A.7.
+
+**Shared with H.264** (R36). `codecs/video/parameter_sets/` holds the raw byte sequence payload, the reading of fields as they are kept, the NAL units of a record behind their lengths, the video signal of a VUI, the normalized chroma format, window, bit depth, aspect ratio and color, the agreement of the candidates with one another and with the record's declared values, and what a header of either codec gives the shared traits: its mapping through the sets that are read again, and its place among a record's units. `details/parameter_sets/` holds the accessors, the decimal text, the lists of a fixed size, the walk over a set's fields, with the fewest bits that the fields not read take, and the form of a stored record. H.264's reader uses them, and its tests, its fixtures and its expectations are unchanged. The constructor of every codec's details takes its records and its lists as one tuple each, since H.265's have nine in all.
+
+**Found while testing.**
+
+- The count of the fewest bits that a sequence parameter set still takes read a sub-layer whose first flag was not read yet as one without a fixed rate, whose branch is a bit longer than one with it, so that valid sets were malformed for want of a bit. A value not read now takes the branch of the fewest bits there too.
+- Reading took a field after the count that stops the reader, as a `maximum_sub_layers_minus_one` of 7 with a field after it. The walk over a set's fields now marks such a value itself, for each of the five counts, and nothing may stand after it.
+- The first fuzz run found, after 1,329 inputs, a set whose first bytes already break the syntax of a NAL unit: it gives no field, not even a header field as H.264's sets do, and the rules of the details refused the set that the reader then lists with its origin alone. Such a set now stands as the last of its list, beside a malformed or a cut header.
+- A set beyond those that the details keep gave no warning of its own fields. Every set read is now judged, kept or counted, as H.264's are.
+
+**Chosen without asking,** each open at this review: the picture parameter set through its identifiers alone; the sub-layers' own profiles and levels read past; the header of every array kept; a SEI NAL unit that breaks its syntax gives a warning and leaves the header as it is; the 3D, screen content coding and reserved extensions not read; and the bytes after the record among the details' own members.
+
+**Online checks.** None beyond revision 246's: the part follows the stored texts of ITU-T H.265 (01/2026) and the committed description of ISO/IEC 14496-15. Appendix D names the clauses.
+
+**Changed output.** None: no format reports an H.265 stream yet. `CHANGELOG.md` lists the new kind of details under "Added".
+
+**Plan revision.** Revision 247 amends the status line, task 9's line and milestone 4A's row of H.265, and adds the paragraph of part 9a and rows to Appendices D and E. `api.md` section 11.6, `json-output.md` section 8.12, the field guide's column of H.265, `limits.md` section 8, `test-kit.md` sections 6.1 and 6.4 and `spec-map.md` follow.
+
+**Verification.** The four groups of `node scripts/check.ts` pass on the final text. The library's tests 1,626 passed, 44 of them H.265's own, serialization 420, golden 73 with the new fixture, the public API surface 20, and the command line 52 and 28; coverage was 98.39% for the library, 97.54% for the CLI, and for the areas 98.99% codecs, 98.95% detect, 98.47% input, 98.50% registry, 100% tags and 98.22% utilities. The published build without a feature, with `serde` and with every feature, and the library for Windows, have no lint. `cargo deny` passes in both workspaces. After the fix of its finding, the fuzz target `h265_codec` ran 2,768,667 inputs in five minutes without another, and 3,108,460 in five minutes on the final text, whose shared code the duplicate check had moved since. The first run of `general` named nine pieces that H.264's and H.265's readers each held, and a module that the specification map lacked; each piece is now written once.
+
+**Open.**
+
+- The maintainer's review of part 9a. Part 9b, H.265's first access unit and activation, comes after its approval, then 9c. G4.1 remains open.
+
+## 2026-12-22 — Phase 4, task 9, part 9a: the maintainer's review of revisions 246 and 247, fixed at revision 248
+
+The maintainer reviewed all 179 pending files, found the architecture that H.264 and H.265 share sound, and found nine issues, six of priority 2 and three of priority 3. All nine hold. No question was needed.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The mapping reserved a list of normalized fields, 18,688 bytes for 16 sets, that no budget saw | The list is gone. The mapping derives each candidate's fields from the set that the details keep, one set at a time, while the candidates are compared |
+| 2 | A progressive and an interlaced candidate gave `Progressive` without a diagnostic | The scan type is the eleventh field on which candidates must agree, named `scan_type` in the diagnostic. A test compares two sets that differ in every field and reads all eleven names |
+| 3 | A valid multilayer sequence parameter set made the record malformed | A unit takes its header alone at its fewest until its header shows its layer. ITU-T H.265 section F.7.3.2.2.1 gives a multilayer set a shorter syntax, and section 7.4.2.2 has decoders ignore everything after a `nuh_layer_id` of 63, so that no longer minimum holds for every layer. A set of the base layer then takes the fewest bytes of its syntax |
+| 4 | Sizes of 0, or of no multiple of the smallest coding block, became normalized values | Both sizes are withheld with the warning `h265.picture_size`; the details keep the values as stored |
+| 5 | A limit after the first byte of a unit's header hid the `forbidden_zero_bit` that the byte showed | The header is judged at each of its bytes. The same wait hid a contradiction in the first byte of a unit's length, in H.264's records and samples too, and of an array's count of units, so that each is judged at each byte as well, and each byte is examined once |
+| 6 | Revision 246's reason of discovery for a later sample description could not name the per-stream header limit | The limit can stop discovery. The recorder and the reader follow one table (`LIMIT_SCOPES`), which gained the part; `api.md` sections 4.5, 5.4 and 13, `json-output.md` and plan section 7.5 say so |
+| 7 | A second message of a kept type was not read, so that its fault went unseen | Every message of the two types is read whole, kept or not |
+| 8 | Reading took bytes after a record cut at its version, and a message beside a record of another version | `unread_bytes` needs a record read whole, and a record that its reader stopped at the version of stands alone. The same rule refuses, beside a record not read whole, a set of the stream's own data, more sets than the arrays' units, and a message without an array of SEI NAL units; and a count of 0 |
+| 9 | Phase 6 did not require the first-sample lookup for `hvc1` | Required for every H.265 track, with the states that an `avc1` track has where its first sample is not read, and tests of an `hvc1` track whose record holds two sets; for Matroska's and FLV's tracks too |
+
+**Found while fixing.** An array whose count of units the known end contradicts at its first byte was kept where the end was not known yet, and not where it was. The walk now waits for the room of the least count that the byte allows, so that every delivery keeps the same arrays. The test that changes each byte of a record and compares every delivery left out the counts of units until now, and covers them since.
+
+**A crash of the maintainer's machine.** While my command built and ran these tests, the machine's 64 GB were used up, and it had to be reset. macOS recorded no process for it; the measurements since, one build at a time under a guard that kills it at a limit of memory, show the cause in the builds. The tests themselves are small: the library's peak at 72 MB together, H.265's at 9 MB. Compiling them is not: one `rustc` takes 6.3 GB for the library's tests and more than 12 GB for `tests/serialization`, whose code comes to 38 million lines of LLVM IR in 415,000 functions, and my command built both at once with Cargo's default of 16 jobs. A type asks at run time whether it is read alone or inside another read (`form/alone.rs`), so that both ways are compiled at every level of nesting, and the one for a type alone wraps the reader in `Strict` again, up to six deep, though it never runs there. Each wrapping is compiled for each source that the tests read from, so that H.265's sequence parameter set alone is compiled 76 times. The target took more than 8 GB without H.265's tests too, so that each new kind of details adds to it.
+
+- **The maintainer's limit.** All testing together takes at most 4 GB of memory, by the maintainer's instruction of the same day, which `CLAUDE.md` now holds as a rule. The guard kills a run at 3.4 GB, whatever it was asked for, and gives Cargo one job; what does not fit is not run on the maintainer's machine. The library's tests, the golden tests, `tests/serialization`, the documentation and the coverage build do not fit today.
+- **Changed in the tests.** The tests' own reader (`self_describing.rs`) gives `serde_json`'s error rather than Serde's, whose second type compiled the whole model again for each source that the library holds values in: the target's `rustc` went from 12.3 GB to 10.4 GB and its build from 333 to 270 seconds. The test of a chain of 200,000 tags held a JSON value of every node to write its text, 812 MB; it writes each node as it makes it, at the same depth.
+- **Left to the maintainer.** The wrappings that never run belong to the strict reader that Phase 2 approved. A scope told at compile time, or one erased type of reader below the first level, would leave them out, for every program that reads the JSON form with Serde too. I tried neither. It is a change of approved code, so it waits for the maintainer's word; until then neither target builds within the limit.
+
+**Online checks.** None: the fixes follow the stored text of ITU-T H.265 (01/2026), whose clauses Appendix D names, and the committed description of ISO/IEC 14496-15.
+
+**Changed output.** None: no format reports an H.265 stream yet, and H.264's readers, which no format of a published build uses yet, give the same fields.
+
+**Plan revision.** Revision 248 amends sections 7.4 and 7.5, Phase 5, tasks 7 and 8, Phase 6, task 8, and its tests, Phase 13, task 1, the status line, task 9's line and Appendices D and E, and adds the paragraph of the review. `api.md` sections 4.5, 5.4, 11.6 and 13, `json-output.md` and the field guide's rows of the sizes follow.
+
+**Verification.** The groups `tests` and `without-zlib` of `node scripts/check.ts` passed on the final code before the limit was set, under the guard, with peaks of 12.7 and 11.1 GB: the library's tests 1,636, serialization 423, golden 73, the public API surface 20, the command line 52 and 28, the doc tests 243 and 56, and the sweeps 1,432,356 probes. Within the limit, every step of `general` but the documentation passes, each run alone after the script had stopped there; the published build without a feature, with `serde` and with every feature, and the library for Windows, have no lint; `cargo deny` passes in both workspaces; and `h265_codec` ran 938,855 inputs and `h264_codec` 148,187, in 90 seconds each, without a finding. The script `fuzz.ts` does not fit, since its seed check builds the golden tests, so that the two targets ran from the corpus on disk, whose seeds the golden tests check in `tests`.
+
+**Not run: the documentation build and `coverage`.** Neither fits in the limit. `rustdoc` for the library reached 3.4 GB within three seconds and was stopped; revision 248 adds no link to the documentation, and revision 247's built without a warning. The maintainer set the limit while `coverage` ran, and it was stopped at once, at 7.3 GB: the coverage of revision 248 is not measured, and revision 247's was 98.39% for the library and 97.54% for the CLI. CI runs both with the next push.
+
+**Open.**
+
+- The maintainer's review of revision 248. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
+- The coverage and the documentation build of revision 248, from CI.
+- Whether the strict reader's wrappings that never run are taken out, and when.
+
+## 2026-12-22 — The strict reader of the JSON form, compiled once for each type, revision 249
+
+The maintainer read in the report of revision 248 that the compiler builds each type of the JSON form again at every level of nesting, called that wrong, as the memory of 6.3 GB for the library's tests, and asked for it to be fixed.
+
+**The cause.** A type asks the deserializer that it is given whether a read of the form is under way, with a newtype request of a reserved name. A format answers with itself, and the type then wraps it in `Strict`. `Strict` answered with an enum, but compared the name at run time and gave any other newtype its value, so that the compiler also built, for every type, the answer of a format given by `Strict`: the type wrapped `Strict` in `Strict`, and each type inside it did so again. No read took that way.
+
+**The fix,** in `form/strict/`, `form/scope/read.rs` and `form/root.rs`:
+
+- `Strict` answers that request alone. No type of the form is a newtype of Serde's derive, and one would now fail with a message.
+- A root record inside another took its map from `Strict` and wrapped it a second time, so that a report in a document was read by two strict readers, one in the other, and compiled for both. It now asks for the map as the format holds it, reads the members before its version strictly as before, and wraps the map once, as a record read alone does.
+- The answer to the request gave the version and the deserializer through one function, so that every type was compiled to read itself from the version's text. They are the name and the value of a member now, which Serde reads through two.
+
+What the reader accepts and refuses, and its messages, are unchanged: the 423 serialization tests pass as they were.
+
+**What keeps it so.** Two tests read a type, and a root record, that hold their own kind. Were a level wrapped again, their types would never end, so that the tests compile only while each level is read by one reader.
+
+| Build, in release | Before | Now, with one job |
+|---|---|---|
+| The library's tests | 6.3 GB, 148 s with four jobs | 2.4 GB, 185 s |
+| `tests/serialization` | 12.3 GB, 333 s with three jobs | 1.7 GB, 159 s |
+
+The library's test build generated 10.3 million lines of LLVM IR after the first of the three changes alone, 54% of them the strict reader's. Values held before a version are a source of their own, for which each type is compiled once more, which follows from the maintainer's choice of 2026-11-23 to hold only what comes before the version.
+
+**A documentation folder that only grew.** The documentation build passed 3.4 GB at revision 248, whose entry above lays it to `rustdoc` reading the library; that is wrong. The library takes 0.7 GB, and the whole workspace 1.1 GB, in an empty folder. `rustdoc` merges what it writes into the search index that it finds in `target/doc`, which grew by some 250 KB with every run and had reached 83 MB since 2026-11-21, and it reads that index whole. The documentation step of `node scripts/check.ts` now empties the folder first, with `cargo clean --doc`.
+
+**Verification.** On 2026-12-23, each under the guard, with one Cargo job:
+
+| Check | Peak | At revision 248, with up to three jobs |
+|---|---|---|
+| `tests` | 2.5 GB | 12.7 GB |
+| `without-zlib` | 2.5 GB | 11.1 GB |
+| `coverage` | 2.7 GB | stopped at 7.3 GB |
+| `general`, the documentation among it | 1.9 GB | stopped past 3.4 GB |
+
+All four groups pass: the library's tests 1,638, serialization 423, golden 73, the public API surface 20, the command line 52 and 28, the doc tests 243 and 56, and the sweeps 1,432,356 probes. Coverage is 98.39% for the library and 97.54% for the CLI, and for the areas 99.01% codecs, 98.95% detect, 98.47% input, 98.50% registry, 100% tags and 98.22% utilities, which measures revision 248 too. The published build without a feature, with `serde` and with every feature, and the library for Windows, have no lint; `cargo deny` passes in both workspaces; and `node scripts/fuzz.ts`, whose seed check did not fit before, ran `h265_codec` for 618,959 inputs and `values`, whose inputs are values of the JSON form, for 1,017,490, a minute each, without a finding, at a peak of 3.0 GB.
+
+**Changed output.** None.
+
+**Plan revision.** Revision 249 adds the paragraph of the reader's compile to Phase 4 and its row to Appendix E; `api.md` section 12, "Alone or nested", says that each type is compiled once for each source.
+
+**Open.**
+
+- The maintainer's review of revisions 248 and 249. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
+
+## 2026-12-23 — Phase 4, task 9, part 9a: the maintainer's second review, of revisions 248 and 249, fixed at revision 250
+
+The maintainer found the previous nine findings addressed and nine new ones, five of priority 2 and four of priority 3. All nine hold. No question was needed.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | High tier at level 3.1 and Main tier at level 8.5 became normalized values | Such a tier gives none, with the warning `h265.tier`, or `h265_configuration.tier` for the record, and the level stands. The record declares neither a tier nor a level that ITU-T H.265 section A.4.1 forbids beside the one that the sets give, so that no fallback joins such a pair |
+| 2 | A reserved `general_profile_idc`, such as 31, hid the record's valid profile | A profile that Annex A reserves gives none, with `h265.profile` or `h265_configuration.profile`, and the record's stands. A set and a record are judged by one module, `codecs/video/h265/conformance.rs` |
+| 3 | A light level payload with a zero byte after its fields was accepted, and the messages after it | What follows a payload's fields ends with `payload_bit_equal_to_one` in its last byte (section D.2.1); otherwise the message and those after it are not kept, with `h265.supplemental_message` |
+| 4 | A sequence parameter set that announces the 3D or the screen content coding extension and ends at once was parsed | The two take 16 and 5 bits at their fewest, which the bits after the flags must hold |
+| 5 | A picture parameter set with a malformed ending was read as whole | Every reader that leaves the last fields of a set unread asks whether its unit ends as a NAL unit does: the picture parameter set, both deferred ends of the video parameter set and that of the sequence parameter set |
+| 6 | Reading took a set of the origin `sample` before one of the record's | The record's sets come first in each list. H.264 and H.265 share the rule (`details/parameter_sets/order.rs`) |
+| 7 | Reading took a set omitted, or a later array, after the set that stopped the record's reader | No set of its kind is omitted beside a set cut or malformed, and the array of one that the record gave is the last, of its type and of a unit at least |
+| 8 | Reading took one of the two masks of the sub-layers alone | Both or neither, for the video and the sequence parameter set |
+| 9 | Phase 16 chose `1.0.1` for a replacement that Appendix C.7 makes `2.0.0` | The comparison with the package that the registry holds comes first, and the number and the gates follow from it and from what the window left. Phase 8 had the same gap: G8.1 is repeated where the next version differs from what it froze or from what the registry holds |
+
+**Found while fixing.** A video parameter set that states HRD parameters and ends at once was parsed too, as the sets of finding 4. The structures now take their fewest bits: 7 for one of one sub-layer, with `vps_extension_flag`.
+
+**Chosen without asking,** each open at this review:
+
+- A tier and a level that cannot stand together withhold the tier alone. Section A.4.1 states its rule of `general_tier_flag`, and has decoders ignore the flag at level 8.5.
+- A combination of the constraint flags that Tables A.2, A.3, A.5 and A.7 reserve, beside the identifiers 4, 5, 9 and 11, gives no profile, as a reserved identifier does. Section 3.139 gives both the same meaning, "shall not be used". Revision 247 gave the identifier without a name; the details still keep it.
+- The identifiers 6, 7, 8, 10, 12, 13 and 14, which Annexes G to I specify for the layers of a multilayer stream, give no profile for the base layer, whose section 7.4.4 names Annex A alone.
+- H.264's reader is left as it is. A `profile_idc` that its specification reserves still gives a code without a name, and so takes the place of the record's profile. `api.md` section 11.5, approved with task 8, says that a primary set always gives its profile, so that a change there needs the maintainer's word.
+
+**Online checks.** None: the fixes follow the stored text of ITU-T H.265 (01/2026), whose clauses Appendix D names.
+
+**Changed output.** None: no format reports an H.265 stream yet.
+
+**Plan revision.** Revision 250 amends the status line, task 9's line, Phase 8, Phase 16, Appendix C.7 and Appendices D and E, and adds the paragraph of the review. `api.md` section 11.6, `json-output.md` section 8.12, the field guide's rows of the profile, the level and the tier, and `spec-map.md` follow.
+
+**Verification.** On 2026-12-23, each under the guard, with one Cargo job: `general` passes at a peak of 1.5 GB, `tests` and `without-zlib` at 2.5 GB and `coverage` at 2.7 GB. The library's tests 1,647 passed, 9 of them new, serialization 426 with 3 new ones, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56. The serialization tests of the record around the sets have a file of their own, `h265_record.rs`, since `h265.rs` would have passed 500 lines. Coverage is 98.39% for the library and 97.54% for the CLI, and for the areas 99.02% codecs, 98.95% detect, 98.47% input, 98.50% registry, 100% tags and 98.22% utilities. The published build without a feature, with `serde` and with every feature, and the library for Windows, have no lint; `cargo deny` passes in both workspaces; and the fuzz target `h265_codec` ran 630,047 inputs in a minute without a finding.
+
+**Open.**
+
+- The maintainer's review of revision 250. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
+- Whether H.264's reader withholds a reserved `profile_idc` too.
+
+## 2026-12-23 — Phase 4, task 9, part 9a: the maintainer's third review, of revision 250, fixed at revision 251
+
+The maintainer found the previous nine findings addressed and nine new ones, five of priority 2 and four of priority 3. All nine hold. I asked three questions, on findings 7 and 8 and on the point of H.264 that revision 250 had left open.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Reading took `configuration_record: {}` beside sets that the record would have given | A configuration record holds its version, the first field, without which no reader gives one: it is refused, alone and in the details. H.264's record had the same gap; AV1's already needs its marker bit |
+| 2 | `matrix_coeffs` 0 beside 4:2:0 chroma became the normalized matrix | The matrix coefficients that ITU-T H.265 section E.3.1 forbids are withheld, with the warning `h265.matrix_coefficients`, and the color's other components stand. The same clause forbids 8 beside some bit depths and 12 and 13 beside some primaries, which are judged too |
+| 3 | A sample aspect ratio of 8:6 became 4:3 without a warning | `sar_width` and `sar_height` that are not relatively prime give no ratio, with `h265.aspect_ratio`; where either is 0 the ratio is unspecified, as before, without a warning. The details keep both numbers |
+| 4 | Level 8.5 with `general_tier_flag` 1 gave the High tier | Level 8.5 has no tier: section A.4.1 has decoders ignore the flag there. A flag of 0, which it reserves, still warns, `h265.tier`. The record's tier does not stand beside the set's level 8.5, nor the record's level 8.5 beside the set's tier |
+| 5 | A mastering display whose two luminances are 50,000 gave 5 candelas per square meter for both | The minimum is withheld, with `h265.mastering_display`, and the maximum stands (section D.3.28) |
+| 6 | Main 10 with every compatibility flag clear gave no warning | Flags without the one of `general_profile_idc`, or with one of an identifier that no annex specifies, 0 and 15 to 31, give `h265.profile_compatibility`, or `h265_configuration.profile_compatibility` for the record (section 7.4.4). The profile stands |
+| 7 | The plan had any set omitted leave the candidates incomplete, and the code a sequence parameter set alone | The code stands, and the plan, `api.md` section 11.6 and the diagnostic's message follow it (the first choice below) |
+| 8 | Phase 16 let `2.0.0` remove a function that only an uploaded `1.0.0` exposed, against the stability guide | A removal waits for its deprecation there too (the second choice below): Phase 16, Appendix C.7, "A spent version", step 3, section 8.10 and `stability.md` section 2.3 |
+| 9 | The log's entry of revision 250 was staged with a placeholder for its verification | The entry held its results at the end of that session, after the tree had been staged. An entry is now written to the log only once its results stand, so that no placeholder can be staged |
+
+**The maintainer's choices,** on 2026-12-23:
+
+| Question | Choice | Alternative |
+|---|---|---|
+| Which omitted sets leave H.265's candidates incomplete | Sequence parameter sets alone, as for H.264, since they alone give a normalized field. In 9b a slice that names a picture parameter set identifier of which a set was not kept establishes no primary set | Any kind, as the plan had said since the choices for task 9 |
+| How the replacement of a withdrawn version drops an item that only that version exposed | It deprecates the item first, and a later breaking release removes it: `1.1.0` and then a major version after an uploaded `1.0.0`, `0.2.0` and `0.3.0` at the earliest after an uploaded `0.1.0` | An exception in the stability guide, by which the item goes at once in the next version that may break |
+| Whether H.264 gives a profile for a reserved `profile_idc` | None, with `h264.profile`, or `h264_configuration.profile` for the record, so that the record's valid profile stands, declared; the details keep the number | The number without a name, as approved with task 8 |
+
+**Found while fixing.** H.264's section E.2.1 states the rules of findings 2 and 3 in the same words, and its sets are read by the same code (R36), so they follow them too, with `h264.matrix_coefficients` and `h264.aspect_ratio`. H.264's warnings, one bit each, had filled their 16 bits and take 32 now. Some comment lines of revisions 247 to 250 were longer than 120 columns and are wrapped.
+
+**Chosen without asking,** each open at this review:
+
+- Where a clause forbids a value beside another, the value that it states its rule of is withheld and the other stands, as revision 250 did for a tier beside its level: the minimum luminance beside the maximum of 50,000, and the matrix coefficients beside the chroma format, the bit depths or the primaries.
+- The profile stands beside compatibility flags that contradict it, since section A.3 has conformance indicated by `general_profile_idc` or by the flag.
+- An H.264 `level_idc` that names no level gives none beside a reserved profile too, with `h264.level`: 9 and 11, which name level 1b or 1.1 by the profile, and a number that Table A-1 lacks. Each gave a number without a name, which hid the record's level as the profile's did.
+
+**Online checks.** [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): a minor version "MUST be incremented if any public API functionality is marked as deprecated" (7), and before a removal in a major release "there should be at least one minor release that contains the deprecation". The other fixes follow the stored texts of ITU-T H.265 and ITU-T H.264, whose clauses Appendix D names.
+
+**Changed output.** None: no format reports an H.264 or an H.265 stream yet.
+
+**Plan revision.** Revision 251 amends the status line, task 9's line and its choices, section 8.10, milestone 4A's table, Phase 16, Appendix C.7 and Appendices D and E, and adds the paragraph of the review. `api.md` sections 11.5 and 11.6, `json-output.md` sections 8.11 and 8.12, the field guide's rows of the profile, the level and the tier, the pixel aspect ratio, the color and the mastering display, and `stability.md` section 2.3 follow.
+
+**Verification.** On 2026-12-23, each under the guard, with one Cargo job: `general` passes at a peak of 1.9 GB, `tests` at 2.5 GB, `without-zlib` at 2.4 GB and `coverage` at 2.7 GB. The library's tests 1,655 passed, 8 of them new, serialization 428 with 2 new ones, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56. One new test holds every matrix code point beside every chroma format, six pairs of bit depths and nine primaries, and another every extended ratio of 0 to 40 by 0 to 40. Coverage is 98.42% for the library and 97.54% for the CLI, and for the areas 99.03% codecs, 98.95% detect, 98.47% input, 98.50% registry, 100% tags and 98.22% utilities. The published build without a feature, with `serde` and with every feature, and the library for Windows, have no lint; `cargo deny` passes in both workspaces; and the fuzz targets `h265_codec` and `h264_codec` ran 578,702 and 97,897 inputs in a minute each without a finding, at a peak of 3.0 GB, the compiler's. CI has not run on revisions 246 to 251.
+
+**Open.**
+
+- The maintainer's review of revision 251. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
+
+## 2026-12-23 — Phase 4, task 9, part 9a: the maintainer's fourth review, of revision 251, fixed at revision 252
+
+The maintainer found the previous nine findings addressed and nine new ones, two of priority 2 and seven of priority 3. All nine hold. I asked one question, on finding 8.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Both source scan flags at 1 beside a `frame_field_info_present_flag` of 0 gave 60000/1001 without a warning | ITU-T H.265 section E.3.1 forbids the pair: no frame rate, with `h265.frame_field_information`. The clause states two rules more, a `field_seq_flag` of 1 beside the same 0, and beside a `general_frame_only_constraint_flag` of 1, which warn alike |
+| 2 | A monochrome set of 12 bits with a chroma depth of 17 took the record's 10 bits | A monochrome set has luma's depth alone, which stands, while the chroma field warns, `h265.bit_depth`. H.264's sets and its record share the rule and its code, and so the fix |
+| 3 | Two HDR10 messages of a kind that differ gave no warning | Every later message of a kind is compared with the first, in the same NAL unit or in another one of the record; one that differs warns, `h265.messages_disagree`, once, and the first stands (sections D.3.28 and D.3.35) |
+| 4 | A sequence parameter set of two bytes lost the warning of its header's `TemporalId` | The header is kept, and gives its warning once the record holds the unit's end and the fewest bytes after it, as H.264's samples do, so that a record whose end cuts the unit gives none in any delivery. No set joins the details |
+| 5 | A nesting flag of 0 beside one temporal sub-layer gave no warning | `h265.temporal_nesting`, for a video and a sequence parameter set (sections 7.4.3.1 and 7.4.3.2.1) |
+| 6 | Reserved constraint bits gave no warning, and a video parameter set's profile, tier and level none at all | The bits that the syntax of section 7.3.3 reserves, by the profile and the compatibility flags alike, warn, `h265.reserved_constraint_bits`, or `h265_configuration.reserved_constraint_bits` for the record, and the profile stands, since decoders ignore them. A video parameter set is judged by the same module, with the codes of a sequence parameter set |
+| 7 | A duration beyond 2,047 warned only where a rate would have come from it | Every sub-layer's is judged, `h265.timing`, whatever the picture structures say (section E.3.2) |
+| 8 | A spent maintenance release beside a later minor version left no number for its replacement | The replacement restores the line (the choice below): Appendix C.7, "A spent version", step 3, section 8.10 and `stability.md` section 2.3 |
+| 9 | The status line ended part 9a with its second review | It names the third and the fourth |
+
+**The maintainer's choice,** on 2026-12-23:
+
+| Question | Choice | Alternatives |
+|---|---|---|
+| What replaces a withdrawn `1.0.1` that exposed a function by accident, where `1.1.0` exists | `1.0.2` restores the line: what `1.0.0` holds, with the fixes. The one exception to a removal's deprecation, confirmed at GS.6 item by item, and named in the changelog and in the withdrawn release's notes | `1.0.2` keeps the function, deprecated, and `1.2.0` adds it, deprecated too, until a later major version; or no `1.0.2`, the fix shipping in the newest line alone |
+
+**Chosen without asking,** each open at this review:
+
+- A video parameter set whose `vps_base_layer_internal_flag` is 0 warns of no profile, tier or level: section F.7.4.4 has decoders ignore its `profile_tier_level( )` there.
+- A duration beyond its range in a lower sub-layer leaves the frame rate, which the highest sub-layer's gives.
+- The restored line covers more than the finding's case, since the same number is missing for each: an item that the spent version lost or changed, its options, and its serialized form.
+- What stays unjudged: the reserved bits of the sub-layers' own profiles, which are read past with them, and what one set asks of another, such as a video parameter set's nesting flag of the sequence parameter sets that refer to it, which only the first picture's activation joins, and, as for H.264, the range of a field that the details alone keep, such as a transform block's size or a motion vector's limit.
+
+**Online checks.** [Semantic Versioning 2.0.0](https://semver.org/): a patch version holds "only backward compatible bug fixes" (6), new functionality takes a minor version (7), and after a release that broke the rules, the next one "corrects the problem and restores backward compatibility" (the FAQ). The other fixes follow the stored text of ITU-T H.265 (01/2026), whose clauses Appendix D names.
+
+**Changed output.** None: no format reports an H.264 or an H.265 stream yet.
+
+**Plan revision.** Revision 252 amends the status line, task 9's line, section 8.10, Appendix C.7 and Appendices D and E, and adds the paragraph of the review. `api.md` section 11.6, the field guide's rows of the profile, the frame rate, the bit depth and the mastering display, and `stability.md` section 2.3 follow.
+
+**Verification.** On 2026-12-23, each under the guard, with one Cargo job: `general` passes at a peak of 2.0 GB, `tests` and `without-zlib` at 2.5 GB and `coverage` at 2.7 GB. The library's tests 1,664 passed, 9 of them new, serialization 428, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56. One new test holds each of the 48 constraint bits beside every profile and beside the compatibility flags that change what the syntax reserves, and another every combination of the source scan flags, `general_frame_only_constraint_flag`, `field_seq_flag` and `frame_field_info_present_flag`. The tests of the frame rate have a file of their own, `timing.rs`, since `normalized.rs` would have passed 500 lines. Coverage is 98.43% for the library and 97.54% for the CLI, and for the areas 99.04% codecs, 98.95% detect, 98.47% input, 98.50% registry, 100% tags and 98.22% utilities. The published build without a feature, with `serde` and with every feature, and the library for Windows, have no lint; `cargo deny` passes in both workspaces; and the fuzz targets `h265_codec` and `h264_codec` ran 625,714 and 97,169 inputs in a minute each without a finding, at a peak of 3.0 GB, the compiler's. CI has not run on revisions 246 to 252.
+
+**Open.**
+
+- The maintainer's review of revision 252. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
+
+## 2026-12-23 — Phase 4, task 9, part 9a: the maintainer's fifth review, of revision 252, fixed at revision 253
+
+The maintainer found seven issues in the staged revision 252, one of priority 2 and six of priority 3. All seven hold. I asked one question, on finding 7.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | A sequence parameter set of four bytes in a packet whose length comes late ended with the header storage's limit, where one delivery found it malformed | Its length and its header show it malformed by themselves; what the record waits for after them decides the header's warning alone. The last call, which every limit and every other end gives, no longer waits, so that the header is malformed, with the warning. H.264's samples waited in the same way for a unit too short for what the walk reads, and follow |
+| 2 | An array of 256 units at the record's end lost the warning of its reserved bit | The bit is noted once the array's first byte is read, `h265_configuration.reserved_bits`, whether or not the count of units stands |
+| 3 | Main 10 with the compatibility flags `0x28000000` and constraint flags that Table A.2 reserves gave no warning | A compatibility flag of a family of profiles whose table reserves the constraint flags beside it warns, `h265.profile_compatibility` or `h265_configuration.profile_compatibility`: 4, 5, 9 and 11 (ITU-T H.265 sections A.3.5 to A.3.8), and 10, for which section H.11.1.2 says the same of Table H.4. The profile stands |
+| 4 | A video parameter set whose base layer is external warned of nothing in a `profile_tier_level( )` that is not all 0 | `h265.external_base_layer` (section F.7.4.4), which section 7.4.3.1's rules of the same set share: a `vps_sub_layer_ordering_info_present_flag` of 1, and a `vps_max_layers_minus1` of 0 |
+| 5 | `reserved_zero_2bits` other than 0 went unseen | `h265.reserved_sub_layer_bits`, for a video and a sequence parameter set (section 7.4.4). The details keep the bits as stored, `sub_layer_reserved_bits()`, in a set of more than one temporal sub-layer, and the strict reader checks their width and place |
+| 6 | `min_spatial_segmentation_idc` was documented as the smallest luma samples of a segment | It bounds the largest: no slice, or no tile, of more than 4 ÷ (the value + 4) of the picture's luma samples, or the like bound for wavefronts, and 0 states no bound (section E.3.1). The four places say so |
+| 7 | The restored maintenance line took back a member of the JSON form, which `stability.md` sections 5.2 and 5.3 forbid | The rules of the form name it as their one exception (the choice below): `stability.md` sections 4.2, 5.2 and 5.3 with a new section 5.6, `json-output.md` section 9, `api.md` section 14, and the plan's sections 8.8 and 8.10 and Appendix C.7, "A spent version", step 3 |
+
+**The maintainer's choice,** on 2026-12-23:
+
+| Question | Choice | Alternatives |
+|---|---|---|
+| How the JSON form's rules and a restored maintenance line are reconciled, where a withdrawn `0.1.1` wrote a member that `0.1.0` did not | The one exception, named: `0.1.2` writes the form of `0.1.0` again, with its schema version. The rules say what readers of `0.1.1` can rely on, the withdrawn schema version gets no other meaning, and the changelog names each member that goes | The form never goes back, so that `0.1.2` and each later line keep the member, which nobody approved; or the line ends without a replacement where the form had changed |
+
+**Chosen without asking,** each open at this review:
+
+- Where a limit ends a set too short, its header's warning stands, though the bytes that would show whether the set lies within the record never came: that is what one delivery of the whole record gives. The two differ only for a record that both holds such a set and ends within it, which one delivery finds malformed at the set's length, before its header.
+- `sub_layer_reserved_bits` is a new member of the details, as `reserved_ones` and `extension_reserved_bits` are, since a value that warns is one that the details keep as stored.
+- The compatibility flag of 14 is not judged by Table G.2, though section G.11.1.3 reserves the other combinations beside it in the same words: the syntax of section 7.3.3 states no constraint flags beside 14, and reserves their bits, so that no value would satisfy both.
+- What stays unjudged: the picture buffering of a video parameter set, which section 7.4.3.1 wants 0 too where the base layer is external, since the reader passes over it, beside what revision 252 named.
+
+**Online checks.** [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): after a release that broke the rules, the next one "corrects the problem and restores backward compatibility" (its questions and answers), and a patch version holds "only backward compatible bug fixes" (6). The other fixes follow the stored text of ITU-T H.265 (01/2026), whose clauses Appendix D names.
+
+**Changed output.** None: no format reports an H.264 or an H.265 stream yet.
+
+**Plan revision.** Revision 253 amends the status line, task 9's line, section 7.4 ("Malformed"), sections 8.8 and 8.10, Appendix C.7 and Appendices D and E, and adds the paragraph of the review. `api.md` sections 11.6 and 14, `json-output.md` sections 8.12 and 9, the field guide's row of the profile, and `stability.md` sections 2.3, 4.2, 5.2, 5.3 and 5.6 follow.
+
+**Verification.** On 2026-12-23, each under the guard, with one Cargo job: `general` passes at a peak of 2.0 GB, `tests` and `without-zlib` at 2.5 GB and `coverage` at 2.7 GB. The library's tests 1,670 passed, 6 of them new, serialization 428, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56. One new test holds each of the 1,024 combinations of the ten constraint flags beside the compatibility flag of each family, against the rows of Tables A.2, A.3, A.5, A.7 and H.4 written out; another ends the set of four bytes at every header storage and every count of work units from its header on, in three deliveries, a stream, and packets whose length comes first and last; and another every number of temporal sub-layers with its reserved bits. Coverage is 98.44% for the library and 97.54% for the CLI, and for the areas 99.04% codecs, 98.95% detect, 98.47% input, 98.50% registry, 100% tags and 98.22% utilities. The published build without a feature, with `serde` and with every feature, and the library for Windows, have no lint; `cargo deny` passes in both workspaces; and the fuzz targets `h265_codec` and `h264_codec` ran 599,413 and 95,062 inputs in a minute each without a finding, at a peak of 3.0 GB, the compiler's. CI has not run on revisions 246 to 253.
+
+**Open.**
+
+- The maintainer's review of revision 253. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
+
+## 2026-12-23 — Phase 4, task 9, part 9a: the maintainer's sixth review, of revision 253, fixed at revision 254
+
+The maintainer found six issues in the staged revision 253, one of priority 2 and five of priority 3. All six hold. None needed a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | A record of 256 units, whose first set its first 30 bytes show malformed, ended with the header storage's limit where its length came late, since the walk waited in the count for the 1,026 bytes that the units take at their fewest | Revision 253 took the wait before one short set away in the last call. The cause lay deeper: the last call was given the bytes that earlier calls examined alone, never those held after the place of a wait. It is given those too now, within the work units and the cap, and no structure waits for its end in it (`Record::hold_any`); and a stream that waits so takes the bytes up to its limit before it ends, where it ended at once with the bytes that one delivery happened to bring |
+| 2 | The compatibility flag of 14 was never judged, though another identifier makes the syntax state its constraint flags | Table G.2 judges it wherever the syntax states them, its first flag, `general_max_14bit_constraint_flag`, only beside 5, 9, 10 or 11, which state it |
+| 3 | A video parameter set of one layer claimed Multiview Main without a warning | Two rules: a claim of 6, 7, 8, 12 or 13 needs the nine constraint flags of its clause (ITU-T H.265 sections G.11.1.1, G.11.1.2, H.11.1.1 and I.11.1.1), in a set and in a record; and in a video parameter set of one layer an identifier outside Annex A warns whatever its flags, since section 7.4.4 allows Annex A's alone, and section F.7.4.4 the others beside several layers |
+| 4 | `sps_extension_4bits` other than 0 went unseen | `h265.reserved_extension_bits` (section 7.4.3.2.1); the details kept the bits already |
+| 5 | The chart of `stability.md` sent the restored form of a maintenance line to a later breaking release, and Appendix C.7 gave a package that cannot be compared a minor or a major version | The chart asks first whether the change is what such a replacement takes back; sections 1 and 1.1 say the same; and Appendix C.7 numbers a restored line by its last completed release alone, a spent package that cannot be compared among the cases |
+| 6 | The rule of a withdrawn schema version forbade `2.0` after `1.1` | The minor numbers are compared within one major version, in `stability.md` section 5.6, `json-output.md` section 9, and the plan's section 8.8 and Appendix C.7 |
+
+**Siblings,** found while the causes were followed:
+
+- Of finding 1, in H.265: the headers of the arrays after a set, 762 bytes beside 255 arrays; a set malformed within its fields; and a fault in the unit after one that was read. In the other codecs that wait for a structure's end: the parameter sets of H.264's record, the first message of an H.264 sample, a ProRes frame without its identifier, a Motion JPEG frame header of another count of components, a DV block out of its place, an AV1 sequence header whose fields pass its size, and the presentations of an AC-4 stream.
+- A DV frame of an SMPTE format, whose length alone tells one channel from two, would have been malformed in the last call for want of that length; it is so only where it holds more than two channels' bytes.
+- Of finding 4: `vps_max_layers_minus1` and `vps_max_layer_id` of 63, which section 7.4.3.1 reserves, warn, `h265.reserved_layers`. Every other field of the sets and of the record that the syntax calls reserved was judged already.
+
+**Chosen without asking,** each open at this review:
+
+- The layers of a bitstream are judged in a video parameter set alone, which states them. A sequence parameter set and a record are judged by the constraint flags, not by the video parameter set that a sequence parameter set names, since a record may hold several of one identifier and which of them is active is 9b's.
+- The flags of 12, 13 and 14 beside no identifier of 4 to 11 are not judged by constraint flags: section 7.3.3 then reserves the bits in their places, so that no value would satisfy both.
+- A restored line takes back a default limit that only the withdrawn release had raised, though `stability.md` section 4.3 lets no release but a security fix lower one: the choice of revision 252 restores the line whole, and section 4.3 now names the case, as the chart's first question would otherwise have sent it to no release.
+- A last call that finds no fault is charged nothing, as section 7.4 has it of a call that a cut ends, so that what a stream costs does not depend on whether a limit ended it.
+- A stream that waits for a structure's end beyond its limit reads on to that limit, at most the header storage of one stream, where it ended at once: otherwise its outcome would depend on how many bytes its last delivery brought.
+
+**Online checks.** [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), item 8: "Patch and minor versions MUST be reset to 0 when major version is incremented." The other fixes follow the stored text of ITU-T H.265 (01/2026), whose clauses Appendix D names.
+
+**Changed output.** None: no format reports a stream of these codecs yet.
+
+**Plan revision.** Revision 254 amends the status line, task 9's line, section 7.4 ("Malformed", "Header assembler" and "Bound on repeated work"), sections 8.8 and 8.10, Appendix C.7 and Appendices D and E, and adds the paragraph of the review. `api.md` section 11.6, `json-output.md` section 9, the field guide's row of the profile, and `stability.md` sections 1, 1.1, 2.3, 4.3 and 5.6 and `docs/design/limits.md` section 8 follow.
+
+**Verification.** On 2026-12-23, each under the guard, with one Cargo job: `general` passes at a peak of 1.5 GB and `tests` at 2.5 GB. The library's tests 1,679 passed, 9 of them new, serialization 428, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56. The groups `without-zlib` and `coverage` did not run on this revision, since the maintainer stopped the work before them, so that it has no coverage figures; revision 255 runs both. The published build without a feature, with `serde` and with every feature, and the library for Windows, have no lint; `cargo deny` passes in both workspaces; and the fuzz targets `h265_codec` and `h264_codec` ran 577,573 and 96,973 inputs in a minute each without a finding, at a peak of 3.0 GB, the compiler's. CI has not run on revisions 246 to 254.
+
+**Open.**
+
+- The maintainer's review of revision 254. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
+
+## 2026-12-23 — Phase 4, task 9, part 9a: the maintainer's seventh review, of revision 254, fixed at revision 255
+
+The maintainer found five issues in the staged revision 254, two of priority 2 and three of priority 3, and a missing log entry. All five hold. None needed a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The last call of an H.265 record examined 1,026 bytes while 25 were charged, so that later streams could spend the 1,001 again | Every byte that the last call examines is charged, whatever it finds, within the allowance that it is given, so that the charge always fits. This overrides the choice of revision 254 to charge nothing where no fault was found |
+| 2 | A DV frame's block out of its place was malformed at 243 bytes of header storage and 251 work units, and hidden by the limit at 244 bytes | The last call reads on after bytes passed over, as the other calls do: both now ask the same function whether another call can follow (`Assembler::reads_on`), and give the parser its bytes by the same one (`Assembler::given_to`) |
+| 3 | Main 10 Still Picture beside the compatibility flag of 13 gave no warning | Beside 2 without an identifier of 4 to 11, the syntax states `general_one_picture_only_constraint_flag` alone (ITU-T H.265 section 7.3.3), which every profile of 12, 13 and 14 needs 0 (sections G.11.1.1 and G.11.1.2 and Table G.2). A claim is judged by the flags that the syntax states there, in a set and in a record |
+| 4 | The JSON form refused a `parsed` record of version 2 beside a `content_light_level` where this version knew no other field of the record | A bare later version stands alone only beside `unsupported_version`. Beside any other header status, a newer reader may have read on in fields that this version leaves out. The readers of the other codecs' details held so already; H.265's was the one exception |
+| 5 | A restored maintenance line could undo an approved security fix, and section 1 of `stability.md` ruled out the lowering of a default that section 4.3 allows | The replacement keeps each approved fix of the withdrawn release, taken from the approved commit, a default that one lowered among them; a fix that proved wrong gives way to a right one; and the go/no-go lists what became of each, for GS.6. Section 1 names both cases in which a default can be lowered |
+| – | The log ended with revision 253 | The entry of revision 254 stands above, with the checks that ran on it and the two that did not |
+
+**Siblings,** which the tests written for findings 1 and 2 found:
+
+- A call that the work units cut to the very bytes that the last call was given counted as not made, and cost nothing, though it could read on past what that call had waited for: the DV frame of finding 2 was malformed with 16 work units, and not with 17 or 18. Such a call is made and charged now, and the next follows it.
+- AAC's reader tells the assembler that it needs only the length of the bytes held while an extension's identifier cannot fit in them. Where the packet's length showed that the identifier would fit, it read a byte of it all the same, which nobody paid for. It waits for the bytes now and reads none.
+
+**Chosen without asking,** each open at this review:
+
+- What a last call without a fault established stays out of the report, though its bytes are paid for, since the structure that it reads is not known to hold.
+- Every approved fix of a withdrawn release stays, not those of a security problem alone: each is a fix against the last completed release too.
+- The replacement also raises again a default that the withdrawn release had lowered for no security problem, though a default otherwise rises in a minor release alone.
+
+**Online checks.** [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), item 6: a patch version holds "only backward compatible bug fixes", each "an internal change that fixes incorrect behavior". [The Cargo book, `cargo yank`](https://doc.rust-lang.org/cargo/commands/cargo-yank.html): a yank "does not delete any data", and existing lock files "are not affected". Finding 3 follows the stored text of ITU-T H.265 (01/2026).
+
+**Changed output.** None: no format reports a stream of these codecs yet.
+
+**Plan revision.** Revision 255 amends the status line, task 9's line, section 7.4 ("Bound on repeated work"), sections 7.5 and 8.10, Appendix C.7, step 3, and Appendices D and E, and adds the paragraph of the review. `api.md` section 11.6, `json-output.md` sections 8.12 and 9, `limits.md` section 8 and `stability.md` sections 1, 1.1, 2.3, 4.3 and 5.6 follow.
+
+**Verification.** On 2026-12-23, each under the guard, with one Cargo job: `general` passes at a peak of 2.0 GB, `tests` and `without-zlib` at 2.5 GB and `coverage` at 2.7 GB. The library's tests 1,682 passed, 3 of them new, serialization 428, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56. The helpers that the codecs' tests share now hold three rules for every delivery that they make: the work charged is that of the bytes that the calls examined, but for a call that counts as not made; no call examines a byte beyond its allowance, or any where it needs only a length; and no larger pair of a header limit and work units hides a fault that a smaller one shows. The review's two cases are tests with its own numbers, 1,026 bytes for 1,026 units, and 243 and 244 bytes with 251 units. Coverage is 98.44% for the library and 97.54% for the CLI, and for the areas 99.05% codecs, 98.95% detect, 98.47% input, 98.50% registry, 100% tags and 98.22% utilities. The published build without a feature, with `serde` and with every feature, and the library for Windows, have no lint; `cargo deny` passes in both workspaces; and eight fuzz targets ran a minute each without a finding, at a peak of 3.0 GB, the compiler's: `h265_codec` 564,218 inputs, `h264_codec` 85,259, `dv_codec` 248,109, `aac_codec` 1,104,470, `ac4_codec` 152,716, `av1_codec` 630,222, `prores` 1,197,278 and `motion_jpeg` 225,795. CI has not run on revisions 246 to 255.
+
+**Open.**
+
+- The maintainer's review of revision 255. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.

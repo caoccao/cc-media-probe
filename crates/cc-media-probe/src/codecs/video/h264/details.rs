@@ -23,13 +23,13 @@
 
 use super::parser::{H264Header, List, Stage};
 use super::picture::Picture;
-use super::rbsp::Ending;
 use super::resolution::Resolution;
 use super::sequence::Sequence;
 use super::source::Source;
 use super::unit::{read_picture, read_sequence, record_parts};
 use crate::Limit;
 use crate::codecs::reading::{BuildDetails, reserved};
+use crate::codecs::video::parameter_sets::rbsp::Ending;
 use crate::details::h264::Chroma;
 use crate::details::h264::H264Values;
 use crate::details::{
@@ -94,10 +94,8 @@ impl Source<'_> {
     let primary = resolution.primary.and_then(|index| u32::try_from(index).ok());
     H264Details::new(
       values,
-      record,
-      activation,
-      lists.sequences,
-      lists.pictures,
+      (record, activation),
+      (lists.sequences, lists.pictures),
       primary,
       Vec::new(),
     )

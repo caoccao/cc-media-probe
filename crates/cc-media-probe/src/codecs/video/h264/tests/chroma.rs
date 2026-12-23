@@ -21,12 +21,12 @@
 //! of the two can hold a whole set (section 7.3.2.2).
 
 use super::super::picture::Picture;
-use super::super::rbsp::{Ending, Halt};
 use super::super::{Binding, Format};
 use super::builders::{joined, parsed, plain_sequence, sequence_unit, slice};
 use super::support::{
   Payload, baseline_picture, byte_stream, configuration, details, offered, packet, picture_of, prefixed, record, unit,
 };
+use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt};
 use crate::codecs::{Assembled, Framing};
 use crate::details::H264PictureParameterSetDetails;
 

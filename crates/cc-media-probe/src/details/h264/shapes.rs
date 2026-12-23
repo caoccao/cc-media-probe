@@ -26,30 +26,17 @@ use super::constants::{
   BIPREDICTION_BITS, DELAY_LENGTH_BITS, EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR, EXTENSION_PROFILES, FIVE_RESERVED_BITS,
   FOUR_FOUR_FOUR, LARGEST_BUFFER_COUNT_MINUS_ONE, PAIR_BITS, PICTURE_LISTS, RECORD_DEPTH_BITS, RECORD_VERSION,
   REFERENCE_INDICATION_BITS, RESERVED_ZERO_BITS, SCALE_BITS, SEQUENCE_LISTS, SEQUENCE_LISTS_FOUR_FOUR_FOUR,
-  SET_COUNT_BITS, SIX_RESERVED_BITS, THREE_RESERVED_BITS, VIDEO_FORMAT_BITS,
+  SET_COUNT_BITS, SIX_RESERVED_BITS, THREE_RESERVED_BITS,
 };
-use super::layout::{Item, Role, picture_items, sequence_items};
+use super::layout::{picture_items, sequence_items};
 use super::{
   H264ConfigurationRecordValues, H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields,
   H264SequenceParameterSetFields,
 };
 use crate::details::Shape;
 use crate::details::ordered::{Field, ordered};
-
-/// The field of the rules that `item` gives.
-fn field(item: Item) -> Field {
-  match (item.taken, item.role) {
-    (false, _) => Field::Absent(item.present),
-    (true, Role::Optional) => Field::Optional(item.present),
-    (true, _) => Field::Required(item.present),
-  }
-}
-
-/// Whether no value of `numbers` is the one that an Exp-Golomb code within 31 leading zero bits never gives (section
-/// 9.1): `u32::MAX` for a `ue(v)`, `i32::MIN` for an `se(v)`.
-pub(super) fn codes_fit(unsigned: &[Option<u32>], signed: &[Option<i32>]) -> bool {
-  !unsigned.contains(&Some(u32::MAX)) && !signed.contains(&Some(i32::MIN))
-}
+use crate::details::parameter_sets::constants::VIDEO_FORMAT_BITS;
+use crate::details::parameter_sets::order::{codes_fit, kept_order};
 
 /// Whether each field of `decoder` fits its syntax element and the buffers' values come with their count.
 fn decoder_fits(decoder: Option<&H264HypotheticalReferenceDecoderValues>) -> bool {
@@ -157,17 +144,6 @@ pub(super) fn sequence_shape<Origin>(fields: &H264SequenceParameterSetFields<Ori
   if beyond { shape.at_bad_size(false) } else { shape }
 }
 
-/// The fields that the details keep of a walk, in the order of the syntax.
-fn kept_order(walk: impl FnOnce(&mut dyn FnMut(Item))) -> Vec<Field> {
-  let mut order = Vec::new();
-  walk(&mut |item: Item| {
-    if item.role != Role::Run {
-      order.push(field(item));
-    }
-  });
-  order
-}
-
 /// The shape of a picture parameter set's fields: `Invalid` where they follow no branch of its syntax. Its 8 by 8
 /// scaling lists are at most those of a set that names a 4:4:4 sequence parameter set, whatever set of that identifier
 /// stands beside it, since another, such as one of a linked parameter-set track that the probe did not read, may be the
@@ -214,17 +190,15 @@ pub(super) fn picture_shape<Origin>(fields: &H264PictureParameterSetFields<Origi
   }
 }
 
-/// The shape of a configuration record's own fields: `Future` for another version, whose fields keep their widths alone,
-/// since a newer reader may have read the record whole, whatever members of it this version knows, and which stopped at
-/// its version where it keeps that alone (`json-output.md` section 9; the review of revision 220 of plan Phase 4, task
-/// 8).
+/// The shape of a configuration record's own fields: `Invalid` without its version, beside which the reader gives none
+/// (the review of revision 250 of plan Phase 4, task 9), and `Future` for another version, whose fields keep their
+/// widths alone, since a newer reader may have read the record whole, whatever members of it this version knows, and
+/// which stopped at its version where it keeps that alone (`json-output.md` section 9; the review of revision 220 of
+/// plan Phase 4, task 8).
 pub(super) fn configuration_shape(values: &H264ConfigurationRecordValues) -> Shape {
+  // The reader gives a record once it read its version, the first field.
   let Some(version) = values.configuration_version else {
-    return if *values == H264ConfigurationRecordValues::default() {
-      Shape::Empty
-    } else {
-      Shape::Invalid
-    };
+    return Shape::Invalid;
   };
   let widths = Shape::fits_width(values.reserved_before_length_size, SIX_RESERVED_BITS)
     && Shape::fits_width(values.length_size_minus_one, PAIR_BITS)

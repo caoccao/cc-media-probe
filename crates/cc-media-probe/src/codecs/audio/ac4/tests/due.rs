@@ -194,18 +194,27 @@ fn a_stream_waits_for_the_bytes_that_a_presentation_claims() {
   assert_eq!(whole.0, Some(Assembled::Malformed));
   assert_eq!(whole.1.summary.counts.groups, 1);
   assert_eq!(single, whole);
-  // A per-stream limit that holds 30 of the 36 bytes ends the stream at the first presentation's head, which it keeps,
-  // however the bytes came.
-  let limits = Limits::new().with_header_bytes_per_stream(u64::try_from(CHARGE.checked_add(30).unwrap()).unwrap());
-  let [whole, single] = streamed(&bytes, &limits);
-  let limit = |ending: &Option<Assembled<super::super::Ac4Header, ()>>| match ending {
-    Some(Assembled::Ended { reason, .. }) => reason.limit().cloned(),
-    _ => None,
-  };
-  assert_eq!(limit(&whole.0), Some(Limit::HeaderBytesPerStream));
-  assert_eq!(whole.1.summary.counts.presentations, 1);
-  assert_eq!(whole.1.summary.counts.groups, 0);
-  assert_eq!(single, whole);
+  // A per-stream limit that holds the bytes through that count hides it no more, however the bytes came (the review of
+  // revision 253 of plan Phase 4, task 9); a smaller one ends the stream before the group, which it does not read.
+  let mut found = false;
+  for held in 1..=bytes.len() {
+    let limits = Limits::new().with_header_bytes_per_stream(u64::try_from(CHARGE.checked_add(held).unwrap()).unwrap());
+    let runs = streamed(&bytes, &limits);
+    if runs[0].0 == Some(Assembled::Malformed) {
+      assert_eq!(runs, [whole.clone(), single.clone()], "{held}");
+      found = true;
+      continue;
+    }
+    for (ending, established) in runs {
+      assert!(
+        matches!(&ending, Some(Assembled::Ended { reason, .. }) if reason.limit() == Some(&Limit::HeaderBytesPerStream)),
+        "{held} {ending:?}"
+      );
+      assert_eq!(established.summary.counts.groups, 0, "{held}");
+    }
+    assert!(!found, "{held}");
+  }
+  assert!(found);
 }
 
 #[test]

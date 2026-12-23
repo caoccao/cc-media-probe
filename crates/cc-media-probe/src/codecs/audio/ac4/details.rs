@@ -228,10 +228,12 @@ impl BuildDetails for Ac4Header {
     let lists = self.lists(bytes, budget)?;
     Ok(CodecDetails::Ac4(Ac4Details::new(
       self.values,
-      filled(lists.presentations, Ac4Presentation::new),
-      filled(lists.groups, Ac4SubstreamGroup::new),
-      filled(lists.substreams, Ac4Substream::new),
-      filled(lists.targets, Ac4Target::new),
+      (
+        filled(lists.presentations, Ac4Presentation::new),
+        filled(lists.groups, Ac4SubstreamGroup::new),
+        filled(lists.substreams, Ac4Substream::new),
+        filled(lists.targets, Ac4Target::new),
+      ),
       Vec::new(),
     )))
   }

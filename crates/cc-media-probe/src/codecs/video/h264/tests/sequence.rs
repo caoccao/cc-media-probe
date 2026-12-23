@@ -20,13 +20,13 @@
 
 use super::super::Binding;
 use super::super::names::{level_name, profile_name};
-use super::super::rbsp::{Ending, Halt};
 use super::super::string::codec_string;
 use super::support::{
   Payload, baseline_picture, codes, configuration, high_sequence, packet, picture_of, record, sequence_of, unit,
 };
 use crate::codecs::Assembled;
-use crate::model::Size;
+use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt};
+use crate::model::{Rational, Size};
 
 /// The payload of a Main profile set of 720 by 576 frames coded as fields, with picture order count type 1 and the
 /// given VUI tail after `vui_parameters_present_flag`.
@@ -311,6 +311,43 @@ fn the_mapping_warns_of_forbidden_values_and_withholds_their_fields() {
   assert!(video.pixel_aspect_ratio.is_none() && video.frame_rate.is_none());
   // A level that names no level of the profile, and a chroma format beyond 3, give no level and no visible size.
   assert!(video.level.is_none() && video.coded_size.is_some());
+}
+
+#[test]
+fn a_ratio_not_in_its_lowest_terms_and_a_matrix_that_the_samples_rule_out_are_withheld() {
+  // Main reads no chroma format or bit depth, so that its samples are 4:2:0 of 8 bits, beside which the identity matrix
+  // cannot stand and YCgCo can.
+  for (ratio, matrix, given, warned) in [
+    ((4, 3), 1, (Rational::new(4, 3), true), &[][..]),
+    (
+      (8, 6),
+      0,
+      (None, false),
+      &["h264.aspect_ratio", "h264.matrix_coefficients"][..],
+    ),
+    ((0, 2), 8, (None, true), &[][..]),
+  ] {
+    let set = field_sequence(Some(&|payload: &mut Payload| {
+      payload.flag(true).bits(8, 255).bits(16, ratio.0).bits(16, ratio.1);
+      payload.flag(false);
+      payload.flag(true).bits(3, 5).flag(false).flag(true);
+      payload.bits(8, 1).bits(8, 1).bits(8, matrix);
+      // No chroma location, timing, HRD parameters, picture structures or restriction
+      for _ in 0..6 {
+        payload.flag(false);
+      }
+    }));
+    let bytes = record(77, 0x40, 30, (&[&unit(3, 7, &set.trailed())], &[]), &[]);
+    let (ending, mapped) = packet(configuration(Binding::RecordOnly), &bytes);
+    assert!(matches!(ending, Assembled::Parsed(_)));
+    let color = mapped.video.color.as_ref().unwrap();
+    assert!(color.primaries().is_some());
+    assert_eq!(
+      (mapped.video.pixel_aspect_ratio, color.matrix_coefficients().is_some()),
+      given
+    );
+    assert_eq!(codes(&mapped), warned);
+  }
 }
 
 #[test]

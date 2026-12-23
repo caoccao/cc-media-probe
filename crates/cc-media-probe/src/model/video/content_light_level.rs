@@ -79,6 +79,22 @@ impl ContentLightLevel {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl ContentLightLevel {
+  /// The levels of a codec header's own values, each present one of the provenance `Bitstream`; none where neither is.
+  pub(crate) fn of_bitstream(content: Option<u64>, frame_average: Option<u64>) -> Option<ContentLightLevel> {
+    content.or(frame_average)?;
+    let [content_provenance, frame_average_provenance] =
+      [content, frame_average].map(|level| level.map(|_| Provenance::Bitstream));
+    Some(ContentLightLevel {
+      content,
+      content_provenance,
+      frame_average,
+      frame_average_provenance,
+    })
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::ContentLightLevel;

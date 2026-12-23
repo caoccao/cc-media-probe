@@ -176,6 +176,41 @@ fn each_first_reason_that_the_kept_reasons_lack_or_change_is_omitted_on_its_own(
 }
 
 #[test]
+fn a_first_reason_that_the_kept_reasons_hold_leads_those_of_its_part() {
+  let (first, later, newer) = ("truncated_input", "range_unavailable", "licensed");
+  let kept = |part: &str, kinds: &[&str]| kinds.iter().map(|kind| reason(part, kind)).collect::<Value>();
+  for part in [
+    "detection",
+    "discovery",
+    "headers",
+    "tags",
+    "chapters",
+    "attachments",
+    "timing",
+    "companions",
+  ] {
+    let reads_kept = |kinds: &[&str], recorded_first: &str, omitted: &str| {
+      let record = record(json!([reason(part, recorded_first)]), omitted);
+      reads(completeness(&[part], kept(part, kinds), record))
+    };
+    assert!(reads_kept(&[first, later], first, "0"), "{part}");
+    assert!(reads_kept(&[later], first, "1"), "{part}");
+    // Below another reason of the part, the first was kept, so it was not omitted, and stands out of its order.
+    for before in [later, newer] {
+      assert!(!reads_kept(&[before, first], first, "1"), "{part} {before}");
+    }
+    // Only a newer version knows what tells two of its reasons apart.
+    assert!(reads_kept(&[later, newer], newer, "1"), "{part}");
+  }
+  // Reasons of other parts can stand before it, and a part of a newer version is not compared.
+  let parts = json!([reason("tags", first), reason("chapters", first)]);
+  let turned = json!([reason("chapters", first), reason("tags", first)]);
+  assert!(reads(completeness(&["tags", "chapters"], turned, record(parts, "0"))));
+  let programs = record(json!([reason("programs", first)]), "1");
+  assert!(reads(completeness(&[], kept("programs", &[later, first]), programs)));
+}
+
+#[test]
 fn every_known_status_that_records_a_shortfall_has_its_first_reason() {
   for (part, status) in [
     ("detection", "detection"),

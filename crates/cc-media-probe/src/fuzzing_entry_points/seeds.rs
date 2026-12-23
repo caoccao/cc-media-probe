@@ -28,9 +28,9 @@
 
 use super::constants::{
   AAC_FORMS, AC3_FORMS, AC4_FORMS, ALAC_FORMS, AV1_FORMS, CODEC_CONTEXT_LENGTH, DTS_FORMS, DV_FORMS, FFV1_FORMS,
-  FLAC_CODEC_REPRESENTATIONS, H264_FORMS, MAXIMUM_INPUT_LENGTH, MOTION_JPEG_FORMS, MPEG_AUDIO_FORMS, MPEG_VIDEO_FORMS,
-  OPUS_FORMS, PCM_FORMS, PRORES_FORMS, TOY_CODEC_REPRESENTATIONS, TRUEHD_FORMS, VORBIS_FORMS, VP8_FORMS, VP9_FORMS,
-  WAVE,
+  FLAC_CODEC_REPRESENTATIONS, H264_FORMS, H265_FORMS, MAXIMUM_INPUT_LENGTH, MOTION_JPEG_FORMS, MPEG_AUDIO_FORMS,
+  MPEG_VIDEO_FORMS, OPUS_FORMS, PCM_FORMS, PRORES_FORMS, TOY_CODEC_REPRESENTATIONS, TRUEHD_FORMS, VORBIS_FORMS,
+  VP8_FORMS, VP9_FORMS, WAVE,
 };
 use super::readers::{READER_REPRESENTATIONS, has_whole_reads, reads_bytes};
 use super::target::Target;
@@ -116,31 +116,9 @@ pub fn encode(
     | Target::MpegVideoCodec
     | Target::DvCodec
     | Target::Ffv1
-    | Target::H264Codec => {
-      let representations: &[(&str, u8)] = match target {
-        Target::ToyCodec => &TOY_CODEC_REPRESENTATIONS,
-        Target::FlacCodec => &FLAC_CODEC_REPRESENTATIONS,
-        Target::Opus => OPUS_FORMS,
-        Target::Vorbis => VORBIS_FORMS,
-        Target::Alac => ALAC_FORMS,
-        Target::AacCodec => AAC_FORMS,
-        Target::MpegAudioCodec => MPEG_AUDIO_FORMS,
-        Target::Ac3Codec => AC3_FORMS,
-        Target::TrueHdCodec => TRUEHD_FORMS,
-        Target::DtsCodec => DTS_FORMS,
-        Target::Ac4Codec => AC4_FORMS,
-        Target::Vp8 => VP8_FORMS,
-        Target::Vp9 => VP9_FORMS,
-        Target::Av1Codec => AV1_FORMS,
-        Target::ProRes => PRORES_FORMS,
-        Target::MotionJpeg => MOTION_JPEG_FORMS,
-        Target::MpegVideoCodec => MPEG_VIDEO_FORMS,
-        Target::DvCodec => DV_FORMS,
-        Target::Ffv1 => FFV1_FORMS,
-        Target::H264Codec => H264_FORMS,
-        _ => PCM_FORMS,
-      };
-      let code = code_of(representations, representation)?;
+    | Target::H264Codec
+    | Target::H265Codec => {
+      let code = code_of(codec_forms(target), representation)?;
       let entry = if target == Target::Pcm && code != WAVE {
         crate::utilities::FOUR_CHARACTER_CODE_LENGTH
       } else {
@@ -220,6 +198,34 @@ fn without_route(representation: Option<&str>, context: &[u8]) -> Result<(), Enc
     return Err(EncodingError::UnexpectedRoute);
   }
   Ok(())
+}
+
+/// The representations of the codec target `target`, each with its code; PCM's for any other target.
+fn codec_forms(target: Target) -> &'static [(&'static str, u8)] {
+  match target {
+    Target::ToyCodec => &TOY_CODEC_REPRESENTATIONS,
+    Target::FlacCodec => &FLAC_CODEC_REPRESENTATIONS,
+    Target::Opus => OPUS_FORMS,
+    Target::Vorbis => VORBIS_FORMS,
+    Target::Alac => ALAC_FORMS,
+    Target::AacCodec => AAC_FORMS,
+    Target::MpegAudioCodec => MPEG_AUDIO_FORMS,
+    Target::Ac3Codec => AC3_FORMS,
+    Target::TrueHdCodec => TRUEHD_FORMS,
+    Target::DtsCodec => DTS_FORMS,
+    Target::Ac4Codec => AC4_FORMS,
+    Target::Vp8 => VP8_FORMS,
+    Target::Vp9 => VP9_FORMS,
+    Target::Av1Codec => AV1_FORMS,
+    Target::ProRes => PRORES_FORMS,
+    Target::MotionJpeg => MOTION_JPEG_FORMS,
+    Target::MpegVideoCodec => MPEG_VIDEO_FORMS,
+    Target::DvCodec => DV_FORMS,
+    Target::Ffv1 => FFV1_FORMS,
+    Target::H264Codec => H264_FORMS,
+    Target::H265Codec => H265_FORMS,
+    _ => PCM_FORMS,
+  }
 }
 
 #[cfg(test)]

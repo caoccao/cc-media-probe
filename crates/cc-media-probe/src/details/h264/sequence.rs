@@ -17,8 +17,8 @@
 
 //! One H.264 sequence parameter set (ITU-T H.264, sections 7.3.2.1.1 and E.1.1), with where it was read.
 
-use super::accessors::{identifier_accessors, stored_accessors};
 use super::{H264HypotheticalReferenceDecoderDetails, H264ParameterSetOrigin, H264SequenceParameterSetFields};
+use crate::details::parameter_sets::{identifier_accessors, stored_accessors};
 
 /// One sequence parameter set NAL unit read, with where it was read (ITU-T H.264, sections 7.3.1, 7.3.2.1.1, E.1.1
 /// and E.1.2): its fields as stored, those of its VUI among them, each absent where the set's branch of the syntax does

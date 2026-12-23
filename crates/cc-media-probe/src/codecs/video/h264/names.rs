@@ -21,6 +21,25 @@
 
 use super::constants::CONSTRAINT_SET_3;
 use super::constants::{ELEVEN_FOR_ONE_B, LEVEL_ELEVEN, LEVEL_NINE, LEVELS, ONE_B, PROFILES};
+use crate::codecs::CodecFinding;
+use crate::codecs::video::parameter_sets::agreement::{Named, named};
+
+/// The profile and the level that `profile`, a `profile_idc`, and `level`, a `level_idc`, indicate beside the
+/// constraint byte `flags`: each absent where it was not read, and where the specification reserves it and so names
+/// nothing by it, with its finding, `reserved_profile` or `reserved_level`, given to `warn` (section A.2; the
+/// maintainer's choice at the review of revision 250 of plan Phase 4, task 9).
+pub(super) fn indicated(
+  (profile, flags, level): (Option<u8>, Option<u8>, Option<u8>),
+  (reserved_profile, reserved_level): (CodecFinding, CodecFinding),
+  warn: &mut dyn FnMut(CodecFinding),
+) -> (Option<Named>, Option<Named>) {
+  let flags = flags.unwrap_or_default();
+  let of_level = |code: u8| level_name(profile.unwrap_or_default(), flags, code);
+  (
+    profile.and_then(|code| named(code, profile_name(code, flags), || warn(reserved_profile))),
+    level.and_then(|code| named(code, of_level(code), || warn(reserved_level))),
+  )
+}
 
 /// The name of the profile that `profile` and the constraint byte `flags` indicate; none for a `profile_idc` that the
 /// specification does not define.
@@ -31,7 +50,7 @@ pub(super) fn profile_name(profile: u8, flags: u8) -> Option<&'static str> {
 }
 
 /// Whether the specification defines `profile`.
-pub(super) fn profile_known(profile: u8) -> bool {
+fn profile_known(profile: u8) -> bool {
   PROFILES.iter().any(|&(code, _, _)| code == profile)
 }
 

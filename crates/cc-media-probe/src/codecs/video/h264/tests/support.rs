@@ -19,11 +19,13 @@
 //! codes, a NAL unit with its emulation prevention bytes, and the three representations around the units.
 
 use super::super::picture::Picture;
-use super::super::rbsp::{Ending, Halt};
 use super::super::sequence::Sequence;
 use super::super::unit::{read_picture, read_sequence, record_parts};
 use super::super::{Binding, Format, H264Header};
-use crate::codecs::reading::{Fields, Mapped, Parser, Writer, read};
+use crate::codecs::reading::{Fields, Mapped, Parser, read};
+use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt};
+pub(super) use crate::codecs::video::parameter_sets::tests::payload::Payload;
+use crate::codecs::video::parameter_sets::tests::payload::escaped;
 use crate::codecs::{Assembled, Assembler, Framing, ParseResult};
 use crate::completeness::{Reason, ReasonKind};
 use crate::details::h264::Chroma;
@@ -31,67 +33,10 @@ use crate::details::{CodecDetails, H264Details};
 use crate::input::{Budget, NoOptionalMemory};
 use crate::{Limit, Limits};
 
-/// A payload written field by field, most significant bit first.
-#[derive(Clone, Default)]
-pub(super) struct Payload(Writer);
-
-impl Payload {
-  /// A field of `width` bits.
-  pub(super) fn bits(&mut self, width: u32, value: u64) -> &mut Self {
-    self.0.put(&[(width, value)]);
-    self
-  }
-
-  /// A flag.
-  pub(super) fn flag(&mut self, value: bool) -> &mut Self {
-    self.bits(1, u64::from(value))
-  }
-
-  /// An unsigned Exp-Golomb code, `ue(v)` (section 9.1).
-  pub(super) fn unsigned(&mut self, value: u32) -> &mut Self {
-    let code = u64::from(value).checked_add(1).unwrap();
-    let width = code.bit_width();
-    self.bits(width.checked_sub(1).unwrap(), 0).bits(width, code)
-  }
-
-  /// A signed Exp-Golomb code, `se(v)` (section 9.1.1).
-  pub(super) fn signed(&mut self, value: i32) -> &mut Self {
-    let doubled = value.unsigned_abs().checked_mul(2).unwrap();
-    let code = if value > 0 {
-      doubled.checked_sub(1).unwrap()
-    } else {
-      doubled
-    };
-    self.unsigned(code)
-  }
-
-  /// The payload with `rbsp_trailing_bits()`.
-  pub(super) fn trailed(&self) -> Vec<u8> {
-    let mut writer = self.0.clone();
-    writer.put(&[(1, 1)]).align();
-    writer.bytes()
-  }
-
-  /// The payload as written, without trailing bits.
-  pub(super) fn bare(&self) -> Vec<u8> {
-    self.0.bytes()
-  }
-}
-
 /// A NAL unit of `nal_ref_idc` `reference` and `nal_unit_type` `kind`, its payload `rbsp` with each emulation
 /// prevention byte inserted (section 7.4.1).
 pub(super) fn unit(reference: u8, kind: u8, rbsp: &[u8]) -> Vec<u8> {
-  let mut unit = vec![reference.checked_shl(5).unwrap() | kind];
-  let mut zeros = 0_u8;
-  for &byte in rbsp {
-    if zeros >= 2 && byte <= 3 {
-      unit.push(3);
-      zeros = 0;
-    }
-    unit.push(byte);
-    zeros = if byte == 0 { zeros.checked_add(1).unwrap() } else { 0 };
-  }
-  unit
+  escaped(&[reference.checked_shl(5).unwrap() | kind], rbsp)
 }
 
 /// A configuration record of `profile`, compatibility byte `compatibility` and `level`, with lengths of four bytes,

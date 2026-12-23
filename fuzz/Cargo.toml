@@ -183,6 +183,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "h265_codec"
+path = "targets/h265_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

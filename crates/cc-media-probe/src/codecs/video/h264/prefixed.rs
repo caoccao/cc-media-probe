@@ -45,23 +45,26 @@
 //! length (section 7.4.1.2.3; the review of revision 240; the maintainer's choice there). A length of 0, or one that
 //! runs past the record's known end, is malformed where it is read, and so is a sample whose known end leaves no room
 //! for a length and a header byte, and a unit shorter than the fewest bytes of what the walk reads of it, once its end
-//! is held, with its header's warning (the review of revision 228); each length is read once the call is given all of
-//! its bytes and kept, and each header byte judged before a wait for its unit's bytes keeps its unit's header, which
-//! the unit's reading takes, so that no wait examines or judges either again (the reviews of revisions 217 to 219 and
-//! 224). Each header's `nal_ref_idc` is judged once its unit lies within the sample, held whole, its end held, or
-//! passed over whole, so that a length that runs past the sample's end, which a stream may show only after the header,
-//! leaves no warning however the bytes came (the review of revision 225; the fuzz run of revision 226). A sample that
-//! ends before a coded slice keeps the sets that it read, as the end of a byte stream keeps them, and holds no header
-//! where it read none; a later one is read from its first byte (the review of revision 216 of plan Phase 4, task 8).
+//! is held, with its header's warning (the review of revision 228); each byte of a length is judged as it comes,
+//! malformed as soon as the least length that it lets the unit have runs past the known end (the review of revision 247
+//! of plan Phase 4, task 9), and kept, and each header byte judged before a wait for its unit's bytes keeps its unit's
+//! header, which the unit's reading takes, so that no wait examines or judges either again (the reviews of revisions
+//! 217 to 219 and 224). Each header's `nal_ref_idc` is judged once its unit lies within the sample, held whole, its end
+//! held, or passed over whole, so that a length that runs past the sample's end, which a stream may show only after the
+//! header, leaves no warning however the bytes came (the review of revision 225; the fuzz run of revision 226). A
+//! sample that ends before a coded slice keeps the sets that it read, as the end of a byte stream keeps them, and holds
+//! no header where it read none; a later one is read from its first byte (the review of revision 216 of plan Phase 4,
+//! task 8).
 
 use super::constants::{FEWEST_MESSAGE_BYTES, FEWEST_SLICE_BYTES, UNIT_HEADER_BYTES};
 use super::links::MessageScan;
 use super::message::Message;
 use super::parser::{H264Header, Stage};
-use super::rbsp::{Ending, Halt, content};
-use super::record::{Entry, fewest_unit, waited};
-use super::unit::{Kind, UnitHeader, header, read_picture, read_sequence};
+use super::record::{Entry, fewest_unit};
+use super::unit::{Kind, UnitHeader, read_picture, read_sequence, unit_header};
 use crate::codecs::reading::{Record, Stop};
+use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt, content};
+use crate::codecs::video::parameter_sets::record::{UnitWalk, waited, within};
 use crate::details::h264::Chroma;
 use crate::utilities::ByteReader;
 
@@ -88,8 +91,8 @@ impl H264Header {
           self.stage = Stage::Between;
         }
         Stage::Between => {
-          // A length read and kept is the unit's, whose end a later call may show past the record.
-          if self.remaining == 0 && !record.has_more()? {
+          // A length read and kept, whole or in part, is the unit's, whose end a later call may show past the record.
+          if self.remaining == 0 && self.begun.count() == 0 && !record.has_more()? {
             return self.exhausted(record);
           }
           if passed && record.is_cut() {
@@ -105,43 +108,35 @@ impl H264Header {
 
   /// The unit at the walk's place: a parameter set or the access unit's first SEI NAL unit, read; the first coded
   /// slice, whose header's first fields end the walk; or another, whose payload the walk passes over next. A known end
-  /// before a length and a header byte holds no unit; the length is read once the call is given all of its bytes,
-  /// judged at once and kept, so that a wait for the header byte or for the unit examines it no more; a unit shorter
-  /// than the fewest bytes of what the walk reads of it is malformed at its header, once its end is held, with the
-  /// header's warning (the review of revision 228); and a header byte judged before a wait for the unit's bytes keeps
-  /// the unit's header, which the next call takes without examining or judging the byte again (the reviews of
-  /// revisions 217 to 219 and 224 of plan Phase 4, task 8).
+  /// before a length and a header byte holds no unit; each byte of the length is judged as it comes and kept, so that a
+  /// wait for the next, for the header byte or for the unit examines it no more; a unit shorter than the fewest bytes
+  /// of what the walk reads of it is malformed at its header, once its end is held, with the header's warning (the
+  /// review of revision 228); and a header byte judged before a wait for the unit's bytes keeps the unit's header,
+  /// which the next call takes without examining or judging the byte again (the reviews of revisions 217 to 219 and 224
+  /// of plan Phase 4, task 8).
   fn prefixed_unit(&mut self, record: &mut Record<'_>, length_size: u8, chroma: Chroma) -> Result<(), Stop> {
     self.resume = record.resume_offset();
     if self.remaining == 0 {
-      let boundary = record.reader.clone();
-      let size = usize::from(length_size);
-      if record.beyond(record.position().saturating_add(size).saturating_add(UNIT_HEADER_BYTES)) {
-        return Err(Stop::Malformed);
-      }
       // The NAL unit's length, of `lengthSizeMinusOne` + 1 bytes
-      let bytes = match record.reader.take(size) {
-        Ok(bytes) => bytes,
-        Err(error) => return Err(waited(record, boundary, 0, Stop::from(error))),
-      };
-      let length = bytes.iter().fold(0, |length: usize, &byte| {
-        length.wrapping_shl(u8::BITS) | usize::from(byte)
-      });
-      if length == 0 || record.beyond(record.position().saturating_add(length)) {
+      let size = usize::from(length_size);
+      let length = self
+        .begun
+        .integer(record, &mut self.resume, size, |record, end, length| {
+          within(record, end.saturating_add(length.max(UNIT_HEADER_BYTES)))
+        })?;
+      if length == 0 {
         return Err(Stop::Malformed);
       }
       (self.remaining, self.resume) = (length, record.resume_offset());
     }
     let (start, length) = (record.reader.clone(), self.remaining);
     let end = record.position().saturating_add(length);
-    if record.beyond(end) {
-      return Err(Stop::Malformed);
-    }
+    within(record, end)?;
     // The access unit's first SEI NAL unit, or that unit again after a wait within it, whose first message the walk may
     // have noted as far as it read it (the reviews of revisions 231 and 232 of plan Phase 4, task 8).
     let read_message = !self.activation.supplemental_read() || self.message.scanned() > 0;
-    let judge = |first: u8| header(first).map_err(|_| Stop::Malformed);
-    let (unit_header, passed) = self.header_byte(record, &start, judge)?;
+    let judge = |bytes: &[u8]| unit_header(bytes).map(Some).map_err(|_| Stop::Malformed);
+    let (unit_header, passed) = self.unit_header(record, &start, judge)?;
     if passed == 0 {
       // A unit whose header shows it misplaced is malformed there, before its body, which neither the header storage
       // nor a limit then keeps from the judgment, and without its header's warning, which a unit gives only once it
@@ -161,7 +156,8 @@ impl H264Header {
         Kind::Delimiter | Kind::Other => false,
       };
     // A unit shorter than the fewest bytes of what the walk reads of it is malformed at its header, whose warning
-    // stands once the unit lies within the sample, as a unit read does (the review of revision 228).
+    // stands once the unit lies within the sample, as a unit read does (the review of revision 228), or in the last
+    // call, so that no limit or other end hides the fault (the review of revision 252 of plan Phase 4, task 9).
     if length < fewest_read(unit_header.kind, read) {
       self.hold_end(record, (&start, end), passed, unit_header)?;
       self.sets.warnings.header(unit_header);

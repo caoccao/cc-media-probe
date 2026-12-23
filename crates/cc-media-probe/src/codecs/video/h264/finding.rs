@@ -26,11 +26,13 @@ use std::fmt::Write;
 use super::constants::{
   ACTIVATION_CHANGED, ACTIVATION_DAMAGED_CODE, ACTIVATION_DELAYS, ACTIVATION_DISAGREEING, ACTIVATION_MESSAGE,
   ACTIVATION_PICTURE, ACTIVATION_SLICE, ACTIVATION_UNANSWERED, CANDIDATES_DISAGREE_CODE, CANDIDATES_DISAGREE_MESSAGE,
-  CANDIDATES_MISSING_CODE, CANDIDATES_MISSING_MESSAGE, DISAGREEING_FIELDS, IDENTIFIERS_BEYOND, IDENTIFIERS_NONE,
-  LIST_SEPARATOR, PICTURE_SETS_READ, SEQUENCE_SETS_READ,
+  CANDIDATES_MISSING_CODE, CANDIDATES_MISSING_MESSAGE, IDENTIFIERS_BEYOND, IDENTIFIERS_NONE, PICTURE_SETS_READ,
+  SEQUENCE_SETS_READ,
 };
 use super::identifiers::Identifiers;
 use super::resolution::Damage;
+use crate::codecs::video::parameter_sets::agreement::disagreeing_fields;
+use crate::codecs::video::parameter_sets::constants::LIST_SEPARATOR;
 use crate::diagnostics::Severity;
 
 /// What the activation of the first picture and the agreement of the candidates report.
@@ -89,13 +91,7 @@ impl H264Finding {
         (Severity::Error, ACTIVATION_DAMAGED_CODE, Cow::Owned(message))
       }
       H264Finding::Disagreement(fields) => {
-        let names: Vec<&str> = DISAGREEING_FIELDS
-          .iter()
-          .enumerate()
-          .filter(|&(index, _)| u32::try_from(index).is_ok_and(|bit| fields & 1_u16.wrapping_shl(bit) != 0))
-          .map(|(_, name)| *name)
-          .collect();
-        let message = format!("{CANDIDATES_DISAGREE_MESSAGE}: {}", names.join(LIST_SEPARATOR));
+        let message = format!("{CANDIDATES_DISAGREE_MESSAGE}: {}", disagreeing_fields(fields));
         (Severity::Information, CANDIDATES_DISAGREE_CODE, Cow::Owned(message))
       }
       H264Finding::CandidatesMissing => (

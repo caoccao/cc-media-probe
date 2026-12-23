@@ -214,7 +214,8 @@ fn claim(record: &mut Record<'_>, size: usize) -> Result<(), Stop> {
 /// The frame of an SMPTE format whose video source pack the walk did not read: one channel's of `channel` bytes, or two
 /// channels', which a packet must hold exactly, so that one of another length is malformed, and one whose length comes
 /// late waits for its end or for a byte past the larger; a stream, which holds the smaller, waits for nothing more (the
-/// review of revision 206 of plan Phase 4, task 7).
+/// review of revision 206 of plan Phase 4, task 7). In the last call, where nothing waits, a frame whose end did not
+/// show is malformed only where it holds that byte.
 fn either(record: &Record<'_>, channel: usize) -> Result<(), Stop> {
   if record.is_stream() {
     return Ok(());
@@ -222,8 +223,8 @@ fn either(record: &Record<'_>, channel: usize) -> Result<(), Stop> {
   let double = channel.saturating_mul(TWO_CHANNELS);
   record.hold_any(double.saturating_add(1))?;
   match record.known_end() {
-    Some(length) if length == channel || length == double => Ok(()),
-    _ => Err(Stop::Malformed),
+    Some(length) if length != channel && length != double => Err(Stop::Malformed),
+    _ => record.at_most(double.saturating_sub(record.position())),
   }
 }
 

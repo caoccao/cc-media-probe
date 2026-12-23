@@ -31,10 +31,10 @@ use super::constants::CONTENT_POOL_BYTES;
 use super::contents::{Contents, StandIn, Standing};
 use super::identifiers::Identifiers;
 use super::picture::Picture;
-use super::rbsp::Ending;
 use super::sequence::Sequence;
 use super::warnings::Warnings;
 use crate::Limit;
+use crate::codecs::video::parameter_sets::rbsp::Ending;
 use crate::details::h264::Chroma;
 use crate::details::h264::constants::MOST_KEPT_SETS;
 use crate::input::Budget;
@@ -297,7 +297,7 @@ mod tests {
   /// A sequence parameter set of `identifier`.
   fn sequence(identifier: u32) -> Sequence {
     Sequence {
-      sequence_parameter_set_identifier: Some(crate::details::h264::Decimal(identifier)),
+      sequence_parameter_set_identifier: Some(crate::details::parameter_sets::Decimal(identifier)),
       ..Sequence::default()
     }
   }

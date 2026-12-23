@@ -44,7 +44,7 @@ use super::constants::MOST_KEPT_SETS;
 #[cfg(feature = "serde")]
 use super::constants::{ACTIVATION_MESSAGE, CONFIGURATION_MESSAGE, PICTURE_MESSAGE, SEQUENCE_MESSAGE};
 #[cfg(feature = "serde")]
-use super::shapes::{codes_fit, decoder_follows};
+use super::shapes::decoder_follows;
 use super::shapes::{configuration_shape, picture_shape, sequence_shape};
 #[cfg(feature = "serde")]
 use super::{H264ActivationDetails, H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields};
@@ -53,6 +53,9 @@ use super::{
   H264PictureParameterSetDetails, H264SequenceParameterSetDetails, H264SequenceParameterSetFields, H264Values,
 };
 use crate::details::Shape;
+#[cfg(feature = "serde")]
+use crate::details::parameter_sets::order::codes_fit;
+use crate::details::parameter_sets::order::record_first;
 
 /// The sets of `origins` read at `origin`.
 fn read_at<'origin>(
@@ -60,12 +63,6 @@ fn read_at<'origin>(
   origin: &H264ParameterSetOrigin,
 ) -> usize {
   origins.filter(|read| *read == origin).count()
-}
-
-/// Whether the record's sets come first in `origins`, a list in the order read.
-fn record_first<'origin>(mut origins: impl Iterator<Item = &'origin H264ParameterSetOrigin>) -> bool {
-  let record = |origin: &H264ParameterSetOrigin| matches!(origin, H264ParameterSetOrigin::ConfigurationRecord);
-  origins.by_ref().find(|origin| !record(origin)).is_none() || origins.all(|origin| !record(origin))
 }
 
 /// Whether the record's own sets, `read` of each kind, the sequence parameter sets with `sequences_cut` and both lists
@@ -163,8 +160,8 @@ pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
   if walk == Shape::Invalid || !activation_holds(details, values) {
     return Shape::Invalid;
   }
-  let order = record_first(sequences.iter().map(H264SequenceParameterSetDetails::origin))
-    && record_first(pictures.iter().map(H264PictureParameterSetDetails::origin));
+  let order = record_first(sequence_origins().map(|origin| *origin == record))
+    && record_first(picture_origins().map(|origin| *origin == record));
   let counts = (record_sequences, record_pictures);
   let lists = if newer {
     Some(!record_cut)

@@ -55,14 +55,14 @@
 //! maintainer's choice at the review of revision 223; the reviews of revisions 224 and 225).
 
 use super::constants::{
-  BUFFERING_PERIOD, CHANGING_SLICE_GROUP_BITS, ESCAPED_ZERO_BITS, EXTENDING_BYTE, FEWEST_FOLLOWING_BYTES,
-  FEWEST_PAYLOAD_BYTES, MESSAGE_HEADER_FIELDS, MOST_DELAY_BITS, PAYLOAD_ALIGNMENT_BITS, RECOVERY_FLAG_BITS,
-  RECOVERY_POINT, STOP_BYTE,
+  BUFFERING_PERIOD, CHANGING_SLICE_GROUP_BITS, EXTENDING_BYTE, FEWEST_FOLLOWING_BYTES, FEWEST_PAYLOAD_BYTES,
+  MESSAGE_HEADER_FIELDS, MOST_DELAY_BITS, PAYLOAD_ALIGNMENT_BITS, RECOVERY_FLAG_BITS, RECOVERY_POINT, STOP_BYTE,
 };
 use super::escaping::{Layout, Pattern, escaping};
 use super::message::{BufferingPeriod, Message, RecoveryPoint, Rest, count_bit, ends_aligned, low_bits};
-use super::rbsp::{BitFields, Code, Ending, Escapes, Halt};
-use crate::details::h264::constants::BYTE_BITS;
+use crate::codecs::video::parameter_sets::constants::ESCAPED_ZERO_BITS;
+use crate::codecs::video::parameter_sets::rbsp::{BitFields, Code, Ending, Escapes, Halt};
+use crate::details::parameter_sets::constants::BYTE_BITS;
 
 /// The kind of an SEI message that the walk tells apart by its `payloadType` (section D.1.1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

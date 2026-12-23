@@ -25,6 +25,7 @@
 mod access;
 mod answer;
 mod deserializer;
+mod root;
 mod visitor;
 
 pub(crate) use access::StrictMap;

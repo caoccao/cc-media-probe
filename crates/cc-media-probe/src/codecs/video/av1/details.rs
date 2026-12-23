@@ -64,8 +64,8 @@ impl BuildDetails for Av1Header {
     let exact = exact_frame_rate(&self.kept.values, budget, stream)?;
     Ok(CodecDetails::Av1(Av1Details::new(
       self.kept.values,
-      configuration,
-      points,
+      (configuration,),
+      (points,),
       exact,
     )))
   }

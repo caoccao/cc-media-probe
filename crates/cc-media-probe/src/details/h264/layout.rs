@@ -25,86 +25,21 @@
 //! once the field after them is.
 
 use super::constants::{
-  BIPREDICTION_BITS, BYTE_BITS, CHANGING_MAPS, CHROMA_PROFILES, CONSTRAINT_BITS, DELAY_LENGTH_BITS,
-  EIGHT_BY_EIGHT_LISTS, EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR, EXPLICIT_MAP, EXTENDED_SAMPLE_ASPECT_RATIO,
-  FEWEST_CODE_BITS, FEWEST_SCALING_LIST_BITS, FOUR_FOUR_FOUR, LARGEST_BUFFER_COUNT_MINUS_ONE, ORDER_COUNT_CYCLE,
-  ORDER_COUNT_LEAST_SIGNIFICANT_BITS, PICTURE_LISTS, RECTANGLE_CORNERS, RECTANGLE_MAP, RESERVED_ZERO_BITS,
-  RUN_LENGTH_MAP, SAMPLE_ASPECT_RATIO_BITS, SCALE_BITS, SEQUENCE_LISTS, SEQUENCE_LISTS_FOUR_FOUR_FOUR, TICK_BITS,
-  VIDEO_FORMAT_BITS,
+  BIPREDICTION_BITS, CHANGING_MAPS, CHROMA_PROFILES, CONSTRAINT_BITS, DELAY_LENGTH_BITS, EIGHT_BY_EIGHT_LISTS,
+  EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR, EXPLICIT_MAP, FEWEST_SCALING_LIST_BITS, FOUR_FOUR_FOUR,
+  LARGEST_BUFFER_COUNT_MINUS_ONE, ORDER_COUNT_CYCLE, ORDER_COUNT_LEAST_SIGNIFICANT_BITS, PICTURE_LISTS,
+  RECTANGLE_CORNERS, RECTANGLE_MAP, RESERVED_ZERO_BITS, RUN_LENGTH_MAP, SCALE_BITS, SEQUENCE_LISTS,
+  SEQUENCE_LISTS_FOUR_FOUR_FOUR,
 };
 use super::{H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields, H264SequenceParameterSetFields};
-
-/// What a field of a walk is to the details.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Role {
-  /// A field that the details keep.
-  Kept,
-  /// A field that the details keep and that the set may end before, as those that `more_rbsp_data()` announces.
-  Optional,
-  /// A run that the details pass over, which counts as read once the kept field after it is.
-  Run,
-}
-
-/// One field of a parameter set along the branch that its values take.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Item {
-  /// Whether the branch reads it.
-  pub(crate) taken: bool,
-  /// Whether it was read; a run's is unknown, and false.
-  pub(crate) present: bool,
-  /// What it is to the details.
-  pub(crate) role: Role,
-  /// The fewest bits that it takes on the branch.
-  pub(crate) fewest: u64,
-}
-
-/// The fields that a walk visits.
-struct Walk<'visit> {
-  visit: &'visit mut dyn FnMut(Item),
-}
-
-impl Walk<'_> {
-  /// A field of `role` and of `bits` bits, which the branch reads where `taken`.
-  fn item(&mut self, role: Role, taken: bool, bits: u64, present: bool) {
-    let fewest = if taken { bits } else { 0 };
-    (self.visit)(Item {
-      taken,
-      present,
-      role,
-      fewest,
-    });
-  }
-
-  /// A kept field of `bits` bits, which the branch reads where `taken`.
-  fn field(&mut self, taken: bool, bits: u64, present: bool) {
-    self.item(Role::Kept, taken, bits, present);
-  }
-
-  /// A kept field that decides the branch: its value where it was read.
-  fn value<Value: Copy>(&mut self, taken: bool, bits: u64, value: Option<Value>) -> Option<Value> {
-    self.field(taken, bits, value.is_some());
-    value.filter(|_| taken)
-  }
-
-  /// A run of `bits` bits that the details pass over, which the branch reads where `taken`.
-  fn run(&mut self, taken: bool, bits: u64) {
-    self.item(Role::Run, taken, bits, false);
-  }
-
-  /// A kept field of one bit that `more_rbsp_data()` announces, so the set may end before it.
-  fn optional(&mut self, present: bool) {
-    self.item(Role::Optional, true, 0, present);
-  }
-}
+use crate::details::parameter_sets::VideoSignal;
+use crate::details::parameter_sets::constants::{BYTE_BITS, FEWEST_CODE_BITS, TICK_BITS};
+use crate::details::parameter_sets::layout::{Item, Walk, bits};
+use crate::details::parameter_sets::signal::signal_items;
 
 /// The fewest bits of the scaling lists that `flags` mark present.
 fn scaling_lists(flags: Option<u16>) -> u64 {
   u64::from(flags.unwrap_or_default().count_ones()).saturating_mul(FEWEST_SCALING_LIST_BITS)
-}
-
-/// The bits of a field of `width` bits.
-fn bits(width: u32) -> u64 {
-  u64::from(width)
 }
 
 /// Visits the fields of a sequence parameter set NAL unit (sections 7.3.1, 7.3.2.1.1 and E.1.1) along the branch that
@@ -224,43 +159,7 @@ fn frame<Origin>(walk: &mut Walk<'_>, fields: &H264SequenceParameterSetFields<Or
 
 /// The fields of `vui_parameters()` (section E.1.1), which the branch reads where `vui`.
 fn usability<Origin>(walk: &mut Walk<'_>, fields: &H264SequenceParameterSetFields<Origin>, vui: bool) {
-  let aspect = walk.value(vui, 1, fields.aspect_ratio_information_present_flag) == Some(true);
-  let indication = walk.value(aspect, bits(BYTE_BITS), fields.aspect_ratio_indication);
-  let extended = indication == Some(EXTENDED_SAMPLE_ASPECT_RATIO);
-  walk.field(
-    extended,
-    bits(SAMPLE_ASPECT_RATIO_BITS),
-    fields.sample_aspect_ratio_width.is_some(),
-  );
-  walk.field(
-    extended,
-    bits(SAMPLE_ASPECT_RATIO_BITS),
-    fields.sample_aspect_ratio_height.is_some(),
-  );
-  let overscan = walk.value(vui, 1, fields.overscan_information_present_flag) == Some(true);
-  walk.field(overscan, 1, fields.overscan_appropriate_flag.is_some());
-  let signal = walk.value(vui, 1, fields.video_signal_type_present_flag) == Some(true);
-  walk.field(signal, bits(VIDEO_FORMAT_BITS), fields.video_format.is_some());
-  walk.field(signal, 1, fields.video_full_range_flag.is_some());
-  let described = walk.value(signal, 1, fields.color_description_present_flag) == Some(true);
-  for code_point in [
-    fields.color_primaries,
-    fields.transfer_characteristics,
-    fields.matrix_coefficients,
-  ] {
-    walk.field(described, bits(BYTE_BITS), code_point.is_some());
-  }
-  let location = walk.value(vui, 1, fields.chroma_location_information_present_flag) == Some(true);
-  walk.field(
-    location,
-    FEWEST_CODE_BITS,
-    fields.chroma_sample_location_type_top_field.is_some(),
-  );
-  walk.field(
-    location,
-    FEWEST_CODE_BITS,
-    fields.chroma_sample_location_type_bottom_field.is_some(),
-  );
+  signal_items(walk, &fields.values(), vui);
   let timing = walk.value(vui, 1, fields.timing_information_present_flag) == Some(true);
   walk.field(timing, bits(TICK_BITS), fields.number_of_units_in_tick.is_some());
   walk.field(timing, bits(TICK_BITS), fields.time_scale.is_some());
@@ -455,38 +354,4 @@ pub(crate) fn picture_items<Origin>(
     FEWEST_CODE_BITS,
     fields.second_chroma_quantization_parameter_index_offset.is_some(),
   );
-}
-
-/// The fewest bits that the fields of a walk not read take, a run passed over counting as read once the kept field
-/// after it is.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
-#[derive(Default)]
-pub(crate) struct Fewest {
-  /// The bits of the fields not read so far.
-  total: u64,
-  /// The bits of the runs since the last kept field.
-  pending: u64,
-}
-
-#[cfg(any(fuzzing, cc_media_probe_repository))]
-impl Fewest {
-  /// Counts `item`; a field that the branch does not read takes no bit and decides nothing of the runs before it.
-  pub(crate) fn visit(&mut self, item: Item) {
-    if !item.taken {
-      return;
-    }
-    if item.role == Role::Run {
-      self.pending = self.pending.saturating_add(item.fewest);
-    } else if item.present {
-      self.pending = 0;
-    } else {
-      self.total = self.total.saturating_add(self.pending).saturating_add(item.fewest);
-      self.pending = 0;
-    }
-  }
-
-  /// The fewest bits of the fields not read.
-  pub(crate) fn total(&self) -> u64 {
-    self.total.saturating_add(self.pending)
-  }
 }

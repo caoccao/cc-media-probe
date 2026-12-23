@@ -99,7 +99,9 @@ pub const DEFAULT_SOURCES_OPENED: u64 = 64;
 /// 13), as the maintainer chose at the seventh review of the third slice's first part, which read the companion
 /// requests paired with the tags and the stream limit with detection: the stream declarations stop discovery, the
 /// bytes held for one header a stream's headers or an attachment's image header, the attachment payloads the
-/// attachments, and the companion requests and the companion sources opened the companions. Every other limit is
+/// attachments, and the companion requests and the companion sources opened the companions. The bytes held for one
+/// header stop discovery too, where they cut the header of a later sample description of a track, which falls short
+/// against discovery (`api.md` section 5.4; the review of revision 247 of plan Phase 4, task 9). Every other limit is
 /// charged by any activity and can stop any part, but the diagnostics limit, which stops none (`Limit::can_stop`). A
 /// probe records a limit's reason only against a part that the limit can stop (`completeness::Shortfalls`), as the
 /// second review of plan Phase 3, task 13, asked, and never the diagnostics limit's, as its third review asked.
@@ -108,6 +110,7 @@ pub const LIMIT_SCOPES: [(super::Limit, &[crate::completeness::Part]); 5] = [
   (
     super::Limit::HeaderBytesPerStream,
     &[
+      crate::completeness::Part::Discovery,
       crate::completeness::Part::Headers,
       crate::completeness::Part::Attachments,
     ],

@@ -20,15 +20,12 @@
 //! that it holds and the first 32 of each kind of the stream's own data, each with where it was read, what the first
 //! picture's activation named and the primary sequence parameter set (`api.md` section 11.5).
 
-mod accessors;
 mod activation;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod chroma;
 mod configuration;
 pub(crate) mod constants;
-mod decimal;
 mod decoder;
-mod entries;
 mod fields;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod layout;
@@ -45,11 +42,7 @@ pub use activation::H264ActivationDetails;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use chroma::Chroma;
 pub use configuration::H264ConfigurationRecordDetails;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use decimal::Decimal;
 pub use decoder::H264HypotheticalReferenceDecoderDetails;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use entries::Entries;
 pub use fields::H264Details;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use fields::H264Values;

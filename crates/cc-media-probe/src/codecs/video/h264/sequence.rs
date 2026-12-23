@@ -21,15 +21,17 @@
 //! layout`), so a whole unit too short for its fields is malformed at the first field that shows it. The scaling
 //! lists and `offset_for_ref_frame` are passed over, their presence flags and their count kept.
 
-use super::constants::{LARGE_LIST, SMALL_LIST, SMALL_LISTS};
-use super::rbsp::{Halt, Rbsp};
-use super::reading::Reading;
+use super::constants::{LARGE_LIST, SCALING_MODULUS, SCALING_START, SMALL_LIST, SMALL_LISTS};
+use crate::codecs::video::parameter_sets::rbsp::{Halt, Rbsp};
+use crate::codecs::video::parameter_sets::reading::Reading;
 use crate::details::h264::H264SequenceParameterSetFields;
 use crate::details::h264::constants::{
-  BYTE_BITS, CHROMA_PROFILES, CONSTRAINT_BITS, FOUR_FOUR_FOUR, ORDER_COUNT_CYCLE, ORDER_COUNT_LEAST_SIGNIFICANT_BITS,
+  CHROMA_PROFILES, CONSTRAINT_BITS, FOUR_FOUR_FOUR, ORDER_COUNT_CYCLE, ORDER_COUNT_LEAST_SIGNIFICANT_BITS,
   RESERVED_ZERO_BITS, SEQUENCE_LISTS, SEQUENCE_LISTS_FOUR_FOUR_FOUR,
 };
-use crate::details::h264::layout::{Fewest, sequence_items};
+use crate::details::h264::layout::sequence_items;
+use crate::details::parameter_sets::constants::BYTE_BITS;
+use crate::details::parameter_sets::layout::fewest_bits;
 
 /// A sequence parameter set's fields as the parser keeps them, without the origin that the details give.
 pub(crate) type Sequence = H264SequenceParameterSetFields<()>;
@@ -39,9 +41,7 @@ pub(super) type SequenceReading<'reading, 'bytes> = Reading<'reading, 'bytes, Se
 
 /// The fewest bits that the fields of `fields` not read take.
 pub(super) fn fewest(fields: &Sequence) -> u64 {
-  let mut fewest = Fewest::default();
-  sequence_items(fields, &mut |item| fewest.visit(item));
-  fewest.total()
+  fewest_bits(|visit| sequence_items(fields, visit))
 }
 
 /// Reads the fields of a sequence parameter set's payload into `fields`, whose `nal_ref_idc` its header gave.
@@ -116,7 +116,7 @@ pub(super) fn scaling_lists(rbsp: &mut Rbsp<'_>, lists: u32) -> Result<u16, Halt
     // seq_scaling_list_present_flag[ i ] or pic_scaling_list_present_flag[ i ]
     if rbsp.flag()? {
       present |= 1_u16.wrapping_shl(list);
-      rbsp.scaling_list(if list < SMALL_LISTS { SMALL_LIST } else { LARGE_LIST })?;
+      scaling_list(rbsp, if list < SMALL_LISTS { SMALL_LIST } else { LARGE_LIST })?;
     }
   }
   Ok(present)
@@ -139,6 +139,23 @@ fn frame(reading: &mut SequenceReading<'_, '_>) -> Result<(), Halt> {
     reading.unsigned(|fields| &mut fields.frame_crop_right_offset)?; // frame_crop_right_offset
     reading.unsigned(|fields| &mut fields.frame_crop_top_offset)?; // frame_crop_top_offset
     reading.unsigned(|fields| &mut fields.frame_crop_bottom_offset)?; // frame_crop_bottom_offset
+  }
+  Ok(())
+}
+
+/// Passes over `scaling_list( )` of `size` entries (section 7.3.2.1.1.1), each `delta_scale` read until one makes
+/// `nextScale` 0.
+fn scaling_list(rbsp: &mut Rbsp<'_>, size: usize) -> Result<(), Halt> {
+  let mut last: i64 = SCALING_START;
+  let mut next = last;
+  for _ in 0..size {
+    if next != 0 {
+      let delta = i64::from(rbsp.signed()?);
+      next = last.saturating_add(delta).rem_euclid(SCALING_MODULUS);
+    }
+    if next != 0 {
+      last = next;
+    }
   }
   Ok(())
 }

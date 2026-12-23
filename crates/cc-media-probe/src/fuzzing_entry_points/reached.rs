@@ -70,6 +70,8 @@ pub enum Parser {
   Ffv1,
   /// The H.264 configuration record and parameter set parser.
   H264Codec,
+  /// The H.265 configuration record and parameter set parser.
+  H265Codec,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

@@ -20,35 +20,31 @@
 //! which the primary set, the candidates' agreement and the warnings of every set read share.
 
 use super::constants::{
-  ASPECT_RATIO, BIT_DEPTH, CHROMA_FORMAT, CROPPING, EIGHT_BITS, FIELDS_PER_FRAME, FOUR_TWO_TWO, FOUR_TWO_ZERO,
-  LARGEST_DEPTH_MINUS_EIGHT, LEVEL, MACROBLOCK_SIDE, MONOCHROME, SAMPLE_ASPECT_RATIOS, SUBSAMPLING, TICKS_PER_FRAME,
-  TIMING,
+  ASPECT_RATIO, BIT_DEPTH, CHROMA_FORMAT, CROPPING, FIELDS_PER_FRAME, LARGEST_DEPTH_MINUS_EIGHT, LEVEL,
+  MACROBLOCK_SIDE, MATRIX_COEFFICIENTS, PROFILE, TICKS_PER_FRAME, TIMING,
 };
-use super::names::{level_name, profile_known};
+use super::names::indicated;
 use super::warnings::Warnings;
 use crate::codecs::VideoHeader;
-use crate::codecs::video::color::{reserved, stated};
-use crate::codecs::video::constants::RESERVED_CODE_POINT;
+use crate::codecs::video::parameter_sets::agreement::Named;
+use crate::codecs::video::parameter_sets::constants::{FOUR_TWO_ZERO, MONOCHROME, STATED_DEPTHS};
+use crate::codecs::video::parameter_sets::normalized::{
+  Samples, bit_depth, chroma_format, color, pixel_aspect_ratio, window, window_units,
+};
 use crate::details::h264::H264SequenceParameterSetFields;
-use crate::details::h264::constants::{CHROMA_PROFILES, EXTENDED_SAMPLE_ASPECT_RATIO, FOUR_FOUR_FOUR};
-use crate::model::{COLOR_CODE_POINTS, ChromaFormat, Rational, Size, UNSPECIFIED_CODE_POINT};
+use crate::details::h264::constants::CHROMA_PROFILES;
+use crate::details::parameter_sets::VideoSignal;
+use crate::model::{Rational, Size};
 
-/// The normalized fields of the sequence parameter set `set` but its profile and level, and its `level_idc` with the
-/// level that it names: each that a forbidden value would give withheld, with its warning added to `warnings`.
+/// The normalized fields of the sequence parameter set `set`, its profile and its level last: each that a forbidden
+/// value would give withheld, with its warning added to `warnings`.
 pub(super) fn sequence_fields<Origin>(
   set: &H264SequenceParameterSetFields<Origin>,
   warnings: &mut Warnings,
-) -> (VideoHeader, Option<(u8, Option<&'static str>)>) {
+) -> (VideoHeader, (Option<Named>, Option<Named>)) {
   let profile_code = set.profile_indication.unwrap_or_default();
-  let flags = set.constraint_set_flags.unwrap_or_default();
-  let mut level = set
-    .level_indication
-    .map(|level| (level, level_name(profile_code, flags, level)));
-  if profile_known(profile_code) && level.is_some_and(|(_, name)| name.is_none()) {
-    // A level_idc that names no level of the set's profile gives no level (section A.3).
-    warnings.add(LEVEL);
-    level = None;
-  }
+  let stated = (set.profile_indication, set.constraint_set_flags, set.level_indication);
+  let indicated = indicated(stated, (PROFILE, LEVEL), &mut |finding| warnings.add(finding));
   // A set of a profile that does not read chroma_format_idc takes 1, 4:2:0 (section 7.4.2.1.1).
   let reads_chroma = CHROMA_PROFILES.contains(&profile_code);
   let format = if reads_chroma {
@@ -56,11 +52,26 @@ pub(super) fn sequence_fields<Origin>(
   } else {
     Some(FOUR_TWO_ZERO)
   };
-  let chroma_format = format.and_then(|format| chroma(format, warnings));
+  let chroma_format = format.and_then(chroma_format);
+  if format.is_some() && chroma_format.is_none() {
+    warnings.add(CHROMA_FORMAT);
+  }
   let (coded_size, visible_size) = sizes(set, format, warnings);
-  let pixel_aspect_ratio = pixel_aspect_ratio(set, warnings);
-  let bit_depth = bit_depth(set, reads_chroma, format, warnings);
-  let color = color(set, warnings);
+  let signal = set.values();
+  let pixel_aspect_ratio = pixel_aspect_ratio(&signal, || warnings.add(ASPECT_RATIO));
+  // A set of a profile that does not read the bit depths takes 8 bits of each (section 7.4.2.1.1).
+  let depths = if reads_chroma {
+    [set.bit_depth_luma_minus_eight, set.bit_depth_chroma_minus_eight]
+  } else {
+    [Some(0); STATED_DEPTHS]
+  };
+  let bit_depth = bit_depth(depths, format == Some(MONOCHROME), LARGEST_DEPTH_MINUS_EIGHT, || {
+    warnings.add(BIT_DEPTH);
+  });
+  let samples = Samples { format, depths };
+  let color = color(&signal, &samples, MATRIX_COEFFICIENTS, &mut |finding| {
+    warnings.add(finding);
+  });
   let frame_rate = frame_rate(set, warnings);
   let video = VideoHeader {
     coded_size,
@@ -72,44 +83,7 @@ pub(super) fn sequence_fields<Origin>(
     frame_rate,
     ..VideoHeader::default()
   };
-  (video, level)
-}
-
-/// The chroma format of `chroma_format_idc` (Table 6-1).
-pub(super) fn chroma(format: u32, warnings: &mut Warnings) -> Option<ChromaFormat> {
-  match format {
-    MONOCHROME => Some(ChromaFormat::Monochrome),
-    FOUR_TWO_ZERO => Some(ChromaFormat::Chroma420),
-    FOUR_TWO_TWO => Some(ChromaFormat::Chroma422),
-    FOUR_FOUR_FOUR => Some(ChromaFormat::Chroma444),
-    _ => {
-      warnings.add(CHROMA_FORMAT);
-      None
-    }
-  }
-}
-
-/// The common bit depth of the components, absent where luma and chroma differ (field guide section 3.4); a depth
-/// read beyond the range warns though the set ends before the other.
-fn bit_depth<Origin>(
-  set: &H264SequenceParameterSetFields<Origin>,
-  reads_chroma: bool,
-  format: Option<u32>,
-  warnings: &mut Warnings,
-) -> Option<u64> {
-  if !reads_chroma {
-    return Some(u64::from(EIGHT_BITS));
-  }
-  let depths = [set.bit_depth_luma_minus_eight, set.bit_depth_chroma_minus_eight];
-  if depths.iter().flatten().any(|&depth| depth > LARGEST_DEPTH_MINUS_EIGHT) {
-    warnings.add(BIT_DEPTH);
-    return None;
-  }
-  let [Some(luma), Some(chroma)] = depths else {
-    return None;
-  };
-  let monochrome = format == Some(MONOCHROME);
-  (monochrome || luma == chroma).then(|| u64::from(luma.saturating_add(EIGHT_BITS)))
+  (video, indicated)
 }
 
 /// The coded size of the decoded frame and the visible size of its cropping window (section 7.4.2.1.1).
@@ -147,79 +121,15 @@ fn sizes<Origin>(
   let (Some(format), [Some(_), ..]) = (format, offsets) else {
     return (coded, None);
   };
+  // ChromaArrayType 0 crops in luma samples; otherwise in chroma samples (equations 7-19 to 7-22). A chroma_format_idc
+  // beyond 3, which its own warning names, has no crop unit, so no visible size.
+  let Some((unit_width, unit_height)) = window_units(format, set.separate_color_plane_flag == Some(true)) else {
+    return (coded, None);
+  };
   // The offsets read already empty the window where they leave no sample, though the set ends before the others.
-  let [left, right, top, bottom] = offsets.map(Option::unwrap_or_default);
-  // ChromaArrayType 0 crops in luma samples; otherwise in chroma samples (equations 7-19 to 7-22).
-  let separate = set.separate_color_plane_flag == Some(true);
-  let (unit_width, unit_height) = match format {
-    _ if separate => (1, 1),
-    MONOCHROME | FOUR_FOUR_FOUR => (1, 1),
-    FOUR_TWO_ZERO => (SUBSAMPLING, SUBSAMPLING),
-    FOUR_TWO_TWO => (SUBSAMPLING, 1),
-    // A chroma_format_idc beyond 3, which its own warning names, has no crop unit, so no visible size.
-    _ => return (coded, None),
-  };
-  let horizontal = u64::from(left)
-    .saturating_add(u64::from(right))
-    .saturating_mul(unit_width);
-  let vertical = u64::from(top)
-    .saturating_add(u64::from(bottom))
-    .saturating_mul(unit_height)
-    .saturating_mul(fields);
-  let visible = coded_width
-    .checked_sub(horizontal)
-    .zip(coded_height.checked_sub(vertical))
-    .filter(|&(visible_width, visible_height)| visible_width > 0 && visible_height > 0)
-    .and_then(|(visible_width, visible_height)| Size::new(visible_width, visible_height));
-  if visible.is_none() {
-    warnings.add(CROPPING);
-  }
-  (coded, visible.filter(|_| offsets.iter().all(Option::is_some)))
-}
-
-/// The sample aspect ratio of `aspect_ratio_idc`, or of `sar_width` and `sar_height` for `Extended_SAR`, absent where
-/// unspecified (Table E-1).
-fn pixel_aspect_ratio<Origin>(
-  set: &H264SequenceParameterSetFields<Origin>,
-  warnings: &mut Warnings,
-) -> Option<Rational> {
-  let indication = set.aspect_ratio_indication?;
-  if indication == EXTENDED_SAMPLE_ASPECT_RATIO {
-    let (width, height) = (set.sample_aspect_ratio_width?, set.sample_aspect_ratio_height?);
-    return Rational::new(i64::from(width), u64::from(height)).filter(|_| width > 0);
-  }
-  let index = usize::from(indication.checked_sub(1)?);
-  let Some(&(width, height)) = SAMPLE_ASPECT_RATIOS.get(index) else {
-    warnings.add(ASPECT_RATIO);
-    return None;
-  };
-  Rational::new(i64::try_from(width).ok()?, height)
-}
-
-/// The color that the video signal type states, its code points where it describes them (section E.2.1); a code point
-/// read that is reserved warns though the set ends before the others.
-fn color<Origin>(
-  set: &H264SequenceParameterSetFields<Origin>,
-  warnings: &mut Warnings,
-) -> Option<crate::model::ColorDescription> {
-  set.video_signal_type_present_flag.filter(|present| *present)?;
-  let full_range = set.video_full_range_flag;
-  let code_points = if set.color_description_present_flag == Some(true) {
-    [
-      set.color_primaries,
-      set.transfer_characteristics,
-      set.matrix_coefficients,
-    ]
-  } else {
-    [Some(UNSPECIFIED_CODE_POINT); COLOR_CODE_POINTS]
-  };
-  if reserved(code_points.map(|code_point| code_point.unwrap_or(UNSPECIFIED_CODE_POINT))) {
-    warnings.add(RESERVED_CODE_POINT);
-  }
-  let [Some(primaries), Some(transfer), Some(matrix)] = code_points else {
-    return None;
-  };
-  stated([primaries, transfer, matrix], full_range)
+  let units = (unit_width, unit_height.saturating_mul(fields));
+  let visible = window((coded_width, coded_height), offsets, units, || warnings.add(CROPPING));
+  (coded, visible)
 }
 
 /// The constant frame rate `time_scale` ÷ (2 × `num_units_in_tick`), where a fixed frame rate without picture

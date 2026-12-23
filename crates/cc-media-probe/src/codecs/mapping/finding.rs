@@ -23,6 +23,7 @@ use std::borrow::Cow;
 use super::constants::{CONFIGURATION_VERSION_UNSUPPORTED_CODE, CONFIGURATION_VERSION_UNSUPPORTED_MESSAGE};
 use crate::codecs::audio::flac::FlacFinding;
 use crate::codecs::video::h264::H264Finding;
+use crate::codecs::video::h265::H265Finding;
 use crate::diagnostics::Severity;
 
 /// What a codec header's mapping reports.
@@ -36,6 +37,8 @@ pub(crate) enum CodecFinding {
   /// A finding of the H.264 activation and of the candidates' agreement, whose message names identifiers and fields
   /// (`api.md` section 11.5).
   H264(H264Finding),
+  /// A finding of the agreement of an H.265 stream's candidates.
+  H265(H265Finding),
   /// A forbidden value in a syntactically readable header (plan section 7.4).
   Warning(&'static str, &'static str),
 }
@@ -55,6 +58,7 @@ impl CodecFinding {
         (severity, code, Cow::Borrowed(message))
       }
       CodecFinding::H264(finding) => finding.description(),
+      CodecFinding::H265(finding) => finding.description(),
     }
   }
 }

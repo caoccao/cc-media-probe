@@ -20,7 +20,7 @@
 
 use super::{Format, MotionJpegHeader};
 use crate::Limits;
-use crate::codecs::reading::{Mapped, assemble, deliver, read, unstated, verify};
+use crate::codecs::reading::{Mapped, assemble, deliver, faulty_from, read, unstated, verify};
 use crate::codecs::{Assembled, Framing};
 use crate::details::{CodecDetails, MotionJpegDetails};
 use crate::fuzzing_entry_points::{Target, run};
@@ -211,6 +211,15 @@ fn values_that_the_process_does_not_allow_warn() {
   assert_eq!(mapped.video.bit_depth, Some(16));
   let (_, mapped) = edited(|image| image[10] = 3);
   assert_eq!(codes(&mapped), ["motion_jpeg.field_polarity"]);
+}
+
+#[test]
+fn a_frame_header_of_another_count_of_components_is_no_limits_to_hide() {
+  // SOI, then SOF0 of 17 bytes, which hold three components, and Nf 1, the twelfth byte, before the header's end, which
+  // the walk waits for (the review of revision 253 of plan Phase 4, task 9)
+  let mut image = vec![0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 16, 0, 16, 1];
+  image.resize(60, 0);
+  faulty_from::<MotionJpegHeader>(Format::Image, &image, 12);
 }
 
 #[test]

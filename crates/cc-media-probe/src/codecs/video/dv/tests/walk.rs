@@ -23,7 +23,9 @@ use cc_media_probe_testkit::fixture::Fixture;
 use super::super::{DvHeader, Format};
 use super::support::{AUDIO_PACK, VIDEO_PACK, details, edited};
 use crate::Limits;
-use crate::codecs::reading::{deliver, read, unstated};
+use crate::codecs::reading::{
+  alike_under_limits, deliver, faulty_from, never_hidden, offered, read, storage, unstated,
+};
 use crate::codecs::{Assembled, Framing};
 use crate::model::ChromaFormat;
 
@@ -66,6 +68,63 @@ fn a_block_out_of_its_place_is_malformed() {
     let (ending, _) = edited(|bytes| bytes[offset] ^= 0x20);
     assert_eq!(ending, Assembled::Malformed, "{offset}");
   }
+}
+
+#[test]
+fn no_wait_for_a_frame_hides_a_block_out_of_its_place() {
+  // The block after the header block, whose three bytes of identification the walk reads together, in a frame whose end
+  // it waits for (the review of revision 253 of plan Phase 4, task 9)
+  let fixture = Fixture::load("dv/consumer-frame").unwrap();
+  let frame = fixture.seeds().into_iter().next().unwrap().bytes.to_vec();
+  let mut bytes = frame.clone();
+  bytes[241] ^= 0x20;
+  faulty_from::<DvHeader>(Format::Frame, &bytes, 243);
+  // An SMPTE frame whose length its end alone decides, one channel's or two, which no byte held contradicts
+  for edit in [
+    |bytes: &mut Vec<u8>| bytes[6] |= 0x80,
+    |bytes: &mut Vec<u8>| {
+      bytes[VIDEO_PACK] = 0xff;
+    },
+  ] {
+    let mut bytes = frame.clone();
+    bytes[4] = 0xf9;
+    edit(&mut bytes);
+    for held in [8, 100, 243, 1_000, 11_000] {
+      for [(ending, _), _] in alike_under_limits::<DvHeader>(Format::Frame, &bytes, held) {
+        assert_ne!(ending, Assembled::Malformed, "{held}");
+      }
+    }
+  }
+}
+
+#[test]
+fn more_header_storage_hides_no_block_out_of_its_place() {
+  // The case of the review of revision 254 of plan Phase 4, task 9: 251 work units, of which the header block takes 8,
+  // leave the last call 243 bytes, all that the header storage holds, or one less, which the call reads on past, since
+  // the 232 bytes before the block cost nothing.
+  let fixture = Fixture::load("dv/consumer-frame").unwrap();
+  let mut bytes = fixture.seeds().into_iter().next().unwrap().bytes.to_vec();
+  bytes[241] ^= 0x20;
+  let pieces = [&bytes[..300], &bytes[300..]];
+  for framing in [Framing::Packet, Framing::Stream] {
+    // The header block's 8 bytes, those again and the 3 of the block's identification
+    for (held, work, malformed) in [
+      (243, 251, true),
+      (244, 251, true),
+      (300, 19, true),
+      (300, 18, false),
+      (242, 251, false),
+    ] {
+      let limits = storage::<DvHeader>(held).with_work_units(work);
+      let (ending, _, charged) = offered::<DvHeader>(Format::Frame, framing, None, &pieces, &limits);
+      let case = format!("{framing:?} {held} {work} {ending:?} {charged}");
+      assert_eq!(ending == Some(Assembled::Malformed), malformed, "{case}");
+      assert_eq!(charged, if held == 242 || work == 18 { 16 } else { 19 }, "{case}");
+    }
+  }
+  let held: Vec<usize> = (238..=250).collect();
+  let work: Vec<u64> = (8..=40).chain(245..=255).collect();
+  assert_ne!(never_hidden::<DvHeader>(Format::Frame, &bytes, &held, &work), 0);
 }
 
 #[test]

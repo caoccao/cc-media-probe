@@ -184,9 +184,9 @@ impl<'bytes> Record<'bytes> {
   }
 
   /// Whether no later call reads on after this call's bytes: the allowance cut the call, or it is the last call, which
-  /// whatever ends the stream gives on the bytes that earlier calls examined, so that a parser judges what they
-  /// establish there as the end of the data would (plan section 7.4, "Bound on repeated work"; the maintainer's choice
-  /// at the review of revision 237 of plan Phase 4, task 8; the review of revision 238).
+  /// whatever ends the stream gives on the bytes held, so that a parser judges what they establish there as the end of
+  /// the data would (plan section 7.4, "Bound on repeated work"; the maintainer's choice at the review of revision 237
+  /// of plan Phase 4, task 8; the review of revision 238).
   pub(crate) fn is_limited(&self) -> bool {
     self.is_cut() || self.last
   }
@@ -246,9 +246,12 @@ impl<'bytes> Record<'bytes> {
   /// Waits as `hold` does in a packet whose length is still unknown too, as a compressed packet's is until its last
   /// delivery: a structure whose bytes no field reaches, such as a VP8 frame's first partition, gives no field after
   /// its claim until the record holds them or shows its end, which a packet's known length shows at the claim (the
-  /// review of revision 199 of plan Phase 4, task 6, part 6a).
+  /// review of revision 199 of plan Phase 4, task 6, part 6a). In the last call, after which no byte comes, nothing
+  /// waits: the walk reads the bytes held as those of a record that goes on, so that no such wait hides a fault that
+  /// they show from whatever ends the stream (plan section 7.4, "Bound on repeated work"; the review of revision 253 of
+  /// plan Phase 4, task 9).
   pub(crate) fn hold_any(&self, total: usize) -> Result<(), Stop> {
-    if self.length.is_none() && total > self.buffered {
+    if self.length.is_none() && !self.last && total > self.buffered {
       Err(Stop::Hold(total))
     } else {
       Ok(())

@@ -117,7 +117,7 @@ pub(crate) struct StrictMap<Members> {
 
 impl<Members> StrictMap<Members> {
   /// A map of a known type when `typed` is set, of none otherwise.
-  pub(super) fn new(members: Members, holder: Holder, typed: bool) -> StrictMap<Members> {
+  pub(crate) fn new(members: Members, holder: Holder, typed: bool) -> StrictMap<Members> {
     StrictMap {
       members,
       names: HashSet::new(),

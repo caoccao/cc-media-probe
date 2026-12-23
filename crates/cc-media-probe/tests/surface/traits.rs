@@ -157,6 +157,43 @@ fn every_model_type_is_cloned_compared_hashed_and_shared() {
 /// Each format's and codec's detail type is a model type at its module's path, and the re-export from `details` names
 /// the same type; each phase adds the types of its details here.
 #[test]
+fn every_h265_type_is_reached_by_its_module_and_by_details() {
+  model_types! {
+    details::h265::H265Details,
+    details::h265::H265ConfigurationRecordDetails,
+    details::h265::H265ConfigurationArrayDetails,
+    details::h265::H265VideoParameterSetDetails,
+    details::h265::H265SequenceParameterSetDetails,
+    details::h265::H265HypotheticalReferenceDecoderDetails,
+    details::h265::H265SubLayerDetails,
+    details::h265::H265PictureParameterSetDetails,
+    details::h265::H265MasteringDisplayDetails,
+    details::h265::H265ContentLightLevelDetails,
+    details::h265::H265ParameterSetOrigin,
+  }
+  let _: fn(details::h265::H265Details) -> details::H265Details = std::convert::identity;
+  let _: fn(details::h265::H265ConfigurationRecordDetails) -> details::H265ConfigurationRecordDetails =
+    std::convert::identity;
+  let _: fn(details::h265::H265ConfigurationArrayDetails) -> details::H265ConfigurationArrayDetails =
+    std::convert::identity;
+  let _: fn(details::h265::H265VideoParameterSetDetails) -> details::H265VideoParameterSetDetails =
+    std::convert::identity;
+  let _: fn(details::h265::H265SequenceParameterSetDetails) -> details::H265SequenceParameterSetDetails =
+    std::convert::identity;
+  let _: fn(
+    details::h265::H265HypotheticalReferenceDecoderDetails,
+  ) -> details::H265HypotheticalReferenceDecoderDetails = std::convert::identity;
+  let _: fn(details::h265::H265SubLayerDetails) -> details::H265SubLayerDetails = std::convert::identity;
+  let _: fn(details::h265::H265PictureParameterSetDetails) -> details::H265PictureParameterSetDetails =
+    std::convert::identity;
+  let _: fn(details::h265::H265MasteringDisplayDetails) -> details::H265MasteringDisplayDetails =
+    std::convert::identity;
+  let _: fn(details::h265::H265ContentLightLevelDetails) -> details::H265ContentLightLevelDetails =
+    std::convert::identity;
+  let _: fn(details::h265::H265ParameterSetOrigin) -> details::H265ParameterSetOrigin = std::convert::identity;
+}
+
+#[test]
 fn every_detail_type_is_reached_by_its_module_and_by_details() {
   model_types! {
     details::flac::FlacDetails,

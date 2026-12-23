@@ -43,9 +43,7 @@ use serde::de::{DeserializeSeed, EnumAccess, Error, IntoDeserializer, MapAccess,
 
 use super::identifier::IdentifierSeed;
 use crate::document::SchemaVersion;
-use crate::form::constants::{
-  NOT_JSON_VALUE_MESSAGE, READ_SCOPE_EXPECTING, READ_SCOPE_LENGTH, READ_SCOPE_MESSAGE, READ_SCOPE_NAME,
-};
+use crate::form::constants::{NOT_JSON_VALUE_MESSAGE, READ_SCOPE_EXPECTING, READ_SCOPE_MESSAGE, READ_SCOPE_NAME};
 use crate::form::strict::Holder;
 
 /// A read that depends on its scope.
@@ -140,13 +138,13 @@ impl<'input, Read: ScopedRead<'input>> Visitor<'input> for ScopeVisitor<'input, 
   /// not carry.
   fn visit_enum<Answer: EnumAccess<'input>>(self, answer: Answer) -> Result<Read::Value, Answer::Error> {
     match answer.variant_seed(IdentifierSeed)? {
-      (true, variant) => variant.tuple_variant(READ_SCOPE_LENGTH, WithinVisitor(self.0, PhantomData)),
+      (true, variant) => variant.struct_variant(&[], WithinVisitor(self.0, PhantomData)),
       (false, _) => Err(Answer::Error::custom(NOT_JSON_VALUE_MESSAGE)),
     }
   }
 }
 
-/// Takes the two elements of the strict deserializer's answer: the version, then the deserializer itself.
+/// Takes the one member of the strict deserializer's answer: the version, then the deserializer itself.
 struct WithinVisitor<'input, Read>(Read, PhantomData<&'input ()>);
 
 impl<'input, Read: ScopedRead<'input>> Visitor<'input> for WithinVisitor<'input, Read> {
@@ -156,14 +154,12 @@ impl<'input, Read: ScopedRead<'input>> Visitor<'input> for WithinVisitor<'input,
     formatter.write_str(READ_SCOPE_EXPECTING)
   }
 
-  fn visit_seq<Answer: SeqAccess<'input>>(self, mut answer: Answer) -> Result<Read::Value, Answer::Error> {
+  fn visit_map<Answer: MapAccess<'input>>(self, mut answer: Answer) -> Result<Read::Value, Answer::Error> {
     let text: String = answer
-      .next_element()?
+      .next_key()?
       .ok_or_else(|| Answer::Error::custom(READ_SCOPE_MESSAGE))?;
     let holder = SchemaVersion::from_text(&text).ok();
-    answer
-      .next_element_seed(WithinSeed { read: self.0, holder })?
-      .ok_or_else(|| Answer::Error::custom(READ_SCOPE_MESSAGE))
+    answer.next_value_seed(WithinSeed { read: self.0, holder })
   }
 }
 

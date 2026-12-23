@@ -30,12 +30,13 @@ use super::unit::UnitHeader;
 use crate::codecs::CodecFinding;
 use crate::details::h264::constants::SEQUENCE_IDENTIFIERS;
 use crate::details::h264::{
-  Decimal, H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields, H264SequenceParameterSetFields,
+  H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields, H264SequenceParameterSetFields,
 };
+use crate::details::parameter_sets::Decimal;
 
 /// The warnings given, one bit for each of `UNIT_WARNINGS`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Warnings(u16);
+pub(crate) struct Warnings(u32);
 
 /// Whether `identifier` lies beyond the `count` that its range holds.
 fn beyond(identifier: Option<Decimal<u32>>, count: u32) -> bool {
@@ -58,7 +59,7 @@ impl Warnings {
   /// Adds `finding`, one of `UNIT_WARNINGS`.
   pub(crate) fn add(&mut self, finding: CodecFinding) {
     if let Some(index) = UNIT_WARNINGS.iter().position(|known| *known == finding) {
-      self.0 |= 1_u16.wrapping_shl(u32::try_from(index).unwrap_or(u32::MAX));
+      self.0 |= 1_u32.wrapping_shl(u32::try_from(index).unwrap_or(u32::MAX));
     }
   }
 
@@ -73,7 +74,7 @@ impl Warnings {
       .into_iter()
       .enumerate()
       .filter(move |&(index, _)| {
-        let bit = 1_u16.wrapping_shl(u32::try_from(index).unwrap_or(u32::MAX));
+        let bit = 1_u32.wrapping_shl(u32::try_from(index).unwrap_or(u32::MAX));
         self.0 & bit != 0
       })
       .map(|(_, finding)| finding)

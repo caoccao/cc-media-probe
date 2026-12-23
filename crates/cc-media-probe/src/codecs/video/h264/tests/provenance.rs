@@ -24,7 +24,7 @@ use super::builders::{deep_sequence, joined, plain_sequence, sequence_unit, slic
 use super::support::{Payload, baseline_picture, byte_stream, codes, details, packet, prefixed, record, unit, units};
 use crate::codecs::reading::Fields;
 use crate::codecs::{Assembled, DeclaredField, VideoHeader};
-use crate::details::h264::Decimal;
+use crate::details::parameter_sets::Decimal;
 use crate::input::Budget;
 use crate::model::ChromaFormat;
 
@@ -157,10 +157,16 @@ fn a_primary_set_cut_before_its_width_gives_no_coded_size() {
   let mut set = super::super::sequence::Sequence::default();
   (set.profile_indication, set.constraint_set_flags, set.level_indication) = (Some(100), Some(0), Some(40));
   set.sequence_parameter_set_identifier = Some(Decimal(0));
-  header
-    .sets
-    .keep_sequence(&set, [0x64].into_iter(), super::super::rbsp::Ending::Whole);
-  let (picture_fields, _) = super::support::picture_of(&picture(0, 0), super::super::rbsp::Ending::Whole, |_| None);
+  header.sets.keep_sequence(
+    &set,
+    [0x64].into_iter(),
+    crate::codecs::video::parameter_sets::rbsp::Ending::Whole,
+  );
+  let (picture_fields, _) = super::support::picture_of(
+    &picture(0, 0),
+    crate::codecs::video::parameter_sets::rbsp::Ending::Whole,
+    |_| None,
+  );
   header.sets.keep_picture(picture_fields);
   header.activation.picture = Some(0);
   header.stage = super::super::parser::Stage::Done;
@@ -188,6 +194,50 @@ fn a_forbidden_level_of_the_primary_set_takes_the_record_level_or_none() {
   );
   assert!(mapped.video.level.is_none());
   assert_eq!(codes(&mapped), ["h264.level"]);
+}
+
+#[test]
+fn a_reserved_profile_of_the_primary_set_takes_the_record_profile_or_none() {
+  // The maintainer's choice at the review of revision 250 of task 9: profile_idc 1 names no profile, so that the
+  // record's stands, declared, while the set's level does, and the details keep the number.
+  let set = sequence_unit(3, &plain_sequence(0, 1, 40, 120));
+  let named = picture(0, 0);
+  let sets: (&[&[u8]], &[&[u8]]) = (&[&set], &[&named]);
+  let sample = prefixed(4, &[&slice(0)]);
+  let (state, mapped) = joined(Binding::RecordOnly, &record(100, 0, 31, sets, &[]), Some(&sample));
+  assert!(matches!(state, Assembled::Parsed(_)));
+  assert_eq!(
+    (profile(&mapped.video), level(&mapped.video)),
+    (Some("High"), Some("4"))
+  );
+  assert!(mapped.video.declared.contains(DeclaredField::Profile));
+  assert!(!mapped.video.declared.contains(DeclaredField::Level));
+  assert_eq!(codes(&mapped), ["h264.profile"]);
+  let primary = details(&mapped).primary_sequence_parameter_set().unwrap();
+  assert_eq!(primary.profile_indication(), Some(1));
+  // A record of a reserved profile declares none, beside such a set and beside a set of High.
+  let (_, mapped) = joined(Binding::RecordOnly, &record(1, 0, 31, sets, &[]), Some(&sample));
+  assert!(mapped.video.profile.is_none());
+  assert_eq!(codes(&mapped), ["h264_configuration.profile", "h264.profile"]);
+  let high = sequence_unit(3, &plain_sequence(0, 100, 40, 120));
+  let bytes = record(1, 0, 31, (&[&high], &[&picture(0, 0)]), &[]);
+  let (_, mapped) = joined(Binding::RecordOnly, &bytes, Some(&sample));
+  assert_eq!(profile(&mapped.video), Some("High"));
+  assert!(!mapped.video.declared.contains(DeclaredField::Profile));
+  assert_eq!(codes(&mapped), ["h264_configuration.profile"]);
+}
+
+#[test]
+fn a_level_that_a_reserved_profile_leaves_open_takes_the_record_level() {
+  // level_idc 9 and 11 name level 1b or 1.1 by the profile, which a reserved one does not tell, and 99 names none.
+  for code in [9, 11, 99] {
+    let set = sequence_unit(3, &plain_sequence(0, 1, code, 120));
+    let bytes = record(100, 0, 31, (&[&set], &[&picture(0, 0)]), &[]);
+    let (_, mapped) = joined(Binding::RecordOnly, &bytes, Some(&prefixed(4, &[&slice(0)])));
+    assert_eq!(level(&mapped.video), Some("3.1"), "{code}");
+    assert!(mapped.video.declared.contains(DeclaredField::Level), "{code}");
+    assert_eq!(codes(&mapped), ["h264.profile", "h264.level"], "{code}");
+  }
 }
 
 #[test]
@@ -223,5 +273,22 @@ fn a_record_bit_depth_that_declares_none_warns_of_the_record_beside_the_primary_
   assert_eq!(mapped.video.bit_depth, Some(8));
   assert_eq!(codes(&mapped), ["h264_configuration.bit_depth"]);
   let (_, _, message) = mapped.findings[0].description();
-  assert!(message.ends_with("; the record declares no bit depth"), "{message}");
+  assert!(message.contains("; the record declares no bit depth"), "{message}");
+}
+
+#[test]
+fn a_monochrome_set_or_record_keeps_lumas_depth_beside_a_forbidden_chroma_depth() {
+  // chroma_format_idc 0, with bit_depth_luma_minus8 2 and bit_depth_chroma_minus8 7, which is beyond the range
+  let extension = [0xfc, 0xfa, 0xff, 0x00];
+  let bytes = record(122, 0, 40, (&[], &[]), &extension);
+  let (_, mapped) = packet(super::support::configuration(Binding::SamplesToo), &bytes);
+  assert_eq!(mapped.video.bit_depth, Some(10));
+  assert!(mapped.video.declared.contains(DeclaredField::BitDepth));
+  assert!(codes(&mapped).contains(&"h264_configuration.bit_depth"));
+  let set = sequence_unit(3, &deep_sequence(0, (2, 7), 0));
+  let bytes = record(122, 0, 40, (&[&set], &[&picture(0, 0)]), &[]);
+  let (_, mapped) = joined(Binding::RecordOnly, &bytes, Some(&prefixed(4, &[&slice(0)])));
+  assert_eq!(mapped.video.bit_depth, Some(10));
+  assert!(!mapped.video.declared.contains(DeclaredField::BitDepth));
+  assert_eq!(codes(&mapped), ["h264.bit_depth"]);
 }

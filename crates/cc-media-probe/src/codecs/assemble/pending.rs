@@ -24,6 +24,9 @@
 pub(super) struct Pending {
   /// The smallest total that the parser stated it can make progress with.
   pub(super) stated_total: Option<usize>,
+  /// Whether that total is the end of a structure, which the call waited for before it read on, so that the bytes held
+  /// before it, which no call examined, can still show the structure malformed.
+  pub(super) structure_end: bool,
   /// Whether a byte arrived since the last call.
   pub(super) new_bytes: bool,
   /// The packet's known length, in packet mode.

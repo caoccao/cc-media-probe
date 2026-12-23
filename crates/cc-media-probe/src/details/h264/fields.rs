@@ -84,7 +84,8 @@ impl H264Details {
   /// The sequence parameter set that the first picture activates, one of `sequence_parameter_sets()`, which supplied the
   /// normalized fields: established only by an activation that the probe observed, through the buffering-period
   /// message or the first slice's picture parameter set, and absent otherwise, as with no picture read or a sole
-  /// candidate (`api.md` section 11.5). It always has its profile and level, which come before its identifier.
+  /// candidate (`api.md` section 11.5). It always holds its `profile_idc` and `level_idc`, which come before its
+  /// identifier; one that the specification reserves supplies no profile or level.
   #[must_use]
   pub fn primary_sequence_parameter_set(&self) -> Option<&H264SequenceParameterSetDetails> {
     let index = usize::try_from(self.kept.primary_sequence_parameter_set?).ok()?;

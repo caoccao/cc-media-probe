@@ -24,12 +24,12 @@
 //! walk or of a set read, kept or counted, once, each value judged once it is read, whether or not the set holds the
 //! fields after it (the review of revision 216).
 
-use super::agreement::{SetFields, agreed};
+use super::agreement::set_fields;
 use super::constants::{
   FIVE_ONES, FORBIDDEN_LENGTH_SIZE, IDENTIFIER, OMITTED_SETS, PICTURE_IDENTIFIERS, RECORD_LENGTH_SIZE, RECORD_RESERVED,
   RECORD_UNREAD_BYTES, SIX_ONES, SLICES_PASSED_OVER, THREE_ONES,
 };
-use super::declared::DeclaredValues;
+use super::declared::declared_values;
 use super::delays::presence_warnings;
 use super::details::Lists;
 use super::finding::H264Finding;
@@ -41,11 +41,12 @@ use super::slice::slice_warnings;
 use super::source::Source;
 use crate::Limit;
 use crate::codecs::reading::Mapped;
-use crate::codecs::{Assembled, AudioHeader, CodecFinding, Declared, DeclaredField, VideoHeader};
+use crate::codecs::video::parameter_sets::agreement::DeclaredValues;
+use crate::codecs::video::parameter_sets::agreement::{add, agreed_fields, joined};
+use crate::codecs::{Assembled, AudioHeader, CodecFinding, VideoHeader};
 use crate::details::h264::H264ConfigurationRecordValues;
 use crate::details::{CodecDetails, H264PictureParameterSetDetails, H264SequenceParameterSetDetails};
 use crate::input::Budget;
-use crate::model::{Level, Profile};
 
 /// The details of `header` alone, read again from `bytes` where it came from a record, its normalized fields, and its
 /// findings.
@@ -162,13 +163,6 @@ fn read_identifiers(source: &Source<'_>, lists: &Lists) -> (Identifiers, Identif
   (sequences, pictures)
 }
 
-/// Adds `finding` once.
-fn add(findings: &mut Vec<CodecFinding>, finding: CodecFinding) {
-  if !findings.contains(&finding) {
-    findings.push(finding);
-  }
-}
-
 /// The findings of the record's fields: reserved runs that are not all ones, `lengthSizeMinusOne` 2, bytes after the
 /// record, and a level or a bit depth that the record declares and that a rule withholds.
 fn record_findings(record: &H264ConfigurationRecordValues, findings: &mut Vec<CodecFinding>) {
@@ -191,7 +185,7 @@ fn record_findings(record: &H264ConfigurationRecordValues, findings: &mut Vec<Co
   if record.unread_bytes.is_some() {
     add(findings, RECORD_UNREAD_BYTES);
   }
-  DeclaredValues::of(record, &mut |finding| add(findings, finding));
+  declared_values(record, &mut |finding| add(findings, finding));
 }
 
 /// The normalized fields of a parsed header: the primary set's, or those on which every candidate agrees, with the
@@ -205,26 +199,23 @@ fn normalized(
   budget: &mut Budget,
 ) -> Result<VideoHeader, Limit> {
   let sets = if let Some(index) = resolution.primary {
-    lists.sequences.get(index).map(|set| SetFields::of(set.fields()))
+    lists.sequences.get(index).map(|set| set_fields(set.fields()))
   } else if source.every_candidate_kept() {
     let candidates = (0..lists.sequences.len())
       .filter(|&index| last_of_identifier(lists, index))
       .filter_map(|index| lists.sequences.get(index))
-      .map(|set| SetFields::of(set.fields()));
-    agreed(candidates).map(|(fields, disagreeing)| {
-      if disagreeing != 0 {
-        findings.push(CodecFinding::H264(H264Finding::Disagreement(disagreeing)));
-      }
-      fields
+      .map(|set| set_fields(set.fields()));
+    agreed_fields(candidates, findings, |fields| {
+      CodecFinding::H264(H264Finding::Disagreement(fields))
     })
   } else {
     findings.push(CodecFinding::H264(H264Finding::CandidatesMissing));
     None
   };
   let declared = source.record.map_or_else(DeclaredValues::default, |(record, _)| {
-    DeclaredValues::of(&record.record, &mut |_| {})
+    declared_values(&record.record, &mut |_| {})
   });
-  header(sets.unwrap_or_default(), declared, budget)
+  joined(sets.unwrap_or_default(), declared, budget)
 }
 
 /// Whether the sequence parameter set at `index` is the last of its identifier, which a later one would replace.
@@ -240,40 +231,4 @@ fn last_of_identifier(lists: &Lists, index: usize) -> bool {
       .skip(index.saturating_add(1))
       .all(|later| later.sequence_parameter_set_identifier() != Some(identifier))
   })
-}
-
-/// The header of the fields that the sets give, `sets`, each of the four that a record declares taken from `declared`
-/// where the sets establish none, and marked so; the profile and the level retained.
-fn header(sets: SetFields, declared: DeclaredValues, budget: &mut Budget) -> Result<VideoHeader, Limit> {
-  let mut marks = Declared::default();
-  let profile = or_declared(sets.profile, declared.profile, DeclaredField::Profile, &mut marks);
-  let level = or_declared(sets.level, declared.level, DeclaredField::Level, &mut marks);
-  let mut video = sets.video;
-  if !sets.separate_depths {
-    video.bit_depth = or_declared(video.bit_depth, declared.bit_depth, DeclaredField::BitDepth, &mut marks);
-  }
-  video.chroma_format = or_declared(
-    video.chroma_format,
-    declared.chroma_format,
-    DeclaredField::ChromaFormat,
-    &mut marks,
-  );
-  video.profile = profile
-    .map(|(code, name)| Profile::retained(name, Some(u64::from(code)), budget))
-    .transpose()?;
-  video.level = level
-    .map(|(code, name)| Level::retained(name, Some(u64::from(code)), budget))
-    .transpose()?;
-  video.declared = marks;
-  Ok(video)
-}
-
-/// `own`, the value that the sets give, or else `record`'s declared value, which `marks` then marks as `field`.
-fn or_declared<Value>(
-  own: Option<Value>,
-  record: Option<Value>,
-  field: DeclaredField,
-  marks: &mut Declared,
-) -> Option<Value> {
-  own.or_else(|| record.inspect(|_| marks.insert(field)))
 }

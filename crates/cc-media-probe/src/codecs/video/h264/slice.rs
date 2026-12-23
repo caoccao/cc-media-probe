@@ -38,10 +38,10 @@ use super::constants::{
   SLICE_TYPE, SLICE_TYPE_PLACE,
 };
 use super::parser::H264Header;
-use super::rbsp::{BitFields, Code, Escapes, Halt};
 use super::unit::UnitHeader;
 use super::warnings::Warnings;
 use crate::codecs::reading::Stop;
+use crate::codecs::video::parameter_sets::rbsp::{BitFields, Code, Escapes, Halt};
 use crate::details::h264::H264SequenceParameterSetFields;
 
 /// The reading of the first fields of a slice header, which the header keeps between calls.

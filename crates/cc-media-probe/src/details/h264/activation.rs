@@ -18,7 +18,7 @@
 //! `H264ActivationDetails`, what the first picture's activation named, as read (ITU-T H.264, sections 7.3.3, 7.4.1.2.1
 //! and D.1.2; `api.md` section 11.5).
 
-use super::decimal::Decimal;
+use crate::details::parameter_sets::Decimal;
 use crate::form_record::form_record;
 
 form_record! {

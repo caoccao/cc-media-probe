@@ -22,20 +22,22 @@
 //! that the error of the same detection refuses:
 //!
 //! - **A limit that only one activity charges** stops only the parts of that activity, wherever it stands against
-//!   one: the stream limit discovery, the per-stream header limit the headers and the attachments, the payload limit
-//!   the attachments, and the companion requests and sources opened the companions. A limit or a part of a newer
-//!   version is not checked.
+//!   one: the stream limit discovery, the per-stream header limit the headers, the attachments, and discovery, where it
+//!   cut the header of a later sample description of a track (the review of revision 247 of plan Phase 4, task 9), the
+//!   payload limit the attachments, and the companion requests and sources opened the companions. A limit or a part of a
+//!   newer version is not checked.
 //! - **A companion refused by a limit** names the request limit, the source limit or the retained data before its
 //!   request, and the request, source or read limit, or the working memory, after it.
 
-use cc_media_probe::completeness::{HeaderStatus, LimitRecord, PartReason};
+use cc_media_probe::completeness::{HeaderStatus, HeadersStatus, LimitRecord, PartReason};
 use cc_media_probe::error::{CandidateCheck, ErrorRecord};
 use cc_media_probe::source::SourceEntry;
 use cc_media_probe::{Detection, MediaReport};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::fixtures::{detection, detection_stopped, error_record, record, report, with, without};
+use crate::fixtures::{detection, detection_stopped, error_record, record, report, stream, with, without};
+use crate::stream_records::report_of;
 
 /// The parts that this version knows.
 const PARTS: [&str; 8] = [
@@ -52,7 +54,7 @@ const PARTS: [&str; 8] = [
 /// The limits that only one activity charges, with the parts that each can stop.
 const SCOPES: [(&str, &[&str]); 5] = [
   ("streams", &["discovery"]),
-  ("header_bytes_per_stream", &["headers", "attachments"]),
+  ("header_bytes_per_stream", &["discovery", "headers", "attachments"]),
   ("retained_payloads", &["attachments"]),
   ("companion_requests", &["companions"]),
   ("sources_opened", &["companions"]),
@@ -158,6 +160,27 @@ fn a_reason_names_a_limit_that_can_stop_its_part() {
     assert!(!reads::<CandidateCheck>(&checked("not_checkable", limit)), "{limit}");
   }
   assert!(reads::<CandidateCheck>(&checked("future_state", "streams")));
+}
+
+#[test]
+fn a_later_descriptions_header_limit_stands_against_discovery_beside_a_parsed_stream() {
+  // The review's case: a track whose first sample description was read whole and whose later one the limit cut.
+  let stopped = |limit: &str| {
+    let reason = json!({ "part": "discovery", "stream": 0, "reason": naming("limit_exhausted", limit) });
+    let video = with(stream(0, "video"), "header_status", json!({ "state": "parsed" }));
+    let mut stopped = report_of("mp4", &[&video]);
+    stopped["completeness"]["discovery"] = json!("incomplete");
+    stopped["completeness"]["record"] = paired(limit, "discovery");
+    stopped["completeness"]["record"]["first_reasons"] = json!([reason]);
+    stopped["completeness"]["reasons"] = json!([reason]);
+    stopped
+  };
+  let read: MediaReport = serde_json::from_value(stopped("header_bytes_per_stream")).unwrap();
+  assert!(!read.completeness().is_complete());
+  assert!(read.streams()[0].header_status().is_parsed());
+  assert_eq!(read.completeness().headers(), &HeadersStatus::Complete);
+  assert_eq!(serde_json::to_value(&read).unwrap(), stopped("header_bytes_per_stream"));
+  assert!(!reads::<MediaReport>(&stopped("retained_payloads")));
 }
 
 #[test]

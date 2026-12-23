@@ -15,26 +15,27 @@
 * limitations under the License.
 */
 
-//! The fields of a parameter set as they are read, which the readers of both kinds of set share (R36): each value is
-//! kept where its slot puts it, and then the bits before the payload's stop bit must hold the fewest that the fields
-//! not read take along the set's branch (`details::h264::layout`; plan section 7.4, "Malformed").
+//! The fields of a parameter set of ITU-T H.264 (section 7.3.2) or ITU-T H.265 (section 7.3.2) as they are read, which
+//! the readers of every kind of set share (R36): each value is kept where its slot puts it, and then the bits before
+//! the payload's stop bit must hold the fewest that the fields not read take along the set's branch
+//! (`details::parameter_sets::layout`; plan section 7.4, "Malformed").
 
 use super::rbsp::{Halt, Rbsp};
-use crate::details::h264::Decimal;
+use crate::details::parameter_sets::Decimal;
 
 /// The fields of a parameter set as they are read, with the payload that they come from.
-pub(super) struct Reading<'reading, 'bytes, Fields> {
+pub(crate) struct Reading<'reading, 'bytes, Fields> {
   /// The payload.
-  pub(super) rbsp: &'reading mut Rbsp<'bytes>,
+  pub(crate) rbsp: &'reading mut Rbsp<'bytes>,
   /// The fields read so far.
-  pub(super) fields: &'reading mut Fields,
+  pub(crate) fields: &'reading mut Fields,
   /// The fewest bits that the fields of a record not read take.
-  pub(super) fewest: &'reading dyn Fn(&Fields) -> u64,
+  pub(crate) fewest: &'reading dyn Fn(&Fields) -> u64,
 }
 
 impl<Fields> Reading<'_, '_, Fields> {
   /// Whether the bits before the stop bit hold the fewest that the fields not read take.
-  pub(super) fn room(&self) -> Result<(), Halt> {
+  pub(crate) fn room(&self) -> Result<(), Halt> {
     self.rbsp.room((self.fewest)(self.fields))
   }
 
@@ -45,13 +46,13 @@ impl<Fields> Reading<'_, '_, Fields> {
   }
 
   /// A flag, kept where `slot` puts it.
-  pub(super) fn flag(&mut self, slot: fn(&mut Fields) -> &mut Option<bool>) -> Result<bool, Halt> {
+  pub(crate) fn flag(&mut self, slot: fn(&mut Fields) -> &mut Option<bool>) -> Result<bool, Halt> {
     let value = self.rbsp.flag()?;
     self.kept(value, slot)
   }
 
   /// A field of `width` bits, kept where `slot` puts it.
-  pub(super) fn bits<Value: TryFrom<u64> + Copy>(
+  pub(crate) fn bits<Value: TryFrom<u64> + Copy>(
     &mut self,
     width: u32,
     slot: fn(&mut Fields) -> &mut Option<Value>,
@@ -61,19 +62,19 @@ impl<Fields> Reading<'_, '_, Fields> {
   }
 
   /// A `ue(v)`, kept where `slot` puts it.
-  pub(super) fn unsigned(&mut self, slot: fn(&mut Fields) -> &mut Option<u32>) -> Result<u32, Halt> {
+  pub(crate) fn unsigned(&mut self, slot: fn(&mut Fields) -> &mut Option<u32>) -> Result<u32, Halt> {
     let value = self.rbsp.unsigned()?;
     self.kept(value, slot)
   }
 
   /// An `se(v)`, kept where `slot` puts it.
-  pub(super) fn signed(&mut self, slot: fn(&mut Fields) -> &mut Option<i32>) -> Result<i32, Halt> {
+  pub(crate) fn signed(&mut self, slot: fn(&mut Fields) -> &mut Option<i32>) -> Result<i32, Halt> {
     let value = self.rbsp.signed()?;
     self.kept(value, slot)
   }
 
   /// A `ue(v)` that identifies a set, kept where `slot` puts it.
-  pub(super) fn identifier(&mut self, slot: fn(&mut Fields) -> &mut Option<Decimal<u32>>) -> Result<u32, Halt> {
+  pub(crate) fn identifier(&mut self, slot: fn(&mut Fields) -> &mut Option<Decimal<u32>>) -> Result<u32, Halt> {
     let value = self.rbsp.unsigned()?;
     self.kept(Decimal(value), slot).map(|identifier| identifier.0)
   }

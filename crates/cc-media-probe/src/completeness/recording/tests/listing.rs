@@ -24,7 +24,7 @@ use super::support::{
   ALL, EVERY_PART, WALKED, baseline, built, of, past_inventory, past_inventory_of, record_reads_back, recorded,
 };
 use crate::completeness::recording::{Listing, Shortfalls};
-use crate::completeness::{Part, Reason, ReasonKind};
+use crate::completeness::{Part, PartReason, Reason, ReasonKind};
 use crate::error::Observations;
 use crate::input::{Budget, NoOptionalMemory, PART_REASON_CHARGE};
 use crate::model::Usage;
@@ -238,6 +238,21 @@ fn records_no_part_stopped_by_the_diagnostics_limit() {
       .iter()
       .all(|part| !Limit::Diagnostics.can_stop(part) && Limit::Diagnostics.in_scope_of(part))
   );
+}
+
+/// The per-stream header limit stops discovery where it cuts the header of a later sample description of a track, whose
+/// stream's own header was read whole: the review of revision 247 of plan Phase 4, task 9, read the reason that the API
+/// gives such a stream dropped here, and refused by reading.
+#[test]
+fn records_the_header_limit_of_a_later_description_against_discovery() {
+  let (mut shortfalls, mut budget) = past_inventory_of(&EVERY_PART, &Limits::new());
+  let reason = Reason::exhausted(Limit::HeaderBytesPerStream);
+  shortfalls.fall_short(&mut budget, &mut NoOptionalMemory, &[Part::Discovery], &reason);
+  let first = shortfalls.first_reason(&Part::Discovery).map(PartReason::reason);
+  assert_eq!((first, shortfalls.first_reason(&Part::Headers)), (Some(&reason), None));
+  assert_eq!(shortfalls.stopped(), [(Limit::HeaderBytesPerStream, Part::Discovery)]);
+  assert_eq!(budget.exhausted(), [Limit::HeaderBytesPerStream]);
+  record_reads_back(&shortfalls.record(&budget, 0));
 }
 
 /// A cause ends a walk only where it strikes one of its parts, as it is recorded: the third review of plan Phase 3,

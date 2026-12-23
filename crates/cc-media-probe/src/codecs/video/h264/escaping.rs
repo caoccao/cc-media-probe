@@ -25,8 +25,9 @@
 //! bytes, which may take any value, leaves the fewest unchanged after its first byte and allows one more emulation
 //! prevention byte from its third, so that three of them stand for any longer run.
 
-use super::constants::{ESCAPED_ZERO_BITS, PREFIX_ZEROS, ZERO_RUNS};
-use crate::details::h264::constants::BYTE_BITS;
+use super::constants::ZERO_RUNS;
+use crate::codecs::video::parameter_sets::constants::{ESCAPED_ZERO_BITS, PREFIX_ZEROS};
+use crate::details::parameter_sets::constants::BYTE_BITS;
 
 /// The first bits of the suffix of a first field still to read, after the bit of 1 that ends its leading zero bits,
 /// that the value judged fixes (section 9.1).

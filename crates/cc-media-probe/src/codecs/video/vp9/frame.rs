@@ -51,6 +51,6 @@ impl VpFrame for Vp9Frame {
   }
 
   fn details(&self, configuration: Option<VpCodecConfigurationDetails>) -> CodecDetails {
-    CodecDetails::Vp9(Vp9Details::new(self.values, configuration, Vec::new()))
+    CodecDetails::Vp9(Vp9Details::new(self.values, (configuration,), Vec::new()))
   }
 }

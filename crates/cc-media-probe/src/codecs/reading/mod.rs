@@ -37,6 +37,9 @@ pub(crate) use lists::{charged, filled, reserved};
 pub(crate) use record::{Record, Stop};
 pub(crate) use span::{Place, Span};
 #[cfg(test)]
-pub(crate) use tests::{assemble, deliver, fits_status, fixture, read, unstated, unstated_work, verify};
+pub(crate) use tests::{
+  alike_under_limits, assemble, deliver, faulty_from, fits_status, fixture, never_hidden, offered, read, storage,
+  unstated, unstated_work, verify,
+};
 #[cfg(test)]
 pub(crate) use writer::Writer;

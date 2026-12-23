@@ -52,4 +52,4 @@ macro_rules! origin_record {
   };
 }
 
-pub(super) use origin_record;
+pub(crate) use origin_record;

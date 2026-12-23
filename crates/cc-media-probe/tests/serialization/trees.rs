@@ -21,6 +21,7 @@
 //! root. The trees add no depth, so `serde_json`'s default recursion limit reads a chain of 200,000 tags, alone and in
 //! a document.
 
+use std::fmt::Write;
 use std::path::Path;
 
 use cc_media_probe::MediaReport;
@@ -151,10 +152,17 @@ fn a_node_holds_no_children_and_no_null() {
 #[test]
 fn a_chain_of_two_hundred_thousand_tags_reads_with_the_default_recursion_limit() {
   let depth = 200_000;
-  let chain: Vec<Value> = (0_usize..depth)
-    .map(|position| tag("TITLE", position.checked_sub(1)))
-    .collect();
-  let text = serde_json::to_string(&report_with(chain, Vec::new())).unwrap();
+  // Each node is written as it is made: a value of every node at once takes 800 MB.
+  let mut chain = String::new();
+  for position in 0_usize..depth {
+    let separator = if position == 0 { "" } else { "," };
+    write!(chain, "{separator}{}", tag("TITLE", position.checked_sub(1))).unwrap();
+  }
+  let place = json!("chain");
+  let text = report_with(vec![place.clone()], Vec::new())
+    .to_string()
+    .replace(&place.to_string(), &chain);
+  drop(chain);
   let report: MediaReport = serde_json::from_str(&text).unwrap();
   let written = serde_json::to_string(&report).unwrap();
   assert_eq!(written.len(), text.len());

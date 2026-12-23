@@ -74,6 +74,7 @@ import { repositoryFiles } from './repository-files.ts';
 import { checkScriptStructure } from './script-structure/structure.ts';
 import { checkSpecifications } from './specifications/specifications.ts';
 import {
+  CLEAN_DOCUMENTATION_ARGUMENTS,
   COVERAGE_ARGUMENTS,
   COVERAGE_COMMAND,
   COVERAGE_REPORT,
@@ -237,7 +238,8 @@ const STEPS: readonly Step[] = [
   {
     description: DOCUMENTATION_STEP,
     group: GENERAL_GROUP,
-    run: (root) => runCommand(CARGO, DOCUMENTATION_ARGUMENTS, root),
+    run: (root) =>
+      runCommand(CARGO, CLEAN_DOCUMENTATION_ARGUMENTS, root) && runCommand(CARGO, DOCUMENTATION_ARGUMENTS, root),
   },
   {
     description: TARGETS_STEP,

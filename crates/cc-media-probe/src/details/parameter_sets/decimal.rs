@@ -15,9 +15,9 @@
 * limitations under the License.
 */
 
-//! A number of an H.264 record that the form writes as a canonical decimal string: an identifier at its coded width,
-//! such as `seq_parameter_set_id` (R24; `json-output.md` section 5.4), or a count of 64 bits, which the details write
-//! as a string whatever its value (`api.md` section 12, "Wide fields are strings").
+//! A number of an H.264 or H.265 record that the form writes as a canonical decimal string: an identifier at its coded
+//! width, such as `seq_parameter_set_id` (R24; `json-output.md` section 5.4), or a count of 64 bits, which the details
+//! write as a string whatever its value (`api.md` section 12, "Wide fields are strings").
 
 /// A number that the form writes as a canonical decimal string.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

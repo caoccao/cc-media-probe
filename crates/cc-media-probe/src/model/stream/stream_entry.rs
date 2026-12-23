@@ -574,7 +574,7 @@ mod tests {
             channel_mapping_family: Some(0),
             ..crate::details::opus::OpusValues::default()
           },
-          None,
+          (None,),
           Vec::new(),
         ))),
         ..Stream::video_sample(index)

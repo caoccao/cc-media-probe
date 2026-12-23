@@ -25,10 +25,11 @@
 
 use super::constants::UNIT_HEADER_BYTES;
 use super::parser::{H264Header, Stage};
-use super::record::{Entry, claim, field, low, rest};
+use super::record::{Entry, rest};
 use crate::codecs::reading::{Record, Stop};
-use crate::details::h264::Decimal;
+use crate::codecs::video::parameter_sets::record::{claim, field, low, remainder};
 use crate::details::h264::constants::{EXTENSION_PROFILES, PAIR_BITS, RECORD_DEPTH_BITS};
+use crate::details::parameter_sets::Decimal;
 
 impl H264Header {
   /// The extension's fixed fields where bytes remain after the picture parameter sets of a profile that has one, each
@@ -80,9 +81,9 @@ impl H264Header {
     }
     let rest = rest(Entry::Extension, count, self.extensions, 0);
     // The extension's payload is passed over unexamined, after its header.
-    let (_, _, length, (unit_header, _)) = self.entry_header(record, Entry::Extension, rest)?;
-    self.passing = Some(unit_header);
-    self.remaining = length.saturating_sub(UNIT_HEADER_BYTES);
+    let unit = self.entry_unit(record, Entry::Extension, rest)?;
+    self.passing = Some(unit.header);
+    self.remaining = unit.length.saturating_sub(UNIT_HEADER_BYTES);
     self.stage = Stage::Passing;
     self.resume = record.resume_offset();
     Ok(())
@@ -115,20 +116,8 @@ impl H264Header {
 
   /// The bytes after the record, counted once its end shows: a stream passes those that it holds as they come.
   pub(super) fn remainder(&mut self, record: &mut Record<'_>) -> Result<(), Stop> {
-    let before = record.position();
-    if let Some(end) = record.known_end() {
-      self.unread(end.saturating_sub(before));
-      return Ok(());
-    }
-    if !record.is_stream() {
-      // A packet whose length comes with its last piece waits for it, holding the bytes that it was given.
-      self.resume = record.resume_offset();
-      return Err(Stop::Resume(None));
-    }
-    let mut passing = usize::MAX;
-    let result = record.skip_suffix(&mut passing);
-    self.unread(record.position().saturating_sub(before));
-    self.resume = record.resume_offset();
+    let (count, result) = remainder(record, &mut self.resume);
+    self.unread(count);
     result
   }
 

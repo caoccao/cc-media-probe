@@ -19,7 +19,7 @@
 //! (the committed description of ISO/IEC 14496-15, section 2).
 
 use super::H264ConfigurationRecordValues;
-use super::accessors::stored_accessors;
+use crate::details::parameter_sets::stored_accessors;
 
 /// The fields of an `AVCDecoderConfigurationRecord`, the body of an ISO sample entry's `avcC` box, Matroska's
 /// `V_MPEG4/ISO/AVC` private data and an FLV sequence header (the committed description of ISO/IEC 14496-15, section

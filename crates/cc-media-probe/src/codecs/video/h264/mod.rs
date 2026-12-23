@@ -43,8 +43,6 @@ mod normalized;
 mod parser;
 mod picture;
 mod prefixed;
-mod rbsp;
-mod reading;
 mod record;
 mod recovery;
 mod resolution;

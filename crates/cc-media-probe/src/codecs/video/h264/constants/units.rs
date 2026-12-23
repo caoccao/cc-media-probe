@@ -122,19 +122,11 @@ pub(crate) const EXTENSION_UNIT_TYPES: std::ops::RangeInclusive<u8> = 20..=23;
 /// slice data partitions, and 20 to 23, the coded slice extensions and the types reserved beside them in Annexes H and
 /// I, of which a primary coded picture is made.
 pub(crate) const PICTURE_UNIT_TYPES: [std::ops::RangeInclusive<u8>; 2] = [1..=5, EXTENSION_UNIT_TYPES];
-/// The zero bytes of a start code prefix, `0x000001`, before its 1 (section B.1.1).
-pub(crate) const PREFIX_ZEROS: u8 = 2;
 /// The last byte of a start code prefix.
 pub(crate) const PREFIX_ONE: u8 = 1;
-/// The byte that may not follow two zero bytes within a NAL unit, `0x000002` (section 7.4.1).
-pub(crate) const FORBIDDEN_AFTER_ZEROS: u8 = 2;
 /// The zero bytes of `0x000000`, which ends a NAL unit, after which only `trailing_zero_8bits` come before the next
 /// start code prefix (sections 7.4.1, B.1.1 and B.2).
 pub(crate) const UNIT_END_ZEROS: u8 = 3;
-/// `emulation_prevention_three_byte`, after two zero bytes within a NAL unit (section 7.4.1).
-pub(crate) const EMULATION_PREVENTION: u8 = 3;
-/// The largest byte that may follow `0x000003` within a NAL unit, `0x00000303` (section 7.4.1).
-pub(crate) const LARGEST_ESCAPED_BYTE: u8 = 3;
 
 /// The fewest bytes of a coded slice's NAL unit that hold the first three fields of its header, of one bit each at
 /// their fewest, before the stop bit of a unit that ends there: its header and one byte (sections 7.3.3 and 9.1).
@@ -146,8 +138,6 @@ pub(crate) const SLICE_FIELDS: u8 = 3;
 pub(crate) const FIRST_MACROBLOCK_PLACE: u8 = 1;
 /// The place of `slice_type` among the codes that the walk reads, the second (section 7.3.3).
 pub(crate) const SLICE_TYPE_PLACE: u8 = 2;
-/// The zero bits that the byte after an emulation prevention byte starts with, a byte of 0x00 to 0x03 (section 7.4.1).
-pub(crate) const ESCAPED_ZERO_BITS: u8 = 6;
 /// The largest `slice_type`, of an SI slice (Table 7-6).
 pub(crate) const LARGEST_SLICE_TYPE: u32 = 9;
 /// The `slice_type` values of I and SI slices, the only slices of an IDR picture and of a sequence whose
@@ -175,8 +165,6 @@ pub(crate) const SMALL_LISTS: u32 = 6;
 
 /// The bytes of the record's fixed fields, from `configurationVersion` to `numOfSequenceParameterSets`.
 pub(crate) const RECORD_FIXED_BYTES: usize = 6;
-/// The bytes of each parameter set's length in the record.
-pub(crate) const RECORD_LENGTH_BYTES: usize = 2;
 /// The bytes of `numOfPictureParameterSets`, after the record's sequence parameter sets.
 pub(crate) const PICTURE_COUNT_BYTES: usize = 1;
 /// The bytes of a NAL unit's header (section 7.3.1).
@@ -196,41 +184,12 @@ pub(crate) const FIVE_ONES: u8 = 0x1f;
 /// The value of a run of three reserved bits that the record sets to ones.
 pub(crate) const THREE_ONES: u8 = 0x07;
 
-/// `chroma_format_idc` 0, monochrome (Table 6-1).
-pub(crate) const MONOCHROME: u32 = 0;
-/// `chroma_format_idc` 1, 4:2:0, which a set that does not read it takes (section 7.4.2.1.1).
-pub(crate) const FOUR_TWO_ZERO: u32 = 1;
-/// `chroma_format_idc` 2, 4:2:2.
-pub(crate) const FOUR_TWO_TWO: u32 = 2;
 /// The largest `bit_depth_luma_minus8` and `bit_depth_chroma_minus8`, 6 (section 7.4.2.1.1).
 pub(crate) const LARGEST_DEPTH_MINUS_EIGHT: u32 = 6;
-/// The bit depth that `bit_depth_luma_minus8` and `bit_depth_chroma_minus8` add to, and of a set that reads neither.
-pub(crate) const EIGHT_BITS: u32 = 8;
 /// The fields of a frame, by which a map unit of a field-coded sequence counts twice (equation 7-18).
 pub(crate) const FIELDS_PER_FRAME: u64 = 2;
-/// `SubWidthC` of 4:2:0 and 4:2:2, and `SubHeightC` of 4:2:0 (Table 6-1).
-pub(crate) const SUBSAMPLING: u64 = 2;
 /// The samples of a macroblock's side (section 6.3).
 pub(crate) const MACROBLOCK_SIDE: u64 = 16;
-/// The sample aspect ratios of `aspect_ratio_idc` 1 to 16, width then height (Table E-1).
-pub(crate) const SAMPLE_ASPECT_RATIOS: [(u64, u64); 16] = [
-  (1, 1),
-  (12, 11),
-  (10, 11),
-  (16, 11),
-  (40, 33),
-  (24, 11),
-  (20, 11),
-  (32, 11),
-  (80, 33),
-  (18, 11),
-  (15, 11),
-  (64, 33),
-  (160, 99),
-  (4, 3),
-  (3, 2),
-  (2, 1),
-];
 /// The clock ticks of a frame where `fixed_frame_rate_flag` is 1 and `pic_struct_present_flag` is 0 (section E.2.1,
 /// Table E-6).
 pub(crate) const TICKS_PER_FRAME: u64 = 2;

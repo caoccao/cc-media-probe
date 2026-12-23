@@ -21,13 +21,14 @@
 //! character, which ciborium never gives but a format of characters does. As
 //! ciborium does, it drops a tag when a type asks for a value of its own, and gives it only to `deserialize_any`.
 //! The maintainer chose these simulated values over a dependency on ciborium (third slice of Phase 2, task 11).
+//!
+//! Its error is `serde_json`'s, not Serde's own: the library's reader holds and keeps values under the error of the
+//! reader that gave them, so that a second type of error compiles every type of the model again for each of them.
 
-use serde::de::value::{
-  Error as ValueError, MapAccessDeserializer, MapDeserializer, SeqDeserializer, StringDeserializer,
-};
+use serde::de::value::{MapAccessDeserializer, MapDeserializer, SeqDeserializer, StringDeserializer};
 use serde::de::{DeserializeSeed, EnumAccess, Error, IntoDeserializer, MapAccess, VariantAccess, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
-use serde_json::Value;
+use serde_json::{Error as ValueError, Value};
 
 /// A value of a self-describing format whose map names may be any value.
 #[derive(Clone, Debug)]

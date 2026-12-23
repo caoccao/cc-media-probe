@@ -32,15 +32,17 @@ Cargo reads a `0.y.z` version so that a change of `y` may break and a change of 
 | Minor: `0.Y.0`, `X.Y.0` | Compatible changes, deprecations, and breaking changes of the Rust API, the Cargo features and the CLI's options, each one approved at a gate and listed in the changelog; never a break of the serialized form | Compatible changes and deprecations |
 | Major: `X.0.0` | None | Breaking changes |
 
-A version that reached crates.io and was then withdrawn, whether or not its release was completed, counts as released in this table: yanking it leaves it to everyone whose lock file names it, so the version that replaces it is a patch only where it carries fixes only (plan Appendix C.7, "A spent version"; the review of plan revision 244).
+A version that reached crates.io and was then withdrawn, whether or not its release was completed, counts as released in this table: yanking it leaves it to everyone whose lock file names it, so the version that replaces it is a patch only where it carries fixes only (plan Appendix C.7, "A spent version"; the review of plan revision 244), but for the replacement of a withdrawn maintenance release, a patch that restores its line (section 2.3). What counts is the package that crates.io holds, even where it is not the one that was meant to be published. A version number given up before anything reached crates.io promises nothing, and it changes nothing for the versions published before it: after `1.0.0` and an abandoned `1.0.1`, a breaking change still takes `2.0.0` (the review of plan revision 245).
 
-The serialized form is the one exception: its major version stays at 1 through every 0.x release, so no 0.x release breaks it, a minor release included (sections 4.2 and 5.2).
+The serialized form is the one exception among breaking changes: its major version stays at 1 through every 0.x release, so no 0.x release breaks it, a minor release included (sections 4.2 and 5.2). What the replacement of a withdrawn maintenance release takes back is no such break: it leaves the line as its last completed release left it, but for the withdrawn release's approved fixes, which it keeps (sections 2.3 and 5.6), and the chart asks for it first (the reviews of plan revisions 253 and 254).
 
-A change that this policy rules out in every release gets none: lowering a shipped default limit for any reason but a security problem comes in no release, a major release included (section 4.3), as the eighteenth review asked the chart to say.
+A change that this policy rules out in every release gets none: lowering a shipped default limit comes in no release, a major release included, as the eighteenth review asked the chart to say, but in two cases (section 4.3): a fix of a security problem, and the replacement of a withdrawn maintenance release that alone had raised the default, which the chart's first question sends to that replacement (the review of plan revision 254).
 
 ```mermaid
 flowchart TD
-  C["A change"] --> X{"Lowering a shipped default limit<br/>for a reason other than security,<br/>which section 4.3 rules out?"}
+  C["A change"] --> W{"What the replacement of a withdrawn<br/>maintenance release takes back, to restore<br/>its line's last completed release:<br/>anything but an approved fix?"}
+  W -->|yes| RP["The next patch release of that line, the one<br/>exception of sections 2.3 and 5.6, whatever it<br/>takes back: an item, an option, a member or a default"]
+  W -->|no| X{"Lowering a shipped default limit<br/>for a reason other than security,<br/>which section 4.3 rules out?"}
   X -->|yes| R["No release, a major release included"]
   X -->|no| F{"A fix, or a correction of documentation<br/>that keeps every documented rule,<br/>as section 1.1 lists?"}
   F -->|yes| P["The next patch release of the newest line;<br/>an older line only for a security problem,<br/>at the maintainer's decision"]
@@ -59,10 +61,10 @@ A patch release carries fixes only, as the maintainer chose on 2026-11-24:
 
 - a value that breaks its documented rule in [`fields.md`](fields.md), `api.md` or `json-output.md`;
 - a wrong outcome, a wrong error kind, a panic, a hang, or a limit that a probe does not honor;
-- a security problem, as [CONTRIBUTING.md](../../CONTRIBUTING.md) defines one. Such a fix may also lower a default limit (section 4.3);
+- a security problem, as [CONTRIBUTING.md](../../CONTRIBUTING.md) defines one. Such a fix may also lower a default limit, and the replacement of a withdrawn release keeps it (sections 2.3 and 4.3);
 - documentation that corrects its text and keeps every documented rule, as the seventeenth review asked to limit. A change of a field's meaning, unit, time origin or precedence is a breaking change of what a probe reports (section 4.2), in whichever document it is made, `fields.md` included, so it is no patch.
 
-A patch release adds no public item, feature, option, field, parser or format. It changes no other default, and it keeps the MSRV of its minor line (section 7). Every change it makes to what a probe reports is listed under "Changed output", as in any release.
+A patch release adds no public item, feature, option, field, parser or format. The replacement of a withdrawn maintenance release keeps this rule against its line's last completed release, not against the withdrawn one, whose approved fixes it carries again and whose other changes it takes back (sections 2.3 and 5.6). It changes no other default, and it keeps the MSRV of its minor line (section 7). Every change it makes to what a probe reports is listed under "Changed output", as in any release.
 
 ### 1.2 Which lines receive fixes
 
@@ -94,6 +96,14 @@ The library is built so that it can grow without breaking callers (plan section 
 ### 2.3 Deprecation
 
 An item is deprecated, with `#[deprecated]` and a note that names its replacement, at least one minor release before it is removed. The changelog's "Deprecated" section gives the migration. A removal is a breaking change: before 1.0 it comes in a minor release, and from 1.0 in a major release. G16.1 decides which deprecated items 1.0 removes (plan Phase 16, task 2).
+
+The rule holds for an item that only a withdrawn version exposed too, such as a function of an uploaded package that is not the approved one, since that version counts as released (section 1). The version that replaces it keeps the item, with its name and its signature: a minor release where it deprecates the item, or a patch release where it leaves the item as it is. A later breaking release removes it (the maintainer's choice at the review of plan revision 250, over letting such an item go at once). What the item does there is written and reviewed as any other code, never taken from a package that nobody approved. A change of an item in place, which no deprecation can announce, follows section 1 alone. The CLI's options follow the same rule (section 6.1).
+
+A maintenance release is the one exception. Where `1.1.0` exists and `1.0.1` was withdrawn, no number is left for a minor release of the line `1.0`, so that its replacement, `1.0.2`, can neither add the item for good nor deprecate it. It restores the line instead: its public API, its options, its defaults and its serialized form are those of the line's last completed release, `1.0.0`, but for what a fix changes, and it carries fixes only against that release.
+
+The fixes that were approved for `1.0.1` are such fixes, so `1.0.2` carries each of them again (the review of plan revision 254). A default limit that `1.0.1` lowered for a security problem therefore stays as low in `1.0.2`, and what no approved fix called for goes back. A fix that proved wrong, as the one for which `1.0.1` was withdrawn may have, gives way to a right one, and one of a security problem never goes without such a successor: no replacement opens its line again to a problem that the withdrawn release had closed. The changelog lists the fixes under `1.0.2` too, for who comes from `1.0.0`.
+
+An item that only the withdrawn `1.0.1` exposed goes at once; no other release ever held it, so that no update could have kept it. The changelog and the notes of the withdrawn release name each such item (the maintainer's choice at the review of plan revision 251; plan Appendix C.7, "A spent version"). Section 5.6 says what this means for the serialized form.
 
 ### 2.4 Dependencies
 
@@ -150,14 +160,14 @@ Any other change of the output is a breaking change, in particular:
 - a stable name that changes, or that comes to mean something else: the text of `as_str()`, an enum value or a member name of the serialized form, or a diagnostic code;
 - a member that the serialized form requires and that disappears (section 5.3).
 
-Each of these changes the serialized form too, which carries the whole output, so section 5 decides when it may come. Before 1.0 none comes: the schema keeps major version 1 through every 0.x release, and a 0.x minor release may break the Rust API but never the form (section 5.2), as the sixteenth review found that this section had allowed. A change that needs such a break waits for 1.0, where G16.1 decides whether the schema moves to 2.0 to carry it. From 1.0 it comes only in a major release, which raises the schema's major version. A value that a release loses although its documented rule still gives it is neither: it is a bug, and a patch release restores it.
+Each of these changes the serialized form too, which carries the whole output, so section 5 decides when it may come. Before 1.0 none comes: the schema keeps major version 1 through every 0.x release, and a 0.x minor release may break the Rust API but never the form (section 5.2), as the sixteenth review found that this section had allowed. A change that needs such a break waits for 1.0, where G16.1 decides whether the schema moves to 2.0 to carry it. From 1.0 it comes only in a major release, which raises the schema's major version. The one exception, before 1.0 and after it, is the replacement of a withdrawn maintenance release, which takes the form back to that of its line's last completed release (section 5.6). A value that a release loses although its documented rule still gives it is neither: it is a bug, and a patch release restores it.
 
 ### 4.3 Default limits
 
 G3.3 confirms the first default of each limit (`api.md` section 4.5). As the maintainer chose on 2026-11-24, a later release changes a default limit as follows:
 
-- **Raising a default** is compatible. It comes in a minor release and is listed under "Changed output", since a probe can then read further.
-- **Lowering a default** happens only to fix a security problem, such as an input that exhausts memory within the default. That fix may come in any release, a patch release included, and is listed under "Security" and under "Changed output". No other release lowers a shipped default, a major release included, as the sixteenth review asked to state.
+- **Raising a default** is compatible. It comes in a minor release and is listed under "Changed output", since a probe can then read further. The replacement of a withdrawn maintenance release alone raises one in a patch release, where only the withdrawn release had lowered it and no approved fix asked for that (section 2.3).
+- **Lowering a default** happens only to fix a security problem, such as an input that exhausts memory within the default. That fix may come in any release, a patch release included, and is listed under "Security" and under "Changed output". No other release lowers a shipped default, a major release included, as the sixteenth review asked to state, but for a default that only a withdrawn maintenance release had raised, which its replacement takes back with the line. That replacement keeps a default that the withdrawn release had lowered for a security problem, and lists it again under both headings (section 2.3; the review of plan revision 254).
 
 A caller who needs the same limits in every release sets them explicitly through `Limits`. The default of every other option (`api.md` section 4.3) is part of the API, and changing it is a breaking change.
 
@@ -169,11 +179,11 @@ A caller who needs the same limits in every release sets them explicitly through
 
 ### 5.2 The major version
 
-The schema keeps major version 1 from 0.1.0 through every 0.x release, as the maintainer chose on 2026-11-24. A 0.x minor release may break the Rust API, but never the form: the output of each 0.x release stays readable by every retained reader of major 1, so no 0.x release makes a change that section 5.3 rules out. G16.1 decides whether 1.0 moves the schema to 2.0 or keeps it at 1 (plan Phase 16, task 2). From 1.0, the major version changes only with a major crate release.
+The schema keeps major version 1 from 0.1.0 through every 0.x release, as the maintainer chose on 2026-11-24. A 0.x minor release may break the Rust API, but never the form: the output of each 0.x release stays readable by every retained reader of major 1, so no 0.x release makes a change that section 5.3 rules out, but the replacement of a withdrawn maintenance release, which takes back what the withdrawn one changed (section 5.6). G16.1 decides whether 1.0 moves the schema to 2.0 or keeps it at 1 (plan Phase 16, task 2). From 1.0, the major version changes only with a major crate release.
 
 ### 5.3 Rules for every later minor version
 
-Each release that changes the form raises its minor number, and every later minor version follows these rules:
+Each release that changes the form raises its minor number, and every later minor version follows these rules. Section 5.6 has the one release that writes an earlier version again instead:
 
 1. It writes every member that the first version of its major requires, with its meaning: version 1.0, which 0.1.0 writes, for major 1, and the first version of any later major for that major, as the sixteenth review asked, so the rule holds if 1.0 moves the schema to 2.0.
 2. It adds a member in one of two places, as the nineteenth review asked to tell apart. An optional member of a known record, with the default of its type, is one that an older reader may drop, since the record stays readable without it; a list or a plain flag is added only where its default, empty or false, is true of every record that an earlier version wrote (`json-output.md` section 5.2). A member of a new outcome or kind is one that an older reader never drops: the catch-all of rule 3 keeps it and writes it back, so the version that requires it, as an outcome `skipped` would require its `skip_reason`, reads the record again.
@@ -190,6 +200,18 @@ A reader takes root records of its own major version only. An older reader gives
 - **An archive per release.** Every release archives the JSON of every fixture, whether or not the form changed, so a fix that changes a value is kept as well. A version spent half-way keeps none (plan Appendix C.7).
 - **Simulated future records.** Hand-written records of a later version, with unknown members, values and kinds, must read and write back.
 - **Real old readers** (R27). Three kinds of release are kept as readers of the current output: the first release of the schema major, the last release of every earlier minor line, and the previous release. Since the major version stays at 1 before 1.0 (section 5.2), the reader of the first release, 0.1.0 unless that version was spent half-way and a later one shipped first (plan Phase 8), stays as long as major 1 does.
+
+### 5.6 The one release that goes back
+
+The replacement of a withdrawn maintenance release restores the form together with its line (section 2.3). Where `0.1.1` was withdrawn beside `0.2.0` and had written a member that `0.1.0` did not, `0.1.2` drops that member. This is the one exception to sections 4.2, 5.2 and 5.3, before 1.0 and after it, and no other release may use it (the maintainer's choice at the review of plan revision 252, over keeping a member that nobody approved in every later release, and over ending the line without a replacement). These rules hold for it:
+
+- **The form is that of the last completed release.** `0.1.2` writes the members, the values and the `schema_version` that `0.1.0` writes, and reads what `0.1.0` reads, but for the fixes of section 1.1, those approved for `0.1.1` among them (section 2.3). It never makes a third form.
+- **Records stay readable where the withdrawn release kept the rules.** If it only added, as section 5.3 allows, each of the two reads the other's records. `0.1.2` reads a record of `0.1.1` as any reader reads a later minor version: it leaves out the members that it does not know and keeps what a catch-all keeps. `0.1.1` reads a record of `0.1.2` as an older one, each member that it had added at its default. A program that read such a member must take it as optional, as in any older output.
+- **A change that broke the rules is undone.** A member that the withdrawn release removed, renamed or began to require is as it was before. Its own records can then fail in other versions, and theirs in it, which no release can repair, and the changelog says so.
+- **A withdrawn schema version gets no other meaning.** The next release that changes the form within the same major version, in any line, takes a minor number above every one of that major version that a package in the registry wrote: after a withdrawn `1.1`, the next is `1.2`. A new major version starts its own numbers, so that `2.0` can follow a `1.1` (section 5.2; the review of plan revision 253). Where a later line had already given that number a meaning, as `0.2.0` may have given `1.1`, that meaning stands, and the notes of the withdrawn release say that its records of that number differ.
+- **Everything that goes is named.** The changelog and the notes of the withdrawn release list each member, value and schema version that the replacement no longer writes.
+
+The [README's summary](#8-the-readmes-summary) leaves this case out.
 
 ## 6. The command-line tool
 

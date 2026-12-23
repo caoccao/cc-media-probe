@@ -175,6 +175,47 @@ impl Chromaticity {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl MasteringDisplay {
+  /// The display of a codec header's own values: the red, green and blue primaries and the white point, then the
+  /// largest and the smallest luminance, each present one of the provenance `Bitstream`; none where none is.
+  pub(crate) fn of_bitstream(
+    red: Option<Chromaticity>,
+    green: Option<Chromaticity>,
+    blue: Option<Chromaticity>,
+    white_point: Option<Chromaticity>,
+    maximum_luminance: Option<Rational>,
+    minimum_luminance: Option<Rational>,
+  ) -> Option<MasteringDisplay> {
+    let points = [&red, &green, &blue, &white_point];
+    let stated =
+      points.iter().any(|point| point.is_some()) || maximum_luminance.is_some() || minimum_luminance.is_some();
+    stated.then(|| MasteringDisplay {
+      red,
+      green,
+      blue,
+      white_point,
+      maximum_luminance,
+      maximum_luminance_provenance: maximum_luminance.map(|_| Provenance::Bitstream),
+      minimum_luminance,
+      minimum_luminance_provenance: minimum_luminance.map(|_| Provenance::Bitstream),
+    })
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+impl Chromaticity {
+  /// The coordinates that a codec header states, each present one of the provenance `Bitstream`; none where neither is.
+  pub(crate) fn of_bitstream(x_coordinate: Option<Rational>, y_coordinate: Option<Rational>) -> Option<Chromaticity> {
+    (x_coordinate.is_some() || y_coordinate.is_some()).then(|| Chromaticity {
+      x_coordinate,
+      x_coordinate_provenance: x_coordinate.map(|_| Provenance::Bitstream),
+      y_coordinate,
+      y_coordinate_provenance: y_coordinate.map(|_| Provenance::Bitstream),
+    })
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::{Chromaticity, MasteringDisplay};

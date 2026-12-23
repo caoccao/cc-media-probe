@@ -59,6 +59,6 @@ impl BuildDetails for PcmHeader {
       .map(|bits| FloatingPointValue::from_bits(bits, FloatingPointWidth::Double));
     let exact = exact_rate(rate.as_ref(), budget, stream)?;
     let extra = self.span.keep(bytes, budget)?;
-    Ok(CodecDetails::Pcm(PcmDetails::new(self.values, extra, rate, exact)))
+    Ok(CodecDetails::Pcm(PcmDetails::new(self.values, (extra, rate), exact)))
   }
 }

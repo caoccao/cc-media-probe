@@ -23,7 +23,9 @@
 //! asked of the E-AC-3 substreams. An index names an item of a list by its position, as H.264's primary sequence
 //! parameter set does (plan Phase 4, task 8, part 8b): the form writes it as a number of 32 bits, so that a list as
 //! long as a newer reader keeps can name its item, the rules of the details holding it within its list, and the
-//! details give the item through an accessor of their own (the review of revision 223).
+//! details give the item through an accessor of their own (the review of revision 223). The constructor takes the
+//! records and the lists as one tuple each, so that a header of many records and lists, as H.265's, stays within
+//! Clippy's arguments.
 
 /// Declare one header's fields, their public detail type and its strict form (JSON guide section 8).
 macro_rules! header_details {
@@ -60,8 +62,8 @@ macro_rules! header_details {
     impl $details {
       #[cfg(any(fuzzing, cc_media_probe_repository))]
       pub(crate) fn new(
-        values: $values, $($($extra: Option<$stored>,)*)? $($($list: Vec<$item>,)*)? $($($index: Option<u32>,)*)?
-        exact: Vec<ExactValue>,
+        values: $values, $(($($extra,)*): ($(Option<$stored>,)*),)? $(($($list,)*): ($(Vec<$item>,)*),)?
+        $($($index: Option<u32>,)*)? exact: Vec<ExactValue>,
       ) -> Self {
         let lists = DetailLists::with_exact_values(exact);
         Self { kept: Box::new(Kept { values, $($($extra,)*)? $($($list: Some($list),)*)? $($($index,)*)? lists }) }

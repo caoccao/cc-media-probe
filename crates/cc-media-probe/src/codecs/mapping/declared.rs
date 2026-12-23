@@ -31,6 +31,8 @@ pub(crate) enum DeclaredField {
   BitDepth,
   /// The chroma format.
   ChromaFormat,
+  /// The tier.
+  Tier,
 }
 
 impl DeclaredField {

@@ -31,8 +31,9 @@ use super::slice::SliceFields;
 use super::storage::Sets;
 use super::unit::UnitHeader;
 use crate::Limit;
-use crate::codecs::reading::{Fields, MapHeader, Mapped, Record, Stop};
-use crate::codecs::{Assembled, CodecFinding, VideoHeader};
+use crate::codecs::reading::{Fields, Record, Stop};
+use crate::codecs::video::parameter_sets::record::FieldBytes;
+use crate::codecs::video::parameter_sets::{built_from_sets, header_of_sets};
 use crate::details::h264::Chroma;
 use crate::details::h264::H264ConfigurationRecordValues;
 use crate::input::Budget;
@@ -181,6 +182,9 @@ pub(crate) struct H264Header {
   /// does a byte stream's walk that holds the unit, and the reading of a parameter set or an SEI NAL unit, which reads
   /// its payload after it (the reviews of revisions 218, 219, 223 and 224 of plan Phase 4, task 8).
   pub(super) judged: Option<UnitHeader>,
+  /// The bytes read of the length of the NAL unit at the walk's place, each judged as it came (the review of revision
+  /// 247 of plan Phase 4, task 9).
+  pub(super) begun: FieldBytes,
   /// The header of the unit that a sample's walk passes over, or a record's walk at a sequence parameter set extension,
   /// which counts once the unit is passed whole, its length lying within the sample or the record: its `nal_ref_idc`
   /// is judged then, and an access unit delimiter starts the access unit again, so that a length that runs past the
@@ -269,6 +273,7 @@ impl H264Header {
     (self.stage, self.remaining, self.zeros, self.unit_end, self.resume) = (stage, 0, 0, 0, 0);
     (self.escaped, self.extensions, self.judged, self.previous) = (false, 0, None, None);
     (self.passing, self.slice, self.message) = (None, SliceFields::default(), MessageScan::default());
+    self.begun = FieldBytes::default();
   }
 }
 
@@ -401,30 +406,7 @@ impl Fields for H264Header {
     result
   }
 
-  /// The details first, read again from the record's bytes where the header came from one, then the fields that they
-  /// give: the mapping needs the record's parameter sets, which the parser does not keep.
-  fn build(
-    &self,
-    ending: &Assembled<Self, ()>,
-    bytes: &[u8],
-    budget: &mut Budget,
-    _stream: usize,
-  ) -> Result<Mapped, Limit> {
-    super::map::mapped(self, ending, bytes, budget)
-  }
+  built_from_sets!(super::map::mapped);
 }
 
-impl MapHeader for H264Header {
-  type Output = VideoHeader;
-
-  /// The fields of a header mapped without its details: none, since they come from the parameter sets that the
-  /// details read again, through `build`.
-  fn map(
-    &self,
-    _complete: bool,
-    _findings: &mut Vec<CodecFinding>,
-    _budget: Option<&mut Budget>,
-  ) -> Result<VideoHeader, Limit> {
-    Ok(VideoHeader::default())
-  }
-}
+header_of_sets!(H264Header, UnitHeader, UNIT_HEADER_BYTES);

@@ -16,16 +16,17 @@
 */
 
 //! The answer of `Strict` to a request for the scope, as the nineteenth review of `api.md` asked: an enum's variant
-//! whose identifier is the bytes of a private static, given as that static itself, and whose two elements are the
-//! version of the root record whose body it reads, as text that is empty without one, and the strict deserializer
-//! itself, from which the value then reads as it would have from the request. A sequence of two, which the spike
-//! answered first, could be imitated by a sequence of the input, since Serde's `SeqDeserializer` gives its elements
-//! to a newtype request. No input holds the static, so the answer is recognized by the address of its identifier,
-//! never by its content (`crate::form::scope`).
+//! whose identifier is the bytes of a private static, given as that static itself, and which holds one member: its
+//! name is the version of the root record whose body it reads, as text that is empty without one, and its value the
+//! strict deserializer itself, from which the value then reads as it would have from the request. A sequence of two,
+//! which the spike answered first, could be imitated by a sequence of the input, since Serde's `SeqDeserializer` gives
+//! its elements to a newtype request. No input holds the static, so the answer is recognized by the address of its
+//! identifier, never by its content (`crate::form::scope`). A sequence would also give the version and the
+//! deserializer through one function, so that every type would be compiled to read itself from the version's text.
 
 use std::marker::PhantomData;
 
-use serde::de::{DeserializeSeed, EnumAccess, Error, IntoDeserializer, SeqAccess, VariantAccess, Visitor};
+use serde::de::{DeserializeSeed, EnumAccess, Error, IntoDeserializer, MapAccess, VariantAccess, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
 
 use super::deserializer::{Holder, Strict};
@@ -80,7 +81,7 @@ impl<'input, Failure: Error> Deserializer<'input> for TokenDeserializer<Failure>
   }
 }
 
-/// The answer's two elements, each taken once, as the variant's tuple.
+/// The answer's one member, the version and the deserializer, each taken once, as the variant's struct.
 pub(super) struct ScopeAccess<'slot, Inner> {
   holder: Option<Holder>,
   deserializer: Option<Strict<'slot, Inner>>,
@@ -97,43 +98,40 @@ impl<'input, Inner: Deserializer<'input>> VariantAccess<'input> for ScopeAccess<
     Err(Inner::Error::custom(READ_SCOPE_MESSAGE))
   }
 
-  fn tuple_variant<Read: Visitor<'input>>(self, _length: usize, visitor: Read) -> Result<Read::Value, Inner::Error> {
-    visitor.visit_seq(self)
+  fn tuple_variant<Read: Visitor<'input>>(self, _length: usize, _visitor: Read) -> Result<Read::Value, Inner::Error> {
+    Err(Inner::Error::custom(READ_SCOPE_MESSAGE))
   }
 
   fn struct_variant<Read: Visitor<'input>>(
     self,
     _fields: &'static [&'static str],
-    _visitor: Read,
+    visitor: Read,
   ) -> Result<Read::Value, Inner::Error> {
-    Err(Inner::Error::custom(READ_SCOPE_MESSAGE))
+    visitor.visit_map(self)
   }
 }
 
-impl<'input, Inner: Deserializer<'input>> SeqAccess<'input> for ScopeAccess<'_, Inner> {
+impl<'input, Inner: Deserializer<'input>> MapAccess<'input> for ScopeAccess<'_, Inner> {
   type Error = Inner::Error;
 
-  fn next_element_seed<Seed: DeserializeSeed<'input>>(
-    &mut self,
-    seed: Seed,
-  ) -> Result<Option<Seed::Value>, Inner::Error> {
-    if let Some(holder) = self.holder.take() {
+  fn next_key_seed<Seed: DeserializeSeed<'input>>(&mut self, seed: Seed) -> Result<Option<Seed::Value>, Inner::Error> {
+    let version = self.holder.take().map(|holder| {
       let text = holder.map_or_else(String::new, SchemaVersion::to_text);
-      return seed
-        .deserialize(IntoDeserializer::<Inner::Error>::into_deserializer(text))
-        .map(Some);
-    }
-    match self.deserializer.take() {
-      Some(deserializer) => seed.deserialize(deserializer).map(Some),
-      None => Ok(None),
-    }
+      seed.deserialize(IntoDeserializer::<Inner::Error>::into_deserializer(text))
+    });
+    version.transpose()
+  }
+
+  fn next_value_seed<Seed: DeserializeSeed<'input>>(&mut self, seed: Seed) -> Result<Seed::Value, Inner::Error> {
+    let deserializer = self.deserializer.take();
+    seed.deserialize(deserializer.ok_or_else(|| Inner::Error::custom(READ_SCOPE_MESSAGE))?)
   }
 }
 
 #[cfg(test)]
 mod tests {
   use serde::de::value::U64Deserializer;
-  use serde::de::{IgnoredAny, VariantAccess};
+  use serde::de::{IgnoredAny, MapAccess, VariantAccess};
 
   use super::{ScopeAccess, Strict};
 
@@ -145,9 +143,14 @@ mod tests {
   }
 
   #[test]
-  fn answers_only_as_the_tuple_of_its_two_elements() {
+  fn answers_only_as_the_struct_of_its_one_member() {
     assert!(access().unit_variant().is_err());
     assert!(access().newtype_variant::<IgnoredAny>().is_err());
-    assert!(access().struct_variant(&[], IgnoredAny).is_err());
+    assert!(access().tuple_variant(0, IgnoredAny).is_err());
+    // The version, of no record here, then the deserializer, each once.
+    let mut answer = access();
+    assert_eq!(answer.next_entry::<String, u64>().ok(), Some(Some((String::new(), 1))));
+    assert_eq!(answer.next_key::<String>().ok(), Some(None));
+    assert!(answer.next_value::<u64>().is_err());
   }
 }

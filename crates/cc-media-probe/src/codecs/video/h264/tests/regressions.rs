@@ -21,7 +21,6 @@
 //! readers' rules and warnings answer: the byte sequences that a byte stream may not hold, a set whose bytes end
 //! malformed after its fields, each warning once, and the warnings of the sets counted and not kept.
 
-use super::super::rbsp::Ending;
 use super::super::{Binding, Format, H264Header};
 use super::support::{
   Payload, baseline_picture, byte_stream, codes, colored_sequence, configuration, details, high_sequence, packet,
@@ -29,6 +28,7 @@ use super::support::{
 };
 use crate::Limits;
 use crate::codecs::reading::{deliver, fixture};
+use crate::codecs::video::parameter_sets::rbsp::Ending;
 use crate::codecs::{Assembled, Framing};
 
 #[test]

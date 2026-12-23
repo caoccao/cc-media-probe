@@ -19,8 +19,8 @@
 //! fills by value and the public record `H264PictureParameterSetDetails` holds, generic over the set's origin as the
 //! sequence parameter set's fields are.
 
-use super::super::decimal::Decimal;
-use super::origin_record::origin_record;
+use crate::details::parameter_sets::Decimal;
+use crate::details::parameter_sets::origin_record;
 
 origin_record! {
   /// The fields of one picture parameter set NAL unit, in their order: its NAL unit header's `nal_ref_idc`, then

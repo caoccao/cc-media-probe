@@ -23,7 +23,10 @@
 //! parameter sets that establish none (`api.md` section 11.5).
 
 use super::Declared;
-use crate::model::{ChromaFormat, ColorDescription, FieldOrder, Level, Profile, Rational, ScanType, Size, Tier};
+use crate::model::{
+  ChromaFormat, ColorDescription, ContentLightLevel, FieldOrder, Level, MasteringDisplay, Profile, Rational, ScanType,
+  Size, Tier,
+};
 
 /// The normalized video fields that a codec header states.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -55,6 +58,10 @@ pub(crate) struct VideoHeader {
   pub(crate) field_order: Option<FieldOrder>,
   /// The ITU-T H.273 code points and the range that the header states.
   pub(crate) color: Option<ColorDescription>,
+  /// The display on which the video was mastered, each value of the provenance `Bitstream`.
+  pub(crate) mastering_display: Option<MasteringDisplay>,
+  /// The bounds of the content's light level, each of the provenance `Bitstream`.
+  pub(crate) content_light_level: Option<ContentLightLevel>,
   /// The constant frame rate that the header states, in frames per second.
   pub(crate) frame_rate: Option<Rational>,
   /// Whether the pictures carry an alpha channel of their own.

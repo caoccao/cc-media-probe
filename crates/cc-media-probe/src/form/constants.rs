@@ -49,10 +49,6 @@ pub const READ_SCOPE_BYTES: [u8; READ_SCOPE_TOKEN_LENGTH] = *b"scope";
 /// The length of that identifier.
 pub const READ_SCOPE_TOKEN_LENGTH: usize = 5;
 
-/// The number of elements of the strict deserializer's answer: the version of the root record whose body it reads,
-/// and the deserializer itself.
-pub const READ_SCOPE_LENGTH: usize = 2;
-
 /// The message of a value that JSON does not carry: a non-finite number, a byte string, a tagged value, an integer
 /// beyond 64 bits or a member name that is not a string (`json-output.md` section 2).
 pub const NOT_JSON_VALUE_MESSAGE: &str = "a value that JSON does not carry";
@@ -71,6 +67,16 @@ pub const RESERVED_NAME_MESSAGE: &str = "an object of a known type has a member 
 
 /// The message of an answer to the request for the scope that is not the strict deserializer's.
 pub const READ_SCOPE_MESSAGE: &str = "the answer to the request for the scope of a read is malformed";
+
+/// The message of a newtype request other than the one for the scope, which no type of the form makes.
+pub const READ_SCOPE_NEWTYPE_MESSAGE: &str = "the serialized form has no newtype";
+
+/// The name of the unit-struct request by which a root record inside another asks the strict deserializer for its map
+/// as the format holds it, which the record then reads strictly itself (`crate::form::strict`).
+pub const READ_ROOT_NAME: &str = "$cc_media_probe::form::root";
+
+/// The message of a unit-struct request other than the one of a root record, which no type of the form makes.
+pub const READ_ROOT_MESSAGE: &str = "the serialized form has no unit struct";
 
 /// What a reader of the scope's answer expects.
 pub const READ_SCOPE_EXPECTING: &str = "a value of the serialized form";

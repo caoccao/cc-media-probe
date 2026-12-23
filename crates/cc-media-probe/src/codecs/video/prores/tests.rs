@@ -21,7 +21,7 @@
 use super::{Format, ProResHeader};
 use crate::Limits;
 use crate::codecs::Assembled;
-use crate::codecs::reading::{Mapped, read, unstated, verify};
+use crate::codecs::reading::{Mapped, faulty_from, read, unstated, verify};
 use crate::details::{CodecDetails, ProResDetails};
 use crate::model::{ChromaFormat, FieldOrder, Rational, ScanType, Size};
 
@@ -315,6 +315,15 @@ fn another_identifier_is_malformed_after_frame_size() {
     (details(&mapped).frame_size(), details(&mapped).frame_header_size()),
     (Some(28), None)
   );
+}
+
+#[test]
+fn a_frame_without_its_identifier_is_no_limits_to_hide() {
+  // The first byte of a frame_identifier that is not 'icpf', after a frame_size whose end the walk waits for (the
+  // review of revision 253 of plan Phase 4, task 9)
+  let mut frame = 2_000_u32.to_be_bytes().to_vec();
+  frame.resize(2_000, 0);
+  faulty_from::<ProResHeader>(Format::Frame, &frame, 5);
 }
 
 #[test]

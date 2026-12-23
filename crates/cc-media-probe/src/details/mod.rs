@@ -44,6 +44,7 @@ pub mod ffv1;
 pub mod flac;
 mod format_details;
 pub mod h264;
+pub mod h265;
 mod header;
 mod lists;
 #[cfg(feature = "serde")]
@@ -57,6 +58,7 @@ pub mod opus;
 pub(crate) mod ordered;
 #[cfg(feature = "serde")]
 mod owner;
+pub(crate) mod parameter_sets;
 pub mod pcm;
 pub mod prores;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
@@ -98,6 +100,11 @@ pub use format_details::FormatDetails;
 pub use h264::{
   H264ActivationDetails, H264ConfigurationRecordDetails, H264Details, H264HypotheticalReferenceDecoderDetails,
   H264ParameterSetOrigin, H264PictureParameterSetDetails, H264SequenceParameterSetDetails,
+};
+pub use h265::{
+  H265ConfigurationArrayDetails, H265ConfigurationRecordDetails, H265ContentLightLevelDetails, H265Details,
+  H265HypotheticalReferenceDecoderDetails, H265MasteringDisplayDetails, H265ParameterSetOrigin,
+  H265PictureParameterSetDetails, H265SequenceParameterSetDetails, H265SubLayerDetails, H265VideoParameterSetDetails,
 };
 pub(crate) use lists::DetailLists;
 pub use motion_jpeg::{MotionJpegComponent, MotionJpegDetails};

@@ -18,7 +18,7 @@
 //! The fields of an `AVCDecoderConfigurationRecord` (the committed description of ISO/IEC 14496-15, section 2), which
 //! the parser fills by value and the public record `H264ConfigurationRecordDetails` holds.
 
-use super::super::decimal::Decimal;
+use crate::details::parameter_sets::Decimal;
 use crate::form_record::form_record;
 
 form_record! {

@@ -48,6 +48,6 @@ impl VpFrame for Vp8Frame {
   }
 
   fn details(&self, configuration: Option<VpCodecConfigurationDetails>) -> CodecDetails {
-    CodecDetails::Vp8(Vp8Details::new(self.values, configuration, Vec::new()))
+    CodecDetails::Vp8(Vp8Details::new(self.values, (configuration,), Vec::new()))
   }
 }

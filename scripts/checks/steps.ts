@@ -63,6 +63,10 @@ export const ROBUSTNESS_LINTS_WITHOUT_ZLIB_ARGUMENTS = ['clippy', '--quiet', ...
 /** Runs every test of the library without `zlib`, the tests of the disabled behavior among them; Cargo skips the
  * golden tests, which require the feature (plan Phase 3, task 14). */
 export const TESTS_WITHOUT_ZLIB_ARGUMENTS = ['test', '--quiet', ...LIBRARY_WITHOUT_ZLIB];
+/** Removes the documentation that earlier runs built. rustdoc merges what it writes into the search index that it finds,
+ * which grows with every run and is read whole at the next: one of a month took more than 3.4 GB of memory to read,
+ * where the documentation of the whole workspace takes 1.1 GB without it (plan revision 249). */
+export const CLEAN_DOCUMENTATION_ARGUMENTS = ['clean', '--quiet', '--locked', '--doc'];
 /** Builds the documentation of every crate. */
 export const DOCUMENTATION_ARGUMENTS = ['doc', '--quiet', '--locked', RELEASE, '--workspace', '--no-deps', '--all-features'];
 /** Packages both published crates in one command (Appendix C.2.1, step 3), without the build that verifies each

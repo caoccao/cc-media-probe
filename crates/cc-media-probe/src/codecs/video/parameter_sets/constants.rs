@@ -1,0 +1,102 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! The byte sequences of a NAL unit that H.264, H.265 and H.266 share (ITU-T H.264, section 7.4.1 and Annex B; ITU-T
+//! H.265, section 7.4.2 and Annex B), and the entries of the configuration records of ISO/IEC 14496-15 (its committed
+//! description, sections 2 and 3).
+
+/// The zero bytes of a start code prefix, `0x000001`, before its 1 (section B.1.1).
+pub(crate) const PREFIX_ZEROS: u8 = 2;
+/// The byte that may not follow two zero bytes within a NAL unit, `0x000002` (section 7.4.1).
+pub(crate) const FORBIDDEN_AFTER_ZEROS: u8 = 2;
+/// `emulation_prevention_three_byte`, after two zero bytes within a NAL unit (section 7.4.1).
+pub(crate) const EMULATION_PREVENTION: u8 = 3;
+/// The largest byte that may follow `0x000003` within a NAL unit, `0x00000303` (section 7.4.1).
+pub(crate) const LARGEST_ESCAPED_BYTE: u8 = 3;
+/// The zero bits that the byte after an emulation prevention byte starts with, a byte of 0x00 to 0x03 (section 7.4.1).
+pub(crate) const ESCAPED_ZERO_BITS: u8 = 6;
+/// The bytes of each parameter set's length in the record.
+pub(crate) const RECORD_LENGTH_BYTES: usize = 2;
+/// The most bytes of a field that a walk keeps as they come: a sample's length before a NAL unit, of
+/// `lengthSizeMinusOne` + 1 bytes.
+pub(crate) const MOST_FIELD_BYTES: usize = 4;
+/// The separator of the names that a finding's message lists.
+pub(crate) const LIST_SEPARATOR: &str = ", ";
+/// The names of the normalized fields that the candidates can disagree on, in the order of the finding's bits.
+pub(crate) const DISAGREEING_FIELDS: [&str; 11] = [
+  "profile",
+  "level",
+  "coded_size",
+  "visible_size",
+  "pixel_aspect_ratio",
+  "bit_depth",
+  "chroma_format",
+  "color",
+  "frame_rate",
+  "tier",
+  "scan_type",
+];
+/// The sample aspect ratios that `aspect_ratio_idc` 1 to 16 name (ITU-T H.264, Table E-1; ITU-T H.265, Table E.1).
+pub(crate) const SAMPLE_ASPECT_RATIOS: [(u64, u64); 16] = [
+  (1, 1),
+  (12, 11),
+  (10, 11),
+  (16, 11),
+  (40, 33),
+  (24, 11),
+  (20, 11),
+  (32, 11),
+  (80, 33),
+  (18, 11),
+  (15, 11),
+  (64, 33),
+  (160, 99),
+  (4, 3),
+  (3, 2),
+  (2, 1),
+];
+/// `chroma_format_idc` 0, monochrome (ITU-T H.264 and H.265, Table 6-1).
+pub(crate) const MONOCHROME: u32 = 0;
+/// `chroma_format_idc` 1, 4:2:0.
+pub(crate) const FOUR_TWO_ZERO: u32 = 1;
+/// `chroma_format_idc` 2, 4:2:2.
+pub(crate) const FOUR_TWO_TWO: u32 = 2;
+/// `chroma_format_idc` 3, 4:4:4.
+pub(crate) const FOUR_FOUR_FOUR: u32 = 3;
+/// The matrix coefficients that need 4:4:4 chroma and one bit depth, the identity of RGB and the two reversible ones
+/// of `YCgCo` (ITU-T H.264, section E.2.1; ITU-T H.265, section E.3.1).
+pub(crate) const FULL_CHROMA_MATRICES: [u8; 3] = [0, 16, 17];
+/// The matrix coefficients `YCgCo`, which need one bit depth, or 4:4:4 chroma of one bit more than luma (same
+/// sections).
+pub(crate) const COLOR_GREEN_ORANGE_MATRIX: u8 = 8;
+/// The matrix coefficients that the chromaticities of the primaries give, which need primaries that state them (same
+/// sections).
+pub(crate) const CHROMATICITY_MATRICES: [u8; 2] = [12, 13];
+/// The color primaries that state their chromaticities (same sections; ITU-T H.264, Table E-3; ITU-T H.265, Table E.3).
+pub(crate) const CHROMATICITY_PRIMARIES: [u8; 11] = [1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22];
+/// The luma samples of a chroma sample along an axis that is subsampled (Table 6-1).
+pub(crate) const SUBSAMPLING: u64 = 2;
+/// The bit depth that `bit_depth_luma_minus8` and `bit_depth_chroma_minus8` of 0 state.
+pub(crate) const SMALLEST_BIT_DEPTH: u32 = 8;
+/// The name of the tier of `general_tier_flag` 0 (ITU-T H.265, section A.4.1).
+pub(crate) const MAIN_TIER: &str = "Main";
+/// The name of the tier of `general_tier_flag` 1.
+pub(crate) const HIGH_TIER: &str = "High";
+/// The sides of a cropping window, each with its offset: left, right, top and bottom.
+pub(crate) const WINDOW_SIDES: usize = 4;
+/// The bit depths that a set states: luma's and chroma's.
+pub(crate) const STATED_DEPTHS: usize = 2;

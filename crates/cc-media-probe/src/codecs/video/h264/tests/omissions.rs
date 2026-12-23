@@ -26,12 +26,12 @@ use super::super::activation::Comparison;
 use super::super::candidates::Candidates;
 use super::super::constants::CONTENT_POOL_BYTES;
 use super::super::contents::{StandIn, Standing};
-use super::super::rbsp::content;
 use super::super::{Binding, Format, H264Header};
 use super::builders::{decoder_sequence, joined, message, plain_sequence, sequence_unit, slice};
 use super::exact::noted;
 use super::support::{baseline_picture, byte_stream, codes, offered, packet, prefixed, record, unit};
 use crate::codecs::reading::Mapped;
+use crate::codecs::video::parameter_sets::rbsp::content;
 use crate::codecs::{Assembled, Framing};
 
 /// A picture parameter set NAL unit 0 that names sequence parameter set `sequence`.

@@ -17,7 +17,7 @@
 
 //! H.264 details, JSON guide section 8.11.
 
-use cc_media_probe::details::{H264Details, H264HypotheticalReferenceDecoderDetails};
+use cc_media_probe::details::{H264ConfigurationRecordDetails, H264Details, H264HypotheticalReferenceDecoderDetails};
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
@@ -126,6 +126,16 @@ fn the_lists_of_version_1_0_are_required() {
   assert!(!reads_stream(&header("h264", &parsed(), &json!({}))));
   details["codec_details"] = without(details["codec_details"].clone(), "picture_parameter_sets");
   assert!(!reads_stream(&details));
+}
+
+#[test]
+fn a_record_without_its_version_is_refused() {
+  let counts = json!({ "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0 });
+  assert!(reads_stream(&header("h264", &parsed(), &counts)));
+  let mut empty = counts;
+  empty["configuration_record"] = json!({});
+  assert!(!reads_stream(&header("h264", &parsed(), &empty)));
+  assert!(serde_json::from_value::<H264ConfigurationRecordDetails>(json!({})).is_err());
 }
 
 #[test]

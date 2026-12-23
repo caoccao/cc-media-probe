@@ -23,8 +23,9 @@
 
 use super::constants::{
   AV1_CODEC_STRING_ELEMENTS, AV1_CODEC_STRING_ENTRY, AV1_CONFIGURATION_RECORD, AV1_ROUTES, CODE_SEPARATOR,
-  H264_BIT_DEPTHS, H264_CODEC_STRING_DIGITS, H264_RECORD_WITH_SAMPLE, H264_ROUTES, MPEG_VIDEO_ROUTES, VIDEO_BIT_DEPTHS,
-  VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
+  H264_BIT_DEPTHS, H264_CODEC_STRING_DIGITS, H264_RECORD_WITH_SAMPLE, H264_ROUTES, H265_BIT_DEPTHS, H265_ROUTES,
+  MPEG_VIDEO_ROUTES, VIDEO_BIT_DEPTHS, VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS,
+  VP_ROUTES,
 };
 use super::encoding::decode_context;
 use super::records::{routed, with_codec_string};
@@ -33,6 +34,7 @@ use crate::Codec;
 use crate::codecs::reading::{Mapped, Parser as RecordParser};
 use crate::codecs::video::av1::{self, Av1Header};
 use crate::codecs::video::h264::{CODEC_STRING_ENTRIES, H264Header, codec_string as h264_codec_string};
+use crate::codecs::video::h265::H265Header;
 use crate::codecs::video::mpeg_video::MpegVideoHeader;
 use crate::codecs::video::vp_header::{Format, VpFrame, VpHeader, codec_string};
 use crate::codecs::video::vp8::Vp8Frame;
@@ -72,6 +74,12 @@ pub fn h264_codec(input: &[u8]) -> Reached {
     return super::h264::record_with_sample(rest, Parser::H264Codec);
   }
   routed::<H264Header>(input, Parser::H264Codec, H264_ROUTES, h264_holds)
+}
+
+/// Runs H.265, a configuration record.
+#[must_use]
+pub fn h265_codec(input: &[u8]) -> Reached {
+  routed::<H265Header>(input, Parser::H265Codec, H265_ROUTES, h265_holds)
 }
 
 /// Runs `input` through the reader of `Frame`'s codec, a frame in a packet or a box, and checks its codecs string.
@@ -136,6 +144,28 @@ fn mpeg_video_holds(mapped: &Mapped, ending: &Assembled<MpegVideoHeader, ()>, _p
       .is_none_or(|depth| VIDEO_BIT_DEPTHS.first() == Some(&depth))
 }
 
+/// Whether the normalized fields of a header mapped from parameter sets hold: no audio field is given, the visible size
+/// fits the coded size, a bit depth lies in `depths`, and a frame rate is above 0.
+fn picture_holds(mapped: &Mapped, depths: &std::ops::RangeInclusive<u64>) -> bool {
+  let video = &mapped.video;
+  mapped.audio == AudioHeader::default()
+    && video
+      .coded_size
+      .zip(video.visible_size)
+      .is_none_or(|(coded, visible)| coded.width() >= visible.width() && coded.height() >= visible.height())
+    && video.bit_depth.is_none_or(|depth| depths.contains(&depth))
+    && video.frame_rate.is_none_or(|rate| rate.numerator() > 0)
+}
+
+/// What the mapping of an H.265 header holds: the details fit the header's status and are H.265's, and the fields hold
+/// as `picture_holds` says, beside a bit depth of 8 to 16.
+fn h265_holds(mapped: &Mapped, ending: &Assembled<H265Header, ()>, _parser: Parser) -> bool {
+  let CodecDetails::H265(details) = &mapped.details else {
+    return false;
+  };
+  details.fits_status(&ending.status()) && picture_holds(mapped, &H265_BIT_DEPTHS)
+}
+
 /// What the mapping of an H.264 header holds: the details fit the header's status and are H.264's, no audio field is
 /// given, the visible size fits the coded size, a bit depth lies in 8 to 14, a frame rate is above 0, and the codecs
 /// parameter of each sequence parameter set read whole has its form, an entry code and three bytes in hexadecimal.
@@ -143,7 +173,6 @@ pub(super) fn h264_holds(mapped: &Mapped, ending: &Assembled<H264Header, ()>, _p
   let CodecDetails::H264(details) = &mapped.details else {
     return false;
   };
-  let video = &mapped.video;
   let strings = details.sequence_parameter_sets().iter().all(|set| {
     CODEC_STRING_ENTRIES.iter().all(|entry| {
       h264_codec_string(entry, set.fields()).is_none_or(|string| {
@@ -151,15 +180,7 @@ pub(super) fn h264_holds(mapped: &Mapped, ending: &Assembled<H264Header, ()>, _p
       })
     })
   });
-  details.fits_status(&ending.status())
-    && mapped.audio == AudioHeader::default()
-    && video
-      .coded_size
-      .zip(video.visible_size)
-      .is_none_or(|(coded, visible)| coded.width() >= visible.width() && coded.height() >= visible.height())
-    && video.bit_depth.is_none_or(|depth| H264_BIT_DEPTHS.contains(&depth))
-    && video.frame_rate.is_none_or(|rate| rate.numerator() > 0)
-    && strings
+  details.fits_status(&ending.status()) && picture_holds(mapped, &H264_BIT_DEPTHS) && strings
 }
 
 /// Whether the AV1 codecs parameter of `input`'s header has its form, the sample entry code with four or ten elements,

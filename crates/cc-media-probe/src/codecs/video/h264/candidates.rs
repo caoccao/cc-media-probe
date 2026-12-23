@@ -26,10 +26,10 @@ use super::constants::{BITS_BEFORE_SEQUENCE_IDENTIFIER, RECORD_FIXED_BYTES, UNIT
 use super::contents::{StandIn, may_agree};
 use super::delays::{Delays, delays};
 use super::parser::{H264Header, List};
-use super::rbsp::{Ending, Rbsp, content};
 use super::source::Source;
 use super::storage::Sets;
 use super::unit::{read_sequence, record_parts};
+use crate::codecs::video::parameter_sets::rbsp::{Ending, Rbsp, content};
 use crate::utilities::ByteReader;
 
 /// The parameter sets that the first picture could activate and that were kept, in decoding order: those of the

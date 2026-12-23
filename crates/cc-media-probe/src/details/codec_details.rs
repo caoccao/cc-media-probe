@@ -88,6 +88,8 @@ details_enumeration! {
     Ffv1(crate::details::Ffv1Details) => crate::codec::FFV1_NAME,
     /// Fields of an H.264 configuration record and of the parameter sets read (plan Phase 4, task 8).
     H264(crate::details::H264Details) => crate::codec::H264_NAME,
+    /// An H.265 codec header.
+    H265(crate::details::H265Details) => crate::codec::H265_NAME,
   }
 }
 
@@ -124,6 +126,7 @@ impl CodecDetails {
           | (CodecDetails::Dv(_), Some(Codec::Dv))
           | (CodecDetails::Ffv1(_), Some(Codec::Ffv1))
           | (CodecDetails::H264(_), Some(Codec::H264))
+          | (CodecDetails::H265(_), Some(Codec::H265))
       )
       || matches!(
         (self, codec),
@@ -158,6 +161,7 @@ impl CodecDetails {
       CodecDetails::Dv(value) => value.fits_status(status),
       CodecDetails::Ffv1(value) => value.fits_status(status),
       CodecDetails::H264(value) => value.fits_status(status),
+      CodecDetails::H265(value) => value.fits_status(status),
       CodecDetails::Unrecognized(_) => true,
     }
   }

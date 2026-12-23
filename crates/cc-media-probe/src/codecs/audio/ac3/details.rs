@@ -51,7 +51,7 @@ impl BuildDetails for Ac3Header {
     kept.extend(substreams.iter().copied().map(EnhancedAc3Substream::new));
     Ok(CodecDetails::EnhancedAc3(EnhancedAc3Details::new(
       self.configuration,
-      kept,
+      (kept,),
       Vec::new(),
     )))
   }
