@@ -216,3 +216,29 @@ fn companded_codes_have_no_linear_sample_properties() {
   let future = json!({"encoding": "future", "signed": false, "byte_order": "little_endian"});
   assert!(serde_json::from_value::<SampleFormat>(future).is_ok());
 }
+
+#[test]
+fn an_exact_audio_clock_belongs_to_the_stream_and_excludes_a_normalized_rate() {
+  let cut = json!({ "state": "partially_parsed_for_lack_of_bytes", "reason": { "kind": "truncated_input" } });
+  let fields = json!({
+    "data_format": "6c70636d", "sound_version": 2, "revision_level": 0, "vendor": 0,
+    "always_3": 3, "always_16": 16, "always_minus_2": -2, "always_0": 0, "always_65536": 65536,
+    "structure_size": 72, "audio_sample_rate": {"width": "double", "bits": "4340000000000000"},
+    "exact_values": [{
+      "field": "sample_rate", "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
+      "numerator": "9007199254740992", "denominator": "1",
+      "inputs": [{"name": "audio_sample_rate_bits", "value": "4845873199050653696"}]
+    }]
+  });
+  let mut value = codec_header("pcm", &cut, &fields);
+  assert!(reads_stream(&value));
+  value["index"] = json!(1);
+  assert!(!reads_stream(&value));
+  value["index"] = json!(0);
+  value["audio"] = json!({"sample_rate": {"numerator": 48000, "denominator": 1}, "sample_rate_provenance": "declared"});
+  assert!(!reads_stream(&value));
+  value["codec_details"]["exact_values"] = json!([]);
+  assert!(!reads_stream(&value));
+  value["codec_details"]["audio_sample_rate"]["bits"] = json!("40e7700000000000");
+  assert!(reads_stream(&value));
+}

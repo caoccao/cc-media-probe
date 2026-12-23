@@ -17606,3 +17606,121 @@ The maintainer found five issues in the staged revision 254, two of priority 2 a
 **Open.**
 
 - The maintainer's review of revision 255. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
+
+## 2026-12-23 — The maintainer's review of the whole plan at revision 255, part 9a's eighth, fixed at revision 256
+
+The maintainer reviewed the whole plan at revision 255 (`8262b5b`), approved it, and reopened no approved gate: G1.1 to G3.6 and tasks 1 to 8 of Phase 4 stand. Part 9a is held on finding 1. Findings 2 to 5 belong to G6.2 and G8.1. All five hold, and none needed a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | H.265's `constraint_indicator_flags` is stored at 64 bits and was a JSON number in the configuration record, the video and the sequence parameter set, against plan section 8.8 and `json-output.md` section 5.5 | It is a canonical decimal string in all three, such as `"193514046488576"`. The accessors still give the `u64`, and a value beyond the 48 bits is refused as before |
+| 2 | Phase 6, task 7, had discovery fall short for a later sample description, while task 11 had the movie box complete it | The movie box completes the inventory of tracks. Discovery is complete with it only where no other shortfall of section 8.3 stands, a later description in use among them. A description that only unexamined fragments could select is unobserved and falls short of nothing. Tasks 7, 11 and 14, the phase's tests and `api.md` section 5.4 say so |
+| 3 | The API comparison with all features, the defaults and none misses an item that one feature alone loses | It runs in every combination of the features that the last release has, sixteen for four features, and once more with all features of each side |
+| 4 | The recovery of a spent version compared what the packages write, never what they read | The replacement and each spent version read each other's records, those that they write and those that only the serialization tests and the archives hold, before the replacement's number is chosen and again on its candidate |
+| 5 | A replacement could change a CLI option, an exit status or a default limit without G8.1 | G8.1 names the five commitments that it freezes and is raised again whenever one of them changes before the first release has completed. The recovery compares the CLI contract and the defaults too |
+
+**Siblings.**
+
+- *Finding 1.* No other typed detail writes a 64-bit integer as a number. The helper that reads the details of most codecs back in the serialization tests now refuses a number beyond 32 bits. Its review found that wrong in both directions, and revision 257 replaced it (the next entry).
+- *Finding 2.* Matroska's tracks element had the same words (Phase 5, task 13), though a track's protection can leave discovery incomplete there. They follow.
+- *Finding 5.* G16.1 had the same gap for the version that replaces a spent `1.0.0` and for a change in the feedback window (Phase 16). It now covers the CLI contract and the defaults.
+
+**Chosen without asking,** each open at this review:
+
+- Every combination of features, over each feature alone, since a pair of features can lose an item as well.
+- A record that the JSON contract calls malformed and that no published version writes may be refused by a replacement, as a fix that the maintainer confirms at GS.6. Otherwise no replacement could make a reader follow the contract.
+- Phase 16 follows the rule that the review asked for G8.1. G16.4 sets the length of a further feedback window, so that a security fix need not wait four weeks.
+
+**Found on the way,** for G8.1: the documentation of `cargo-semver-checks` says that it does not find a changed type of a field or a parameter, or of generics and lifetimes. The plan had not noted it. Section 8.10 does now, and G8.1 decides how such a change is caught.
+
+**Online checks.** [The readme of `cargo-semver-checks`](https://github.com/obi1kenobi/cargo-semver-checks#readme): it does not catch breaking changes "when only a subset of all crate features are activated"; `--only-explicit-features` with `--features` names a set. Finding 2 follows the stored text of ISO/IEC 14496-12:2015: the track ID of a `trex` box "shall be the track ID of a track in the Movie Box" (8.8.3.3), and a track fragment's header can override the default sample description (8.8.7.1).
+
+**Changed output.** None: no format reports an H.265 stream yet.
+
+**Plan revision.** Revision 256 amends the status line, task 9's line, sections 8.3, 8.8, 8.10, 9.8 and 14, Phase 5, task 13, Phase 6, tasks 7, 11 and 14 and its tests, Phase 8, its introduction with the chart and tasks 3 and 13, Phase 16, Appendix C.2.2 and C.7, step 3, and Appendices D and E, and adds the paragraph of the review. `api.md` sections 5.4 and 14, `json-output.md` sections 5.5 and 8.12, `stability.md` sections 2.2 and 5.5 and the dependency dossier follow.
+
+**Verification.** On 2026-12-23, under the guard, with one Cargo job: `tests` passes at a peak of 2.5 GB, the library's tests 1,682, serialization 429, one of them new, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56; and the hygiene, link, specification-table and script-structure checks find nothing. `without-zlib`, `coverage` and `general` did not run to their end on this revision: its review came first, and the run was stopped for the next one. This entry was missing when the revision was staged, and stands here since revision 257.
+
+**The CI run of `8262b5b`** (51386640594), the first on revisions 246 to 255. 22 of its 25 jobs passed, every one of Linux and Windows and, on macOS, the tests and the checks without `zlib`. GitHub gave the other three, macOS's coverage and general checks and its tests on current stable, no runner ("The job was not acquired by Runner of type hosted even after multiple attempts", with a notice of capacity constraints for macOS arm64), and canceled them before their first step, as it did two macOS jobs of `1ec1998`. So macOS's coverage has still not run in CI since it failed on `a3b6760`; it passes on the developer's machine, a macOS one, in the release build.
+
+**Open.**
+
+- The maintainer's review of revision 256, whose findings the next entry takes up.
+- Three macOS jobs of the CI run above can be run again, at the maintainer's word.
+
+## 2026-12-23 — Phase 4, task 9, part 9a: the maintainer's ninth review, of revision 256, fixed at revision 257
+
+The maintainer reviewed the staged revision 256, found the form of H.265's constraint bits right, and found six issues, four of priority 2 for G8.1 and two of priority 3, and the missing log entry. All of them hold. None needed a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The API comparison took only the combinations of the last release's features, so that a new feature that hides a `tokio` method unless `serde` is enabled passed | It takes every combination of the features that either side has, each side with those of them that it has, and each side's own default features (plan section 8.10). The script's test holds the review's case too (Phase 8, task 13) |
+| 2 | The recovery asked for the same values, while the reader's protocol tells acceptance alone | A reader gives back each record that it accepts, as its library writes it, and the record is compared with the one that was read. Only a member that the reader's version does not define and the default of one that only it defines may differ (section 8.8) |
+| 3 | The recovery ran both command-line tools, though the library can have reached the registry alone | Each crate counts by itself. The CLI is compared with the last one published, and where none was, with the one that G8.1 last approved, which decides no number. The stricter number of the two crates is the number of both (Appendix C.7, step 3; section 8.10; Phase 16; `stability.md` section 1) |
+| 4 | The replacement of a spent candidate could change a commitment without G16.1 | G16.1 is raised again whenever the API, the serialized form, the CLI contract or a default changes before `1.0.0`, or the version that takes its place, has completed, whatever makes the change (Phase 16, task 2) |
+| 5 | The recovery refused every record of another major, against the migration that section 8.8 allows | A replacement whose release documents a migration migrates the spent version's records, and the result is compared with what the document says |
+| 6 | The check of the serialization tests refused an observed time beyond 32 bits and passed a small number of 64 bits | The check asks the writer, to which every integer comes by the method of its declared type. It allows the indexes of an entity and the parts of an observed time in the lists that all details share, and no other number of 64 bits (`tests/serialization/integer_widths.rs`) |
+| – | The log ended with revision 255 | The entry of revision 256 stands above |
+
+**Siblings.**
+
+- *Finding 2.* The archives that each release reads were checked for acceptance alone as well. They compare values too.
+- *Finding 4.* The gate can be passed by in Phase 16 by any task after it, such as the security review of the limits. The rule covers them all, not the replacement of a candidate alone.
+- *Finding 6.* The check of revision 256 stood in a helper that only some codecs' tests call. It now stands where every test reads a stream, so that each codec's details pass it, FLAC's, PCM's and AAC's among them. All hold.
+
+**Chosen without asking,** each open at this review:
+
+- The retained readers and the archives compare values too, though the review asked it of the recovery's readers alone. They share one program, and none is written yet.
+- What each schema version adds to the form is kept in a committed list. Without it no comparison can tell a member that a reader does not know from one that it lost.
+- The comparison with each side's own default features stays beside the combinations, since only it shows a feature that left the default set.
+
+**Online checks.** [The readme of `cargo-semver-checks`](https://github.com/obi1kenobi/cargo-semver-checks#readme): `--baseline-features` and `--current-features` name the features of one side each, which finding 1 needs.
+
+**Changed output.** None: no format reports an H.265 stream yet, and no library code changed after revision 256.
+
+**Plan revision.** Revision 257 amends the status line, task 9's line, sections 8.8, 8.10 and 14, Phase 8, task 13, Phase 16, Appendix C.7, step 3, and Appendices D and E, and adds the paragraph of the review. `json-output.md` section 9, `stability.md` sections 1, 2.2 and 5.5 and the dependency dossier follow.
+
+**Verification.** On 2026-12-23, under the guard, with one Cargo job: `tests` passes at a peak of 1.7 GB, the serialization tests 431, two of them new; the hygiene, link, specification-table and script-structure checks find nothing, and `cargo deny` finds nothing in either workspace. `without-zlib`, `coverage` and `general` did not run to their end on this revision: its review came first, and the run was stopped for the next one. `general` would have failed: `tests/serialization/stream_records.rs` had grown to 503 lines, over the limit of 500, which revision 258 corrects.
+
+**Open.**
+
+- The maintainer's review of revision 257, whose findings the next entry takes up.
+
+## 2026-12-23 — Phase 4, task 9, part 9a: the maintainer's tenth review, of revisions 256 and 257, fixed at revision 258
+
+The maintainer reviewed the staged revisions 256 and 257, found the form of H.265's constraint bits right, and found five issues, four of priority 2 for G8.1 and one of priority 3. All of them hold. None needed a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The API comparison took the sixteen combinations of the named features and each side's defaults alone, while code can ask for `default` itself, so that a method that goes away only where `default` and `tokio` stand together was lost unseen | `default` is one of the features that the comparison combines, 24 combinations in all, on each side with that side's default set (plan section 8.10; the script's tests, Phase 8, task 13) |
+| 2 | A new method of `tokio` that goes away where `serde` is enabled too passed, since the last release never had it | The candidate is compared with itself too: each combination with those that hold its features and more, 52 steps, with no list of exceptions (section 8.10, "Additive within the candidate"; Phase 8, task 2; Appendix C.2.2) |
+| 3 | The comparison of values allowed a member to be missing only where the list of additions names it, so that a field that a test makes up, as `future_field` in the tests of FLAC's details, would have failed | A member of a known record that the reader's version does not define may be missing, whoever defines it. The committed list holds the whole form for that, and the output of every fixture and archive holds the list complete, so that a forgotten line is no made-up name. What a catch-all keeps comes back whole (section 8.8; Appendix C.7, step 3) |
+| 4 | The replacement of a spent version could change what a CLI option means at once, as a change in place, against section 8.9 | Another meaning of an option waits for a deprecation as its removal does: the replacement keeps the option with its name and its meaning, and can deprecate it (section 8.9; Appendix C.7, step 3, with its table; Phase 16; `stability.md` sections 2.3 and 6.1) |
+| 5 | The check of 64-bit integers refused a catch-all's payload, an unknown codec with `"rate": 7` and an unknown observed bound with `"ticks": 7` | The check passes over the details of a kind and the value of a bound that this version does not know, by their types. Both cases stand in a new test (`tests/serialization/integer_widths.rs`) |
+
+**Siblings.**
+
+- *Finding 3.* The same words stood in the recovery's comparison (Appendix C.7, step 3), in `json-output.md` section 9 and in `stability.md` section 5.5.
+- *Finding 4.* The removal list of 1.0 (Phase 16, task 1) could hold a change of an option that no `0.x` release had deprecated. It no longer can.
+- *Finding 5.* The typed details have two catch-alls and no other: the kind of the details, and the value of an observed bound.
+
+**Found on the way.** `tests/serialization/stream_records.rs` had 503 lines since revision 257. The test of PCM's exact audio clock moved to `pcm_headers.rs`, beside PCM's others. In the plan, the paragraph of the choices of the seventh review stood after the ninth's since revision 256; it is back in its place.
+
+**Chosen without asking,** each open at this review:
+
+- The comparison within the candidate runs before `0.1.0` is published, though the review asked it of a candidate beside a release. G8.1 would otherwise freeze an API whose features take something away.
+- Where a spent version alone gave an option of a completed release another meaning, the completed release's returns. One of the two has to go, and no deprecation ever lifted that one.
+- What a command line does without an option is no meaning of the option. A change of it is a break without a deprecation, since no use could warn of it.
+
+**Online checks.** [The Cargo book, features](https://doc.rust-lang.org/cargo/reference/features.html): "When the package is built, the `default` feature is enabled which in turn enables the listed features", and features "should be *additive*". [The readme of `cargo-semver-checks`](https://github.com/obi1kenobi/cargo-semver-checks#readme): `--baseline-root` takes a directory as the baseline, and `--baseline-features` and `--current-features` name each side's features, so that one source tree can stand on both sides. Local runs on a crate of three features: Cargo 1.100.0 passes `feature="default"` to the compiler for the defaults with `tokio`, and not for `zlib` and `tokio` named alone. `cargo hack --feature-powerset` lists 24 combinations of the library's features, eight of them with `default`, so that CI builds each already.
+
+**Changed output.** None: no library code changed after revision 256.
+
+**Plan revision.** Revision 258 amends the status line, task 9's line, sections 8.8, 8.9, 8.10, 9.2 and 9.8, D11, Phase 8, tasks 2, 5 and 13, Phase 16, Appendix C.2.2 and C.7, step 3, and Appendices D and E, and adds the paragraph of the review. `json-output.md` section 9, `stability.md` sections 2.2, 2.3, 3, 5.5 and 6.1 and the dependency dossier follow.
+
+**Verification.** On 2026-12-23, under the guard, with one Cargo job: `tests` passes at a peak of 1.8 GB, the library's tests 1,682, serialization 432, one of them new, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56; Clippy finds nothing in the serialization tests; the structure, hygiene, link, specification-table and script-structure checks find nothing; and `cargo deny` finds nothing in either workspace. `without-zlib`, `coverage` and `general` had not run to their end on this revision when it was committed at the maintainer's request, so that CI runs them first. No fuzz target was run, since the fuzz workspace has no Serde and no other code changed.
+
+**Open.**
+
+- The maintainer's review of revision 258. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
+- Three macOS jobs of the CI run of `8262b5b` can be run again, at the maintainer's word.

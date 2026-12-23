@@ -60,7 +60,7 @@ Each tool is installed with `cargo install --locked --version <version> <tool>`,
 |---|---|---|---|---|---|---|
 | `cargo-llvm-cov` | 0.9.1 | 2026-09-06 | Apache-2.0 OR MIT | 1.87 | 60 | Coverage (R28, D23). 0.9.2 was 1 day old. |
 | `cargo-deny` | 0.21.0 | 2026-11-16 | MIT OR Apache-2.0 | 1.89 | 189 | Licenses, advisories, sources and the crate allow-list. 0.22.0 was 2 days old. Its graph includes `ring`, which compiles C and assembly. |
-| `cargo-semver-checks` | 0.51.0 | 2026-10-03 | Apache-2.0 OR MIT | 1.93 | 416 | API comparison from 0.1.0 on (plan section 8.10). Whether it reads the rustdoc JSON of the pinned toolchain is checked when the comparison is first run, in Phase 8. |
+| `cargo-semver-checks` | 0.51.0 | 2026-10-03 | Apache-2.0 OR MIT | 1.93 | 416 | API comparison with the last release from 0.1.0 on, in every combination of features, `default` among them, each side's named with `--only-explicit-features`, `--baseline-features` and `--current-features`; and from Phase 8, task 2, on between the candidate's own combinations, with the candidate as the baseline too (plan section 8.10). Whether it reads the rustdoc JSON of the pinned toolchain is checked when the comparison is first run, in Phase 8. |
 | `cargo-hack` | 0.6.46 | 2026-11-01 | Apache-2.0 OR MIT | 1.85 | 48 | Feature combinations in CI. |
 | `cargo-fuzz` | 0.13.2 | 2026-06-09 | MIT OR Apache-2.0 | — | 101 | Fuzzing (plan section 9.5). |
 | `cargo-dupes` | 0.2.1 | 2026-02-17 | MIT | 1.93 | 93 | Duplicate Rust code (R36), with `dupes.toml`. Approved through GS.1 on 2026-11-22. One maintainer; 0.2.1 is its newest release. It depends on `clap` and on its author's `dupes-core` and `dupes-rust`, and parses with `syn`. |

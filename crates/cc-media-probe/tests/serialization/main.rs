@@ -87,6 +87,8 @@ mod h265_record;
 #[cfg(test)]
 mod identities;
 #[cfg(test)]
+mod integer_widths;
+#[cfg(test)]
 mod limit_scopes;
 #[cfg(test)]
 mod lost_headers;

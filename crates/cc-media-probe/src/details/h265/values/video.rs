@@ -67,7 +67,17 @@ origin_record! {
     /// `general_progressive_source_flag`: the 48 bits after the compatibility flags: from the highest,
     /// `general_progressive_source_flag`, `general_interlaced_source_flag`, `general_non_packed_constraint_flag` and
     /// `general_frame_only_constraint_flag`, then the 44 bits whose meaning the profile gives.
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    /// The form writes them as a decimal string, as it does every integer that a detail stores at 64 bits
+    /// (`json-output.md` section 5.5).
+    #[cfg_attr(
+      feature = "serde",
+      serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::form::write_optional_decimal",
+        deserialize_with = "crate::form::read_optional_decimal"
+      )
+    )]
     pub(crate) constraint_indicator_flags: Option<u64>,
     /// `general_level_idc`: 30 times the level.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]

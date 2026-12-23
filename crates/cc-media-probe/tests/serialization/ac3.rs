@@ -42,7 +42,7 @@ pub(crate) fn round_trip(stream: &Value) {
   assert_eq!(serde_json::to_value(read).unwrap(), *details);
 }
 
-fn syncframe() -> Value {
+pub(crate) fn syncframe() -> Value {
   json!({
     "sample_rate_code": 0, "frame_size_code": 8, "frame_length": 256, "bit_stream_identification": 8,
     "bit_stream_mode": 0, "audio_coding_mode": 2, "low_frequency_effects": false, "dialogue_normalization": 31

@@ -29,13 +29,22 @@ use cc_media_probe::{MediaReport, Stream};
 use serde_json::{Value, json};
 
 use crate::fixtures::{report, stream, with};
+use crate::integer_widths::wide_numbers;
 
 pub(super) fn reads(report: &Value) -> bool {
   serde_json::from_value::<MediaReport>(report.clone()).is_ok()
 }
 
+/// Whether `stream` reads, whose details then write no integer of 64 bits as a number, whatever its value (JSON guide
+/// section 5.5).
 pub(super) fn reads_stream(stream: &Value) -> bool {
-  serde_json::from_value::<Stream>(stream.clone()).is_ok()
+  let Ok(read) = serde_json::from_value::<Stream>(stream.clone()) else {
+    return false;
+  };
+  if let Some(details) = read.codec_details() {
+    assert_eq!(wide_numbers(details), [""; 0], "{stream}");
+  }
+  true
 }
 
 /// A report of that format with those streams.
@@ -465,30 +474,4 @@ fn audio_details_check_table_lengths_field_widths_and_alternative_forms() {
   )));
   let invalid = json!({"wrapper_version": 0, "wrapper_flags": 16_777_216});
   assert!(!reads_stream(&codec_header("alac", &cut, &invalid)));
-}
-
-#[test]
-fn an_exact_audio_clock_belongs_to_the_stream_and_excludes_a_normalized_rate() {
-  let cut = json!({ "state": "partially_parsed_for_lack_of_bytes", "reason": { "kind": "truncated_input" } });
-  let fields = json!({
-    "data_format": "6c70636d", "sound_version": 2, "revision_level": 0, "vendor": 0,
-    "always_3": 3, "always_16": 16, "always_minus_2": -2, "always_0": 0, "always_65536": 65536,
-    "structure_size": 72, "audio_sample_rate": {"width": "double", "bits": "4340000000000000"},
-    "exact_values": [{
-      "field": "sample_rate", "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
-      "numerator": "9007199254740992", "denominator": "1",
-      "inputs": [{"name": "audio_sample_rate_bits", "value": "4845873199050653696"}]
-    }]
-  });
-  let mut value = codec_header("pcm", &cut, &fields);
-  assert!(reads_stream(&value));
-  value["index"] = json!(1);
-  assert!(!reads_stream(&value));
-  value["index"] = json!(0);
-  value["audio"] = json!({"sample_rate": {"numerator": 48000, "denominator": 1}, "sample_rate_provenance": "declared"});
-  assert!(!reads_stream(&value));
-  value["codec_details"]["exact_values"] = json!([]);
-  assert!(!reads_stream(&value));
-  value["codec_details"]["audio_sample_rate"]["bits"] = json!("40e7700000000000");
-  assert!(reads_stream(&value));
 }

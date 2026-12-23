@@ -18,7 +18,7 @@
 //! H.265 details, JSON guide section 8.12: the fields of a parameter set. `h265_record.rs` holds the record around
 //! them.
 
-use cc_media_probe::details::{H265HypotheticalReferenceDecoderDetails, H265SubLayerDetails};
+use cc_media_probe::details::{CodecDetails, H265HypotheticalReferenceDecoderDetails, H265SubLayerDetails};
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
@@ -65,7 +65,7 @@ pub(crate) fn joined(mut object: Value, more: &Value) -> Value {
 fn profile() -> Value {
   json!({
     "profile_space": 0, "tier_flag": false, "profile_indication": 2, "profile_compatibility_flags": 0x2000_0000_u32,
-    "constraint_indicator_flags": 0xb000_0000_0000_u64, "level_indication": 153
+    "constraint_indicator_flags": "193514046488576", "level_indication": 153
   })
 }
 
@@ -223,7 +223,6 @@ fn a_sets_fields_follow_its_syntax() {
     joined(sequence(), &json!({ "range_extension_flag": false })),
     joined(sequence(), &json!({ "picture_width_in_luma_samples": u32::MAX })),
     joined(sequence(), &json!({ "profile_indication": 32 })),
-    joined(sequence(), &json!({ "constraint_indicator_flags": 1_u64 << 48 })),
     joined(sequence(), &json!({ "video_parameter_set_identifier": "16" })),
     joined(sequence(), &json!({ "sequence_parameter_set_identifier": 0 })),
     without(sequence(), "picture_height_in_luma_samples"),
@@ -252,6 +251,54 @@ fn a_sets_fields_follow_its_syntax() {
   ] {
     assert!(!reads(&parsed(), &whole(&case)), "{case}");
   }
+}
+
+#[test]
+fn the_48_constraint_bits_are_a_decimal_string_in_every_structure() {
+  // The record, the video parameter set and the sequence parameter set store them at 64 bits, so that their JSON type
+  // is a string whatever the value (JSON guide section 5.5); no value beyond the 48 bits reads.
+  let with_bits = |bits: &Value| {
+    let more = json!({ "constraint_indicator_flags": bits });
+    let mut record_changed = whole(&sequence());
+    record_changed["configuration_record"] = joined(record(), &more);
+    let mut video_changed = whole(&sequence());
+    video_changed["video_parameter_sets"] = json!([joined(video(), &more)]);
+    [record_changed, video_changed, whole(&joined(sequence(), &more))]
+  };
+  let most = (1_u64 << 48) - 1;
+  for bits in [0, 1, 0xb000_0000_0000, most] {
+    for details in with_bits(&json!(bits.to_string())) {
+      round_trip(&header("h265", &parsed(), &details));
+    }
+    for details in with_bits(&json!(bits)) {
+      assert!(!reads(&parsed(), &details), "{details}");
+    }
+  }
+  for text in [
+    "281474976710656",
+    "18446744073709551616",
+    "01",
+    "+1",
+    "-1",
+    "1.0",
+    "0x1",
+    "",
+  ] {
+    for details in with_bits(&json!(text)) {
+      assert!(!reads(&parsed(), &details), "{details}");
+    }
+  }
+  let read: CodecDetails =
+    serde_json::from_value(header("h265", &parsed(), &whole(&sequence()))["codec_details"].clone()).unwrap();
+  let CodecDetails::H265(details) = read else {
+    panic!("no H.265 details");
+  };
+  let kept = [
+    details.configuration_record().unwrap().constraint_indicator_flags(),
+    details.video_parameter_sets()[0].constraint_indicator_flags(),
+    details.sequence_parameter_sets()[0].constraint_indicator_flags(),
+  ];
+  assert_eq!(kept, [Some(0xb000_0000_0000); 3]);
 }
 
 #[test]

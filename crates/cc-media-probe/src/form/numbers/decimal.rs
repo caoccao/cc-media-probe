@@ -15,10 +15,11 @@
 * limitations under the License.
 */
 
-//! Integers that are always decimal strings (`api.md` section 12): the omitted counts of the fixed-size record, so
-//! that their JSON type never depends on their value, and integer identifiers, which are strings at every coded
-//! width (R24). A field names `write_decimal` and `read_decimal` in its `serialize_with` and `deserialize_with`, or
-//! `write_optional_decimal` and `read_optional_decimal` where it may be absent.
+//! Integers that are always decimal strings (`api.md` section 12): the omitted counts of the fixed-size record and
+//! the integers that a typed detail stores at 64 bits, so that their JSON type never depends on their value, and
+//! integer identifiers, which are strings at every coded width (R24). A field names `write_decimal` and
+//! `read_decimal` in its `serialize_with` and `deserialize_with`, or `write_optional_decimal` and
+//! `read_optional_decimal` where it may be absent.
 
 use std::fmt::Display;
 use std::str::FromStr;
