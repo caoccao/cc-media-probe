@@ -231,17 +231,18 @@ fn flac_details_agree_with_the_header_state() {
   // The review's case: version 0, its flags and a streaminfo field beside an unsupported version.
   let decoded = json!({ "configuration_version": 0, "configuration_flags": 0, "minimum_block_size": 4096 });
   assert!(!reads_stream(&flac(&unsupported, &decoded)));
+  // Without a field, the details can be those of a header of another form, which a later version reads.
   let cases = [
     (&parsed, &whole, true),
     (&parsed, &cut, false),
-    (&parsed, &none, false),
+    (&parsed, &none, true),
     (&unsupported, &other_version, true),
-    (&unsupported, &none, false),
+    (&unsupported, &none, true),
     (&unsupported, &cut, false),
     (&unsupported, &version_zero, false),
     (&unsupported, &flags_after, false),
     (&partially, &cut, true),
-    (&partially, &none, false),
+    (&partially, &none, true),
     (&partially, &other_version, true),
     (&malformed, &cut, true),
     (&malformed, &none, true),

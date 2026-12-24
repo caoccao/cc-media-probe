@@ -213,9 +213,9 @@ pair.pcm.wave-format.asf-stream-format	pair	4.3	PCM	Wave format structures	ASF s
 pair.pcm.wave-format.avi-stream-format	pair	4.3	PCM	Wave format structures	AVI stream format	7
 pair.pcm.wave-format.matroska-wave-format-private-data	pair	4.3	PCM	Wave format structures	Matroska wave-format private data	5
 pair.pcm.wave-format.wave-format-chunk	pair	4.3	PCM	Wave format structures	WAVE format chunk	11
-pair.pgs.first-display-set.file	pair	4.3	PGS†	First display set, starting with its presentation composition segment	file	14
-pair.pgs.first-display-set.matroska-frames	pair	4.3	PGS†	First display set, starting with its presentation composition segment	Matroska frames	5
-pair.pgs.first-display-set.ts	pair	4.3	PGS†	First display set, starting with its presentation composition segment	TS	10
+pair.pgs.first-presentation-composition-segment.file	pair	4.3	PGS†	First presentation composition segment	file	14
+pair.pgs.first-presentation-composition-segment.matroska-frames	pair	4.3	PGS†	First presentation composition segment	Matroska frames	5
+pair.pgs.first-presentation-composition-segment.ts	pair	4.3	PGS†	First presentation composition segment	TS	10
 pair.prores.frame-header.matroska-frames	pair	4.3	ProRes	Frame header	Matroska frames	5
 pair.prores.frame-header.mov-samples	pair	4.3	ProRes	Frame header	MOV samples	6
 pair.quicktime-text.sample-description.mov-sample-entry	pair	4.3	QuickTime text	Text sample description	MOV sample entry	6

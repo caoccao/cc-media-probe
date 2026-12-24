@@ -74,7 +74,7 @@ impl SegmentFields for Composition {
     let reader = &mut record.reader;
     values.video_width = Some(reader.big_endian()?); // Width
     values.video_height = Some(reader.big_endian()?); // Height
-    values.frame_rate = Some(reader.byte()?); // Frame Rate
+    values.frame_rate_code = Some(reader.byte()?); // Frame Rate
     values.composition_number = Some(reader.big_endian()?); // Composition Number
     values.composition_state = Some(reader.byte()?); // Composition State
     values.palette_update_flag = Some(reader.byte()?); // Palette Update Flag

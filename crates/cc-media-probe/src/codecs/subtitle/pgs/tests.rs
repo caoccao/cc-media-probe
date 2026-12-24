@@ -60,7 +60,7 @@ fn reads_the_first_composition_of_each_representation() {
       (Some(1_920), Some(1_080))
     );
     assert_eq!(
-      (details.frame_rate(), details.composition_number()),
+      (details.frame_rate_code(), details.composition_number()),
       (Some(0x10), Some(430))
     );
     assert_eq!(

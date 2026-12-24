@@ -95,6 +95,8 @@ mod integer_widths;
 #[cfg(test)]
 mod later_formats;
 #[cfg(test)]
+mod later_headers;
+#[cfg(test)]
 mod limit_scopes;
 #[cfg(test)]
 mod lost_headers;

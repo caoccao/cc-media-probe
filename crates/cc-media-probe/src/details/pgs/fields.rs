@@ -23,9 +23,10 @@ use crate::details::detail_value::DecimalIdentifier;
 use crate::details::header::header_details;
 
 header_details! {
-  /// The fields of the presentation composition segment that begins the first display set of a PGS stream, up to its
-  /// composition objects (`thescorpius-pgs`, "Presentation Composition Segment"). Each field is kept as stored; a cut
-  /// leaves the fields after it absent. The objects, the windows, the palettes and the pictures are not read.
+  /// The fields of the first presentation composition segment of a PGS stream, up to its composition objects
+  /// (`thescorpius-pgs`, "Presentation Composition Segment"). The segments before it, those of a display set that the
+  /// stream was joined in, are passed over. Each field is kept as stored; a cut leaves the fields after it absent. The
+  /// objects, the windows, the palettes and the pictures are not read.
   ///
   /// ```
   /// use cc_media_probe::details::{CodecDetails, PgsDetails};
@@ -42,8 +43,9 @@ header_details! {
     video_width: u16,
     /// `Height`: the video's height, in pixels.
     video_height: u16,
-    /// `Frame Rate`, whose meaning the approved description does not give: "Always 0x10. Can be ignored."
-    frame_rate: u8,
+    /// `Frame Rate`, a code whose meaning the approved description does not give: "Always 0x10. Can be ignored." It is
+    /// kept as stored, and no frame rate is reported: its 16 is not 16 frames per second.
+    frame_rate_code: u8,
     /// `Composition Number`, "incremented by one every time a graphics update occurs".
     composition_number: u16,
     /// `Composition State`: 0x00 for a normal composition, 0x40 for an acquisition point and 0x80 for the start of an
@@ -68,7 +70,7 @@ impl PgsDetails {
     let fields = Shape::sequence(&[
       self.video_width().is_some(),
       self.video_height().is_some(),
-      self.frame_rate().is_some(),
+      self.frame_rate_code().is_some(),
       self.composition_number().is_some(),
       self.composition_state().is_some(),
       self.palette_update_flag().is_some(),

@@ -162,6 +162,18 @@ impl fmt::Display for HeaderStatus {
   }
 }
 
+#[cfg(feature = "serde")]
+impl HeaderStatus {
+  /// The status of a header whose turn never came, beside which only details without a field stand.
+  pub(crate) fn not_attempted() -> HeaderStatus {
+    HeaderStatus {
+      state: HeaderState::NotAttempted,
+      identification: None,
+      reason: None,
+    }
+  }
+}
+
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 impl HeaderStatus {
   /// A codec identified and its header not parsed, for the reason that `identification` gives: a final state.

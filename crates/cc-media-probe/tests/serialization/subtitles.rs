@@ -137,9 +137,14 @@ fn a_webvtt_header_can_hold_any_of_its_blocks() {
     for status in [parsed(), malformed()] {
       round_trip(&header("webvtt", &status, members));
     }
-    // A text that is cut gives no part of it.
-    assert!(!reads("webvtt", &truncated(), members));
-    assert!(!reads("webvtt", &unsupported(), members) || *members == empty);
+    // A text that is cut gives no part of it, and details without a part stand beside every state.
+    for status in [truncated(), unsupported()] {
+      assert_eq!(
+        reads("webvtt", &status, members),
+        *members == empty,
+        "{status} {members}"
+      );
+    }
   }
   assert!(!reads("webvtt", &parsed(), &without(whole.clone(), "regions")));
   for text in ["", " a", "a ", "a\nb", "a\rb"] {
@@ -195,11 +200,11 @@ fn a_vobsub_index_with_a_line_was_read_whole() {
       assert!(!reads("vobsub", &status, members), "{members}");
     }
   }
-  // A text without a line that has a name is no index, and one that is cut gives none.
+  // A text without a line that has a name is no index, and one that is cut gives none; a later version can have read a
+  // header of another form.
   let empty = with(settings.clone(), "settings", json!([]));
-  round_trip(&header("vobsub", &malformed(), &empty));
-  for status in [parsed(), truncated()] {
-    assert!(!reads("vobsub", &status, &empty));
+  for status in [malformed(), parsed(), truncated()] {
+    round_trip(&header("vobsub", &status, &empty));
   }
   // The first line that states a size, or a palette, gives the field, and a later one stays text, as does one that
   // states none.
@@ -249,8 +254,8 @@ fn a_vobsub_index_with_a_line_was_read_whole() {
 #[test]
 fn a_pgs_composition_reads_in_the_order_of_its_fields() {
   let whole = json!({
-    "video_width": 1920, "video_height": 1080, "frame_rate": 16, "composition_number": 430, "composition_state": 128,
-    "palette_update_flag": 0, "palette_identifier": "0", "composition_object_count": 1
+    "video_width": 1920, "video_height": 1080, "frame_rate_code": 16, "composition_number": 430,
+    "composition_state": 128, "palette_update_flag": 0, "palette_identifier": "0", "composition_object_count": 1
   });
   round_trip(&header("pgs", &parsed(), &whole));
   round_trip(&header("pgs", &malformed(), &whole));
@@ -261,7 +266,7 @@ fn a_pgs_composition_reads_in_the_order_of_its_fields() {
   assert!(!reads("pgs", &parsed(), &prefix));
   assert!(!reads("pgs", &malformed(), &prefix));
   round_trip(&header("pgs", &malformed(), &json!({})));
-  assert!(!reads("pgs", &truncated(), &without(whole.clone(), "frame_rate")));
+  assert!(!reads("pgs", &truncated(), &without(whole.clone(), "frame_rate_code")));
   assert!(!reads("pgs", &parsed(), &with(whole, "palette_identifier", json!(0))));
 }
 

@@ -242,17 +242,24 @@ fn records_no_part_stopped_by_the_diagnostics_limit() {
 
 /// The per-stream header limit stops discovery where it cuts the header of a later sample description of a track, whose
 /// stream's own header was read whole: the review of revision 247 of plan Phase 4, task 9, read the reason that the API
-/// gives such a stream dropped here, and refused by reading.
+/// gives such a stream dropped here, and refused by reading. It stops the companions where it cuts a header of another
+/// form in one of them, as the review of plan revision 278 asked, which read that reason refused.
 #[test]
-fn records_the_header_limit_of_a_later_description_against_discovery() {
-  let (mut shortfalls, mut budget) = past_inventory_of(&EVERY_PART, &Limits::new());
-  let reason = Reason::exhausted(Limit::HeaderBytesPerStream);
-  shortfalls.fall_short(&mut budget, &mut NoOptionalMemory, &[Part::Discovery], &reason);
-  let first = shortfalls.first_reason(&Part::Discovery).map(PartReason::reason);
-  assert_eq!((first, shortfalls.first_reason(&Part::Headers)), (Some(&reason), None));
-  assert_eq!(shortfalls.stopped(), [(Limit::HeaderBytesPerStream, Part::Discovery)]);
-  assert_eq!(budget.exhausted(), [Limit::HeaderBytesPerStream]);
-  record_reads_back(&shortfalls.record(&budget, 0));
+fn records_the_header_limit_of_a_second_header_against_the_part_that_holds_it() {
+  for part in [Part::Discovery, Part::Companions] {
+    let (mut shortfalls, mut budget) = past_inventory_of(&EVERY_PART, &Limits::new());
+    let reason = Reason::exhausted(Limit::HeaderBytesPerStream);
+    shortfalls.fall_short(&mut budget, &mut NoOptionalMemory, std::slice::from_ref(&part), &reason);
+    let first = shortfalls.first_reason(&part).map(PartReason::reason);
+    assert_eq!(
+      (first, shortfalls.first_reason(&Part::Headers)),
+      (Some(&reason), None),
+      "{part:?}"
+    );
+    assert_eq!(budget.exhausted(), [Limit::HeaderBytesPerStream]);
+    record_reads_back(&shortfalls.record(&budget, 0));
+    assert_eq!(shortfalls.stopped(), [(Limit::HeaderBytesPerStream, part)]);
+  }
 }
 
 /// The stream limit stops a part by refusing a declaration, so that discovery falls short beside whatever part a walk

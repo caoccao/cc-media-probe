@@ -23,11 +23,11 @@
 //!
 //! - **A limit that the prober or companion lookup alone charges** stops only some parts, wherever it stands against
 //!   one: the stream limit discovery, and what the later links of a chain hold; the per-stream header limit the
-//!   headers, what a comment header holds, the timing, and discovery, where it cut the header of a later sample
-//!   description of a track (the reviews of revision 247 of plan Phase 4, task 9, and of plan revision 269); the
-//!   payload limit the attachments; and the companion requests and sources opened the companions. The stream limit
-//!   stops discovery first, wherever it stops a part (the review of plan revision 270). A limit or a part of a newer
-//!   version is not checked.
+//!   headers, what a comment header holds, the timing, and discovery or the companions, where it cut a second header
+//!   that they hold, that of a later sample description of a track or of another form (the reviews of revision 247 of
+//!   plan Phase 4, task 9, and of plan revisions 269 and 278); the payload limit the attachments; and the companion
+//!   requests and sources opened the companions. The stream limit stops discovery first, wherever it stops a part (the
+//!   review of plan revision 270). A limit or a part of a newer version is not checked.
 //! - **A companion refused by a limit** names the request limit, the source limit or the retained data before its
 //!   request, and the request, source or read limit, or the working memory, after it.
 
@@ -58,7 +58,15 @@ const SCOPES: [(&str, &[&str]); 5] = [
   ("streams", &["discovery", "tags", "chapters", "attachments", "timing"]),
   (
     "header_bytes_per_stream",
-    &["discovery", "headers", "tags", "chapters", "attachments", "timing"],
+    &[
+      "discovery",
+      "headers",
+      "tags",
+      "chapters",
+      "attachments",
+      "timing",
+      "companions",
+    ],
   ),
   ("retained_payloads", &["attachments"]),
   ("companion_requests", &["companions"]),

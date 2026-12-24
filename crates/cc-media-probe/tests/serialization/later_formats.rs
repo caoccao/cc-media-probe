@@ -257,8 +257,8 @@ fn limited_parts(format: &str, limit: &str, parts: &[&str]) -> Value {
   report["streams"] = json!([stream(0, "audio")]);
   let mut reasons = Vec::new();
   for part in parts {
-    let status = if *part == "timing" { "cut_short" } else { "incomplete" };
-    report["completeness"][*part] = json!(status);
+    let cut_short = ["timing", "companions"].contains(part);
+    report["completeness"][*part] = json!(if cut_short { "cut_short" } else { "incomplete" });
     let mut reason = json!({ "part": part, "reason": { "kind": "limit_exhausted", "limit": limit } });
     if *part == "headers" {
       reason["stream"] = json!(0);
@@ -295,12 +295,12 @@ fn a_limit_of_the_streams_or_of_a_header_stops_whatever_it_keeps_from_being_read
     assert!(!read.completeness().is_complete());
     assert_eq!(serde_json::to_value(&read).unwrap(), report);
   }
-  // Neither stops detection or the companions, and the stream limit no header of a stream that was kept.
+  // Neither stops detection, and the stream limit neither the companions nor a header of a stream that was kept.
   for (limit, part) in [
     ("streams", "headers"),
     ("streams", "detection"),
+    ("streams", "companions"),
     (headers, "detection"),
-    (headers, "companions"),
   ] {
     assert!(!reads(&limited_parts("ogg", limit, &[part])), "{limit} {part}");
   }

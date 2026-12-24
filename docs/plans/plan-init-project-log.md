@@ -18420,9 +18420,103 @@ The review found ten of the eleven findings before it fixed, and the DVB fix rig
 
 **Plan revision.** Revision 276 amends the status line, section 9.8, the line of task 10 of Phase 4, Appendix D and Appendix E, and adds the paragraph of the review. `CLAUDE.md` and `CONTRIBUTING.md` name the new step.
 
-**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The whole check group `general` passes (140 seconds, at a peak of 2.1 GB), the lints of the workspace, the structure check and the new step among them, and so does `cargo deny` in both workspaces. The maintainer asked for the commit before the groups `tests`, `without-zlib` and `coverage`, the lints of the published and the Windows builds, and the fuzz runs had ended, so that no test of the crates has run on this revision yet; those of revision 275 passed on the same code but for the gates of the table. CI runs all of them but the fuzz targets on the push.
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The whole check group `general` passes (140 seconds, at a peak of 2.1 GB), the lints of the workspace, the structure check and the new step among them, and so does `cargo deny` in both workspaces. The maintainer asked for the commit before the groups `tests`, `without-zlib` and `coverage`, the lints of the published and the Windows builds, and the fuzz runs had ended, so that no test of the crates has run on this revision yet; those of revision 275 passed on the same code but for the gates of the table. CI runs the three groups on the push.
+
+After the push, on the committed code: the lints of the library's published build pass without a warning, with every feature, with `serde` alone and with none, and so do those of the Windows build. Each of the six new fuzz targets ran for one minute, three at a time, at a peak of 1.8 GB for all of them, and none found a failure in 3,175,277 inputs together.
+
+**CI.** The run of the push, 51644776195, passed 22 of its 25 jobs in 20 minutes, and no job that started failed. The other three, `tests`, `coverage` and the tests on current stable, all on macOS, never got a runner: "The job was not acquired by Runner of type hosted even after multiple attempts". `general` passed on the three systems, the new step with it, and so did `without-zlib`; `tests` and `coverage` passed on Linux and Windows. Line coverage on Linux is 98.52% for the library, 97.54% for the command-line tool and 98.94% for `codecs/`, and every other area is above 98%. `gh run rerun 51644776195 --failed` runs the three jobs again (section 9.8), at the maintainer's word; with them the run would be the green one that G4.1 needs, if no later change of the code calls for another.
 
 **Open.**
 
 - The maintainer's review of revision 276.
+- G4.1: the 30-minute fuzz runs, the phase summary with its coverage, and one CI run that is green in every job.
+
+## 2026-12-24 — The maintainer approves the plan at revision 276 and task 10; that review's three findings fixed at revision 277
+
+The review covers the whole plan at revision 276 (`78f8b99`). It approved the plan, reopened no approved gate, and found the three findings of the review of revision 275 fixed. Task 10 is approved once CI passes on the commit, and a macOS job that never gets a runner does not count against it. The run ended with 22 of its 25 jobs passed (above), and the maintainer accepted the result the same day, so that task 10, subtitles and cover art, is approved, and with it the last task of Phase 4 before G4.1. The review named three findings, one of priority 2 for G8.1 and two of priority 3. All three hold, and revision 277 fixes them without a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (P2) | The reader refused codec details beside `parsed` that hold no field it knows, for 28 of the 29 kinds. Phase 10 reads headers of another form for codecs that Phase 4 knows, so that every retained `0.1.0` reader would have refused their reports for good | Reading takes such details beside every header state (`CodecDetails::reads_beside`), and a header of another form keeps its fields in members of its own (`json-output.md` sections 8 and 9; `stability.md` section 5.3, rule 6). `later_headers.rs` holds the reports, and Phase 8, task 2, names them |
+| 1, the page numbers | `composition_page_identifier` alone is refused beside a stream that is scrambled, or whose page was not found | The services that a container states are a list of their own, from Matroska's private data (Phase 5, task 7) and from the subtitling descriptor (Phase 10, task 9) |
+| 2 (P3) | Phase 14 said that the frame-rate byte of PGS is not reported, while the details returned it as `frame_rate()`, whose constant 16 reads like a rate | The accessor and the member are `frame_rate_code`, and the plan says that no frame rate is reported and that the details keep the raw byte |
+| 3 (P3) | Section 4.3 and milestone 4C still had PGS read to its first display set | Both say its first presentation composition segment, and the three rows of `deliverables.tsv` and `coverage.tsv` follow |
+
+**Chosen without asking,** open at the next review:
+
+- *The parsers of this version stay under the old rule.* The review tried the change in the rule that the reader shares with the fuzz targets and the parsers' tests. There, a parser that called a header parsed and gave no field would have passed too. So the reader alone takes details without a field.
+- *Every header state, not `parsed` alone.* A later form can be cut, malformed or of an unsupported version as well, as the mapping header of FLAC in Ogg can be in Phase 9. WebVTT's details, which the review found accepted beside `parsed`, were refused beside a lack of bytes, and are read there now too.
+- *A stream with both forms* has a header state that the rules of the first form allow beside its members (`json-output.md` section 9). An index of VobSub read whole beside a sub-picture packet that was cut would be refused otherwise.
+- *Phase 5 follows the rule from the start,* since `0.1.0` itself gives the pages of Matroska's private data.
+
+**Specification.** ETSI EN 300 468 section 6.2.41, in the stored copy: the subtitling descriptor is a loop of services, each with its language, its `subtitling_type`, its `composition_page_id` and its `ancillary_page_id`, so that no single member could hold it. The approved description of PGS, stored too, says of the frame-rate byte "Always 0x10. Can be ignored." No page was asked online.
+
+**Changed output.** The member `frame_rate` of the `pgs` details is `frame_rate_code`, which no release has shipped. The reader accepts the details above and refuses nothing new.
+
+**Plan revision.** Revision 277 amends the status line, section 4.3, task 10's line, milestone 4C, Phase 5, task 7, Phase 8, task 2, Phase 10, task 9, Phase 14, task 9, Appendix B and Appendix E, and adds the paragraph of the review. `api.md` sections 11.1 and 11.8, `json-output.md` sections 8, 8.1, 8.14 and 9, `stability.md` section 5.3, and `fields.md` section 5.9 follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time, at a peak of 2.8 GB. The tests of the library (1,911), of the serialization (469), of the golden files (73) and of the public surface (22) pass, and so do the whole check group `general` (134 seconds), the lints of the library's published build in three configurations and of its Windows build, and `cargo deny` in both workspaces. Three tests of the serialization that held the old rule were changed with it, those of FLAC, VobSub and WebVTT, and a fourth, of H.264, failed first and was changed after. The groups `tests`, whose doc tests and command-line tests are its own, `without-zlib` and `coverage` did not run on this revision and are left to CI. No fuzz target ran, since no parser changed but for the name of one field.
+
+**Open.**
+
+- The maintainer's review of revision 277.
+- G4.1: the 30-minute fuzz runs, the phase summary with its coverage, and one CI run that is green in every job.
+
+## 2026-12-24 — The maintainer's review of revision 277, fixed at revision 278
+
+The review found the three fixes of revision 277 sound and nothing that blocks a commit. It agreed with the four choices that the log left open, two of them once the first two findings below are settled. It named three findings of priority 3, all in the wording of documents and comments. All three hold, and revision 278 fixes them without a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (G8.1) | `json-output.md` section 9 left the reason of a stream with both forms to "the parts of the report", while the reader refuses a reason of the headers beside a final state, as a first form that was read whole leaves it | The reason stands against the part that holds the other form, as the companions for the data file of a VobSub index, and never against the headers; a form that no other part holds is told by a diagnostic. Phase 14, task 8, and `stability.md` section 5.3 follow, and `later_headers.rs` holds each case |
+| 2 (G8.1) | "Beside every header state" left out a header that the report could not keep, beside which the reader refuses any codec details, so that Phase 5 could not have written the page numbers of Matroska's private data there | As the review suggested first, the texts name the exception: such a stream has no codec details, and the page numbers go with the rest (`json-output.md` sections 8, 8.14 and 9; `api.md` sections 5.4 and 11.1; `stability.md` section 5.3; Phase 5, task 7). `later_headers.rs` holds both forms of the case |
+| 3 | The rustdoc of `PgsDetails` still named the first display set | It names the first presentation composition segment, and says that the segments before it are passed over |
+
+**Chosen without asking,** open at the next review:
+
+- *The page numbers are dropped, and the reader stays as it is.* The alternative of the review, a reader that accepts them there, would let a report hold details of a header that it says it could not keep, and a report keeps the details whole or not at all.
+- *A diagnostic leaves the report complete,* where the other form lies in the stream's own packets and no part of the report holds it, since the first form gave the header.
+
+**Beside it.** Phase 8's list names the mapping header of FLAC in Ogg too, which `later_headers.rs` has held since revision 277.
+
+**Specification.** None: no parser changes. No page was asked online.
+
+**Changed output.** None. The reader accepts and refuses what it did at revision 277.
+
+**Plan revision.** Revision 278 amends the status line, Phase 5, task 7, Phase 8, task 2, Phase 14, task 8, and Appendix E, and adds the paragraph of the review.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time, at a peak of 2.1 GB. The whole check group `general` passes (145 seconds). After it one test of `later_headers.rs` was corrected, whose diagnostic named no source, and which now also checks why each report is refused; the tests of the serialization (471, two of them new), the lints of the library with its tests, the structure check and the format check pass with it. The library's sources changed in comments alone, so its unit tests, which passed on revision 277, did not run again; the groups `tests`, `without-zlib` and `coverage` are left to CI, and no fuzz target ran.
+
+**Open.**
+
+- The maintainer's review of revision 278.
+- G4.1: the 30-minute fuzz runs, the phase summary with its coverage, and one CI run that is green in every job.
+
+## 2026-12-24 — The maintainer's review of revision 278, fixed at revision 279
+
+The review found nothing in revision 278 that blocks a commit, tried 22 more reports of a stream with both header forms, and named three findings, all of them in the rule for such a stream: one of priority 2 and two of priority 3, the first two for G8.1. All three hold, and revision 279 fixes them without a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (P2, G8.1) | The reader refused `header_bytes_per_stream` against `companions`, and against `headers` beside a final state, so that no part could hold the reason of a data file whose first packet that limit had cut | The limit can stop the companions: `LIMIT_SCOPES`, which reading and recording share, `json-output.md` section 7.2, `api.md` section 4.5, and section 7.5 and Phase 14, task 8, of the plan |
+| 2 (P3, G8.1) | A diagnostic alone left the report complete beside a second header that was cut, against R23 and section 8.3 | Discovery falls short and names the stream, as for a later sample description: `json-output.md` section 9, `api.md` section 5.4, which has the rule in a table now, `stability.md` section 5.3, and section 8.3 of the plan. The reader took such a report already |
+| 3 (P3) | The example of a DVB stream beside a program map that is cut cannot occur, since such a map is not used and its stream is undeclared | The example is dropped |
+
+**The choices that revision 278 left open.** The maintainer agreed that the page numbers go with the rest of the details, and did not agree that a diagnostic leaves the report complete (finding 2).
+
+**Chosen without asking,** open at the next review: *damage counts as a cut does.* A second form that is damaged leaves the companions or discovery short with `damaged_structure`, since R23 names damage among the shortfalls, and a later sample description that is damaged does the same (`api.md` section 5.4).
+
+**Tests.** `later_headers.rs` reads both reports, the data file's packet and a track of the probed file, with each of four causes: the input's end, damage, the work units and the per-stream header limit. `limit_scopes.rs` and `later_formats.rs` hold the wider scope, and a test of the recorder records the limit against the companions as against discovery.
+
+**Specification.** None: no parser changes. No page was asked online.
+
+**Changed output.** The reader accepts `header_bytes_per_stream` against `companions`, and refuses nothing new. No format of this version records it there.
+
+**Plan revision.** Revision 279 amends the status line, sections 7.5 and 8.3, Phase 8, task 2, Phase 14, task 8, and Appendix E, and adds the paragraph of the review.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time, at a peak of 2.6 GB. The tests of the library (1,911) and of the serialization (472) pass, and so do the lints of the library with its tests, the structure, format and text checks, and `cargo deny` in both workspaces. The new test failed first, by a fault of its own: it expected the member of the second form, which this version does not know, to be written back. The maintainer asked for the commit meanwhile, so the rest is left to CI: the check group `general` as a whole, which last passed on revision 278, and the groups `tests`, `without-zlib` and `coverage`. The lints of the published and Windows builds, which last passed on revision 277 and which CI does not run, were not repeated, and no fuzz target ran, since no parser changed. Revisions 277 to 279 are committed and pushed in one commit at the maintainer's request.
+
+**Open.**
+
+- The maintainer's review of revision 279.
 - G4.1: the 30-minute fuzz runs, the phase summary with its coverage, and one CI run that is green in every job.

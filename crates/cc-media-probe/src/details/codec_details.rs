@@ -191,6 +191,16 @@ impl CodecDetails {
     }
   }
 
+  /// Whether a reader of the form takes the details beside a header of `status`: where a header of that status gives
+  /// them, and beside any status where they hold no field that this version knows. A later version may read a header of
+  /// another form for the codec, as the sub-picture packets of a VobSub stream or the subtitling descriptor of a DVB
+  /// one, and keep its fields in members of their own, which this version ignores (`json-output.md` section 9; the
+  /// review of revision 276 of the plan, for G8.1). The parsers of this version are held to `fits_status` alone. A
+  /// stream whose header the report could not keep has no details of any kind, which `Stream::lost_its_header` tells.
+  pub(crate) fn reads_beside(&self, status: &crate::completeness::HeaderStatus) -> bool {
+    self.fits_status(status) || self.fits_status(&crate::completeness::HeaderStatus::not_attempted())
+  }
+
   /// Whether the details hold a value beyond the exact range that leaves the stream's chroma format absent, kept
   /// exactly or not: an FFV1 chroma subsampling factor (R24; the review of revision 211 of plan Phase 4, task 7).
   pub(crate) fn withholds_chroma_format(&self) -> bool {
@@ -202,6 +212,43 @@ impl CodecDetails {
 mod tests {
   use super::CodecDetails;
   use crate::details::UnrecognizedDetails;
+
+  #[cfg(feature = "serde")]
+  #[test]
+  fn details_without_a_known_field_read_beside_every_header_state() {
+    use crate::completeness::{HeaderState, HeaderStatus, Identification};
+    use crate::form::KindRead;
+
+    let states = [
+      HeaderState::Parsed,
+      HeaderState::PartiallyParsedByDesign,
+      HeaderState::Protected,
+      HeaderState::NotFoundWithinBudget,
+      HeaderState::PartiallyParsedForLackOfBytes,
+      HeaderState::Malformed,
+      HeaderState::CompressionUnavailable,
+      HeaderState::NotAttempted,
+    ];
+    let mut statuses: Vec<HeaderStatus> = states.map(|state| HeaderStatus::sample(state, None)).into();
+    for identification in [
+      Identification::IdentificationOnly,
+      Identification::PendingParser,
+      Identification::UnsupportedCompression,
+      Identification::UnsupportedVersion,
+      Identification::ExternalMedia,
+    ] {
+      statuses.push(HeaderStatus::identified(identification));
+    }
+    for kind in CodecDetails::KINDS {
+      let details = CodecDetails::unread(kind);
+      for status in &statuses {
+        assert!(details.reads_beside(status), "{kind} {status}");
+      }
+      // The parsers of this version give a field with a parsed header, but for WebVTT's, which may lack every part.
+      let parsed = details.fits_status(&HeaderStatus::parsed());
+      assert_eq!(parsed, *kind == crate::codec::WEBVTT_NAME, "{kind}");
+    }
+  }
 
   #[test]
   fn a_newer_kind_lists_no_values() {

@@ -122,8 +122,8 @@ fn the_lists_of_version_1_0_are_required() {
   let counts = json!({ "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0 });
   let mut details = header("h264", &parsed(), &counts);
   round_trip(&details);
-  // A header that read nothing holds no count; one that parsed always holds something.
-  assert!(!reads_stream(&header("h264", &parsed(), &json!({}))));
+  // This version writes something of a parsed header; without a field, a later version read a header of another form.
+  round_trip(&header("h264", &parsed(), &json!({})));
   details["codec_details"] = without(details["codec_details"].clone(), "picture_parameter_sets");
   assert!(!reads_stream(&details));
 }
