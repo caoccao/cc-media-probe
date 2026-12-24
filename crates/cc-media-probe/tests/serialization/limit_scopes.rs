@@ -21,11 +21,13 @@
 //! its request by the stream limit, and an insufficient detection whose reason named the companion requests, a cause
 //! that the error of the same detection refuses:
 //!
-//! - **A limit that only one activity charges** stops only the parts of that activity, wherever it stands against
-//!   one: the stream limit discovery, the per-stream header limit the headers, the attachments, and discovery, where it
-//!   cut the header of a later sample description of a track (the review of revision 247 of plan Phase 4, task 9), the
-//!   payload limit the attachments, and the companion requests and sources opened the companions. A limit or a part of a
-//!   newer version is not checked.
+//! - **A limit that the prober or companion lookup alone charges** stops only some parts, wherever it stands against
+//!   one: the stream limit discovery, and what the later links of a chain hold; the per-stream header limit the
+//!   headers, what a comment header holds, the timing, and discovery, where it cut the header of a later sample
+//!   description of a track (the reviews of revision 247 of plan Phase 4, task 9, and of plan revision 269); the
+//!   payload limit the attachments; and the companion requests and sources opened the companions. The stream limit
+//!   stops discovery first, wherever it stops a part (the review of plan revision 270). A limit or a part of a newer
+//!   version is not checked.
 //! - **A companion refused by a limit** names the request limit, the source limit or the retained data before its
 //!   request, and the request, source or read limit, or the working memory, after it.
 
@@ -51,10 +53,13 @@ const PARTS: [&str; 8] = [
   "companions",
 ];
 
-/// The limits that only one activity charges, with the parts that each can stop.
+/// The limits that the prober or companion lookup alone charges, with the parts that each can stop.
 const SCOPES: [(&str, &[&str]); 5] = [
-  ("streams", &["discovery"]),
-  ("header_bytes_per_stream", &["discovery", "headers", "attachments"]),
+  ("streams", &["discovery", "tags", "chapters", "attachments", "timing"]),
+  (
+    "header_bytes_per_stream",
+    &["discovery", "headers", "tags", "chapters", "attachments", "timing"],
+  ),
   ("retained_payloads", &["attachments"]),
   ("companion_requests", &["companions"]),
   ("sources_opened", &["companions"]),
@@ -107,10 +112,11 @@ fn limited(source: Option<&str>, limit: &str) -> Value {
 fn a_limit_that_one_activity_charges_is_paired_only_with_a_part_of_that_activity() {
   // The review's cases among them: the companion requests paired with the tags, and the stream limit with detection.
   for (limit, scope) in SCOPES {
+    let first = if limit == "streams" { &["discovery"] } else { scope };
     for part in PARTS {
       assert_eq!(
         reads::<LimitRecord>(&paired(limit, part)),
-        scope.contains(&part),
+        first.contains(&part),
         "{limit} {part}"
       );
     }
@@ -131,6 +137,29 @@ fn a_limit_that_one_activity_charges_is_paired_only_with_a_part_of_that_activity
   };
   assert!(reads::<MediaReport>(&stopped("nesting_depth")));
   assert!(!reads::<MediaReport>(&stopped("streams")));
+}
+
+#[test]
+fn the_stream_limit_stops_discovery_first_wherever_it_stops_a_part() {
+  let reason = |part: &str| json!({ "part": part, "reason": naming("limit_exhausted", "streams") });
+  let stopped = |parts: &[&str], first: &str| {
+    let mut stopped = report("1.0");
+    let reasons: Vec<Value> = parts.iter().map(|part| reason(part)).collect();
+    for part in parts {
+      let status = if *part == "timing" { "cut_short" } else { "incomplete" };
+      stopped["completeness"][*part] = json!(status);
+    }
+    stopped["completeness"]["record"] = with(paired("streams", first), "first_reasons", json!(reasons));
+    stopped["completeness"]["reasons"] = json!(reasons);
+    stopped
+  };
+  assert!(reads::<MediaReport>(&stopped(&["discovery", "timing"], "discovery")));
+  // The review's cases: the timing or the tags alone, beside complete discovery, and the pair that names the timing.
+  assert!(!reads::<MediaReport>(&stopped(&["timing"], "timing")));
+  assert!(!reads::<MediaReport>(&stopped(&["tags"], "tags")));
+  assert!(!reads::<MediaReport>(&stopped(&["discovery", "timing"], "timing")));
+  // Nor does a pair that names discovery stand beside complete discovery.
+  assert!(!reads::<MediaReport>(&stopped(&["timing"], "discovery")));
 }
 
 #[test]

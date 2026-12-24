@@ -109,6 +109,51 @@ fn an_omitted_diagnostic_or_reason_needs_the_limit_that_kept_it() {
 }
 
 #[test]
+fn a_limit_of_a_newer_version_can_keep_any_item_from_being_stored() {
+  // The review's cases of plan revision 269: a later limit that stops discovery and leaves declarations out, and one
+  // beside which a diagnostic was left out.
+  let first = || json!([exhausted("discovery", "programs")]);
+  let stopping = [("programs", "discovery")];
+  for count in [
+    "omitted_declarations",
+    "omitted_diagnostics",
+    "omitted_reasons",
+    "omitted_references",
+  ] {
+    let record = stopped(first(), &stopping, (count, "2"));
+    assert!(reads_record(&record), "{count}");
+    let mut completeness = with(with(completeness(), "reasons", first()), "record", record);
+    completeness["discovery"] = json!("incomplete");
+    assert!(reads_completeness(&completeness), "{count}");
+  }
+  // One that stopped no part leaves out no declaration and no reference, which fall short against one.
+  let unpaired = |count: &str| {
+    let truncated = json!([{ "part": "discovery", "reason": { "kind": "truncated_input" } }]);
+    let mut record = stopped(truncated, &[], (count, "1"));
+    record["exhausted"] = json!(["programs"]);
+    record
+  };
+  assert!(reads_record(&unpaired("omitted_diagnostics")));
+  assert!(reads_record(&unpaired("omitted_reasons")));
+  assert!(!reads_record(&unpaired("omitted_declarations")));
+  assert!(!reads_record(&unpaired("omitted_references")));
+  // Its reason is kept, first or counted, as any other's.
+  let mut lost = with(
+    with(completeness(), "reasons", json!([exhausted("discovery", "bytes_read")])),
+    "record",
+    stopped(
+      json!([exhausted("discovery", "bytes_read")]),
+      &[("bytes_read", "discovery"), ("programs", "discovery")],
+      ("omitted_declarations", "1"),
+    ),
+  );
+  lost["discovery"] = json!("incomplete");
+  assert!(!reads_completeness(&lost));
+  lost["record"]["omitted_reasons"] = json!("1");
+  assert!(reads_completeness(&lost));
+}
+
+#[test]
 fn a_report_keeps_gives_first_or_counts_the_reason_of_an_omitted_declaration() {
   let cut = |kept: Value, first: Value, omitted_reasons: &str| {
     let limits = [

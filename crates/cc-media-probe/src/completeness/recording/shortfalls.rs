@@ -209,16 +209,20 @@ impl Shortfalls {
   }
 
   /// The parts among `parts` that `reason` strikes, in the order of the parts: each that the walk finds, that the
-  /// caller asked for, and that a limit that `reason` names can stop (`Limit::can_stop`).
+  /// caller asked for, and that a limit that `reason` names can stop (`Limit::can_stop`). The stream limit strikes
+  /// discovery wherever it strikes one of them, since it stops them by refusing a declaration, so that its pair names
+  /// discovery, as reading requires (the review of plan revision 270).
   fn affected<'call>(
     &self,
     parts: &'call [Part],
     reason: &'call Reason,
   ) -> impl Iterator<Item = &'static Part> + use<'call> {
     let (walked, requests) = (self.parts, self.requests);
+    let strikes = move |part: &Part| walked.contains(part) && requests.asks_for(part) && reason.can_stop(part);
+    let refused_declaration = reason.named_limit() == Some(&Limit::Streams) && parts.iter().any(strikes);
     walked
       .iter()
-      .filter(move |part| parts.contains(part) && requests.asks_for(part) && reason.can_stop(part))
+      .filter(move |part| (parts.contains(part) || (refused_declaration && **part == Part::Discovery)) && strikes(part))
   }
 
   /// Records that `parts` fell short for `reason`, of the stream and the source that `place` names where it names

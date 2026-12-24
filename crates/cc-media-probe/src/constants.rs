@@ -35,9 +35,8 @@ pub const MAXIMUM_EXACT_DIGITS: usize = 10_000;
 #[cfg(feature = "serde")]
 pub const COMPANION_LIMITS: [crate::Limit; 2] = [crate::Limit::CompanionRequests, crate::Limit::SourcesOpened];
 
-/// The message of a limit that only one activity charges standing against a part of another activity, in a record's
-/// pair, a part's reason, a header state's reason, a candidate's cause or a detection's reason (seventh review of the
-/// third slice's first part).
+/// The message of a limit standing against a part that it cannot stop, as the prober or companion lookup alone charges
+/// it (`Limit::can_stop`), in a record's pairs, a part's reason, a header state, a detection's cause or a candidate's
+/// check (`json-output.md` section 7.2).
 #[cfg(feature = "serde")]
-pub const SCOPED_LIMIT_MESSAGE: &str = "a limit that only one activity charges stands against a part of another \
-                                        activity";
+pub const SCOPED_LIMIT_MESSAGE: &str = "a limit stands against a part that it cannot stop";

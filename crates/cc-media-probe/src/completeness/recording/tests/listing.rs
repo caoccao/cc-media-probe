@@ -255,6 +255,34 @@ fn records_the_header_limit_of_a_later_description_against_discovery() {
   record_reads_back(&shortfalls.record(&budget, 0));
 }
 
+/// The stream limit stops a part by refusing a declaration, so that discovery falls short beside whatever part a walk
+/// names, and is the part that the limit stopped first: the review of plan revision 270 read a report whose discovery
+/// was complete beside timing that the stream limit had cut short, which reading refuses since.
+#[test]
+fn records_the_stream_limit_against_discovery_beside_any_part_that_it_stops() {
+  let (mut shortfalls, mut budget) = past_inventory_of(&EVERY_PART, &Limits::new());
+  let streams = Reason::exhausted(Limit::Streams);
+  for part in [Part::Timing, Part::Tags] {
+    shortfalls.fall_short(
+      &mut budget,
+      &mut NoOptionalMemory,
+      std::slice::from_ref(&part),
+      &streams,
+    );
+    for struck in [Part::Discovery, part] {
+      let first = shortfalls.first_reason(&struck).map(PartReason::reason);
+      assert_eq!(first, Some(&streams), "{struck:?}");
+    }
+  }
+  assert_eq!(shortfalls.stopped(), [(Limit::Streams, Part::Discovery)]);
+  assert_eq!(shortfalls.reasons().len(), 3);
+  // It stops no header, and so nothing beside one.
+  let (mut shortfalls, mut budget) = past_inventory_of(&EVERY_PART, &Limits::new());
+  shortfalls.fall_short(&mut budget, &mut NoOptionalMemory, &[Part::Headers], &streams);
+  assert_eq!(shortfalls.first_reason(&Part::Discovery), None);
+  record_reads_back(&shortfalls.record(&budget, 0));
+}
+
 /// A cause ends a walk only where it strikes one of its parts, as it is recorded: the third review of plan Phase 3,
 /// task 13, read the stream limit stop the companions before the inventory, which it cannot stop, and end the walk
 /// with an error whose record paired the limit with no part, which reading refuses. Tags that were not requested

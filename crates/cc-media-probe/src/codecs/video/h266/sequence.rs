@@ -25,7 +25,7 @@
 
 use super::constants::{
   ADDITIONAL_COUNT_BITS, CONSTRAINT_BITS, CONSTRAINT_HALF_BITS, LARGEST_SUBPICTURE_IDENTIFIER_BITS_MINUS_ONE,
-  RANGE_EXTENSION_FLAGS, SMALLEST_TREE_BITS,
+  PICTURE_AXES, RANGE_EXTENSION_FLAGS, SMALLEST_TREE_BITS, SUBPICTURE_FLAGS,
 };
 use super::timing::timing;
 use super::tools::{Coding, tools, within};
@@ -204,11 +204,11 @@ fn place_bits(size: u32, tree: u32) -> u32 {
 
 /// Reads past the places and the identifiers of `count` + 1 subpictures, whose places take `places` bits along each
 /// axis. A subpicture that takes no bit ends the loop, since none after it takes any.
-fn subpictures(rbsp: &mut Rbsp<'_>, count: u32, places: [u32; 2]) -> Result<(), Halt> {
+fn subpictures(rbsp: &mut Rbsp<'_>, count: u32, places: [u32; PICTURE_AXES]) -> Result<(), Halt> {
   if count > 0 {
     let independent = rbsp.flag()?; // sps_independent_subpics_flag
     let same = rbsp.flag()?; // sps_subpic_same_size_flag
-    let flags = if independent { 0 } else { 2 };
+    let flags = if independent { 0 } else { SUBPICTURE_FLAGS };
     let stated = places.iter().any(|&bits| bits > 0);
     for index in 0..=count {
       if index == 0 || !same {

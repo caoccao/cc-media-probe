@@ -109,6 +109,37 @@ pub(crate) const TICK_DIVISOR_BITS: u32 = 8;
 pub(crate) const SCALE_BITS: u32 = 4;
 /// The flags of `sps_range_extension( )` without `sps_ts_residual_coding_rice_present_in_sh_flag` (section 7.3.2.22).
 pub(crate) const RANGE_EXTENSION_FLAGS: u32 = 4;
+/// The fewest flags of a picture header from `ph_gdr_or_irap_pic_flag` to `ph_pic_parameter_set_id`: that one,
+/// `ph_non_ref_pic_flag` and `ph_inter_slice_allowed_flag` (section 7.3.2.8).
+pub(crate) const FEWEST_HEADER_FLAGS: u64 = 3;
+/// The fewest of them from `ph_non_ref_pic_flag` on, or from `ph_gdr_pic_flag` on: that one and
+/// `ph_inter_slice_allowed_flag`.
+pub(crate) const FEWEST_LATER_HEADER_FLAGS: u64 = 2;
+/// The axes of a picture, across and down, along each of which the syntax places subpictures and virtual boundaries.
+pub(crate) const PICTURE_AXES: usize = 2;
+/// The flags of a subpicture that is not independent: `sps_subpic_treated_as_pic_flag[ i ]` and
+/// `sps_loop_filter_across_subpic_enabled_flag[ i ]` (section 7.3.2.4).
+pub(crate) const SUBPICTURE_FLAGS: u32 = 2;
+/// The codes of a buffer: `bit_rate_value_minus1` and `cpb_size_value_minus1` (section 7.3.5.3).
+pub(crate) const BUFFER_CODES: u32 = 2;
+/// Those of a buffer that holds decoding units too, `cpb_size_du_value_minus1` and `bit_rate_du_value_minus1` beside
+/// them.
+pub(crate) const UNIT_BUFFER_CODES: u32 = 4;
+/// The flags, or the codes, that the syntax of the coding tools reads two at a time, each named where it is read
+/// (section 7.3.2.4).
+pub(crate) const PAIR: u32 = 2;
+/// The headers that a set announces extra bytes of: a picture's and a slice's (section 7.3.2.4).
+pub(crate) const EXTENSIBLE_HEADERS: usize = 2;
+/// The codes of a picture buffer of one sublayer (section 7.3.4).
+pub(crate) const PICTURE_BUFFER_CODES: u32 = 3;
+/// The directions of the reference picture lists (section 7.3.2.4).
+pub(crate) const REFERENCE_DIRECTIONS: u32 = 2;
+/// The tools of inter prediction that follow `sps_smvd_enabled_flag`, each a flag and one behind it: the refinement of
+/// motion vectors on the decoder's side, and the merge mode with a difference of motion vectors (section 7.3.2.4).
+pub(crate) const REFINED_TOOLS: usize = 2;
+/// The flags of the first tools of intra prediction: `sps_isp_enabled_flag`, `sps_mrl_enabled_flag` and
+/// `sps_mip_enabled_flag` (section 7.3.2.4).
+pub(crate) const INTRA_FLAGS: u32 = 3;
 
 /// The largest `sps_bitdepth_minus8` (section 7.4.3.4).
 pub(crate) const LARGEST_DEPTH_MINUS_EIGHT: u32 = 8;

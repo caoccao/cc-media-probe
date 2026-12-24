@@ -22,9 +22,10 @@
 //! plan Phase 4, task 9, part 9c).
 
 use super::constants::{
-  EXTRA_BYTES_BITS, FILTER_INTERVAL_BITS, LARGEST_QUANTIZATION_POINTS_MINUS_ONE, MERGE_CANDIDATES,
-  MOST_REFERENCE_LISTS, MOST_VIRTUAL_BOUNDARIES, ORDER_COUNT_BITS, ORDER_COUNT_WIDTH, PARTITION_CANDIDATES,
-  QUANTIZATION_TABLES, SMALLEST_TREE_BITS,
+  EXTENSIBLE_HEADERS, EXTRA_BYTES_BITS, FILTER_INTERVAL_BITS, INTRA_FLAGS, LARGEST_QUANTIZATION_POINTS_MINUS_ONE,
+  MERGE_CANDIDATES, MOST_REFERENCE_LISTS, MOST_VIRTUAL_BOUNDARIES, ORDER_COUNT_BITS, ORDER_COUNT_WIDTH, PAIR,
+  PARTITION_CANDIDATES, PICTURE_AXES, PICTURE_BUFFER_CODES, QUANTIZATION_TABLES, REFERENCE_DIRECTIONS, REFINED_TOOLS,
+  SMALLEST_TREE_BITS,
 };
 use crate::codecs::video::parameter_sets::rbsp::{Halt, Rbsp};
 use crate::details::h266::constants::{FOUR_FOUR_FOUR, FOUR_TWO_ZERO, MONOCHROME};
@@ -78,7 +79,7 @@ pub(super) fn tools(rbsp: &mut Rbsp<'_>, coding: &Coding) -> Result<bool, Halt> 
   scaling(rbsp, secondary, adaptive)?;
   // sps_virtual_boundaries_enabled_flag, then sps_virtual_boundaries_present_flag
   if rbsp.flag()? && rbsp.flag()? {
-    for _ in 0..2 {
+    for _ in 0..PICTURE_AXES {
       // sps_num_ver_virtual_boundaries or sps_num_hor_virtual_boundaries, then their places
       let count = within(rbsp.unsigned()?, MOST_VIRTUAL_BOUNDARIES)?;
       codes(rbsp, count)?;
@@ -90,13 +91,13 @@ pub(super) fn tools(rbsp: &mut Rbsp<'_>, coding: &Coding) -> Result<bool, Halt> 
 /// The fields of the headers of pictures and slices, then the picture buffer of a set that states one, of `buffers` + 1
 /// sublayers: the bits of a picture order count.
 fn headers(rbsp: &mut Rbsp<'_>, buffers: Option<u8>) -> Result<u32, Halt> {
-  flags(rbsp, 2)?; // sps_entropy_coding_sync_enabled_flag, then sps_entry_point_offsets_present_flag
+  flags(rbsp, PAIR)?; // sps_entropy_coding_sync_enabled_flag, then sps_entry_point_offsets_present_flag
   let order: u32 = rbsp.bits(ORDER_COUNT_WIDTH)?; // sps_log2_max_pic_order_cnt_lsb_minus4
   // sps_poc_msb_cycle_flag, then sps_poc_msb_cycle_len_minus1
   if rbsp.flag()? {
     rbsp.unsigned()?;
   }
-  for _ in 0..2 {
+  for _ in 0..EXTENSIBLE_HEADERS {
     // sps_num_extra_ph_bytes or sps_num_extra_sh_bytes, then the flag of each of their bits
     let bytes: u32 = rbsp.bits(EXTRA_BYTES_BITS)?;
     flags(rbsp, bytes.saturating_mul(u8::BITS))?;
@@ -110,7 +111,7 @@ fn headers(rbsp: &mut Rbsp<'_>, buffers: Option<u8>) -> Result<u32, Halt> {
     };
     for _ in 0..stated {
       // dpb_max_dec_pic_buffering_minus1[ i ], dpb_max_num_reorder_pics[ i ], dpb_max_latency_increase_plus1[ i ]
-      codes(rbsp, 3)?;
+      codes(rbsp, PICTURE_BUFFER_CODES)?;
     }
   }
   Ok(order.saturating_add(ORDER_COUNT_BITS))
@@ -120,7 +121,7 @@ fn headers(rbsp: &mut Rbsp<'_>, buffers: Option<u8>) -> Result<u32, Halt> {
 fn hierarchy(rbsp: &mut Rbsp<'_>) -> Result<(), Halt> {
   rbsp.unsigned()?; // sps_log2_diff_min_qt_min_cb_*
   if rbsp.unsigned()? != 0 {
-    codes(rbsp, 2)?; // sps_log2_diff_max_bt_min_qt_*, then sps_log2_diff_max_tt_min_qt_*
+    codes(rbsp, PAIR)?; // sps_log2_diff_max_bt_min_qt_*, then sps_log2_diff_max_tt_min_qt_*
   }
   Ok(())
 }
@@ -147,7 +148,7 @@ fn transforms(rbsp: &mut Rbsp<'_>, chroma: bool) -> Result<(bool, bool), Halt> {
   }
   // sps_mts_enabled_flag, then sps_explicit_mts_intra_enabled_flag and sps_explicit_mts_inter_enabled_flag
   if rbsp.flag()? {
-    flags(rbsp, 2)?;
+    flags(rbsp, PAIR)?;
   }
   let secondary = rbsp.flag()?; // sps_lfnst_enabled_flag
   if chroma {
@@ -165,7 +166,7 @@ fn transforms(rbsp: &mut Rbsp<'_>, chroma: bool) -> Result<(bool, bool), Halt> {
       // sps_num_points_in_qp_table_minus1[ i ]
       let points = within(rbsp.unsigned()?, LARGEST_QUANTIZATION_POINTS_MINUS_ONE)?;
       for _ in 0..=points {
-        codes(rbsp, 2)?; // sps_delta_qp_in_val_minus1[ i ][ j ], then sps_delta_qp_diff_val[ i ][ j ]
+        codes(rbsp, PAIR)?; // sps_delta_qp_in_val_minus1[ i ][ j ], then sps_delta_qp_diff_val[ i ][ j ]
       }
     }
   }
@@ -198,7 +199,7 @@ struct References {
 /// The reference picture lists.
 fn references(rbsp: &mut Rbsp<'_>, set: &References) -> Result<(), Halt> {
   rbsp.flag()?; // sps_idr_rpl_present_flag
-  let directions = if rbsp.flag()? { 1 } else { 2 }; // sps_rpl1_same_as_rpl0_flag
+  let directions = if rbsp.flag()? { 1 } else { REFERENCE_DIRECTIONS }; // sps_rpl1_same_as_rpl0_flag
   for _ in 0..directions {
     let lists = within(rbsp.unsigned()?, MOST_REFERENCE_LISTS)?; // sps_num_ref_pic_lists[ i ]
     for _ in 0..lists {
@@ -256,7 +257,7 @@ fn inter(rbsp: &mut Rbsp<'_>) -> Result<(), Halt> {
     rbsp.flag()?;
   }
   rbsp.flag()?; // sps_smvd_enabled_flag
-  for _ in 0..2 {
+  for _ in 0..REFINED_TOOLS {
     // sps_dmvr_enabled_flag, then sps_dmvr_control_present_in_ph_flag; sps_mmvd_enabled_flag, then
     // sps_mmvd_fullpel_only_enabled_flag
     if rbsp.flag()? {
@@ -278,7 +279,7 @@ fn inter(rbsp: &mut Rbsp<'_>) -> Result<(), Halt> {
       rbsp.flag()?;
     }
   }
-  flags(rbsp, 2)?; // sps_bcw_enabled_flag, then sps_ciip_enabled_flag
+  flags(rbsp, PAIR)?; // sps_bcw_enabled_flag, then sps_ciip_enabled_flag
   let [partitions, counted] = PARTITION_CANDIDATES;
   // sps_gpm_enabled_flag, then sps_max_num_merge_cand_minus_max_num_gpm_cand
   if candidates >= partitions && rbsp.flag()? && candidates >= counted {
@@ -290,13 +291,13 @@ fn inter(rbsp: &mut Rbsp<'_>) -> Result<(), Halt> {
 /// The tools of intra prediction, the palette and the block copy, with the deblocking of luma levels: whether
 /// `sps_act_enabled_flag` is 1.
 fn intra(rbsp: &mut Rbsp<'_>, format: u8, large: bool, skipped: bool) -> Result<bool, Halt> {
-  flags(rbsp, 3)?; // sps_isp_enabled_flag, sps_mrl_enabled_flag and sps_mip_enabled_flag
+  flags(rbsp, INTRA_FLAGS)?; // sps_isp_enabled_flag, sps_mrl_enabled_flag and sps_mip_enabled_flag
   if format != MONOCHROME {
     rbsp.flag()?; // sps_cclm_enabled_flag
   }
   if format == FOUR_TWO_ZERO {
     // sps_chroma_horizontal_collocated_flag, then sps_chroma_vertical_collocated_flag
-    flags(rbsp, 2)?;
+    flags(rbsp, PAIR)?;
   }
   let palette = rbsp.flag()?; // sps_palette_enabled_flag
   let adaptive = format == FOUR_FOUR_FOUR && !large && rbsp.flag()?; // sps_act_enabled_flag
@@ -331,5 +332,5 @@ fn scaling(rbsp: &mut Rbsp<'_>, secondary: bool, adaptive: bool) -> Result<(), H
   if adaptive && explicit && rbsp.flag()? {
     rbsp.flag()?;
   }
-  flags(rbsp, 2) // sps_dep_quant_enabled_flag, then sps_sign_data_hiding_enabled_flag
+  flags(rbsp, PAIR) // sps_dep_quant_enabled_flag, then sps_sign_data_hiding_enabled_flag
 }

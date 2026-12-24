@@ -20,7 +20,9 @@
 //! sublayer, whose pictures are all of the stream. The buffers and the lower sublayers are read past, and a
 //! `hrd_cpb_cnt_minus1` above 31 makes the set malformed there.
 
-use super::constants::{LARGEST_BUFFER_COUNT_MINUS_ONE, SCALE_BITS, TICK_DIVISOR_BITS};
+use super::constants::{
+  BUFFER_CODES, LARGEST_BUFFER_COUNT_MINUS_ONE, SCALE_BITS, TICK_DIVISOR_BITS, UNIT_BUFFER_CODES,
+};
 use super::sequence::SequenceReading;
 use super::tools::within;
 use crate::codecs::video::parameter_sets::rbsp::{Halt, Rbsp};
@@ -102,7 +104,7 @@ fn delivery(rbsp: &mut Rbsp<'_>, buffers: Buffers, fixed: bool) -> Result<(), Ha
   if !fixed && buffers.lists > 0 && buffers.count == 0 {
     rbsp.flag()?; // low_delay_hrd_flag[ i ]
   }
-  let codes = if buffers.units { 4 } else { 2 };
+  let codes = if buffers.units { UNIT_BUFFER_CODES } else { BUFFER_CODES };
   let each = buffers.lists.saturating_mul(buffers.count.saturating_add(1));
   for _ in 0..each {
     for _ in 0..codes {

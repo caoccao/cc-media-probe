@@ -26,7 +26,7 @@ use super::constants::{
 };
 use super::sequence::Sequence;
 use crate::codecs::video::parameter_sets::agreement::SetFields;
-use crate::codecs::video::parameter_sets::constants::MONOCHROME;
+use crate::codecs::video::parameter_sets::constants::{MONOCHROME, STATED_DEPTHS};
 use crate::codecs::video::parameter_sets::normalized::{
   Samples, bit_depth, chroma_format, color, pixel_aspect_ratio, window, window_units,
 };
@@ -57,7 +57,7 @@ pub(super) fn set_fields(set: &Sequence, warn: &mut dyn FnMut(CodecFinding)) -> 
   let indicated = indicated(set, warn);
   let format = set.chroma_format_indication.map(u32::from);
   let (coded_size, visible_size) = sizes(set, warn);
-  let depths = [set.bit_depth_minus_eight; 2];
+  let depths = [set.bit_depth_minus_eight; STATED_DEPTHS];
   let depth = bit_depth(depths, format == Some(MONOCHROME), LARGEST_DEPTH_MINUS_EIGHT, || {
     warn(BIT_DEPTH);
   });

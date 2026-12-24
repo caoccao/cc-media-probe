@@ -22,7 +22,10 @@
 //!
 //! - a header in a companion that was not read (`api.md` section 5.4; plan Phase 15);
 //! - a program whose map was cut short or never found (section 6.11; plan Phase 10);
-//! - media in another file, which the library never opens (section 5.4; plan Phase 6).
+//! - media in another file, which the library never opens (section 5.4; plan Phase 6);
+//! - a part that a limit of the streams or of one stream's header cut short: the later links of an Ogg chain, a comment
+//!   header, and the timing of an FLV file or a transport stream (section 4.5; plan Phases 9, 10 and 13), which the
+//!   review of revision 269 of the plan read refused.
 
 use cc_media_probe::MediaReport;
 use cc_media_probe::completeness::{HeaderState, Identification, ReasonKind};
@@ -244,6 +247,62 @@ fn a_program_whose_map_was_not_found_holds_nothing_that_the_map_gives() {
     duration,
   ] {
     assert!(!reads(&programs(&program, "incomplete")), "{program}");
+  }
+}
+
+/// A report of that format of one audio stream, `parts` of which fall short for `limit`, which stopped the first of
+/// them first.
+fn limited_parts(format: &str, limit: &str, parts: &[&str]) -> Value {
+  let mut report = report_of(format);
+  report["streams"] = json!([stream(0, "audio")]);
+  let mut reasons = Vec::new();
+  for part in parts {
+    let status = if *part == "timing" { "cut_short" } else { "incomplete" };
+    report["completeness"][*part] = json!(status);
+    let mut reason = json!({ "part": part, "reason": { "kind": "limit_exhausted", "limit": limit } });
+    if *part == "headers" {
+      reason["stream"] = json!(0);
+      report["streams"][0]["header_status"] = json!({ "state": "not_found_within_budget", "reason": reason["reason"] });
+    }
+    reasons.push(reason);
+  }
+  let mut report = short_of(report, &reasons);
+  report["completeness"]["record"]["exhausted"] = json!([limit]);
+  report["completeness"]["record"]["first_stopped"] = json!([{ "limit": limit, "part": parts[0] }]);
+  report
+}
+
+#[test]
+fn a_limit_of_the_streams_or_of_a_header_stops_whatever_it_keeps_from_being_read() {
+  let headers = "header_bytes_per_stream";
+  for (format, limit, parts) in [
+    // The links after the last stream kept, with their comments, and the total duration
+    (
+      "ogg",
+      "streams",
+      &["discovery", "tags", "chapters", "attachments", "timing"][..],
+    ),
+    ("ogg", "streams", &["discovery", "timing"]),
+    // A comment header beyond what one stream's header may hold, with its chapters and its pictures
+    ("ogg", headers, &["headers", "tags", "chapters", "attachments"]),
+    // The last packet's duration, which the codec's header would have given
+    ("flv", headers, &["headers", "timing"]),
+    ("flv", headers, &["timing"]),
+    ("mpeg_transport_stream", headers, &["headers", "timing"]),
+  ] {
+    let report = limited_parts(format, limit, parts);
+    let read = read(&report).unwrap_or_else(|error| panic!("{format} {limit} {parts:?}: {error}"));
+    assert!(!read.completeness().is_complete());
+    assert_eq!(serde_json::to_value(&read).unwrap(), report);
+  }
+  // Neither stops detection or the companions, and the stream limit no header of a stream that was kept.
+  for (limit, part) in [
+    ("streams", "headers"),
+    ("streams", "detection"),
+    (headers, "detection"),
+    (headers, "companions"),
+  ] {
+    assert!(!reads(&limited_parts("ogg", limit, &[part])), "{limit} {part}");
   }
 }
 

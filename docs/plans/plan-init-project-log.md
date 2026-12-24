@@ -18189,3 +18189,62 @@ The review found the seven findings of the review before it fixed, agreed with t
 **Open.**
 
 - The maintainer's word on revision 269; then task 10. G4.1 remains open.
+
+## 2026-12-24 — The maintainer approves the plan at revision 269 and holds part 9c on CI; the review's six findings fixed at revision 270
+
+The maintainer reviewed the whole plan at revision 269 (`08158f5`), approved it, reopened no approved gate, and found the five findings of the review at revision 265 fixed. Part 9c is held on the first finding alone: with the literals named and CI green it needs no further review. The other five are on later gates. All six hold, and revision 270 fixes them without a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The structure check found 21 numbers without a name (R33) in five files of the H.266 reader, 13 of them in `tools.rs`, so that the `general` group failed in CI on Linux and Windows | 12 constants in `h266/constants/units.rs` name them, and `STATED_DEPTHS`, which the codecs share, the one of `normalized.rs`. Nothing that the reader does changes. The check gives no finding |
+| 2 | The reader of the form refused `header_bytes_per_stream` against the timing, the tags and the chapters, and `streams` against the timing, which reports of Phases 9, 10 and 13 need | Both limits stand against every part that they can keep from being read (`LIMIT_SCOPES`; plan section 7.5; `api.md` section 4.5; `json-output.md` section 7.2). `later_formats.rs` holds six such reports, and Phase 8, task 2, names them. No writer records more than before, since each names the parts that it means |
+| 3 | The reader refused an omitted declaration or diagnostic beside a limit that it does not know | A limit of a newer version stands beside each of the four omitted counts as the retained data does |
+| 4 | The cap on the links of an Ogg chain and the backward scan were no limits, so that a caller could not raise them | As the maintainer suggested: the stream limit caps the links, and the backward scan is a limit from `0.2.0` on, whose default G9.2 confirms from measurements (Phase 9, tasks 4 and 5) |
+| 5 | `--full-scan` covered transport and program streams alone, and Phase 17 lists a full-scan mode of another meaning | As the maintainer suggested: the option means "examine the whole input as far as this version can", for every format, so that Phase 17's walk can join it without changing its meaning (`cli.md` section 11; Phase 10, task 13) |
+| 6 | Appendix C.7, step 3, gave a withdrawn candidate of 1.0 the whole promise of section 8.10 in its table and in "From 1.0 on", while step 3 itself and Phase 16 say that a candidate promises nothing | Both say that a candidate promises nothing but the meaning of a `schema_version` that it writes |
+
+**Why the first finding reached CI.** The `general` group, which runs the structure check, was the last of the local checks, and revision 269 was committed before it had run; no earlier run of it covered part 9c. The check takes a second on its own, `cc-media-probe-checks structure`, so that it belongs with the lints after each change, not with the groups.
+
+**Chosen without asking,** open at the next review:
+
+- *The stream limit stands against the tags, the chapters and the attachments too.* The review named the timing. Once the stream limit caps a chain, the comments of the links not read are missing as well, with the chapters and the pictures that they hold.
+- *A newer limit stands beside omitted reasons and references too,* where the review named declarations and diagnostics.
+- *`--full-scan` lifts the backward scan of an Ogg link,* which arrives before the option, with the two windows.
+
+**Specification.** None: no parser changes. RFC 3533, section 6, for what a link's last pages say of its streams, as Phase 9 has it. No page was asked online.
+
+**Changed output.** None. The reader accepts reports that it refused, of the two kinds above, and refuses nothing new.
+
+**Plan revision.** Revision 270 amends the status line, sections 2, 7.5 and 8.9, task 9's line, Phase 8, task 2, Phase 9, tasks 4 and 5 with its tests and G9.2, Phase 10, task 13, Phase 17, Appendix C.7, step 3, and Appendix E, and adds the paragraphs of the review. `api.md` sections 4.5, 5.3 and 16, `json-output.md` sections 7.2 and 11, `stability.md` sections 1 and 4.3, `cli.md` section 11, and `limits.md` section 1 follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The structure check, the lints of the library with its tests, the tests of the library (1,856), of the serialization (455), of the golden files (73) and of the public surface (21), and the duplicate-code, format, hygiene, link, specification-table and script-structure checks pass. The check group `general` and the lints of the workspace passed too. The groups `tests`, `without-zlib` and `coverage`, the lints of the published and the Windows builds, and the fuzz runs did not run to their end on this revision; the entry of the next says what ran there.
+
+**Open.**
+
+- CI on this revision, which decides part 9c; then task 10. G4.1 remains open: it needs part 9c, task 10, the 30-minute fuzz runs, the phase summary and one CI run that is green in every job.
+
+## 2026-12-24 — Phase 4, task 9: the maintainer approves part 9c once CI passes; the review of revision 270 fixed at revision 271
+
+The review found all six findings of the review before it fixed, agreed with the three choices of revision 270, and approved part 9c on one condition, that CI passes on the commit. It named three new findings of priority 3, none for the part. All three hold, and revision 271 fixes them without a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The table of revision 270 allows each pair of a limit and a part on its own, so that the reader accepted a report whose discovery is complete beside timing or tags that `streams` cut short, and one whose record pairs `streams` with the timing while discovery names it too | A record pairs `streams` with discovery alone, or with a part of a newer version (`Limit::can_stop_first`). A pair needs its part's first reason, so that both reports are refused; `limit_scopes.rs` holds them |
+| 2 | `api.md` section 5.3 and `json-output.md` section 11 still said that a limit which only one activity charges stops only that activity's parts, and a comment of `prober/constants.rs` had a line of 165 columns | They state the rule of revision 270, as `constants.rs`, `record.rs` and `api.md` section 5.3's accessor do since the review began; the comment is wrapped |
+| 3 | `--full-scan` speaks of every format, and Phase 10 tested it with a transport stream alone | Phase 10 tests it with an Ogg file too, one of whose streams ends beyond the backward scan: it fails `--strict` with that limit named, and passes it with the option |
+
+**Chosen without asking,** open at the next review:
+
+- *The recorder that every walk shares adds discovery wherever the stream limit stops a part* (`Shortfalls::affected`). A later format that named the tags alone would otherwise build a record that reading refuses. No format does so today, and no report changes.
+
+**Specification.** None: no parser changes. No page was asked online.
+
+**Changed output.** None. The reader refuses the two contradictory reports that only revision 270 accepted, which no release has shipped.
+
+**Plan revision.** Revision 271 amends the status line, section 7.5, task 9's line, Phase 10's tests and Appendix E, and adds the paragraph of the review. `api.md` sections 4.5, 5.3 and 16, and `json-output.md` sections 7.2 and 11, follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The structure check, the lints of the library with its tests, the tests of the library (1,857), of the serialization (456), of the golden files (73) and of the public surface (21), and the whole check group `general` (121 seconds, at a peak of 2.0 GB) pass on this revision, the structure check and the lints of the workspace among them. The maintainer asked for the commit before the check groups `tests`, `without-zlib` and `coverage`, the lints of the published and the Windows builds, and the fuzz runs had ended. CI runs all of them but the fuzz targets on the push.
+
+**Open.**
+
+- CI on the commit of this revision, on which the approval of part 9c waits; then task 10. G4.1 remains open: it needs task 10, the 30-minute fuzz runs, the phase summary and one CI run that is green in every job.

@@ -185,12 +185,13 @@ fn counted(completeness: &Completeness, omitted: u64, stated: impl Fn(&PartReaso
     && !completeness.record().first_reasons().iter().any(&stated)
 }
 
-/// Whether the reason is the exhaustion of one of the limits.
+/// Whether the reason is the exhaustion of one of the limits, or of one of a newer version, which can keep an item from
+/// being stored as they do (`LimitRecord`).
 fn names(reason: &PartReason, limits: &[Limit]) -> bool {
   reason
     .reason()
     .exhausted_limit()
-    .is_some_and(|limit| limits.contains(limit))
+    .is_some_and(|limit| limits.contains(limit) || limit.is_newer())
 }
 
 /// The number of the reasons that a report's records state, each with the key of the record that keeps it, that

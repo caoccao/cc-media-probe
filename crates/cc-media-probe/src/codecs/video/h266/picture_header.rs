@@ -21,6 +21,7 @@
 //! H.265's slice headers are (`rbsp::SliceHeader`; R36). Each holds once a bit of 1 follows it, whatever bytes come
 //! after. The fields after them depend on the parameter sets and are not read.
 
+use super::constants::{FEWEST_HEADER_FLAGS, FEWEST_LATER_HEADER_FLAGS};
 use crate::codecs::video::parameter_sets::rbsp::{BitFields, Code, Ending, Escapes, Halt, Rbsp, SliceHeader};
 
 /// The field that comes next.
@@ -155,9 +156,9 @@ impl SliceHeader for PictureFields {
   /// of 1.
   fn unconstrained_fewest(&self) -> u64 {
     let flags = match self.next {
-      Next::RandomAccess => 3,
-      Next::NonReference => u64::from(self.random_access).saturating_add(2),
-      Next::GradualRefresh => 2,
+      Next::RandomAccess => FEWEST_HEADER_FLAGS,
+      Next::NonReference => u64::from(self.random_access).saturating_add(FEWEST_LATER_HEADER_FLAGS),
+      Next::GradualRefresh => FEWEST_LATER_HEADER_FLAGS,
       Next::InSlice | Next::InterAllowed | Next::IntraAllowed => 1,
       Next::Identifier | Next::Rest => 0,
     };

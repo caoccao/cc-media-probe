@@ -206,7 +206,7 @@ impl Reason {
   #[cfg(feature = "serde")]
   pub(crate) fn is_newer(&self) -> bool {
     matches!(self.kind, ReasonKind::Unrecognized(_))
-      || matches!(self.limit, Some(Limit::Unrecognized(_)))
+      || self.limit.as_ref().is_some_and(Limit::is_newer)
       || matches!(self.feature, Some(Feature::Unrecognized(_)))
   }
 

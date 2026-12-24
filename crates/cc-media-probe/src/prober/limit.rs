@@ -81,9 +81,16 @@ string_enumeration! {
 }
 
 impl Limit {
-  /// Whether the activity that finds `part` can charge the limit (`super::constants::LIMIT_SCOPES`): a limit that
-  /// only one activity charges is charged only where the parts of that activity are found, and every other limit
-  /// anywhere. A limit or a part of a newer version is not checked.
+  /// Whether the limit is of a newer version, so that only its version knows what it stops and what it keeps from being
+  /// stored.
+  #[cfg(feature = "serde")]
+  pub(crate) fn is_newer(&self) -> bool {
+    matches!(self, Limit::Unrecognized(_))
+  }
+
+  /// Whether the activity that finds `part` can charge the limit (`super::constants::LIMIT_SCOPES`): a limit that the
+  /// prober or companion lookup alone charges is charged only where that table says, and every other limit anywhere. A
+  /// limit or a part of a newer version is not checked.
   pub(crate) fn in_scope_of(&self, part: &crate::completeness::Part) -> bool {
     matches!(part, crate::completeness::Part::Unrecognized(_))
       || super::constants::LIMIT_SCOPES
@@ -97,6 +104,17 @@ impl Limit {
   /// 13, asked, which read a probe record that limit as stopping discovery, which reading refuses.
   pub(crate) fn can_stop(&self, part: &crate::completeness::Part) -> bool {
     *self != Limit::Diagnostics && self.in_scope_of(part)
+  }
+
+  /// Whether the limit can stop `part` before every other part, as the pairs of a record say
+  /// (`LimitRecord::first_stopped`): one that it can stop, and of the stream limit discovery alone, since it stops a
+  /// part by refusing a stream declaration, which discovery then lacks, and the others only where that ends a chain of
+  /// links (the review of plan revision 270, for G8.1, which read a report whose discovery was complete beside timing
+  /// that the stream limit had cut short). A part of a newer version is not checked.
+  #[cfg(feature = "serde")]
+  pub(crate) fn can_stop_first(&self, part: &crate::completeness::Part) -> bool {
+    use crate::completeness::Part;
+    self.can_stop(part) && (*self != Limit::Streams || matches!(part, Part::Discovery | Part::Unrecognized(_)))
   }
 }
 

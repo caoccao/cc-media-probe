@@ -194,22 +194,29 @@ impl LimitRecord {
   /// maintainer chose at the sixth review of that part, which read discovery stopped by the diagnostics limit, that
   /// limit, which only bounds the diagnostics stored, is never paired with a part, and is exhausted only beside a
   /// diagnostic that it kept from being stored, so beside an omitted diagnostic. As the maintainer chose at its
-  /// seventh review, which read the companion requests paired with the tags, a limit that only one activity charges is
-  /// paired only with a part of that activity (`Limit::can_stop`).
+  /// seventh review, which read the companion requests paired with the tags, a limit that the prober or
+  /// companion lookup alone charges is paired only with a part that it can stop
+  /// (`Limit::can_stop`), and the stream limit with discovery alone, which it stops wherever it stops a part
+  /// (`Limit::can_stop_first`; the review of plan revision 270).
   ///
   /// As the maintainer chose at the review of plan Phase 3, task 7, which read a stream declaration, a diagnostic and
   /// a companion that a probe read whole and then dropped, uncounted, where its own storage did not fit, the working
   /// memory can keep an item from being stored too: an omitted reason, reference, declaration or diagnostic stands
   /// beside it where the retained data would do, since a buffer that it cannot hold, the walk's or the report's,
   /// ends the activity with the working memory named (plan section 7.5, "Charge before reserving").
+  ///
+  /// A limit of a newer version can keep an item of any kind from being stored, which only its version knows, so it
+  /// stands beside an omitted count where the retained data would: exhausted, or, for a reference and a declaration,
+  /// paired with the part that it stopped (the review of plan revision 269, for G8.1).
   fn check_form(&self) -> Result<(), &'static str> {
     let (exhausted_set, parts): (HashSet<&Limit>, Vec<&Part>) = (
       self.exhausted.iter().collect(),
       self.first_reasons.iter().map(PartReason::part).collect(),
     );
     let stopping = self.stopping_limits();
-    let storage_exhausted = STORAGE_LIMITS.iter().any(|limit| exhausted_set.contains(limit));
-    let storage_stopping = STORAGE_LIMITS.iter().any(|limit| stopping.contains(limit));
+    let stores = |limit: &&Limit| STORAGE_LIMITS.contains(limit) || limit.is_newer();
+    let storage_exhausted = exhausted_set.iter().any(stores);
+    let storage_stopping = stopping.iter().any(stores);
     if self.omitted_reasons > 0 && (self.first_reasons.is_empty() || !storage_exhausted) {
       return Err(OMITTED_REASONS_MESSAGE);
     }
@@ -252,7 +259,7 @@ impl LimitRecord {
     if !self
       .first_stopped
       .iter()
-      .all(|stopped| stopped.limit.can_stop(&stopped.part))
+      .all(|stopped| stopped.limit.can_stop_first(&stopped.part))
     {
       return Err(crate::constants::SCOPED_LIMIT_MESSAGE);
     }

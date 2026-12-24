@@ -554,7 +554,7 @@ Each of these can be added later as a compatible change, with a new option where
 - options for the limits or the sections, or a format hint: every probe uses the defaults of `api.md` section 4.3;
 - a line-delimited JSON mode, under a separate flag (plan section 8.9);
 - companion lookup, which arrives with `--companions` (R18);
-- a scan of the whole of a transport or program stream, which arrives with `--full-scan` in `0.3.0`, the release of those formats: the default limits leave every stream larger than the scan windows incomplete, so that `--strict` fails on it, and the option lifts the windows, the bytes read and the work units, and no other limit (plan Phase 10, task 13; the maintainer's choice at the review of plan revision 265);
+- a scan of the whole input, which arrives with `--full-scan` in `0.3.0`, the release of transport and program streams: the default limits leave every such stream larger than the scan windows incomplete, so that `--strict` fails on it. The option means "examine the whole input as far as this version can": it lifts every limit on how much of an input is examined, the bytes read, the work units, the scan windows and the backward scan of an Ogg link, and no other limit. What a version examines with it can grow in a later minor release, such as exact frame counts, without changing its meaning (plan Phase 10, task 13; the maintainer's choice at the reviews of plan revisions 265 and 269);
 - probing several inputs at once, and descending into folders: a folder is an input that fails;
 - short options, color and localized messages.
 
