@@ -53,6 +53,13 @@ impl H265PictureParameterSetDetails {
     sequence_parameter_set_identifier,
   }
 
+  /// The two identifiers, which the rules of the activation read: the set's own, and that of the set that it names.
+  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  pub(crate) fn identifiers(&self) -> (Option<u32>, Option<u32>) {
+    let named = self.sequence_parameter_set_identifier();
+    (self.picture_parameter_set_identifier(), named)
+  }
+
   /// The fields of the record, which the rules of the details read.
   #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn fields(&self) -> &H265PictureParameterSetFields<H265ParameterSetOrigin> {

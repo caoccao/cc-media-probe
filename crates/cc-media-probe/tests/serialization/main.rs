@@ -87,9 +87,13 @@ mod h265_activation;
 #[cfg(test)]
 mod h265_record;
 #[cfg(test)]
+mod h266;
+#[cfg(test)]
 mod identities;
 #[cfg(test)]
 mod integer_widths;
+#[cfg(test)]
+mod later_formats;
 #[cfg(test)]
 mod limit_scopes;
 #[cfg(test)]

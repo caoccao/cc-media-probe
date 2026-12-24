@@ -23,9 +23,7 @@
 use super::constants::{CONSTRAINT_HALF_BITS, PROFILE_HALF_BITS};
 use crate::codecs::video::parameter_sets::rbsp::Halt;
 use crate::codecs::video::parameter_sets::reading::Reading;
-use crate::details::h265::constants::{
-  COMPATIBILITY_BITS, CONSTRAINT_BITS, LARGEST_SUB_LAYERS_MINUS_ONE, PROFILE_BITS, PROFILE_SPACE_BITS,
-};
+use crate::details::h265::constants::{COMPATIBILITY_BITS, CONSTRAINT_BITS, PROFILE_BITS, PROFILE_SPACE_BITS};
 use crate::details::h265::layout::reserved_places_bits;
 use crate::details::parameter_sets::ProfileTierLevel;
 use crate::details::parameter_sets::constants::BYTE_BITS;
@@ -72,15 +70,6 @@ pub(super) fn profile_tier_level<Fields: ProfileTierLevel>(
     }
   }
   Ok(())
-}
-
-/// `sub_layers`, a set's `max_sub_layers_minus1`, malformed beyond 6 (sections 7.4.3.1 and 7.4.3.2.1).
-pub(super) fn within_sub_layers(sub_layers: u8) -> Result<u8, Halt> {
-  if sub_layers > LARGEST_SUB_LAYERS_MINUS_ONE {
-    Err(Halt::Malformed)
-  } else {
-    Ok(sub_layers)
-  }
 }
 
 /// Reads the flag that `slot` keeps, whether every sub-layer states its picture buffering, then past the three codes of

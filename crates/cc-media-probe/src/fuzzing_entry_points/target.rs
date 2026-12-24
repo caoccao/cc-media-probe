@@ -21,8 +21,8 @@
 
 use super::constants::{
   AAC_CODEC, AC3_CODEC, AC4_CODEC, ALAC, AV1_CODEC, DETECTION, DTS_CODEC, DV_CODEC, FFV1, FLAC_CODEC, H264_CODEC,
-  H265_CODEC, ID3V2_SKIP, MOTION_JPEG, MPEG_AUDIO_CODEC, MPEG_VIDEO_CODEC, OPUS, PCM, PROBE, PRORES, READERS, TARGETS,
-  TOY, TOY_CODEC, TRUEHD_CODEC, VALUES, VORBIS, VP8, VP9,
+  H265_CODEC, H266_CODEC, ID3V2_SKIP, MOTION_JPEG, MPEG_AUDIO_CODEC, MPEG_VIDEO_CODEC, OPUS, PCM, PROBE, PRORES,
+  READERS, TARGETS, TOY, TOY_CODEC, TRUEHD_CODEC, VALUES, VORBIS, VP8, VP9,
 };
 use super::flac_codec::flac_codec;
 use super::id3v2_skip::id3v2_skip;
@@ -83,6 +83,8 @@ pub enum Target {
   H264Codec,
   /// The H.265 configuration record and parameter set parser.
   H265Codec,
+  /// The H.266 parameter set parser.
+  H266Codec,
   /// Detection: a file-name hint and the bytes.
   Detection,
   /// The full public probe: a file-name hint and the bytes. Every fixture with a target is its seed.
@@ -145,6 +147,7 @@ impl Target {
       Target::Ffv1 => (FFV1, Parser::Ffv1),
       Target::H264Codec => (H264_CODEC, Parser::H264Codec),
       Target::H265Codec => (H265_CODEC, Parser::H265Codec),
+      Target::H266Codec => (H266_CODEC, Parser::H266Codec),
       Target::Detection => (DETECTION, Parser::Detection),
       Target::Probe => (PROBE, Parser::PublicProbe),
       Target::Readers => (READERS, Parser::Readers),
@@ -181,6 +184,7 @@ pub fn run(target: Target, input: &[u8]) -> Reached {
     Target::Ffv1 => super::intra_video::ffv1(input),
     Target::H264Codec => super::video::h264_codec(input),
     Target::H265Codec => super::video::h265_codec(input),
+    Target::H266Codec => super::video::h266_codec(input),
     Target::Detection => detection(input),
     Target::Probe => probe(input),
     Target::Readers => readers(input),
@@ -195,7 +199,7 @@ mod tests {
 
   #[test]
   fn each_target_is_found_by_its_name_and_names_its_parser() {
-    assert_eq!(Target::all().len(), 28);
+    assert_eq!(Target::all().len(), 29);
     for &target in Target::all() {
       assert_eq!(Target::from_name(target.name()), Some(target));
     }

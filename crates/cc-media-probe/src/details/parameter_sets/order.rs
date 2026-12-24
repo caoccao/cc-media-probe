@@ -18,8 +18,9 @@
 //! The fields that the details keep of a parameter set's walk, in the order of its syntax, as the rules of the details
 //! check them, and the values that no Exp-Golomb code gives (R36).
 
-use super::layout::{Item, Role};
-use crate::details::ordered::Field;
+use super::layout::{Item, Role, Value};
+use crate::details::Shape;
+use crate::details::ordered::{Field, ordered};
 
 /// The field of the rules that `item` gives.
 fn field(item: Item) -> Field {
@@ -51,4 +52,24 @@ pub(crate) fn kept_order(walk: impl FnOnce(&mut dyn FnMut(Item))) -> Vec<Field> 
     }
   });
   order
+}
+
+/// The shape of a set whose walk is `items`: `Invalid` where its fields follow no branch of its syntax, where one holds
+/// a value that its syntax element cannot, or where one stands after a value that stops the reader, and `Malformed`
+/// where such a value is the last.
+pub(crate) fn set_shape(items: impl Fn(&mut dyn FnMut(Item))) -> Shape {
+  let (mut stopped, mut follows) = (false, true);
+  items(&mut |item| {
+    if item.present && item.role != Role::Run {
+      follows &= !stopped && item.value != Value::Impossible;
+      stopped |= item.value == Value::Stopping;
+    }
+  });
+  let shape = ordered(&kept_order(items));
+  match (follows, stopped) {
+    (false, _) => Shape::Invalid,
+    // A value that ends fields read alone, as a sub-layer's count of buffers, leaves none of them out.
+    (true, true) if shape != Shape::Invalid => Shape::Malformed,
+    (true, _) => shape,
+  }
 }

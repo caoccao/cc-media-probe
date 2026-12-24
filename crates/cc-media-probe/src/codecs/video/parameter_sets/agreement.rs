@@ -17,7 +17,7 @@
 
 //! The normalized fields that one sequence parameter set gives, and those on which the sets that the first picture
 //! could activate agree while no observed activation names the primary set (ITU-T H.264, section 7.4.1.2.1; ITU-T
-//! H.265, section 7.4.2.4.2; `api.md` section 11.5; R36). A field comes from the sets only where every candidate gives
+//! H.265, section 7.4.2.4.2; ITU-T H.266, section 7.4.3.4; `api.md` section 11.5; R36). A field comes from the sets only where every candidate gives
 //! the same value, so that copies with the same content agree; candidates that disagree on a field rule the sets out as
 //! its evidence, and the finding names it. A configuration record's declared values stand where the sets establish
 //! none.

@@ -26,12 +26,12 @@
 use super::access_unit::AccessUnit;
 use super::activation::Activation;
 use super::constants::CHARGE;
-use super::message::{MessageScan, Messages};
 use super::slice::SliceFields;
 use super::storage::Sets;
 use super::unit::UnitHeader;
 use crate::codecs::reading::{Fields, Record, Stop};
 use crate::codecs::video::parameter_sets::data_walk::{Beginning, ByteStream};
+use crate::codecs::video::parameter_sets::message::{Messages, ScannedMessages};
 use crate::codecs::video::parameter_sets::record::{FieldBytes, UnitWalk};
 use crate::codecs::video::parameter_sets::source::FromSets;
 use crate::codecs::video::parameter_sets::{built_from_sets, header_of_sets};
@@ -128,14 +128,12 @@ pub(crate) struct H265Header {
   /// What the walk read of the first picture's activation.
   pub(super) activation: Activation,
   /// The two messages of the stream's own prefix SEI NAL units, since the last end of the pictures that such messages
-  /// describe.
-  pub(super) messages: Messages,
+  /// describe, with the scan of the unit at the walk's place.
+  pub(super) messages: ScannedMessages,
   /// Those before the first such end, where one came: they describe the same pictures as the configuration record's,
   /// with which the details compare them, and like those count no more (the reviews of revisions 260 and 263 of plan
   /// Phase 4, task 9).
   pub(super) ended_messages: Option<Messages>,
-  /// The scan of the prefix SEI NAL unit at the walk's place, where it is within one.
-  pub(super) scan: Option<MessageScan>,
   /// The reading of the first coded slice's header, kept between calls, so that no byte is read twice.
   pub(super) slice: SliceFields,
   /// Where the walk is within its access unit.
@@ -183,7 +181,8 @@ impl H265Header {
   pub(super) fn end(&mut self, stage: Stage) {
     (self.stage, self.remaining, self.resume) = (stage, 0, 0);
     (self.judged, self.array, self.begun) = (None, (0, 0), FieldBytes::default());
-    (self.scan, self.passing, self.slice) = (None, None, SliceFields::default());
+    (self.passing, self.slice) = (None, SliceFields::default());
+    self.messages.leave();
     (self.unit, self.stream) = (AccessUnit::default(), ByteStream::default());
     self.beginning.anchored = false;
   }
@@ -202,7 +201,7 @@ impl Fields for H265Header {
   fn has_fields(&self) -> bool {
     self.record != H265ConfigurationRecordValues::default()
       || !self.read_no_set()
-      || !self.messages.is_empty()
+      || !self.messages.kept.is_empty()
       || self.slices > 0
       || self.activation.picture.is_some()
   }

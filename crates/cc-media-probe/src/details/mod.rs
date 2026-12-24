@@ -45,6 +45,7 @@ pub mod flac;
 mod format_details;
 pub mod h264;
 pub mod h265;
+pub mod h266;
 mod header;
 mod lists;
 #[cfg(feature = "serde")]
@@ -64,6 +65,7 @@ pub mod prores;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod shape;
 mod stored_value;
+pub mod supplemental;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod toy;
 pub mod truehd;
@@ -102,9 +104,13 @@ pub use h264::{
   H264ParameterSetOrigin, H264PictureParameterSetDetails, H264SequenceParameterSetDetails,
 };
 pub use h265::{
-  H265ActivationDetails, H265ConfigurationArrayDetails, H265ConfigurationRecordDetails, H265ContentLightLevelDetails,
-  H265Details, H265HypotheticalReferenceDecoderDetails, H265MasteringDisplayDetails, H265ParameterSetOrigin,
-  H265PictureParameterSetDetails, H265SequenceParameterSetDetails, H265SubLayerDetails, H265VideoParameterSetDetails,
+  H265ActivationDetails, H265ConfigurationArrayDetails, H265ConfigurationRecordDetails, H265Details,
+  H265HypotheticalReferenceDecoderDetails, H265ParameterSetOrigin, H265PictureParameterSetDetails,
+  H265SequenceParameterSetDetails, H265SubLayerDetails, H265VideoParameterSetDetails,
+};
+pub use h266::{
+  H266ActivationDetails, H266Details, H266PictureParameterSetDetails, H266SequenceParameterSetDetails,
+  H266VideoParameterSetDetails,
 };
 pub(crate) use lists::DetailLists;
 pub use motion_jpeg::{MotionJpegComponent, MotionJpegDetails};
@@ -119,6 +125,7 @@ pub use prores::ProResDetails;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use shape::Shape;
 pub use stored_value::StoredValue;
+pub use supplemental::{ContentLightLevelDetails, MasteringDisplayDetails};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 #[doc(hidden)]
 pub use toy::{ToyDetails, ToyUndecodedTitle};

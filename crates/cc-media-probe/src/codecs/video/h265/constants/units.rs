@@ -113,32 +113,6 @@ pub(crate) const FIVE_ONES: u8 = 0x1f;
 /// The value of a run of six reserved bits that the record sets to ones.
 pub(crate) const SIX_ONES: u8 = 0x3f;
 
-/// The first byte of `rbsp_trailing_bits( )` after whole bytes: the stop bit and the zero bits of its byte (section
-/// 7.3.2.11).
-pub(crate) const TRAILING_BYTE: u8 = 0x80;
-/// The byte of a `payloadType` or `payloadSize` that another follows (section 7.3.5).
-pub(crate) const EXTENDING_BYTE: u8 = 0xff;
-/// The bytes of `mastering_display_colour_volume( )` (section D.2.28).
-pub(crate) const MASTERING_DISPLAY_BYTES: usize = 24;
-/// The bytes of `content_light_level_info( )` (section D.2.35).
-pub(crate) const CONTENT_LIGHT_LEVEL_BYTES: usize = 4;
-/// `payloadType` 137, the mastering display colour volume (section D.2.1).
-pub(crate) const MASTERING_DISPLAY: u64 = 137;
-/// `payloadType` 144, the content light level information (section D.2.1).
-pub(crate) const CONTENT_LIGHT_LEVEL: u64 = 144;
-/// The units of a chromaticity coordinate of 1, each 0.00002 (section D.3.28).
-pub(crate) const CHROMATICITY_DENOMINATOR: u64 = 50_000;
-/// The units of a candela per square meter, each 0.0001 (section D.3.28).
-pub(crate) const LUMINANCE_DENOMINATOR: u64 = 10_000;
-/// The `display_primaries_x` and `white_point_x` that specify a coordinate; any other leaves it unknown.
-pub(crate) const X_COORDINATES: RangeInclusive<u32> = 5..=37_000;
-/// The `display_primaries_y` and `white_point_y` that specify a coordinate.
-pub(crate) const Y_COORDINATES: RangeInclusive<u32> = 5..=42_000;
-/// The `max_display_mastering_luminance` that specify a luminance.
-pub(crate) const MAXIMUM_LUMINANCES: RangeInclusive<u32> = 50_000..=100_000_000;
-/// The `min_display_mastering_luminance` that specify a luminance.
-pub(crate) const MINIMUM_LUMINANCES: RangeInclusive<u32> = 1..=50_000;
-
 /// `general_progressive_source_flag` among the 48 bits after the compatibility flags (section 7.3.3).
 pub(crate) const PROGRESSIVE_SOURCE: u64 = 1 << 47;
 /// `general_interlaced_source_flag`.

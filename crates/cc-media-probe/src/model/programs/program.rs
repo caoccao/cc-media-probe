@@ -17,7 +17,7 @@
 
 //! `Program` and `MapState`, a program of a multiplex (`api.md` section 6.11).
 
-use super::constants::{COMPLETE_NAME, INCOMPLETE_NAME};
+use super::constants::{COMPLETE_NAME, INCOMPLETE_NAME, NOT_FOUND_NAME};
 use crate::Seconds;
 use crate::form_record::form_record;
 use crate::model::{Identifier, Provenance};
@@ -66,6 +66,7 @@ form_record! {
   pairs = [
     duration with duration_provenance,
   ];
+  check = Program::check_form;
 }
 
 impl Program {
@@ -111,26 +112,50 @@ impl Program {
     self.duration_provenance.as_ref()
   }
 
-  /// Whether the program's map of streams was read in full.
+  /// Whether the program's map of streams was read in full, cut short or never found.
   #[must_use]
   pub fn map_state(&self) -> &MapState {
     &self.map_state
   }
+
+  /// Whether a program whose map was not found holds nothing that only the map gives (`api.md` section 6.11): its
+  /// streams, the stream of its clock reference, and a duration, which its streams give (the review of revision 265
+  /// of the plan).
+  #[cfg(feature = "serde")]
+  fn check_form(&self) -> Result<(), &'static str> {
+    let given_by_the_map =
+      !self.streams.is_empty() || self.clock_reference_identifier.is_some() || self.duration.is_some();
+    if matches!(self.map_state, MapState::NotFound) && given_by_the_map {
+      Err(super::constants::NOT_FOUND_MESSAGE)
+    } else {
+      Ok(())
+    }
+  }
+
+  /// Whether the state of the program's map leaves the discovery of streams incomplete: a map cut short or never
+  /// found can declare streams that the report lacks. A state of a newer version is not checked.
+  #[cfg(feature = "serde")]
+  pub(crate) fn lacks_streams(&self) -> bool {
+    matches!(self.map_state, MapState::Incomplete | MapState::NotFound)
+  }
 }
 
 string_enumeration! {
-  /// Whether a program's map of streams was read in full. `Program` shows an example.
+  /// Whether a program's map of streams was read in full. `Program` shows an example. A state other than `Complete`
+  /// leaves the discovery of streams incomplete, since the map can declare streams that the report lacks.
   ///
   /// ```
   /// use cc_media_probe::model::MapState;
   ///
-  /// assert_eq!(MapState::Incomplete.as_str(), "incomplete");
+  /// assert_eq!(MapState::NotFound.as_str(), "not_found");
   /// ```
   MapState {
     /// The map was read in full.
     Complete => COMPLETE_NAME,
-    /// The map was cut short.
+    /// The map was cut short; the program holds the streams of the part that was read.
     Incomplete => INCOMPLETE_NAME,
+    /// The input lists the program and its map was never seen, so that the program holds no stream.
+    NotFound => NOT_FOUND_NAME,
   }
 }
 
@@ -164,5 +189,6 @@ mod tests {
     assert_eq!(program.duration_provenance(), Some(&Provenance::Derived));
     assert_eq!(program.map_state(), &MapState::Complete);
     assert_eq!(MapState::Incomplete.as_str(), "incomplete");
+    assert_eq!(MapState::NotFound.as_str(), "not_found");
   }
 }

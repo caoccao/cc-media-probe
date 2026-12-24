@@ -24,8 +24,8 @@
 use super::constants::{
   AV1_CODEC_STRING_ELEMENTS, AV1_CODEC_STRING_ENTRY, AV1_CONFIGURATION_RECORD, AV1_ROUTES, CODE_SEPARATOR,
   H264_BIT_DEPTHS, H264_CODEC_STRING_DIGITS, H264_LINKED_TRACK, H264_RECORD_WITH_SAMPLE, H264_ROUTES, H265_BIT_DEPTHS,
-  H265_RECORD_WITH_SAMPLE, H265_ROUTES, MPEG_VIDEO_ROUTES, SAMPLE_LENGTH_SIZE, VIDEO_BIT_DEPTHS,
-  VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
+  H265_RECORD_WITH_SAMPLE, H265_ROUTES, H266_BIT_DEPTHS, H266_ROUTES, MPEG_VIDEO_ROUTES, SAMPLE_LENGTH_SIZE,
+  VIDEO_BIT_DEPTHS, VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
 };
 use super::encoding::decode_context;
 use super::record_with_sample::{Joined, joined_or_routed};
@@ -36,6 +36,7 @@ use crate::codecs::reading::{Mapped, Parser as RecordParser};
 use crate::codecs::video::av1::{self, Av1Header};
 use crate::codecs::video::h264::{self, CODEC_STRING_ENTRIES, H264Header, codec_string as h264_codec_string};
 use crate::codecs::video::h265::{self, H265Header};
+use crate::codecs::video::h266::H266Header;
 use crate::codecs::video::mpeg_video::MpegVideoHeader;
 use crate::codecs::video::vp_header::{Format, VpFrame, VpHeader, codec_string};
 use crate::codecs::video::vp8::Vp8Frame;
@@ -127,6 +128,12 @@ pub fn h265_codec(input: &[u8]) -> Reached {
   joined_or_routed(input, Parser::H265Codec, &h265_joined(), H265_ROUTES)
 }
 
+/// Runs H.266, a start-code byte stream.
+#[must_use]
+pub fn h266_codec(input: &[u8]) -> Reached {
+  routed::<H266Header>(input, Parser::H266Codec, H266_ROUTES, h266_holds)
+}
+
 /// Runs `input` through the reader of `Frame`'s codec, a frame in a packet or a box, and checks its codecs string.
 fn family<Frame: VpFrame>(input: &[u8], parser: Parser) -> Reached {
   let reached = routed::<VpHeader<Frame>>(input, parser, VP_ROUTES, video_holds::<Frame>);
@@ -209,6 +216,12 @@ fn h265_holds(mapped: &Mapped, ending: &Assembled<H265Header, ()>, _parser: Pars
     return false;
   };
   details.fits_status(&ending.status()) && picture_holds(mapped, &H265_BIT_DEPTHS)
+}
+
+/// What the mapping of an H.266 header holds, as an H.265 one's does.
+fn h266_holds(mapped: &Mapped, ending: &Assembled<H266Header, ()>, _parser: Parser) -> bool {
+  matches!(&mapped.details, CodecDetails::H266(details) if details.fits_status(&ending.status()))
+    && picture_holds(mapped, &H266_BIT_DEPTHS)
 }
 
 /// What the mapping of an H.264 header holds: the details fit the header's status and are H.264's, no audio field is

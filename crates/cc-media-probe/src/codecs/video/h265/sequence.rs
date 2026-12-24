@@ -25,7 +25,7 @@
 //! there.
 
 use super::constants::{ORDER_COUNT_BITS, RANGE_EXTENSION_FLAGS};
-use super::profile::{ordering, profile_tier_level, within_sub_layers};
+use super::profile::{ordering, profile_tier_level};
 use super::runs::{ReferenceSet, scaling_lists};
 use super::usability::usability;
 use crate::codecs::video::parameter_sets::rbsp::{Halt, Rbsp};
@@ -33,7 +33,7 @@ use crate::codecs::video::parameter_sets::reading::Reading;
 use crate::details::h265::H265SequenceParameterSetFields;
 use crate::details::h265::constants::{
   EXTENSION_RESERVED_BITS, FOUR_FOUR_FOUR, LARGEST_ORDER_COUNT_BITS_MINUS_FOUR, MOST_LONG_TERM_PICTURES,
-  MOST_SHORT_TERM_SETS, SAMPLE_DEPTH_BITS, SUB_LAYER_COUNT_BITS, VIDEO_IDENTIFIER_BITS,
+  MOST_SHORT_TERM_SETS, SAMPLE_DEPTH_BITS, VIDEO_IDENTIFIER_BITS,
 };
 use crate::details::h265::layout::sequence_items;
 use crate::details::parameter_sets::Decimal;
@@ -66,8 +66,7 @@ pub(super) fn sequence(rbsp: &mut Rbsp<'_>, fields: &mut Sequence) -> Result<(),
   reading.fields.video_parameter_set_identifier = Some(Decimal(identifier));
   reading.room()?;
   // sps_max_sub_layers_minus1
-  let sub_layers = reading.bits(SUB_LAYER_COUNT_BITS, |fields| &mut fields.maximum_sub_layers_minus_one)?;
-  let sub_layers = within_sub_layers(sub_layers)?;
+  let sub_layers = reading.sublayers(|fields| &mut fields.maximum_sub_layers_minus_one)?;
   reading.flag(|fields| &mut fields.temporal_identifier_nesting_flag)?; // sps_temporal_id_nesting_flag
   profile_tier_level(&mut reading, sub_layers)?;
   reading.identifier(|fields| &mut fields.sequence_parameter_set_identifier)?; // sps_seq_parameter_set_id

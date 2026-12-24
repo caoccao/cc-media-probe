@@ -15,13 +15,14 @@
 * limitations under the License.
 */
 
-//! The fields of a parameter set of ITU-T H.264 (section 7.3.2) or ITU-T H.265 (section 7.3.2) as they are read, which
-//! the readers of every kind of set share (R36): each value is kept where its slot puts it, and then the bits before
+//! The fields of a parameter set of ITU-T H.264, ITU-T H.265 or ITU-T H.266 (section 7.3.2 of each) as they are read,
+//! which the readers of every kind of set share (R36): each value is kept where its slot puts it, and then the bits before
 //! the payload's stop bit must hold the fewest that the fields not read take along the set's branch
 //! (`details::parameter_sets::layout`; plan section 7.4, "Malformed").
 
 use super::rbsp::{Halt, Rbsp};
 use crate::details::parameter_sets::Decimal;
+use crate::details::parameter_sets::constants::{LARGEST_SUBLAYERS_MINUS_ONE, SUBLAYER_COUNT_BITS};
 
 /// The fields of a parameter set as they are read, with the payload that they come from.
 pub(crate) struct Reading<'reading, 'bytes, Fields> {
@@ -31,6 +32,19 @@ pub(crate) struct Reading<'reading, 'bytes, Fields> {
   pub(crate) fields: &'reading mut Fields,
   /// The fewest bits that the fields of a record not read take.
   pub(crate) fewest: &'reading dyn Fn(&Fields) -> u64,
+}
+
+/// Reads the set of `rbsp` with `read` and gives `take` its fields, all of them or those that its bytes or its fault
+/// let it have.
+pub(crate) fn read_fields<Fields: Default>(
+  mut rbsp: Rbsp<'_>,
+  read: impl FnOnce(&mut Rbsp<'_>, &mut Fields) -> Result<(), Halt>,
+  take: impl FnOnce(Fields),
+) -> Result<(), Halt> {
+  let mut fields = Fields::default();
+  let result = read(&mut rbsp, &mut fields);
+  take(fields);
+  result
 }
 
 impl<Fields> Reading<'_, '_, Fields> {
@@ -65,6 +79,14 @@ impl<Fields> Reading<'_, '_, Fields> {
   pub(crate) fn unsigned(&mut self, slot: fn(&mut Fields) -> &mut Option<u32>) -> Result<u32, Halt> {
     let value = self.rbsp.unsigned()?;
     self.kept(value, slot)
+  }
+
+  /// The temporal sublayers of a set less 1, kept where `slot` puts them, malformed beyond 6.
+  pub(crate) fn sublayers(&mut self, slot: fn(&mut Fields) -> &mut Option<u8>) -> Result<u8, Halt> {
+    let value = self.bits(SUBLAYER_COUNT_BITS, slot)?;
+    Some(value)
+      .filter(|&value| value <= LARGEST_SUBLAYERS_MINUS_ONE)
+      .ok_or(Halt::Malformed)
   }
 
   /// An `se(v)`, kept where `slot` puts it.

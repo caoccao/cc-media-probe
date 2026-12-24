@@ -21,11 +21,11 @@
 //! they start, once the bits after that hold them at their fewest and the unit's last bytes are some that a NAL unit
 //! holds (section 7.4.2).
 
-use super::profile::{ordering, profile_tier_level, within_sub_layers};
+use super::profile::{ordering, profile_tier_level};
 use crate::codecs::video::parameter_sets::rbsp::{Halt, Rbsp};
 use crate::codecs::video::parameter_sets::reading::Reading;
 use crate::details::h265::H265VideoParameterSetFields;
-use crate::details::h265::constants::{LAYER_BITS, RESERVED_ONES_BITS, SUB_LAYER_COUNT_BITS, VIDEO_IDENTIFIER_BITS};
+use crate::details::h265::constants::{LAYER_BITS, RESERVED_ONES_BITS, VIDEO_IDENTIFIER_BITS};
 use crate::details::h265::layout::video_items;
 use crate::details::parameter_sets::Decimal;
 use crate::details::parameter_sets::constants::TICK_BITS;
@@ -53,8 +53,7 @@ pub(super) fn video(rbsp: &mut Rbsp<'_>, fields: &mut Video) -> Result<(), Halt>
   reading.flag(|fields| &mut fields.base_layer_available_flag)?; // vps_base_layer_available_flag
   reading.bits(LAYER_BITS, |fields| &mut fields.maximum_layers_minus_one)?; // vps_max_layers_minus1
   // vps_max_sub_layers_minus1
-  let sub_layers = reading.bits(SUB_LAYER_COUNT_BITS, |fields| &mut fields.maximum_sub_layers_minus_one)?;
-  let sub_layers = within_sub_layers(sub_layers)?;
+  let sub_layers = reading.sublayers(|fields| &mut fields.maximum_sub_layers_minus_one)?;
   reading.flag(|fields| &mut fields.temporal_identifier_nesting_flag)?; // vps_temporal_id_nesting_flag
   reading.bits(RESERVED_ONES_BITS, |fields| &mut fields.reserved_ones)?; // vps_reserved_0xffff_16bits
   profile_tier_level(&mut reading, sub_layers)?;

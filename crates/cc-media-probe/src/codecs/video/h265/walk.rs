@@ -41,8 +41,9 @@
 //! starts afresh.
 
 use super::activation::{Activation, resolve};
-use super::constants::{FIRST_SLICE_SEGMENT, SUPPLEMENTAL_MESSAGE, TEMPORAL_IDENTIFIER, UNIT_HEADER_BYTES, UNIT_ORDER};
-use super::message::MessageScan;
+use super::constants::{
+  FIRST_SLICE_SEGMENT, MESSAGE_FINDINGS, SUPPLEMENTAL_MESSAGE, TEMPORAL_IDENTIFIER, UNIT_HEADER_BYTES, UNIT_ORDER,
+};
 use super::parser::{Format, H265Header, Stage};
 use super::record::fewest_unit;
 use super::slice::SliceFields;
@@ -111,7 +112,7 @@ impl H265Header {
         self.slices = self.slices.saturating_add(1);
         self.end_messages();
       }
-      Kind::Supplemental => self.scan = Some(MessageScan::after(self.messages)),
+      Kind::Supplemental => self.messages.begin(),
       Kind::Other => {}
       Kind::Video | Kind::Sequence | Kind::Picture => {
         self.start_holding(record, unit);
@@ -164,8 +165,8 @@ impl H265Header {
   /// Ends the pictures that the messages before the walk's place describe, whose findings stand, as those of the units
   /// that held them do (the review of revision 263 of plan Phase 4, task 9).
   fn end_messages(&mut self) {
-    let (ended, sets) = (std::mem::take(&mut self.messages), &mut self.sets);
-    ended.findings(&mut |finding| sets.warn(finding));
+    let (ended, sets) = (std::mem::take(&mut self.messages.kept), &mut self.sets);
+    ended.findings(&MESSAGE_FINDINGS, &mut |finding| sets.warn(finding));
     self.ended_messages.get_or_insert(ended);
   }
 
@@ -231,7 +232,7 @@ impl H265Header {
       Kind::Supplemental | Kind::Other => {
         (self.passing, self.remaining) = (Some(unit_header), payload);
         self.stage = if kind == Kind::Supplemental {
-          self.scan = Some(MessageScan::after(self.messages));
+          self.messages.begin();
           Stage::Message
         } else {
           Stage::Passing
@@ -253,9 +254,7 @@ impl H265Header {
         return self.exhausted(record);
       };
       self.remaining = self.remaining.saturating_sub(1);
-      if let Some(scan) = &mut self.scan {
-        scan.read(byte);
-      }
+      self.messages.hold(byte);
     }
     self.resume = record.resume_offset();
     Ok(())
@@ -269,14 +268,6 @@ impl H265Header {
     }
     self.passed_end();
     self.stage = Stage::Between;
-  }
-
-  /// Takes the messages that `scan` read, and the finding of a unit whose syntax they broke, as `faulty` says.
-  fn take_messages(&mut self, scan: &MessageScan, faulty: bool) {
-    self.messages = scan.messages();
-    if faulty {
-      self.sets.warn(SUPPLEMENTAL_MESSAGE);
-    }
   }
 }
 
@@ -335,29 +326,19 @@ impl DataWalk for H265Header {
 
   /// The bytes of a prefix SEI NAL unit, whose messages stand as soon as they hold.
   fn passed_byte(&mut self, zeros: u8, byte: u8) {
-    let Some(mut scan) = self.scan else {
-      return;
-    };
-    let mut settled = false;
-    for byte in std::iter::repeat_n(0, usize::from(zeros)).chain([byte]) {
-      settled |= scan.read(byte);
-    }
-    self.scan = Some(scan);
-    if settled {
-      self.take_messages(&scan, scan.faulty());
-    }
+    let faulty = self.messages.read(zeros, byte);
+    self.sets.warn_where(faulty, SUPPLEMENTAL_MESSAGE);
   }
 
   fn passed_end(&mut self) {
-    if let Some(scan) = self.scan.take() {
-      self.take_messages(&scan, !scan.ends());
-    }
+    let faulty = self.messages.end();
+    self.sets.warn_where(faulty, SUPPLEMENTAL_MESSAGE);
   }
 
   /// A prefix SEI NAL unit keeps the messages that hold before the fault, and nothing after it counts.
   fn passed_fault(&mut self) -> Result<(), Stop> {
     self.passing.ok_or(Stop::Malformed)?;
-    self.scan = None;
+    self.messages.leave();
     self.sets.warn(SUPPLEMENTAL_MESSAGE);
     Ok(())
   }

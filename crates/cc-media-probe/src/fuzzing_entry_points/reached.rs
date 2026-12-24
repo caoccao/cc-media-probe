@@ -72,6 +72,8 @@ pub enum Parser {
   H264Codec,
   /// The H.265 configuration record and parameter set parser.
   H265Codec,
+  /// The H.266 parameter set parser.
+  H266Codec,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

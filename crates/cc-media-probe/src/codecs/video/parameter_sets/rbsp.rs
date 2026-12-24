@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 
-//! ITU-T H.264, sections 7.2, 7.3.1, 7.3.2.11, 7.4.1 and 9.1, and ITU-T H.265, sections 7.2, 7.3.1.1, 7.3.2.11, 7.4.2
-//! and 9.2, which write it alike (the sections below are H.264's): the raw byte sequence payload of a parameter set's
+//! ITU-T H.264, sections 7.2, 7.3.1, 7.3.2.11, 7.4.1 and 9.1, ITU-T H.265, sections 7.2, 7.3.1.1, 7.3.2.11, 7.4.2 and
+//! 9.2, and ITU-T H.266, sections 7.2, 7.3.1.1, 7.3.2.16, 7.4.2 and 9.2, which write it alike (the sections below are H.264's): the raw byte sequence payload of a parameter set's
 //! NAL unit, read bit by bit with each `emulation_prevention_three_byte` skipped and the byte sequences that a NAL unit
 //! may not hold refused, by the bit reader that detection shares. A unit whose end is known, by its stated length, the
 //! next start code or a packet's end, ends its syntax at its `rbsp_stop_one_bit`, the last bit of 1 of its payload,
@@ -333,11 +333,24 @@ impl<'bytes> Rbsp<'bytes> {
   }
 
   /// Whether the bits before the stop bit leave room for `fewest` more bits, the fewest that the rest of the set takes.
+  /// No unit holds the `u64::MAX` bits that a layout gives where the fields read contradict a size that the set states,
+  /// so that a unit that the end of a stream cut is malformed there too.
   pub(crate) fn room(&self, fewest: u64) -> Result<(), Halt> {
     match self.stop {
       Some(stop) if self.bits.position().saturating_add(fewest) > stop => Err(Halt::Malformed),
+      None if fewest == u64::MAX => Err(Halt::Malformed),
       _ => Ok(()),
     }
+  }
+
+  /// The bits read so far, without those of emulation prevention bytes.
+  pub(crate) fn position(&self) -> u64 {
+    self.bits.position()
+  }
+
+  /// The bits from the next to the end of its byte, none at the start of one.
+  pub(crate) fn unaligned(&self) -> u32 {
+    self.bits.remainder().unread()
   }
 
   /// `more_rbsp_data()`: whether bits of the syntax come before the stop bit; unknown where the end of a stream cut the

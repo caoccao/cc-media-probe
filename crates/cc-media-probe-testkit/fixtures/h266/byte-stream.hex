@@ -1,0 +1,77 @@
+description: H.266 byte stream of an access unit delimiter, a video, a sequence and a picture parameter set of a progressive Main 10 stream of 1920 by 1080 pictures at 30000/1001 a second, its mastering display and content light level, a picture header and the start of the first slice
+source: ITU-T H.266 Annex B, 7.3.1.2, 7.3.2.3, 7.3.2.4, 7.3.2.5, 7.3.2.7 to 7.3.2.9, 7.3.3.1, 7.3.4, 7.3.5, 7.3.7 and 7.3.10; ITU-T H.274 sections 7.2, 8.9 and 8.10
+target: h266_codec
+representation: h266_byte_stream
+context: 00000000b6
+outcome: parsed
+length: 182
+---
+## itu-t-h-266 section B.2.1: a coded video sequence's NAL units, each behind a start code
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+00 a1                   # nuh_layer_id 0, nal_unit_type 20 (AUD_NUT), nuh_temporal_id_plus1 1
+88                      # aud_irap_or_gdr_flag 1, aud_pic_type 0, rbsp_trailing_bits( )
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+00 71                   # nuh_layer_id 0, nal_unit_type 14 (VPS_NUT), nuh_temporal_id_plus1 1
+20                      # vps_video_parameter_set_id 2, two independent layers of two sublayers, one highest sublayer for all
+4e 00 30 00             # vps_layer_id[ i ] 0 and 1, vps_each_layer_is_an_ols_flag 1, vps_num_ptls_minus1 0 and the alignment
+02 43                   # profile_tier_level( ): Main 10 in the Main tier, general_level_idc 67, level 4.1
+80                      # ptl_frame_only_constraint_flag 1, one layer, gci_present_flag 0 and its alignment
+80 40                   # ptl_sublayer_level_present_flag[ 0 ] 1 and sublayer_level_idc[ 0 ] 64
+01 00 01 02 03          # one sub-profile, general_sub_profile_idc[ 0 ] 0x00010203
+40                      # vps_extension_flag 0 and rbsp_trailing_bits( )
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+00 79                   # nuh_layer_id 0, nal_unit_type 15 (SPS_NUT), nuh_temporal_id_plus1 1
+12                      # sps_seq_parameter_set_id 1, sps_video_parameter_set_id 2
+2d                      # two sublayers, sps_chroma_format_idc 1, coding tree units of 128 samples, sps_ptl_dpb_hrd_params_present_flag 1
+02 43                   # profile_tier_level( ): Main 10 in the Main tier, general_level_idc 67, level 4.1
+80                      # ptl_frame_only_constraint_flag 1, one layer, gci_present_flag 0 and its alignment
+80 40                   # ptl_sublayer_level_present_flag[ 0 ] 1 and sublayer_level_idc[ 0 ] 64
+01 00 01 02 03          # one sub-profile, general_sub_profile_idc[ 0 ] 0x00010203
+40 07 81                # sps_ref_pic_resampling_enabled_flag 1 without a change of the size; 1920 luma samples across
+00 22 0f                # 1088 down, sps_conf_win_bottom_offset 4
+96 a7 88 02             # two independent subpictures: sps_subpic_width_minus1[ 0 ] 7, sps_subpic_height_minus1[ 0 ] 8, sps_subpic_ctu_top_left_x[ 1 ] 8, y 0; sps_subpic_id_len_minus1 3
+1a 80                   # sps_bitdepth_minus8 2, entry points, order counts of 8 bits, no extra header bytes
+18                      # dpb_parameters( ) of the highest sublayer: 5, 4 and 0
+bd 11                   # luma coding blocks of 4 samples, the intra partitions of luma
+ba 21                   # a tree of its own for chroma, its partitions
+1a 21 49                # the inter partitions, transforms of 64 samples
+93                      # transform skip of 32 samples, BDPCM, explicit intra transforms, the secondary transform
+b8 4d 9e 44             # joint chroma residuals, one chroma quantization table of 3 points
+67                      # SAO, ALF, CCALF, LMCS, no weights, long-term pictures, no prediction between layers
+e4 26 88 44             # one list in the first direction: ltrp_in_header_flag 0, short-term pictures at 8 before and 8 after
+52 08                   # one in the second: a long-term picture, rpls_poc_lsb_lt 32, of 8 bits
+1e                      # temporal and subblock vectors, AMVR, BDOF, SMVD, DMVR and MMVD
+d7 f7                   # six merge candidates, SBT, affine motion with its flags, BCW, CIIP, GPM of 5 candidates
+5f                      # ISP, MRL, MIP and CCLM, sps_chroma_horizontal_collocated_flag 1; no palette, sps_min_qp_prime_ts 0, no IBC, no LADF
+91                      # no scaling lists, dependent quantization, no virtual boundaries; sps_timing_hrd_params_present_flag 1
+20 00 00 7d 20 00 1d 4c # num_units_in_tick 1001, time_scale 60000
+10 47                   # NAL HRD parameters without decoding units: bit_rate_scale 2, cpb_size_scale 3, one buffer
+28 00 13 88 00 03 0d    # the highest sublayer: a rate fixed at 2 ticks a picture, its buffer of 40 Mbit/s
+42 60                   # frames; sps_vui_payload_size_minus1 5 and the alignment before vui_payload( )
+bc                      # progressive source, not packed, not projected; vui_aspect_ratio_constant_flag 1, vui_aspect_ratio_idc 1
+05 09 10 09             # no overscan; vui_colour_primaries 9, vui_transfer_characteristics 16, vui_matrix_coeffs 9, limited range
+5c                      # vui_chroma_sample_loc_type_frame 2; vui_payload_bit_equal_to_one and zero bits
+40                      # sps_extension_flag 0, rbsp_trailing_bits( )
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+00 81                   # nuh_layer_id 0, nal_unit_type 16 (PPS_NUT), nuh_temporal_id_plus1 1
+0c                      # pps_pic_parameter_set_id 3, pps_seq_parameter_set_id 1
+40 07 81 00 22          # 1920 by 1088 luma samples, no windows of its own
+08                      # pps_no_pic_partition_flag 1, one reference picture active
+98                      # no weights or wraparound, pps_init_qp_minus26 0, pps_cu_qp_delta_enabled_flag 1
+60 80                   # no extensions, rbsp_trailing_bits( )
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+00 b9                   # nuh_layer_id 0, nal_unit_type 23 (PREFIX_SEI_NUT), nuh_temporal_id_plus1 1
+89 18                   # payloadType 137, payloadSize 24
+33 c2 86 c4             # mdcv_display_primaries_x[ 0 ] 13250, mdcv_display_primaries_y[ 0 ] 34500, green
+1d 4c 0b b8             # 7500 and 3000, blue
+84 d0 3e 80             # 34000 and 16000, red
+3d 13 40 42             # mdcv_white_point_x 15635, mdcv_white_point_y 16450
+00 98 96 80 00 00 03 00 32 # mdcv_max_display_mastering_luminance 10000000, mdcv_min_display_mastering_luminance 50, with emulation prevention bytes
+90 04 03 e8 01 90       # payloadType 144, payloadSize 4; clli_max_content_light_level 1000, clli_max_pic_average_light_level 400
+80                      # rbsp_trailing_bits( )
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+00 99                   # nuh_layer_id 0, nal_unit_type 19 (PH_NUT), nuh_temporal_id_plus1 1
+82 00 40                # ph_gdr_or_irap_pic_flag 1, a reference picture, no GDR, no inter slices, ph_pic_parameter_set_id 3; ph_pic_order_cnt_lsb 0 and the bits after it
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+00 41                   # nuh_layer_id 0, nal_unit_type 8 (IDR_N_LP), nuh_temporal_id_plus1 1
+2c                      # sh_picture_header_in_slice_header_flag 0, then bits that the reader leaves

@@ -90,6 +90,8 @@ details_enumeration! {
     H264(crate::details::H264Details) => crate::codec::H264_NAME,
     /// An H.265 codec header.
     H265(crate::details::H265Details) => crate::codec::H265_NAME,
+    /// An H.266 codec header, read from a start-code byte stream (plan Phase 4, task 9).
+    H266(crate::details::H266Details) => crate::codec::H266_NAME,
   }
 }
 
@@ -127,6 +129,7 @@ impl CodecDetails {
           | (CodecDetails::Ffv1(_), Some(Codec::Ffv1))
           | (CodecDetails::H264(_), Some(Codec::H264))
           | (CodecDetails::H265(_), Some(Codec::H265))
+          | (CodecDetails::H266(_), Some(Codec::H266))
       )
       || matches!(
         (self, codec),
@@ -162,6 +165,7 @@ impl CodecDetails {
       CodecDetails::Ffv1(value) => value.fits_status(status),
       CodecDetails::H264(value) => value.fits_status(status),
       CodecDetails::H265(value) => value.fits_status(status),
+      CodecDetails::H266(value) => value.fits_status(status),
       CodecDetails::Unrecognized(_) => true,
     }
   }

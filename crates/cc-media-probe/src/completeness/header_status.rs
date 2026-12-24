@@ -68,8 +68,8 @@ impl HeaderStatus {
   }
 
   /// Why the header fell short, for the states that are not final: the input's end, a limit by name, an
-  /// unavailable range, a disabled feature, a damaged structure or, in the partial report of an error, the source that
-  /// failed.
+  /// unavailable range, a disabled feature, a damaged structure, a companion that holds the header and was not read or,
+  /// in the partial report of an error, the source that failed.
   #[must_use]
   pub fn reason(&self) -> Option<&Reason> {
     self.reason.as_ref()
@@ -95,7 +95,9 @@ impl HeaderStatus {
   /// `range_unavailable` or `source_failed`, and for the second `feature_disabled` naming `zlib` too, where the rest of
   /// the header lies in compressed bytes (the maintainer's choice at the review of revision 242 of plan Phase 4, task
   /// 8); for `malformed`, `damaged_structure`; for `compression_unavailable`
-  /// none, or `feature_disabled` naming `zlib`; and for `not_attempted` none, or `source_failed`. A reason, a
+  /// none, or `feature_disabled` naming `zlib`; and for `not_attempted` none, or `source_failed`. For the two cuts
+  /// and `not_attempted` it can be a companion's reason too, where the header lies in a companion that was not read
+  /// (the maintainer's choice at the review of revision 265 of the plan). A reason, a
   /// feature, an identification or a state of a newer version is not checked. As the maintainer chose at the seventh
   /// review of that part, the limit that the reason of a known state names can stop the headers (`Limit::can_stop`).
   #[cfg(feature = "serde")]
@@ -103,6 +105,7 @@ impl HeaderStatus {
     use super::{Feature, ReasonKind};
     let kind = self.reason.as_ref().map(Reason::kind);
     let newer = matches!(kind, Some(ReasonKind::Unrecognized(_)));
+    let companions = self.reason.as_ref().is_some_and(Reason::is_a_companions);
     let feature = self.reason.as_ref().and_then(Reason::feature);
     let inflating = matches!(kind, Some(ReasonKind::FeatureDisabled))
       && matches!(feature, Some(Feature::Zlib | Feature::Unrecognized(_)));
@@ -111,6 +114,7 @@ impl HeaderStatus {
       HeaderState::Identified => kind.is_none() && self.identification.is_some(),
       HeaderState::NotFoundWithinBudget | HeaderState::PartiallyParsedForLackOfBytes => {
         newer
+          || companions
           || (inflating && self.state == HeaderState::PartiallyParsedForLackOfBytes)
           || matches!(
             kind,
@@ -124,7 +128,9 @@ impl HeaderStatus {
       }
       HeaderState::Malformed => newer || matches!(kind, Some(ReasonKind::DamagedStructure)),
       HeaderState::CompressionUnavailable => kind.is_none() || newer || inflating,
-      HeaderState::NotAttempted => kind.is_none() || newer || matches!(kind, Some(ReasonKind::SourceFailed)),
+      HeaderState::NotAttempted => {
+        kind.is_none() || newer || companions || matches!(kind, Some(ReasonKind::SourceFailed))
+      }
       HeaderState::Unrecognized(_) => return Ok(()),
     };
     let identified = matches!(self.state, HeaderState::Identified);

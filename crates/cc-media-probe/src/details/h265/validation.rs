@@ -50,7 +50,7 @@ use super::constants::{
 #[cfg(feature = "serde")]
 use super::layout::{decoder_items, sub_layer_items};
 use super::layout::{picture_items, sequence_items, video_items};
-use super::resolution::{Links, links};
+use super::resolution::links;
 #[cfg(feature = "serde")]
 use super::{H265ConfigurationArrayValues, H265SubLayerValues};
 use super::{
@@ -60,30 +60,13 @@ use super::{
 };
 use crate::details::Shape;
 use crate::details::ordered::{Field, ordered};
+use crate::details::parameter_sets::activation::Links;
+#[cfg(feature = "serde")]
+use crate::details::parameter_sets::layout::Item;
 #[cfg(feature = "serde")]
 use crate::details::parameter_sets::layout::Walk;
-use crate::details::parameter_sets::layout::{Item, Role, Value};
-use crate::details::parameter_sets::order::{kept_order, record_first};
-
-/// The shape of a set whose walk is `items`: `Invalid` where its fields follow no branch of its syntax, where one holds
-/// a value that its syntax element cannot, or where one stands after a value that stops the reader, and `Malformed`
-/// where such a value is the last.
-fn set_shape(items: impl Fn(&mut dyn FnMut(Item))) -> Shape {
-  let (mut stopped, mut follows) = (false, true);
-  items(&mut |item| {
-    if item.present && item.role != Role::Run {
-      follows &= !stopped && item.value != Value::Impossible;
-      stopped |= item.value == Value::Stopping;
-    }
-  });
-  let shape = ordered(&kept_order(items));
-  match (follows, stopped) {
-    (false, _) => Shape::Invalid,
-    // A value that ends fields read alone, as a sub-layer's count of buffers, leaves none of them out.
-    (true, true) if shape != Shape::Invalid => Shape::Malformed,
-    (true, _) => shape,
-  }
-}
+use crate::details::parameter_sets::order::{record_first, set_shape};
+use crate::details::parameter_sets::sets::ListedSets;
 
 /// Whether the sub-layers of `decoder`, no more than `most`, each hold their first field, and stand beside its own.
 fn decoder_stands(decoder: &H265HypotheticalReferenceDecoderValues, most: usize) -> bool {
@@ -210,16 +193,13 @@ fn record_order(values: &H265ConfigurationRecordValues) -> Option<Vec<Field>> {
 }
 
 /// One kind of parameter set of the details: the `nal_unit_type` of its arrays, the sets that the record gave, whether
-/// they come before the stream's own, and whether each of them is whole, the shape of each set kept, the sets omitted,
-/// and the most that the details keep.
+/// they come before the stream's own, and whether each of them is whole, and the sets listed.
 struct Sets {
   unit_type: u8,
   recorded: usize,
   record_first: bool,
   recorded_whole: bool,
-  shapes: Vec<Shape>,
-  omitted: Option<u32>,
-  most: usize,
+  listed: ListedSets,
 }
 
 impl Sets {
@@ -241,24 +221,13 @@ impl Sets {
       recorded: origins.iter().filter(|&&recorded| recorded).count(),
       record_first: record_first(origins.into_iter()),
       recorded_whole,
-      shapes,
-      omitted,
-      most,
+      listed: ListedSets { shapes, omitted, most },
     }
   }
 
-  /// Whether the sets stand: the record's first, as many as the details keep, one omitted, counted only where one was,
-  /// beside as many, all of them whole, since it was read after them, and each whole but the last, which can be cut,
-  /// malformed, or, where its first bytes already break the syntax of a NAL unit, without any field.
+  /// Whether the sets stand, the record's first.
   fn stand(&self) -> bool {
-    let whole = |shape: &Shape| *shape == Shape::Complete;
-    let last = self.shapes.last().is_none_or(|shape| *shape != Shape::Invalid);
-    let full = self.shapes.len() == self.most && self.shapes.last().is_none_or(whole);
-    self.record_first
-      && self.shapes.len() <= self.most
-      && self.omitted.is_none_or(|omitted| omitted > 0 && full)
-      && self.shapes.iter().rev().skip(1).all(whole)
-      && last
+    self.record_first && self.listed.stand()
   }
 }
 
@@ -294,7 +263,7 @@ pub(super) fn shape(details: &H265Details, values: &H265Values) -> Shape {
     ),
   ];
   let record = H265ConfigurationRecordDetails::fields_of(details.configuration_record());
-  let shapes = || kinds.iter().flat_map(|sets| &sets.shapes);
+  let shapes = || kinds.iter().flat_map(|sets| &sets.listed.shapes);
   let arrays = details.configuration_arrays().len();
   let read = shapes().next().is_some() || messages(details);
   let activated = details.activation().is_some();
@@ -361,12 +330,12 @@ fn units(details: &H265Details, unit_type: u8) -> usize {
 fn beyond_record(details: &H265Details, record: Option<&H265ConfigurationRecordValues>, kinds: &[Sets]) -> bool {
   let compared = record.is_some_and(|record| record.configuration_version == Some(RECORD_VERSION));
   let more = |sets: &Sets| {
-    let omitted = usize::try_from(sets.omitted.unwrap_or_default()).unwrap_or(usize::MAX);
+    let omitted = usize::try_from(sets.listed.omitted.unwrap_or_default()).unwrap_or(usize::MAX);
     sets.recorded.saturating_add(omitted) > units(details, sets.unit_type)
   };
   kinds
     .iter()
-    .any(|sets| sets.recorded < sets.shapes.len() || (compared && more(sets)))
+    .any(|sets| sets.recorded < sets.listed.shapes.len() || (compared && more(sets)))
     || (compared && messages(details) && units(details, PREFIX_SUPPLEMENTAL_ENHANCEMENT_INFORMATION) == 0)
 }
 

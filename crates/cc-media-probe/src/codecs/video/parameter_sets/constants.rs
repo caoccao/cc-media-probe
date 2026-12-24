@@ -17,7 +17,10 @@
 
 //! The byte sequences of a NAL unit that H.264, H.265 and H.266 share (ITU-T H.264, section 7.4.1 and Annex B; ITU-T
 //! H.265, section 7.4.2 and Annex B), and the entries of the configuration records of ISO/IEC 14496-15 (its committed
-//! description, sections 2 and 3).
+//! description, sections 2 and 3); and the two SEI messages of H.265 and H.266 that the reader keeps (ITU-T H.265, annex
+//! D; ITU-T H.274, section 8).
+
+use std::ops::RangeInclusive;
 
 /// The zero bytes of a start code prefix, `0x000001`, before its 1 (section B.1.1).
 pub(crate) const PREFIX_ZEROS: u8 = 2;
@@ -46,13 +49,19 @@ pub(crate) const LISTED_IDENTIFIERS: u32 = 256;
 pub(crate) const IDENTIFIER_WORDS: usize = 4;
 /// The identifiers beyond those that `Identifiers` keeps as they are, which break the range of every kind of set.
 pub(crate) const UNLISTED_IDENTIFIERS: usize = 8;
-/// The start of a damaged activation's message where the first slice names a picture parameter set that no set has.
+/// The start of a damaged activation's message where the first slice of H.264 or H.265 names a picture parameter set
+/// that no set has.
 pub(crate) const ACTIVATION_SLICE: &str = "the first slice names picture parameter set";
 /// The start of a damaged activation's message where the first slice's picture parameter set names a sequence
 /// parameter set that no set has.
 pub(crate) const ACTIVATION_PICTURE: &str = "the first slice's picture parameter set names sequence parameter set";
 /// The part of a damaged activation's message after an identifier that no set has.
 pub(crate) const ACTIVATION_UNANSWERED: &str = "which no parameter set read before it has";
+/// The message of candidates that disagree, before the fields that they disagree on.
+pub(crate) const CANDIDATES_DISAGREE_MESSAGE: &str =
+  "the parameter sets that the first picture could activate disagree, so that they give none of these fields";
+/// The message of a header whose sets give no field for want of candidates.
+pub(crate) const CANDIDATES_MISSING_MESSAGE: &str = "not every sequence parameter set that the first picture could activate was read and kept, so that the parameter sets give no field";
 /// The label of the identifiers of the sequence parameter sets read, in a damaged activation's message.
 pub(crate) const SEQUENCE_SETS_READ: &str = "sequence parameter sets read";
 /// The label of the identifiers of the picture parameter sets read, in a damaged activation's message.
@@ -128,3 +137,28 @@ pub(crate) const HIGH_TIER: &str = "High";
 pub(crate) const WINDOW_SIDES: usize = 4;
 /// The bit depths that a set states: luma's and chroma's.
 pub(crate) const STATED_DEPTHS: usize = 2;
+/// The first byte of `rbsp_trailing_bits( )` after whole bytes: the stop bit and the zero bits of its byte (section
+/// 7.3.2.11).
+pub(crate) const TRAILING_BYTE: u8 = 0x80;
+/// The byte of a `payloadType` or `payloadSize` that another follows (section 7.3.5).
+pub(crate) const EXTENDING_BYTE: u8 = 0xff;
+/// The bytes of `mastering_display_colour_volume( )` (section D.2.28).
+pub(crate) const MASTERING_DISPLAY_BYTES: usize = 24;
+/// The bytes of `content_light_level_info( )` (section D.2.35).
+pub(crate) const CONTENT_LIGHT_LEVEL_BYTES: usize = 4;
+/// `payloadType` 137, the mastering display colour volume (section D.2.1).
+pub(crate) const MASTERING_DISPLAY: u64 = 137;
+/// `payloadType` 144, the content light level information (section D.2.1).
+pub(crate) const CONTENT_LIGHT_LEVEL: u64 = 144;
+/// The units of a chromaticity coordinate of 1, each 0.00002 (section D.3.28).
+pub(crate) const CHROMATICITY_DENOMINATOR: u64 = 50_000;
+/// The units of a candela per square meter, each 0.0001 (section D.3.28).
+pub(crate) const LUMINANCE_DENOMINATOR: u64 = 10_000;
+/// The `display_primaries_x` and `white_point_x` that specify a coordinate; any other leaves it unknown.
+pub(crate) const X_COORDINATES: RangeInclusive<u32> = 5..=37_000;
+/// The `display_primaries_y` and `white_point_y` that specify a coordinate.
+pub(crate) const Y_COORDINATES: RangeInclusive<u32> = 5..=42_000;
+/// The `max_display_mastering_luminance` that specify a luminance.
+pub(crate) const MAXIMUM_LUMINANCES: RangeInclusive<u32> = 50_000..=100_000_000;
+/// The `min_display_mastering_luminance` that specify a luminance.
+pub(crate) const MINIMUM_LUMINANCES: RangeInclusive<u32> = 1..=50_000;

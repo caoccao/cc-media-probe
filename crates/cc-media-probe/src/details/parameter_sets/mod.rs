@@ -15,11 +15,14 @@
 * limitations under the License.
 */
 
-//! What the details of H.264's and H.265's parameter sets share (R36): the accessors of their fields, the numbers that
-//! the form writes as text, the record of a set's fields with where it was read, the fields that several sets hold
-//! alike, and the walk over the fields in the order of the syntax.
+//! What the details of H.264's, H.265's and H.266's parameter sets share (R36): the accessors of their fields, the
+//! numbers that the form writes as text, the record of a set's fields, with where it was read where a header has two
+//! places for it, the fields that several sets hold alike, the walk over the fields in the order of the syntax, and the
+//! links of the first picture's activation among the sets listed.
 
 mod accessors;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) mod activation;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod constants;
 mod decimal;
@@ -31,6 +34,8 @@ pub(crate) mod layout;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod order;
 mod origin_record;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) mod sets;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod signal;
 mod stored_record;

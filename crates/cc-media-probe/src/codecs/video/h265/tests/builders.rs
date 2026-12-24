@@ -23,8 +23,9 @@ use super::support::{
   MAIN_TEN, PROGRESSIVE, Payload, Shape, bare_sequence, picture_set, plain_tools, profile, record, unit, video_set,
 };
 use crate::Limits;
-use crate::codecs::reading::{Fields, Mapped, Parser, alike_under_limits, assemble, fits_status, unstated};
+use crate::codecs::reading::{Fields, Mapped, Parser, fits_status};
 use crate::codecs::video::parameter_sets::combined;
+use crate::codecs::video::parameter_sets::tests::deliveries;
 use crate::codecs::video::parameter_sets::tests::payload::escaped;
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
 use crate::completeness::{Reason, ReasonKind};
@@ -211,49 +212,12 @@ pub(super) fn joined(binding: Binding, record: &[u8], sample: Option<&[u8]>) -> 
   (state, mapped)
 }
 
-/// Asserts that every delivery of `bytes` of `format`, in two pieces and a byte at a time, as a packet of known length,
-/// as a packet whose length comes last and, where `streamed` says so, as a stream, ends as the whole does, with the
-/// same fields.
+/// Asserts that every delivery of `bytes` of `format` ends as the whole does, with the same fields, in `framings`.
 pub(super) fn alike(format: Format, bytes: &[u8], framings: &[Framing]) -> Assembled<H265Header, ()> {
-  let limits = Limits::new();
-  let mut deliveries: Vec<Vec<&[u8]>> = (0..=bytes.len())
-    .map(|split| vec![&bytes[..split], &bytes[split..]])
-    .collect();
-  deliveries.push(bytes.chunks(1).collect());
-  let mut last = None;
-  for &framing in framings {
-    let whole = assemble::<H265Header>(format, framing, bytes, &[bytes], &limits);
-    for pieces in &deliveries {
-      let delivered = assemble::<H265Header>(format, framing, bytes, pieces, &limits);
-      assert_eq!(
-        delivered,
-        whole,
-        "{framing:?} {} from {}",
-        pieces.len(),
-        pieces[0].len()
-      );
-      if framing == Framing::Packet {
-        let (ending, fields) = unstated::<H265Header>(format, pieces, &limits);
-        assert_eq!(
-          (ending.unwrap(), fields),
-          whole,
-          "{} from {}",
-          pieces.len(),
-          pieces[0].len()
-        );
-      }
-    }
-    last = Some(whole.0);
-  }
-  last.unwrap()
+  deliveries::alike(format, bytes, framings)
 }
 
-/// Asserts that `bytes` of `format` end alike at each header limit of `held` whether the bytes before the last come at
-/// once or one by one.
+/// Asserts that `bytes` of `format` end alike at each header limit of `held` however the bytes before the last come.
 pub(super) fn alike_at(format: Format, bytes: &[u8], held: impl IntoIterator<Item = usize>) {
-  for held in held {
-    for [at_once, singly] in alike_under_limits::<H265Header>(format, bytes, held) {
-      assert_eq!(at_once, singly, "{held}");
-    }
-  }
+  deliveries::alike_at::<H265Header>(format, bytes, held);
 }

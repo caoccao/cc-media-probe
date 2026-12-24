@@ -128,12 +128,30 @@ impl Reason {
     }
   }
 
-  /// Whether the limit that the reason names, where it names one, can stop `part` (`Limit::can_stop`): a reason
+  /// Whether the limit that the reason names, where it names one, can stop `part` (`Limit::can_stop`), or, in a
+  /// `companion_limited`, the companions, which it stopped whatever part lacks the companion: a reason
   /// stands against the part that it stopped, as the maintainer chose at the seventh review of the third slice's
   /// first part, which read the companion requests paired with the tags. A probe records a reason only against a part
   /// that it can stop (`Shortfalls`), as the second review of plan Phase 3, task 13, asked.
   pub(crate) fn can_stop(&self, part: &Part) -> bool {
-    self.named_limit().is_none_or(|limit| limit.can_stop(part))
+    let stopped = if matches!(self.kind, ReasonKind::CompanionLimited) {
+      &Part::Companions
+    } else {
+      part
+    };
+    self.named_limit().is_none_or(|limit| limit.can_stop(stopped))
+  }
+
+  /// Whether the reason is a companion's: lookup that was off, or a companion that was not found, was declined, was
+  /// refused by a limit or had no name (`api.md` section 13). It stands against the companions, and against the
+  /// headers of a stream whose header lies in that companion (section 5.4).
+  #[cfg(feature = "serde")]
+  pub(crate) fn is_a_companions(&self) -> bool {
+    self.is_a_requests()
+      || matches!(
+        self.kind,
+        ReasonKind::CompanionsNotEnabled | ReasonKind::CompanionNameUnavailable
+      )
   }
 
   /// Whether a reason of the kind `companion_limited` names a limit that can stop a companion where it stands

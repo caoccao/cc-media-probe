@@ -35,6 +35,11 @@ impl Writer {
     self
   }
 
+  /// Appends the bits of `writer`.
+  pub(crate) fn join(&mut self, writer: &Writer) {
+    self.bits.extend(&writer.bits);
+  }
+
   /// Zero bits up to the next byte.
   pub(crate) fn align(&mut self) -> &mut Writer {
     while !self.bits.len().is_multiple_of(byte_width()) {

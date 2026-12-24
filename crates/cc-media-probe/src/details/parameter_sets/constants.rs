@@ -15,8 +15,9 @@
 * limitations under the License.
 */
 
-//! The widths and values that the parameter sets of H.264 and H.265 share, and the messages of their form (ITU-T H.264,
-//! sections 7.3.2.1.1, 9.1 and E.1.1; ITU-T H.265, sections 7.3.2, 9.2 and E.2.1).
+//! The widths and values that the parameter sets of H.264, H.265 and H.266 share, and the messages of their form (ITU-T
+//! H.264, sections 7.3.2.1.1, 9.1 and E.1.1; ITU-T H.265, sections 7.3.2, 9.2 and E.2.1; ITU-T H.266, sections 7.3.2
+//! and 9.2, with ITU-T H.274, section 7.2).
 
 /// The message of a decimal string that is not a canonical number within its width (`json-output.md` section 5.4).
 #[cfg(feature = "serde")]
@@ -37,6 +38,14 @@ pub(crate) const VIDEO_FORMAT_BITS: u32 = 3;
 /// The bits of `num_units_in_tick` and `time_scale` (section E.1.1).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const TICK_BITS: u32 = 32;
+/// The bits of H.265's `max_sub_layers_minus1` and of H.266's `max_sublayers_minus1` of a video and of a sequence
+/// parameter set (ITU-T H.265, sections 7.3.2.1 and 7.3.2.2.1; ITU-T H.266, sections 7.3.2.3 and 7.3.2.4).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const SUBLAYER_COUNT_BITS: u32 = 3;
+/// The largest value of those fields (ITU-T H.265, sections 7.4.3.1 and 7.4.3.2.1; ITU-T H.266, sections 7.4.3.3 and
+/// 7.4.3.4).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const LARGEST_SUBLAYERS_MINUS_ONE: u8 = 6;
 /// The fewest bits of an Exp-Golomb code, `1` for codeNum 0 (section 9.1).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const FEWEST_CODE_BITS: u64 = 1;

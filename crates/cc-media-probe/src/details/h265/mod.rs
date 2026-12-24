@@ -26,7 +26,6 @@ mod decoder;
 mod fields;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod layout;
-mod message;
 mod origin;
 mod picture;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
@@ -43,13 +42,11 @@ pub use decoder::{H265HypotheticalReferenceDecoderDetails, H265SubLayerDetails};
 pub use fields::H265Details;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use fields::H265Values;
-pub use message::{H265ContentLightLevelDetails, H265MasteringDisplayDetails};
 pub use origin::H265ParameterSetOrigin;
 pub use picture::H265PictureParameterSetDetails;
 pub use sequence::H265SequenceParameterSetDetails;
 pub(crate) use values::{
-  H265ConfigurationArrayValues, H265ConfigurationRecordValues, H265ContentLightLevelValues,
-  H265HypotheticalReferenceDecoderValues, H265MasteringDisplayValues, H265PictureParameterSetFields,
-  H265SequenceParameterSetFields, H265SubLayerValues, H265VideoParameterSetFields,
+  H265ConfigurationArrayValues, H265ConfigurationRecordValues, H265HypotheticalReferenceDecoderValues,
+  H265PictureParameterSetFields, H265SequenceParameterSetFields, H265SubLayerValues, H265VideoParameterSetFields,
 };
 pub use video::H265VideoParameterSetDetails;

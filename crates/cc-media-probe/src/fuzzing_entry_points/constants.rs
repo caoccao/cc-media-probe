@@ -23,6 +23,7 @@ use crate::codecs::audio::flac::Representation as FlacRepresentation;
 use crate::codecs::audio::{aac, ac3, ac4, dts, truehd};
 use crate::codecs::video::h264::{self, Binding};
 use crate::codecs::video::h265;
+use crate::codecs::video::h266;
 use crate::codecs::video::mpeg_video::{Format as MpegVideo, Named};
 use crate::codecs::video::{av1, dv, ffv1, motion_jpeg, prores, vp_header};
 use crate::details::h264::Chroma;
@@ -30,7 +31,7 @@ use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 28] = [
+pub const TARGETS: [Target; 29] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -54,6 +55,7 @@ pub const TARGETS: [Target; 28] = [
   Target::Ffv1,
   Target::H264Codec,
   Target::H265Codec,
+  Target::H266Codec,
   Target::Detection,
   Target::Probe,
   Target::Readers,
@@ -372,6 +374,16 @@ pub(super) const H265_ROUTES: &[(u8, h265::Format)] = &[
 ];
 /// The bit depths that an H.265 header gives.
 pub(super) const H265_BIT_DEPTHS: std::ops::RangeInclusive<u64> = 8..=16;
+/// The name of the H.266 target.
+pub const H266_CODEC: &str = "h266_codec";
+/// The representation byte of an H.266 start-code byte stream.
+pub const H266_BYTE_STREAM: u8 = 0;
+/// The representations of an H.266 seed, by the names that its fixture gives them.
+pub const H266_FORMS: &[(&str, u8)] = &[("h266_byte_stream", H266_BYTE_STREAM)];
+/// The parser's representation of each form of an H.266 seed.
+pub(super) const H266_ROUTES: &[(u8, h266::Format)] = &[(H266_BYTE_STREAM, h266::Format::ByteStream)];
+/// The bit depths that `sps_bitdepth_minus8` gives (ITU-T H.266, section 7.4.3.4).
+pub(super) const H266_BIT_DEPTHS: std::ops::RangeInclusive<u64> = 8..=16;
 /// The binding byte in the payload of `H264_RECORD_WITH_SAMPLE` of a track beside a linked parameter-set track.
 pub(super) const H264_LINKED_TRACK: u8 = 2;
 /// The bytes of the record's length in the payload of `H264_RECORD_WITH_SAMPLE` and `H265_RECORD_WITH_SAMPLE`.

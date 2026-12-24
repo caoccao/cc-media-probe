@@ -15,11 +15,11 @@
 * limitations under the License.
 */
 
-//! `H265MasteringDisplayDetails` and `H265ContentLightLevelDetails`, the payloads of the two SEI messages that give a
+//! `MasteringDisplayDetails` and `ContentLightLevelDetails`, the payloads of the two SEI messages that give a
 //! stream's mastering display and content light level (ITU-T H.265, sections D.2.28 and D.2.35).
 
-use super::{H265ContentLightLevelValues, H265MasteringDisplayValues};
-use crate::details::parameter_sets::stored_record;
+use super::{ContentLightLevelValues, MasteringDisplayValues};
+use crate::details::parameter_sets::{detail_values, stored_record};
 
 stored_record! {
   /// The payload of the first mastering display colour volume SEI message read (ITU-T H.265, sections D.2.28 and
@@ -33,10 +33,10 @@ stored_record! {
   ///     details.mastering_display().map(|display| (display.white_point_x(), display.white_point_y()))
   /// }
   /// ```
-  H265MasteringDisplayDetails holds H265MasteringDisplayValues;
+  MasteringDisplayDetails holds MasteringDisplayValues;
 }
 
-impl H265MasteringDisplayDetails {
+impl MasteringDisplayDetails {
   /// `display_primaries_x[ c ]`, in units of 0.00002: green, blue and red, as the specification suggests.
   #[must_use]
   pub fn display_primaries_x(&self) -> &[u16] {
@@ -85,10 +85,10 @@ stored_record! {
   ///     details.content_light_level().map(|level| level.maximum_content_light_level())
   /// }
   /// ```
-  H265ContentLightLevelDetails holds H265ContentLightLevelValues;
+  ContentLightLevelDetails holds ContentLightLevelValues;
 }
 
-impl H265ContentLightLevelDetails {
+impl ContentLightLevelDetails {
   /// `max_content_light_level`, in candelas per square meter.
   #[must_use]
   pub fn maximum_content_light_level(&self) -> u16 {
@@ -100,4 +100,9 @@ impl H265ContentLightLevelDetails {
   pub fn maximum_picture_average_light_level(&self) -> u16 {
     self.fields.maximum_picture_average_light_level
   }
+}
+
+detail_values! {
+  MasteringDisplayDetails,
+  ContentLightLevelDetails,
 }

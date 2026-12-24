@@ -15,24 +15,21 @@
 * limitations under the License.
 */
 
-//! `H265Finding`, what the activation of an H.265 stream's first picture and the agreement of its candidates report,
-//! with the severity, the code and the message of its diagnostic, as H.264's does (`api.md` sections 11.5 and 11.6).
+//! `SetsFinding`, what the activation of an H.265 or H.266 stream's first picture and the agreement of its candidates
+//! report, with the severity, the code and the message of its diagnostic, as H.264's does (`api.md` sections 11.5 to
+//! 11.7; R36).
 
 use std::borrow::Cow;
 
-use super::activation::Damage;
-use super::constants::{
-  ACTIVATION_DAMAGED_CODE, CANDIDATES_DISAGREE_CODE, CANDIDATES_DISAGREE_MESSAGE, CANDIDATES_MISSING_CODE,
-  CANDIDATES_MISSING_MESSAGE,
-};
-use crate::codecs::video::parameter_sets::agreement::disagreeing_fields;
-use crate::codecs::video::parameter_sets::constants::{ACTIVATION_PICTURE, ACTIVATION_SLICE};
-use crate::codecs::video::parameter_sets::identifiers::{Identifiers, unanswered};
+use super::agreement::disagreeing_fields;
+use super::constants::{ACTIVATION_PICTURE, CANDIDATES_DISAGREE_MESSAGE, CANDIDATES_MISSING_MESSAGE};
+use super::identifiers::{Identifiers, unanswered};
+use super::search::Damage;
 use crate::diagnostics::Severity;
 
 /// What the activation of the first picture and the agreement of the candidates report.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum H265Finding {
+pub(crate) enum SetsFinding {
   /// The first picture's activation breaks its rules, so that the stream is damaged.
   Damaged {
     /// What breaks the rules.
@@ -50,27 +47,40 @@ pub(crate) enum H265Finding {
   CandidatesMissing,
 }
 
-impl H265Finding {
-  /// The severity, the code and the message of the finding's diagnostic.
-  pub(crate) fn description(self) -> (Severity, &'static str, Cow<'static, str>) {
+/// The codes of a codec's diagnostics, and the words of their messages in which the codecs differ.
+pub(crate) struct FindingCodes {
+  /// What names the first picture's picture parameter set, at the start of the message where no set answers it: the
+  /// first slice's header, or, in H.266, the picture's.
+  pub(crate) header: &'static str,
+  /// A first picture's activation that breaks its rules, so that the stream is damaged.
+  pub(crate) damaged: &'static str,
+  /// Candidates that disagree on a field.
+  pub(crate) disagree: &'static str,
+  /// A header whose sets give no field, since not every candidate, a sequence parameter set, was read and kept.
+  pub(crate) missing: &'static str,
+}
+
+impl SetsFinding {
+  /// The severity, the code of `codes` and the message of the finding's diagnostic.
+  pub(crate) fn description(self, codes: &FindingCodes) -> (Severity, &'static str, Cow<'static, str>) {
     let (code, message) = match self {
-      H265Finding::Damaged {
+      SetsFinding::Damaged {
         damage,
         sequences,
         pictures,
       } => {
         let (link, identifier) = match damage {
-          Damage::Slice(identifier) => (ACTIVATION_SLICE, identifier),
+          Damage::Slice(identifier) => (codes.header, identifier),
           Damage::Picture(identifier) => (ACTIVATION_PICTURE, identifier),
         };
         let message = unanswered(link, identifier, (&sequences, &pictures));
-        return (Severity::Error, ACTIVATION_DAMAGED_CODE, Cow::Owned(message));
+        return (Severity::Error, codes.damaged, Cow::Owned(message));
       }
-      H265Finding::Disagreement(fields) => {
+      SetsFinding::Disagreement(fields) => {
         let message = format!("{CANDIDATES_DISAGREE_MESSAGE}: {}", disagreeing_fields(fields));
-        (CANDIDATES_DISAGREE_CODE, Cow::Owned(message))
+        (codes.disagree, Cow::Owned(message))
       }
-      H265Finding::CandidatesMissing => (CANDIDATES_MISSING_CODE, Cow::Borrowed(CANDIDATES_MISSING_MESSAGE)),
+      SetsFinding::CandidatesMissing => (codes.missing, Cow::Borrowed(CANDIDATES_MISSING_MESSAGE)),
     };
     (Severity::Information, code, message)
   }

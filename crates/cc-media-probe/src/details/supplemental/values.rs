@@ -16,16 +16,16 @@
 */
 
 //! The payloads of the two SEI messages that the reader keeps (ITU-T H.265, sections D.2.28 and D.2.35), each read
-//! whole, which the public records `H265MasteringDisplayDetails` and `H265ContentLightLevelDetails` hold.
+//! whole, which the public records `MasteringDisplayDetails` and `ContentLightLevelDetails` hold.
 
-use crate::details::h265::constants::PRIMARIES;
+use super::constants::PRIMARIES;
 use crate::form_record::form_record;
 
 form_record! {
   /// `mastering_display_colour_volume()`: each coordinate in units of 0.00002 and each luminance of 0.0001 candelas per
   /// square meter, as stored.
   #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-  pub(crate) struct H265MasteringDisplayValues {
+  pub(crate) struct MasteringDisplayValues {
     /// `display_primaries_x[ c ]`.
     pub(crate) display_primaries_x: [u16; PRIMARIES],
     /// `display_primaries_y[ c ]`.
@@ -44,7 +44,7 @@ form_record! {
 form_record! {
   /// `content_light_level_info()`, in candelas per square meter, 0 where no bound is stated.
   #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-  pub(crate) struct H265ContentLightLevelValues {
+  pub(crate) struct ContentLightLevelValues {
     /// `max_content_light_level`.
     pub(crate) maximum_content_light_level: u16,
     /// `max_pic_average_light_level`.

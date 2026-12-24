@@ -39,12 +39,14 @@ use super::contents::{Entries, Entry};
 use super::parser::{Binding, Format, H265Header};
 use super::picture::Picture;
 use super::sequence::Sequence;
-use super::storage::{KeptSet, TakeSets, read_set};
+use super::storage::{TakeSets, read_set};
 use super::unit::UnitHeader;
 use super::video::Video;
 use crate::codecs::video::parameter_sets::identifiers::Identifiers;
 use crate::codecs::video::parameter_sets::joined_from_sets;
+use crate::codecs::video::parameter_sets::kept::KeptSet;
 use crate::codecs::video::parameter_sets::rbsp::Ending;
+use crate::codecs::video::parameter_sets::search::{Damage, End, Search};
 use crate::codecs::video::parameter_sets::source::{self, FromSets};
 use crate::details::h265::constants::{MOST_PICTURE_SETS, MOST_SEQUENCE_SETS, MOST_VIDEO_SETS};
 
@@ -58,15 +60,6 @@ pub(crate) struct Activation {
   pub(super) picture: Option<u32>,
   /// The header of the slice's unit, or of the last coded slice that a byte stream passed over before it.
   pub(super) slice: Option<UnitHeader>,
-}
-
-/// What breaks the rules of activation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Damage {
-  /// `slice_pic_parameter_set_id` names no picture parameter set before the slice.
-  Slice(u32),
-  /// The picture parameter set's `pps_seq_parameter_set_id` names no sequence parameter set before the slice.
-  Picture(u32),
 }
 
 /// What the links of the first picture's activation established.
@@ -84,66 +77,6 @@ pub(crate) struct Resolution {
   pub(super) temporal_forbidden: bool,
   /// Whether the primary set states more sub-layers than its video parameter set, or no temporal nesting beside it.
   pub(super) video_disagrees: bool,
-}
-
-/// Where a link ends.
-enum End<Set> {
-  /// At the last set of its identifier, at this place among those of its kind.
-  At(usize, Set),
-  /// At a set that was not kept, or that a set not kept may have replaced.
-  Hidden,
-  /// Nowhere: no set has the identifier.
-  Nowhere,
-}
-
-/// The last set of an identifier among those of one kind, in decoding order, as they are taken.
-struct Search<Set> {
-  /// The identifier that the link names.
-  named: u32,
-  /// The sets of the kind taken.
-  taken: usize,
-  /// The most sets of the kind that the details keep.
-  most: usize,
-  /// The identifiers of the sets not kept.
-  omitted: Identifiers,
-  /// The last set kept of the identifier, with its place.
-  found: Option<(usize, Set)>,
-}
-
-impl<Set> Search<Set> {
-  /// The search for `named` among sets of which the details keep `most`.
-  fn new(named: u32, most: usize) -> Self {
-    Self {
-      named,
-      taken: 0,
-      most,
-      omitted: Identifiers::default(),
-      found: None,
-    }
-  }
-
-  /// Takes the next set, of `identifier`.
-  fn take(&mut self, identifier: Option<u32>, set: Set) {
-    let place = self.taken;
-    self.taken = place.saturating_add(1);
-    if place >= self.most {
-      self.omitted.insert(identifier);
-    } else if identifier == Some(self.named) {
-      self.found = Some((place, set));
-    }
-  }
-
-  /// Where the link ends, beside the identifiers `omitted` of the sets that the walk counted, which join those of the
-  /// sets that it kept beyond the details' most, so that where the link ends does not depend on which of the record and
-  /// the walk held each set (the review of revision 261 of plan Phase 4, task 9).
-  fn end(mut self, omitted: &Identifiers) -> End<Set> {
-    self.omitted.join(omitted);
-    match self.found {
-      _ if self.omitted.contains(self.named) => End::Hidden,
-      Some((place, set)) => End::At(place, set),
-      None => End::Nowhere,
-    }
-  }
 }
 
 /// The picture parameter sets of an identifier, each by the sequence parameter set that it names and its `TemporalId`.
@@ -332,7 +265,7 @@ impl FromSets for H265Header {
   }
 
   fn read_no_set(&self) -> bool {
-    !(self.sets.videos.any() || self.sets.sequences.any() || self.sets.pictures.any())
+    !self.sets.any()
   }
 
   fn resolution(source: &Source<'_>) -> Resolution {

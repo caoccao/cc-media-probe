@@ -36,7 +36,8 @@
 //!
 //! The fourth review of that part read a protection declaration of the scope `unread` beside complete discovery, so
 //! such a declaration, which records an interruption of the structure that held it, leaves discovery incomplete
-//! (section 6.3). A protection that was not examined in full states no shortfall of its own, since an encoding that
+//! (section 6.3), as a program whose map was cut short or never found does, since the map can declare streams that the
+//! report lacks (section 6.11; the review of revision 265 of the plan). A protection that was not examined in full states no shortfall of its own, since an encoding that
 //! this version cannot undo leaves it so by design.
 //!
 //! The reasons that the records state agree with the completeness: a reason that names a request is its entry's
@@ -44,7 +45,8 @@
 //! first reason of its part, or counted among the omitted reasons, with a limit that a header state's reason names
 //! among the exhausted ones (`super::header_reasons`, fourth review), and paired with the part that it stopped
 //! first (fifth review). The reasons of the headers follow the header state of the stream that each names
-//! (`header_reasons_follow`; the review of revision 244 of plan Phase 4, task 8).
+//! (`header_reasons_follow`; the review of revision 244 of plan Phase 4, task 8), and a companion's reason of a header
+//! stands beside companions that fell short for the same cause (`header_companions_agree`).
 //!
 //! The usage states the companion lookup that ran, so, as the maintainer chose at the seventh review of that part,
 //! which read companion requests counted beside companions not applicable, companions that are not applicable or
@@ -55,9 +57,13 @@ use std::collections::HashSet;
 
 use super::MediaReport;
 use super::constants::{HEADER_REASONS_MESSAGE, LOOKUP_USAGE_MESSAGE, SHORTFALL_MESSAGE, UNCOUNTED_REASON_MESSAGE};
-use super::header_reasons::{header_reasons_follow, header_reasons_not_kept, header_reasons_stopped};
+use super::header_reasons::{
+  header_companions_agree, header_reasons_follow, header_reasons_not_kept, header_reasons_stopped,
+};
 use crate::completeness::{CompanionStatus, Part, Shortfall, omitted_at_least};
-use crate::model::{Protection, ProtectionDeclaration, ProtectionScope, ReferenceKind, Stream, TagSet, TargetScope};
+use crate::model::{
+  Program, Protection, ProtectionDeclaration, ProtectionScope, ReferenceKind, Stream, TagSet, TargetScope,
+};
 use crate::source::{REQUEST_REASON_MESSAGE, SourceEntry, SourceRole, request_reasons_not_kept, requests_agree};
 
 /// The checks of the shortfalls that the report's records state.
@@ -68,7 +74,8 @@ pub(super) fn check_shortfalls(report: &MediaReport) -> Result<(), &'static str>
     && discovery_agrees(report)
     && companions_agree(report)
     && record.limits_stopped(report.sources.iter().filter_map(SourceEntry::reason))
-    && header_reasons_stopped(report);
+    && header_reasons_stopped(report)
+    && header_companions_agree(report);
   if !stated {
     return Err(SHORTFALL_MESSAGE);
   }
@@ -121,15 +128,17 @@ fn tags_agree(report: &MediaReport) -> bool {
   stated_beside(report, &Part::Tags, report.completeness.tags().shortfall(), cut)
 }
 
-/// Whether a protection declaration whose scope was not read stands beside incomplete discovery.
+/// Whether a protection declaration whose scope was not read, and a program whose map was not read in full, stands
+/// beside incomplete discovery.
 fn discovery_agrees(report: &MediaReport) -> bool {
-  let cut = report
+  let unread = report
     .streams
     .iter()
     .filter_map(Stream::protection)
     .flat_map(Protection::declarations)
     .map(ProtectionDeclaration::scope)
     .any(|scope| matches!(scope, ProtectionScope::Unread));
+  let cut = unread || report.programs.iter().any(Program::lacks_streams);
   stated_beside(
     report,
     &Part::Discovery,

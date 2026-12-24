@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 
-//! ITU-T H.264, section 7.4.1 and Annex B, and ITU-T H.265, section 7.4.2 and Annex B, which write it alike: the walk
-//! over the NAL units of a stream's own data, a start-code byte stream or a sample's length-prefixed units, to its
+//! ITU-T H.264, section 7.4.1 and Annex B, ITU-T H.265, section 7.4.2 and Annex B, and ITU-T H.266, section 7.4.2 and
+//! Annex B, which write it alike: the walk over the NAL units of a stream's own data, a start-code byte stream or a sample's length-prefixed units, to its
 //! first coded slice, as far as the codecs share it (plan Phase 4, tasks 8 and 9; R36). In a byte stream each unit
 //! follows a start code prefix, `0x000001`, and ends before the next byte-aligned `0x000000` or `0x000001`, or at the
 //! end of its packet or stream, less the zero bytes after it, and only zero bytes follow it before the next start code;

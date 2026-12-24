@@ -18,13 +18,13 @@
 //! The messages of the prefix SEI NAL units ahead of the first slice segment, scanned as their bytes come: which stand,
 //! which a fault or a cut ends, and that a unit of any size takes no storage.
 
-use super::super::message::{MessageScan, Messages};
 use super::super::parser::{Binding, Format, H265Header};
 use super::builders::{
   SAMPLE, alike, delimiter, joined, picture, record_of, sample, sequence, slice, stream, streamed, video, whole,
 };
 use super::support::{codes, details, display_payload, message, packet, supplemental, unit};
 use crate::codecs::reading::{offered, storage};
+use crate::codecs::video::parameter_sets::message::{MessageScan, Messages};
 use crate::codecs::video::parameter_sets::tests::payload::escaped;
 use crate::codecs::{Assembled, Framing};
 use crate::details::H265Details;
@@ -48,7 +48,7 @@ fn unit_of(ahead: &[Vec<u8>]) -> Vec<Vec<u8>> {
 fn held(details: &H265Details) -> (Option<u16>, bool) {
   let light = details
     .content_light_level()
-    .map(crate::details::H265ContentLightLevelDetails::maximum_content_light_level);
+    .map(crate::details::ContentLightLevelDetails::maximum_content_light_level);
   (light, details.mastering_display().is_some())
 }
 
@@ -287,12 +287,12 @@ fn a_unit_larger_than_the_header_storage_is_scanned_all_the_same() {
   let limits = storage::<H265Header>(1000);
   let (ending, header, _) = offered::<H265Header>(Format::ByteStream, Framing::Stream, None, &pieces, &limits);
   assert!(matches!(ending, Some(Assembled::Parsed(_))), "{ending:?}");
-  assert_eq!(header.messages.light.unwrap().maximum_content_light_level, 1000);
+  assert_eq!(header.messages.kept.light.unwrap().maximum_content_light_level, 1000);
   let bytes = sample(&units);
   let pieces: Vec<&[u8]> = bytes.chunks(500).collect();
   let (ending, header, _) = offered::<H265Header>(SAMPLE, Framing::Stream, None, &pieces, &limits);
   assert!(matches!(ending, Some(Assembled::Parsed(_))), "{ending:?}");
-  assert_eq!(header.messages.light.unwrap().maximum_content_light_level, 1000);
+  assert_eq!(header.messages.kept.light.unwrap().maximum_content_light_level, 1000);
 }
 
 #[test]
@@ -306,11 +306,11 @@ fn a_cut_unit_gives_the_messages_that_a_byte_stream_shows() {
   // The header, the message's two bytes and its four, then the next message's first
   for (end, stands) in [(start + 8, false), (start + 9, true), (bytes.len(), true)] {
     let (header, _) = whole(Framing::Stream, Format::ByteStream, &bytes[..end]);
-    assert_eq!(header.messages.light.is_some(), stands, "{end}");
+    assert_eq!(header.messages.kept.light.is_some(), stands, "{end}");
   }
   let bytes = sample(&[sets.to_vec(), vec![whole_unit]].concat());
   let (header, ending) = whole(Framing::Packet, SAMPLE, &bytes[..bytes.len() - 1]);
-  assert_eq!((ending, header.messages.light), (Assembled::Malformed, None));
+  assert_eq!((ending, header.messages.kept.light), (Assembled::Malformed, None));
 }
 
 /// The light levels of the messages of `rbsp`, a whole unit after its header, and whether it follows sections 7.3.2.4,

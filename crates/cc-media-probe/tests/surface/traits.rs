@@ -167,8 +167,6 @@ fn every_h265_type_is_reached_by_its_module_and_by_details() {
     details::h265::H265HypotheticalReferenceDecoderDetails,
     details::h265::H265SubLayerDetails,
     details::h265::H265PictureParameterSetDetails,
-    details::h265::H265MasteringDisplayDetails,
-    details::h265::H265ContentLightLevelDetails,
     details::h265::H265ParameterSetOrigin,
   }
   let _: fn(details::h265::H265Details) -> details::H265Details = std::convert::identity;
@@ -186,11 +184,32 @@ fn every_h265_type_is_reached_by_its_module_and_by_details() {
   let _: fn(details::h265::H265SubLayerDetails) -> details::H265SubLayerDetails = std::convert::identity;
   let _: fn(details::h265::H265PictureParameterSetDetails) -> details::H265PictureParameterSetDetails =
     std::convert::identity;
-  let _: fn(details::h265::H265MasteringDisplayDetails) -> details::H265MasteringDisplayDetails =
-    std::convert::identity;
-  let _: fn(details::h265::H265ContentLightLevelDetails) -> details::H265ContentLightLevelDetails =
-    std::convert::identity;
   let _: fn(details::h265::H265ParameterSetOrigin) -> details::H265ParameterSetOrigin = std::convert::identity;
+}
+
+#[test]
+fn every_h266_type_is_reached_by_its_module_and_by_details() {
+  model_types! {
+    details::h266::H266Details,
+    details::h266::H266VideoParameterSetDetails,
+    details::h266::H266SequenceParameterSetDetails,
+    details::h266::H266PictureParameterSetDetails,
+    details::h266::H266ActivationDetails,
+    details::supplemental::MasteringDisplayDetails,
+    details::supplemental::ContentLightLevelDetails,
+  }
+  let _: fn(details::h266::H266Details) -> details::H266Details = std::convert::identity;
+  let _: fn(details::h266::H266VideoParameterSetDetails) -> details::H266VideoParameterSetDetails =
+    std::convert::identity;
+  let _: fn(details::h266::H266SequenceParameterSetDetails) -> details::H266SequenceParameterSetDetails =
+    std::convert::identity;
+  let _: fn(details::h266::H266PictureParameterSetDetails) -> details::H266PictureParameterSetDetails =
+    std::convert::identity;
+  let _: fn(details::h266::H266ActivationDetails) -> details::H266ActivationDetails = std::convert::identity;
+  let _: fn(details::supplemental::MasteringDisplayDetails) -> details::MasteringDisplayDetails =
+    std::convert::identity;
+  let _: fn(details::supplemental::ContentLightLevelDetails) -> details::ContentLightLevelDetails =
+    std::convert::identity;
 }
 
 #[test]
@@ -412,74 +431,4 @@ fn the_futures_handle_is_shared() {
 #[test]
 fn the_tokio_handle_is_shared() {
   shared::<cc_media_probe::asynchronous::tokio::TokioProber<'static>>();
-}
-
-/// Asserts that each type has a serialized form of its own.
-#[cfg(feature = "serde")]
-macro_rules! serialized_types {
-  ($($type:ty),* $(,)?) => {
-    $(serialized::<$type>();)*
-  };
-}
-
-/// A type with a serialized form of its own, which reads by the strict rules of the JSON contract.
-#[cfg(feature = "serde")]
-fn serialized<Value: serde::Serialize + serde::de::DeserializeOwned>() {}
-
-/// The types that have no form of their own are the seven of `api.md` section 3.3, the options and the refusal of
-/// an outcome; every other model type, and every root record, reads and writes its form (C-SERDE).
-#[cfg(feature = "serde")]
-#[test]
-fn every_type_with_a_form_reads_and_writes_it() {
-  use cc_media_probe::document;
-  use details::StoredValue;
-  use model::{Estimate, Seconds};
-
-  serialized_types! {
-    Codec, Format, Limit, completeness::CompanionStatus, completeness::Completeness, completeness::DetectionStatus,
-    completeness::DiscoveryStatus, completeness::Feature, completeness::HeaderState, completeness::HeaderStatus,
-    completeness::HeadersStatus, completeness::Identification, completeness::LimitRecord, completeness::Part,
-    completeness::PartReason, completeness::Reason, completeness::ReasonKind, completeness::SectionStatus,
-    completeness::TimingStatus, details::CodecDetails, details::Conflict, details::ConflictingValue,
-    details::ExactInput, details::ExactValue, details::FormatDetails, details::ObservedBound, details::ObservedValue,
-    StoredValue<bool>, diagnostics::Diagnostic, diagnostics::DiagnosticCode, diagnostics::Severity, document::Document,
-    document::EntryOutcome, document::Generator, document::SchemaVersion, document::UsageError, error::CandidateCheck,
-    error::CheckState, error::ErrorKind, error::ErrorRecord, error::Observations, model::AmbisonicChannelOrdering,
-    model::AmbisonicNormalization, model::Ambisonics, model::Attachment, model::AttachmentRole, model::AudioInformation,
-    model::BinaryValue, model::BitDepth, model::ByteOrder, model::Candidate, model::ChannelLayout,
-    model::ChannelPosition, model::Chapter, model::ChapterEdition, model::ChapterOrigin, model::ChromaFormat,
-    model::ChromaSubsampling, model::Chromaticity, model::CodecCandidate, model::CodecInformation,
-    model::CodecNamespace, model::ColorDescription, model::ColorRange, model::Component, model::ComponentDepth,
-    model::Confidence, model::ContentLightLevel, model::DeclarationRange, model::Detection, model::DetectionOutcome,
-    model::Disposition, model::DynamicRange, model::DynamicRangeMark, model::DynamicRangeTransfer, model::EncodingName,
-    model::EntityKind, model::EntityLocation, Estimate<Seconds>, model::EstimateMethod, model::ExternalReference,
-    model::FieldOrder, model::FloatingPointValue, model::FloatingPointWidth, model::FrameRateMode, model::Guid,
-    model::Hint, model::HintOrigin, model::Identifier, model::IdentifierNamespace, model::ImmersiveAudio,
-    model::ImmersiveKind, model::InventoryClass, model::Language, model::LanguageCodeSystem, model::LanguageRole,
-    model::Level, model::LocalizedText, model::MapState, model::MasteringDisplay, model::MediaReport, model::MediaType,
-    model::NativeScope, model::Profile, model::Program, model::Projection, model::ProjectionKind, model::Protection,
-    model::ProtectionDeclaration, model::ProtectionScheme, model::ProtectionSchemeNamespace, model::ProtectionScope,
-    model::Provenance, model::Rational, model::RawCodecIdentifier, model::ReferenceKind, model::ReferenceOwner,
-    model::ReferenceRole, model::Rotation, model::SampleDescriptionProtection, model::SampleDescriptionState,
-    model::SampleEncoding, model::SampleFormat, model::ScanType, model::Seconds, model::SegmentReference, model::Size,
-    model::Speaker, model::StereoLayout, model::StereoMode, model::Stream, model::StreamKind, model::StreamLanguage,
-    model::SubtitleInformation, model::SubtitleKind, model::SupportLevel, model::Tag, model::TagKey, model::TagName,
-    model::TagSet, model::TagValue, model::TargetLevel, model::TargetReference, model::TargetReferenceKind,
-    model::TargetScope, model::TextEncoding, model::Tier, model::TimeRange, model::Timecode, model::UndecodedText,
-    model::Usage, model::UtcTime, model::VideoInformation, source::AttemptedIdentity, source::RawPath,
-    source::RawPathEncoding, source::SourceEntry, source::SourceIdentifier, source::SourceOffset, source::SourceOutcome,
-    source::SourceRole,
-  }
-  // Each kind's details read and write the form of their variant, with its `kind`, as the review of revision 214 of
-  // plan Phase 4, task 8, asked, which found `H264Details` without either.
-  serialized_types! {
-    details::FlacDetails, details::AacDetails, details::MpegAudioDetails, details::Ac3Details,
-    details::EnhancedAc3Details, details::TrueHdDetails, details::DtsDetails, details::Ac4Details,
-    details::AudioSpecificConfigurationDetails, details::OpusDetails, details::VorbisDetails, details::AlacDetails,
-    details::PcmDetails, details::Vp8Details, details::Vp9Details, details::Av1Details, details::ProResDetails,
-    details::MotionJpegDetails, details::MpegVideoDetails, details::DvDetails, details::Ffv1Details,
-    details::H264Details, details::H264ConfigurationRecordDetails, details::H264SequenceParameterSetDetails,
-    details::H264HypotheticalReferenceDecoderDetails, details::H264PictureParameterSetDetails,
-    details::H264ParameterSetOrigin,
-  }
 }

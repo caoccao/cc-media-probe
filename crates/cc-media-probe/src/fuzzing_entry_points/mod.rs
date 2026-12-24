@@ -68,4 +68,4 @@ pub use seeds::{EncodingError, encode};
 pub use target::{Target, run};
 pub use targets::{toy, toy_codec};
 pub use values::values;
-pub use video::{av1_codec, h264_codec, h265_codec, mpeg_video_codec, vp8, vp9};
+pub use video::{av1_codec, h264_codec, h265_codec, h266_codec, mpeg_video_codec, vp8, vp9};

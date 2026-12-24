@@ -28,10 +28,10 @@ use super::constants::{
   FEWEST_COMMON_BITS, FEWEST_DECODING_UNIT_BITS, FEWEST_FIRST_SET_BITS, FEWEST_LATER_SET_BITS, FEWEST_ORDER_COUNT_BITS,
   FEWEST_PICTURE_REST_BITS, FEWEST_SCALING_BITS, FEWEST_SCREEN_EXTENSION_BITS, FEWEST_SPATIAL_EXTENSION_BITS,
   FEWEST_SUB_LAYER_BITS, FOUR_FOUR_FOUR, LARGEST_BUFFER_COUNT_MINUS_ONE, LARGEST_ORDER_COUNT_BITS_MINUS_FOUR,
-  LARGEST_SUB_LAYERS_MINUS_ONE, LAYER_BITS, LONG_TERM_FLAG_BITS, MOST_LONG_TERM_PICTURES, MOST_SHORT_TERM_SETS,
-  MULTILAYER_EXTENSION_BITS, ORDERING_CODES, PROFILE_BITS, PROFILE_SPACE_BITS, RANGE_EXTENSION_BITS,
-  RESERVED_ONES_BITS, SAMPLE_DEPTH_BITS, SCALE_BITS, SUB_LAYER_COUNT_BITS, SUB_LAYER_LEVEL_BITS, SUB_LAYER_PLACE_BITS,
-  SUB_LAYER_PLACES, SUB_LAYER_PROFILE_BITS, TICK_DIVISOR_BITS, VIDEO_IDENTIFIER_BITS,
+  LAYER_BITS, LONG_TERM_FLAG_BITS, MOST_LONG_TERM_PICTURES, MOST_SHORT_TERM_SETS, MULTILAYER_EXTENSION_BITS,
+  ORDERING_CODES, PROFILE_BITS, PROFILE_SPACE_BITS, RANGE_EXTENSION_BITS, RESERVED_ONES_BITS, SAMPLE_DEPTH_BITS,
+  SCALE_BITS, SUB_LAYER_LEVEL_BITS, SUB_LAYER_PLACE_BITS, SUB_LAYER_PLACES, SUB_LAYER_PROFILE_BITS, TICK_DIVISOR_BITS,
+  VIDEO_IDENTIFIER_BITS,
 };
 use super::{
   H265HypotheticalReferenceDecoderValues, H265PictureParameterSetFields, H265SequenceParameterSetFields,
@@ -92,13 +92,6 @@ fn ordering_items(walk: &mut Walk<'_>, flag: Option<bool>, sub_layers: u32) {
   );
 }
 
-/// The sub-layers less 1 of a set that states `value` of them, beyond 6 of which its reader stops.
-fn sub_layers(walk: &mut Walk<'_>, value: Option<u8>) -> u32 {
-  let most = u64::from(LARGEST_SUB_LAYERS_MINUS_ONE);
-  walk.number_within(true, SUB_LAYER_COUNT_BITS, value, most);
-  value.map_or_default(u32::from)
-}
-
 /// The fewest bits of the `decoders` structures of `hrd_parameters( )` of a video parameter set, each behind its
 /// `hrd_layer_set_idx` and, after the first, its `cprms_present_flag`, of `sub_layers` + 1 sub-layers without buffers,
 /// the first with the fields common to them, which each later one can take from the one before it, and of the
@@ -122,7 +115,7 @@ pub(crate) fn video_items<Origin>(fields: &H265VideoParameterSetFields<Origin>, 
   walk.flag(true, fields.base_layer_internal_flag);
   walk.flag(true, fields.base_layer_available_flag);
   walk.number(true, LAYER_BITS, fields.maximum_layers_minus_one);
-  let sub_layers = sub_layers(&mut walk, fields.maximum_sub_layers_minus_one);
+  let sub_layers = walk.sublayers(fields.maximum_sub_layers_minus_one);
   walk.flag(true, fields.temporal_identifier_nesting_flag);
   walk.number(true, RESERVED_ONES_BITS, fields.reserved_ones);
   profile_items(&mut walk, &ProfileTierLevel::values(fields), sub_layers);
@@ -170,7 +163,7 @@ pub(crate) fn sequence_items<Origin>(fields: &H265SequenceParameterSetFields<Ori
   let mut walk = Walk { visit };
   let identifier = fields.video_parameter_set_identifier.map(|identifier| identifier.0);
   walk.number(true, VIDEO_IDENTIFIER_BITS, identifier);
-  let sub_layers = sub_layers(&mut walk, fields.maximum_sub_layers_minus_one);
+  let sub_layers = walk.sublayers(fields.maximum_sub_layers_minus_one);
   walk.flag(true, fields.temporal_identifier_nesting_flag);
   profile_items(&mut walk, &ProfileTierLevel::values(fields), sub_layers);
   walk.code(

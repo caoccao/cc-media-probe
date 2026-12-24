@@ -49,7 +49,7 @@ no_exhaustive_match! {
   InventoryClass { Declared, SingleStream, Observed, Unrecognized(..) }
   LanguageCodeSystem { Bcp47, Iso639Alpha3, MatroskaLegacy, QuickTimePacked, Unrecognized(..) }
   LanguageRole { CleanEffects, HearingImpaired, VisuallyImpairedCommentary, Unrecognized(..) }
-  MapState { Complete, Incomplete, Unrecognized(..) }
+  MapState { Complete, Incomplete, NotFound, Unrecognized(..) }
   ProjectionKind { Rectangular, Equirectangular, Cubemap, Mesh, Unrecognized(..) }
   ProtectionSchemeNamespace { IsoSchemeType, MatroskaContentEncryptionAlgorithm, Unrecognized(..) }
   ProtectionScope { Packets, CodecPrivateData, SampleDescription, EncodingSettings, Other, Unread, Unrecognized(..) }

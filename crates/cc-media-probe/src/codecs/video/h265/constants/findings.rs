@@ -21,6 +21,9 @@
 use crate::codecs::CodecFinding;
 use crate::codecs::video::constants::RESERVED_CODE_POINT;
 use crate::codecs::video::h265::conformance::IndicationFindings;
+use crate::codecs::video::parameter_sets::constants::ACTIVATION_SLICE;
+use crate::codecs::video::parameter_sets::finding::FindingCodes;
+use crate::codecs::video::parameter_sets::message::MessageFindings;
 
 /// The record's reserved bits are not all ones, or an array's is not 0 (`iso-iec-14496-15.md` section 3).
 pub(crate) const RECORD_RESERVED: CodecFinding = CodecFinding::Warning(
@@ -256,25 +259,24 @@ pub(crate) const MESSAGES_DISAGREE: CodecFinding = CodecFinding::Warning(
   "h265.messages_disagree",
   "the mastering display messages, or the content light level messages, of one coded video sequence do not all have the same content; the first of each kind stands for it",
 );
+/// What the messages of the SEI NAL units warn of.
+pub(crate) const MESSAGE_FINDINGS: MessageFindings = MessageFindings {
+  disagree: MESSAGES_DISAGREE,
+  luminance: MASTERING_DISPLAY_LUMINANCE,
+};
 /// More sets of a kind than the details keep (the maintainer's choice at plan Phase 4, task 9).
 pub(crate) const OMITTED_SETS: CodecFinding = CodecFinding::Warning(
   "h265.omitted_parameter_sets",
   "the header holds more parameter sets than the 16 video, 16 sequence and 64 picture parameter sets that the details keep; the details count the others",
 );
 
-/// The code of candidates that disagree on a field.
-pub(crate) const CANDIDATES_DISAGREE_CODE: &str = "h265.candidates_disagree";
-/// The message of candidates that disagree, before the fields that they disagree on.
-pub(crate) const CANDIDATES_DISAGREE_MESSAGE: &str =
-  "the parameter sets that the first picture could activate disagree, so that they give none of these fields";
-/// The code of a header whose sets give no field, since not every candidate, a sequence parameter set, was read and
-/// kept.
-pub(crate) const CANDIDATES_MISSING_CODE: &str = "h265.candidates_missing";
-/// The message of a header whose sets give no field for want of candidates.
-pub(crate) const CANDIDATES_MISSING_MESSAGE: &str = "not every sequence parameter set that the first picture could activate was read and kept, so that the parameter sets give no field";
-/// The code of a first picture's activation that breaks its rules, so that the stream is damaged (`api.md` section
-/// 11.6).
-pub(crate) const ACTIVATION_DAMAGED_CODE: &str = "h265.activation_damaged";
+/// The codes of what the first picture's activation and the agreement of the candidates report (`api.md` section 11.6).
+pub(crate) const FINDING_CODES: FindingCodes = FindingCodes {
+  header: ACTIVATION_SLICE,
+  damaged: "h265.activation_damaged",
+  disagree: "h265.candidates_disagree",
+  missing: "h265.candidates_missing",
+};
 
 /// The findings that the walk of a stream's own data keeps: those of its units, of its messages and of the sets that it
 /// counts without keeping them.

@@ -161,6 +161,8 @@ pub const PENDING_PARSER_NAME: &str = "pending_parser";
 pub const UNSUPPORTED_COMPRESSION_NAME: &str = "unsupported_compression";
 /// The serialized name of `Identification::UnsupportedVersion`.
 pub const UNSUPPORTED_VERSION_NAME: &str = "unsupported_version";
+/// The serialized name of `Identification::ExternalMedia`.
+pub const EXTERNAL_MEDIA_NAME: &str = "external_media";
 
 /// The text for people of `Identification::IdentificationOnly`.
 pub const IDENTIFICATION_ONLY_TEXT: &str = "identification only";
@@ -172,6 +174,8 @@ pub const PENDING_PARSER_TEXT: &str = "parser pending";
 pub const UNSUPPORTED_COMPRESSION_TEXT: &str = "unsupported compression";
 /// The text for people of `Identification::UnsupportedVersion`.
 pub const UNSUPPORTED_VERSION_TEXT: &str = "unsupported version";
+/// The text for people of `Identification::ExternalMedia`.
+pub const EXTERNAL_MEDIA_TEXT: &str = "media in another file";
 
 /// The limits in the order of `api.md` section 4.5, which the record keeps (`json-output.md` section 7.2).
 #[cfg(feature = "serde")]
@@ -264,8 +268,8 @@ pub const REASONS_DISAGREE_MESSAGE: &str = "the reasons of a completeness disagr
 pub const HEADER_STATUS_MESSAGE: &str = "a header status holds an identification or a reason that its state does not \
                                          allow";
 
-/// The message of a companion's reason against another part, or of a companion not found or declined without its
-/// source (`api.md` sections 6.15 and 13).
+/// The message of a companion's reason against a part other than the companions and the headers of a stream, or of a
+/// companion not found or declined without its source (`api.md` sections 5.4, 6.15 and 13).
 #[cfg(feature = "serde")]
 pub const COMPANION_REASON_MESSAGE: &str = "a companion's reason stands against another part, or a request's reason \
                                             names no source";

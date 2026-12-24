@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 
-//! What the tests of H.264's and H.265's parameter sets build: a raw byte sequence payload written field by field with
-//! its Exp-Golomb codes, and a NAL unit with its emulation prevention bytes.
+//! What the tests of H.264's, H.265's and H.266's parameter sets build: a raw byte sequence payload written field by
+//! field with its Exp-Golomb codes, a NAL unit with its emulation prevention bytes, and an SEI message.
 
 use crate::codecs::reading::Writer;
 
@@ -54,6 +54,23 @@ impl Payload {
     self.unsigned(code)
   }
 
+  /// The fields of `payload` after those written.
+  pub(crate) fn append(&mut self, payload: &Self) -> &mut Self {
+    self.0.join(&payload.0);
+    self
+  }
+
+  /// Zero bits up to the next byte.
+  pub(crate) fn align(&mut self) -> &mut Self {
+    self.0.align();
+    self
+  }
+
+  /// Whether the last byte written is not whole.
+  pub(crate) fn unaligned(&self) -> bool {
+    !self.0.length().is_multiple_of(8)
+  }
+
   /// The payload with `rbsp_trailing_bits()`.
   pub(crate) fn trailed(&self) -> Vec<u8> {
     let mut writer = self.0.clone();
@@ -68,7 +85,7 @@ impl Payload {
 }
 
 /// A NAL unit of `header` and the payload `rbsp`, with each emulation prevention byte inserted (ITU-T H.264, section
-/// 7.4.1; ITU-T H.265, section 7.4.2).
+/// 7.4.1; ITU-T H.265, section 7.4.2; ITU-T H.266, section 7.4.2).
 pub(crate) fn escaped(header: &[u8], rbsp: &[u8]) -> Vec<u8> {
   let mut unit = header.to_vec();
   let mut zeros = 0_u8;
@@ -81,4 +98,22 @@ pub(crate) fn escaped(header: &[u8], rbsp: &[u8]) -> Vec<u8> {
     zeros = if byte == 0 { zeros.checked_add(1).unwrap() } else { 0 };
   }
   unit
+}
+
+/// One message of `payload_type` with `payload`.
+pub(crate) fn message(payload_type: u8, payload: &[u8]) -> Vec<u8> {
+  let mut bytes = vec![payload_type, u8::try_from(payload.len()).unwrap()];
+  bytes.extend(payload);
+  bytes
+}
+
+/// The payload of a mastering display of the P3 primaries at 1000 and 0.005 candelas per square meter.
+pub(crate) fn display_payload() -> Vec<u8> {
+  let mut payload = Vec::new();
+  for value in [13250_u16, 34500, 7500, 3000, 34000, 16000, 15635, 16450] {
+    payload.extend(value.to_be_bytes());
+  }
+  payload.extend(10_000_000_u32.to_be_bytes());
+  payload.extend(50_u32.to_be_bytes());
+  payload
 }

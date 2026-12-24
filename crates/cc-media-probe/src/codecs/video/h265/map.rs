@@ -34,17 +34,17 @@ use super::constants::{
 };
 use super::contents::Contents;
 use super::declared::declared_values;
-use super::finding::H265Finding;
-use super::normalized::{content_light_level, mastering_display, set_fields};
+use super::normalized::set_fields;
 use super::parser::H265Header;
 use crate::Limit;
 use crate::codecs::reading::{BuildDetails, Mapped};
 use crate::codecs::video::parameter_sets::agreement::{DeclaredValues, add, agreed_fields, joined};
+use crate::codecs::video::parameter_sets::finding::SetsFinding;
 use crate::codecs::{Assembled, AudioHeader, CodecFinding, VideoHeader};
 use crate::details::h265::H265ConfigurationRecordValues;
 use crate::details::{
-  CodecDetails, H265ActivationDetails, H265ConfigurationRecordDetails, H265ContentLightLevelDetails, H265Details,
-  H265MasteringDisplayDetails, H265SequenceParameterSetDetails,
+  CodecDetails, ContentLightLevelDetails, H265ActivationDetails, H265ConfigurationRecordDetails, H265Details,
+  H265SequenceParameterSetDetails, MasteringDisplayDetails,
 };
 use crate::input::Budget;
 
@@ -110,7 +110,7 @@ fn activation_findings(source: &Source<'_>, resolution: &Resolution, contents: &
   }
   if let Some(damage) = resolution.damage {
     let (sequences, pictures) = read_identifiers(source);
-    contents.add(CodecFinding::H265(H265Finding::Damaged {
+    contents.add(CodecFinding::H265(SetsFinding::Damaged {
       damage,
       sequences,
       pictures,
@@ -138,24 +138,18 @@ fn normalized(
       .filter(|&(index, _)| last_of_identifier(sets, index))
       .map(|(_, set)| fields(set));
     agreed_fields(candidates, &mut contents.findings, |fields| {
-      CodecFinding::H265(H265Finding::Disagreement(fields))
+      CodecFinding::H265(SetsFinding::Disagreement(fields))
     })
   } else {
     contents
       .findings
-      .push(CodecFinding::H265(H265Finding::CandidatesMissing));
+      .push(CodecFinding::H265(SetsFinding::CandidatesMissing));
     None
   };
   let sets = candidates.unwrap_or_default();
   let declared = beside(declared, &sets);
   let mut video = joined(sets, declared, budget)?;
-  video.mastering_display = contents
-    .messages
-    .display
-    .as_ref()
-    // Its finding was given where the message was read.
-    .and_then(|display| mastering_display(display, &mut |_| {}));
-  video.content_light_level = contents.messages.light.and_then(content_light_level);
+  (video.mastering_display, video.content_light_level) = contents.messages.normalized();
   Ok(video)
 }
 
@@ -203,8 +197,8 @@ fn details(source: &Source<'_>, resolution: &Resolution, contents: Contents) -> 
     contents.values,
     (
       record,
-      contents.messages.display.map(H265MasteringDisplayDetails::new),
-      contents.messages.light.map(H265ContentLightLevelDetails::new),
+      contents.messages.display.map(MasteringDisplayDetails::new),
+      contents.messages.light.map(ContentLightLevelDetails::new),
       named.map(H265ActivationDetails::new),
     ),
     (contents.arrays, contents.videos, contents.sequences, contents.pictures),

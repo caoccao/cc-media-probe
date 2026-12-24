@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The accessors of the H.264 and H.265 records, one for each field kept as stored, which every record declares through
+//! The accessors of the H.264, H.265 and H.266 records, one for each field kept as stored, which every record declares through
 //! one macro (R36).
 
 /// Declares, inside an `impl` block, an accessor of each listed field of the record's member `$member`, returning the

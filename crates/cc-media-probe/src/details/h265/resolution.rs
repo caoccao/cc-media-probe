@@ -29,27 +29,10 @@
 use super::constants::RECORD_VERSION;
 #[cfg(feature = "serde")]
 use super::{H265ActivationDetails, constants::ACTIVATION_MESSAGE};
-use super::{H265ConfigurationRecordValues, H265Details, H265PictureParameterSetDetails};
+use super::{H265ConfigurationRecordValues, H265Details};
+use crate::details::parameter_sets::activation::{Linked, Links};
 #[cfg(feature = "serde")]
 use crate::details::parameter_sets::order::codes_fit;
-
-/// What the details show of the first picture's activation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Links {
-  /// What no reader gives together.
-  Contradictory,
-  /// A link that no set answers, with every candidate read, which damages the stream.
-  Damaged,
-  /// What a reader gives together, or no activation.
-  Standing,
-}
-
-impl Links {
-  /// Standing where `stand` says so, and contradictory otherwise.
-  fn of(stand: bool) -> Self {
-    if stand { Self::Standing } else { Self::Contradictory }
-  }
-}
 
 /// What `details` show of the first picture's activation, beside `record`, where there is one, read `whole`, and the
 /// sets of which `cut` are not whole. The slices that a byte stream passed over stand beside no record, and beside an
@@ -73,24 +56,23 @@ pub(super) fn links(
   let Some(activation) = activation else {
     return Links::of(details.primary_index().is_none());
   };
-  let picture = Some(activation.picture_parameter_set_identifier());
-  let mut pictures = details.picture_parameter_sets().iter().rev();
-  let named = pictures
-    .find(|set| set.picture_parameter_set_identifier() == picture)
-    .and_then(H265PictureParameterSetDetails::sequence_parameter_set_identifier);
-  let last = sequences
-    .iter()
-    .rposition(|set| named.is_some() && set.sequence_parameter_set_identifier() == named);
-  if let Some(index) = details.primary_index() {
-    return Links::of(last.is_some() && last == usize::try_from(index).ok());
-  }
-  let hidden = record.is_some_and(|record| record.configuration_version != Some(RECORD_VERSION))
-    || details.omitted_picture_parameter_sets().is_some()
-    || (named.is_some() && details.omitted_sequence_parameter_sets().is_some());
-  if !hidden && last.is_none() && record.is_some() {
-    return Links::Damaged;
-  }
-  Links::of(hidden || last.is_none())
+  let linked = Linked {
+    picture: activation.picture_parameter_set_identifier(),
+    pictures: details
+      .picture_parameter_sets()
+      .iter()
+      .map(super::H265PictureParameterSetDetails::identifiers),
+    sequences: sequences
+      .iter()
+      .map(super::H265SequenceParameterSetDetails::sequence_parameter_set_identifier),
+    omitted: (
+      details.omitted_picture_parameter_sets().is_some(),
+      details.omitted_sequence_parameter_sets().is_some(),
+    ),
+    hidden: record.is_some_and(|record| record.configuration_version != Some(RECORD_VERSION)),
+    every_candidate: record.is_some(),
+  };
+  linked.links(details.primary_index())
 }
 
 /// The rule of the activation: an identifier that an Exp-Golomb code within 31 leading zero bits gives.

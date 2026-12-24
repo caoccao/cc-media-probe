@@ -18,12 +18,13 @@
 //! `HeaderState` and `Identification`, the outcome of header parsing for one stream (`api.md` section 5.4).
 
 use super::constants::{
-  COMPRESSION_UNAVAILABLE_NAME, COMPRESSION_UNAVAILABLE_TEXT, IDENTIFICATION_ONLY_NAME, IDENTIFICATION_ONLY_TEXT,
-  IDENTIFIED_NAME, MALFORMED_NAME, NOT_ATTEMPTED_NAME, NOT_ATTEMPTED_TEXT, NOT_FOUND_WITHIN_BUDGET_NAME,
-  NOT_FOUND_WITHIN_BUDGET_TEXT, PARSED_NAME, PARTIALLY_PARSED_BY_DESIGN_NAME, PARTIALLY_PARSED_BY_DESIGN_TEXT,
-  PARTIALLY_PARSED_FOR_LACK_OF_BYTES_NAME, PARTIALLY_PARSED_FOR_LACK_OF_BYTES_TEXT, PENDING_PARSER_NAME,
-  PENDING_PARSER_TEXT, PROTECTED_NAME, UNKNOWN_CODEC_NAME, UNKNOWN_CODEC_TEXT, UNSUPPORTED_COMPRESSION_NAME,
-  UNSUPPORTED_COMPRESSION_TEXT, UNSUPPORTED_VERSION_NAME, UNSUPPORTED_VERSION_TEXT,
+  COMPRESSION_UNAVAILABLE_NAME, COMPRESSION_UNAVAILABLE_TEXT, EXTERNAL_MEDIA_NAME, EXTERNAL_MEDIA_TEXT,
+  IDENTIFICATION_ONLY_NAME, IDENTIFICATION_ONLY_TEXT, IDENTIFIED_NAME, MALFORMED_NAME, NOT_ATTEMPTED_NAME,
+  NOT_ATTEMPTED_TEXT, NOT_FOUND_WITHIN_BUDGET_NAME, NOT_FOUND_WITHIN_BUDGET_TEXT, PARSED_NAME,
+  PARTIALLY_PARSED_BY_DESIGN_NAME, PARTIALLY_PARSED_BY_DESIGN_TEXT, PARTIALLY_PARSED_FOR_LACK_OF_BYTES_NAME,
+  PARTIALLY_PARSED_FOR_LACK_OF_BYTES_TEXT, PENDING_PARSER_NAME, PENDING_PARSER_TEXT, PROTECTED_NAME,
+  UNKNOWN_CODEC_NAME, UNKNOWN_CODEC_TEXT, UNSUPPORTED_COMPRESSION_NAME, UNSUPPORTED_COMPRESSION_TEXT,
+  UNSUPPORTED_VERSION_NAME, UNSUPPORTED_VERSION_TEXT,
 };
 use crate::string_enumeration::string_enumeration;
 
@@ -56,18 +57,20 @@ string_enumeration! {
     Identified => IDENTIFIED_NAME, IDENTIFIED_NAME,
     /// The bytes that hold the codec header are encrypted. Final.
     Protected => PROTECTED_NAME, PROTECTED_NAME,
-    /// No header field was read before the input, a limit, the reach of a forward-only source or a source failure
-    /// ended the search; the reason says which.
+    /// No header field was read before the input, a limit, the reach of a forward-only source, a companion that was
+    /// not read or a source failure ended the search; the reason says which.
     NotFoundWithinBudget => NOT_FOUND_WITHIN_BUDGET_NAME, NOT_FOUND_WITHIN_BUDGET_TEXT,
-    /// Some fields were read before the input, a limit, the reach of a forward-only source or a source failure
-    /// ended, or before bytes that only a disabled feature reads; the reason says which.
+    /// Some fields were read before the input, a limit, the reach of a forward-only source, a companion that was not
+    /// read or a source failure ended the search, or before bytes that only a disabled feature reads; the reason says
+    /// which.
     PartiallyParsedForLackOfBytes => PARTIALLY_PARSED_FOR_LACK_OF_BYTES_NAME, PARTIALLY_PARSED_FOR_LACK_OF_BYTES_TEXT,
     /// The bytes contradict the syntax, or a reference that the specification requires to resolve has nothing to
     /// resolve to.
     Malformed => MALFORMED_NAME, MALFORMED_NAME,
     /// The header is compressed with zlib, the `zlib` feature is off, and no header field was read.
     CompressionUnavailable => COMPRESSION_UNAVAILABLE_NAME, COMPRESSION_UNAVAILABLE_TEXT,
-    /// The probe stopped before the stream's turn.
+    /// The probe stopped before the stream's turn, or the header lies in a companion that was not read, such as one
+    /// that lookup, which is off, would have opened; the reason then names the companion's shortfall.
     NotAttempted => NOT_ATTEMPTED_NAME, NOT_ATTEMPTED_TEXT,
   }
 }
@@ -111,6 +114,9 @@ string_enumeration! {
     /// version is read; the codec's details keep the version (plan section 7.4, the maintainer's choice at plan
     /// Phase 4, task 1).
     UnsupportedVersion => UNSUPPORTED_VERSION_NAME, UNSUPPORTED_VERSION_TEXT,
+    /// The header lies in media that the container places in another file, which the library never opens; the report
+    /// lists the file as an external reference of the stream (the review of revision 265 of the plan).
+    ExternalMedia => EXTERNAL_MEDIA_NAME, EXTERNAL_MEDIA_TEXT,
   }
 }
 
@@ -183,6 +189,7 @@ mod tests {
         "unsupported_version",
         "unsupported version",
       ),
+      (Identification::ExternalMedia, "external_media", "media in another file"),
       (
         Identification::Unrecognized(UnrecognizedValue::sample("licensed")),
         "licensed",

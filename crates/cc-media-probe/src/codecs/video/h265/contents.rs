@@ -22,19 +22,22 @@
 //! each list reserved once, whole and charged to the retained data (the maintainer's choices at plan Phase 4, task 9).
 
 use super::activation::Source;
-use super::constants::{ARRAY_BYTES, RECORD_FIXED_BYTES, SUPPLEMENTAL_MESSAGE, TEMPORAL_IDENTIFIER, UNIT_HEADER_BYTES};
-use super::message::Messages;
+use super::constants::{
+  ARRAY_BYTES, MESSAGE_FINDINGS, RECORD_FIXED_BYTES, SUPPLEMENTAL_MESSAGE, TEMPORAL_IDENTIFIER, UNIT_HEADER_BYTES,
+};
 use super::parser::H265Header;
 use super::picture::Picture;
 use super::record::array_header;
 use super::sequence::Sequence;
-use super::storage::{KeptSet, TakeSets, read_set};
+use super::storage::{TakeSets, read_set};
 use super::unit::{Kind, UnitHeader, header};
 use super::video::Video;
 use crate::Limit;
 use crate::codecs::CodecFinding;
 use crate::codecs::reading::reserved;
 use crate::codecs::video::parameter_sets::agreement::add;
+use crate::codecs::video::parameter_sets::kept::KeptSet;
+use crate::codecs::video::parameter_sets::message::Messages;
 use crate::codecs::video::parameter_sets::rbsp::Ending;
 use crate::details::h265::constants::{MOST_PICTURE_SETS, MOST_SEQUENCE_SETS, MOST_VIDEO_SETS};
 use crate::details::h265::{H265ConfigurationArrayValues, H265Values};
@@ -203,7 +206,7 @@ impl Contents {
   /// Adds the findings of the messages held.
   fn judge_messages(&mut self) {
     let messages = self.messages;
-    messages.findings(&mut |finding| self.add(finding));
+    messages.findings(&MESSAGE_FINDINGS, &mut |finding| self.add(finding));
   }
 
   /// Adds `finding` once.
@@ -239,9 +242,9 @@ impl Contents {
       // The record's messages and the stream's before the end of their pictures give way, and their findings stand.
       self.messages.join(ended);
       self.judge_messages();
-      self.messages = walk.messages;
+      self.messages = walk.messages.kept;
     } else {
-      self.messages.join(&walk.messages);
+      self.messages.join(&walk.messages.kept);
     }
   }
 }

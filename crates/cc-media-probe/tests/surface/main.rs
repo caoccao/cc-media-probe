@@ -19,6 +19,8 @@
 //! section 3.3 states, and the entry points that leave a reader or a source with its caller, as the Rust API
 //! Guidelines checklist names them (`docs/design/api-guidelines-checklist.md`, section 15).
 
+#[cfg(all(test, feature = "serde"))]
+mod forms;
 #[cfg(test)]
 mod readers;
 #[cfg(test)]

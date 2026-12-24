@@ -166,6 +166,14 @@ fn a_header_state_holds_the_identification_and_the_reason_that_it_allows() {
     header("compression_unavailable", None, Some(reason("feature_disabled"))),
     header("not_attempted", None, None),
     header("not_attempted", None, Some(reason("source_failed"))),
+    // A header in a companion that was not read (the review of revision 265 of the plan).
+    header("not_attempted", None, Some(reason("companions_not_enabled"))),
+    header("not_found_within_budget", None, Some(reason("companion_not_found"))),
+    header(
+      "partially_parsed_for_lack_of_bytes",
+      None,
+      Some(reason("companion_declined")),
+    ),
     header("future_state", Some("unknown_codec"), Some(reason("truncated_input"))),
   ] {
     assert!(reads::<HeaderStatus>(&status), "{status}");
@@ -185,11 +193,9 @@ fn a_header_state_holds_the_identification_and_the_reason_that_it_allows() {
       Some("unknown_codec"),
       Some(reason("truncated_input")),
     ),
-    header(
-      "partially_parsed_for_lack_of_bytes",
-      None,
-      Some(reason("companion_not_found")),
-    ),
+    header("malformed", None, Some(reason("companion_not_found"))),
+    header("compression_unavailable", None, Some(reason("companions_not_enabled"))),
+    header("parsed", None, Some(reason("companions_not_enabled"))),
     header("malformed", None, None),
     header("malformed", None, Some(reason("truncated_input"))),
     header("compression_unavailable", None, Some(reason("truncated_input"))),

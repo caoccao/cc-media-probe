@@ -23,8 +23,8 @@ use super::super::sequence::{Sequence, sequence};
 use crate::codecs::Assembled;
 use crate::codecs::reading::{Mapped, read};
 use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt, Rbsp};
-pub(super) use crate::codecs::video::parameter_sets::tests::payload::Payload;
 use crate::codecs::video::parameter_sets::tests::payload::escaped;
+pub(super) use crate::codecs::video::parameter_sets::tests::payload::{Payload, display_payload, message};
 use crate::details::{CodecDetails, H265Details};
 
 /// The constraint bits of a progressive Main or Main 10 stream: `general_progressive_source_flag`,
@@ -209,29 +209,11 @@ pub(super) fn unit(kind: u8, rbsp: &[u8]) -> Vec<u8> {
   escaped(&[kind.checked_shl(1).unwrap(), 1], rbsp)
 }
 
-/// One message of `payload_type` with `payload`.
-pub(super) fn message(payload_type: u8, payload: &[u8]) -> Vec<u8> {
-  let mut bytes = vec![payload_type, u8::try_from(payload.len()).unwrap()];
-  bytes.extend(payload);
-  bytes
-}
-
 /// A SEI NAL unit of `messages`.
 pub(super) fn supplemental(messages: &[Vec<u8>]) -> Vec<u8> {
   let mut rbsp = messages.concat();
   rbsp.push(0x80);
   unit(39, &rbsp)
-}
-
-/// The payload of a mastering display of the P3 primaries at 1000 and 0.005 candelas per square meter.
-pub(super) fn display_payload() -> Vec<u8> {
-  let mut payload = Vec::new();
-  for value in [13250_u16, 34500, 7500, 3000, 34000, 16000, 15635, 16450] {
-    payload.extend(value.to_be_bytes());
-  }
-  payload.extend(10_000_000_u32.to_be_bytes());
-  payload.extend(50_u32.to_be_bytes());
-  payload
 }
 
 /// A configuration record of a Main 10 stream at level 5.1, 4:2:0 at 10 bits with lengths of four bytes, whose arrays

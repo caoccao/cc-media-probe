@@ -22,7 +22,6 @@
 mod array;
 mod configuration;
 mod decoder;
-mod message;
 mod picture;
 mod sequence;
 mod sub_layer;
@@ -31,7 +30,6 @@ mod video;
 pub(crate) use array::H265ConfigurationArrayValues;
 pub(crate) use configuration::H265ConfigurationRecordValues;
 pub(crate) use decoder::H265HypotheticalReferenceDecoderValues;
-pub(crate) use message::{H265ContentLightLevelValues, H265MasteringDisplayValues};
 pub(crate) use picture::H265PictureParameterSetFields;
 pub(crate) use sequence::H265SequenceParameterSetFields;
 pub(crate) use sub_layer::H265SubLayerValues;

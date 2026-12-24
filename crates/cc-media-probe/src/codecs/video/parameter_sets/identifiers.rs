@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 
-//! ITU-T H.264, sections 7.4.2.1.1 and 7.4.2.2, and ITU-T H.265, sections 7.4.3.1 to 7.4.3.3: a set of parameter set
-//! identifiers in storage of a fixed size, one bit for each of the 256 that an H.264 picture parameter set can have,
+//! ITU-T H.264, sections 7.4.2.1.1 and 7.4.2.2, ITU-T H.265, sections 7.4.3.1 to 7.4.3.3, and ITU-T H.266, sections
+//! 7.4.3.3 to 7.4.3.5: a set of parameter set identifiers in storage of a fixed size, one bit for each of the 256 that an H.264 picture parameter set can have,
 //! those of every other kind of set among them, which the walk of a stream's own data keeps of the sets that it counts
 //! without keeping them, and the findings of a damaged activation name (`api.md` section 11.5; R36). An identifier
 //! beyond 255, which no kind of set allows and an Exp-Golomb code gives all the same, is kept as it is, the first eight

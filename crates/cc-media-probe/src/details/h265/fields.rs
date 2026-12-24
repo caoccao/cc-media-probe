@@ -21,14 +21,14 @@
 //! established.
 
 use super::{
-  H265ActivationDetails, H265ConfigurationArrayDetails, H265ConfigurationRecordDetails, H265ContentLightLevelDetails,
-  H265MasteringDisplayDetails, H265PictureParameterSetDetails, H265SequenceParameterSetDetails,
-  H265VideoParameterSetDetails,
+  H265ActivationDetails, H265ConfigurationArrayDetails, H265ConfigurationRecordDetails, H265PictureParameterSetDetails,
+  H265SequenceParameterSetDetails, H265VideoParameterSetDetails,
 };
 #[cfg(feature = "serde")]
 use crate::details::detail_value::DecimalIdentifier;
 use crate::details::header::header_details;
 use crate::details::parameter_sets::detail_values;
+use crate::details::{ContentLightLevelDetails, MasteringDisplayDetails};
 
 header_details! {
   /// The details of an H.265 codec header (ITU-T H.265, sections 7.3.2 and E.2; the committed description of ISO/IEC
@@ -66,9 +66,9 @@ header_details! {
     /// The decoder configuration record, where the header came from one.
     configuration_record: H265ConfigurationRecordDetails => H265ConfigurationRecordDetails,
     /// The payload of the first mastering display colour volume SEI message read.
-    mastering_display: H265MasteringDisplayDetails => H265MasteringDisplayDetails,
+    mastering_display: MasteringDisplayDetails => MasteringDisplayDetails,
     /// The payload of the first content light level information SEI message read.
-    content_light_level: H265ContentLightLevelDetails => H265ContentLightLevelDetails,
+    content_light_level: ContentLightLevelDetails => ContentLightLevelDetails,
     /// What the first picture's activation named, as read, where the walk of the stream's own data read its first
     /// slice's header; absent otherwise, as in an initialization segment without samples (`api.md` section 11.6).
     activation: H265ActivationDetails => H265ActivationDetails,
@@ -115,8 +115,6 @@ impl H265Details {
 
 detail_values! {
   H265ConfigurationRecordDetails,
-  H265MasteringDisplayDetails,
-  H265ContentLightLevelDetails,
   H265ActivationDetails,
   Vec<H265ConfigurationArrayDetails>,
   Vec<H265VideoParameterSetDetails>,

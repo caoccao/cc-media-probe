@@ -17,20 +17,15 @@
 
 //! ITU-T H.265, sections 7.4.3.1, 7.4.3.2.1, 7.4.4, E.3.1 and E.3.2: the normalized fields that one sequence parameter
 //! set gives (field guide section 5.1), each that a forbidden value would give withheld with its warning, and the
-//! warnings of the other sets; and the fields of the two SEI messages (sections D.3.28 and D.3.35), each value that the
-//! specification leaves unknown absent, and the one that it forbids beside another withheld with its warning.
-
-use std::ops::RangeInclusive;
+//! warnings of the other sets.
 
 use super::conformance::{set_indicated, states_bits};
 use super::constants::{
-  ASPECT_RATIO, BIT_DEPTH, CHROMA_FORMAT, CHROMATICITY_DENOMINATOR, CONFORMANCE_WINDOW, EXTERNAL_BASE_LAYER,
-  FRAME_FIELD_INFORMATION, FRAMES_ONLY, IDENTIFIER, INTERLACED_SOURCE, LARGEST_DEPTH_MINUS_EIGHT,
-  LARGEST_ELEMENTAL_DURATION_MINUS_ONE, LUMINANCE_DENOMINATOR, MASTERING_DISPLAY_LUMINANCE, MATRIX_COEFFICIENTS,
-  MAXIMUM_LUMINANCES, MINIMUM_LUMINANCES, PICTURE_IDENTIFIERS, PICTURE_SIZE, PROGRESSIVE_SOURCE,
-  RESERVED_BESIDE_ONE_LAYER, RESERVED_COMPATIBILITY_FLAGS, RESERVED_EXTENSIONS, RESERVED_LAYER_COUNT, RESERVED_LAYERS,
-  RESERVED_ONES, SEQUENCE_IDENTIFIERS, SMALLEST_BLOCK_BITS, TEMPORAL_NESTING, TIMING, VIDEO_RESERVED, X_COORDINATES,
-  Y_COORDINATES,
+  ASPECT_RATIO, BIT_DEPTH, CHROMA_FORMAT, CONFORMANCE_WINDOW, EXTERNAL_BASE_LAYER, FRAME_FIELD_INFORMATION,
+  FRAMES_ONLY, IDENTIFIER, INTERLACED_SOURCE, LARGEST_DEPTH_MINUS_EIGHT, LARGEST_ELEMENTAL_DURATION_MINUS_ONE,
+  MATRIX_COEFFICIENTS, PICTURE_IDENTIFIERS, PICTURE_SIZE, PROGRESSIVE_SOURCE, RESERVED_BESIDE_ONE_LAYER,
+  RESERVED_COMPATIBILITY_FLAGS, RESERVED_EXTENSIONS, RESERVED_LAYER_COUNT, RESERVED_LAYERS, RESERVED_ONES,
+  SEQUENCE_IDENTIFIERS, SMALLEST_BLOCK_BITS, TEMPORAL_NESTING, TIMING, VIDEO_RESERVED,
 };
 use crate::codecs::video::parameter_sets::agreement::SetFields;
 use crate::codecs::video::parameter_sets::constants::MONOCHROME;
@@ -39,11 +34,10 @@ use crate::codecs::video::parameter_sets::normalized::{
 };
 use crate::codecs::{CodecFinding, VideoHeader};
 use crate::details::h265::{
-  H265ContentLightLevelValues, H265MasteringDisplayValues, H265PictureParameterSetFields,
-  H265SequenceParameterSetFields, H265VideoParameterSetFields,
+  H265PictureParameterSetFields, H265SequenceParameterSetFields, H265VideoParameterSetFields,
 };
 use crate::details::parameter_sets::{ProfileTierLevel, VideoSignal};
-use crate::model::{Chromaticity, ContentLightLevel, MasteringDisplay, Rational, ScanType, Size};
+use crate::model::{Rational, ScanType, Size};
 
 /// Whether `nesting`, the temporal nesting flag of a set of `sub_layers` + 1 temporal sub-layers, is one that the
 /// specification forbids: 0 beside a sole sub-layer (sections 7.4.3.1 and 7.4.3.2.1).
@@ -275,53 +269,4 @@ fn frame_rate<Origin>(
     .filter(|duration| fixed && allowed(duration))?;
   let period = u64::from(tick?).saturating_mul(u64::from(duration).saturating_add(1));
   Rational::new(i64::from(scale?), period)
-}
-
-/// `value` in units of 1 ÷ `denominator` where it lies in `range`, outside which the specification leaves it unknown.
-fn specified(value: u32, range: &RangeInclusive<u32>, denominator: u64) -> Option<Rational> {
-  let known = range.contains(&value).then(|| i64::from(value))?;
-  Rational::new(known, denominator)
-}
-
-/// The mastering display of `display`, each coordinate and luminance outside the range that the specification gives it
-/// unknown: the primaries in the order that it suggests, green, blue and red (section D.3.28). The smallest maximum
-/// luminance forbids the largest minimum, the same, which is withheld, its finding given to `warn` (the review of
-/// revision 250 of plan Phase 4, task 9).
-pub(super) fn mastering_display(
-  display: &H265MasteringDisplayValues,
-  warn: &mut dyn FnMut(CodecFinding),
-) -> Option<MasteringDisplay> {
-  let (maximum, minimum) = (
-    display.maximum_display_mastering_luminance,
-    display.minimum_display_mastering_luminance,
-  );
-  let forbidden = maximum == *MAXIMUM_LUMINANCES.start() && minimum == *MINIMUM_LUMINANCES.end();
-  if forbidden {
-    warn(MASTERING_DISPLAY_LUMINANCE);
-  }
-  let point = |horizontal: u16, vertical: u16| {
-    Chromaticity::of_bitstream(
-      specified(horizontal.into(), &X_COORDINATES, CHROMATICITY_DENOMINATOR),
-      specified(vertical.into(), &Y_COORDINATES, CHROMATICITY_DENOMINATOR),
-    )
-  };
-  let [green_x, blue_x, red_x] = display.display_primaries_x;
-  let [green_y, blue_y, red_y] = display.display_primaries_y;
-  MasteringDisplay::of_bitstream(
-    point(red_x, red_y),
-    point(green_x, green_y),
-    point(blue_x, blue_y),
-    point(display.white_point_x, display.white_point_y),
-    specified(maximum, &MAXIMUM_LUMINANCES, LUMINANCE_DENOMINATOR),
-    specified(minimum, &MINIMUM_LUMINANCES, LUMINANCE_DENOMINATOR).filter(|_| !forbidden),
-  )
-}
-
-/// The content light level of `light`, a value of 0 stating no bound (section D.3.35).
-pub(super) fn content_light_level(light: H265ContentLightLevelValues) -> Option<ContentLightLevel> {
-  let bound = |value: u16| (value > 0).then(|| u64::from(value));
-  ContentLightLevel::of_bitstream(
-    bound(light.maximum_content_light_level),
-    bound(light.maximum_picture_average_light_level),
-  )
 }

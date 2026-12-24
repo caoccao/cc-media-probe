@@ -15,8 +15,9 @@
 * limitations under the License.
 */
 
-//! What the tests of H.264's and H.265's parameter sets share.
+//! What the tests of H.264's, H.265's and H.266's parameter sets share.
 
+pub(crate) mod deliveries;
 mod identifiers;
 mod normalized;
 pub(crate) mod payload;

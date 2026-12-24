@@ -24,8 +24,6 @@ pub(crate) const CONFIGURATION_RECORD_NAME: &str = "configuration_record";
 pub(crate) const SAMPLE_NAME: &str = "sample";
 /// The most temporal sub-layers of a set: `sps_max_sub_layers_minus1` + 1, at most 7 (section 7.4.3.2.1).
 pub(crate) const MOST_SUB_LAYERS: usize = 7;
-/// The color primaries of a mastering display (section D.2.28).
-pub(crate) const PRIMARIES: usize = 3;
 
 /// The message of a video parameter set whose fields no reader gives together.
 #[cfg(feature = "serde")]
@@ -59,12 +57,6 @@ pub(crate) const VIDEO_IDENTIFIER_BITS: u32 = 4;
 /// The bits of `vps_max_layers_minus1` and `vps_max_layer_id` (section 7.3.2.1).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const LAYER_BITS: u32 = 6;
-/// The bits of `vps_max_sub_layers_minus1` and `sps_max_sub_layers_minus1`.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) const SUB_LAYER_COUNT_BITS: u32 = 3;
-/// The largest `vps_max_sub_layers_minus1` and `sps_max_sub_layers_minus1` (sections 7.4.3.1 and 7.4.3.2.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) const LARGEST_SUB_LAYERS_MINUS_ONE: u8 = 6;
 /// The bits of `vps_reserved_0xffff_16bits`.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const RESERVED_ONES_BITS: u32 = 16;

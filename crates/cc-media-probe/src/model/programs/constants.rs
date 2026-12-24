@@ -21,3 +21,9 @@
 pub const COMPLETE_NAME: &str = "complete";
 /// The serialized name of `MapState::Incomplete`.
 pub const INCOMPLETE_NAME: &str = "incomplete";
+/// The serialized name of `MapState::NotFound`.
+pub const NOT_FOUND_NAME: &str = "not_found";
+
+/// The message of a program whose map was not found beside what only its map gives (`json-output.md` section 7.10).
+#[cfg(feature = "serde")]
+pub const NOT_FOUND_MESSAGE: &str = "a program whose map was not found holds streams, a clock reference or a duration";

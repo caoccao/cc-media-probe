@@ -30,9 +30,7 @@ mod conformance;
 mod constants;
 mod contents;
 mod declared;
-mod finding;
 mod map;
-mod message;
 mod names;
 mod normalized;
 mod parser;
@@ -50,5 +48,5 @@ mod usability;
 mod video;
 mod walk;
 
-pub(crate) use finding::H265Finding;
+pub(crate) use constants::FINDING_CODES;
 pub(crate) use parser::{Binding, Format, H265Header};

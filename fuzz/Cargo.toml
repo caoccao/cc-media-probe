@@ -190,6 +190,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "h266_codec"
+path = "targets/h266_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

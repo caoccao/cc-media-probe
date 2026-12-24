@@ -18025,3 +18025,167 @@ The review found the seven earlier findings fixed, but for one new rule that was
 **Open.**
 
 - The maintainer's word on revision 265. Then part 9c, H.266 in its byte stream with ITU-T H.274, and task 10. G4.1 remains open.
+
+## 2026-12-24 — The maintainer approves the plan at revision 265 and part 9b; the review's five findings fixed at revision 266
+
+The maintainer reviewed the whole plan at revision 265 (`4a9ffb4`), approved it and reopened no approved gate. Part 9b of Phase 4, task 9, is approved. The review asked for a green run of CI first; the maintainer counted that as met the same day (below).
+
+**CI.** The run of the push, 51595239801, passed 22 of its 25 jobs, and none failed. The other three, all on macOS, never got a runner: "The job was not acquired by Runner of type hosted even after multiple attempts", for "capacity constraints" of macOS arm64 runners, as in the two runs before it. Asked whether to run the three again, the maintainer counted the 22 jobs as enough for part 9b, over running them again now and over waiting for the next push. G4.1 still needs a run that is green in every job.
+
+**What G4.1 still needs,** as the review lists it: part 9c, task 10, the 30-minute fuzz runs, the phase summary with its coverage, and one CI run that is green in every job, the last of which was on 2026-12-18 (`4432b93`). Its sixth point, the Matroska draft, is decided below.
+
+**The findings.** None holds current work. All five hold, and revision 266 fixes them.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (P2, G6.2) | No header state for a track whose media is in another file and whose codec header is only in its samples | `identified` with the new identification `external_media`, a final state, as the review proposed. The rule covers what lies beside it: a header that the sample entry holds is parsed as in any track, and no offset of such a description is read in the probed file |
+| 2 (P2, G8.1) | The reader refused the companions' reasons for headers, and `MapState` had no "map not found" | The reader accepts a companion's reason for a stream's header (the maintainer's choice). `MapState::NotFound`, serialized `not_found`. Six tests hold reports as Phases 6, 10 and 15 will write them, beside the reports that contradict them, and Phase 8, task 2, adds the other phases' |
+| 3 (P3, G8.1) | The recovery procedure for a withdrawn version is very large | Before 1.0, the next minor version replaces one that reached the registry, and the serialized form alone is compared (the maintainer's choice). Phase 8 keeps the reader program and the comparison of values, which the first retained reader needs too; the other tools and the rehearsal move to Phase 16 |
+| 4 (P3, G10.1) | The scan windows had no change policy, and the command-line tool could not widen them | They are two limits, and `--full-scan` comes with `0.3.0` (the maintainer's choice) |
+| 5 (P3, G16.2) | 24 hours of fuzzing for each target do not fit a workflow of at most 240 minutes | Six consecutive runs that hand one corpus on count as 24 hours; a failure starts the count of the targets that its fix touches again |
+
+**Decisions of the maintainer,** each the recommended one:
+
+- *Withdrawn versions before 1.0:* the next minor version, with the JSON form alone compared; over the same after 1.0 too, and over the procedure as it was.
+- *A header in a companion that was not read:* `not_attempted` with the companion's own reason; over a new kind of reason, and over a final state.
+- *The scan windows:* limits, with `--full-scan`; over limits without an option of the tool, and over options whose defaults are frozen.
+- *GS.2, the Matroska codec draft:* revision -22 in place of -21, now; over deciding at G4.1, and over waiting for the RFC.
+
+**GS.2, draft-ietf-cellar-codec-22.** Of 13 December 2026, stored from the IETF's archive with its SHA-256 in `docs/specs/manifest.tsv`. A script compared the two revisions section by section: both have the same 162 numbered sections with the same titles. The text differs in ten. Section 3.1.1 adds a grammar of the codec identifier; section 6.3 reverses the byte order of a stored SMPTE ST 12-1 timecode, which the library does not read; sections 9.1 and 9.2 update references; the other six write contractions out. Each of the 85 places of the draft that the documents, the tables and the code cite is in -22 under the same number or title. The registry matches a codec identifier as written, so that the grammar changes nothing.
+
+**Chosen without asking,** each open at the next review:
+
+- A header can have a companion's reason in the two cut states too, not in `not_attempted` alone: where one object file was read and the next one is missing, the search had begun.
+- The header's reason is that of the first companion that the search needed and did not get, and reading refuses a header with a companion's reason beside companions that did not fall short for the same cause.
+- A program whose map was cut short or never found leaves discovery incomplete, which reading now checks, and one whose map was never found holds no stream, no clock reference and no duration.
+- A release that completed and then turns out wrong is no spent version: its fix is a patch before 1.0 too, since CI compares every later release with it (Appendix C.8).
+- On a maintenance line, a withdrawn version is still replaced by the next patch version, before 1.0 too, since the next minor version is taken there.
+- A default limit that only a withdrawn version had raised goes back with the rest that it alone held, before 1.0 (section 7.5; `stability.md` section 4.3).
+- `--full-scan` lifts the bytes read and the work units for every input, and the sweeps of damaged files run once more with those limits, under a time limit, since no work limit then ends a loop.
+
+**Specification.** The stored texts of ISO/IEC 14496-12:2015, sections 8.7.2.1 and 8.7.2.3, and of Apple's QuickTime File Format, for the flag of a data reference; draft-ietf-cellar-codec-21 and -22.
+
+**Changed output.** None: no format of a published build has streams yet. The reader accepts reports that it refused, those with a companion's reason of a header, and refuses two kinds that it accepted, a program whose map was cut short beside complete discovery among them.
+
+**Plan revision.** Revision 266 amends the status line, sections 7.5, 7.7, 8.3, 8.8, 8.9, 8.10 and 9.5, task 9's line, Phases 6, 8, 10, 15 and 16, the gate table, Appendices A.7, C.2.2, C.7, C.8, D and E, and adds the paragraph of the review. `api.md` sections 4.3, 4.5, 5.4, 6.11, 6.15, 13 and 16, `json-output.md` sections 6.1, 7.2, 7.10, 10 and 11, `fields.md` section 3.10, `cli.md` section 11, `limits.md` section 1, `stability.md` sections 1, 2.3, 4.3, 5.5 and 6.1, and the changelog follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The lints of the workspace, the check group `tests` (734 seconds, at a peak of 2.6 GB), and the duplicate-code, format, hygiene, link, specification-table and script-structure checks pass. The check groups `without-zlib`, `coverage` and `general` did not run on this revision alone; they run with part 9c.
+
+**Open.**
+
+- The maintainer's review of revision 266. Part 9c, H.266 in its byte stream with ITU-T H.274, starts with the choices of the next entry; then task 10. G4.1 remains open.
+
+## 2026-12-24 — Phase 4, task 9, part 9c: the maintainer's choices before the work
+
+Part 9c reads H.266 in its start-code byte stream, the one representation of it that an approved source describes (plan section 4.3). The maintainer chose five things before it, each the recommended option:
+
+| Question | Choice | Over |
+|---|---|---|
+| How much to check of the order of units and their temporal ids | Only what changes the result: unit headers, ends, a slice without its picture header, missing sets, damaged syntax | H.265's warnings for every unit out of place, with H.266's more complex rules |
+| A sequence parameter set that leaves its profile and timing to a video parameter set | Profile, tier, level and timing absent, stated in the details; the video parameter set read for its identifier and its numbers of layers and sublayers | Deriving the output layer sets |
+| The two HDR10 messages | Read, as for H.265 | Left absent until a later task |
+| How many of the sequence parameter set's fields the details keep | The format's fields; the coding tools, reference lists and buffer sizes are read and checked, not kept | Every field, as for H.265 |
+| The public types of the two messages | One pair for both codecs, `MasteringDisplayDetails` and `ContentLightLevelDetails` | A second pair for H.266 |
+
+**Online check.** The stored texts of ITU-T H.266 (01/2026) and ITU-T H.274 (01/2026), which the manifest pins. No page was asked online.
+
+## 2026-12-24 — Phase 4, task 9, part 9c: H.266 in its byte stream with ITU-T H.274, at revision 267
+
+Part 9c is done, with the maintainer's five choices of the entry before. The reader walks an H.266 start-code byte stream to its first coded slice and gives the details and the normalized fields. No container carries it yet: transport streams come with Phase 10, raw files with Phase 12.
+
+**What was built.**
+
+- `codecs/video/h266/`: the NAL unit header, the three kinds of parameter set, the coding tools between a sequence parameter set's bit depth and its timing, the timing, the usability information of ITU-T H.274, the picture header, the walk, the activation, the mapping and 23 diagnostics.
+- `details/h266/`: `H266Details` with `H266VideoParameterSetDetails`, `H266SequenceParameterSetDetails`, `H266PictureParameterSetDetails` and `H266ActivationDetails`, and their rules for the JSON form.
+- `details/supplemental/`: `MasteringDisplayDetails` and `ContentLightLevelDetails`, which H.265's details had under names of their own. Neither was in a release.
+- Shared by H.265 and H.266 now (R36): the sets that a walk keeps (`kept`), the search for the set that a link names (`search`), the scan of the two messages (`message`), the findings of the activation (`finding`), the reading of a set as far as its bytes let it, the count of the sublayers, and the details' rules for the lists of sets and for the links.
+- The fuzz target `h266_codec`, two hex fixtures, the unit tests of each module and the serialization tests. The bytes of the fixtures come from a separate writer that follows the syntax tables, so that the reader and its own test builders do not check themselves alone.
+- The field guide's gaps of finding F17: the pixel aspect ratio, the scan type and the color of H.266.
+
+**How H.266 differs from H.265 here.**
+
+| Matter | H.265 | H.266 |
+|---|---|---|
+| Sets of other layers | Not read | Read, since all layers share the identifiers (sections 7.4.3.3 to 7.4.3.5) |
+| What names the first picture's sets | The first slice segment's header | The picture header, in a unit of its own or in the first slice's header |
+| A first slice without it | — | Malformed, `h266.picture_header_missing` |
+| Profile, tier, level and timing | In every sequence parameter set | Absent where `sps_ptl_dpb_hrd_params_present_flag` is 0 |
+| Picture size | One for the sequence | The largest; the coded size only where the sequence cannot change it |
+| Order of units and `TemporalId` | Warns | Not judged (the maintainer's choice) |
+
+**Chosen without asking,** each open at the next review:
+
+- The first picture is the first coded picture of any layer, and its set gives the fields.
+- A first slice after a sequence parameter set with no picture header is malformed, and not a picture passed over.
+- A picture header in a unit of its own is held whole, as a set is.
+- A size is checked against 8 alone, not against a larger smallest coding block (section 7.4.3.4).
+- The reserved size of the coding tree units, a video parameter set of identifier 0, and bits of `sps_extension_7bits` warn and withhold nothing.
+- The details keep the timing of the highest sublayer alone, and no `origin` of a set.
+- The fields of a video and of a picture parameter set after those kept are not read, only counted at their fewest bits.
+- The surface tests check the serialized form of H.265's and H.266's detail types too, which they did for H.264's alone; they are in a file of their own now, `tests/surface/forms.rs`.
+
+**Specification.** ITU-T H.266 (01/2026), sections 7.3.1.2, 7.3.2.3 to 7.3.2.9, 7.3.3, 7.3.5, 7.3.7, 7.3.10, 7.4.2.2, 7.4.2.4, 7.4.3.3 to 7.4.3.12, 7.4.4.1, 7.4.6, 7.4.8, Annex A and Annex B; ITU-T H.274 (01/2026), sections 7.2, 7.3, 8.9 and 8.10.
+
+**Changed output.** None: no format of a published build has streams yet. The JSON form gains the kind `h266`; that of H.265's details is unchanged.
+
+**Plan revision.** Revision 267 amends the status line, task 9's line, the table of milestone 4A, Appendices D and E, and adds the paragraphs of the part. `api.md` sections 3.2, 11.1, 11.2 and 11.7, `json-output.md` section 8.13, `fields.md` section 5.1 and finding F17, `spec-map.md`, `test-kit.md` sections 6.2 and 6.5, `limits.md` and the changelog follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The lints of the workspace, the serialization tests (452) and the duplicate-code, format, hygiene, link, specification-table and script-structure checks pass. Of the library's 1,848 tests one failed, a new test of the fixtures whose expectation was wrong (the next entry). The check groups `tests`, `without-zlib`, `coverage` and `general`, the lints of the published and the Windows builds, and the fuzz runs did not run on this revision; they run on the next.
+
+**Open.**
+
+- The maintainer's review of revisions 266 and 267; then task 10. G4.1 remains open.
+
+## 2026-12-24 — Phase 4, task 9, part 9c: the maintainer's review, of revisions 266 and 267, fixed at revision 268
+
+The review found the five findings of the review before it fixed by revision 266, with nothing wrong there, and named seven for part 9c: three of priority 2 and four of priority 3. All seven hold. Revision 268 fixes them, without a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | A test of the fixture expected no `fixed_pic_rate_within_cvs_flag`, where the fixture writes `fixed_pic_rate_general_flag` 0 and then 1 | The test expects both flags as written (section 7.3.5.2). It was corrected before the review; the maintainer stages it |
+| 2 | A picture header's own unit that ends in bytes that no NAL unit holds, such as 0x000002, was read all the same, and the bytes after them could pass for a start code and a slice | `PictureFields::unit` gives malformed for such a unit, as `Rbsp::deferred` does for a parameter set |
+| 3 | The picture header of an earlier picture named the sets of a later picture's slice, past a delimiter, parameter sets or the end of a sequence | The walk forgets the header at a delimiter, operating point information, decoding capability information, any parameter set and an end (`UnitHeader::ends_picture_header`), so that the slice is malformed, `h266.picture_header_missing` |
+| 4 | `api.md` section 11.7 calls `h266.picture_header_missing` an error, and the reader gave a warning | It is an error |
+| 5 | The strict JSON reader accepted a payload size of the usability information above 1,023, and fields that take more bits than the payload | `details/h266/usability.rs` holds the size to 1,023, and the fields to the payload to the bit; `json-output.md` section 8.13 names both |
+| 6 | A comment cited section 8.6 of ITU-T H.274 for the mastering display | It cites section 8.9 |
+| 7 | `h266.activation_damaged` said that the first slice names the picture parameter set, where a unit of its own does | It says "the first picture's header names picture parameter set", which holds for both places; the messages of H.264 and H.265 are unchanged |
+
+**Chosen without asking,** open at the next review:
+
+- *A suffix adaptation parameter set ends a picture header's reach too,* which the review did not name: such a unit "shall follow the last VCL NAL unit of the PU" (section 7.4.2.4.4), so that the picture of the header before it is over. A suffix SEI NAL unit, filler data and the types beside them may lie between two slices of one picture, the first of a type that decoders remove, and end nothing.
+- *A slice of another layer does so as well.* A picture header's `nuh_layer_id` is that of its picture's slices (section 7.4.2.2), so that a header of layer 0 is of no slice of layer 1. The reader took it, with the same wrong primary set as in finding 3.
+- *The reader stops at the first field that shows the payload too short.* It read the whole usability information first, so that a set that the end of the stream cut within fields that already passed their payload was incomplete, not malformed (plan section 7.4, "Malformed"). The reader and the rule of the JSON form share one walk.
+- A whole set that cannot hold the payload whose size it states is malformed at that size, before its fields.
+
+**Specification.** The stored texts of ITU-T H.266 (01/2026), sections 7.3.5.2, 7.4.2.2, 7.4.2.4.3, 7.4.2.4.4, 7.4.3.4 and 9.2, and of ITU-T H.274 (01/2026), sections 7.2 and 8.9. No page was asked online: no rule that changed rests on one.
+
+**Changed output.** None: no format of a published build has streams yet.
+
+**Plan revision.** Revision 268 amends the status line, task 9's line, Appendices D and E, and adds the paragraphs of the review. `api.md` section 11.7 and `json-output.md` section 8.13 follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The lints of the workspace, the tests of the library (1,855), of the serialization (453), of the golden files (73) and of the public surface (21), the duplicate-code, format, hygiene, link, specification-table and script-structure checks and the `cargo-deny` audit of both workspaces pass on this revision. The 30,000 valid streams of the review's own generator are `parsed`, and none of 79,512 prefixes of 240 of them is malformed. Of its 60,000 mutated streams 55 end otherwise than before, all malformed now: 52 by the rules of the picture header, and 3 cut within usability information that their payload cannot hold. The check groups `tests`, `without-zlib`, `coverage` and `general`, the lints of the published and the Windows builds, and the fuzz runs did not run to their end on this revision; they run on the next.
+
+**Open.**
+
+- The maintainer's review of revision 268; then task 10. G4.1 remains open.
+
+## 2026-12-24 — Phase 4, task 9, part 9c: the maintainer's second review, of revisions 266 to 268, fixed at revision 269
+
+The review found the seven findings of the review before it fixed, agreed with the four choices of revision 268, and named two new findings of priority 3. Both hold. Revision 269 fixes them, without a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | A picture header's own unit with zero bytes after its stop bit, `00 00 03` at its end, was read, where a parameter set with them is malformed, though `api.md` section 11.7 says that the two are treated alike | `PictureFields::unit` calls `Rbsp::deferred`, which judges a parameter set's end, in place of a rule of its own. A test holds the four kinds of unit that the walk holds whole to the same end, and a slice, whose data alone may have such bytes (section 7.4.2.3), to none |
+| 2 | The entry of revision 268 said that most checks had not run | It says which ran on that revision, and this entry which ran on the last |
+
+**Specification.** The stored text of ITU-T H.266 (01/2026), sections 7.3.2.8, 7.3.2.15 and 7.4.2.3. No page was asked online: no rule that changed rests on one.
+
+**Changed output.** None: no format of a published build has streams yet.
+
+**Plan revision.** Revision 269 amends the status line, task 9's line and Appendix E, and adds the paragraph of the review. `api.md` section 11.7 follows.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The lints of the workspace and the format, hygiene, link, specification-table and script-structure checks pass. The maintainer asked for the commit before the check groups `tests`, `without-zlib`, `coverage` and `general`, the lints of the published and the Windows builds, and the fuzz runs had ended, so that no test had run on this revision then, the one that it adds among them. CI runs all of them but the fuzz targets on the push.
+
+**Open.**
+
+- The maintainer's word on revision 269; then task 10. G4.1 remains open.

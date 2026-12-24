@@ -20,9 +20,9 @@
 //! reader and the rules of the details share (R36): a value not read takes the branch of the fewest bits, so that the
 //! fields after the last one read give the fewest bits that the rest of the set can take, which the bits before its
 //! `rbsp_stop_one_bit` must hold (plan section 7.4, "Malformed"), and the rules check the fields read in their order
-//! (`json-output.md` sections 8.11 and 8.12).
+//! (`json-output.md` sections 8.11 to 8.13).
 
-use super::constants::FEWEST_CODE_BITS;
+use super::constants::{FEWEST_CODE_BITS, LARGEST_SUBLAYERS_MINUS_ONE, SUBLAYER_COUNT_BITS};
 
 /// What a field of a walk is to the details.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,7 +84,7 @@ impl Walk<'_> {
   }
 
   /// A field as `item` visits it, whose value is one of `value`.
-  fn judged(&mut self, role: Role, taken: bool, bits: u64, present: bool, value: Value) {
+  pub(crate) fn judged(&mut self, role: Role, taken: bool, bits: u64, present: bool, value: Value) {
     let fewest = if taken { bits } else { 0 };
     (self.visit)(Item {
       taken,
@@ -139,6 +139,12 @@ impl Walk<'_> {
     let kind = number_kind(width, value, most);
     self.judged(Role::Kept, taken, bits(width), value.is_some(), kind);
     value.filter(|_| taken)
+  }
+
+  /// The temporal sublayers less 1 of a set that states `value` of them, beyond 6 of which its reader stops.
+  pub(crate) fn sublayers(&mut self, value: Option<u8>) -> u32 {
+    self.number_within(true, SUBLAYER_COUNT_BITS, value, LARGEST_SUBLAYERS_MINUS_ONE.into());
+    value.map_or_default(u32::from)
   }
 
   /// Two kept fields of `width` bits each whose bits alternate, which the branch reads where `taken`: a reader keeps

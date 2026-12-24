@@ -15,8 +15,9 @@
 * limitations under the License.
 */
 
-//! The normalized values of the fields that H.264's and H.265's sequence parameter sets state alike (ITU-T H.264,
-//! sections 6.2, 7.4.2.1.1 and E.2.1; ITU-T H.265, sections 6.2, 7.4.3.2.1 and E.3.1; field guide section 5.1; R36):
+//! The normalized values of the fields that H.264's, H.265's and H.266's sequence parameter sets state alike (ITU-T
+//! H.264, sections 6.2, 7.4.2.1.1 and E.2.1; ITU-T H.265, sections 6.2, 7.4.3.2.1 and E.3.1; ITU-T H.266, sections 6.2
+//! and 7.4.3.4, with ITU-T H.274, section 7.3; field guide section 5.1; R36):
 //! the chroma format, the cropping window's size, the common bit depth, the sample aspect ratio and the color, each
 //! that a forbidden value, or one forbidden beside another field, would give withheld, with a warning through the
 //! function that the caller gives.
