@@ -1,0 +1,15 @@
+description: Extended WebP image header of a canvas of 1000 by 2000
+source: RFC 9649 section 2.7
+target: image_header
+representation: image_declared_as_png
+context: 000000001e
+outcome: parsed
+length: 30
+---
+## rfc9649 section 2.4: the file header
+"RIFF" 16 00 00 00 "WEBP"# File Size 22
+## rfc9649 section 2.7: the VP8X chunk
+"VP8X" 0a 00 00 00      # Chunk Size 10
+10 00 00 00             # the alpha flag and the reserved bits
+e7 03 00                # Canvas Width Minus One 999
+cf 07 00                # Canvas Height Minus One 1999

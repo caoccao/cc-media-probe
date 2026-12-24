@@ -53,19 +53,31 @@ fn every_reason() -> [Value; 3] {
 }
 
 /// A report of those two streams, whose headers have the reasons `kept`, `omitted` more counted, and the first of all
-/// `first`, beside the retained data and the work units exhausted by the headers.
+/// `first`, beside the retained data exhausted and each limit that a header state or a reason names, which stopped the
+/// headers.
 fn report(streams: &[Value; 2], kept: &[Value], first: &Value, omitted: &str) -> Value {
   let mut report = report_of("matroska", &[&streams[0], &streams[1]]);
+  let named: Vec<&Value> = streams
+    .iter()
+    .map(|stream| &stream["header_status"])
+    .chain(kept)
+    .chain([first])
+    .map(|holder| &holder["reason"]["limit"])
+    .collect();
+  let stopping: Vec<&str> = ["retained_data", "work_units"]
+    .into_iter()
+    .filter(|limit| named.iter().any(|name| *name == limit))
+    .collect();
   let completeness = &mut report["completeness"];
   completeness["headers"] = json!("incomplete");
   completeness["reasons"] = json!(kept);
   let record = &mut completeness["record"];
   record["first_reasons"] = json!([first]);
   record["exhausted"] = json!(["retained_data", "work_units"]);
-  record["first_stopped"] = json!([
-    { "limit": "retained_data", "part": "headers" },
-    { "limit": "work_units", "part": "headers" },
-  ]);
+  record["first_stopped"] = stopping
+    .iter()
+    .map(|limit| json!({ "limit": limit, "part": "headers" }))
+    .collect();
   record["omitted_reasons"] = json!(omitted);
   report
 }

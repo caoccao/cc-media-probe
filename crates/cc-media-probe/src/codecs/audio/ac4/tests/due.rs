@@ -22,7 +22,7 @@
 
 use super::super::constants::CHARGE;
 use super::support::{Group, Presentation, decided_at, details, dsi, offered, whole, wrap};
-use crate::codecs::reading::{Fields, Writer};
+use crate::codecs::reading::{Fields, MapHeader, Writer};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 use crate::{Limit, Limits};

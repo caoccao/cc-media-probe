@@ -1,0 +1,15 @@
+description: PNG image header of 600 by 800
+source: RFC 2083 sections 3.1 and 4.1.1
+target: image_header
+representation: undeclared_image
+context: 000000001d
+outcome: parsed
+length: 29
+---
+## rfc2083 section 3.1: the signature
+89 "PNG" 0d 0a 1a 0a    # the PNG signature
+## rfc2083 section 4.1.1: the IHDR chunk
+00 00 00 0d "IHDR"      # Length 13, Chunk Type
+00 00 02 58             # Width 600
+00 00 03 20             # Height 800
+08 02 00 00 00          # the fields after them, not read

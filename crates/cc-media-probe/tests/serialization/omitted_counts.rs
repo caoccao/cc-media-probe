@@ -155,13 +155,11 @@ fn a_limit_of_a_newer_version_can_keep_any_item_from_being_stored() {
 
 #[test]
 fn a_report_keeps_gives_first_or_counts_the_reason_of_an_omitted_declaration() {
-  let cut = |kept: Value, first: Value, omitted_reasons: &str| {
-    let limits = [
-      ("bytes_read", "discovery"),
-      ("retained_data", "discovery"),
-      ("streams", "discovery"),
-    ];
+  // The limits `stopping` stopped discovery, and the retained data and the stream limit are exhausted beside them.
+  let cut = |kept: Value, first: Value, stopping: &[&str], omitted_reasons: &str| {
+    let limits: Vec<(&str, &str)> = stopping.iter().map(|limit| (*limit, "discovery")).collect();
     let mut record = stopped(first, &limits, ("omitted_declarations", "1"));
+    record["exhausted"] = json!(["bytes_read", "retained_data", "streams"]);
     record["omitted_reasons"] = json!(omitted_reasons);
     let mut completeness = with(with(completeness(), "reasons", kept), "record", record);
     completeness["discovery"] = json!("incomplete");
@@ -169,17 +167,34 @@ fn a_report_keeps_gives_first_or_counts_the_reason_of_an_omitted_declaration() {
   };
   let read = exhausted("discovery", "bytes_read");
   let streams = exhausted("discovery", "streams");
-  assert!(reads_completeness(&cut(json!([read, streams]), json!([read]), "0")));
-  assert!(reads_completeness(&cut(json!([streams]), json!([streams]), "0")));
+  let by_streams = ["bytes_read", "streams"];
+  assert!(reads_completeness(&cut(
+    json!([read, streams]),
+    json!([read]),
+    &by_streams,
+    "0"
+  )));
+  assert!(reads_completeness(&cut(
+    json!([streams]),
+    json!([streams]),
+    &["streams"],
+    "0"
+  )));
   // Neither kept nor first: the reason that names the stream limit was counted among the omitted reasons.
-  assert!(!reads_completeness(&cut(json!([read]), json!([read]), "0")));
-  assert!(reads_completeness(&cut(json!([read]), json!([read]), "1")));
+  assert!(!reads_completeness(&cut(
+    json!([read]),
+    json!([read]),
+    &by_streams,
+    "0"
+  )));
+  assert!(reads_completeness(&cut(json!([read]), json!([read]), &by_streams, "1")));
   // One omitted reason of discovery naming the retained data can stand for the declaration and a reference alike.
-  let mut both = cut(json!([read]), json!([read]), "1");
+  let by_retained_data = ["bytes_read", "retained_data"];
+  let mut both = cut(json!([read]), json!([read]), &by_retained_data, "1");
   both["record"]["omitted_references"] = json!("1");
   assert!(reads_completeness(&both));
   let mut in_report = report("1.0");
-  in_report["completeness"] = cut(json!([read]), json!([read]), "0");
+  in_report["completeness"] = cut(json!([read]), json!([read]), &by_streams, "0");
   assert!(serde_json::from_value::<MediaReport>(in_report).is_err());
 }
 

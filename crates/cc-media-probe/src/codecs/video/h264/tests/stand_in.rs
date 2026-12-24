@@ -28,7 +28,7 @@ use super::deliveries::long_sequence;
 use super::exact::noted;
 use super::support::{baseline_picture, byte_stream, codes, delivered, unit};
 use crate::Limits;
-use crate::codecs::reading::{Fields, Mapped};
+use crate::codecs::reading::{MapHeader, Mapped};
 use crate::codecs::{Assembled, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::Budget;

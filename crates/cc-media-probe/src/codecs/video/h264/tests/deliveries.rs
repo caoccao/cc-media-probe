@@ -32,7 +32,7 @@ use super::support::{
   Payload, baseline_picture, byte_stream, codes, delivered, offered, packet, prefixed, unit, units,
 };
 use crate::Limits;
-use crate::codecs::reading::Fields;
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{Assembled, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::Budget;

@@ -20,7 +20,7 @@
 
 use super::super::{Ac3Header, Format};
 use super::support::changed;
-use crate::codecs::reading::{Fields, Parser, assemble, fits_status, fixture};
+use crate::codecs::reading::{Fields, MapHeader, Parser, assemble, fits_status, fixture};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

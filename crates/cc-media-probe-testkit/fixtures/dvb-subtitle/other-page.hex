@@ -1,0 +1,29 @@
+description: DVB subtitle segments of two services, of which the container names pages 1 and 2 for the stream
+source: ETSI EN 300 743 V1.6.1 section 7.2.0.1
+target: dvb_subtitle
+representation: dvb_subtitle_segments_of_page_one
+context: 0000000027
+outcome: parsed
+length: 39
+---
+## etsi-en-300743 section 7.2.2: a page composition segment of another service, passed over
+0f 10                   # sync_byte, segment_type: page composition
+00 03                   # page_id
+00 08                   # segment_length 8
+1e                      # page_time_out 30
+18                      # page_version_number 1, page_state 2: mode change
+01 ff 00 c8 03 20       # a region of identifier 1 at 200, 800
+## etsi-en-300743 section 7.2.1: a display definition segment of the ancillary page
+0f 14                   # sync_byte, segment_type: display definition
+00 02                   # page_id 2
+00 05                   # segment_length 5
+00                      # dds_version_number 0, display_window_flag 0
+04 ff                   # display_width 1279
+02 cf                   # display_height 719
+## etsi-en-300743 section 7.2.2: the page composition segment of the service
+0f 10                   # sync_byte, segment_type: page composition
+00 01                   # page_id
+00 08                   # segment_length 8
+1e                      # page_time_out 30
+18                      # page_version_number 1, page_state 2: mode change
+01 ff 00 c8 03 20       # a region of identifier 1 at 200, 800

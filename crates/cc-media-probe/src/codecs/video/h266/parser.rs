@@ -24,8 +24,7 @@ use super::picture_header::{OwnHeader, PictureFields};
 use super::sets::Sets;
 use super::unit::UnitHeader;
 use crate::Limit;
-use crate::codecs::Assembled;
-use crate::codecs::reading::{Fields, Mapped, Record, Stop};
+use crate::codecs::reading::{Fields, Record, Stop};
 use crate::codecs::video::parameter_sets::data_walk::{Beginning, ByteStream};
 use crate::codecs::video::parameter_sets::header_of_sets;
 use crate::codecs::video::parameter_sets::message::ScannedMessages;
@@ -181,16 +180,6 @@ impl Fields for H266Header {
       }
     })
   }
-
-  fn build(
-    &self,
-    ending: &Assembled<Self, ()>,
-    bytes: &[u8],
-    budget: &mut Budget,
-    _stream: usize,
-  ) -> Result<Mapped, Limit> {
-    mapped(self, ending, bytes, budget)
-  }
 }
 
-header_of_sets!(H266Header, UnitHeader, super::constants::UNIT_HEADER_BYTES);
+header_of_sets!(H266Header, UnitHeader, super::constants::UNIT_HEADER_BYTES, mapped);

@@ -270,9 +270,16 @@ impl LimitRecord {
     }
   }
 
+  /// Each limit that stopped a part, with the part that it stopped first, in the order of the limits. A completeness
+  /// holds each to a reason of that part that names the limit (`super::agreement`), which the record alone cannot,
+  /// since it keeps the first reason of each part and no other.
+  pub(crate) fn stops(&self) -> impl Iterator<Item = (&Limit, &Part)> {
+    self.first_stopped.iter().map(|stopped| (&stopped.limit, &stopped.part))
+  }
+
   /// The limits that stopped a part, which the pairs name (`json-output.md` section 7.2).
   fn stopping_limits(&self) -> HashSet<&Limit> {
-    self.first_stopped.iter().map(|stopped| &stopped.limit).collect()
+    self.stops().map(|(limit, _)| limit).collect()
   }
 
   /// Whether the record holds none of `limits` as exhausted, as a result whose activities never charge them requires
@@ -302,20 +309,11 @@ impl LimitRecord {
       .all(|limit| stopping.contains(limit))
   }
 
-  /// The parts that the limits stopped first, in the order of the limits.
-  pub(crate) fn stopped_parts(&self) -> impl Iterator<Item = &Part> {
-    self.first_stopped.iter().map(|stopped| &stopped.part)
-  }
-
   /// Whether each limit that one of the reasons of detection names as exhausted stopped detection first (`api.md`
   /// section 5.3): the record's first reasons, a completeness's kept reasons, or an error's causes. The limits are
   /// looked up in an index of the pairs, so the check stays linear whatever limits of a newer version a record names.
   pub(crate) fn stopped_detection_first<'reason>(&self, causes: impl Iterator<Item = &'reason Reason>) -> bool {
-    let first_stopped: HashMap<&Limit, &Part> = self
-      .first_stopped
-      .iter()
-      .map(|stopped| (&stopped.limit, &stopped.part))
-      .collect();
+    let first_stopped: HashMap<&Limit, &Part> = self.stops().collect();
     causes
       .filter_map(Reason::exhausted_limit)
       .all(|limit| first_stopped.get(limit) == Some(&&Part::Detection))

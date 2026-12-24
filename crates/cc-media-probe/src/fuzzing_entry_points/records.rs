@@ -23,7 +23,7 @@ use super::assembled::{assembled, out_of_reach};
 use super::constants::{CODE_SEPARATOR, MISMATCH};
 use super::encoding::decode_context;
 use super::{Parser, Reached};
-use crate::codecs::reading::{Fields, Mapped, Parser as RecordParser};
+use crate::codecs::reading::{Fields, MapHeader, Mapped, Parser as RecordParser};
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::Budget;
@@ -31,7 +31,7 @@ use crate::{Limit, Limits};
 
 /// Runs `input` through `Header`'s reader in the representation of `forms` whose code begins it, its mapping held to
 /// `holds`.
-pub(super) fn routed<Header: Fields>(
+pub(super) fn routed<Header: MapHeader>(
   input: &[u8],
   parser: Parser,
   forms: &[(u8, Header::Format)],
@@ -58,7 +58,7 @@ pub(super) fn with_codec_string(reached: Reached, parser: Parser, holds: impl Fn
 
 /// Runs `rest`, a context and the bytes, through `Header`'s reader in `format`, once whole and once a byte at a time,
 /// and checks the mapping of what it established with `holds` and the diagnostics' codes.
-pub(super) fn check<Header: Fields>(
+pub(super) fn check<Header: MapHeader>(
   parser: Parser,
   format: Header::Format,
   rest: &[u8],

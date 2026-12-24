@@ -21,7 +21,7 @@
 use super::super::Format;
 use super::support::{Asset, Core, Substream, frame, limited, offered};
 use crate::Limits;
-use crate::codecs::reading::{Fields, fits_status, fixture};
+use crate::codecs::reading::{MapHeader, fits_status, fixture};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 

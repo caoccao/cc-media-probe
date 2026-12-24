@@ -34,6 +34,10 @@
 //!   the first reasons that `reasons` lacks (nineteenth review). `omitted_at_least` gives the count that both
 //!   rules need, to which a report adds the reasons of its source entries that `reasons` lacks (third review of the
 //!   third slice's first part).
+//! - **The pairs of the record.** Each limit stopped the part that the record pairs it with, so a reason of that part
+//!   names it: kept in `reasons`, the part's first reason, or counted among the reasons omitted beyond the first
+//!   reasons that `reasons` lacks, as the review of plan revision 271 asked, which read a limit that had stopped
+//!   discovery beside the input's end as discovery's only reason and no reason omitted (`stops_without_reason`).
 //! - **The companion counters.** Companions that are not applicable or not enabled never ran, so the record exhausts
 //!   neither of the counters that only companion lookup charges, as the maintainer chose at the sixth review of the
 //!   third slice's first part, which read the companion requests exhausted beside companions not applicable. A
@@ -52,10 +56,12 @@ use crate::constants::COMPANION_LIMITS;
 
 /// Whether the statuses, the reasons and the record of a completeness agree.
 pub(super) fn check_agreement(completeness: &Completeness) -> Result<(), &'static str> {
+  let omitted = completeness.record().omitted_reasons();
   let agree = kept_reasons_agree(completeness)
     && first_reasons_lead(completeness)
     && statuses_agree(completeness)
-    && omitted_at_least(completeness) <= completeness.record().omitted_reasons();
+    && omitted_at_least(completeness) <= omitted
+    && first_reasons_not_kept(completeness).saturating_add(stops_without_reason(completeness)) <= omitted;
   if !agree {
     return Err(REASONS_DISAGREE_MESSAGE);
   }
@@ -156,6 +162,28 @@ fn first_reasons_lead(completeness: &Completeness) -> bool {
       .get(kept.part())
       .is_some_and(|first| kept.same_apart_from_detail(first))
   })
+}
+
+/// The number of the record's pairs of a limit and the part that it stopped first whose part has no reason that names
+/// the limit, neither kept nor first, so that each such reason can only have been counted among the omitted reasons,
+/// on its own: it is no first reason, and two pairs have two limits. A limit and a part of a newer version are held to
+/// it too, as a limit that a reason names is held to its pair, while a reason of a newer kind can stand for any limit
+/// that stopped its part, since only its version knows. The reasons are looked up in an index, so the check stays
+/// linear.
+fn stops_without_reason(completeness: &Completeness) -> u64 {
+  let record = completeness.record();
+  let stated = || completeness.reasons().iter().chain(record.first_reasons());
+  let named: HashSet<(&Limit, &Part)> = stated()
+    .filter_map(|reason| reason.reason().named_limit().map(|limit| (limit, reason.part())))
+    .collect();
+  let of_a_newer_kind: HashSet<&Part> = stated()
+    .filter(|reason| reason.reason().is_of_a_newer_kind())
+    .map(PartReason::part)
+    .collect();
+  let without_reason = record
+    .stops()
+    .filter(|stop| !named.contains(stop) && !of_a_newer_kind.contains(stop.1));
+  u64::try_from(without_reason.count()).unwrap_or(u64::MAX)
 }
 
 /// Whether an omitted reference's reason, the retained data or the working memory exhausted for a part that finds

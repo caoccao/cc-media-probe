@@ -25,14 +25,24 @@
 //! with a warning that names it.
 
 use super::constants::{
-  BASELINE, BASELINE_PRECISION, CHROMA_RATIOS, COMPONENT_COUNT, COMPONENT_IDENTIFIER, COMPONENT_LENGTH, DCT_PRECISIONS,
-  EXTENDED, FIELD_POLARITY, LARGEST_POLARITY, LARGEST_TABLE, LOSSLESS, LOSSLESS_PRECISIONS,
-  MOST_PROGRESSIVE_COMPONENTS, PROGRESSIVE, QUANTIZATION_TABLE, SAMPLE_PRECISION, SAMPLES_PER_LINE, SAMPLING_FACTOR,
-  SAMPLING_FACTORS, WHOLE_FRAME,
+  BASELINE, BASELINE_PRECISION, CHROMA_RATIOS, COMPONENT_COUNT, COMPONENT_IDENTIFIER, DCT_PRECISIONS, EXTENDED,
+  FIELD_POLARITY, LARGEST_POLARITY, LARGEST_TABLE, LOSSLESS, LOSSLESS_PRECISIONS, MOST_PROGRESSIVE_COMPONENTS,
+  PROGRESSIVE, QUANTIZATION_TABLE, SAMPLE_PRECISION, SAMPLES_PER_LINE, SAMPLING_FACTOR, SAMPLING_FACTORS, WHOLE_FRAME,
 };
-use super::parser::{Components, MotionJpegHeader};
+use crate::Limit;
+use crate::codecs::jpeg::{COMPONENT_LENGTH, Components, JpegHeader};
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{CodecFinding, VideoHeader};
+use crate::input::Budget;
 use crate::model::{ChromaFormat, ChromaSubsampling, Size};
+
+impl MapHeader for JpegHeader {
+  type Output = VideoHeader;
+
+  fn map(&self, _: bool, findings: &mut Vec<CodecFinding>, budget: Option<&mut Budget>) -> Result<VideoHeader, Limit> {
+    Ok(image(self, findings, budget.is_some()))
+  }
+}
 
 /// The coding process of a frame's marker, which sets the values that Table B.2 allows.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -46,7 +56,7 @@ enum Process {
 }
 
 /// The normalized fields of an image's frame header, where `kept`, and its warnings in every case.
-pub(super) fn image(header: &MotionJpegHeader, findings: &mut Vec<CodecFinding>, kept: bool) -> VideoHeader {
+fn image(header: &JpegHeader, findings: &mut Vec<CodecFinding>, kept: bool) -> VideoHeader {
   let values = &header.values;
   let Some(marker) = values.frame_marker else {
     return VideoHeader::default();

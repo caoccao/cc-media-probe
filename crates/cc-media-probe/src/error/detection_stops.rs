@@ -52,7 +52,7 @@ pub(super) fn check_detection_stops(parts: &ErrorParts) -> Result<(), &'static s
       .first_reasons()
       .iter()
       .all(|first| *first.part() == Part::Detection)
-      && record.stopped_parts().all(|part| *part == Part::Detection));
+      && record.stops().all(|(_, part)| *part == Part::Detection));
   if stopped_first && detection_only {
     Ok(())
   } else {

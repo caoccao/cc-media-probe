@@ -96,13 +96,10 @@ fn a_part_that_a_limit_stopped_first_has_a_first_reason() {
   assert!(serde_json::from_value::<MediaReport>(report_with_record(stopped.clone())).is_err());
   stopped["first_reasons"] =
     json!([{ "part": "discovery", "reason": { "kind": "limit_exhausted", "limit": "bytes_read" } }]);
-  // The first reason was not kept, which only the exhausted retained data explains.
+  // The first reason was not kept, which only the exhausted retained data explains, though it stopped no part.
   stopped["omitted_reasons"] = json!("1");
   stopped["exhausted"] = json!(["bytes_read", "retained_data"]);
-  stopped["first_stopped"] = json!([
-    { "limit": "bytes_read", "part": "discovery" },
-    { "limit": "retained_data", "part": "discovery" }
-  ]);
+  stopped["first_stopped"] = json!([{ "limit": "bytes_read", "part": "discovery" }]);
   let mut report = report_with_record(stopped);
   report["completeness"]["discovery"] = json!("incomplete");
   assert!(serde_json::from_value::<MediaReport>(report).is_ok());
@@ -215,10 +212,7 @@ fn an_error_holds_a_partial_report_or_observations_never_both() {
 fn an_errors_record_is_its_partial_reports_record() {
   let mut stopped = record();
   stopped["exhausted"] = json!(["bytes_read", "retained_data"]);
-  stopped["first_stopped"] = json!([
-    { "limit": "bytes_read", "part": "discovery" },
-    { "limit": "retained_data", "part": "discovery" }
-  ]);
+  stopped["first_stopped"] = json!([{ "limit": "bytes_read", "part": "discovery" }]);
   stopped["first_reasons"] =
     json!([{ "part": "discovery", "reason": { "kind": "limit_exhausted", "limit": "bytes_read" } }]);
   stopped["omitted_reasons"] = json!("1");

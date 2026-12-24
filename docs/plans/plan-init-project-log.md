@@ -18248,3 +18248,181 @@ The review found all six findings of the review before it fixed, agreed with the
 **Open.**
 
 - CI on the commit of this revision, on which the approval of part 9c waits; then task 10. G4.1 remains open: it needs task 10, the 30-minute fuzz runs, the phase summary and one CI run that is green in every job.
+
+## 2026-12-24 — The maintainer approves the plan at revision 271; that review's two findings fixed at revision 272
+
+The review covers the whole plan at revision 271 (`e95a790`). It approved the plan, reopened no approved gate, found every finding of the reviews of revisions 269 and 270 fixed, and agreed with the choice that revision 271 left open, that the shared recorder adds discovery wherever the stream limit stops a part. Part 9c is approved once CI passes on `e95a790`, and a macOS job that never gets a runner does not count against it, as for part 9b. [Run 51618701616](https://github.com/caoccao/cc-media-probe/actions/runs/51618701616) ended the same day with 23 of its 25 jobs passed, the check groups of Linux and Windows and two of the four of macOS among them; the other two, `coverage` and `tests` on macOS, were canceled after 15 minutes without a step, since they never got a runner. So part 9c is approved, and with it task 9. The review named two findings of priority 3, both for G8.1. Both hold, and revision 272 fixes them without a question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | A release needs green CI on its exact commit (Appendix C.2.2 and C.6, step 3), GitHub canceled three or four macOS jobs in each of the last four completed runs since no runner was free, and the plan did not say what to do then, not for an urgent security fix either | Section 9.8 has the rule: such a job is run again on the same commit until it has run and passed, and no release goes without it. Appendix C.2.2, C.6 with its diagram, and Phase 8, task 7, follow it |
+| 2 | The reader accepted `first_stopped` saying that a limit stopped discovery beside the input's end as discovery's only reason and no reason omitted, for any limit | A completeness holds a reason of the part of each such pair that names its limit, kept, first or counted among the omitted ones (`completeness/agreement.rs`) |
+
+**Chosen without asking,** open at the next review:
+
+- *The second rule holds beside omitted reasons too.* The review asked for it where `omitted_reasons` is 0. Beside a higher count, each pair without its reason needs one omitted reason of its own, beyond the first reasons that the list lacks, so one omitted reason cannot stand for two.
+- *It holds for a limit and a part of a newer version,* as the rule that a named limit has its pair does. A reason of a newer kind can stand for any limit that stopped its part.
+- *A record alone is not held to it,* as in an error without a partial report, since it keeps the first reason of each part and no other.
+- *A job that started and failed is not run again until its cause is found.* The review spoke of the jobs without a runner alone.
+- *A release candidate whose run is older than 30 days, or was run again 50 times, is built again as a new commit,* since GitHub allows no further re-run and `ci.yml` starts on a push alone.
+
+**Tests.** Three new ones in `tests/serialization/stopping_limits.rs` hold the review's case for four limits, one of a newer version among them, a reason of another part or of another limit, the counts of omitted reasons, and a reason of a newer kind. Seven older tests of the serialization and four of the command-line tool, with the fixture `record_omitting`, paired a limit with a part that no reason named it for, mostly the retained data, which had only kept a reason from being stored; they no longer do, and no snapshot changes.
+
+**Specification.** None: no parser changes. For the re-runs, [GitHub's page on re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs), its [limits](https://docs.github.com/en/actions/reference/limits) and the manual of [`gh run rerun`](https://cli.github.com/manual/gh_run_rerun): a re-run keeps the commit and the ref, for 30 days and at most 50 times, and takes one job by its ID.
+
+**Changed output.** None. The reader refuses the contradictory reports of finding 2, which no release has shipped.
+
+**Plan revision.** Revision 272 amends the status line, sections 7.5 and 9.8, the line of task 9 of Phase 4, Phase 8, task 7, Appendix C, its first facts, C.2.2 and C.6, Appendix D and Appendix E, and adds the paragraph of the review. `api.md` sections 5.3 and 16, and `json-output.md` sections 7.2, 10 and 11, follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The structure check, the lints of the library with its tests, the tests of the library (1,857), of the serialization (459), of the golden files (73), of the public surface (21) and of the command-line tool (80), and the robustness sweeps (144 seconds) pass. The first run of the serialization tests failed the seven older tests above, before their data were corrected. After them the check groups `general` (126 seconds) and `tests` (734 seconds, at a peak of 2.7 GB) and the lints of the workspace pass whole, on the sources of revision 273 too, which changes documents alone. The groups `without-zlib` and `coverage`, the lints of the published and the Windows builds and the fuzz runs were stopped then, for the work of task 10, which runs all of them again; CI runs all but the fuzz targets on a push.
+
+**Open.**
+
+- Task 10, subtitles and cover art. G4.1 remains open: it needs task 10, the 30-minute fuzz runs, the phase summary and one CI run that is green in every job, which running the two canceled jobs of the run above again could give for `e95a790`, on the maintainer's word.
+
+## 2026-12-24 — The maintainer approves part 9c and task 9 of Phase 4; the review of revision 272 fixed at revision 273
+
+The review counts CI on `e95a790` as passed, with 23 of 25 jobs and none failed, and approves part 9c, and with it task 9. It found both findings of the review of revision 271 fixed, agreed with the five choices of revision 272, and read the 73 reports of that review again: only the two contradictory ones changed, and both are refused. It found the corrected data of the seven older tests no weaker than before. One finding of priority 3 holds:
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Section 9.8 named `gh run rerun --job <job ID>`, which runs one job, and a run has to end before any job of it can be run again, so three or four canceled macOS jobs would wait for a runner one after another | It names `gh run rerun <run ID> --failed`, and keeps `--job` for a run in which another job started and failed |
+
+**Checked.** GitHub's page and the manual say that `--failed` runs the failed jobs of a run again, and not whether a canceled job is one. The attempts of the runs of `4432b93` and `c423516` show it: the two canceled jobs of each started again within a second of each other, and the jobs that had passed kept their result.
+
+**Changed output.** None. No code changes.
+
+**Plan revision.** Revision 273 amends the status line, section 9.8, Appendix D and Appendix E, and adds the paragraph of the review.
+
+**Open.**
+
+- Task 10, subtitles and cover art, begins. G4.1 remains open: it needs task 10, the 30-minute fuzz runs, the phase summary and one CI run that is green in every job. The maintainer leaves the two canceled jobs of `e95a790` as they are, since a run after task 10 serves the gate better.
+
+## 2026-12-24 — Phase 4, task 10, subtitles and cover art: the maintainer's choices before the work
+
+| Question | Chosen | Alternatives |
+|---|---|---|
+| How to deliver the five subtitle headers and the five image headers of milestone 4C | One part, one revision, as in task 7 | Two parts, the subtitles and then the images (recommended); three parts |
+| How far the reader goes into the first display set of PGS and DVB subtitles | To the composition segment, which with DVB's display definition segment ahead of it gives every field of the field guide; DVB's default canvas of 720 × 576 is reported at a page composition without a display definition before it (EN 300 743 sections 4.8 and 5.1.3) | The whole first display set, passing over its pictures; that set with its windows, regions and picture sizes in the details |
+| What the details keep of a WebVTT header | The text after the signature, each style block as text and each region with its settings as fields, without the comments | Each region as text too; the whole header as one text |
+
+**Checked before the questions.** The editions stored are the current ones: WebVTT's Candidate Recommendation Draft of 2026-05-20 is what [w3.org](https://www.w3.org/TR/webvtt1/) serves as the latest version, and V1.6.1 of October 2018 is the version of EN 300 743 that [dvb.org](https://dvb.org/?standard=dvb-subtitling-systems) lists.
+
+## 2026-12-24 — Phase 4, task 10: subtitles and cover art, at revision 274
+
+Revision 274 delivers milestone 4C in one part, as the maintainer chose: the headers of the five subtitle codecs that section 4.3 assigns to this phase, and the image headers of attached pictures in five formats.
+
+| Codec or format | What is read | Module |
+|---|---|---|
+| 3GPP timed text | The fields of a sample description and the fonts of its table | `codecs/subtitle/three_gpp_timed_text/` |
+| WebVTT | The header text that a container carries: the text after the signature, the style blocks and the regions, up to the first cue | `codecs/subtitle/webvtt/` |
+| VobSub | The index text of Matroska's private data: the frame size, the palette and every other line as its name and its value | `codecs/subtitle/vobsub/` |
+| PGS | The first presentation composition segment, in the segments of a Matroska block or of a file | `codecs/subtitle/pgs/` |
+| DVB subtitles | The first page composition segment with the display definition segment ahead of it, in the segments of a Matroska block or of a PES packet's data field | `codecs/subtitle/dvb_subtitle/` |
+| JPEG, PNG, GIF, BMP and WebP | The format and the size of an attached picture, and what they give an attachment whose file leaves out its size or its media type | `codecs/image/` |
+
+**Shared code.** PGS and DVB subtitles share the walk over segments (`segments.rs`), and WebVTT and VobSub the lines of a text (`lines.rs`). The walk over a JPEG image's markers moved from Motion JPEG's directory to `codecs/jpeg/`, since attached pictures read it too (R29), and the parts of a VP8 key frame's header that a lossy WebP image holds are functions of the VP8 reader. A header's fields, `Fields`, and what the report takes of them, `MapHeader`, are two traits now: an image header has the first alone, since it has no codec details. The constants of the fuzz targets passed 500 lines and are split by group.
+
+**Chosen without asking,** open at the review:
+
+- *A text is read once it is held to its end.* A WebVTT header, a VobSub index and the boxes of a timed text description state no length of their own, so none of one is read before the record holds its end, and the result never depends on how the bytes came. One that is cut gives nothing but a fault that its bytes show, as FFV1's configuration record does; a timed text description keeps the fields before its boxes.
+- *A JPEG picture cut within a segment is malformed,* with its media type alone, as a Motion JPEG frame is, since an attachment's end is its record's end. The other formats give what stood before the cut.
+- *WebVTT that is not UTF-8 is malformed,* since "a WebVTT file must consist of a WebVTT file body encoded as UTF-8"; the blocks before the fault are kept. A region setting whose value its syntax does not allow is left out, with a warning, as a WebVTT parser passes over it. The percentages stay text, as the maintainer's choice showed them.
+- *A VobSub index without any named line is malformed,* and a line without a name is left out with a warning. The first size and the first palette count, and a later one stays text.
+- *PGS stops at what its description lists.* A segment of a sixth type is malformed, and so is a composition whose size its objects, 8 bytes each or 16 where cropped, cannot fill. The objects are not read.
+- *DVB's display definition stands for the next packet* where its own ends before the page composition; an end of display set segment ends it. The pages of the service are optional, since a container may not name them; without them the first composition counts. `ancillary_page_id` waits for Phase 5, which reads it from Matroska's private data.
+- *A declared media type stays,* though the bytes show another of the five formats, with the warning `attachment.media_type`; the size comes from the bytes. A declared type of no such format, such as `application/octet-stream`, does not warn.
+- *A bitmap of the header before `BITMAPINFOHEADER`* gives its media type and no size, since no approved source has its layout. Its source would need GS.2.
+- *No container calls the image headers yet.* Phase 5 does, for Matroska's attachments; until then the fuzz target `image_header` is their caller, as the codecs' targets are theirs.
+- *Six fuzz targets,* one for each subtitle codec and one for the images, so that `fuzz.yml` has 35.
+
+**Found while working.** The first run of the library's tests failed 14 of the new ones. One cause was a defect: a header text whose length was known gave more or less under a tight header limit depending on how its bytes came, since the reader examined what it held before the whole was there; it now waits first. My own review before the second run found three more: a timed text box or font that claims more than what holds it was not malformed while the input cut it, against the rule that no wait hides a fault that the bytes held show (plan section 7.4); a WebP chunk too small for its fields was read; and the VobSub constants that the public type needs were left out of a build without `serde`. The second run failed three tests, one of which showed that a cut text kept nothing, although the documents said that it kept what stood before the cut. The assembler's last call keeps fields for a malformed header alone, by the contract of section 7.4, so the documents were corrected and the contract stays. The first run of the check group `general` found that the palette's reader used a function that only builds with `serde` had, so that the fuzz workspace, which builds without it, did not compile. The build of the first fuzz run passed the guard's 3.4 GB and was stopped: cargo-fuzz compiles the library in one code generation unit by default, for which the compiler alone took 3.0 GB; `node scripts/fuzz.ts` then asked for 16, whose build took 1.5 GB at its peak. The fuzz run after it found that the walk over the segments of PGS and DVB subtitles began before the first byte of a stream, so that an empty stream left another state by how it was read, though the same report; a test now runs every target on no byte and on each single byte.
+
+**Tests.** 45 more of the library, 7 of the serialization and one of the public surface than revision 272 had, 16 fixtures with their expectations, and six fuzz targets with their seeds. The executable lines of the new modules were covered at 99.1%.
+
+**Specification.** From the stored documents: 3GPP TS 26.245, section 5.16; WebVTT, sections 4.1, 4.3, 6.1 and 6.2; `ietf-draft-cellar-codec`, sections 5.1, 5.4.1, 5.5.2 and 5.7.2; `thescorpius-pgs`; ETSI EN 300 743 V1.6.1, sections 4.8, 5.1.3, 6.2 and 7.2; ITU-T T.81, Annex B; RFC 2083, sections 3.1 and 4.1.1; `w3c-gif89a`, sections 17 and 18; `microsoft-bitmapfileheader` and `microsoft-bitmapinfoheader`; RFC 9649, sections 2.3 to 2.7 and 3.4; and RFC 6386, sections 9.1 and 19.1.
+
+**Changed output.** None: no container reads these codecs yet, and no release has shipped.
+
+**Plan revision.** Revision 274 amends the status line, sections 7.2 and 9.5, the line of task 10 of Phase 4, its choices and paragraphs, Appendix D and Appendix E. `api.md` sections 4.3, 11.1 and 11.8, `limits.md` section 8, `test-kit.md` sections 6.2 and 6.5, the guides `json-output.md` (section 8.14), `fields.md` (sections 3.9, 5.8 and 5.9), `spec-map.md` and `architecture.md`, and `CHANGELOG.md` follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The check groups `general` (137 seconds), `tests` (807 seconds), `without-zlib` with the robustness sweeps (717 seconds) and `coverage` (783 seconds) passed at a peak of 3.0 GB, before the fix of the empty stream; after it, the tests of the library (1,902), of the golden files (73) and of the public surface (22) and the lints passed. The coverage was 98.45% for the library, 97.54% for the command-line tool and 98.91% for `codecs/`. The lints of the published builds and of the Windows build had no warning, and `cargo deny` passed in both workspaces. One-minute fuzz runs of 3GPP timed text, WebVTT, VobSub, the image headers, Motion JPEG and VP8 found nothing before that fix, and one of PGS nothing after it; that of DVB subtitles after it found the fault that the next entry fixes. CI has not run on this revision.
+
+**Open.**
+
+- The maintainer's review of revision 274, which the next entry has.
+
+## 2026-12-24 — The maintainer's review of Phase 4, task 10, at revision 274, fixed at revision 275
+
+The review found eleven issues, one of priority 2 and ten of priority 3, and no question. All are fixed. It held nothing back for the build, a failing test or the empty stream, which it found fixed.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (P2) | Almost any file that begins with "BM" was a bitmap: a text gave a size and `image/bmp` | `biPlanes` "must be set to 1", so that bytes with another value are no bitmap, and nothing is shown before it is read |
+| 2 | A WebVTT signature line that is cut hid a byte that is not UTF-8 | Every line is judged by one function |
+| 3 | A text that the work units cut gave fields, against `api.md` | A cut text gives nothing, whatever cuts it, and a cut timed text description gives no font |
+| 4 | A timed text description of a length that comes last could end at a tight header limit one byte at a time and not in large pieces, since its 30 bytes of fields were read again at every delivery | The fields are read once, and the boxes from the place after them |
+| 5 | A lossless WebP image of a version other than 0, and a canvas above 2^32 − 1 pixels, gave a size without a warning | The first is malformed, and the second gives no size, with `attachment.image_size` |
+| 6 | PGS took a composition whose objects end within one | The objects' bytes are a multiple of 8 as well |
+| 7 | A long value of VobSub's palette without a comma was copied whole outside the memory budget | A color's text has six characters before it is copied |
+| 8 | The JSON reader took details that no reader gives, and details that contradict the header state | `json-output.md` section 8.14 has the rules, and the reader refuses both |
+| 9 | `api.md` gave the media type that a picture's bytes show the provenance `Bitstream`, and the field guide's section 3.9 only declared or derived | It is `Derived`: section 8.4 of the plan keeps "bitstream" for what a header states, and no image states its media type |
+| 10 | The fuzz build of less memory slowed the timed runs of CI too | It is for a developer's machine alone |
+| 11 | The log had no entry for revision 274 | It stands above |
+
+**Found while working.** The fuzz run of DVB subtitles that ran during the review found a display definition past the end of a stream to take the fields of the one before it, or to leave them, by how the bytes came: the reader dropped the old fields before it waited for the segment's end, which showed the segment malformed. An end of display set segment did the same. Both are now held to their ends first. The input is the fixture `dvb-subtitle/definition-past-end`.
+
+**Chosen without asking,** open at the next review:
+
+- *The rule of finding 8 holds for its siblings too:* the details of a WebVTT header beside a lack of bytes, the fonts of a timed text description beside one, and a part of a PGS composition, or of a DVB page or display definition, beside `malformed`. None of these comes from a reader, whose segments are held to their ends before the first field.
+- *A WebP canvas that is too large is a warning,* as a PNG dimension that is too large is, since its syntax is whole; the version is malformed, since "any other value MUST be treated as an error".
+- *`GITHUB_ACTIONS` tells a workflow,* which GitHub sets for that purpose, rather than a variable of `fuzz.yml`, so that no workflow can forget it.
+- *The end of display set segment is held whole,* up to its length of at most 65,535 bytes, though it "contains no internal information", since it ends what the definition before it stood for.
+
+**Tests.** Eight more of the library and none fewer, among them one that changes each byte of an input of several segments or blocks to fourteen values, and cuts it at each byte, for the five subtitle readers, and compares the deliveries; the cases of finding 8 in `tests/serialization/subtitles.rs`, where three tests had allowed the states that are now refused; one of the scripts; and one fixture. The helpers of `codecs/reading/tests.rs` passed 500 lines and are two files.
+
+**Specification.** From the stored documents: `microsoft-bitmapinfoheader`, `biPlanes`; RFC 9649, sections 2.7 and 3.4; `thescorpius-pgs`, "Presentation Composition Segment"; and ETSI EN 300 743 V1.6.1, sections 4.4 and 7.2.6. [GitHub's variables reference](https://docs.github.com/en/actions/reference/workflows-and-actions/variables) says that `GITHUB_ACTIONS` tells a workflow's run from a local one.
+
+**Changed output.** None, as at revision 274. The reader refuses the details of finding 8, which no release has shipped.
+
+**Plan revision.** Revision 275 amends the status line, section 9.5, the line of task 10 of Phase 4, Appendix D and Appendix E, and adds the paragraph of the review. `api.md` sections 4.3 and 11.8, `json-output.md` section 8.14, `limits.md` section 8 and `test-kit.md` section 6.5 follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The check group `general` (130 seconds) and the tests of the library (1,910), of the serialization (466), of the golden files (73) and of the public surface (22) pass. The groups `tests`, `without-zlib` and `coverage` and the lints of the published builds, which would have failed, were stopped for revision 276, which runs them. The fuzz runs wait for that revision too; the maintainer ran each of the six new targets for 45 seconds at the review and found no mismatch. CI has not run on this revision, nor on revisions 272 to 274.
+
+**Open.**
+
+- The maintainer's review of revision 275, which the next entry has.
+- G4.1: the 30-minute fuzz runs, the phase summary with its coverage, and one CI run that is green in every job.
+
+## 2026-12-24 — The maintainer's second review of Phase 4, task 10, at revision 275, fixed at revision 276
+
+The review found ten of the eleven findings before it fixed, and the DVB fix right. It found three issues and no question. All are fixed.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (P1) | The library did not compile outside the repository with `serde`, nor would the published command-line tool have: the rule of a font's name reads the table of the byte-order marks in every build with `serde`, and the table was compiled in repository and fuzz builds alone | The table and the two marks of UTF-32 in it are compiled with `serde` too |
+| 1, the suggestion | Every check and every job of CI builds with the repository marker, so none could see it before Phase 8 | The group `general` checks the published crates without the marker: both with every feature, and the library without its default features, alone and with `serde` |
+| 2 | The log had no entry for revisions 274 and 275 | They stand above |
+| 3 | Rewritten comments ran past 120 columns | The nine such lines of the change are wrapped |
+
+**How the marker is left out.** `RUSTFLAGS` stays unset, as the rule asks. Cargo takes the flags of a matching `target` table in place of those of `build`, where the marker is, so the step gives one with `--config`. An empty list of flags does not count and left the marker in when it was tried, so the step gives a flag that changes nothing. Before the fix the step's command stopped with the review's error, and after it the three builds pass in 12 seconds. The output has a directory of its own, `target/published`.
+
+**Chosen without asking,** open at the next review:
+
+- *Three builds rather than one.* The review suggested every feature. A name can also be missing only where `serde` stands alone, or where no feature does, and the two builds more take 6 seconds.
+- *The step belongs to the script,* so that it runs on a developer's machine and on the three systems of CI, rather than to a job of its own.
+
+**Seen beside it.** The published build with `zlib` warns that the library does not use `miniz_oxide` yet, since no format of the published build inflates before Phase 5 (the maintainer's choice for Phase 3, task 14). The warning of Cargo is of this workspace alone, and stops nothing.
+
+**Specification.** None: no parser changes. [The Cargo book](https://doc.rust-lang.org/cargo/reference/config.html#buildrustflags) says from which of its sources Cargo takes the flags.
+
+**Changed output.** None.
+
+**Plan revision.** Revision 276 amends the status line, section 9.8, the line of task 10 of Phase 4, Appendix D and Appendix E, and adds the paragraph of the review. `CLAUDE.md` and `CONTRIBUTING.md` name the new step.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The whole check group `general` passes (140 seconds, at a peak of 2.1 GB), the lints of the workspace, the structure check and the new step among them, and so does `cargo deny` in both workspaces. The maintainer asked for the commit before the groups `tests`, `without-zlib` and `coverage`, the lints of the published and the Windows builds, and the fuzz runs had ended, so that no test of the crates has run on this revision yet; those of revision 275 passed on the same code but for the gates of the table. CI runs all of them but the fuzz targets on the push.
+
+**Open.**
+
+- The maintainer's review of revision 276.
+- G4.1: the 30-minute fuzz runs, the phase summary with its coverage, and one CI run that is green in every job.

@@ -1,0 +1,20 @@
+description: PGS presentation composition segment as a Matroska block holds it, from the example of the description
+source: thescorpius-pgs, "Example"; draft-ietf-cellar-codec section 5.5.2
+target: pgs_codec
+representation: pgs_segments
+context: 0000000016
+outcome: parsed
+length: 22
+---
+## thescorpius-pgs: the first segment of the example, without the header of a file
+16                      # Segment Type: PCS
+00 13                   # Segment Size 19
+07 80                   # Width 1920
+04 38                   # Height 1080
+10                      # Frame Rate
+01 ae                   # Composition Number 430
+80                      # Composition State: epoch start
+00                      # Palette Update Flag: false
+00                      # Palette ID 0
+01                      # Number of Composition Objects 1
+00 00 00 00 03 05 00 6c # an object of ID 0 in window 0, not cropped, at 773, 108

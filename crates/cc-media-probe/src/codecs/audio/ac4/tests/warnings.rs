@@ -20,7 +20,7 @@
 
 use super::super::{Ac4Header, Format};
 use super::support::{Group, Presentation, Substream, codes, dsi, offered, part_one, version_one, whole, wrap};
-use crate::codecs::reading::{Fields, Mapped, Parser, Writer};
+use crate::codecs::reading::{MapHeader, Mapped, Parser, Writer};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

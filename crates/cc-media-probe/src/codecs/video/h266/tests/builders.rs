@@ -21,7 +21,7 @@
 use super::super::parser::{Format, H266Header};
 use super::super::sequence::{Sequence, sequence as read_sequence};
 use crate::Limits;
-use crate::codecs::reading::{Fields, Mapped, Parser, fits_status};
+use crate::codecs::reading::{Fields, MapHeader, Mapped, Parser, fits_status};
 use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt, Rbsp};
 use crate::codecs::video::parameter_sets::tests::deliveries;
 pub(super) use crate::codecs::video::parameter_sets::tests::payload::{Payload, display_payload, escaped, message};

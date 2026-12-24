@@ -27,7 +27,7 @@ use super::records::{check, routed, with_codec_string};
 use super::{Parser, Reached};
 use crate::Codec;
 use crate::codecs::audio::{aac, ac3, ac4, alac, dts, mpeg_audio, opus, pcm, truehd, vorbis};
-use crate::codecs::reading::{Fields, Mapped, Parser as RecordParser};
+use crate::codecs::reading::{Fields, MapHeader, Mapped, Parser as RecordParser};
 use crate::codecs::{Assembled, HeaderParser, Outcome, VideoHeader};
 use crate::details::CodecDetails;
 use crate::registry::{Found, Support};
@@ -143,7 +143,7 @@ fn codec_string_holds(input: &[u8]) -> bool {
   }
 }
 
-fn single<Header: Fields<Format = ()>>(input: &[u8], representation: u8, parser: Parser) -> Reached {
+fn single<Header: MapHeader + Fields<Format = ()>>(input: &[u8], representation: u8, parser: Parser) -> Reached {
   match input {
     [code, rest @ ..] if *code == representation => check::<Header>(parser, (), rest, audio_holds),
     _ => Reached::malformed_input(),

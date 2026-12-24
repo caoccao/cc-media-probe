@@ -38,7 +38,7 @@ use super::builders::{
 use super::deliveries::long_sequence;
 use super::exact::noted;
 use super::support::{baseline_picture, byte_stream, codes, delivered, packet, prefixed, record, room, unit, units};
-use crate::codecs::reading::{Fields, Mapped, assemble};
+use crate::codecs::reading::{Fields, MapHeader, Mapped, assemble};
 use crate::codecs::{Assembled, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::Budget;

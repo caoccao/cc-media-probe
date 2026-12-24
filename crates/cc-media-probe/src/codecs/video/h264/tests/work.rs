@@ -24,7 +24,7 @@ use super::support::{
   baseline_picture, byte_stream, configuration, details, high_sequence, offered, prefixed, record, unit, units, work,
 };
 use crate::Limits;
-use crate::codecs::reading::{Fields, Parser, assemble, deliver, fits_status, fixture};
+use crate::codecs::reading::{MapHeader, Parser, assemble, deliver, fits_status, fixture};
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
 use crate::input::Budget;
 

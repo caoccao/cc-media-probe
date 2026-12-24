@@ -33,7 +33,7 @@ use super::support::{
   baseline_picture, byte_stream, codes, configuration, offered, packet, prefixed, record, unit, units,
 };
 use crate::Limits;
-use crate::codecs::reading::{Fields, Mapped};
+use crate::codecs::reading::{MapHeader, Mapped};
 use crate::codecs::video::parameter_sets::combined;
 use crate::codecs::{Assembled, Framing};
 use crate::details::h264::Chroma;

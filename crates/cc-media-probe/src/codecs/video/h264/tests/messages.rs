@@ -27,7 +27,7 @@ use super::super::{Format, H264Header};
 use super::builders::{plain_sequence, sequence_unit, slice};
 use super::support::{baseline_picture, byte_stream, codes, offered, packet, prefixed, unit, units};
 use crate::Limits;
-use crate::codecs::reading::{Fields, assemble, deliver};
+use crate::codecs::reading::{MapHeader, assemble, deliver};
 use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;

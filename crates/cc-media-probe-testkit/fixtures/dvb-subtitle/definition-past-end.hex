@@ -1,0 +1,20 @@
+description: a stream of DVB subtitle segments whose second display definition segment runs past its end, which leaves the fields of the first, as a fuzz run of plan Phase 4, task 10, found
+source: ETSI EN 300 743 V1.6.1 sections 7.2.0.1 and 7.2.1
+target: dvb_subtitle
+representation: dvb_subtitle_segments
+context: 0100000000
+outcome: malformed
+length: 18
+---
+## etsi-en-300743 section 7.2.1: a display definition segment without a window
+0f 14                   # sync_byte, segment_type: display definition
+00 01                   # page_id 1
+00 05                   # segment_length 5
+10                      # dds_version_number 1, display_window_flag 0
+04 ff                   # display_width 1279
+02 cf                   # display_height 719
+## etsi-en-300743 section 7.2.1: a second one, whose segment_length passes the stream's end
+0f 14                   # sync_byte, segment_type: display definition
+00 01                   # page_id 1
+ff 3f                   # segment_length 65343
+ff                      # the one byte of it that the stream holds

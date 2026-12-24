@@ -27,10 +27,11 @@
 //! day.
 
 use super::constants::{
-  AAC_FORMS, AC3_FORMS, AC4_FORMS, ALAC_FORMS, AV1_FORMS, CODEC_CONTEXT_LENGTH, DTS_FORMS, DV_FORMS, FFV1_FORMS,
-  FLAC_CODEC_REPRESENTATIONS, H264_FORMS, H265_FORMS, H266_FORMS, MAXIMUM_INPUT_LENGTH, MOTION_JPEG_FORMS,
-  MPEG_AUDIO_FORMS, MPEG_VIDEO_FORMS, OPUS_FORMS, PCM_FORMS, PRORES_FORMS, TOY_CODEC_REPRESENTATIONS, TRUEHD_FORMS,
-  VORBIS_FORMS, VP8_FORMS, VP9_FORMS, WAVE,
+  AAC_FORMS, AC3_FORMS, AC4_FORMS, ALAC_FORMS, AV1_FORMS, CODEC_CONTEXT_LENGTH, DTS_FORMS, DV_FORMS,
+  DVB_SUBTITLE_FORMS, FFV1_FORMS, FLAC_CODEC_REPRESENTATIONS, H264_FORMS, H265_FORMS, H266_FORMS, IMAGE_FORMS,
+  MAXIMUM_INPUT_LENGTH, MOTION_JPEG_FORMS, MPEG_AUDIO_FORMS, MPEG_VIDEO_FORMS, OPUS_FORMS, PCM_FORMS, PGS_FORMS,
+  PRORES_FORMS, TIMED_TEXT_FORMS, TOY_CODEC_REPRESENTATIONS, TRUEHD_FORMS, VOBSUB_FORMS, VORBIS_FORMS, VP8_FORMS,
+  VP9_FORMS, WAVE, WEBVTT_FORMS,
 };
 use super::readers::{READER_REPRESENTATIONS, has_whole_reads, reads_bytes};
 use super::target::Target;
@@ -118,7 +119,13 @@ pub fn encode(
     | Target::Ffv1
     | Target::H264Codec
     | Target::H265Codec
-    | Target::H266Codec => {
+    | Target::H266Codec
+    | Target::ThreeGppTimedText
+    | Target::WebVttCodec
+    | Target::VobSubCodec
+    | Target::PgsCodec
+    | Target::DvbSubtitle
+    | Target::ImageHeader => {
       let code = code_of(codec_forms(target), representation)?;
       let entry = if target == Target::Pcm && code != WAVE {
         crate::utilities::FOUR_CHARACTER_CODE_LENGTH
@@ -226,6 +233,12 @@ fn codec_forms(target: Target) -> &'static [(&'static str, u8)] {
     Target::H264Codec => H264_FORMS,
     Target::H265Codec => H265_FORMS,
     Target::H266Codec => H266_FORMS,
+    Target::ThreeGppTimedText => TIMED_TEXT_FORMS,
+    Target::WebVttCodec => WEBVTT_FORMS,
+    Target::VobSubCodec => VOBSUB_FORMS,
+    Target::PgsCodec => PGS_FORMS,
+    Target::DvbSubtitle => DVB_SUBTITLE_FORMS,
+    Target::ImageHeader => IMAGE_FORMS,
     _ => PCM_FORMS,
   }
 }

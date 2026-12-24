@@ -258,6 +258,34 @@ impl<'bytes> Record<'bytes> {
     }
   }
 
+  /// The bytes from the next one to the record's end of a text, or of boxes, that states no length of its own, and
+  /// whether they are all of it. Nothing of them is read before the record holds its end, so that however its bytes
+  /// come the reader examines each once and gives the same: a record that is cut gives none of them. The last call
+  /// alone reads the bytes held, so that a fault that they show ends the search (plan section 7.4, "Bound on repeated
+  /// work"). An empty record holds nothing to read (WebVTT's header text was the first; plan Phase 4, task 10).
+  pub(crate) fn text(&mut self) -> Result<(&'bytes [u8], bool), Stop> {
+    if self.length == Some(0) {
+      return Err(Stop::Short(1));
+    }
+    let end = self.length.unwrap_or(self.buffered.saturating_add(1));
+    if end > self.buffered && !self.last {
+      return Err(Stop::Hold(end));
+    }
+    let count = end.min(self.available).saturating_sub(self.reader.position());
+    let whole = self.length.is_some_and(|length| length <= self.available);
+    Ok((self.reader.take(count)?, whole))
+  }
+
+  /// The wait of a reader that `text` gave a part of its record, for the rest of it.
+  pub(crate) fn more(&self) -> Stop {
+    Stop::Short(self.after_all())
+  }
+
+  /// A total that no byte of the record held reaches: its known end, or the byte after those that this call was given.
+  pub(crate) fn after_all(&self) -> usize {
+    self.length.unwrap_or_default().max(self.available.saturating_add(1))
+  }
+
   /// Require the fields to fill their enclosing record.
   pub(crate) fn exact_end(&self) -> Result<(), Stop> {
     if self.has_more()? { Err(Stop::Malformed) } else { Ok(()) }

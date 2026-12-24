@@ -1,0 +1,254 @@
+/*
+* Copyright (c) 2026. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! Every target, and the names, the encodings and the outcomes of the containers', the audio codecs', detection's and
+//! the shared code's.
+
+use super::super::target::Target;
+use crate::codecs::audio::flac::Representation as FlacRepresentation;
+use crate::codecs::audio::{aac, ac3, ac4, dts, truehd};
+use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
+
+/// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
+/// full public probe, then the targets of the shared code.
+pub const TARGETS: [Target; 35] = [
+  Target::Toy,
+  Target::ToyCodec,
+  Target::FlacCodec,
+  Target::Opus,
+  Target::Vorbis,
+  Target::Alac,
+  Target::Pcm,
+  Target::AacCodec,
+  Target::MpegAudioCodec,
+  Target::Ac3Codec,
+  Target::TrueHdCodec,
+  Target::DtsCodec,
+  Target::Ac4Codec,
+  Target::Vp8,
+  Target::Vp9,
+  Target::Av1Codec,
+  Target::ProRes,
+  Target::MotionJpeg,
+  Target::MpegVideoCodec,
+  Target::DvCodec,
+  Target::Ffv1,
+  Target::H264Codec,
+  Target::H265Codec,
+  Target::H266Codec,
+  Target::ThreeGppTimedText,
+  Target::WebVttCodec,
+  Target::VobSubCodec,
+  Target::PgsCodec,
+  Target::DvbSubtitle,
+  Target::ImageHeader,
+  Target::Detection,
+  Target::Probe,
+  Target::Readers,
+  Target::Values,
+  Target::Id3v2Skip,
+];
+/// The name of the toy container's target, after its format (section 6.1).
+pub const TOY: &str = "toy";
+/// The name of the toy codec's target, after its codec, with `_codec` since the container's target has the name of
+/// the format (section 6.1).
+pub const TOY_CODEC: &str = "toy_codec";
+/// The name of the FLAC codec's target, with `_codec` since the native FLAC file's target of plan Phase 9 has the name
+/// of the format (section 6.1), as plan Phase 4, task 1, confirmed.
+pub const FLAC_CODEC: &str = "flac_codec";
+/// The Opus codec header.
+pub const OPUS: &str = "opus";
+/// The Vorbis codec header.
+pub const VORBIS: &str = "vorbis";
+/// The ALAC codec header.
+pub const ALAC: &str = "alac";
+/// The PCM codec header.
+pub const PCM: &str = "pcm";
+/// Phase 4 task 4. Reserve the raw-file target names for Phase 11.
+pub const AAC_CODEC: &str = "aac_codec";
+pub const MPEG_AUDIO_CODEC: &str = "mpeg_audio_codec";
+pub const AUDIO_SPECIFIC_CONFIGURATION: u8 = 0;
+pub const ADTS: u8 = 1;
+pub const FRAME_HEADER: u8 = 0;
+pub const AAC_FORMS: &[(&str, u8)] = &[
+  ("audio_specific_configuration", AUDIO_SPECIFIC_CONFIGURATION),
+  ("adts", ADTS),
+];
+pub const MPEG_AUDIO_FORMS: &[(&str, u8)] = &[("frame_header", FRAME_HEADER)];
+/// Phase 4 task 5, part 5a. The raw-file target name `ac3` is reserved for Phase 11.
+pub const AC3_CODEC: &str = "ac3_codec";
+/// Syncframes of a track that the registry names AC-3.
+pub const AC3_FRAMES: u8 = 0;
+/// Syncframes of a track that the registry names E-AC-3.
+pub const ENHANCED_AC3_FRAMES: u8 = 1;
+/// The AC-3 specific box after its header.
+pub const AC3_SPECIFIC_BOX: u8 = 2;
+/// The E-AC-3 specific box after its header.
+pub const ENHANCED_AC3_SPECIFIC_BOX: u8 = 3;
+/// The representation of each code of the AAC codec's target.
+pub(crate) const AAC_ROUTES: &[(u8, aac::Format)] = &[
+  (AUDIO_SPECIFIC_CONFIGURATION, aac::Format::AudioSpecificConfiguration),
+  (ADTS, aac::Format::Adts),
+];
+/// The representations of the AC-3 codec's target.
+pub const AC3_FORMS: &[(&str, u8)] = &[
+  ("ac3_frames", AC3_FRAMES),
+  ("enhanced_ac3_frames", ENHANCED_AC3_FRAMES),
+  ("ac3_specific_box", AC3_SPECIFIC_BOX),
+  ("enhanced_ac3_specific_box", ENHANCED_AC3_SPECIFIC_BOX),
+];
+/// The representation of each code of the AC-3 codec's target.
+pub(crate) const AC3_ROUTES: &[(u8, ac3::Format)] = &[
+  (AC3_FRAMES, ac3::Format::Ac3Frames),
+  (ENHANCED_AC3_FRAMES, ac3::Format::EnhancedFrames),
+  (AC3_SPECIFIC_BOX, ac3::Format::Ac3Box),
+  (ENHANCED_AC3_SPECIFIC_BOX, ac3::Format::EnhancedBox),
+];
+/// Phase 4 task 5, part 5b. The raw-file target name `truehd` is reserved for Phase 11.
+pub const TRUEHD_CODEC: &str = "truehd_codec";
+/// Access units of a TrueHD track.
+pub const TRUEHD_ACCESS_UNITS: u8 = 0;
+/// The MLP specific box after its header.
+pub const MLP_SPECIFIC_BOX: u8 = 1;
+/// The representations of the TrueHD codec's target.
+pub const TRUEHD_FORMS: &[(&str, u8)] = &[
+  ("truehd_access_units", TRUEHD_ACCESS_UNITS),
+  ("mlp_specific_box", MLP_SPECIFIC_BOX),
+];
+/// The representation of each code of the TrueHD codec's target.
+pub(crate) const TRUEHD_ROUTES: &[(u8, truehd::Format)] = &[
+  (TRUEHD_ACCESS_UNITS, truehd::Format::AccessUnits),
+  (MLP_SPECIFIC_BOX, truehd::Format::ConfigurationBox),
+];
+/// Phase 4 task 5, part 5c. The raw-file target name `dts` is reserved for Phase 11.
+pub const DTS_CODEC: &str = "dts_codec";
+/// Frames of a DTS track.
+pub const DTS_FRAMES: u8 = 0;
+/// The DTS specific box after its header.
+pub const DTS_SPECIFIC_BOX: u8 = 1;
+/// The representations of the DTS codec's target.
+pub const DTS_FORMS: &[(&str, u8)] = &[("dts_frames", DTS_FRAMES), ("dts_specific_box", DTS_SPECIFIC_BOX)];
+/// The representation of each code of the DTS codec's target.
+pub(crate) const DTS_ROUTES: &[(u8, dts::Format)] = &[
+  (DTS_FRAMES, dts::Format::Frames),
+  (DTS_SPECIFIC_BOX, dts::Format::ConfigurationBox),
+];
+/// Phase 4 task 5, part 5d. The raw-file target name `ac4` is reserved for the AC-4 sync frames of Phase 10.
+pub const AC4_CODEC: &str = "ac4_codec";
+/// The AC-4 specific box after its header.
+pub const AC4_SPECIFIC_BOX: u8 = 0;
+/// The representations of the AC-4 codec's target.
+pub const AC4_FORMS: &[(&str, u8)] = &[("ac4_specific_box", AC4_SPECIFIC_BOX)];
+/// The representation of each code of the AC-4 codec's target.
+pub(crate) const AC4_ROUTES: &[(u8, ac4::Format)] = &[(AC4_SPECIFIC_BOX, ac4::Format::ConfigurationBox)];
+/// The text that begins every AC-4 codecs parameter, and its length, with three bytes of two hexadecimal digits after
+/// it (TS 103 190-2 section E.13).
+pub(crate) const AC4_CODEC_STRING: (&str, usize) = ("ac-4.", 13);
+/// The name of detection's target.
+pub const DETECTION: &str = "detection";
+/// The name of the full public probe's target.
+pub const PROBE: &str = "probe";
+/// The name of the readers' target, after what it reaches.
+pub const READERS: &str = "readers";
+/// The name of the values' target, after what it reaches.
+pub const VALUES: &str = "values";
+/// The name of the ID3v2 skip's target, after what it reaches.
+pub const ID3V2_SKIP: &str = "id3v2_skip";
+
+/// Each representation of the toy codec by the name that a fixture's route gives it, with the code that its target's
+/// input encoding writes (section 6.2, "Names, not codes").
+pub const TOY_CODEC_REPRESENTATIONS: [(&str, u8); 2] = [
+  ("one_byte_lengths", ONE_BYTE_LENGTHS),
+  ("two_byte_lengths", TWO_BYTE_LENGTHS),
+];
+/// Each representation of the FLAC codec by the name that a fixture's route gives it, with the code that its
+/// target's input encoding writes (section 6.2), as plan Phase 4, task 1, confirmed `metadata_blocks`.
+pub const FLAC_CODEC_REPRESENTATIONS: [(&str, u8); 2] = [
+  ("metadata_blocks", METADATA_BLOCKS_CODE),
+  ("configuration_box", CONFIGURATION_BOX_CODE),
+];
+/// Each representation of the FLAC codec with its code in the target's input encoding.
+pub const FLAC_REPRESENTATION_CODES: [(FlacRepresentation, u8); 2] = [
+  (FlacRepresentation::MetadataBlocks, METADATA_BLOCKS_CODE),
+  (FlacRepresentation::ConfigurationBox, CONFIGURATION_BOX_CODE),
+];
+/// The code of the FLAC codec's metadata blocks in its target's input encoding.
+pub const METADATA_BLOCKS_CODE: u8 = 0;
+/// The code of the FLAC codec's configuration box in its target's input encoding.
+pub const CONFIGURATION_BOX_CODE: u8 = 1;
+
+/// Codec representations for Phase 4 task 3, in target-local code order.
+pub const IDENTIFICATION: u8 = 0;
+pub const COOKIE: u8 = 0;
+pub const LEGACY: u8 = 1;
+pub const WAVE: u8 = 0;
+pub const SOUND: u8 = 1;
+pub const PCM_BOX: u8 = 2;
+pub const OPUS_FORMS: &[(&str, u8)] = &[
+  ("identification_header", IDENTIFICATION),
+  ("configuration_box", CONFIGURATION_BOX_CODE),
+];
+pub const VORBIS_FORMS: &[(&str, u8)] = &[("identification_header", IDENTIFICATION)];
+pub const ALAC_FORMS: &[(&str, u8)] = &[("magic_cookie", COOKIE), ("legacy_cookie", LEGACY)];
+pub const PCM_FORMS: &[(&str, u8)] = &[
+  ("wave_format", WAVE),
+  ("sound_description", SOUND),
+  ("configuration_box", PCM_BOX),
+];
+
+/// The input bound of every target's encoding: the fuzz run's `-max_len` of 1 MiB (plan section 9.5), beyond which
+/// libFuzzer cuts a corpus file, so that a longer seed would never reach its target whole (section 6.2).
+pub const MAXIMUM_INPUT_LENGTH: usize = 1_048_576;
+
+/// The length of a codec target's context, after any sample entry code: the framing, then the packet's known
+/// length in 32 bits, big-endian, which is the bytes' own length in packet mode and 0 in stream mode (section 6.2).
+pub const CODEC_CONTEXT_LENGTH: usize = 5;
+/// The length of the packet length in a codec target's context.
+pub const PACKET_LENGTH_LENGTH: usize = 4;
+/// The bytes of each delivery of a codec target's route through the header assembler: one, so that every unit is
+/// continued across deliveries at each of its bytes (section 6.3, after the review of plan Phase 3, task 20).
+pub const DELIVERY_LENGTH: usize = 1;
+
+/// The outcome of an input that its target rejects before any parser.
+pub const REJECTED: &str = "rejected";
+/// The outcome of a walk that gave a report, as fixtures record it.
+pub const REPORT: &str = "report";
+/// The outcome of a walk stopped before the format's stream inventory, the error kind's name (`json-output.md`
+/// section 4.4).
+pub const NO_STREAM_INVENTORY: &str = "no_stream_inventory";
+/// The outcome of a walk whose stream inventory a disabled feature holds, the error kind's name (`json-output.md`
+/// section 4.4), which only a build without the `zlib` feature gives.
+#[cfg(not(feature = "zlib"))]
+pub const FEATURE_DISABLED: &str = "feature_disabled";
+/// The outcome of a container input that detection rules out, detection's name for it (`api.md` section 8).
+pub const UNKNOWN: &str = "unknown";
+/// The outcome of a container input whose bytes end while they can still begin a file of the format, detection's
+/// name for it.
+pub const INSUFFICIENT_DATA: &str = "insufficient_data";
+/// The outcome of an input that detection took for a format other than the toy format, which no walker of this build
+/// reads (`api.md` section 5.1).
+pub const UNSUPPORTED_FORMAT: &str = "unsupported_format";
+/// The outcome of a walk that waited for a read, which bytes in memory never do.
+pub const PENDING: &str = "pending";
+/// The outcome of a container input whose source failed, the error kind's name, which bytes in memory never give.
+pub const SOURCE_FAILED: &str = "source_failed";
+/// The outcome of an input on which a target's code and its model disagree: a read of the readers' target, two CRCs
+/// of the same bytes, a conversion of the values' target or the ID3v2 skip. A fuzz target reports it as a failure.
+pub const MISMATCH: &str = "mismatch";
+
+/// The separator of a diagnostic code's family and name, such as the dot of `flac.block_size_forbidden`.
+pub const CODE_SEPARATOR: char = '.';

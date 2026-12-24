@@ -22,7 +22,7 @@
 
 use super::super::{Format, TrueHdHeader};
 use super::support::{Unit, codes, details, extra, feeds_and_objects, speakers};
-use crate::codecs::reading::{Fields, Mapped, assemble, fixture, read};
+use crate::codecs::reading::{MapHeader, Mapped, assemble, fixture, read};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 use crate::model::ImmersiveKind;

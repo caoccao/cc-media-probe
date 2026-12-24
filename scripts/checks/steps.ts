@@ -43,6 +43,33 @@ const ROBUSTNESS_TARGET = ['--package', 'cc-media-probe', ...ROBUSTNESS_TEST];
 export const ROBUSTNESS_LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', RELEASE, '--all-features', ...ROBUSTNESS_TARGET];
 /** Runs the sweeps with every feature, once, optimized even where CI builds the debug version. */
 export const ROBUSTNESS_ARGUMENTS = ['test', '--quiet', '--locked', ...ALWAYS_RELEASE, '--all-features', ...ROBUSTNESS_TARGET];
+/** The arguments that check the code of a published build within the repository, whose marker every other step has:
+ * Cargo takes the flags of a matching `target` table in place of those of `build`, where the marker is, and only one of
+ * at least one flag, so the one given changes nothing, as the release profile has no debug information either. The
+ * output has a directory of its own, since the flags of the other steps differ. */
+const PUBLISHED_BUILD = [
+  'check',
+  '--quiet',
+  '--locked',
+  RELEASE,
+  '--config',
+  'target."cfg(all())".rustflags=["-Cdebuginfo=0"]',
+];
+/** The published crates with every feature. */
+const PUBLISHED_CRATES = ['--package', 'cc-media-probe', '--package', 'cc-media-probe-cli', '--all-features'];
+/** The library alone without its default features, and then with `serde` alone, whose code needs no other feature. */
+const PUBLISHED_LIBRARY = ['--package', 'cc-media-probe', '--no-default-features'];
+/** The checks of the published builds, each followed by the output's option and its directory: a name that only a
+ * repository build has stops them (the maintainer's review of revision 275 of plan Phase 4, task 10). */
+export const PUBLISHED_BUILDS: readonly (readonly string[])[] = [
+  [...PUBLISHED_BUILD, ...PUBLISHED_CRATES],
+  [...PUBLISHED_BUILD, ...PUBLISHED_LIBRARY],
+  [...PUBLISHED_BUILD, ...PUBLISHED_LIBRARY, '--features', 'serde'],
+];
+/** The option of Cargo that names the directory of the output. */
+export const OUTPUT_OPTION = '--target-dir';
+/** The directory of the published builds' output, relative to the repository root, by component. */
+export const PUBLISHED_OUTPUT = ['target', 'published'];
 /** Runs every test of every crate. */
 export const TESTS_ARGUMENTS = ['test', '--quiet', '--locked', RELEASE, '--workspace', '--all-features'];
 /** The library alone, without its default feature `zlib` and with every other feature, which a selected package

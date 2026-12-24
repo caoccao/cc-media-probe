@@ -23,7 +23,7 @@ use super::super::{Ac4Header, Format, codec_string};
 use super::support::{Group, Presentation, dsi, speakers, version_one, whole};
 use crate::Limits;
 use crate::Rational;
-use crate::codecs::reading::{Fields, assemble, read};
+use crate::codecs::reading::{MapHeader, assemble, read};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 use crate::model::ImmersiveKind;

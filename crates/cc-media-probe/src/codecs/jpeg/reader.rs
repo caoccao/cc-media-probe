@@ -44,14 +44,14 @@ use super::constants::{
   DEFINE_RESTART_INTERVAL, END_OF_IMAGE, FIXED_FRAME_HEADER, IDENTIFIER_LENGTH, JFIF_IDENTIFIER, JFIF_PAYLOAD,
   LARGEST_FRAME_HEADER, LENGTH_FIELD, MARKER, PASSED_SEGMENTS, RESTART_INTERVAL_LENGTH, START_OF_IMAGE,
 };
-use super::parser::{Components, MotionJpegHeader, Stage};
+use super::header::{Components, JpegHeader, Stage};
 use crate::codecs::reading::{Record, Stop};
 use crate::details::motion_jpeg::MotionJpegValues;
 use crate::details::motion_jpeg::constants::{EXTENSION, EXTENSIONS, FRAME_MARKERS, HIERARCHICAL_PROGRESSION};
 
-impl MotionJpegHeader {
+impl JpegHeader {
   /// The walk from its place over the image's markers, to its frame header, and the frame header.
-  pub(super) fn walk(&mut self, record: &mut Record<'_>) -> Result<(), Stop> {
+  pub(crate) fn walk(&mut self, record: &mut Record<'_>) -> Result<(), Stop> {
     let mut passed = false;
     loop {
       match self.stage {
@@ -201,7 +201,7 @@ fn application_zero(values: &mut MotionJpegValues, code: u8, length: u16, record
 /// Reads a frame header, or a DHP segment, after its marker, each component specification whole, once the record holds
 /// its bytes or shows its end: a length of no whole count of components, or past the largest of 255, is malformed at
 /// once, as is a header past the record's known end (Table B.2; the review of revision 207).
-fn frame(header: &mut MotionJpegHeader, record: &mut Record<'_>) -> Result<(), Stop> {
+fn frame(header: &mut JpegHeader, record: &mut Record<'_>) -> Result<(), Stop> {
   let whole = |length: u16| {
     length <= LARGEST_FRAME_HEADER
       && usize::from(length)

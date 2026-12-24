@@ -22,7 +22,8 @@ use super::record::{Record, Stop};
 use super::span::Place;
 use crate::Limit;
 use crate::codecs::{
-  Assembled, AudioHeader, CodecFinding, Consumption, Context, Framing, HeaderParser, Outcome, ParseResult, VideoHeader,
+  Assembled, AudioHeader, CodecFinding, Consumption, Context, Framing, HeaderParser, Outcome, ParseResult,
+  SubtitleHeader, VideoHeader,
 };
 use crate::details::CodecDetails;
 use crate::input::Budget;
@@ -32,6 +33,7 @@ use crate::input::Budget;
 pub(crate) struct Mapped {
   pub(crate) audio: AudioHeader,
   pub(crate) video: VideoHeader,
+  pub(crate) subtitle: SubtitleHeader,
   pub(crate) details: CodecDetails,
   pub(crate) findings: Vec<CodecFinding>,
 }
@@ -42,6 +44,7 @@ pub(crate) struct Mapped {
 pub(crate) struct Normalized {
   audio: AudioHeader,
   video: VideoHeader,
+  subtitle: SubtitleHeader,
 }
 
 /// Build owned details separately from parsing and normalization.
@@ -52,32 +55,40 @@ pub(crate) trait BuildDetails {
 /// The normalized fields of one kind of stream, which a header's mapping gives.
 impl From<AudioHeader> for Normalized {
   fn from(audio: AudioHeader) -> Self {
-    Normalized {
-      audio,
-      video: VideoHeader::default(),
-    }
+    (audio, VideoHeader::default(), SubtitleHeader::default()).into()
   }
 }
 
 impl From<VideoHeader> for Normalized {
   fn from(video: VideoHeader) -> Self {
-    Normalized {
-      audio: AudioHeader::default(),
-      video,
-    }
+    (AudioHeader::default(), video, SubtitleHeader::default()).into()
+  }
+}
+
+impl From<SubtitleHeader> for Normalized {
+  fn from(subtitle: SubtitleHeader) -> Self {
+    (AudioHeader::default(), VideoHeader::default(), subtitle).into()
+  }
+}
+
+impl From<(AudioHeader, VideoHeader, SubtitleHeader)> for Normalized {
+  fn from((audio, video, subtitle): (AudioHeader, VideoHeader, SubtitleHeader)) -> Self {
+    Normalized { audio, video, subtitle }
   }
 }
 
 impl From<(VideoHeader, AudioHeader)> for Normalized {
   fn from((video, audio): (VideoHeader, AudioHeader)) -> Self {
-    Normalized { audio, video }
+    (audio, video, SubtitleHeader::default()).into()
   }
 }
 
-/// Validate stored fields and derive the normalized fields of the header's kind of stream.
-pub(crate) trait MapHeader {
-  /// The normalized fields: `AudioHeader` for an audio codec, `VideoHeader` for a video codec, and both for a video
-  /// codec whose stream embeds audio.
+/// Validate stored fields and derive the normalized fields of the header's kind of stream, and with them what the
+/// report takes of a header that was read, its details among it. An image header has none of these, so that its reader
+/// is a `Fields` alone (plan Phase 4, task 10).
+pub(crate) trait MapHeader: Fields + BuildDetails {
+  /// The normalized fields: `AudioHeader` for an audio codec, `VideoHeader` for a video codec, both for a video codec
+  /// whose stream embeds audio, and `SubtitleHeader` for a subtitle codec.
   type Output: Into<Normalized>;
 
   /// Without a retention budget, validate the prefix and collect warnings without keeping layouts or text, and give no
@@ -93,10 +104,64 @@ pub(crate) trait MapHeader {
   /// that names the version: none, unless fields before the version have rules of their own, as an AV1 record's do
   /// before its sequence header's reserved profile (the review of revision 203 of plan Phase 4, task 6, part 6b).
   fn map_version(&self, _findings: &mut Vec<CodecFinding>) {}
+
+  /// Only intact syntax contributes fields. The details retain even a malformed header's prefix. Where a limit refuses
+  /// any of it, none is kept, no charge is left, the limit is marked exhausted, and the header ends as
+  /// `Assembled::not_kept` says.
+  fn mapped(
+    &self,
+    ending: &Assembled<Self, ()>,
+    bytes: &[u8],
+    budget: &mut Budget,
+    stream: usize,
+  ) -> Result<Mapped, Limit> {
+    budget.keep_whole(|budget| self.build(ending, bytes, budget, stream))
+  }
+
+  /// The mapping, which `mapped` keeps whole or not at all.
+  fn build(
+    &self,
+    ending: &Assembled<Self, ()>,
+    bytes: &[u8],
+    budget: &mut Budget,
+    stream: usize,
+  ) -> Result<Mapped, Limit> {
+    let mut findings = Vec::new();
+    let normalized = match ending {
+      Assembled::Malformed => {
+        // A malformed header gives no field but the codec that its bitstream shows, which its details may need beside
+        // them, as an MPEG-2 sequence extension's fields do (the review of revision 207 of plan Phase 4, task 7).
+        let Normalized { video, .. } = self.map(false, &mut findings, None)?.into();
+        Some(Normalized::from(VideoHeader {
+          codec: video.codec,
+          ..VideoHeader::default()
+        }))
+      }
+      Assembled::UnsupportedVersion => {
+        findings.push(CodecFinding::ConfigurationVersionUnsupported);
+        self.map_version(&mut findings);
+        None
+      }
+      _ => Some(
+        self
+          .map(matches!(ending, Assembled::Parsed(_)), &mut findings, Some(budget))?
+          .into(),
+      ),
+    };
+    let details = self.details(bytes, budget, stream)?;
+    let Normalized { audio, video, subtitle } = normalized.unwrap_or_default();
+    Ok(Mapped {
+      audio,
+      video,
+      subtitle,
+      details,
+      findings,
+    })
+  }
 }
 
 /// The codec-specific fields and rules for a record.
-pub(crate) trait Fields: BuildDetails + MapHeader + Clone + Default + Eq {
+pub(crate) trait Fields: Clone + Default + Eq {
   type Format: Copy;
   const CHARGE: usize;
   /// Representation known to the caller before any bytes are available.
@@ -167,59 +232,6 @@ pub(crate) trait Fields: BuildDetails + MapHeader + Clone + Default + Eq {
   /// Read the suffix and check the boundary. A stream may resume here from the saved prefix.
   fn suffix(&mut self, _format: Self::Format, _record: &mut Record<'_>) -> Result<(), Stop> {
     Ok(())
-  }
-
-  /// Only intact syntax contributes fields. The details retain even a malformed header's prefix. Where a limit refuses
-  /// any of it, none is kept, no charge is left, the limit is marked exhausted, and the header ends as
-  /// `Assembled::not_kept` says.
-  fn mapped(
-    &self,
-    ending: &Assembled<Self, ()>,
-    bytes: &[u8],
-    budget: &mut Budget,
-    stream: usize,
-  ) -> Result<Mapped, Limit> {
-    budget.keep_whole(|budget| self.build(ending, bytes, budget, stream))
-  }
-
-  /// The mapping, which `mapped` keeps whole or not at all.
-  fn build(
-    &self,
-    ending: &Assembled<Self, ()>,
-    bytes: &[u8],
-    budget: &mut Budget,
-    stream: usize,
-  ) -> Result<Mapped, Limit> {
-    let mut findings = Vec::new();
-    let normalized = match ending {
-      Assembled::Malformed => {
-        // A malformed header gives no field but the codec that its bitstream shows, which its details may need beside
-        // them, as an MPEG-2 sequence extension's fields do (the review of revision 207 of plan Phase 4, task 7).
-        let Normalized { video, .. } = self.map(false, &mut findings, None)?.into();
-        Some(Normalized::from(VideoHeader {
-          codec: video.codec,
-          ..VideoHeader::default()
-        }))
-      }
-      Assembled::UnsupportedVersion => {
-        findings.push(CodecFinding::ConfigurationVersionUnsupported);
-        self.map_version(&mut findings);
-        None
-      }
-      _ => Some(
-        self
-          .map(matches!(ending, Assembled::Parsed(_)), &mut findings, Some(budget))?
-          .into(),
-      ),
-    };
-    let details = self.details(bytes, budget, stream)?;
-    let Normalized { audio, video } = normalized.unwrap_or_default();
-    Ok(Mapped {
-      audio,
-      video,
-      details,
-      findings,
-    })
   }
 }
 
@@ -392,7 +404,7 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
 
 #[cfg(test)]
 mod tests {
-  use super::{BuildDetails, Fields, Parser};
+  use super::{BuildDetails, Fields, MapHeader, Parser};
   use crate::Limits;
   use crate::codecs::audio::aac::{AacHeader, Format as Aac};
   use crate::codecs::audio::ac3::{Ac3Header, Format as Ac3};

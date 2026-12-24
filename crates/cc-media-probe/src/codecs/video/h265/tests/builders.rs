@@ -23,7 +23,7 @@ use super::support::{
   MAIN_TEN, PROGRESSIVE, Payload, Shape, bare_sequence, picture_set, plain_tools, profile, record, unit, video_set,
 };
 use crate::Limits;
-use crate::codecs::reading::{Fields, Mapped, Parser, fits_status};
+use crate::codecs::reading::{Fields, MapHeader, Mapped, Parser, fits_status};
 use crate::codecs::video::parameter_sets::combined;
 use crate::codecs::video::parameter_sets::tests::deliveries;
 use crate::codecs::video::parameter_sets::tests::payload::escaped;

@@ -1,0 +1,18 @@
+description: Lossy WebP image header of 176 by 144
+source: RFC 9649 section 2.5; RFC 6386 section 9.1
+target: image_header
+representation: undeclared_image
+context: 000000002a
+outcome: parsed
+length: 42
+---
+## rfc9649 section 2.4: the file header
+"RIFF" 22 00 00 00 "WEBP"# File Size 34
+## rfc9649 section 2.5: the VP8 chunk
+"VP8 " 16 00 00 00      # Chunk Size 22
+## rfc6386 section 9.1: the uncompressed data chunk of a key frame
+90 01 00                # frame tag: key frame, version 0, show_frame 1, first_part_size 12
+9d 01 2a                # start code
+b0 00                   # width 176, horizontal_scale 0
+90 00                   # height 144, vertical_scale 0
+00 00 00 00 00 00 00 00 00 00 00 00# the first partition, not read

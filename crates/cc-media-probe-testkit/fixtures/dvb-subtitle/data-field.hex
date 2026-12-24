@@ -1,0 +1,21 @@
+description: DVB subtitle data field of a PES packet without a display definition, so of a display of 720 by 576
+source: ETSI EN 300 743 V1.6.1 sections 5.1.3, 6.2 and 7.2.2
+target: dvb_subtitle
+representation: dvb_subtitle_data_field
+context: 0000000017
+outcome: parsed
+length: 23
+---
+## etsi-en-300743 section 6.2: PES_data_field()
+20                      # data_identifier
+00                      # subtitle_stream_id
+## etsi-en-300743 section 7.2.2: the page composition segment
+0f 10                   # sync_byte, segment_type: page composition
+00 01                   # page_id
+00 08                   # segment_length 8
+1e                      # page_time_out 30
+18                      # page_version_number 1, page_state 2: mode change
+01 ff 00 c8 03 20       # a region of identifier 1 at 200, 800
+## etsi-en-300743 section 7.2.6: the end of display set segment, not read
+0f 80 00 01 00 00       # sync_byte, segment_type, page_id, segment_length 0
+ff                      # end_of_PES_data_field_marker

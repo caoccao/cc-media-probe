@@ -21,7 +21,7 @@
 
 use super::super::{Ac4Header, Format};
 use super::support::{Presentation, details, dsi, limited, offered, version_one, whole, wrap};
-use crate::codecs::reading::{Fields, Parser, fits_status, fixture, unstated_work};
+use crate::codecs::reading::{Fields, MapHeader, Parser, fits_status, fixture, unstated_work};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

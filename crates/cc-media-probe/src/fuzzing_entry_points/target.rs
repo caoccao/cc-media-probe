@@ -20,9 +20,10 @@
 //! that the seed check and the binaries of `fuzz/` run each target through one function.
 
 use super::constants::{
-  AAC_CODEC, AC3_CODEC, AC4_CODEC, ALAC, AV1_CODEC, DETECTION, DTS_CODEC, DV_CODEC, FFV1, FLAC_CODEC, H264_CODEC,
-  H265_CODEC, H266_CODEC, ID3V2_SKIP, MOTION_JPEG, MPEG_AUDIO_CODEC, MPEG_VIDEO_CODEC, OPUS, PCM, PROBE, PRORES,
-  READERS, TARGETS, TOY, TOY_CODEC, TRUEHD_CODEC, VALUES, VORBIS, VP8, VP9,
+  AAC_CODEC, AC3_CODEC, AC4_CODEC, ALAC, AV1_CODEC, DETECTION, DTS_CODEC, DV_CODEC, DVB_SUBTITLE, FFV1, FLAC_CODEC,
+  H264_CODEC, H265_CODEC, H266_CODEC, ID3V2_SKIP, IMAGE_HEADER, MOTION_JPEG, MPEG_AUDIO_CODEC, MPEG_VIDEO_CODEC, OPUS,
+  PCM, PGS_CODEC, PROBE, PRORES, READERS, TARGETS, THREE_GPP_TIMED_TEXT, TOY, TOY_CODEC, TRUEHD_CODEC, VALUES,
+  VOBSUB_CODEC, VORBIS, VP8, VP9, WEBVTT_CODEC,
 };
 use super::flac_codec::flac_codec;
 use super::id3v2_skip::id3v2_skip;
@@ -85,6 +86,18 @@ pub enum Target {
   H265Codec,
   /// The H.266 parameter set parser.
   H266Codec,
+  /// The 3GPP timed text sample description parser.
+  ThreeGppTimedText,
+  /// The WebVTT header text parser.
+  WebVttCodec,
+  /// The VobSub index text parser.
+  VobSubCodec,
+  /// The PGS presentation composition segment parser.
+  PgsCodec,
+  /// The DVB subtitle segment header parser.
+  DvbSubtitle,
+  /// The image header parser of attached pictures.
+  ImageHeader,
   /// Detection: a file-name hint and the bytes.
   Detection,
   /// The full public probe: a file-name hint and the bytes. Every fixture with a target is its seed.
@@ -148,6 +161,12 @@ impl Target {
       Target::H264Codec => (H264_CODEC, Parser::H264Codec),
       Target::H265Codec => (H265_CODEC, Parser::H265Codec),
       Target::H266Codec => (H266_CODEC, Parser::H266Codec),
+      Target::ThreeGppTimedText => (THREE_GPP_TIMED_TEXT, Parser::ThreeGppTimedText),
+      Target::WebVttCodec => (WEBVTT_CODEC, Parser::WebVttCodec),
+      Target::VobSubCodec => (VOBSUB_CODEC, Parser::VobSubCodec),
+      Target::PgsCodec => (PGS_CODEC, Parser::PgsCodec),
+      Target::DvbSubtitle => (DVB_SUBTITLE, Parser::DvbSubtitle),
+      Target::ImageHeader => (IMAGE_HEADER, Parser::ImageHeader),
       Target::Detection => (DETECTION, Parser::Detection),
       Target::Probe => (PROBE, Parser::PublicProbe),
       Target::Readers => (READERS, Parser::Readers),
@@ -185,6 +204,12 @@ pub fn run(target: Target, input: &[u8]) -> Reached {
     Target::H264Codec => super::video::h264_codec(input),
     Target::H265Codec => super::video::h265_codec(input),
     Target::H266Codec => super::video::h266_codec(input),
+    Target::ThreeGppTimedText => super::subtitle::three_gpp_timed_text(input),
+    Target::WebVttCodec => super::subtitle::webvtt_codec(input),
+    Target::VobSubCodec => super::subtitle::vobsub_codec(input),
+    Target::PgsCodec => super::subtitle::pgs_codec(input),
+    Target::DvbSubtitle => super::subtitle::dvb_subtitle(input),
+    Target::ImageHeader => super::image::image_header(input),
     Target::Detection => detection(input),
     Target::Probe => probe(input),
     Target::Readers => readers(input),
@@ -199,7 +224,7 @@ mod tests {
 
   #[test]
   fn each_target_is_found_by_its_name_and_names_its_parser() {
-    assert_eq!(Target::all().len(), 29);
+    assert_eq!(Target::all().len(), 35);
     for &target in Target::all() {
       assert_eq!(Target::from_name(target.name()), Some(target));
     }
@@ -258,6 +283,25 @@ mod tests {
       Target::Values,
     ] {
       assert_eq!(run(target, b"").parser(), None, "{target:?}");
+    }
+  }
+
+  /// A record without a byte and one of each single byte, in every representation and both framings: the fuzz runs of
+  /// plan Phase 4, task 10, found the walk of PGS and DVB subtitles to begin before the first byte of a stream.
+  #[test]
+  fn no_target_disagrees_on_a_record_of_one_byte_or_none() {
+    let bytes: Vec<u8> = (0..=u8::MAX).collect();
+    let records: Vec<&[u8]> = std::iter::once(&[][..]).chain(bytes.chunks(1)).collect();
+    for &target in Target::all() {
+      for code in 0..=8 {
+        for record in &records {
+          let length = u8::try_from(record.len()).unwrap();
+          for context in [[code, 0, 0, 0, 0, length], [code, 1, 0, 0, 0, 0]] {
+            let reached = run(target, &[&context[..], record].concat());
+            assert!(!reached.is_mismatch(), "{target:?} {context:?} {record:?}");
+          }
+        }
+      }
     }
   }
 }

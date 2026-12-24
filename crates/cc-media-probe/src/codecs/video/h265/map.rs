@@ -40,7 +40,7 @@ use crate::Limit;
 use crate::codecs::reading::{BuildDetails, Mapped};
 use crate::codecs::video::parameter_sets::agreement::{DeclaredValues, add, agreed_fields, joined};
 use crate::codecs::video::parameter_sets::finding::SetsFinding;
-use crate::codecs::{Assembled, AudioHeader, CodecFinding, VideoHeader};
+use crate::codecs::{Assembled, AudioHeader, CodecFinding, SubtitleHeader, VideoHeader};
 use crate::details::h265::H265ConfigurationRecordValues;
 use crate::details::{
   CodecDetails, ContentLightLevelDetails, H265ActivationDetails, H265ConfigurationRecordDetails, H265Details,
@@ -75,6 +75,7 @@ pub(super) fn source_mapped(
   Ok(Mapped {
     audio: AudioHeader::default(),
     video,
+    subtitle: SubtitleHeader::default(),
     details: details(source, resolution, contents),
     findings,
   })

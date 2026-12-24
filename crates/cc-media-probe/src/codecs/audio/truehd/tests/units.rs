@@ -20,7 +20,7 @@
 
 use super::super::{Format, TrueHdHeader};
 use super::support::{Unit, codes, details, malformed_at_once, speakers, with_length};
-use crate::codecs::reading::{Fields, Parser, deliver, fixture, read, verify};
+use crate::codecs::reading::{MapHeader, Parser, deliver, fixture, read, verify};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::fuzzing_entry_points::{Target, run};

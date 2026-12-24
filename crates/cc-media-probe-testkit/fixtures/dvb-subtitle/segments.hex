@@ -1,0 +1,26 @@
+description: DVB subtitle segments of a display of 1920 by 1080 with a window of 720 by 576
+source: ETSI EN 300 743 V1.6.1 sections 7.2.1 and 7.2.2
+target: dvb_subtitle
+representation: dvb_subtitle_segments
+context: 0000000021
+outcome: parsed
+length: 33
+---
+## etsi-en-300743 section 7.2.1: the display definition segment
+0f 14                   # sync_byte, segment_type: display definition
+00 01                   # page_id 1
+00 0d                   # segment_length 13
+28                      # dds_version_number 2, display_window_flag 1
+07 7f                   # display_width 1919
+04 37                   # display_height 1079
+02 58                   # display_window_horizontal_position_minimum 600
+05 27                   # display_window_horizontal_position_maximum 1319
+01 f8                   # display_window_vertical_position_minimum 504
+04 37                   # display_window_vertical_position_maximum 1079
+## etsi-en-300743 section 7.2.2: the page composition segment
+0f 10                   # sync_byte, segment_type: page composition
+00 01                   # page_id
+00 08                   # segment_length 8
+1e                      # page_time_out 30
+18                      # page_version_number 1, page_state 2: mode change
+01 ff 00 c8 03 20       # a region of identifier 1 at 200, 800

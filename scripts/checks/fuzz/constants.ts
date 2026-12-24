@@ -50,6 +50,15 @@ export const WRITE_CORPUS_VARIABLE = 'CC_MEDIA_PROBE_WRITE_CORPUS';
 export const WRITE_CORPUS_VALUE = '1';
 /** Runs a fuzz target with cargo-fuzz; the target's name follows. */
 export const FUZZ_RUN_ARGUMENTS = ['fuzz', 'run'];
+/** Has cargo-fuzz compile in 16 code generation units on a developer's machine: in its default of one, the compiler
+ * alone passed 3 GB on the library of plan Phase 4, task 10, too much for the 4 GB that testing takes there, and in 16
+ * it stays under 1.5 GB. */
+export const SMALL_BUILD_ARGUMENTS = ['--codegen-units', '16'];
+/** The variable that GitHub sets in every job of a workflow, whose runner has the memory for one unit, which
+ * cargo-fuzz says runs somewhat faster. */
+export const WORKFLOW_VARIABLE = 'GITHUB_ACTIONS';
+/** The value that GitHub gives it. */
+export const WORKFLOW_VALUE = 'true';
 /** Separates cargo-fuzz's arguments from libFuzzer's. */
 export const LIBFUZZER_SEPARATOR = '--';
 /** libFuzzer's limits of every run: a 5-second timeout per input, a 1 GiB memory limit and a 1 MiB input length. */

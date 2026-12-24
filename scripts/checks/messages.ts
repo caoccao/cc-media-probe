@@ -44,6 +44,8 @@ export const SCRIPT_TESTS_STEP = 'script tests';
 export const FORMATTING_STEP = 'formatting';
 /** Rust lints. */
 export const LINTS_STEP = 'lints';
+/** The step that checks the published builds, without the repository marker. */
+export const PUBLISHED_BUILDS_STEP = 'published builds, without the repository marker';
 /** The formatting and lints of the fuzz workspace (plan Phase 3, task 20). */
 export const FUZZ_WORKSPACE_STEP = 'fuzz workspace (plan section 9.5)';
 /** The Rust structure check. */

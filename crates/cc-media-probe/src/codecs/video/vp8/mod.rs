@@ -26,3 +26,4 @@ mod parser;
 mod tests;
 
 pub(crate) use frame::Vp8Frame;
+pub(crate) use parser::{frame_tag, size_codes, start_code};

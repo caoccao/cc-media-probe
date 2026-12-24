@@ -19,8 +19,7 @@
 //! which reads the sets of a configuration record of ISO/IEC 14496-15 again from the record's bytes, and its place
 //! among the record's NAL units.
 
-/// Gives, inside a header's `Fields`, its `build` through the mapping of its source alone, which reads the sets again
-/// for the details first and maps the fields that they give; the room of the sets that its walk keeps outside itself,
+/// Gives, inside a header's `Fields`, the room of the sets that its walk keeps outside itself,
 /// its member `sets`, which a configuration record's walk does without, since the details read the record's sets again
 /// from its bytes; and what a sample and a packet are to it: a sample is the header of no stream alone, since its
 /// stream has a configuration record, so that the step of `combine` tells how the header ended, and marks the limit
@@ -29,16 +28,6 @@
 /// task 8).
 macro_rules! built_from_sets {
   () => {
-    fn build(
-      &self,
-      ending: &$crate::codecs::Assembled<Self, ()>,
-      bytes: &[u8],
-      budget: &mut $crate::input::Budget,
-      _stream: usize,
-    ) -> Result<$crate::codecs::reading::Mapped, $crate::Limit> {
-      $crate::codecs::video::parameter_sets::source::mapped(self, ending, bytes, budget)
-    }
-
     fn reserve(&mut self, budget: &mut $crate::input::Budget) -> Result<(), $crate::Limit> {
       match self.format {
         Some(Format::ConfigurationRecord(_)) => Ok(()),
@@ -65,10 +54,11 @@ macro_rules! built_from_sets {
 }
 
 /// Gives `$header` its place among a record's units, from its members `remaining`, `judged`, `begun` and `resume`, each
-/// unit's header a `$unit` of `$bytes` bytes; and a mapping without its details that gives no field, since the fields
-/// come from the sets that the details read again, through `build`.
+/// unit's header a `$unit` of `$bytes` bytes; and its mapping, whose `build` is `$build`: that of its source alone
+/// reads the sets again for the details first and maps the fields that they give, so that `map`, without them, gives
+/// no field.
 macro_rules! header_of_sets {
-  ($header:ident, $unit:ty, $bytes:expr) => {
+  ($header:ident, $unit:ty, $bytes:expr, $build:path) => {
     impl $crate::codecs::video::parameter_sets::record::UnitWalk for $header {
       type Header = $unit;
       const HEADER_BYTES: usize = $bytes;
@@ -93,6 +83,16 @@ macro_rules! header_of_sets {
         _budget: Option<&mut $crate::input::Budget>,
       ) -> Result<Self::Output, $crate::Limit> {
         Ok(Self::Output::default())
+      }
+
+      fn build(
+        &self,
+        ending: &$crate::codecs::Assembled<Self, ()>,
+        bytes: &[u8],
+        budget: &mut $crate::input::Budget,
+        _stream: usize,
+      ) -> Result<$crate::codecs::reading::Mapped, $crate::Limit> {
+        $build(self, ending, bytes, budget)
       }
     }
   };

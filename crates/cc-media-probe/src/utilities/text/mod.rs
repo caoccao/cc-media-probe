@@ -20,13 +20,14 @@
 //! decided on 2026-11-30: a text that its encoding, declared or chosen, cannot decode has no value, never a guess,
 //! and its bytes are kept.
 //!
-//! The decoders and their tables are compiled with the `serde` feature too, where the strict reader checks that an
-//! undecoded text read back does not decode, as the review of plan Phase 3, task 12, asked; the rest is compiled in
-//! repository builds and fuzzing, whose callers are the toy format's walker and the values' fuzzing entry point until
-//! a format of the published build decodes text. The byte-order marks of UTF-8 and UTF-16 and the width of a UTF-16
-//! code unit are compiled in every build, since detection's text rules read them from plan Phase 3, task 18.
+//! The decoders, their tables and the byte-order marks are compiled with the `serde` feature too, where the strict
+//! reader checks that an undecoded text read back does not decode, as the review of plan Phase 3, task 12, asked; the
+//! rest is compiled in repository builds and fuzzing, whose callers are the toy format's walker and the values' fuzzing
+//! entry point until a format of the published build decodes text. The byte-order marks of UTF-8 and UTF-16 and the
+//! width of a UTF-16 code unit are compiled in every build, since detection's text rules read them from plan Phase 3,
+//! task 18.
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod byte_order_mark;
 mod constants;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
@@ -40,12 +41,12 @@ mod tables;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod undeclared;
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use byte_order_mark::byte_order_mark;
 pub(crate) use constants::{
   UTF8_BYTE_ORDER_MARK, UTF16_BIG_ENDIAN_BYTE_ORDER_MARK, UTF16_LITTLE_ENDIAN_BYTE_ORDER_MARK, UTF16_UNIT_LENGTH,
 };
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use decoder::decodes;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use decoding::{Decoding, decode_text};

@@ -1,0 +1,27 @@
+description: PGS file that begins within a display set, whose end segment comes before the first composition
+source: thescorpius-pgs, "Example"
+target: pgs_codec
+representation: pgs_file_segments
+context: 000000002d
+outcome: parsed
+length: 45
+---
+## thescorpius-pgs: an end of display set segment, passed over
+"PG"                    # Magic Number
+05 88 fd ec 00 00 00 00 # PTS, DTS
+80                      # Segment Type: END
+00 00                   # Segment Size 0
+## thescorpius-pgs: the first segment of the example
+"PG"                    # Magic Number
+05 88 fd ec 00 00 00 00 # PTS, DTS
+16                      # Segment Type: PCS
+00 13                   # Segment Size 19
+07 80                   # Width 1920
+04 38                   # Height 1080
+10                      # Frame Rate
+01 ae                   # Composition Number 430
+80                      # Composition State: epoch start
+00                      # Palette Update Flag: false
+00                      # Palette ID 0
+01                      # Number of Composition Objects 1
+00 00 00 00 03 05 00 6c # an object of ID 0 in window 0, not cropped, at 773, 108

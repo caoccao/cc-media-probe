@@ -53,6 +53,7 @@ import {
   NODE_VERSION_STEP,
   NPM_TOOL_MISSING,
   PACKAGES_STEP,
+  PUBLISHED_BUILDS_STEP,
   PURE_RUST_STEP,
   RUST_STRUCTURE_STEP,
   ROBUSTNESS_STEP,
@@ -87,6 +88,9 @@ import {
   LINTS_ARGUMENTS,
   LINTS_WITHOUT_ZLIB_ARGUMENTS,
   MANIFEST_PATH_OPTION,
+  OUTPUT_OPTION,
+  PUBLISHED_BUILDS,
+  PUBLISHED_OUTPUT,
   ROBUSTNESS_ARGUMENTS,
   ROBUSTNESS_LINTS_ARGUMENTS,
   ROBUSTNESS_LINTS_WITHOUT_ZLIB_ARGUMENTS,
@@ -171,6 +175,12 @@ function fuzzWorkspace(root: string): boolean {
   );
 }
 
+/** Checks that the published crates compile as their users build them, without the repository marker. */
+function publishedBuilds(root: string): boolean {
+  const output = [OUTPUT_OPTION, join(root, ...PUBLISHED_OUTPUT)];
+  return PUBLISHED_BUILDS.every((build) => runCommand(CARGO, [...build, ...output], root));
+}
+
 /** The scripts' test files, as file-system paths. */
 function scriptTests(root: string): string[] {
   return repositoryFiles(root)
@@ -213,6 +223,7 @@ const STEPS: readonly Step[] = [
     group: GENERAL_GROUP,
     run: (root) => runCommand(CARGO, LINTS_ARGUMENTS, root) && runCommand(CARGO, ROBUSTNESS_LINTS_ARGUMENTS, root),
   },
+  { description: PUBLISHED_BUILDS_STEP, group: GENERAL_GROUP, run: (root) => publishedBuilds(root) },
   { description: FUZZ_WORKSPACE_STEP, group: GENERAL_GROUP, run: (root) => fuzzWorkspace(root) },
   {
     description: RUST_STRUCTURE_STEP,

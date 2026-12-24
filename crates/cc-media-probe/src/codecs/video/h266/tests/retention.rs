@@ -23,7 +23,7 @@ use super::builders::{
   alike_at, codes, details, display_payload, message, parsed, picture, sequence, slice, stream, supplemental, unit,
   video, whole,
 };
-use crate::codecs::reading::{Fields, never_hidden, offered};
+use crate::codecs::reading::{Fields, MapHeader, never_hidden, offered};
 use crate::codecs::{Assembled, Framing};
 use crate::completeness::Reason;
 use crate::input::Budget;

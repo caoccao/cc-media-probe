@@ -74,6 +74,18 @@ pub enum Parser {
   H265Codec,
   /// The H.266 parameter set parser.
   H266Codec,
+  /// The 3GPP timed text sample description parser.
+  ThreeGppTimedText,
+  /// The WebVTT header text parser.
+  WebVttCodec,
+  /// The VobSub index text parser.
+  VobSubCodec,
+  /// The PGS presentation composition segment parser.
+  PgsCodec,
+  /// The DVB subtitle segment header parser.
+  DvbSubtitle,
+  /// The image header parser of attached pictures.
+  ImageHeader,
   /// The readers and the CRC-32 checksums that parsers share.
   Readers,
   /// The conversions of the shared types: languages, media types, exact fractions, instants, channel masks, color

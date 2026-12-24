@@ -49,17 +49,21 @@ pub fn record() -> Value {
 
 /// A record with those first reasons and that count of omitted reasons. A reason is omitted only when the retained
 /// data cannot hold it (`api.md` section 5.3), so a count above 0 beside a first reason exhausts the retained data,
-/// which stopped the part of the first of them first.
+/// which stopped the part of the first of them that names it, and none where none does.
 pub fn record_omitting(first_reasons: Value, omitted: &str) -> Value {
-  let part = first_reasons.get(0).map(|first| first["part"].clone());
+  let reasons = first_reasons.as_array().cloned().unwrap_or_default();
+  let stopped = reasons.iter().find(|first| first["reason"]["limit"] == "retained_data");
   let mut record = with(
     with(record(), "first_reasons", first_reasons),
     "omitted_reasons",
     json!(omitted),
   );
-  if let (true, Some(part)) = (omitted != "0", part) {
+  if omitted != "0" && !reasons.is_empty() {
     record["exhausted"] = json!(["retained_data"]);
-    record["first_stopped"] = json!([{ "limit": "retained_data", "part": part }]);
+    record["first_stopped"] = stopped
+      .iter()
+      .map(|first| json!({ "limit": "retained_data", "part": first["part"] }))
+      .collect();
   }
   record
 }

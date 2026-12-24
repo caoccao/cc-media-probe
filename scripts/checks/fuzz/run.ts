@@ -24,14 +24,10 @@ import { join } from 'node:path';
 
 import { runCommand } from '../command.ts';
 import { CARGO } from '../constants.ts';
-import { fuzzRun } from './arguments.ts';
+import { cargoFuzzArguments, fuzzRun } from './arguments.ts';
 import {
-  DURATION_OPTION,
-  FUZZ_RUN_ARGUMENTS,
   FUZZ_WORKSPACE,
   FUZZING,
-  LIBFUZZER_SEPARATOR,
-  RUN_LIMITS,
   SECONDS_PER_MINUTE,
   SECONDS_UNIT,
   SEED_CHECK_ARGUMENTS,
@@ -53,9 +49,7 @@ export function fuzz(root: string, commandArguments: readonly string[]): boolean
   if (!runCommand(CARGO, SEED_CHECK_ARGUMENTS, root, environment)) {
     return false;
   }
-  const seconds = run.minutes * SECONDS_PER_MINUTE;
-  console.log(`${FUZZING} ${run.target}: ${seconds} ${SECONDS_UNIT}`);
-  const duration = `${DURATION_OPTION}${seconds}`;
-  const fuzzArguments = [...FUZZ_RUN_ARGUMENTS, run.target, LIBFUZZER_SEPARATOR, duration, ...RUN_LIMITS];
+  console.log(`${FUZZING} ${run.target}: ${run.minutes * SECONDS_PER_MINUTE} ${SECONDS_UNIT}`);
+  const fuzzArguments = cargoFuzzArguments(run.target, run.minutes, process.env);
   return runCommand(CARGO, fuzzArguments, join(root, ...FUZZ_WORKSPACE));
 }

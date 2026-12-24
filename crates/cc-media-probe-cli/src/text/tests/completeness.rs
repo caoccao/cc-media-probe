@@ -32,16 +32,12 @@ fn truncated(part: &str) -> Value {
 }
 
 /// A report whose tags and chapters fell short, whose kept reasons are `kept`, and whose record holds
-/// `first_reasons`, `omitted` reasons not kept, and the limits `exhausted` with the parts that they stopped first.
+/// `first_reasons`, `omitted` reasons not kept, the retained data that left them out, which stopped no part so, and
+/// the limits `stopped` with the parts that they stopped first.
 fn short_report(kept: Value, first_reasons: Value, omitted: &str, stopped: Value) -> Value {
-  let exhausted: Vec<Value> = stopped
-    .as_array()
-    .unwrap()
-    .iter()
-    .map(|record| record["limit"].clone())
-    .collect();
+  let stopping = stopped.as_array().unwrap().iter().map(|record| record["limit"].clone());
   let mut fixed = record();
-  fixed["exhausted"] = json!(exhausted);
+  fixed["exhausted"] = std::iter::once(json!("retained_data")).chain(stopping).collect();
   fixed["first_stopped"] = stopped;
   fixed["first_reasons"] = first_reasons;
   fixed["omitted_reasons"] = json!(omitted);
@@ -53,11 +49,6 @@ fn short_report(kept: Value, first_reasons: Value, omitted: &str, stopped: Value
   let mut short = report();
   short["completeness"] = statuses;
   short
-}
-
-/// The record of the retained data, which stopped the tags first.
-fn retained_data_stopped_tags() -> Value {
-  json!([{ "limit": "retained_data", "part": "tags" }])
 }
 
 /// Checks the snapshot `case` of the report `short` of the input `short.mkv`.
@@ -73,20 +64,20 @@ fn the_record_gives_the_reasons_that_the_retained_data_left_out() {
   let first = json!([truncated("tags"), truncated("chapters")]);
   check_short(
     "reasons-from-the-record",
-    short_report(json!([]), first, "5", retained_data_stopped_tags()),
+    short_report(json!([]), first, "5", json!([])),
   );
 }
 
 #[test]
 fn a_single_reason_not_kept_ends_with_the_record_line() {
-  let mut short = short_report(json!([]), json!([truncated("tags")]), "1", retained_data_stopped_tags());
+  let mut short = short_report(json!([]), json!([truncated("tags")]), "1", json!([]));
   short["completeness"]["chapters"] = json!("complete");
   check_short("single-reason-not-kept", short);
 }
 
 #[test]
 fn one_more_reason_in_the_singular() {
-  let mut short = short_report(json!([]), json!([truncated("tags")]), "2", retained_data_stopped_tags());
+  let mut short = short_report(json!([]), json!([truncated("tags")]), "2", json!([]));
   short["completeness"]["chapters"] = json!("complete");
   check_short("one-more-reason", short);
 }
@@ -95,10 +86,7 @@ fn one_more_reason_in_the_singular() {
 fn a_kept_reason_beside_the_record_reasons_of_two_parts() {
   let streams = json!({ "part": "discovery", "reason": { "kind": "limit_exhausted", "limit": "streams" } });
   let first = json!([streams, truncated("tags"), truncated("chapters")]);
-  let stopped = json!([
-    { "limit": "retained_data", "part": "tags" },
-    { "limit": "streams", "part": "discovery" },
-  ]);
+  let stopped = json!([{ "limit": "streams", "part": "discovery" }]);
   let mut short = short_report(json!([streams]), first, "4", stopped);
   short["completeness"]["discovery"] = json!("incomplete");
   check_short("kept-and-record-reasons", short);

@@ -24,7 +24,7 @@ use std::collections::BTreeSet;
 use super::super::{Av1Header, Format};
 use super::support::{main_header, obu, reduced, timed};
 use crate::Limits;
-use crate::codecs::reading::{Fields, assemble, fits_status, fixture};
+use crate::codecs::reading::{MapHeader, assemble, fits_status, fixture};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 

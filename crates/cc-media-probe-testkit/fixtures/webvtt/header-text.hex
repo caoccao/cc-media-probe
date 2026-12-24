@@ -1,0 +1,26 @@
+description: WebVTT header text of a style block, a comment and a region, after the example of the Matroska mapping
+source: W3C WebVTT sections 4.1 and 4.3; draft-ietf-cellar-codec section 5.4.5.1
+target: webvtt_codec
+representation: webvtt_header_text
+context: 00000000d9
+outcome: parsed
+length: 217
+---
+## w3c-webvtt section 4.1: the signature line
+"WEBVTT"                # the signature
+20 "with text after the signature" 0a 0a# a space, text and two line terminators
+## w3c-webvtt section 4.1: a style block
+"STYLE" 0a              # its first line
+"::cue {" 0a            # the style sheet
+"  color: papayawhip;" 0a# its second line
+"}" 0a 0a               # its last line, and the empty line that ends the block
+## w3c-webvtt section 4.1: a comment block, left out
+"NOTE comment blocks can be used between style blocks." 0a 0a# the comment
+## w3c-webvtt section 4.3: a region definition block
+"REGION" 0a             # its first line
+"id:bill" 0a            # the region identifier setting
+"width:40%" 0a          # the region width setting
+"lines:3" 0a            # the region lines setting
+"regionanchor:0%,100%" 0a# the region anchor setting
+"viewportanchor:10%,90%" 0a# the region viewport anchor setting
+"scroll:up"             # the region scroll setting, which the text ends with

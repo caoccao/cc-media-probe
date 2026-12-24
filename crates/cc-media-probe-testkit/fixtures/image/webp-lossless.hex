@@ -1,0 +1,15 @@
+description: Lossless WebP image header of 386 by 395
+source: RFC 9649 sections 2.6 and 3.4
+target: image_header
+representation: undeclared_image
+context: 0000000019
+outcome: parsed
+length: 25
+---
+## rfc9649 section 2.4: the file header
+"RIFF" 12 00 00 00 "WEBP"# File Size 18
+## rfc9649 section 2.6: the VP8L chunk
+"VP8L" 05 00 00 00      # Chunk Size 5
+## rfc9649 section 3.4: the lossless bitstream
+2f                      # signature
+81 81 62 00             # image_width 385, image_height 394, alpha_is_used 0, version_number 0

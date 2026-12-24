@@ -205,9 +205,15 @@ impl Reason {
   /// what it records.
   #[cfg(feature = "serde")]
   pub(crate) fn is_newer(&self) -> bool {
-    matches!(self.kind, ReasonKind::Unrecognized(_))
+    self.is_of_a_newer_kind()
       || self.limit.as_ref().is_some_and(Limit::is_newer)
       || matches!(self.feature, Some(Feature::Unrecognized(_)))
+  }
+
+  /// Whether the kind of the reason is a newer version's, so that only its version knows what stopped the part.
+  #[cfg(feature = "serde")]
+  pub(crate) fn is_of_a_newer_kind(&self) -> bool {
+    matches!(self.kind, ReasonKind::Unrecognized(_))
   }
 
   /// Whether the reason is a request's that a source entry keeps: `companion_not_found`, `companion_declined` or

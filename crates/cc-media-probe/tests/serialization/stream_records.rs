@@ -131,8 +131,9 @@ fn a_header_states_reason_finds_its_counter_and_is_kept_first_or_counted() {
     report["completeness"]["reasons"] = kept;
     let record = &mut report["completeness"]["record"];
     record["exhausted"] = exhausted.iter().map(|limit| json!(limit)).collect();
-    record["first_stopped"] = exhausted
-      .iter()
+    // The retained data only kept a reason from being stored, so it stopped no part.
+    let stopping = exhausted.iter().filter(|limit| **limit != "retained_data");
+    record["first_stopped"] = stopping
       .map(|limit| json!({ "limit": limit, "part": "headers" }))
       .collect();
     record["omitted_reasons"] = json!(omitted);
@@ -156,7 +157,7 @@ fn a_header_states_reason_finds_its_counter_and_is_kept_first_or_counted() {
   // The read limit stopped the headers, so the record pairs it, as the maintainer chose at the fifth review of that
   // part; the retained data, which only kept a reason from being stored, needs no pair.
   let mut unpaired = with_record(json!([first()]), &["bytes_read", "retained_data"], "1");
-  unpaired["completeness"]["record"]["first_stopped"] = json!([{ "limit": "retained_data", "part": "headers" }]);
+  unpaired["completeness"]["record"]["first_stopped"] = json!([]);
   assert!(!reads(&unpaired));
   unpaired["completeness"]["record"]["first_stopped"] = json!([{ "limit": "bytes_read", "part": "headers" }]);
   assert!(reads(&unpaired));

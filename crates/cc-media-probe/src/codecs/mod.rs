@@ -20,19 +20,24 @@
 //! one directory each. The assembler is generic over the parser that it drives, whose contract it holds, as the
 //! maintainer chose at plan Phase 3, task 16, and is compiled in repository builds and fuzzing, as `input/` is, whose
 //! reads feed it, with the toy walker and the toy codec as its caller and its parser until a format of the published
-//! build parses a codec header. Plan Phase 4 adds the parsers, `audio/` with FLAC first (task 1) and `video/` with VP8
-//! and VP9 (task 6), `reading/`, the bounded record that both kinds read, and `mapping/`, what a codec header gives the
-//! report beside its details, which every codec's mapping shares; their callers are the codecs' fuzz targets until a
-//! container of the published build carries them, as the maintainer chose on 2026-12-10.
+//! build parses a codec header. Plan Phase 4 adds the parsers, `audio/` with FLAC first (task 1), `video/` with VP8
+//! and VP9 (task 6) and `subtitle/` with the headers of milestone 4C (task 10), `image/`, the image headers of attached
+//! pictures, with `jpeg/`, the JPEG header that Motion JPEG shares, `reading/`, the bounded record that all of them
+//! read, and `mapping/`, what a codec header gives the report beside its details, which every codec's mapping shares;
+//! their callers are the codecs' fuzz targets until a container of the published build carries them, as the maintainer
+//! chose on 2026-12-10.
 
 mod assemble;
 pub(crate) mod audio;
+pub(crate) mod image;
+pub(crate) mod jpeg;
 mod mapping;
 pub(crate) mod reading;
+pub(crate) mod subtitle;
 pub(crate) mod video;
 
 pub(crate) use assemble::{
   Assembled, Assembler, Consumption, Context, Framing, HeaderParser, Outcome, PACKET_FINISHED, PACKET_UNFINISHED,
   PIECE_LENGTH, ParseResult,
 };
-pub(crate) use mapping::{AudioHeader, CodecFinding, Declared, DeclaredField, VideoHeader};
+pub(crate) use mapping::{AudioHeader, CodecFinding, Declared, DeclaredField, SubtitleHeader, VideoHeader};

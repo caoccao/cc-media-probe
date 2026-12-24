@@ -197,6 +197,48 @@ doc = false
 bench = false
 
 [[bin]]
+name = "three_gpp_timed_text"
+path = "targets/three_gpp_timed_text/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "webvtt_codec"
+path = "targets/webvtt_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vobsub_codec"
+path = "targets/vobsub_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pgs_codec"
+path = "targets/pgs_codec/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dvb_subtitle"
+path = "targets/dvb_subtitle/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "image_header"
+path = "targets/image_header/main.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "detection"
 path = "targets/detection/main.rs"
 test = false

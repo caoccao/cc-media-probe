@@ -1,0 +1,22 @@
+description: JPEG image header of 640 by 480 after a JFIF segment
+source: ITU-T T.81 sections B.2.1 and B.2.2; ITU-T T.871 section 6.3
+target: image_header
+representation: undeclared_image
+context: 0000000027
+outcome: parsed
+length: 39
+---
+## itu-t-t-81 section B.2.1: the start of the image
+ff d8                   # SOI
+## itu-t-t-871 section 6.3: the JFIF segment
+ff e0 00 10             # APP0, Lp 16
+"JFIF" 00               # identifier
+01 02                   # version 1.02
+00 00 01 00 01 00 00    # units, densities and no thumbnail
+## itu-t-t-81 section B.2.2: the frame header
+ff c0 00 11             # SOF0, Lf 17
+08                      # P 8
+01 e0                   # Y 480
+02 80                   # X 640
+03                      # Nf 3
+01 22 00 02 11 01 03 11 01# the components

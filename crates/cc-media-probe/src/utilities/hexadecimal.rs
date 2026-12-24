@@ -69,7 +69,7 @@ pub(crate) fn encode_bytes(bytes: &[u8]) -> String {
 
 /// The bytes of lowercase hexadecimal text, two digits a byte, or `None` for any other text, so a sign, an uppercase
 /// digit and an odd number of digits fail.
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) fn decode_bytes(data: &str) -> Option<Vec<u8>> {
   decode_units(data, BYTE_DIGITS)?
     .into_iter()

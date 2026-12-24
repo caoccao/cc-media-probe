@@ -92,6 +92,17 @@ details_enumeration! {
     H265(crate::details::H265Details) => crate::codec::H265_NAME,
     /// An H.266 codec header, read from a start-code byte stream (plan Phase 4, task 9).
     H266(crate::details::H266Details) => crate::codec::H266_NAME,
+    /// Fields of a 3GPP timed text sample description, with its font table (plan Phase 4, task 10).
+    ThreeGppTimedText(crate::details::ThreeGppTimedTextDetails) => crate::codec::THREE_GPP_TIMED_TEXT_NAME,
+    /// The header text of a WebVTT stream that a container carries (plan Phase 4, task 10).
+    WebVtt(crate::details::WebVttDetails) => crate::codec::WEBVTT_NAME,
+    /// The index text of a VobSub stream in Matroska's private data (plan Phase 4, task 10).
+    VobSub(crate::details::VobSubDetails) => crate::codec::VOBSUB_NAME,
+    /// Fields of the first presentation composition segment of a PGS stream (plan Phase 4, task 10).
+    Pgs(crate::details::PgsDetails) => crate::codec::PGS_NAME,
+    /// Fields of the first display definition and page composition segments of a DVB subtitle stream (plan Phase 4,
+    /// task 10).
+    DvbSubtitle(crate::details::DvbSubtitleDetails) => crate::codec::DVB_SUBTITLE_NAME,
   }
 }
 
@@ -130,6 +141,11 @@ impl CodecDetails {
           | (CodecDetails::H264(_), Some(Codec::H264))
           | (CodecDetails::H265(_), Some(Codec::H265))
           | (CodecDetails::H266(_), Some(Codec::H266))
+          | (CodecDetails::ThreeGppTimedText(_), Some(Codec::ThreeGppTimedText))
+          | (CodecDetails::WebVtt(_), Some(Codec::WebVtt))
+          | (CodecDetails::VobSub(_), Some(Codec::VobSub))
+          | (CodecDetails::Pgs(_), Some(Codec::Pgs))
+          | (CodecDetails::DvbSubtitle(_), Some(Codec::DvbSubtitle))
       )
       || matches!(
         (self, codec),
@@ -166,6 +182,11 @@ impl CodecDetails {
       CodecDetails::H264(value) => value.fits_status(status),
       CodecDetails::H265(value) => value.fits_status(status),
       CodecDetails::H266(value) => value.fits_status(status),
+      CodecDetails::ThreeGppTimedText(value) => value.fits_status(status),
+      CodecDetails::WebVtt(value) => value.fits_status(status),
+      CodecDetails::VobSub(value) => value.fits_status(status),
+      CodecDetails::Pgs(value) => value.fits_status(status),
+      CodecDetails::DvbSubtitle(value) => value.fits_status(status),
       CodecDetails::Unrecognized(_) => true,
     }
   }

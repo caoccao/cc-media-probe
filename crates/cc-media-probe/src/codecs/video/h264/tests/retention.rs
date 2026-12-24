@@ -26,7 +26,7 @@ use super::super::{Binding, H264Header};
 use super::builders::{decoder_sequence, message, parsed, plain_sequence, sequence_unit, slice};
 use super::interruptions::{BINDINGS, long_sample, samples, stream_record};
 use super::support::{baseline_picture, configuration, details, offered, prefixed, record, unit, units, walked};
-use crate::codecs::reading::{Fields, Mapped};
+use crate::codecs::reading::{MapHeader, Mapped};
 use crate::codecs::video::parameter_sets::combined;
 use crate::codecs::{Assembled, Framing};
 use crate::completeness::{HeaderState, Reason, ReasonKind};

@@ -24,7 +24,9 @@ use super::support::{
   record, sequence_set, supplemental, unit, whole_record,
 };
 use crate::Limits;
-use crate::codecs::reading::{Fields, alike_under_limits, assemble, faulty_from, offered, storage, unstated, verify};
+use crate::codecs::reading::{
+  Fields, MapHeader, alike_under_limits, assemble, faulty_from, offered, storage, unstated, verify,
+};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 

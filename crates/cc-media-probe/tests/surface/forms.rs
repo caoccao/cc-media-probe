@@ -94,4 +94,7 @@ fn every_type_with_a_form_reads_and_writes_it() {
     details::H266PictureParameterSetDetails, details::H266ActivationDetails, details::MasteringDisplayDetails,
     details::ContentLightLevelDetails,
   }
+  serialized_types! {
+    details::ThreeGppTimedTextDetails, details::ThreeGppTimedTextFont, details::WebVttDetails, details::WebVttRegion, details::VobSubDetails, details::VobSubSetting, details::PgsDetails, details::DvbSubtitleDetails,
+  }
 }

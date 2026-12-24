@@ -15,24 +15,20 @@
 * limitations under the License.
 */
 
-//! ITU-T T.81, Annex B: the representation of a Motion JPEG image that a container hands over, and the header state
-//! of its reader, which keeps every component specification of the frame header in place, with the place of its walk
-//! over the image's markers.
+//! ITU-T T.81, Annex B: the representation of a JPEG image that a container hands over, a Motion JPEG frame or an
+//! attached picture, and the header state of its reader, which keeps every component specification of the frame header
+//! in place, with the place of its walk over the image's markers.
 
 use super::constants::{CHARGE, COMPONENT_LENGTH, MARKER, MOST_COMPONENTS};
-use crate::Limit;
-use crate::codecs::reading::{BuildDetails, Fields, MapHeader, Record, Stop, charged};
-use crate::codecs::{CodecFinding, VideoHeader};
+use crate::codecs::reading::{Fields, Record, Stop};
 use crate::details::motion_jpeg::constants::SAMPLING_FACTOR_BITS;
 use crate::details::motion_jpeg::{MotionJpegComponentValues, MotionJpegValues};
-use crate::details::{CodecDetails, MotionJpegComponent, MotionJpegDetails};
-use crate::input::Budget;
 
-/// The representation of a Motion JPEG image (plan section 4.3).
+/// The representation of a JPEG image (plan section 4.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Format {
   /// One JPEG image from its SOI marker: a Matroska block, an ISO or QuickTime sample, or an AVI chunk, which may
-  /// hold a second image after the first.
+  /// hold a second image after the first, or an attached picture.
   Image,
 }
 
@@ -96,9 +92,9 @@ pub(super) enum Stage {
   Stopped,
 }
 
-/// What the reader of a Motion JPEG image established, and where its walk is.
+/// What the reader of a JPEG image established, and where its walk is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct MotionJpegHeader {
+pub(crate) struct JpegHeader {
   /// The fields read.
   pub(crate) values: MotionJpegValues,
   /// The component specifications read.
@@ -116,14 +112,24 @@ pub(crate) struct MotionJpegHeader {
   pub(super) resume: usize,
 }
 
-impl MotionJpegHeader {
+impl JpegHeader {
+  /// Whether the image's SOI marker was read, without which no byte shows a JPEG image.
+  pub(crate) fn has_start(&self) -> bool {
+    self.opened
+  }
+
+  /// Ends the walk where it is, at a malformed field, at another version or before an image of tables alone.
+  pub(crate) fn stop(&mut self) {
+    self.end(Stage::Stopped);
+  }
+
   /// Ends the walk at `stage`, keeping no place.
   pub(super) fn end(&mut self, stage: Stage) {
     (self.stage, self.remaining, self.resume) = (stage, 0, 0);
   }
 }
 
-impl Fields for MotionJpegHeader {
+impl Fields for JpegHeader {
   type Format = Format;
   const CHARGE: usize = CHARGE;
 
@@ -161,33 +167,12 @@ impl Fields for MotionJpegHeader {
     // to read: the stream is malformed, and keeps nothing of the image, as a VP8 stream's interframe is.
     if record.is_stream() && matches!(result, Err(Stop::Absent)) {
       *self = Self::default();
-      self.end(Stage::Stopped);
+      self.stop();
       return Err(Stop::Malformed);
     }
     if matches!(result, Err(Stop::Malformed | Stop::Version)) {
       self.end(Stage::Stopped);
     }
     result
-  }
-}
-
-impl MapHeader for MotionJpegHeader {
-  type Output = VideoHeader;
-
-  fn map(&self, _: bool, findings: &mut Vec<CodecFinding>, budget: Option<&mut Budget>) -> Result<VideoHeader, Limit> {
-    Ok(super::map::image(self, findings, budget.is_some()))
-  }
-}
-
-impl BuildDetails for MotionJpegHeader {
-  fn details(&self, _bytes: &[u8], budget: &mut Budget, _stream: usize) -> Result<CodecDetails, Limit> {
-    let components = charged(self.components.read(), budget, |entry| {
-      MotionJpegComponent::new(Components::values(entry))
-    })?;
-    Ok(CodecDetails::MotionJpeg(MotionJpegDetails::new(
-      self.values,
-      (components,),
-      Vec::new(),
-    )))
   }
 }

@@ -23,7 +23,7 @@ use super::super::parser::{Binding, H264Header};
 use super::builders::{delimiter, joined, plain_sequence, sequence_unit, slice};
 use super::support::{baseline_picture, byte_stream, codes, details, packet, prefixed, record, unit, units};
 use crate::Limits;
-use crate::codecs::reading::{Fields, alike_under_limits, fits_status, offered, storage};
+use crate::codecs::reading::{MapHeader, alike_under_limits, fits_status, offered, storage};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 use crate::model::Size;

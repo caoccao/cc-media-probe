@@ -1,0 +1,27 @@
+description: 3GPP timed text sample description, centered at the bottom, with a font table of two fonts
+source: 3GPP TS 26.245 sections 5.15 and 5.16
+target: three_gpp_timed_text
+representation: timed_text_sample_description
+context: 0000000047
+outcome: parsed
+length: 71
+---
+## 3gpp-ts-26245 section 5.16: the fields of TextSampleEntry after those of every sample entry
+00 04 00 00             # displayFlags: fill text region
+01                      # horizontal-justification 1, centered
+ff                      # vertical-justification -1, bottom
+00 00 00 80             # background-color-rgba: black, half transparent
+00 00 00 00 00 32 00 64 # default-text-box: top 0, left 0, bottom 50, right 100
+00 00 00 00             # default-style: startChar 0, endChar 0
+00 01                   # font-ID 1
+04                      # face-style-flags: underlined
+12                      # font-size 18
+ff ff ff ff             # text-color-rgba: white, opaque
+## 3gpp-ts-26245 section 5.16: FontTableBox
+00 00 00 1f "ftab"      # size 31, type ftab
+00 02                   # entry-count 2
+00 01 05 "Serif"        # font-ID 1, font-name-length 5, font
+00 02 0a fe ff 00 "M" 00 "o" 00 "n" 00 "o"# font-ID 2, font-name-length 10, font in UTF-16 after its byte-order mark
+## 3gpp-ts-26245 section 5.17.1.9: a default disparity box, passed over
+00 00 00 0a "disp"      # size 10, type disp
+00 05                   # disparity-shift-in-16th-pel

@@ -1,0 +1,20 @@
+description: VobSub index text of a DVD at 720 by 480, after the example of the Matroska mapping
+source: draft-ietf-cellar-codec section 5.1
+target: vobsub_codec
+representation: vobsub_index_text
+context: 000000015c
+outcome: parsed
+length: 348
+---
+## ietf-draft-cellar-codec section 5.1: the lines that Matroska stores
+"size: 720x480" 0a      # size
+"org: 0, 0" 0a          # org
+"scale: 100%, 100%" 0a  # scale
+"alpha: 100%" 0a        # alpha
+"smooth: OFF" 0a        # smooth
+"fadein/out: 50, 50" 0a # fadein/out
+"align: OFF at LEFT TOP" 0a# align
+"time offset: 0" 0a     # time offset
+"forced subs: OFF" 0a   # forced subs
+"palette: 000000, 7e7e7e, fbff8b, cb86f1, 7f74b8, e23f06, 0a48ea, b3d65a, 6b92f1, 87f087, c02081, f8d0f4, e3c411, 382201, e8840b, fdfdfd" 0a# palette
+"custom colors: OFF, tridx: 0000, colors: 000000, 000000, 000000, 000000" 0a# custom colors

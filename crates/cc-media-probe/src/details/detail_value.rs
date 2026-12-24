@@ -120,7 +120,7 @@ macro_rules! owned_detail_values {
   };
 }
 
-owned_detail_values!(String, FloatingPointValue);
+owned_detail_values!(String, FloatingPointValue, Vec<String>);
 
 /// A byte string of a fixed length, such as FLAC's MD5 checksum, written as lowercase hexadecimal, two digits a byte
 /// (`json-output.md` section 5.6).

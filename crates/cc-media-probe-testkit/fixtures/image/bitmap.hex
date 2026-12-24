@@ -1,0 +1,18 @@
+description: BMP image header of 200 by 100 whose rows run from the top
+source: BITMAPFILEHEADER and BITMAPINFOHEADER, Microsoft Learn
+target: image_header
+representation: undeclared_image
+context: 000000001e
+outcome: parsed
+length: 30
+---
+## microsoft-bitmapfileheader: the file header
+"BM"                    # bfType
+36 ea 00 00             # bfSize
+00 00 00 00             # bfReserved1, bfReserved2
+36 00 00 00             # bfOffBits 54
+## microsoft-bitmapinfoheader: the information header
+28 00 00 00             # biSize 40
+c8 00 00 00             # biWidth 200
+9c ff ff ff             # biHeight -100
+01 00 18 00             # biPlanes 1, biBitCount 24, not read

@@ -22,7 +22,7 @@
 use super::super::{Av1Header, Format, codec_string};
 use super::support::{codes, details, main_header, obu};
 use crate::Limits;
-use crate::codecs::reading::{Fields, Parser, Writer, assemble, fits_status, fixture, read, unstated};
+use crate::codecs::reading::{Fields, MapHeader, Parser, Writer, assemble, fits_status, fixture, read, unstated};
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, VideoHeader};
 use crate::input::Budget;
 use crate::model::ChromaFormat;

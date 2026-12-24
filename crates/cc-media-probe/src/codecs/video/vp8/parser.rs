@@ -30,8 +30,9 @@ use crate::details::vp8::constants::{
 };
 use crate::utilities::{BitReader, LeastSignificantFirst};
 
-/// Reads the frame tag and, for a key frame, its start code and size codes.
-pub(super) fn frame(values: &mut Vp8Values, record: &mut Record<'_>) -> Result<(), Stop> {
+/// Reads the frame tag of a key frame: another frame holds no header, and one of a version above 3 no more than its
+/// tag.
+pub(crate) fn frame_tag(values: &mut Vp8Values, record: &mut Record<'_>) -> Result<(), Stop> {
   let tag = record.reader.array::<TAG_LENGTH>()?; // frame_tag
   let mut fields = BitReader::least_significant_first(&tag);
   let frame_type = field(&mut fields, FRAME_TYPE_BITS)?; // key_frame: 0 for a key frame
@@ -46,18 +47,36 @@ pub(super) fn frame(values: &mut Vp8Values, record: &mut Record<'_>) -> Result<(
   values.show_frame = Some(show_frame);
   values.first_partition_size = Some(first_partition_size);
   if version > LARGEST_VERSION {
-    return Err(Stop::Version);
+    Err(Stop::Version)
+  } else {
+    Ok(())
   }
+}
+
+/// Reads a key frame's start code.
+pub(crate) fn start_code(record: &mut Record<'_>) -> Result<(), Stop> {
+  record.require(START_CODE) // start_code
+}
+
+/// Reads the frame tag and, for a key frame, its start code and size codes.
+pub(super) fn frame(values: &mut Vp8Values, record: &mut Record<'_>) -> Result<(), Stop> {
+  frame_tag(values, record)?;
   // The frame holds its chunk and its first partition, which a record's known end may show it cannot. The start code
   // shows the frame malformed without them; a stream, or a packet, whose end is still unknown then waits for them, so
   // that no dimension is read before its end could show the frame malformed (the review of revision 199).
-  let partition = usize::try_from(first_partition_size).unwrap_or(usize::MAX);
+  let partition = values.first_partition_size.unwrap_or_default();
+  let partition = usize::try_from(partition).unwrap_or(usize::MAX);
   let frame = KEY_FRAME_CHUNK_LENGTH.saturating_add(partition);
   if record.beyond(frame) {
     return Err(Stop::Malformed);
   }
-  record.require(START_CODE)?; // start_code
+  start_code(record)?;
   record.hold_any(frame)?;
+  size_codes(values, record)
+}
+
+/// Reads a key frame's two size codes.
+pub(crate) fn size_codes(values: &mut Vp8Values, record: &mut Record<'_>) -> Result<(), Stop> {
   let horizontal = record.reader.array::<SIZE_CODE_LENGTH>()?; // horizontal_size_code
   let mut fields = BitReader::least_significant_first(&horizontal);
   values.width = Some(field(&mut fields, DIMENSION_BITS)?); // width

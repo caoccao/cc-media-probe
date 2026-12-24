@@ -132,7 +132,9 @@ fn a_limit_that_one_activity_charges_is_paired_only_with_a_part_of_that_activity
     let mut stopped = report("1.0");
     stopped["completeness"]["detection"] = json!("incomplete");
     stopped["completeness"]["record"] = paired(limit, "detection");
-    stopped["completeness"]["reasons"] = stopped["completeness"]["record"]["first_reasons"].clone();
+    let first = stopped["completeness"]["record"]["first_reasons"][0].clone();
+    let named = json!({ "part": "detection", "reason": naming("limit_exhausted", limit) });
+    stopped["completeness"]["reasons"] = json!([first, named]);
     stopped
   };
   assert!(reads::<MediaReport>(&stopped("nesting_depth")));

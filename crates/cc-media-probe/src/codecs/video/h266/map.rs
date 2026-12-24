@@ -33,7 +33,7 @@ use crate::codecs::video::parameter_sets::agreement::{DeclaredValues, agreed_fie
 use crate::codecs::video::parameter_sets::finding::SetsFinding;
 use crate::codecs::video::parameter_sets::identifiers::Identifiers;
 use crate::codecs::video::parameter_sets::kept::{Kept, KeptSet};
-use crate::codecs::{Assembled, AudioHeader, CodecFinding, VideoHeader};
+use crate::codecs::{Assembled, AudioHeader, CodecFinding, SubtitleHeader, VideoHeader};
 use crate::details::parameter_sets::Decimal;
 use crate::details::{
   CodecDetails, ContentLightLevelDetails, H266ActivationDetails, H266Details, H266SequenceParameterSetDetails,
@@ -60,6 +60,7 @@ pub(super) fn source_mapped(
   Ok(Mapped {
     audio: AudioHeader::default(),
     video,
+    subtitle: SubtitleHeader::default(),
     details: details(source, resolution, contents),
     findings,
   })

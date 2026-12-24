@@ -130,7 +130,7 @@ impl Decoder {
 /// undecoded text of an encoding that this version decodes holds bytes that do not decode in it, as the review of plan
 /// Phase 3, task 12, asked. ISO 8859-1, Windows-1252 and Mac OS Roman give every byte a character, so a text of theirs
 /// always decodes.
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) fn decodes(encoding: &TextEncoding, bytes: &[u8]) -> Option<bool> {
   Decoder::of(encoding).map(|decoder| decoder.read(bytes, &mut |_| {}))
 }

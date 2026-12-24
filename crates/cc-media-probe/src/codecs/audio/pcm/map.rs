@@ -374,7 +374,7 @@ fn sound_rate(bits: u64, findings: &mut Vec<CodecFinding>) -> Option<Rational> {
 #[cfg(test)]
 mod tests {
   use crate::codecs::audio::pcm::{Format, PcmHeader};
-  use crate::codecs::reading::{Fields, Parser};
+  use crate::codecs::reading::{MapHeader, Parser};
   use crate::codecs::reading::{fixture, read};
   use crate::codecs::{Assembled, Context, Framing, HeaderParser};
   use crate::details::CodecDetails;

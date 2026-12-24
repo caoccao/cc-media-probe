@@ -16,16 +16,22 @@
 */
 
 // The arguments of a fuzz run: the target's name, one that the fuzz workspace declares, and the duration in minutes,
-// by default the scheduled smoke run's, at most the seconds that libFuzzer's duration holds; and the duration that
-// the fuzz workflow is given, which its first job checks before any setup.
+// by default the scheduled smoke run's, at most the seconds that libFuzzer's duration holds; those of cargo-fuzz for
+// it; and the duration that the fuzz workflow is given, which its first job checks before any setup.
 
 import {
   BAD_MINUTES,
   BAD_TARGET,
   DEFAULT_MINUTES,
+  DURATION_OPTION,
+  FUZZ_RUN_ARGUMENTS,
+  LIBFUZZER_SEPARATOR,
   LONGEST_RUN_MINUTES,
   LONGEST_WORKFLOW_MINUTES,
   MINUTES_PATTERN,
+  RUN_LIMITS,
+  SECONDS_PER_MINUTE,
+  SMALL_BUILD_ARGUMENTS,
   TARGET_NAME_PATTERN,
   TARGET_SEPARATOR,
   TOO_LONG_FOR_LIBFUZZER,
@@ -33,6 +39,8 @@ import {
   UNKNOWN_TARGET,
   USAGE,
   WORKFLOW_USAGE,
+  WORKFLOW_VALUE,
+  WORKFLOW_VARIABLE,
 } from './constants.ts';
 
 /** A fuzz run, or why the arguments give none. */
@@ -66,6 +74,14 @@ export function fuzzRun(commandArguments: readonly string[], targets: readonly s
     return { error: `${minutes}: ${TOO_LONG_FOR_LIBFUZZER} ${LONGEST_RUN_MINUTES}` };
   }
   return { target, minutes: whole };
+}
+
+/** The arguments of Cargo that run `target` for `minutes` with the limits of plan section 9.5, built in less memory but
+ * in a job of a workflow, as `environment` tells: a runner has the memory, and its runs test more in their time. */
+export function cargoFuzzArguments(target: string, minutes: number, environment: NodeJS.ProcessEnv): string[] {
+  const build = environment[WORKFLOW_VARIABLE] === WORKFLOW_VALUE ? [] : SMALL_BUILD_ARGUMENTS;
+  const duration = `${DURATION_OPTION}${minutes * SECONDS_PER_MINUTE}`;
+  return [...FUZZ_RUN_ARGUMENTS, target, ...build, LIBFUZZER_SEPARATOR, duration, ...RUN_LIMITS];
 }
 
 /** A duration of the fuzz workflow, or why its argument gives none. */

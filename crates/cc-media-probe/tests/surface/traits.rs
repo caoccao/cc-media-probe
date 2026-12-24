@@ -305,6 +305,30 @@ fn every_detail_type_is_reached_by_its_module_and_by_details() {
   let _: fn(details::flac::FlacDetails) -> details::FlacDetails = std::convert::identity;
 }
 
+#[test]
+fn every_detail_type_of_the_subtitles_is_reached_by_its_module_and_by_details() {
+  model_types! {
+    details::three_gpp_timed_text::ThreeGppTimedTextDetails,
+    details::three_gpp_timed_text::ThreeGppTimedTextFont,
+    details::webvtt::WebVttDetails,
+    details::webvtt::WebVttRegion,
+    details::vobsub::VobSubDetails,
+    details::vobsub::VobSubSetting,
+    details::pgs::PgsDetails,
+    details::dvb_subtitle::DvbSubtitleDetails,
+  }
+  let _: fn(details::three_gpp_timed_text::ThreeGppTimedTextDetails) -> details::ThreeGppTimedTextDetails =
+    std::convert::identity;
+  let _: fn(details::three_gpp_timed_text::ThreeGppTimedTextFont) -> details::ThreeGppTimedTextFont =
+    std::convert::identity;
+  let _: fn(details::webvtt::WebVttDetails) -> details::WebVttDetails = std::convert::identity;
+  let _: fn(details::webvtt::WebVttRegion) -> details::WebVttRegion = std::convert::identity;
+  let _: fn(details::vobsub::VobSubDetails) -> details::VobSubDetails = std::convert::identity;
+  let _: fn(details::vobsub::VobSubSetting) -> details::VobSubSetting = std::convert::identity;
+  let _: fn(details::pgs::PgsDetails) -> details::PgsDetails = std::convert::identity;
+  let _: fn(details::dvb_subtitle::DvbSubtitleDetails) -> details::DvbSubtitleDetails = std::convert::identity;
+}
+
 #[cfg(feature = "serde")]
 #[test]
 fn every_type_of_the_document_is_a_model_type() {

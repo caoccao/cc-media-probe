@@ -145,6 +145,8 @@ mod stopping_limits;
 #[cfg(test)]
 mod stream_records;
 #[cfg(test)]
+mod subtitles;
+#[cfg(test)]
 mod trees;
 #[cfg(test)]
 mod truehd;

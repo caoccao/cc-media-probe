@@ -19,7 +19,7 @@
 //! bit fields, the places of its bytes that a parser keeps, the lists of records that its details take, and the
 //! adapter of its fields to the parser contract with what a header gives the report. The audio codecs' parsers were its
 //! first users, and the video codecs' share it from plan Phase 4, task 6, so it moved out of `audio/` then (R29). The
-//! tests build their structures with `Writer`, and run a record with the helpers of `tests.rs`.
+//! tests build their structures with `Writer`, and run a record with the helpers of `tests/`.
 
 mod bits;
 mod fields;
@@ -38,8 +38,8 @@ pub(crate) use record::{Record, Stop};
 pub(crate) use span::{Place, Span};
 #[cfg(test)]
 pub(crate) use tests::{
-  alike_under_limits, assemble, deliver, faulty_from, fits_status, fixture, never_hidden, offered, read, storage,
-  unstated, unstated_work, verify,
+  alike_under_limits, assemble, deliver, faulty_from, fits_status, fixture, gives_nothing_under_less_work,
+  never_hidden, offered, read, storage, unstated, unstated_work, verify,
 };
 #[cfg(test)]
 pub(crate) use writer::Writer;

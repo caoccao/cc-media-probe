@@ -22,7 +22,7 @@
 use super::super::Binding;
 use super::builders::{deep_sequence, joined, plain_sequence, sequence_unit, slice};
 use super::support::{Payload, baseline_picture, byte_stream, codes, details, packet, prefixed, record, unit, units};
-use crate::codecs::reading::Fields;
+use crate::codecs::reading::MapHeader;
 use crate::codecs::{Assembled, DeclaredField, VideoHeader};
 use crate::details::parameter_sets::Decimal;
 use crate::input::Budget;

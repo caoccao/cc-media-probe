@@ -38,11 +38,20 @@ pub(crate) enum Shape {
   /// This writer stopped by design at deferred syntax after every field before it, which no cut leaves, as an H.264
   /// walk that gives a count of 0 does (the maintainer's choice at the review of revision 235 of plan Phase 4, task 8).
   DeferredWhole,
-  /// The final word of a frame header was read, even if payload signaling is still unresolved.
+  /// The last field of a header was read, after which no lack of bytes stops this reader: the final word of a frame
+  /// header, even if payload signaling is still unresolved, or the last part of a subtitle header (plan Phase 4, task
+  /// 10).
   Frame {
     partial: bool,
     /// The stored fields can justify a stricter writer's damage report.
     forbidden: bool,
+  },
+  /// The parts of a WebVTT header text, each of which a whole header may lack, so that no part that is absent tells a
+  /// header that was read whole from one that was not. A text that is cut gives no part, so that none stands beside a
+  /// lack of bytes (plan Phase 4, task 10).
+  Optional {
+    /// Whether every part is absent.
+    empty: bool,
   },
   /// A later version. Only a parser that stopped at its version may report `unsupported_version`.
   Future {
@@ -62,6 +71,15 @@ impl Shape {
   pub(crate) fn fits(self, status: &HeaderStatus) -> bool {
     if self == Self::Invalid {
       return false;
+    }
+    if let Self::Optional { empty } = self {
+      let newer = matches!(status.state(), HeaderState::Unrecognized(_))
+        || matches!(status.identification(), Some(Identification::Unrecognized(_)));
+      return match status.state() {
+        HeaderState::Parsed | HeaderState::Malformed => true,
+        HeaderState::PartiallyParsedForLackOfBytes => false,
+        _ => empty || newer,
+      };
     }
     match (status.state(), status.identification()) {
       (HeaderState::Identified, Some(Identification::UnsupportedVersion)) => {

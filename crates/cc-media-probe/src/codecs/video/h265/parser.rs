@@ -269,4 +269,9 @@ impl Fields for H265Header {
   built_from_sets!();
 }
 
-header_of_sets!(H265Header, UnitHeader, super::constants::UNIT_HEADER_BYTES);
+header_of_sets!(
+  H265Header,
+  UnitHeader,
+  super::constants::UNIT_HEADER_BYTES,
+  crate::codecs::video::parameter_sets::source::mapped
+);

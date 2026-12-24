@@ -37,6 +37,7 @@ mod detail_value;
 mod details_kind;
 pub mod dts;
 pub mod dv;
+pub mod dvb_subtitle;
 pub mod enhanced_ac3;
 mod enumeration;
 mod exact_value;
@@ -61,19 +62,23 @@ pub(crate) mod ordered;
 mod owner;
 pub(crate) mod parameter_sets;
 pub mod pcm;
+pub mod pgs;
 pub mod prores;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod shape;
 mod stored_value;
 pub mod supplemental;
+pub mod three_gpp_timed_text;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod toy;
 pub mod truehd;
 mod unrecognized;
+pub mod vobsub;
 pub mod vorbis;
 pub mod vp8;
 pub mod vp9;
 pub mod vp_codec_configuration;
+pub mod webvtt;
 
 pub use aac::AacDetails;
 pub use ac3::Ac3Details;
@@ -91,6 +96,7 @@ pub(crate) use detail_value::DetailValue;
 pub(crate) use details_kind::{DetailsKind, read_once, read_value_once, write_details, write_value};
 pub use dts::{DtsAsset, DtsDetails, DtsPresentation};
 pub use dv::DvDetails;
+pub use dvb_subtitle::DvbSubtitleDetails;
 pub use enhanced_ac3::{EnhancedAc3Details, EnhancedAc3Substream};
 pub(crate) use enumeration::SharedDetails;
 pub use exact_value::{ExactInput, ExactValue};
@@ -121,17 +127,21 @@ pub use opus::OpusDetails;
 #[cfg(feature = "serde")]
 pub(crate) use owner::detail_owners;
 pub use pcm::PcmDetails;
+pub use pgs::PgsDetails;
 pub use prores::ProResDetails;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use shape::Shape;
 pub use stored_value::StoredValue;
 pub use supplemental::{ContentLightLevelDetails, MasteringDisplayDetails};
+pub use three_gpp_timed_text::{ThreeGppTimedTextDetails, ThreeGppTimedTextFont};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 #[doc(hidden)]
 pub use toy::{ToyDetails, ToyUndecodedTitle};
 pub use truehd::TrueHdDetails;
 pub use unrecognized::UnrecognizedDetails;
+pub use vobsub::{VobSubDetails, VobSubSetting};
 pub use vorbis::VorbisDetails;
 pub use vp_codec_configuration::VpCodecConfigurationDetails;
 pub use vp8::Vp8Details;
 pub use vp9::Vp9Details;
+pub use webvtt::{WebVttDetails, WebVttRegion};

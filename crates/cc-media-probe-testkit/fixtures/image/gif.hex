@@ -1,0 +1,14 @@
+description: GIF image header of a logical screen of 320 by 240
+source: GIF89a sections 17 and 18
+target: image_header
+representation: undeclared_image
+context: 000000000d
+outcome: parsed
+length: 13
+---
+## w3c-gif89a section 17: the header
+"GIF89a"                # Signature and Version
+## w3c-gif89a section 18: the logical screen descriptor
+40 01                   # Logical Screen Width 320
+f0 00                   # Logical Screen Height 240
+00 00 00                # the fields after them, not read

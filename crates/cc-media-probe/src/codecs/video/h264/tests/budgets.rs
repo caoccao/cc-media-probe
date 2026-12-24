@@ -22,7 +22,7 @@
 use super::super::{Binding, Format, H264Header};
 use super::support::{codes, configuration, offered, units, work};
 use crate::Limits;
-use crate::codecs::reading::{Fields, assemble, deliver, fixture, unstated};
+use crate::codecs::reading::{Fields, MapHeader, assemble, deliver, fixture, unstated};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 

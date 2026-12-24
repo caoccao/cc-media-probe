@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkWorkflowMinutes, fuzzRun, workflowMinutes } from './arguments.ts';
+import { cargoFuzzArguments, checkWorkflowMinutes, fuzzRun, workflowMinutes } from './arguments.ts';
 
 /** The targets that the fuzz workspace declares. */
 const TARGETS = ['toy', 'toy_codec', 'detection', 'probe', 'readers', 'values', 'id3v2_skip'];
@@ -51,6 +51,14 @@ test('refuses a duration whose seconds libFuzzer\'s signed 32-bit duration does 
   assert.deepEqual(fuzzRun(['toy', '35791395'], TARGETS), tooLong('35791395'));
   // 2^30 minutes are 15 times 2^32 seconds, which wrap to 0, a run without an end.
   assert.deepEqual(fuzzRun(['toy', '1073741824'], TARGETS), tooLong('1073741824'));
+});
+
+test('builds in less memory outside a workflow, whose timed runs test more with the default', () => {
+  const limits = ['--', '-max_total_time=300', '-timeout=5', '-rss_limit_mb=1024', '-max_len=1048576'];
+  const small = ['fuzz', 'run', 'toy', '--codegen-units', '16', ...limits];
+  assert.deepEqual(cargoFuzzArguments('toy', 5, {}), small);
+  assert.deepEqual(cargoFuzzArguments('toy', 5, { GITHUB_ACTIONS: '' }), small);
+  assert.deepEqual(cargoFuzzArguments('toy', 5, { GITHUB_ACTIONS: 'true' }), ['fuzz', 'run', 'toy', ...limits]);
 });
 
 test('refuses missing or extra arguments, a name that is no target name and a duration of no whole minutes', () => {

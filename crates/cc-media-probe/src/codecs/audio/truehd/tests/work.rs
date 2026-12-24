@@ -20,7 +20,7 @@
 
 use super::super::{Format, TrueHdHeader};
 use super::support::{Unit, codes};
-use crate::codecs::reading::{Fields, Parser, fits_status, fixture};
+use crate::codecs::reading::{MapHeader, Parser, fits_status, fixture};
 use crate::codecs::{Assembled, Assembler, Framing};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

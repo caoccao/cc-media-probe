@@ -29,7 +29,7 @@ use super::details::details;
 use super::finding::FlacFinding;
 use super::types::Continuation;
 use crate::codecs::reading::Mapped;
-use crate::codecs::{Assembled, AudioHeader, CodecFinding, VideoHeader};
+use crate::codecs::{Assembled, AudioHeader, CodecFinding, SubtitleHeader, VideoHeader};
 use crate::details::FlacValues;
 use crate::input::Budget;
 use crate::model::{ChannelLayout, ChannelPosition};
@@ -49,6 +49,7 @@ pub(crate) fn mapped(
     Ok(Mapped {
       audio,
       video: VideoHeader::default(),
+      subtitle: SubtitleHeader::default(),
       details: details(established),
       findings,
     })

@@ -28,7 +28,7 @@ use super::builders::{
 };
 use super::support::{baseline_picture, byte_stream, codes, details, offered, packet, prefixed, record, unit, units};
 use crate::Limits;
-use crate::codecs::reading::{Fields, Mapped};
+use crate::codecs::reading::{MapHeader, Mapped};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 

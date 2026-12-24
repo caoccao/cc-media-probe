@@ -26,8 +26,8 @@ use crate as cc_media_probe;
 
 no_exhaustive_match! {
   in [cc_media_probe::fuzzing_entry_points];
-  Parser { ToyContainer, ToyCodec, FlacCodec, Opus, Vorbis, Alac, Pcm, AacCodec, MpegAudioCodec, Ac3Codec, TrueHdCodec, DtsCodec, Ac4Codec, Vp8, Vp9, Av1Codec, ProRes, MotionJpeg, MpegVideoCodec, DvCodec, Ffv1, H264Codec, H265Codec, H266Codec, Readers, Values, Id3v2Skip, Detection, PublicProbe }
-  Target { Toy, ToyCodec, FlacCodec, Opus, Vorbis, Alac, Pcm, AacCodec, MpegAudioCodec, Ac3Codec, TrueHdCodec, DtsCodec, Ac4Codec, Vp8, Vp9, Av1Codec, ProRes, MotionJpeg, MpegVideoCodec, DvCodec, Ffv1, H264Codec, H265Codec, H266Codec, Detection, Probe, Readers, Values, Id3v2Skip }
+  Parser { ToyContainer, ToyCodec, FlacCodec, Opus, Vorbis, Alac, Pcm, AacCodec, MpegAudioCodec, Ac3Codec, TrueHdCodec, DtsCodec, Ac4Codec, Vp8, Vp9, Av1Codec, ProRes, MotionJpeg, MpegVideoCodec, DvCodec, Ffv1, H264Codec, H265Codec, H266Codec, ThreeGppTimedText, WebVttCodec, VobSubCodec, PgsCodec, DvbSubtitle, ImageHeader, Readers, Values, Id3v2Skip, Detection, PublicProbe }
+  Target { Toy, ToyCodec, FlacCodec, Opus, Vorbis, Alac, Pcm, AacCodec, MpegAudioCodec, Ac3Codec, TrueHdCodec, DtsCodec, Ac4Codec, Vp8, Vp9, Av1Codec, ProRes, MotionJpeg, MpegVideoCodec, DvCodec, Ffv1, H264Codec, H265Codec, H266Codec, ThreeGppTimedText, WebVttCodec, VobSubCodec, PgsCodec, DvbSubtitle, ImageHeader, Detection, Probe, Readers, Values, Id3v2Skip }
   EncodingError {
     MissingRepresentation,
     UnknownRepresentation(_),

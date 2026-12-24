@@ -22,7 +22,7 @@
 
 use crate::Limit;
 use crate::codecs::Assembled;
-use crate::codecs::reading::{Fields, Mapped};
+use crate::codecs::reading::{MapHeader, Mapped};
 use crate::input::Budget;
 
 /// The representation that a header was read from.
@@ -48,7 +48,7 @@ pub(crate) struct Source<'source, Header> {
 }
 
 /// A codec's header with parameter sets, whose record and first access unit a source joins.
-pub(crate) trait FromSets: Fields {
+pub(crate) trait FromSets: MapHeader {
   /// What the first picture's activation established among the sets.
   type Resolution;
 

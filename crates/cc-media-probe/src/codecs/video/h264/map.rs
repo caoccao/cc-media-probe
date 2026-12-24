@@ -43,7 +43,7 @@ use crate::codecs::reading::Mapped;
 use crate::codecs::video::parameter_sets::agreement::DeclaredValues;
 use crate::codecs::video::parameter_sets::agreement::{add, agreed_fields, joined};
 use crate::codecs::video::parameter_sets::identifiers::Identifiers;
-use crate::codecs::{Assembled, AudioHeader, CodecFinding, VideoHeader};
+use crate::codecs::{Assembled, AudioHeader, CodecFinding, SubtitleHeader, VideoHeader};
 use crate::details::h264::H264ConfigurationRecordValues;
 use crate::details::{CodecDetails, H264PictureParameterSetDetails, H264SequenceParameterSetDetails};
 use crate::input::Budget;
@@ -81,6 +81,7 @@ pub(super) fn source_mapped(
   Ok(Mapped {
     audio: AudioHeader::default(),
     video,
+    subtitle: SubtitleHeader::default(),
     details: CodecDetails::H264(source.details(lists, resolution)),
     findings,
   })

@@ -23,7 +23,7 @@ use super::builders::{
   stream, streamed, video,
 };
 use crate::Limits;
-use crate::codecs::reading::{Fields, Mapped, offered};
+use crate::codecs::reading::{MapHeader, Mapped, offered};
 use crate::codecs::{Assembled, Framing};
 use crate::input::Budget;
 use crate::model::Size;

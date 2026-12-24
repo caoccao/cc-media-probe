@@ -22,7 +22,9 @@
 //! complete. As the maintainer chose at that review, a limit that a reason names stopped a part and has its pair, and
 //! so has the limit behind an omitted reference or declaration. As the maintainer chose at the sixth review, which
 //! read discovery stopped by the diagnostics limit, that limit, which only bounds the diagnostics stored, names no
-//! stopped part, in a reason or a pair, and is exhausted only beside a diagnostic omitted.
+//! stopped part, in a reason or a pair, and is exhausted only beside a diagnostic omitted. And as the review of plan
+//! revision 271 asked, which read a limit that had stopped discovery beside the input's end as discovery's only reason,
+//! a completeness gives a reason of the part of each pair that names its limit, or counts it as omitted.
 //!
 //! A complete report is the entry outcome `ok`, which succeeds under `--strict`, and an incomplete one `partial`
 //! (`cli.md` section 6.3), each decided by `is_complete()` alone; the document's entries and the tool's exit status
@@ -200,6 +202,84 @@ fn a_kept_reason_names_a_limit_with_its_pair() {
   };
   assert!(reads_completeness(&kept(&[("bytes_read", "discovery")])));
   assert!(!reads_completeness(&kept(&[])));
+}
+
+/// A completeness whose discovery and tags fell short, with those kept reasons, those first reasons, those exhausted
+/// limits, those pairs and that count of omitted reasons.
+fn short(kept: Value, first_reasons: Value, exhausted: &[&str], pairs: &[(&str, &str)], omitted: &str) -> Value {
+  let mut short = with(completeness(), "reasons", kept);
+  short["discovery"] = json!("incomplete");
+  short["tags"] = json!("incomplete");
+  short["record"] = stops(exhausted, pairs, first_reasons, &[("omitted_reasons", omitted)]);
+  short
+}
+
+#[test]
+fn a_pair_has_a_reason_of_its_part_that_names_its_limit() {
+  let ended = |part: &str| json!({ "part": part, "reason": { "kind": "truncated_input" } });
+  let first = || json!([ended("discovery"), ended("tags")]);
+  for limit in ["bytes_read", "retained_data", "streams", "future_limit"] {
+    let pairs = [(limit, "discovery")];
+    let kept = |reasons: Value| short(reasons, first(), &[limit], &pairs, "0");
+    // The review's case: the limit stopped discovery, whose only reason is the input's end, and none was omitted.
+    assert!(!reads_completeness(&kept(first())), "{limit}");
+    // The record alone keeps each part's first reason and no other, so it cannot tell.
+    assert!(reads_record(&kept(first())["record"]), "{limit}");
+    let named = json!([ended("discovery"), ended("tags"), exhausted("discovery", limit)]);
+    assert!(reads_completeness(&kept(named)), "{limit}");
+    let given_first = json!([exhausted("discovery", limit), ended("tags")]);
+    let leading = short(given_first.clone(), given_first, &[limit], &pairs, "0");
+    assert!(reads_completeness(&leading), "{limit}");
+  }
+  // A reason of another part says nothing of the part that the limit stopped first.
+  let elsewhere = json!([ended("discovery"), ended("tags"), exhausted("tags", "bytes_read")]);
+  let pairs = [("bytes_read", "discovery")];
+  assert!(!reads_completeness(&short(
+    elsewhere,
+    first(),
+    &["bytes_read"],
+    &pairs,
+    "0"
+  )));
+  // Neither does one that names another limit.
+  let another = json!([ended("discovery"), ended("tags"), exhausted("discovery", "bytes_read")]);
+  let both = [("bytes_read", "discovery"), ("work_units", "discovery")];
+  assert!(!reads_completeness(&short(
+    another,
+    first(),
+    &["bytes_read", "work_units"],
+    &both,
+    "0"
+  )));
+}
+
+#[test]
+fn an_omitted_reason_can_be_the_one_that_names_the_limit_of_a_pair() {
+  let ended = |part: &str| json!({ "part": part, "reason": { "kind": "truncated_input" } });
+  let first = || json!([ended("discovery"), ended("tags")]);
+  let counted = |kept: Value, limits: &[&str], omitted: &str| {
+    let pairs: Vec<(&str, &str)> = limits.iter().map(|limit| (*limit, "discovery")).collect();
+    let exhausted: Vec<&str> = limits.iter().copied().chain(["retained_data"]).collect();
+    reads_completeness(&short(kept, first(), &exhausted, &pairs, omitted))
+  };
+  assert!(counted(first(), &["bytes_read"], "1"));
+  // Each pair has a reason of its own, and so has each first reason that was not kept.
+  assert!(!counted(first(), &["bytes_read", "working_memory"], "1"));
+  assert!(counted(first(), &["bytes_read", "working_memory"], "2"));
+  assert!(!counted(json!([]), &["bytes_read"], "2"));
+  assert!(counted(json!([]), &["bytes_read"], "3"));
+}
+
+#[test]
+fn a_reason_of_a_newer_kind_can_name_the_limit_of_a_pair() {
+  let ended = |part: &str| json!({ "part": part, "reason": { "kind": "truncated_input" } });
+  for (part, reads) in [("discovery", true), ("tags", false)] {
+    let first = json!([ended("discovery"), ended("tags")]);
+    let newer = json!({ "part": part, "reason": { "kind": "future_reason" } });
+    let kept = json!([ended("discovery"), ended("tags"), newer]);
+    let short = short(kept, first, &["bytes_read"], &[("bytes_read", "discovery")], "0");
+    assert_eq!(reads_completeness(&short), reads, "{part}");
+  }
 }
 
 #[test]
