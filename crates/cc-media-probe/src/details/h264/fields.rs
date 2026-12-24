@@ -53,7 +53,8 @@ header_details! {
     /// The picture parameter sets of the stream's own data that the details do not keep, beyond the first 32.
     omitted_picture_parameter_sets: u32,
     /// The coded slices that a byte stream passed over before its first sequence parameter set, whose sets came before
-    /// the bytes (the maintainer's choice at plan Phase 4, task 8).
+    /// the bytes, none of a bitstream that follows the end of another (the maintainer's choice at plan Phase 4, task
+    /// 8).
     slices_passed_over: u32,
   }
   owned {

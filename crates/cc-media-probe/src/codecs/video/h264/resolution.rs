@@ -49,8 +49,8 @@ use super::activation::{Activation, Comparison};
 use super::candidates::Candidates;
 use super::contents::StandIn;
 use super::delays::{Fit, fit};
-use super::identifiers::Identifiers;
 use super::storage::Sets;
+use crate::codecs::video::parameter_sets::identifiers::Identifiers;
 
 /// What the walk of the stream's own data read beside the candidates.
 pub(super) struct Walk<'walk> {

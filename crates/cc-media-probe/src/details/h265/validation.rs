@@ -24,11 +24,17 @@
 //! the version: a newer reader may have read one whose fields this version does not know (the review of revision 254 of
 //! plan Phase 4, task 9). Until a record is read whole, everything beside it is its own: a set, kept or omitted, a unit
 //! of its arrays, and a message, one of their SEI NAL units; the bytes after it are counted only then (the review of
-//! revision 247).
-//! At most one set read is cut or malformed, the last of its list, beside no set of its kind omitted, which would come
-//! after it, and one that the record gave ends the record's walk: its array is the last. The record's sets come before
-//! the stream's own in each list, and a set is omitted only once as many of its kind are kept as the details hold (the
-//! review of revisions 248 and 249).
+//! revision 247). At most one set read is cut or malformed, the last of its list, beside no set of its kind omitted,
+//! which would come after it, and one that the record gave ends the record's walk: its array is the last. The record's
+//! sets come before the stream's own in each list, and a set is omitted only once as many of its kind are kept as the
+//! details hold (the review of revisions 248 and 249). The activation stands beside a walk of the stream's own data
+//! that reached its first slice, after every set that it read whole; a walk that the details show without one, by its
+//! sets, its messages or the slices that it passed over, which a byte stream alone does and which reaches its slice
+//! only after a sequence parameter set, stopped before it, so that the header is not parsed, a record read whole beside
+//! it or not, since the first picture's activation is header work. Beside a record, a walk shows itself in more than
+//! the record's arrays can have given, too: more sets of a kind, kept and omitted, than their units, and a message
+//! without a SEI NAL unit of theirs (the review of revision 260). `resolution` follows the activation's links, one of
+//! which that no set answers leaves the header malformed (the review of revision 261).
 
 #[cfg(feature = "serde")]
 use super::constants::{
@@ -44,6 +50,7 @@ use super::constants::{
 #[cfg(feature = "serde")]
 use super::layout::{decoder_items, sub_layer_items};
 use super::layout::{picture_items, sequence_items, video_items};
+use super::resolution::{Links, links};
 #[cfg(feature = "serde")]
 use super::{H265ConfigurationArrayValues, H265SubLayerValues};
 use super::{
@@ -289,9 +296,9 @@ pub(super) fn shape(details: &H265Details, values: &H265Values) -> Shape {
   let record = H265ConfigurationRecordDetails::fields_of(details.configuration_record());
   let shapes = || kinds.iter().flat_map(|sets| &sets.shapes);
   let arrays = details.configuration_arrays().len();
-  let messages = details.mastering_display().is_some() || details.content_light_level().is_some();
-  let read = shapes().next().is_some() || messages;
-  let alone = !read && arrays == 0 && *values == H265Values::default();
+  let read = shapes().next().is_some() || messages(details);
+  let activated = details.activation().is_some();
+  let alone = !read && !activated && arrays == 0 && *values == H265Values::default();
   let record_shape = match record.map_or(Shape::Empty, configuration_shape) {
     Shape::Future { stopped } => Shape::Future {
       stopped: stopped && alone,
@@ -306,6 +313,7 @@ pub(super) fn shape(details: &H265Details, values: &H265Values) -> Shape {
       Shape::Future { .. } => true,
       _ => false,
     };
+  let links = links(details, record, whole, cut);
   // The bytes after the record come after its last unit, which a record read whole gave, and are counted where any was.
   let unread = values.unread_bytes.is_some_and(|count| count == 0 || !whole);
   if record_shape == Shape::Invalid
@@ -313,25 +321,59 @@ pub(super) fn shape(details: &H265Details, values: &H265Values) -> Shape {
     || unread
     || !kinds.iter().all(Sets::stand)
     || !beside_arrays(details, record, &kinds, whole)
+    || links == Links::Contradictory
   {
     return Shape::Invalid;
   }
-  if shapes().any(|shape| *shape == Shape::Malformed) {
+  // The walk of the stream's own data, where the details show one, stopped before its first slice without an
+  // activation.
+  let walked =
+    beyond_record(details, record, &kinds) || values.slices_passed_over.is_some() || (record.is_none() && read);
+  let stopped = walked && !activated;
+  if links == Links::Damaged || shapes().any(|shape| *shape == Shape::Malformed) {
     Shape::Malformed
-  } else if cut > 0 || (record_shape == Shape::Complete && arrays < stated) {
+  } else if cut > 0 || stopped || (record_shape == Shape::Complete && arrays < stated) {
     Shape::Prefix
-  } else if record_shape == Shape::Empty && read {
+  } else if record_shape == Shape::Empty && (read || activated) {
     Shape::Complete
   } else {
     record_shape
   }
 }
 
+/// Whether the details hold either of the two messages.
+fn messages(details: &H265Details) -> bool {
+  details.mastering_display().is_some() || details.content_light_level().is_some()
+}
+
+/// The units that the record's arrays state of `unit_type`.
+fn units(details: &H265Details, unit_type: u8) -> usize {
+  let arrays = details.configuration_arrays().iter();
+  arrays
+    .filter(|array| array.network_abstraction_layer_unit_type() == unit_type)
+    .map(|array| usize::from(array.number_of_units()))
+    .fold(0, usize::saturating_add)
+}
+
+/// Whether the details, whose sets are `kinds`, show data of the stream's own beside `record`: a set of its origin, or
+/// what the arrays of a record of version 1 cannot have given, more sets of a kind, those omitted among them, than the
+/// units that they state of its type, or a message where they state no SEI NAL unit.
+fn beyond_record(details: &H265Details, record: Option<&H265ConfigurationRecordValues>, kinds: &[Sets]) -> bool {
+  let compared = record.is_some_and(|record| record.configuration_version == Some(RECORD_VERSION));
+  let more = |sets: &Sets| {
+    let omitted = usize::try_from(sets.omitted.unwrap_or_default()).unwrap_or(usize::MAX);
+    sets.recorded.saturating_add(omitted) > units(details, sets.unit_type)
+  };
+  kinds
+    .iter()
+    .any(|sets| sets.recorded < sets.shapes.len() || (compared && more(sets)))
+    || (compared && messages(details) && units(details, PREFIX_SUPPLEMENTAL_ENHANCEMENT_INFORMATION) == 0)
+}
+
 /// Whether the arrays, and the sets that the record gave, `kinds`, stand beside the fields of `record`: none without a
 /// record or before its last field, no more arrays than it states, and no more sets of a kind than the units that the
 /// arrays state of their type; the array of a set that is not whole the last, since the reader stopped at that set, one
-/// of its units; and, unless the record was read `whole`, no set and no message of the stream's own data, which is read
-/// after it, so that the sets omitted are such units too, and a message is one of a SEI NAL unit of the arrays. A
+/// of its units; and, unless the record was read `whole`, nothing of the stream's own data, which is read after it. A
 /// record of another version is not compared.
 fn beside_arrays(
   details: &H265Details,
@@ -346,28 +388,16 @@ fn beside_arrays(
   if record.configuration_version != Some(RECORD_VERSION) {
     return true;
   }
-  let units = |unit_type: u8| {
-    arrays
-      .iter()
-      .filter(|array| array.network_abstraction_layer_unit_type() == unit_type)
-      .map(|array| usize::from(array.number_of_units()))
-      .fold(0, usize::saturating_add)
-  };
-  let messages = details.mastering_display().is_some() || details.content_light_level().is_some();
   let last = |sets: &Sets| {
     arrays
       .last()
       .is_some_and(|array| array.network_abstraction_layer_unit_type() == sets.unit_type && array.number_of_units() > 0)
   };
-  let own = |sets: &Sets| {
-    let omitted = usize::try_from(sets.omitted.unwrap_or_default()).unwrap_or(usize::MAX);
-    sets.recorded == sets.shapes.len() && sets.recorded.saturating_add(omitted) <= units(sets.unit_type)
-  };
   arrays.len() <= record.number_of_arrays.map_or(0, usize::from)
     && kinds
       .iter()
-      .all(|sets| sets.recorded <= units(sets.unit_type) && (sets.recorded_whole || last(sets)) && (whole || own(sets)))
-    && (whole || !messages || units(PREFIX_SUPPLEMENTAL_ENHANCEMENT_INFORMATION) > 0)
+      .all(|sets| sets.recorded <= units(details, sets.unit_type) && (sets.recorded_whole || last(sets)))
+    && (whole || !beyond_record(details, Some(record), kinds))
 }
 
 /// The rule of a video parameter set's own fields.

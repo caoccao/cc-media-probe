@@ -15,16 +15,25 @@
 * limitations under the License.
 */
 
-//! The tests of the H.265 reader (plan Phase 4, task 9, part 9a).
+//! The tests of the H.265 reader (plan Phase 4, task 9, parts 9a and 9b).
 
+mod access_units;
+mod activation;
+mod bitstreams;
+mod builders;
 mod claims;
 mod conformance;
 mod deliveries;
+mod layers;
 mod messages;
 mod normalized;
 mod record;
+mod retention;
 mod runs;
+mod scans;
 mod sequence;
+mod slices;
 mod support;
 mod timing;
 mod video;
+mod walk;

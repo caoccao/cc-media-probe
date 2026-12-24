@@ -29,12 +29,13 @@
 
 use super::constants::CONTENT_POOL_BYTES;
 use super::contents::{Contents, StandIn, Standing};
-use super::identifiers::Identifiers;
 use super::picture::Picture;
 use super::sequence::Sequence;
 use super::warnings::Warnings;
 use crate::Limit;
+use crate::codecs::video::parameter_sets::identifiers::Identifiers;
 use crate::codecs::video::parameter_sets::rbsp::Ending;
+use crate::codecs::video::parameter_sets::room::room;
 use crate::details::h264::Chroma;
 use crate::details::h264::constants::MOST_KEPT_SETS;
 use crate::input::Budget;
@@ -81,13 +82,6 @@ impl Kept {
     budget.free(self.ends);
     budget.free(self.stand_in);
   }
-}
-
-/// A list of `count` items, reserved under `budget`, each at its default.
-fn room<Item: Clone + Default>(budget: &mut Budget, count: usize) -> Result<Vec<Item>, Limit> {
-  let mut items: Vec<Item> = budget.try_allocate(count)?;
-  items.resize(count, Item::default());
-  Ok(items)
 }
 
 /// The parameter sets that the walk keeps and counts.
@@ -188,6 +182,20 @@ impl Sets {
   /// `to` keeps.
   pub(super) fn hand_over(&mut self, to: &mut Self) {
     to.kept = std::mem::take(&mut self.kept);
+  }
+
+  /// Forgets the sets read, which no picture of another bitstream activates; the warnings of their fields stand, as
+  /// those of the walk's other units do (the review of revision 262 of plan Phase 4, task 9).
+  pub(super) fn forget(&mut self) {
+    let mut warnings = self.warnings;
+    self.sequences().iter().for_each(|set| warnings.sequence(set));
+    self.pictures().iter().for_each(|set| warnings.picture(set));
+    let kept = std::mem::take(&mut self.kept);
+    *self = Self {
+      kept,
+      warnings,
+      ..Self::default()
+    };
   }
 
   /// The sequence parameter sets kept.

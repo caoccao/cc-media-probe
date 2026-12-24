@@ -33,7 +33,6 @@ use super::declared::declared_values;
 use super::delays::presence_warnings;
 use super::details::Lists;
 use super::finding::H264Finding;
-use super::identifiers::Identifiers;
 use super::parser::H264Header;
 use super::recovery::message_warnings;
 use super::resolution::Resolution;
@@ -43,22 +42,11 @@ use crate::Limit;
 use crate::codecs::reading::Mapped;
 use crate::codecs::video::parameter_sets::agreement::DeclaredValues;
 use crate::codecs::video::parameter_sets::agreement::{add, agreed_fields, joined};
+use crate::codecs::video::parameter_sets::identifiers::Identifiers;
 use crate::codecs::{Assembled, AudioHeader, CodecFinding, VideoHeader};
 use crate::details::h264::H264ConfigurationRecordValues;
 use crate::details::{CodecDetails, H264PictureParameterSetDetails, H264SequenceParameterSetDetails};
 use crate::input::Budget;
-
-/// The details of `header` alone, read again from `bytes` where it came from a record, its normalized fields, and its
-/// findings.
-pub(super) fn mapped(
-  header: &H264Header,
-  ending: &Assembled<H264Header, ()>,
-  bytes: &[u8],
-  budget: &mut Budget,
-) -> Result<Mapped, Limit> {
-  let source = Source::alone(header, bytes);
-  source_mapped(&source, &source.resolution(), ending, budget)
-}
 
 /// The mapping of `source`, whose header ended as `ending` and whose first picture's activation resolved as
 /// `resolution` says.
@@ -146,19 +134,20 @@ fn set_findings(source: &Source<'_>, lists: &Lists, resolution: &Resolution, fin
   }
 }
 
-/// The identifiers of the sequence and the picture parameter sets read, kept or counted.
+/// The identifiers of the sequence and the picture parameter sets read, in decoding order, those that the walk counted
+/// after those kept, so that they are the same whichever of the record and the walk held each set (the review of
+/// revision 262 of plan Phase 4, task 9).
 fn read_identifiers(source: &Source<'_>, lists: &Lists) -> (Identifiers, Identifiers) {
-  let (mut sequences, mut pictures) = source.walk.map_or_else(Default::default, |walk| {
-    (
-      walk.sets.omitted_sequence_identifiers,
-      walk.sets.omitted_picture_identifiers,
-    )
-  });
+  let (mut sequences, mut pictures) = (Identifiers::default(), Identifiers::default());
   for set in &lists.sequences {
     sequences.insert(set.sequence_parameter_set_identifier());
   }
   for set in &lists.pictures {
     pictures.insert(set.picture_parameter_set_identifier());
+  }
+  if let Some(walk) = source.walk {
+    sequences.join(&walk.sets.omitted_sequence_identifiers);
+    pictures.join(&walk.sets.omitted_picture_identifiers);
   }
   (sequences, pictures)
 }

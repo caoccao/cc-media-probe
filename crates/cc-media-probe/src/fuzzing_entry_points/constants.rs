@@ -335,10 +335,25 @@ pub const H265_CODEC: &str = "h265_codec";
 pub const H265_RECORD: u8 = 0;
 /// A configuration record of a binding whose samples may hold parameter sets, as `hev1`'s.
 pub const H265_RECORD_BESIDE_SAMPLES: u8 = 1;
+/// A sample of NAL units behind lengths of four bytes.
+pub const H265_FOUR_BYTE_LENGTHS: u8 = 2;
+/// A sample of NAL units behind lengths of two bytes.
+pub const H265_TWO_BYTE_LENGTHS: u8 = 3;
+/// A sample of NAL units behind lengths of one byte.
+pub const H265_ONE_BYTE_LENGTHS: u8 = 4;
+/// A start-code byte stream.
+pub const H265_BYTE_STREAM: u8 = 5;
+/// A configuration record beside its first sample, as `H264_RECORD_WITH_SAMPLE` (task 9, part 9b).
+pub const H265_RECORD_WITH_SAMPLE: u8 = 6;
 /// The representations of the H.265 codec's target.
 pub const H265_FORMS: &[(&str, u8)] = &[
   ("h265_configuration_record", H265_RECORD),
   ("h265_configuration_record_beside_samples", H265_RECORD_BESIDE_SAMPLES),
+  ("h265_four_byte_lengths", H265_FOUR_BYTE_LENGTHS),
+  ("h265_two_byte_lengths", H265_TWO_BYTE_LENGTHS),
+  ("h265_one_byte_lengths", H265_ONE_BYTE_LENGTHS),
+  ("h265_byte_stream", H265_BYTE_STREAM),
+  ("h265_record_with_sample", H265_RECORD_WITH_SAMPLE),
 ];
 /// The representation of each code of the H.265 codec's target.
 pub(super) const H265_ROUTES: &[(u8, h265::Format)] = &[
@@ -350,15 +365,19 @@ pub(super) const H265_ROUTES: &[(u8, h265::Format)] = &[
     H265_RECORD_BESIDE_SAMPLES,
     h265::Format::ConfigurationRecord(h265::Binding::SamplesToo),
   ),
+  (H265_FOUR_BYTE_LENGTHS, h265::Format::LengthPrefixed { length_size: 4 }),
+  (H265_TWO_BYTE_LENGTHS, h265::Format::LengthPrefixed { length_size: 2 }),
+  (H265_ONE_BYTE_LENGTHS, h265::Format::LengthPrefixed { length_size: 1 }),
+  (H265_BYTE_STREAM, h265::Format::ByteStream),
 ];
 /// The bit depths that an H.265 header gives.
 pub(super) const H265_BIT_DEPTHS: std::ops::RangeInclusive<u64> = 8..=16;
 /// The binding byte in the payload of `H264_RECORD_WITH_SAMPLE` of a track beside a linked parameter-set track.
 pub(super) const H264_LINKED_TRACK: u8 = 2;
-/// The bytes of the record's length in the payload of `H264_RECORD_WITH_SAMPLE`.
-pub(super) const H264_RECORD_LENGTH_BYTES: usize = 2;
+/// The bytes of the record's length in the payload of `H264_RECORD_WITH_SAMPLE` and `H265_RECORD_WITH_SAMPLE`.
+pub(super) const RECORD_LENGTH_BYTES: usize = 2;
 /// The bytes of each NAL unit's length in a sample beside a record that states none.
-pub(super) const H264_SAMPLE_LENGTH_SIZE: u8 = 4;
+pub(super) const SAMPLE_LENGTH_SIZE: u8 = 4;
 /// The characters of an H.264 codecs parameter after its entry code: a period and three bytes in hexadecimal (RFC 6381
 /// section 3.3).
 pub(super) const H264_CODEC_STRING_DIGITS: usize = 7;

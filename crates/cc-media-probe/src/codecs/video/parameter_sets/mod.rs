@@ -20,14 +20,21 @@
 //! are read, and the NAL units of the configuration records of ISO/IEC 14496-15.
 
 pub(crate) mod agreement;
+mod combine;
 pub(crate) mod constants;
+pub(crate) mod data_walk;
+pub(crate) mod finding_set;
 mod header;
+pub(crate) mod identifiers;
 pub(crate) mod normalized;
 pub(crate) mod rbsp;
 pub(crate) mod reading;
 pub(crate) mod record;
+pub(crate) mod room;
 pub(crate) mod signal;
+pub(crate) mod source;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use header::{built_from_sets, header_of_sets};
+pub(crate) use combine::combined;
+pub(crate) use header::{built_from_sets, header_of_sets, joined_from_sets};

@@ -32,7 +32,7 @@ use super::constants::{
   RESERVED_ONES, SEQUENCE_IDENTIFIERS, SMALLEST_BLOCK_BITS, TEMPORAL_NESTING, TIMING, VIDEO_RESERVED, X_COORDINATES,
   Y_COORDINATES,
 };
-use crate::codecs::video::parameter_sets::agreement::{SetFields, add};
+use crate::codecs::video::parameter_sets::agreement::SetFields;
 use crate::codecs::video::parameter_sets::constants::MONOCHROME;
 use crate::codecs::video::parameter_sets::normalized::{
   Samples, bit_depth, chroma_format, color, pixel_aspect_ratio, window, window_units,
@@ -63,12 +63,12 @@ fn contradicts_external<Origin>(set: &H265VideoParameterSetFields<Origin>) -> bo
 /// The findings of a video parameter set, whose fields give no normalized value: its profile, its tier and its level
 /// are judged as a sequence parameter set's, but where its base layer is not in the bitstream, which leaves none of them
 /// (section F.7.4.4; the review of revision 251 of plan Phase 4, task 9).
-pub(super) fn video_findings<Origin>(set: &H265VideoParameterSetFields<Origin>, findings: &mut Vec<CodecFinding>) {
+pub(super) fn video_findings<Origin>(set: &H265VideoParameterSetFields<Origin>, warn: &mut dyn FnMut(CodecFinding)) {
   if forbidden_nesting(set.maximum_sub_layers_minus_one, set.temporal_identifier_nesting_flag) {
-    add(findings, TEMPORAL_NESTING);
+    warn(TEMPORAL_NESTING);
   }
   if [set.maximum_layers_minus_one, set.maximum_layer_identifier].contains(&Some(RESERVED_LAYERS)) {
-    add(findings, RESERVED_LAYER_COUNT);
+    warn(RESERVED_LAYER_COUNT);
   }
   match set.base_layer_internal_flag {
     Some(true) => {
@@ -78,23 +78,25 @@ pub(super) fn video_findings<Origin>(set: &H265VideoParameterSetFields<Origin>, 
       } else {
         RESERVED_COMPATIBILITY_FLAGS
       };
-      let mut warn = |finding| add(findings, finding);
-      set_indicated(&ProfileTierLevel::values(set), reserved, &mut warn);
+      set_indicated(&ProfileTierLevel::values(set), reserved, warn);
     }
-    Some(false) if contradicts_external(set) => add(findings, EXTERNAL_BASE_LAYER),
+    Some(false) if contradicts_external(set) => warn(EXTERNAL_BASE_LAYER),
     _ => {}
   }
   if set.reserved_ones.is_some_and(|reserved| reserved != RESERVED_ONES) {
-    add(findings, VIDEO_RESERVED);
+    warn(VIDEO_RESERVED);
   }
   let timing = [set.number_of_units_in_tick, set.time_scale];
   if timing.contains(&Some(0)) {
-    add(findings, TIMING);
+    warn(TIMING);
   }
 }
 
 /// The findings of a picture parameter set.
-pub(super) fn picture_findings<Origin>(set: &H265PictureParameterSetFields<Origin>, findings: &mut Vec<CodecFinding>) {
+pub(super) fn picture_findings<Origin>(
+  set: &H265PictureParameterSetFields<Origin>,
+  warn: &mut dyn FnMut(CodecFinding),
+) {
   let beyond = |identifier: Option<u32>, count: u32| identifier.is_some_and(|identifier| identifier >= count);
   if beyond(
     set.picture_parameter_set_identifier.map(|identifier| identifier.0),
@@ -103,7 +105,7 @@ pub(super) fn picture_findings<Origin>(set: &H265PictureParameterSetFields<Origi
     set.sequence_parameter_set_identifier.map(|identifier| identifier.0),
     SEQUENCE_IDENTIFIERS,
   ) {
-    add(findings, IDENTIFIER);
+    warn(IDENTIFIER);
   }
 }
 

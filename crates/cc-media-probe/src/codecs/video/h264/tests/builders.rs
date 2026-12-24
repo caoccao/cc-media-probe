@@ -19,10 +19,11 @@
 //! parameter sets that differ in one field, and a stream's record and first sample joined by the step that combines
 //! them.
 
-use super::super::{Binding, Format, H264Header, combined};
+use super::super::{Binding, Format, H264Header};
 use super::support::{Payload, configuration, reserved, unit};
 use crate::Limits;
 use crate::codecs::reading::{Mapped, Parser};
+use crate::codecs::video::parameter_sets::combined;
 use crate::codecs::{Assembled, Context, Framing, HeaderParser, Outcome};
 use crate::completeness::{Reason, ReasonKind};
 use crate::input::Budget;

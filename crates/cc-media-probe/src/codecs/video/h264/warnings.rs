@@ -28,6 +28,7 @@ use super::constants::{
 use super::normalized::sequence_fields;
 use super::unit::UnitHeader;
 use crate::codecs::CodecFinding;
+use crate::codecs::video::parameter_sets::finding_set::FindingSet;
 use crate::details::h264::constants::SEQUENCE_IDENTIFIERS;
 use crate::details::h264::{
   H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields, H264SequenceParameterSetFields,
@@ -36,7 +37,7 @@ use crate::details::parameter_sets::Decimal;
 
 /// The warnings given, one bit for each of `UNIT_WARNINGS`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Warnings(u32);
+pub(crate) struct Warnings(FindingSet);
 
 /// Whether `identifier` lies beyond the `count` that its range holds.
 fn beyond(identifier: Option<Decimal<u32>>, count: u32) -> bool {
@@ -58,26 +59,17 @@ fn lengths(decoder: &H264HypotheticalReferenceDecoderValues) -> [Option<u8>; DEC
 impl Warnings {
   /// Adds `finding`, one of `UNIT_WARNINGS`.
   pub(crate) fn add(&mut self, finding: CodecFinding) {
-    if let Some(index) = UNIT_WARNINGS.iter().position(|known| *known == finding) {
-      self.0 |= 1_u32.wrapping_shl(u32::try_from(index).unwrap_or(u32::MAX));
-    }
+    self.0.add(&UNIT_WARNINGS, finding);
   }
 
   /// Adds the warnings of `other`.
   pub(crate) fn join(&mut self, other: Self) {
-    self.0 |= other.0;
+    self.0.join(other.0);
   }
 
   /// The findings given, in the order of `UNIT_WARNINGS`.
   pub(crate) fn findings(self) -> impl Iterator<Item = CodecFinding> {
-    UNIT_WARNINGS
-      .into_iter()
-      .enumerate()
-      .filter(move |&(index, _)| {
-        let bit = 1_u32.wrapping_shl(u32::try_from(index).unwrap_or(u32::MAX));
-        self.0 & bit != 0
-      })
-      .map(|(_, finding)| finding)
+    self.0.findings(&UNIT_WARNINGS)
   }
 
   /// Adds the warnings of the sequence parameter set `set`: a `nal_ref_idc` of 0, `reserved_zero_2bits` other than 0,

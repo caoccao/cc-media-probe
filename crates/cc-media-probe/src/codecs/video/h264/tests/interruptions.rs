@@ -24,12 +24,13 @@
 //! leaves the header waiting too, and that the room of the sets is reserved before the first byte, fallibly.
 
 use super::super::constants::CHARGE;
-use super::super::{Binding, Format, H264Header, combined};
+use super::super::{Binding, Format, H264Header};
 use super::builders::{decoder_sequence, joined, message, parsed, plain_sequence, sequence_unit, slice};
 use super::support::{
   baseline_picture, byte_stream, codes, configuration, details, offered, prefixed, record, reserved, room, unit, walked,
 };
 use crate::codecs::reading::{Fields, Mapped, Parser, fits_status, fixture};
+use crate::codecs::video::parameter_sets::combined;
 use crate::codecs::{Assembled, Assembler, Context, Framing, HeaderParser, Outcome};
 use crate::completeness::{Feature, HeaderState, Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};

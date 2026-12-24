@@ -41,7 +41,7 @@ use super::parser::H264Header;
 use super::unit::UnitHeader;
 use super::warnings::Warnings;
 use crate::codecs::reading::Stop;
-use crate::codecs::video::parameter_sets::rbsp::{BitFields, Code, Escapes, Halt};
+use crate::codecs::video::parameter_sets::rbsp::{BitFields, Code, Escapes, Halt, SliceHeader};
 use crate::details::h264::H264SequenceParameterSetFields;
 
 /// The reading of the first fields of a slice header, which the header keeps between calls.
@@ -66,47 +66,6 @@ pub(super) struct SliceFields {
 }
 
 impl SliceFields {
-  /// Reads `byte`, the next of the slice's payload after its NAL unit header: gives `pic_parameter_set_id` once a bit
-  /// of 1 follows it, and nothing while the bytes read hold no such bit; malformed where an Exp-Golomb code has more
-  /// than 31 leading zero bits, the six zero bits that an emulation prevention byte forces on the next byte among them
-  /// whatever the unit's length (the review of revision 233 of plan Phase 4, task 8), or where the byte makes a
-  /// sequence that a NAL unit may not hold.
-  pub(super) fn read(&mut self, byte: u8) -> Result<Option<u32>, Halt> {
-    // No NAL unit holds 0x000000, 0x000001 or 0x000002, nor 0x000003 before a byte above 0x03, and an
-    // emulation_prevention_three_byte belongs to no field, the next byte, 0x00 to 0x03, starting with six zero bits
-    // (section 7.4.1).
-    if !self.escapes.byte(byte)? {
-      return self.forced().map(|_| None).ok_or(Halt::Malformed);
-    }
-    for shift in (0..u8::BITS).rev() {
-      if let Some(identifier) = self.bit(byte.wrapping_shr(shift) & 1 == 1)? {
-        return Ok(Some(identifier));
-      }
-    }
-    Ok(None)
-  }
-
-  /// Reads the next bit of the payload: of the code being read, or, after the third, the bit of 1 that shows the stop
-  /// bit to come after it.
-  fn bit(&mut self, bit: bool) -> Result<Option<u32>, Halt> {
-    if bit {
-      self.held = self.read;
-    }
-    if let Some(identifier) = self.identifier {
-      return Ok(bit.then_some(identifier));
-    }
-    if let Some(code) = self.code.bit(bit)? {
-      self.read = self.read.saturating_add(1);
-      // first_mb_in_slice, slice_type, then pic_parameter_set_id
-      match self.read {
-        FIRST_MACROBLOCK_PLACE => self.first_macroblock = Some(code),
-        SLICE_TYPE_PLACE => self.slice_type = Some(code),
-        _ => self.identifier = Some(code),
-      }
-    }
-    Ok(None)
-  }
-
   /// `first_mb_in_slice` and `slice_type`, each once a bit of 1 follows it, which shows that it holds.
   fn held_fields(&self) -> (Option<u32>, Option<u32>) {
     let held = |place, field: Option<u32>| field.filter(|_| self.held >= place);
@@ -115,14 +74,43 @@ impl SliceFields {
       held(SLICE_TYPE_PLACE, self.slice_type),
     )
   }
+}
 
-  /// The fewest bits of the payload that the fields still to read and the bit of 1 after them take: the bits that the
-  /// bytes read force on the next byte, then those that the fields take whatever bits come next; more than any payload
-  /// holds where the forced bits contradict the syntax.
-  pub(super) fn fewest_bits(&self) -> u64 {
-    self.forced().map_or(u64::MAX, |(after, forced)| {
-      after.unconstrained_fewest().saturating_add(forced)
-    })
+/// The payload's bits as the reading meets them.
+impl BitFields for SliceFields {
+  /// Reads the next bit of the payload: of the code being read, or, after the third, the bit of 1 that shows the stop
+  /// bit to come after it.
+  fn next_bit(&mut self, bit: bool) -> Result<(), Halt> {
+    if bit {
+      self.held = self.read;
+    }
+    if self.identifier.is_none()
+      && let Some(code) = self.code.bit(bit)?
+    {
+      self.read = self.read.saturating_add(1);
+      // first_mb_in_slice, slice_type, then pic_parameter_set_id
+      match self.read {
+        FIRST_MACROBLOCK_PLACE => self.first_macroblock = Some(code),
+        SLICE_TYPE_PLACE => self.slice_type = Some(code),
+        _ => self.identifier = Some(code),
+      }
+    }
+    Ok(())
+  }
+
+  fn escapes(&self) -> Escapes {
+    self.escapes
+  }
+}
+
+/// The three fields, which hold once a bit of 1 follows them.
+impl SliceHeader for SliceFields {
+  fn judge(&mut self, byte: u8) -> Result<bool, Halt> {
+    self.escapes.byte(byte)
+  }
+
+  fn holds(&self) -> bool {
+    self.held >= SLICE_FIELDS
   }
 
   /// The rest of the code being read, its bit of 1 and as many bits of suffix as its leading zero bits where they are
@@ -138,17 +126,6 @@ impl SliceFields {
   }
 }
 
-/// The payload's bits as the reading meets them.
-impl BitFields for SliceFields {
-  fn next_bit(&mut self, bit: bool) -> Result<(), Halt> {
-    self.bit(bit).map(|_| ())
-  }
-
-  fn escapes(&self) -> Escapes {
-    self.escapes
-  }
-}
-
 impl H264Header {
   /// Starts the reading of the first coded slice, whose header, `unit_header`, the walk judged.
   pub(super) fn start_slice(&mut self, unit_header: UnitHeader) {
@@ -161,17 +138,17 @@ impl H264Header {
   /// Reads `byte`, the next of the first slice's payload: notes each of the three fields as the first picture's once a
   /// bit of 1 follows it, which shows that it holds, the first two with whether the picture is an IDR picture, so that
   /// their warnings stand beside a later malformation (plan section 7.4; the review of revision 231 of plan Phase 4,
-  /// task 8), and gives `pic_parameter_set_id` once it holds.
-  pub(super) fn slice_byte(&mut self, byte: u8) -> Result<Option<u32>, Stop> {
+  /// task 8), and says whether `pic_parameter_set_id` holds.
+  pub(super) fn read_slice_byte(&mut self, byte: u8) -> Result<bool, Stop> {
     let read = self.slice.read(byte);
     let slice = self.slice;
     (self.activation.first_macroblock, self.activation.slice_type) = slice.held_fields();
     self.activation.refresh = slice.refresh;
-    let identifier = read.map_err(|_| Stop::Malformed)?;
-    if identifier.is_some() {
-      self.activation.picture = identifier;
+    let holds = read.map_err(|_| Stop::Malformed)?;
+    if holds {
+      self.activation.picture = slice.identifier;
     }
-    Ok(identifier)
+    Ok(holds)
   }
 }
 

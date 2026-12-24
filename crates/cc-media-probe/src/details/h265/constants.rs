@@ -42,6 +42,9 @@ pub(crate) const DECODER_MESSAGE: &str = "the fields of an H.265 HRD do not foll
 /// The message of a configuration record whose fields no reader gives together.
 #[cfg(feature = "serde")]
 pub(crate) const CONFIGURATION_MESSAGE: &str = "the fields of an H.265 configuration record do not follow its syntax";
+/// The message of an activation whose identifier no Exp-Golomb code gives.
+#[cfg(feature = "serde")]
+pub(crate) const ACTIVATION_MESSAGE: &str = "an H.265 activation's identifier does not follow its syntax";
 /// The message of an array whose `NAL_unit_type` is above 63.
 #[cfg(feature = "serde")]
 pub(crate) const ARRAY_MESSAGE: &str =

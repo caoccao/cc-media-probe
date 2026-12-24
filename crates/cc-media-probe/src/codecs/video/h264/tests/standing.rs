@@ -24,7 +24,7 @@
 //! and after the first VCL NAL unit of a primary coded picture, that a parameter set after it starts another access
 //! unit.
 
-use super::super::{Binding, Format, H264Header, combined};
+use super::super::{Binding, Format, H264Header};
 use super::builders::{
   coded_slice, decoder_sequence, decoders_sequence, delimiter, joined, message_with, parsed, plain_sequence,
   sequence_unit, slice, waits,
@@ -34,6 +34,7 @@ use super::support::{
 };
 use crate::Limits;
 use crate::codecs::reading::{Fields, Mapped};
+use crate::codecs::video::parameter_sets::combined;
 use crate::codecs::{Assembled, Framing};
 use crate::details::h264::Chroma;
 use crate::input::Budget;
@@ -236,7 +237,8 @@ fn a_unit_placed_after_another_shows_where_it_leads_the_stream_that_it_began_aft
   // another access unit and ends the walk there, partially parsed by design (the maintainer's choice at the review of
   // revision 238 of plan Phase 4, task 8); after a delimiter the walk read no set before it, and starts again there,
   // while a sequence parameter set extension there is malformed at its header, since it is not the next unit after a
-  // sequence parameter set (section 7.4.1.2.3; the maintainer's choice at the review of revision 240).
+  // sequence parameter set (section 7.4.1.2.3; the maintainer's choice at the review of revision 240). After the end of
+  // the stream the set begins another bitstream, read from its start, wherever that end lies.
   let set = sequence_unit(3, &plain_sequence(0, 100, 40, 120));
   let first = coded_slice((1, 2), 0, 0);
   let mut placed = after_picture().to_vec();
@@ -252,7 +254,8 @@ fn a_unit_placed_after_another_shows_where_it_leads_the_stream_that_it_began_aft
       let (ending, mapped) = packet(Format::ByteStream, &bytes);
       let partition = matches!(leading.first().map(|byte| byte & 0x1f), Some(3 | 4));
       let extension = leading.first().map(|byte| byte & 0x1f) == Some(13);
-      if before.is_none() {
+      let ended = leading.first().map(|byte| byte & 0x1f) == Some(11);
+      if before.is_none() && !ended {
         assert!(matches!(ending, Assembled::Parsed(_)), "{leading:02x?} {ending:?}");
         assert_eq!(codes(&mapped), ["h264.candidates_missing"], "{leading:02x?}");
       } else if extension && before.as_ref() != Some(&set) {

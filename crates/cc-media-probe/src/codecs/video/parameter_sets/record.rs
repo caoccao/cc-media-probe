@@ -25,7 +25,7 @@
 //! malformed, whatever the deliveries (plan section 7.4, "Malformed" and "Bound on repeated work"; the reviews of
 //! revisions 215 to 219 and 224 of plan Phase 4, task 8).
 
-use super::constants::{MOST_FIELD_BYTES, RECORD_LENGTH_BYTES};
+use super::constants::MOST_FIELD_BYTES;
 use crate::codecs::reading::{Record, Stop};
 use crate::utilities::ByteReader;
 
@@ -89,12 +89,12 @@ impl FieldBytes {
   }
 
   /// The bytes read.
-  fn read(&self) -> &[u8] {
+  pub(crate) fn read(&self) -> &[u8] {
     self.bytes.get(..self.count()).unwrap_or_default()
   }
 
   /// Keeps `byte` after those read.
-  fn push(&mut self, byte: u8) {
+  pub(crate) fn push(&mut self, byte: u8) {
     let place = self.count();
     if let Some(slot) = self.bytes.get_mut(place) {
       *slot = byte;
@@ -271,25 +271,27 @@ pub(crate) trait UnitWalk {
     }
   }
 
-  /// The NAL unit of the record's entry at the walk's place, of at least `fewest` bytes, before the `rest` of the
-  /// record at its fewest, once `judge` judged its header. A known end before the entry and the rest is malformed
-  /// before the entry's length; each byte of the length is judged as it comes, malformed where the least length that it
-  /// lets the unit have leaves fewer bytes than the rest takes, or, the length whole, below `fewest`, and kept, so that
-  /// a wait for the header or for the unit examines it no more (the reviews of revisions 216 and 217 of plan Phase 4,
-  /// task 8; the review of revision 247 of task 9).
+  /// The NAL unit at the walk's place, behind its length of `width` bytes, of at least `fewest` bytes, before the
+  /// `rest` of the record at its fewest, none in a sample, once `judge` judged its header. A known end before the entry
+  /// and the rest is malformed before the entry's length; each byte of the length is judged as it comes, malformed
+  /// where the least length that it lets the unit have leaves fewer bytes than the rest takes, or, the length whole,
+  /// below `fewest`, and kept, so that a wait for the header or for the unit examines it no more (the reviews of
+  /// revisions 216 and 217 of plan Phase 4, task 8; the review of revision 247 of task 9).
   fn unit_entry<'bytes>(
     &mut self,
     record: &mut Record<'bytes>,
+    width: usize,
     (fewest, rest): (usize, usize),
     judge: impl Fn(&[u8]) -> Result<Option<Self::Header>, Stop>,
   ) -> Result<Unit<'bytes, Self::Header>, Stop> {
     *self.place().resume = record.resume_offset();
     if *self.place().remaining == 0 {
       let place = self.place();
-      // sequenceParameterSetLength, pictureParameterSetLength, sequenceParameterSetExtLength or nalUnitLength
+      // sequenceParameterSetLength, pictureParameterSetLength, sequenceParameterSetExtLength, nalUnitLength, or a
+      // sample's NAL unit length
       let length = place
         .begun
-        .integer(record, place.resume, RECORD_LENGTH_BYTES, |record, end, length| {
+        .integer(record, place.resume, width, |record, end, length| {
           within(record, end.saturating_add(length.max(fewest)).saturating_add(rest))
         })?;
       if length < fewest {

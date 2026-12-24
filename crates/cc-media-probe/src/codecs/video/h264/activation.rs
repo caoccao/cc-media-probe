@@ -55,11 +55,11 @@
 //! passed over (the review of revision 239; the maintainer's choice there), and a sample's walk judges where a unit
 //! lies from its header alone, before its body (the review of revision 240).
 
-use super::identifiers::Identifiers;
 use super::message::{BufferingPeriod, Message};
 use super::storage::Sets;
 use super::unit::{Kind, UnitHeader};
 use crate::codecs::reading::Stop;
+use crate::codecs::video::parameter_sets::identifiers::Identifiers;
 
 /// What the sequence parameter sets of the buffering-period message's identifier that the walk read after the message
 /// showed, each compared with the activated set as the walk read it (`Activation::compare`), the later variants

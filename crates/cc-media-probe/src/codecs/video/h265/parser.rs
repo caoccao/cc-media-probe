@@ -15,14 +15,25 @@
 * limitations under the License.
 */
 
-//! The committed description of ISO/IEC 14496-15, section 3: the representation of H.265 that part 9a reads, the
-//! decoder configuration record, and the state of its reader. The record is the header of a stream that has one, as
-//! H.264's is. The walk of a stream's own data is part 9b's.
+//! The committed description of ISO/IEC 14496-15, sections 3 and 4, and ITU-T H.265, Annex B: the three representations
+//! of H.265 of plan section 4.3, and the state of the reader, which reads a decoder configuration record, or walks a
+//! stream's own data, length-prefixed NAL units or a start-code byte stream, to its first coded slice, reading each
+//! parameter set before it (`walk`). The record is the header of a stream that has one, as H.264's is, with the first
+//! picture's activation once the container has a sample to read it from (`parameter_sets::combine`), and a byte
+//! stream's first access unit is its header, which starts after its first sequence parameter set, or after the end of
+//! a bitstream.
 
+use super::access_unit::AccessUnit;
+use super::activation::Activation;
 use super::constants::CHARGE;
+use super::message::{MessageScan, Messages};
+use super::slice::SliceFields;
+use super::storage::Sets;
 use super::unit::UnitHeader;
 use crate::codecs::reading::{Fields, Record, Stop};
+use crate::codecs::video::parameter_sets::data_walk::{Beginning, ByteStream};
 use crate::codecs::video::parameter_sets::record::{FieldBytes, UnitWalk};
+use crate::codecs::video::parameter_sets::source::FromSets;
 use crate::codecs::video::parameter_sets::{built_from_sets, header_of_sets};
 use crate::details::h265::H265ConfigurationRecordValues;
 
@@ -42,6 +53,14 @@ pub(crate) enum Format {
   /// The `HEVCDecoderConfigurationRecord` of an `hvcC` box, Matroska's private data or an FLV sequence header, of a
   /// stream of `Binding`.
   ConfigurationRecord(Binding),
+  /// The length-prefixed NAL units of a sample, a Matroska frame or an FLV packet, each length of `length_size` bytes,
+  /// 1, 2 or 4.
+  LengthPrefixed {
+    /// The bytes of each NAL unit's length.
+    length_size: u8,
+  },
+  /// A start-code byte stream (Annex B): a transport or program stream's payload, or a raw file.
+  ByteStream,
 }
 
 /// Where the reader is.
@@ -60,6 +79,19 @@ pub(super) enum Stage {
   Unit,
   /// The bytes after the record, passed over and counted.
   Remainder,
+  /// At the start of a NAL unit of a stream's own data, or searching a byte stream for one.
+  Between,
+  /// Passing over the rest of a sample's NAL unit.
+  Passing,
+  /// Scanning the messages of a sample's prefix SEI NAL unit.
+  Message,
+  /// Reading a byte stream's NAL unit header after its start code.
+  Header,
+  /// Holding a byte stream's parameter set until its end shows, or its first coded slice until the first fields of its
+  /// header hold.
+  Holding,
+  /// Reading the first coded slice of a sample byte by byte, after its header, to the first fields of its own.
+  Slice,
   /// The header is read.
   Done,
   /// The reader stopped at a malformed field or at another version.
@@ -88,11 +120,40 @@ pub(crate) struct H265Header {
   pub(super) short: Option<UnitHeader>,
   /// The bytes after the record, passed over unread.
   pub(super) unread_bytes: u64,
+  /// The parameter sets of the stream's own data.
+  pub(super) sets: Sets,
+  /// The coded slices that a byte stream passed over before its first sequence parameter set, none of a bitstream that
+  /// follows the end of another.
+  pub(super) slices: u32,
+  /// What the walk read of the first picture's activation.
+  pub(super) activation: Activation,
+  /// The two messages of the stream's own prefix SEI NAL units, since the last end of the pictures that such messages
+  /// describe.
+  pub(super) messages: Messages,
+  /// Those before the first such end, where one came: they describe the same pictures as the configuration record's,
+  /// with which the details compare them, and like those count no more (the reviews of revisions 260 and 263 of plan
+  /// Phase 4, task 9).
+  pub(super) ended_messages: Option<Messages>,
+  /// The scan of the prefix SEI NAL unit at the walk's place, where it is within one.
+  pub(super) scan: Option<MessageScan>,
+  /// The reading of the first coded slice's header, kept between calls, so that no byte is read twice.
+  pub(super) slice: SliceFields,
+  /// Where the walk is within its access unit.
+  pub(super) unit: AccessUnit,
+  /// Where the scan of a byte stream is.
+  pub(super) stream: ByteStream,
+  /// What a byte stream's walk established of the bytes before its own, a coded picture before its first sequence
+  /// parameter set, of whatever type and layer, among them.
+  pub(super) beginning: Beginning,
+  /// The header of the unit that a sample's walk passes over or scans, whose findings stand once the unit lies whole
+  /// within the sample, or that of the prefix SEI NAL unit that a byte stream's walk scans, until the next start code.
+  pub(super) passing: Option<UnitHeader>,
   /// The `NAL_unit_type` of the array at the walk's place, and its units still to read.
   pub(super) array: (u8, u16),
   /// Where the reader is.
   pub(super) stage: Stage,
-  /// The bytes of the unit at the walk's place, once its length is read; 0 before.
+  /// The bytes of the unit at the walk's place, once its length is read, or those of it still to read; 0 before; or,
+  /// while holding a byte stream's unit, the bytes of its payload scanned.
   pub(super) remaining: usize,
   /// The header of that unit, once the walk judged it before a wait for the unit's bytes.
   pub(super) judged: Option<UnitHeader>,
@@ -122,6 +183,9 @@ impl H265Header {
   pub(super) fn end(&mut self, stage: Stage) {
     (self.stage, self.remaining, self.resume) = (stage, 0, 0);
     (self.judged, self.array, self.begun) = (None, (0, 0), FieldBytes::default());
+    (self.scan, self.passing, self.slice) = (None, None, SliceFields::default());
+    (self.unit, self.stream) = (AccessUnit::default(), ByteStream::default());
+    self.beginning.anchored = false;
   }
 }
 
@@ -133,8 +197,14 @@ impl Fields for H265Header {
     Self::default().with_format(format)
   }
 
+  /// The details' fields: the record's, the sets kept or counted, the messages, the coded slices that a byte stream
+  /// passed over, and the activation.
   fn has_fields(&self) -> bool {
     self.record != H265ConfigurationRecordValues::default()
+      || !self.read_no_set()
+      || !self.messages.is_empty()
+      || self.slices > 0
+      || self.activation.picture.is_some()
   }
 
   fn needs_prefix(&self) -> bool {
@@ -146,10 +216,13 @@ impl Fields for H265Header {
     (!ended).then_some(self.resume)
   }
 
-  /// The header of a unit judged before a wait for the unit's bytes, or its first byte judged before a wait for the
-  /// second, which the next call passes over unexamined.
+  /// A byte stream's unit held while its end is searched for, whose bytes scanned the next call passes over unexamined;
+  /// or the header of a unit judged before a wait for the unit's bytes, or its first byte judged before a wait for the
+  /// second.
   fn held_examined(&self) -> usize {
-    if self.judged.is_some() {
+    if self.stage == Stage::Holding {
+      self.remaining
+    } else if self.judged.is_some() {
       Self::HEADER_BYTES
     } else if self.remaining > 0 {
       self.begun.count()
@@ -158,23 +231,43 @@ impl Fields for H265Header {
     }
   }
 
-  /// The bytes after the record are counted, so that they need only their length.
-  fn needs_only_length(&self, _available: usize) -> bool {
-    self.stage == Stage::Remainder
+  /// The bytes after the record are counted, so that they need only their length, and so does a unit that the walk
+  /// passes over while it holds no byte after the unit.
+  fn needs_only_length(&self, available: usize) -> bool {
+    match self.stage {
+      Stage::Remainder => true,
+      Stage::Passing => available <= self.resume.saturating_add(self.remaining),
+      _ => false,
+    }
   }
 
   fn read(&mut self, format: Format, record: &mut Record<'_>) -> Result<(), Stop> {
     self.format = Some(format);
-    self.version(record)?;
-    (self.stage, self.resume) = (Stage::Fixed, record.resume_offset());
+    self.stage = match format {
+      Format::ConfigurationRecord(_) => {
+        self.version(record)?;
+        Stage::Fixed
+      }
+      Format::LengthPrefixed { .. } => {
+        self.unit = AccessUnit::started();
+        Stage::Between
+      }
+      Format::ByteStream => Stage::Between,
+    };
+    self.resume = record.resume_offset();
     Ok(())
   }
 
-  fn suffix(&mut self, _format: Format, record: &mut Record<'_>) -> Result<(), Stop> {
-    self.record_walk(record).map_err(|stop| self.stopped(stop))
+  fn suffix(&mut self, format: Format, record: &mut Record<'_>) -> Result<(), Stop> {
+    let result = match format {
+      Format::ConfigurationRecord(_) => self.record_walk(record),
+      Format::LengthPrefixed { length_size } => self.sample_walk(record, length_size),
+      Format::ByteStream => self.stream_walk(record),
+    };
+    result.map_err(|stop| self.stopped(stop))
   }
 
-  built_from_sets!(super::map::mapped);
+  built_from_sets!();
 }
 
 header_of_sets!(H265Header, UnitHeader, super::constants::UNIT_HEADER_BYTES);

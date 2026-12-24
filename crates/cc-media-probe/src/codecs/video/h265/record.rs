@@ -36,11 +36,12 @@
 
 use super::constants::{ARRAY_BYTES, RECORD_FIXED_BYTES, UNIT_HEADER_BYTES, WORD_BYTES};
 use super::parser::{H265Header, Stage};
+use super::storage::read_set;
 use super::unit::{Kind, UnitHeader, header, unit_type};
 use super::{picture, sequence, video};
 use crate::codecs::reading::{Record, Stop};
 use crate::codecs::video::parameter_sets::constants::RECORD_LENGTH_BYTES;
-use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt, Rbsp};
+use crate::codecs::video::parameter_sets::rbsp::Ending;
 use crate::codecs::video::parameter_sets::record::{UnitWalk, claim, field, integer, low, remainder, version};
 use crate::details::h265::H265ConfigurationArrayValues;
 use crate::details::h265::constants::{
@@ -70,12 +71,12 @@ pub(super) fn array_header(bytes: u64) -> H265ConfigurationArrayValues {
 
 /// The fewest bytes of a NAL unit of `kind`: its header, then, of a parameter set of the base layer, the fewest bits
 /// that its syntax takes with the stop bit.
-fn fewest_unit(kind: Kind) -> usize {
+pub(super) fn fewest_unit(kind: Kind) -> usize {
   let bits = match kind {
     Kind::Video => video::fewest(&video::Video::default()),
     Kind::Sequence => sequence::fewest(&sequence::Sequence::default()),
     Kind::Picture => picture::fewest(&picture::Picture::default()),
-    Kind::Supplemental | Kind::Other => return UNIT_HEADER_BYTES,
+    Kind::Slice | Kind::Supplemental | Kind::Other => return UNIT_HEADER_BYTES,
   };
   let payload = bits.saturating_add(1).div_ceil(u64::from(u8::BITS));
   usize::try_from(payload)
@@ -89,18 +90,6 @@ fn fewest_after(units: usize, arrays: u8) -> usize {
   units
     .saturating_mul(UNIT_HEADER_BYTES.saturating_add(RECORD_LENGTH_BYTES))
     .saturating_add(usize::from(arrays).saturating_mul(ARRAY_BYTES))
-}
-
-/// The reading of a parameter set of `kind` from `payload`, whose fields the mapping reads again: malformed or not;
-/// none for a unit of another kind.
-fn read_set(kind: Kind, payload: &[u8]) -> Result<(), Halt> {
-  let mut rbsp = Rbsp::new(payload, Ending::Whole);
-  match kind {
-    Kind::Video => video::video(&mut rbsp, &mut video::Video::default()),
-    Kind::Sequence => sequence::sequence(&mut rbsp, &mut sequence::Sequence::default()),
-    Kind::Picture => picture::picture(&mut rbsp, &mut picture::Picture::default()),
-    Kind::Supplemental | Kind::Other => Ok(()),
-  }
 }
 
 impl H265Header {
@@ -124,7 +113,8 @@ impl H265Header {
           result?;
           self.end(Stage::Done);
         }
-        Stage::Start | Stage::Done | Stage::Stopped => return Ok(()),
+        // The stages of the walk of a stream's own data are `walk`'s.
+        _ => return Ok(()),
       }
     }
   }
@@ -263,16 +253,17 @@ impl H265Header {
         Err(Stop::Malformed)
       }
     };
-    let unit = self.unit_entry(record, (UNIT_HEADER_BYTES, rest), judge)?;
-    let kind = unit.header.kind();
-    if unit.length < fewest_unit(kind) {
+    let unit = self.unit_entry(record, RECORD_LENGTH_BYTES, (UNIT_HEADER_BYTES, rest), judge)?;
+    let unit_header = unit.header;
+    if unit.length < fewest_unit(unit_header.kind()) {
       // What comes after the header decides its warning alone, which stands where nothing more comes.
       self.claim_unit(record, &unit, rest)?;
-      self.short = Some(unit.header);
+      self.short = Some(unit_header);
       return Err(Stop::Malformed);
     }
     let payload = self.held_payload(record, unit, rest)?;
-    if read_set(kind, payload).is_err() {
+    // The mapping reads the set's fields again.
+    if read_set(unit_header, payload, Ending::Whole, &mut ()).is_err() {
       self.failed = true;
       return Err(Stop::Malformed);
     }

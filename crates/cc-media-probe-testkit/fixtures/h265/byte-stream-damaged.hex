@@ -1,0 +1,30 @@
+description: H.265 byte stream of a video, a sequence and a picture parameter set 0 and the first slice segment of an IDR picture whose header names picture parameter set 1, which no set read has, so that the stream breaks the rules of activation
+source: ITU-T H.265 sections 7.3.6.1, 7.4.2.4.2, 7.4.7.1 and B.2.1
+target: h265_codec
+representation: h265_byte_stream
+context: 0000000068
+outcome: malformed
+length: 104
+---
+## itu-t-h-265 section B.2.1: the NAL units, each behind a start code
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+40 01                   # nal_unit_type 32, nuh_layer_id 0, nuh_temporal_id_plus1 1
+0c 01 ff ff             # vps_video_parameter_set_id 0, base layer internal and available, one layer, one sub-layer, nesting; vps_reserved_0xffff_16bits
+02 20 00 00 03 00       # profile_tier_level( ): Main 10, with an emulation prevention byte
+b0 00 00 03 00 00 03 00 99 # the constraint flags, with two emulation prevention bytes, and general_level_idc 153
+95 c0                   # sub-layer ordering: 5 pictures buffered, 2 reordered, no latency limit; vps_max_layer_id 0
+c0 00 00 fa 40 00 3a 98 14 # one layer set; vps_num_units_in_tick 1001, vps_time_scale 60000, no picture order count relation, no HRD, no extension; stop bit
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+42 01 01                # nal_unit_type 33; sps_video_parameter_set_id 0, one sub-layer, nesting
+02 20 00 00 03 00 b0 00 00 03 00 00 03 00 99 # profile_tier_level( ), as the video parameter set's
+a0 01 e0 20 02 1c 4d    # sps_seq_parameter_set_id 0, chroma_format_idc 1, 3840 by 2160, no conformance window, bit depths of 10 begun
+96 57 92 44 9a          # log2_max_pic_order_cnt_lsb_minus4 4, sub-layer ordering, coding blocks of 8 to 64 and transform blocks of 4 to 32 samples
+f0 16                   # no scaling lists, asymmetric partitions, sample adaptive offset, no PCM, no reference picture sets, temporal prediction, strong smoothing; the VUI: square samples
+a1 22 01 20 80          # video_format 5, limited range, colour_primaries 9, transfer_characteristics 16, matrix_coeffs 9; no chroma location, frames, no default display window
+00 01 f4 80 00 75 30 27 20 # vui_num_units_in_tick 1001, vui_time_scale 60000, hrd_parameters( ) without buffers, a fixed rate of one tick a picture, one buffer; no restriction, no extension; stop bit
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+44 01 c0 71 81 12       # nal_unit_type 34; pps_pic_parameter_set_id 0, pps_seq_parameter_set_id 0, every tool off but the loop filter across slices; stop bit
+00 00 00 01             # zero_byte and start_code_prefix_one_3bytes
+## itu-t-h-265 sections 7.3.6.1 and 7.4.2.4.2: a slice segment that names a picture parameter set that no candidate has
+28 01                   # nal_unit_type 20 (IDR_N_LP), nuh_layer_id 0, nuh_temporal_id_plus1 1
+94 80                   # first_slice_segment_in_pic_flag 1, no_output_of_prior_pics_flag 0, slice_pic_parameter_set_id 1 (code 010), then a bit of 1

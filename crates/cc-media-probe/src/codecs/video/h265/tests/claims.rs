@@ -222,7 +222,7 @@ fn video_warnings(flags: u32, constraints: u64, layers: Option<u8>) -> Vec<Codec
     ..Video::default()
   };
   let mut findings = Vec::new();
-  video_findings(&set, &mut findings);
+  video_findings(&set, &mut |finding| findings.push(finding));
   findings
 }
 
@@ -262,7 +262,7 @@ fn a_video_set_of_a_reserved_number_of_layers_warns() {
       ..Video::default()
     };
     let mut findings = Vec::new();
-    video_findings(&set, &mut findings);
+    video_findings(&set, &mut |finding| findings.push(finding));
     findings
   };
   assert_eq!(of(62, 62), []);

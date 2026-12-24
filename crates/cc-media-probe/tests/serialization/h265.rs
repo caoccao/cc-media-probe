@@ -35,7 +35,7 @@ const LISTS: [&str; 4] = [
 ];
 
 /// A video stream of `codec` whose header has `status` and whose H.265 details have `members`, with every list.
-fn header(codec: &str, status: &Value, members: &Value) -> Value {
+pub(crate) fn header(codec: &str, status: &Value, members: &Value) -> Value {
   let mut details = json!({ "kind": "h265", "conflicts": [], "observed_lower_bounds": [], "exact_values": [] });
   for list in LISTS {
     details[list] = json!([]);
@@ -189,7 +189,10 @@ pub(crate) fn whole(sequence: &Value) -> Value {
 #[test]
 fn a_record_its_sets_and_its_messages_stand_beside_h265_alone() {
   round_trip(&header("h265", &parsed(), &whole(&sequence())));
+  // The messages of a record come from an array of SEI NAL units.
   let messages = json!({
+    "configuration_record": joined(record(), &json!({ "number_of_arrays": 4 })),
+    "configuration_arrays": [array(32, 1), array(33, 1), array(34, 1), array(39, 1)],
     "mastering_display": {
       "display_primaries_x": [13250, 7500, 34000], "display_primaries_y": [34500, 3000, 16000], "white_point_x": 15635,
       "white_point_y": 16450, "maximum_display_mastering_luminance": 10_000_000,

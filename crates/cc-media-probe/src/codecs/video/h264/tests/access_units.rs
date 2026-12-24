@@ -129,7 +129,8 @@ fn an_end_before_any_sei_unit_starts_the_activation_again_as_a_delimiter_does() 
   // Set 0 and its picture parameter set, then the end of a sequence or of the stream, and an IDR slice: before any SEI
   // NAL unit the activation starts again after the end, as after a delimiter, and the slice is the first picture's,
   // while after a coded slice extension the end ends the walk, partially parsed by design (the maintainer's choice at
-  // the review of revision 238).
+  // the review of revision 238). After the end of the stream the slice is of another bitstream, without its sets
+  // (`bitstreams`).
   let (zero, named, first, extension) = (set(), picture(0), slice(0), slice_extension());
   for end in ends().into_iter().chain([delimiter()]) {
     let all: &[&[u8]] = &[&zero, &named, &end, &first];
@@ -137,6 +138,9 @@ fn an_end_before_any_sei_unit_starts_the_activation_again_as_a_delimiter_does() 
       (units(4), prefixed(4, all)),
       (super::super::Format::ByteStream, byte_stream(all)),
     ] {
+      if end == unit(0, 11, &[]) {
+        continue;
+      }
       let (ending, mapped) = packet(format, &bytes);
       assert!(
         matches!(ending, Assembled::Parsed(_)),

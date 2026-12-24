@@ -52,14 +52,53 @@ fn identified(identifier: &str) -> Value {
   set
 }
 
+/// `members` with the sets of a configuration record in place of its own.
+fn joined_with_record(members: &Value) -> Value {
+  let mut joined = whole();
+  for name in [
+    "omitted_sequence_parameter_sets",
+    "omitted_picture_parameter_sets",
+    "activation",
+  ] {
+    joined[name] = members[name].clone();
+  }
+  joined
+}
+
 #[test]
 fn an_activation_stands_beside_a_walk_that_reached_its_first_slice() {
-  round_trip(&header("h264", &parsed(), &walked(&json!([sequence("sample")]), None)));
   round_trip(&header(
     "h264",
     &parsed(),
     &walked(&json!([sequence("sample")]), Some(0)),
   ));
+  // Two links that end at sets of the stream's own data establish the primary one, which the details cannot lack,
+  // unless a set that was not kept, a linked track that was not read or a message may hide it (the review of revision
+  // 261 of plan Phase 4, task 9).
+  let lacking = walked(&json!([sequence("sample")]), None);
+  for status in [parsed(), malformed(), truncated()] {
+    assert!(!reads_stream(&header("h264", &status, &lacking)));
+  }
+  for (member, value) in [
+    ("omitted_sequence_parameter_sets", json!(1)),
+    ("sequence_parameter_sets", json!([identified("1")])),
+    ("activation", json!({ "picture_parameter_set_identifier": "1" })),
+    (
+      "activation",
+      json!({
+        "picture_parameter_set_identifier": "0", "buffering_period_sequence_parameter_set_identifier": "0"
+      }),
+    ),
+  ] {
+    let mut hidden = lacking.clone();
+    hidden[member] = value;
+    round_trip(&header("h264", &parsed(), &hidden));
+  }
+  let mut linked = joined_with_record(&lacking);
+  round_trip(&header("h264", &parsed(), &linked));
+  linked["sequence_parameter_sets"] = json!([sequence("configuration_record"), sequence("sample")]);
+  linked["picture_parameter_sets"] = json!([picture("configuration_record"), picture("sample")]);
+  assert!(!reads_stream(&header("h264", &parsed(), &linked)));
   // A walk that stopped before its first slice gives no count, and no activation.
   let mut stopped = walked(&json!([sequence("sample")]), None);
   stopped

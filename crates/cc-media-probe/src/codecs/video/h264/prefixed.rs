@@ -59,35 +59,31 @@
 use super::constants::{FEWEST_MESSAGE_BYTES, FEWEST_SLICE_BYTES, UNIT_HEADER_BYTES};
 use super::links::MessageScan;
 use super::message::Message;
-use super::parser::{H264Header, Stage};
+use super::parser::{Format, H264Header, Stage};
 use super::record::{Entry, fewest_unit};
 use super::unit::{Kind, UnitHeader, read_picture, read_sequence, unit_header};
 use crate::codecs::reading::{Record, Stop};
+use crate::codecs::video::parameter_sets::data_walk::DataWalk;
 use crate::codecs::video::parameter_sets::rbsp::{Ending, Halt, content};
-use crate::codecs::video::parameter_sets::record::{UnitWalk, waited, within};
+use crate::codecs::video::parameter_sets::record::{Unit, UnitWalk, waited};
 use crate::details::h264::Chroma;
-use crate::utilities::ByteReader;
 
 impl H264Header {
   /// The walk from its place to the first coded slice.
-  pub(super) fn prefixed_walk(&mut self, record: &mut Record<'_>, length_size: u8, chroma: Chroma) -> Result<(), Stop> {
+  pub(super) fn prefixed_walk(&mut self, record: &mut Record<'_>, length_size: u8) -> Result<(), Stop> {
     let mut passed = false;
     loop {
       match self.stage {
         Stage::Passing => {
-          if record.beyond(record.position().saturating_add(self.remaining)) {
-            return Err(Stop::Malformed);
-          }
-          passed = record.pass(&mut self.remaining)? || passed;
+          passed = self.pass_unit(record)? || passed;
           if let Some(unit_header) = self.passing.take() {
-            self.sets.warnings.header(unit_header);
+            self.note(unit_header);
             // A unit that ends the walk's access unit ends the walk (`activation`).
             if self.activation.pass(unit_header)? {
               self.end(Stage::Done);
               return Ok(());
             }
           }
-          self.resume = record.resume_offset();
           self.stage = Stage::Between;
         }
         Stage::Between => {
@@ -98,9 +94,12 @@ impl H264Header {
           if passed && record.is_cut() {
             return Err(Stop::Resume(None));
           }
-          self.prefixed_unit(record, length_size, chroma)?;
+          self.prefixed_unit(record, length_size)?;
         }
-        Stage::Slice => self.slice_walk(record)?,
+        Stage::Slice => {
+          self.slice_walk(record)?;
+          self.end(Stage::Done);
+        }
         _ => return Ok(()),
       }
     }
@@ -114,30 +113,15 @@ impl H264Header {
   /// review of revision 228); and a header byte judged before a wait for the unit's bytes keeps the unit's header,
   /// which the next call takes without examining or judging the byte again (the reviews of revisions 217 to 219 and 224
   /// of plan Phase 4, task 8).
-  fn prefixed_unit(&mut self, record: &mut Record<'_>, length_size: u8, chroma: Chroma) -> Result<(), Stop> {
-    self.resume = record.resume_offset();
-    if self.remaining == 0 {
-      // The NAL unit's length, of `lengthSizeMinusOne` + 1 bytes
-      let size = usize::from(length_size);
-      let length = self
-        .begun
-        .integer(record, &mut self.resume, size, |record, end, length| {
-          within(record, end.saturating_add(length.max(UNIT_HEADER_BYTES)))
-        })?;
-      if length == 0 {
-        return Err(Stop::Malformed);
-      }
-      (self.remaining, self.resume) = (length, record.resume_offset());
-    }
-    let (start, length) = (record.reader.clone(), self.remaining);
-    let end = record.position().saturating_add(length);
-    within(record, end)?;
+  fn prefixed_unit(&mut self, record: &mut Record<'_>, length_size: u8) -> Result<(), Stop> {
     // The access unit's first SEI NAL unit, or that unit again after a wait within it, whose first message the walk may
     // have noted as far as it read it (the reviews of revisions 231 and 232 of plan Phase 4, task 8).
     let read_message = !self.activation.supplemental_read() || self.message.scanned() > 0;
     let judge = |bytes: &[u8]| unit_header(bytes).map(Some).map_err(|_| Stop::Malformed);
-    let (unit_header, passed) = self.unit_header(record, &start, judge)?;
-    if passed == 0 {
+    // The NAL unit's length, of `lengthSizeMinusOne` + 1 bytes, then its header
+    let unit = self.unit_entry(record, usize::from(length_size), (UNIT_HEADER_BYTES, 0), judge)?;
+    let unit_header = unit.header;
+    if unit.passed == 0 {
       // A unit whose header shows it misplaced is malformed there, before its body, which neither the header storage
       // nor a limit then keeps from the judgment, and without its header's warning, which a unit gives only once it
       // lies within the sample, so that the outcome and the warnings are the same however the bytes come and whatever
@@ -158,29 +142,28 @@ impl H264Header {
     // A unit shorter than the fewest bytes of what the walk reads of it is malformed at its header, whose warning
     // stands once the unit lies within the sample, as a unit read does (the review of revision 228), or in the last
     // call, so that no limit or other end hides the fault (the review of revision 252 of plan Phase 4, task 9).
-    if length < fewest_read(unit_header.kind, read) {
-      self.hold_end(record, (&start, end), passed, unit_header)?;
-      self.sets.warnings.header(unit_header);
+    if unit.length < fewest_read(unit_header.kind, read) {
+      self.claim_unit(record, &unit, 0)?;
+      self.note(unit_header);
       return Err(Stop::Malformed);
     }
     match unit_header.kind {
-      Kind::SequenceParameterSet | Kind::PictureParameterSet if read => {
-        self.sample_unit(record, start, passed, unit_header, chroma)
-      }
-      Kind::Supplemental if read => self.message_unit(record, (start, end), passed, unit_header, chroma),
+      Kind::SequenceParameterSet | Kind::PictureParameterSet if read => self.sample_unit(record, unit),
+      Kind::Supplemental if read => self.message_unit(record, unit),
       Kind::FirstSlice if read => {
-        self.hold_end(record, (&start, end), passed, unit_header)?;
+        self.claim_unit(record, &unit, 0)?;
         // The slice header's first fields, read byte by byte as the bytes come, so that a wait reads no byte again and
         // waits for no byte after them (plan section 7.4, "Bound on repeated work"; the review of revision 223).
-        (self.stage, self.remaining, self.judged) = (Stage::Slice, length.saturating_sub(UNIT_HEADER_BYTES), None);
-        self.sets.warnings.header(unit_header);
+        self.remaining = unit.length.saturating_sub(UNIT_HEADER_BYTES);
+        (self.stage, self.judged) = (Stage::Slice, None);
+        self.note(unit_header);
         self.start_slice(unit_header);
         self.resume = record.resume_offset();
         Ok(())
       }
       _ => {
         self.passing = Some(unit_header);
-        self.remaining = length.saturating_sub(1);
+        self.remaining = unit.length.saturating_sub(UNIT_HEADER_BYTES);
         self.resume = record.resume_offset();
         self.stage = Stage::Passing;
         Ok(())
@@ -188,77 +171,27 @@ impl H264Header {
     }
   }
 
-  /// The first coded slice's payload after its header byte, read byte by byte from where the last call stopped, each
-  /// byte once, until a bit of 1 follows the first fields of its header, which ends the walk: a slice that ends first
-  /// has its stop bit within them, or before them, and is malformed, as soon as the bytes read show that the bytes that
-  /// its length leaves cannot hold the rest of them and that bit at their fewest (plan section 7.4, "Malformed"; the
-  /// reviews of revisions 223 and 224 of plan Phase 4, task 8).
-  fn slice_walk(&mut self, record: &mut Record<'_>) -> Result<(), Stop> {
-    while self.remaining > 0 {
-      let bits = u64::try_from(self.remaining)
-        .unwrap_or(u64::MAX)
-        .saturating_mul(u64::from(u8::BITS));
-      if self.slice.fewest_bits() > bits {
-        return Err(Stop::Malformed);
-      }
-      let Ok(byte) = record.reader.byte() else {
-        return self.exhausted(record);
-      };
-      self.remaining = self.remaining.saturating_sub(1);
-      if self.slice_byte(byte)?.is_some() {
-        self.end(Stage::Done);
-        return Ok(());
-      }
-    }
-    Err(Stop::Malformed)
-  }
-
-  /// Waits until the record holds `end`, the end of the unit at `start` of `unit_header`, its header byte judged and
-  /// the first `passed` bytes passed over: the unit's end, which a stream's end or a packet's late length could show
-  /// past the record, decides the walk before its header's warning and any field within the unit, so that the unit lies
-  /// within the sample whatever the deliveries (plan section 7.4, "Needs more bytes").
-  fn hold_end<'bytes>(
-    &mut self,
-    record: &mut Record<'bytes>,
-    (start, end): (&ByteReader<'bytes>, usize),
-    passed: usize,
-    unit_header: UnitHeader,
-  ) -> Result<(), Stop> {
-    if let Err(Stop::Hold(total)) = record.hold_any(end) {
-      self.judged = Some(unit_header);
-      return Err(record.hold_after_skip(start.clone(), passed, total));
-    }
-    Ok(())
-  }
-
-  /// The access unit's first SEI NAL unit at `start` of `unit`, which ends at `end`, of `unit_header`, its header byte
-  /// judged and the first `passed` bytes passed over: once the unit's end is held, its header's `nal_ref_idc` judged
-  /// and its bytes scanned from where the last call stopped, each byte once, its first message's fields and payload, a
-  /// buffering-period message judged beside the sets after each byte of it, then the bytes after the message, malformed
-  /// as soon as the bytes read show it, then held whole and read (plan section 7.4, "Malformed"; the reviews of
-  /// revisions 226 to 229 of plan Phase 4, task 8).
+  /// The access unit's first SEI NAL unit, `unit`, its header byte judged: once the unit's end is held, its header's
+  /// `nal_ref_idc` judged and its bytes scanned from where the last call stopped, each byte once, its first message's
+  /// fields and payload, a buffering-period message judged beside the sets after each byte of it, then the bytes after
+  /// the message, malformed as soon as the bytes read show it, then held whole and read (plan section 7.4, "Malformed";
+  /// the reviews of revisions 226 to 229 of plan Phase 4, task 8).
   fn message_unit<'bytes>(
     &mut self,
     record: &mut Record<'bytes>,
-    (start, end): (ByteReader<'bytes>, usize),
-    passed: usize,
-    unit_header: UnitHeader,
-    chroma: Chroma,
+    mut unit: Unit<'bytes, UnitHeader>,
   ) -> Result<(), Stop> {
-    self.hold_end(record, (&start, end), passed, unit_header)?;
-    self.sets.warnings.header(unit_header);
+    self.claim_unit(record, &unit, 0)?;
+    self.note(unit.header);
     // The bytes that an earlier call scanned, which this one passes over unexamined (`held_examined`).
     let scanned = self.message.scanned();
     record.skip(scanned)?;
-    let passed = passed.saturating_add(scanned);
-    let payload = self.remaining.saturating_sub(UNIT_HEADER_BYTES);
+    unit.passed = unit.passed.saturating_add(scanned);
+    let payload = unit.length.saturating_sub(UNIT_HEADER_BYTES);
     while self.message.scanned() < payload {
       let byte = match record.reader.byte() {
         Ok(byte) => byte,
-        Err(error) => {
-          self.judged = Some(unit_header);
-          return Err(waited(record, start, passed, Stop::from(error)));
-        }
+        Err(error) => return Err(waited(record, unit.boundary, unit.passed, Stop::from(error))),
       };
       let read = self.message.read(byte);
       let scan = self.message;
@@ -269,52 +202,27 @@ impl H264Header {
         return Err(Stop::Malformed);
       }
     }
-    self.sample_unit(record, start, passed, unit_header, chroma)
+    self.sample_unit(record, unit)
   }
 
-  /// Holds the unit at `start` of `unit_header`, a parameter set or the access unit's first SEI NAL unit, whole, its
-  /// header byte judged and the first `passed` bytes passed over, and reads it.
-  fn sample_unit<'bytes>(
-    &mut self,
-    record: &mut Record<'bytes>,
-    start: ByteReader<'bytes>,
-    passed: usize,
-    unit_header: UnitHeader,
-    chroma: Chroma,
-  ) -> Result<(), Stop> {
-    // The reader stays after the header, which counts as examined once if the call waits for the rest of the unit.
-    let mut held = start.clone();
-    let unit = match held.take(self.remaining) {
-      Ok(unit) => unit,
-      Err(error) => {
-        self.judged = Some(unit_header);
-        return Err(waited(record, start, passed, Stop::from(error)));
-      }
-    };
-    record.reader = held;
-    (self.remaining, self.judged) = (0, None);
-    self.sets.warnings.header(unit_header);
+  /// Holds `unit`, a parameter set or the access unit's first SEI NAL unit, whole, its header judged, and reads it.
+  fn sample_unit<'bytes>(&mut self, record: &mut Record<'bytes>, unit: Unit<'bytes, UnitHeader>) -> Result<(), Stop> {
+    let unit_header = unit.header;
+    let payload = self.held_payload(record, unit, 0)?;
+    self.note(unit_header);
     self
-      .keep(unit, unit_header, Ending::Whole, chroma)
+      .keep_unit(payload, unit_header, Ending::Whole)
       .map_err(|_| Stop::Malformed)?;
     (self.message, self.resume) = (MessageScan::default(), record.resume_offset());
     Ok(())
   }
 
-  /// Reads `unit`, whose header the walk judged, `unit_header`, from its payload after that header, which it reads no
-  /// more, its bytes ending as `ending` says: a parameter set, which it keeps with a sequence parameter set's RBSP, or
-  /// counts where the storage is full, a sequence parameter set after the buffering-period message compared then, once
-  /// (`Activation::compare`), a malformed set kept as read and stopping the walk; or the access unit's first SEI NAL
-  /// unit, scanned on after the bytes that a sample's walk scanned, whose first message the walk judges and the
-  /// activation notes.
-  pub(super) fn keep(
-    &mut self,
-    unit: &[u8],
-    unit_header: UnitHeader,
-    ending: Ending,
-    chroma: Chroma,
-  ) -> Result<(), Halt> {
-    let payload = unit.get(UNIT_HEADER_BYTES..).unwrap_or_default();
+  /// Reads `payload`, that of a unit whose header the walk judged, `unit_header`, its bytes ending as `ending` says: a
+  /// parameter set, which it keeps with a sequence parameter set's RBSP, or counts where the storage is full, a
+  /// sequence parameter set after the buffering-period message compared then, once (`Activation::compare`), a malformed
+  /// set kept as read and stopping the walk; or the access unit's first SEI NAL unit, scanned on after the bytes that a
+  /// sample's walk scanned, whose first message the walk judges and the activation notes.
+  pub(super) fn keep_unit(&mut self, payload: &[u8], unit_header: UnitHeader, ending: Ending) -> Result<(), Halt> {
     let reference = unit_header.reference;
     if unit_header.kind == Kind::SequenceParameterSet {
       let (fields, result) = read_sequence(payload, reference, ending);
@@ -332,6 +240,11 @@ impl H264Header {
       Ok(())
     } else {
       let own = self.sets.chroma;
+      // The chroma formats of the record's sets, which a sample's picture parameter set may name.
+      let chroma = match self.format {
+        Some(Format::LengthPrefixed { record, .. }) => record,
+        _ => Chroma::default(),
+      };
       let (fields, result) = read_picture(payload, reference, ending, |identifier| {
         own.of(identifier).or_else(|| chroma.of(identifier))
       });

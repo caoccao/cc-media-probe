@@ -15,27 +15,27 @@
 * limitations under the License.
 */
 
-//! What a configuration record holds, read again from its bytes as far as the parser read it: the header of each array,
-//! the first parameter sets of each kind, as many as the details keep, the others counted, and the two messages of its
-//! SEI NAL units; each list reserved once, whole and charged to the retained data (the maintainer's choices at plan
-//! Phase 4, task 9).
+//! What an H.265 stream's header was read from, as the details list it: the header of each array of its configuration
+//! record, the first parameter sets of each kind, as many as the details keep, the others counted, and the two messages
+//! of its SEI NAL units, those of the record first, read again from its bytes as far as the parser read it, then those
+//! of the stream's own data, which the walk kept, alone where it passed the end of a sequence before its first slice;
+//! each list reserved once, whole and charged to the retained data (the maintainer's choices at plan Phase 4, task 9).
 
-use super::constants::{
-  ARRAY_BYTES, MESSAGES_DISAGREE, RECORD_FIXED_BYTES, SUPPLEMENTAL_MESSAGE, TEMPORAL_IDENTIFIER, UNIT_HEADER_BYTES,
-};
+use super::activation::Source;
+use super::constants::{ARRAY_BYTES, RECORD_FIXED_BYTES, SUPPLEMENTAL_MESSAGE, TEMPORAL_IDENTIFIER, UNIT_HEADER_BYTES};
 use super::message::Messages;
-use super::normalized::{mastering_display, picture_findings, set_fields, video_findings};
 use super::parser::H265Header;
-use super::picture::{Picture, picture};
+use super::picture::Picture;
 use super::record::array_header;
-use super::sequence::{Sequence, sequence};
+use super::sequence::Sequence;
+use super::storage::{KeptSet, TakeSets, read_set};
 use super::unit::{Kind, UnitHeader, header};
-use super::video::{Video, video};
+use super::video::Video;
 use crate::Limit;
 use crate::codecs::CodecFinding;
 use crate::codecs::reading::reserved;
 use crate::codecs::video::parameter_sets::agreement::add;
-use crate::codecs::video::parameter_sets::rbsp::{Ending, Rbsp};
+use crate::codecs::video::parameter_sets::rbsp::Ending;
 use crate::details::h265::constants::{MOST_PICTURE_SETS, MOST_SEQUENCE_SETS, MOST_VIDEO_SETS};
 use crate::details::h265::{H265ConfigurationArrayValues, H265Values};
 use crate::details::{
@@ -46,7 +46,7 @@ use crate::input::Budget;
 use crate::utilities::ByteReader;
 
 /// One entry of a record, in its order.
-enum Entry<'bytes> {
+pub(super) enum Entry<'bytes> {
   /// The header of an array.
   Array(H265ConfigurationArrayValues),
   /// A NAL unit, its header and its payload.
@@ -54,7 +54,7 @@ enum Entry<'bytes> {
 }
 
 /// The entries of a record that the parser read, in their order, with the set that it found malformed, where one was.
-struct Entries<'bytes> {
+pub(super) struct Entries<'bytes> {
   reader: ByteReader<'bytes>,
   /// The arrays whose headers are still to give.
   arrays: u8,
@@ -66,7 +66,7 @@ struct Entries<'bytes> {
 
 impl<'bytes> Entries<'bytes> {
   /// The entries of `header`'s record, `bytes`.
-  fn of(header: &H265Header, bytes: &'bytes [u8]) -> Self {
+  pub(super) fn of(header: &H265Header, bytes: &'bytes [u8]) -> Self {
     let fixed = bytes.get(RECORD_FIXED_BYTES..).unwrap_or_default();
     Self {
       reader: ByteReader::new(fixed),
@@ -101,9 +101,9 @@ impl<'bytes> Iterator for Entries<'bytes> {
   }
 }
 
-/// What a record holds, as the details list it.
+/// What a header was read from, as the details list it.
 pub(super) struct Contents {
-  /// The headers of the arrays.
+  /// The headers of the record's arrays.
   pub(super) arrays: Vec<H265ConfigurationArrayDetails>,
   /// The video parameter sets kept.
   pub(super) videos: Vec<H265VideoParameterSetDetails>,
@@ -111,115 +111,170 @@ pub(super) struct Contents {
   pub(super) sequences: Vec<H265SequenceParameterSetDetails>,
   /// The picture parameter sets kept.
   pub(super) pictures: Vec<H265PictureParameterSetDetails>,
-  /// The sets that are not kept.
+  /// The sets that are not kept, and the other counts.
   pub(super) values: H265Values,
   /// The two messages.
   pub(super) messages: Messages,
+  /// The findings of the units, of the sets and of the messages, each once.
+  pub(super) findings: Vec<CodecFinding>,
+  /// Where the sets being taken were read.
+  origin: H265ParameterSetOrigin,
 }
 
-/// `count` as the details state it: none where nothing was omitted.
-fn omitted(count: usize, most: usize) -> Option<u32> {
-  let omitted = u32::try_from(count.saturating_sub(most)).unwrap_or(u32::MAX);
-  (omitted > 0).then_some(omitted)
+/// The sets counted without being kept: those of the `read` sets that a source holds beyond `most`, with the `omitted`
+/// that its walk counted; none where nothing was.
+fn omitted(read: usize, most: usize, omitted: u32) -> Option<u32> {
+  let beyond = u32::try_from(read.saturating_sub(most)).unwrap_or(u32::MAX);
+  Some(beyond.saturating_add(omitted)).filter(|&count| count > 0)
+}
+
+/// A list with room for the sets that the source holds, as many as the details keep.
+fn room<Item: 'static>(read: usize, most: usize, budget: &mut Budget) -> Result<Vec<Item>, Limit> {
+  reserved(read.min(most), budget)
 }
 
 impl Contents {
-  /// What the record of `header`, `bytes`, holds as far as the parser read it, and the findings of its units, of the
-  /// header of a set too short to hold one, and of the messages kept.
-  pub(super) fn read(
-    header: &H265Header,
-    bytes: &[u8],
-    findings: &mut Vec<CodecFinding>,
-    budget: &mut Budget,
-  ) -> Result<Self, Limit> {
-    let entries = || Entries::of(header, bytes);
-    let count = |wanted: Kind| {
+  /// What `source` holds, with the findings of its units, of the header of a set of the record too short to hold one,
+  /// and of the messages kept.
+  pub(super) fn read(source: &Source<'_>, budget: &mut Budget) -> Result<Self, Limit> {
+    let entries = || {
+      source
+        .record
+        .into_iter()
+        .flat_map(|(header, bytes)| Entries::of(header, bytes))
+    };
+    let recorded = |wanted: Kind| {
       entries()
         .filter(|entry| matches!(entry, Entry::Unit(unit, _) if unit.kind() == wanted))
         .count()
     };
-    let (videos, sequences, pictures) = (count(Kind::Video), count(Kind::Sequence), count(Kind::Picture));
+    let own = source.walk.map(|walk| &walk.sets);
+    let kept = own.map_or((0, 0, 0), |sets| {
+      (
+        sets.videos.sets().len(),
+        sets.sequences.sets().len(),
+        sets.pictures.sets().len(),
+      )
+    });
+    let counted = own.map_or((0, 0, 0), |sets| {
+      (sets.videos.omitted, sets.sequences.omitted, sets.pictures.omitted)
+    });
+    let (videos, sequences, pictures) = (
+      recorded(Kind::Video).saturating_add(kept.0),
+      recorded(Kind::Sequence).saturating_add(kept.1),
+      recorded(Kind::Picture).saturating_add(kept.2),
+    );
+    let arrays = source.record.map_or(0, |(header, _)| header.arrays);
+    let unread_bytes = source.record.map_or(0, |(header, _)| header.unread_bytes);
+    let slices = source.walk.map_or(0, |walk| walk.slices);
     let mut contents = Self {
-      arrays: reserved(usize::from(header.arrays), budget)?,
-      videos: reserved(videos.min(MOST_VIDEO_SETS), budget)?,
-      sequences: reserved(sequences.min(MOST_SEQUENCE_SETS), budget)?,
-      pictures: reserved(pictures.min(MOST_PICTURE_SETS), budget)?,
+      arrays: reserved(usize::from(arrays), budget)?,
+      videos: room(videos, MOST_VIDEO_SETS, budget)?,
+      sequences: room(sequences, MOST_SEQUENCE_SETS, budget)?,
+      pictures: room(pictures, MOST_PICTURE_SETS, budget)?,
       values: H265Values {
-        omitted_video_parameter_sets: omitted(videos, MOST_VIDEO_SETS),
-        omitted_sequence_parameter_sets: omitted(sequences, MOST_SEQUENCE_SETS),
-        omitted_picture_parameter_sets: omitted(pictures, MOST_PICTURE_SETS),
-        unread_bytes: (header.unread_bytes > 0).then_some(header.unread_bytes),
+        omitted_video_parameter_sets: omitted(videos, MOST_VIDEO_SETS, counted.0),
+        omitted_sequence_parameter_sets: omitted(sequences, MOST_SEQUENCE_SETS, counted.1),
+        omitted_picture_parameter_sets: omitted(pictures, MOST_PICTURE_SETS, counted.2),
+        slices_passed_over: Some(slices).filter(|&slices| slices > 0),
+        unread_bytes: Some(unread_bytes).filter(|&count| count > 0),
       },
       messages: Messages::default(),
+      findings: Vec::new(),
+      origin: H265ParameterSetOrigin::ConfigurationRecord,
     };
     for entry in entries() {
       match entry {
-        Entry::Array(array) => {
-          contents.arrays.push(H265ConfigurationArrayDetails::new(array));
-        }
-        Entry::Unit(unit, payload) => contents.keep(unit, payload, findings),
+        Entry::Array(array) => contents.arrays.push(H265ConfigurationArrayDetails::new(array)),
+        Entry::Unit(unit, payload) => contents.take(unit, payload),
       }
     }
-    if header.short.is_some_and(UnitHeader::forbidden_temporal) {
-      add(findings, TEMPORAL_IDENTIFIER);
+    let short = source.record.and_then(|(header, _)| header.short);
+    if short.is_some_and(UnitHeader::forbidden_temporal) {
+      contents.add(TEMPORAL_IDENTIFIER);
     }
-    if contents.messages.disagree {
-      add(findings, MESSAGES_DISAGREE);
+    if let Some(walk) = source.walk {
+      contents.walked(walk);
     }
-    if let Some(display) = &contents.messages.display {
-      mastering_display(display, &mut |finding| add(findings, finding));
-    }
+    contents.judge_messages();
     Ok(contents)
   }
 
-  /// Keeps what the unit of `unit` and `payload` gives, a set only while its list has room, with the findings of its
-  /// header, of its messages, and of a set's fields, kept or counted.
-  fn keep(&mut self, unit: UnitHeader, payload: &[u8], findings: &mut Vec<CodecFinding>) {
+  /// Adds the findings of the messages held.
+  fn judge_messages(&mut self) {
+    let messages = self.messages;
+    messages.findings(&mut |finding| self.add(finding));
+  }
+
+  /// Adds `finding` once.
+  pub(super) fn add(&mut self, finding: CodecFinding) {
+    add(&mut self.findings, finding);
+  }
+
+  /// Takes what the record's unit of `unit` and `payload` gives, with the findings of its header and of its messages.
+  fn take(&mut self, unit: UnitHeader, payload: &[u8]) {
     if unit.forbidden_temporal() {
-      add(findings, TEMPORAL_IDENTIFIER);
+      self.add(TEMPORAL_IDENTIFIER);
     }
-    let mut rbsp = Rbsp::new(payload, Ending::Whole);
-    let origin = H265ParameterSetOrigin::ConfigurationRecord;
+    if unit.kind() == Kind::Supplemental && self.messages.read(payload).is_err() {
+      self.add(SUPPLEMENTAL_MESSAGE);
+    }
     // A malformed set, the last that the parser read, gives the fields before its fault.
-    match unit.kind() {
-      Kind::Video => {
-        let mut fields = Video::default();
-        let _ = video(&mut rbsp, &mut fields);
-        video_findings(&fields, findings);
-        if self.videos.len() < MOST_VIDEO_SETS {
-          self
-            .videos
-            .push(H265VideoParameterSetDetails::new(fields.with_origin(origin)));
-        }
-      }
-      Kind::Sequence => {
-        let mut fields = Sequence::default();
-        let _ = sequence(&mut rbsp, &mut fields);
-        // The findings alone: the mapping derives the fields again, one set at a time, so that no list of them takes
-        // memory that the budget does not see (the review of revision 247).
-        set_fields(&fields, &mut |finding| add(findings, finding));
-        if self.sequences.len() < MOST_SEQUENCE_SETS {
-          self
-            .sequences
-            .push(H265SequenceParameterSetDetails::new(fields.with_origin(origin)));
-        }
-      }
-      Kind::Picture => {
-        let mut fields = Picture::default();
-        let _ = picture(&mut rbsp, &mut fields);
-        picture_findings(&fields, findings);
-        if self.pictures.len() < MOST_PICTURE_SETS {
-          self
-            .pictures
-            .push(H265PictureParameterSetDetails::new(fields.with_origin(origin)));
-        }
-      }
-      Kind::Supplemental => {
-        if self.messages.read(payload).is_err() {
-          add(findings, SUPPLEMENTAL_MESSAGE);
-        }
-      }
-      Kind::Other => {}
+    let _ = read_set(unit, payload, Ending::Whole, self);
+  }
+
+  /// Takes what the walk of the stream's own data kept, with the findings that it noted.
+  fn walked(&mut self, walk: &H265Header) {
+    self.origin = H265ParameterSetOrigin::Sample;
+    let sets = &walk.sets;
+    sets.videos.sets().iter().for_each(|set| self.video(set));
+    sets.sequences.sets().iter().for_each(|set| self.sequence(set));
+    sets
+      .pictures
+      .sets()
+      .iter()
+      .for_each(|kept| self.picture(&kept.set, kept.temporal));
+    sets.findings().for_each(|finding| self.add(finding));
+    if let Some(ended) = &walk.ended_messages {
+      // The record's messages and the stream's before the end of their pictures give way, and their findings stand.
+      self.messages.join(ended);
+      self.judge_messages();
+      self.messages = walk.messages;
+    } else {
+      self.messages.join(&walk.messages);
     }
+  }
+}
+
+/// Adds `item` to `list` where it has room for it, `most` items at most.
+fn within<Item>(list: &mut Vec<Item>, most: usize, item: Item) {
+  if list.len() < most {
+    list.push(item);
+  }
+}
+
+impl Contents {
+  /// Where `set` was read, its findings given, kept or not.
+  fn judged(&mut self, set: &impl KeptSet) -> H265ParameterSetOrigin {
+    set.findings(&mut |finding| self.add(finding));
+    self.origin.clone()
+  }
+}
+
+/// The details keep a set while their list has room, with the findings of its fields, kept or not.
+impl TakeSets for Contents {
+  fn video(&mut self, set: &Video) {
+    let details = H265VideoParameterSetDetails::new(set.with_origin(self.judged(set)));
+    within(&mut self.videos, MOST_VIDEO_SETS, details);
+  }
+
+  fn sequence(&mut self, set: &Sequence) {
+    let details = H265SequenceParameterSetDetails::new(set.with_origin(self.judged(set)));
+    within(&mut self.sequences, MOST_SEQUENCE_SETS, details);
+  }
+
+  fn picture(&mut self, set: &Picture, _temporal: u8) {
+    let details = H265PictureParameterSetDetails::new(set.with_origin(self.judged(set)));
+    within(&mut self.pictures, MOST_PICTURE_SETS, details);
   }
 }

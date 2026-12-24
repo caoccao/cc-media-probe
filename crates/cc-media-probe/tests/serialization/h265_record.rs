@@ -181,8 +181,14 @@ fn a_record_of_another_version_is_not_compared_with_its_sets() {
     ),
     ("picture_parameter_sets", json!([picture()])),
     ("unread_bytes", json!("1")),
+    // The case of the review of revision 260: a reader that stopped at the version walked no sample.
+    ("activation", json!({ "picture_parameter_set_identifier": "0" })),
   ] {
-    let more = joined(alone.clone(), &json!({ name: value }));
+    let mut more = joined(alone.clone(), &json!({ name: value }));
+    if name == "sequence_parameter_sets" {
+      // The set of a sample shows a walk, which reached its first slice where the header is parsed.
+      more["activation"] = json!({ "picture_parameter_set_identifier": "0" });
+    }
     assert!(!reads(&unsupported, &more) && reads(&parsed(), &more), "{name}");
     // A bare version 1 holds none of them.
     let known = json!({ "configuration_record": { "configuration_version": 1 }, name: more[name] });
@@ -214,8 +220,10 @@ fn a_record_without_its_version_is_refused() {
       &members,
     )
   };
-  assert!(reads(&parsed(), &own(json!({}))));
-  assert!(!reads(&parsed(), &own(json!({ "configuration_record": {} }))));
+  let activation = json!({ "picture_parameter_set_identifier": "0" });
+  assert!(reads(&parsed(), &own(json!({ "activation": activation }))));
+  let beside = json!({ "activation": activation, "configuration_record": {} });
+  assert!(!reads(&parsed(), &own(beside)));
   let version = json!({ "configuration_version": 1 });
   assert!(serde_json::from_value::<H265ConfigurationRecordDetails>(version).is_ok());
 }
@@ -231,12 +239,14 @@ fn the_records_sets_come_before_the_streams_own() {
   ] {
     let mut details = whole(&sequence());
     details["configuration_arrays"][place]["number_of_units"] = json!(2);
+    // The walk that read sets of the stream's own data reached its first slice, whose link no set answers.
+    details["activation"] = json!({ "picture_parameter_set_identifier": "9" });
     let own = sampled(set.clone());
     details[list] = json!([set, set, own, own]);
-    assert!(reads(&parsed(), &details), "{list}");
+    assert!(reads(&malformed(), &details), "{list}");
     for order in [json!([own, set]), json!([set, own, set]), json!([own, set, own])] {
       details[list] = order;
-      assert!(!reads(&parsed(), &details), "{list}");
+      assert!(!reads(&malformed(), &details), "{list}");
     }
   }
 }

@@ -20,10 +20,13 @@
 //! come, and the pool that keeps the RBSP of the sequence parameter sets for their comparison.
 
 use super::super::Format;
+use super::super::parser::Binding;
 use super::builders::{
-  coded_slice, delimiter, message, plain_sequence, sequence_unit, slice, slice_extension, user_data,
+  coded_slice, delimiter, joined, message, plain_sequence, sequence_unit, slice, slice_extension, user_data,
 };
-use super::support::{Payload, baseline_picture, byte_stream, codes, details, offered, packet, prefixed, unit, units};
+use super::support::{
+  Payload, baseline_picture, byte_stream, codes, details, offered, packet, prefixed, record, unit, units,
+};
 use crate::codecs::{Assembled, Framing};
 
 /// A picture parameter set NAL unit `identifier` that names sequence parameter set `sequence`.
@@ -278,9 +281,33 @@ fn the_damage_names_the_identifiers_of_the_sets_read() {
     .unwrap()
     .description();
   assert!(
-    message.ends_with("; sequence parameter sets read: 0; picture parameter sets read: 2, others beyond 255"),
+    message.ends_with("; sequence parameter sets read: 0; picture parameter sets read: 2, 300"),
     "{message}"
   );
+}
+
+#[test]
+fn the_damage_names_the_same_identifiers_whichever_holds_the_sets() {
+  // The review of revision 262: 32 picture parameter sets of identifier 0 kept, then nine beyond 255, of which eight
+  // have a place, the first read, wherever the record's sets end.
+  let set = sequence_unit(3, &plain_sequence(0, 100, 40, 120));
+  let far = (256..=264).rev().map(|identifier| picture(identifier, 0));
+  let sets: Vec<Vec<u8>> = std::iter::repeat_n(picture(0, 0), 32).chain(far).collect();
+  let sets: Vec<&[u8]> = sets.iter().map(Vec::as_slice).collect();
+  let first = slice(70);
+  for held in [0, 1, 5, 31, 32, 36] {
+    let (recorded, own) = sets.split_at(held);
+    let record = record(100, 0, 40, (&[&set], recorded), &[]);
+    let sample = prefixed(4, &[own, &[&first]].concat());
+    let (state, mapped) = joined(Binding::SamplesToo, &record, Some(&sample));
+    assert_eq!(state, Assembled::Malformed, "{held}");
+    let messages: Vec<_> = mapped.findings.iter().map(|finding| finding.description().2).collect();
+    let names = "picture parameter sets read: 0, 257, 258, 259, 260, 261, 262, 263, 264, others beyond 255";
+    assert!(
+      messages.iter().any(|message| message.ends_with(names)),
+      "{held}: {messages:?}"
+    );
+  }
 }
 
 #[test]

@@ -84,6 +84,7 @@ no_struct_literal! {
   H265PictureParameterSetDetails,
   H265MasteringDisplayDetails,
   H265ContentLightLevelDetails,
+  H265ActivationDetails,
   ObservedBound,
   StoredValue::<bool>,
   UnrecognizedDetails::<cc_media_probe::details::FormatDetails>,

@@ -229,6 +229,7 @@ impl H264Header {
     entry: Entry,
     rest: usize,
   ) -> Result<Unit<'bytes, UnitHeader>, Stop> {
-    self.unit_entry(record, (fewest_unit(entry), rest), |bytes| entry.header(bytes))
+    let fewest = (fewest_unit(entry), rest);
+    self.unit_entry(record, RECORD_LENGTH_BYTES, fewest, |bytes| entry.header(bytes))
   }
 }

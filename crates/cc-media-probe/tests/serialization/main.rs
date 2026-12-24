@@ -83,6 +83,8 @@ mod h264_versions;
 #[cfg(test)]
 mod h265;
 #[cfg(test)]
+mod h265_activation;
+#[cfg(test)]
 mod h265_record;
 #[cfg(test)]
 mod identities;

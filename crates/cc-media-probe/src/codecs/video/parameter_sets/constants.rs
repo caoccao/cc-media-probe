@@ -21,6 +21,11 @@
 
 /// The zero bytes of a start code prefix, `0x000001`, before its 1 (section B.1.1).
 pub(crate) const PREFIX_ZEROS: u8 = 2;
+/// The last byte of a start code prefix.
+pub(crate) const PREFIX_ONE: u8 = 1;
+/// The zero bytes of `0x000000`, which ends a NAL unit, after which only `trailing_zero_8bits` come before the next
+/// start code prefix (sections 7.4.1, B.1.1 and B.2).
+pub(crate) const UNIT_END_ZEROS: u8 = 3;
 /// The byte that may not follow two zero bytes within a NAL unit, `0x000002` (section 7.4.1).
 pub(crate) const FORBIDDEN_AFTER_ZEROS: u8 = 2;
 /// `emulation_prevention_three_byte`, after two zero bytes within a NAL unit (section 7.4.1).
@@ -34,6 +39,29 @@ pub(crate) const RECORD_LENGTH_BYTES: usize = 2;
 /// The most bytes of a field that a walk keeps as they come: a sample's length before a NAL unit, of
 /// `lengthSizeMinusOne` + 1 bytes.
 pub(crate) const MOST_FIELD_BYTES: usize = 4;
+/// The identifiers of a parameter set that `Identifiers` tells apart, 0 to 255, those of an H.264 picture parameter set
+/// (ITU-T H.264, section 7.4.2.2), those of every other kind among them.
+pub(crate) const LISTED_IDENTIFIERS: u32 = 256;
+/// The words of 64 bits that hold one bit for each of them.
+pub(crate) const IDENTIFIER_WORDS: usize = 4;
+/// The identifiers beyond those that `Identifiers` keeps as they are, which break the range of every kind of set.
+pub(crate) const UNLISTED_IDENTIFIERS: usize = 8;
+/// The start of a damaged activation's message where the first slice names a picture parameter set that no set has.
+pub(crate) const ACTIVATION_SLICE: &str = "the first slice names picture parameter set";
+/// The start of a damaged activation's message where the first slice's picture parameter set names a sequence
+/// parameter set that no set has.
+pub(crate) const ACTIVATION_PICTURE: &str = "the first slice's picture parameter set names sequence parameter set";
+/// The part of a damaged activation's message after an identifier that no set has.
+pub(crate) const ACTIVATION_UNANSWERED: &str = "which no parameter set read before it has";
+/// The label of the identifiers of the sequence parameter sets read, in a damaged activation's message.
+pub(crate) const SEQUENCE_SETS_READ: &str = "sequence parameter sets read";
+/// The label of the identifiers of the picture parameter sets read, in a damaged activation's message.
+pub(crate) const PICTURE_SETS_READ: &str = "picture parameter sets read";
+/// What a finding's message lists where no set was read.
+pub(crate) const IDENTIFIERS_NONE: &str = "none";
+/// What a finding's message lists for the identifiers beyond 255 of the sets read after the first eight, and for one
+/// not known.
+pub(crate) const IDENTIFIERS_BEYOND: &str = "others beyond 255";
 /// The separator of the names that a finding's message lists.
 pub(crate) const LIST_SEPARATOR: &str = ", ";
 /// The names of the normalized fields that the candidates can disagree on, in the order of the finding's bits.

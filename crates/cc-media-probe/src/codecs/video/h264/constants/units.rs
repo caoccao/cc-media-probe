@@ -28,8 +28,6 @@ use crate::utilities::{Crc32Parameters, EBML_CRC};
 pub(crate) const CHARGE: usize = 53_248;
 /// The picture parameter set identifiers, 0 to 255 (section 7.4.2.2).
 pub(crate) const PICTURE_IDENTIFIERS: u32 = 256;
-/// The words of 64 bits that hold one bit for each picture parameter set identifier.
-pub(crate) const IDENTIFIER_WORDS: usize = 4;
 
 /// The bits of `forbidden_zero_bit`, `nal_ref_idc` and `nal_unit_type` after it in the NAL unit header (section 7.3.1).
 pub(crate) const UNIT_TYPE_BITS: u32 = 5;
@@ -122,11 +120,6 @@ pub(crate) const EXTENSION_UNIT_TYPES: std::ops::RangeInclusive<u8> = 20..=23;
 /// slice data partitions, and 20 to 23, the coded slice extensions and the types reserved beside them in Annexes H and
 /// I, of which a primary coded picture is made.
 pub(crate) const PICTURE_UNIT_TYPES: [std::ops::RangeInclusive<u8>; 2] = [1..=5, EXTENSION_UNIT_TYPES];
-/// The last byte of a start code prefix.
-pub(crate) const PREFIX_ONE: u8 = 1;
-/// The zero bytes of `0x000000`, which ends a NAL unit, after which only `trailing_zero_8bits` come before the next
-/// start code prefix (sections 7.4.1, B.1.1 and B.2).
-pub(crate) const UNIT_END_ZEROS: u8 = 3;
 
 /// The fewest bytes of a coded slice's NAL unit that hold the first three fields of its header, of one bit each at
 /// their fewest, before the stop bit of a unit that ends there: its header and one byte (sections 7.3.3 and 9.1).

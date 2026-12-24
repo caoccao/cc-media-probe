@@ -16,93 +16,134 @@
 */
 
 //! The details and the normalized fields of an H.265 header, and its findings (field guide section 5.1; `api.md`
-//! section 11.6): the sequence parameter sets give the fields on which every one that the first picture could activate
-//! agrees, the last of each identifier a candidate, once the record alone holds them and all of them were kept,
-//! whatever video or picture parameter set was not (the maintainer's choice at the review of revision 250); the
-//! configuration record declares the profile, the tier, the level, the bit depth and the chroma format where the sets
-//! establish none, but no tier and no level that the specification forbids beside the sets' own; and the first message
-//! of each of the two kinds gives the mastering display and the content light level. A malformed header gives no field,
-//! and each finding is given once.
+//! section 11.6): the primary set, which the first slice establishes, gives the fields whatever the other candidates
+//! say; while it is unknown, so do the sequence parameter sets where every one that the first picture could activate
+//! agrees, the last of each identifier a candidate, once the probe read all of them and kept them, whatever video or
+//! picture parameter set was not (the maintainer's choice at the review of revision 250); the configuration record
+//! declares the profile, the tier, the level, the bit depth and the chroma format where the sets establish none, but no
+//! tier and no level that the specification forbids beside the sets' own; and the first message of each of the two
+//! kinds, those of the record first unless the end of a sequence came after them, gives the mastering display and the
+//! content light level. A malformed header gives no field, a damaged stream among them, and each finding is given once.
 
+use super::activation::{Resolution, Source, read_identifiers, resolve};
 use super::conformance::beside;
 use super::constants::{
-  FIVE_ONES, FORBIDDEN_LENGTH_SIZE, FOUR_ONES, OMITTED_SETS, RECORD_LENGTH_SIZE, RECORD_RESERVED, RECORD_UNREAD_BYTES,
-  SIX_ONES,
+  FIVE_ONES, FORBIDDEN_LENGTH_SIZE, FOUR_ONES, IDENTIFIER, OMITTED_SETS, PICTURE_IDENTIFIERS, RECORD_LENGTH_SIZE,
+  RECORD_RESERVED, RECORD_UNREAD_BYTES, SIX_ONES, SLICES_PASSED_OVER, TEMPORAL_IDENTIFIER, VIDEO_SET_DISAGREES,
+  VIDEO_SET_MISSING,
 };
 use super::contents::Contents;
 use super::declared::declared_values;
 use super::finding::H265Finding;
 use super::normalized::{content_light_level, mastering_display, set_fields};
-use super::parser::{Binding, Format, H265Header};
+use super::parser::H265Header;
 use crate::Limit;
 use crate::codecs::reading::{BuildDetails, Mapped};
 use crate::codecs::video::parameter_sets::agreement::{DeclaredValues, add, agreed_fields, joined};
 use crate::codecs::{Assembled, AudioHeader, CodecFinding, VideoHeader};
 use crate::details::h265::H265ConfigurationRecordValues;
 use crate::details::{
-  CodecDetails, H265ConfigurationRecordDetails, H265ContentLightLevelDetails, H265Details, H265MasteringDisplayDetails,
-  H265SequenceParameterSetDetails,
+  CodecDetails, H265ActivationDetails, H265ConfigurationRecordDetails, H265ContentLightLevelDetails, H265Details,
+  H265MasteringDisplayDetails, H265SequenceParameterSetDetails,
 };
 use crate::input::Budget;
 
-/// The details of `header`, read again from its record, `bytes`, its normalized fields, and its findings.
-pub(super) fn mapped(
-  header: &H265Header,
+/// The mapping of `source`, whose header ended as `ending` and whose first picture's activation resolved as
+/// `resolution` says.
+pub(super) fn source_mapped(
+  source: &Source<'_>,
+  resolution: &Resolution,
   ending: &Assembled<H265Header, ()>,
-  bytes: &[u8],
   budget: &mut Budget,
 ) -> Result<Mapped, Limit> {
-  let mut findings = Vec::new();
-  let contents = Contents::read(header, bytes, &mut findings, budget)?;
+  let mut contents = Contents::read(source, budget)?;
   let mut video = VideoHeader::default();
   if *ending == Assembled::UnsupportedVersion {
-    findings = vec![CodecFinding::ConfigurationVersionUnsupported];
+    contents.findings = vec![CodecFinding::ConfigurationVersionUnsupported];
   } else {
-    record_findings(header, &mut findings);
-    let declared = declared_values(&header.record, &mut |finding| add(&mut findings, finding));
-    let values = &contents.values;
-    let omitted = [
-      values.omitted_video_parameter_sets,
-      values.omitted_sequence_parameter_sets,
-      values.omitted_picture_parameter_sets,
-    ];
-    if omitted.iter().any(Option::is_some) {
-      findings.push(OMITTED_SETS);
+    let mut declared = DeclaredValues::default();
+    if let Some((record, _)) = source.record {
+      record_findings(record, &mut contents.findings);
+      declared = declared_values(&record.record, &mut |finding| contents.add(finding));
     }
-    if matches!(ending, Assembled::Parsed(_)) {
-      video = normalized(header, &contents, declared, &mut findings, budget)?;
+    activation_findings(source, resolution, &mut contents);
+    if matches!(ending, Assembled::Parsed(_)) && resolution.damage.is_none() {
+      video = normalized(source, resolution, declared, &mut contents, budget)?;
     }
   }
+  let findings = std::mem::take(&mut contents.findings);
   Ok(Mapped {
     audio: AudioHeader::default(),
     video,
-    details: details(header, contents),
+    details: details(source, resolution, contents),
     findings,
   })
 }
 
+/// The findings of the walk's counts and of the first picture's activation.
+fn activation_findings(source: &Source<'_>, resolution: &Resolution, contents: &mut Contents) {
+  let values = &contents.values;
+  let omitted = [
+    values.omitted_video_parameter_sets,
+    values.omitted_sequence_parameter_sets,
+    values.omitted_picture_parameter_sets,
+  ];
+  let passed_over = values.slices_passed_over.is_some();
+  if omitted.iter().any(Option::is_some) {
+    contents.add(OMITTED_SETS);
+  }
+  if passed_over {
+    contents.add(SLICES_PASSED_OVER);
+  }
+  let named = source.walk.and_then(|walk| walk.activation.picture);
+  if named.is_some_and(|picture| picture >= PICTURE_IDENTIFIERS) {
+    contents.add(IDENTIFIER);
+  }
+  if resolution.temporal_forbidden {
+    contents.add(TEMPORAL_IDENTIFIER);
+  }
+  if resolution.video_missing {
+    contents.add(VIDEO_SET_MISSING);
+  }
+  if resolution.video_disagrees {
+    contents.add(VIDEO_SET_DISAGREES);
+  }
+  if let Some(damage) = resolution.damage {
+    let (sequences, pictures) = read_identifiers(source);
+    contents.add(CodecFinding::H265(H265Finding::Damaged {
+      damage,
+      sequences,
+      pictures,
+    }));
+  }
+}
+
 /// The normalized fields of a parsed header.
 fn normalized(
-  header: &H265Header,
-  contents: &Contents,
+  source: &Source<'_>,
+  resolution: &Resolution,
   declared: DeclaredValues,
-  findings: &mut Vec<CodecFinding>,
+  contents: &mut Contents,
   budget: &mut Budget,
 ) -> Result<VideoHeader, Limit> {
-  let record_only = header.format == Some(Format::ConfigurationRecord(Binding::RecordOnly));
-  let candidates = if record_only && contents.values.omitted_sequence_parameter_sets.is_none() {
-    let sets = &contents.sequences;
-    // Each set's findings were given where it was read.
+  let sets = &contents.sequences;
+  // Each set's findings were given where it was read.
+  let fields = |set: &H265SequenceParameterSetDetails| set_fields(set.fields(), &mut |_| {});
+  let candidates = if let Some(index) = resolution.primary {
+    sets.get(index).map(fields)
+  } else if source.every_candidate() && contents.values.omitted_sequence_parameter_sets.is_none() {
     let candidates = sets
       .iter()
       .enumerate()
       .filter(|&(index, _)| last_of_identifier(sets, index))
-      .map(|(_, set)| set_fields(set.fields(), &mut |_| {}));
-    agreed_fields(candidates, findings, |fields| {
+      .map(|(_, set)| fields(set));
+    agreed_fields(candidates, &mut contents.findings, |fields| {
       CodecFinding::H265(H265Finding::Disagreement(fields))
     })
   } else {
-    findings.push(CodecFinding::H265(H265Finding::CandidatesMissing));
+    contents
+      .findings
+      .push(CodecFinding::H265(H265Finding::CandidatesMissing));
     None
   };
   let sets = candidates.unwrap_or_default();
@@ -149,25 +190,32 @@ fn record_findings(header: &H265Header, findings: &mut Vec<CodecFinding>) {
   }
 }
 
-/// The details of `header` and what its record holds.
-fn details(header: &H265Header, contents: Contents) -> CodecDetails {
-  let record = Some(header.record)
+/// The details of `source`, whose sets and messages `contents` holds, with what the first slice named and the primary
+/// set that `resolution` established.
+fn details(source: &Source<'_>, resolution: &Resolution, contents: Contents) -> CodecDetails {
+  let record = source
+    .record
+    .map(|(header, _)| header.record)
     .filter(|record| record.configuration_version.is_some())
     .map(H265ConfigurationRecordDetails::new);
+  let named = source.walk.and_then(|walk| walk.activation.picture);
   CodecDetails::H265(H265Details::new(
     contents.values,
     (
       record,
       contents.messages.display.map(H265MasteringDisplayDetails::new),
       contents.messages.light.map(H265ContentLightLevelDetails::new),
+      named.map(H265ActivationDetails::new),
     ),
     (contents.arrays, contents.videos, contents.sequences, contents.pictures),
+    resolution.primary.and_then(|index| u32::try_from(index).ok()),
     Vec::new(),
   ))
 }
 
 impl BuildDetails for H265Header {
   fn details(&self, bytes: &[u8], budget: &mut Budget, _stream: usize) -> Result<CodecDetails, Limit> {
-    Contents::read(self, bytes, &mut Vec::new(), budget).map(|contents| details(self, contents))
+    let source = Source::alone(self, bytes);
+    Contents::read(&source, budget).map(|contents| details(&source, &resolve(&source), contents))
   }
 }

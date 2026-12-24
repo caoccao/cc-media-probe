@@ -25,14 +25,12 @@ use std::fmt::Write;
 
 use super::constants::{
   ACTIVATION_CHANGED, ACTIVATION_DAMAGED_CODE, ACTIVATION_DELAYS, ACTIVATION_DISAGREEING, ACTIVATION_MESSAGE,
-  ACTIVATION_PICTURE, ACTIVATION_SLICE, ACTIVATION_UNANSWERED, CANDIDATES_DISAGREE_CODE, CANDIDATES_DISAGREE_MESSAGE,
-  CANDIDATES_MISSING_CODE, CANDIDATES_MISSING_MESSAGE, IDENTIFIERS_BEYOND, IDENTIFIERS_NONE, PICTURE_SETS_READ,
-  SEQUENCE_SETS_READ,
+  CANDIDATES_DISAGREE_CODE, CANDIDATES_DISAGREE_MESSAGE, CANDIDATES_MISSING_CODE, CANDIDATES_MISSING_MESSAGE,
 };
-use super::identifiers::Identifiers;
 use super::resolution::Damage;
 use crate::codecs::video::parameter_sets::agreement::disagreeing_fields;
-use crate::codecs::video::parameter_sets::constants::LIST_SEPARATOR;
+use crate::codecs::video::parameter_sets::constants::{ACTIVATION_PICTURE, ACTIVATION_SLICE, ACTIVATION_UNANSWERED};
+use crate::codecs::video::parameter_sets::identifiers::{Identifiers, sets_read};
 use crate::diagnostics::Severity;
 
 /// What the activation of the first picture and the agreement of the candidates report.
@@ -82,12 +80,7 @@ impl H264Finding {
           Damage::Changed(identifier) => write!(message, "{ACTIVATION_CHANGED} {identifier}"),
           Damage::Delays(identifier) => write!(message, "{ACTIVATION_DELAYS} {identifier}"),
         };
-        let _ = write!(
-          message,
-          "; {SEQUENCE_SETS_READ}: {}; {PICTURE_SETS_READ}: {}",
-          listed(&sequences),
-          listed(&pictures)
-        );
+        let _ = write!(message, "; {}", sets_read((&sequences, &pictures)));
         (Severity::Error, ACTIVATION_DAMAGED_CODE, Cow::Owned(message))
       }
       H264Finding::Disagreement(fields) => {
@@ -100,18 +93,5 @@ impl H264Finding {
         Cow::Borrowed(CANDIDATES_MISSING_MESSAGE),
       ),
     }
-  }
-}
-
-/// The identifiers of `identifiers`, in ascending order and separated by commas, with any beyond 255 named together.
-fn listed(identifiers: &Identifiers) -> String {
-  let mut names: Vec<String> = identifiers.iter().map(|identifier| identifier.to_string()).collect();
-  if identifiers.has_beyond() {
-    names.push(IDENTIFIERS_BEYOND.to_owned());
-  }
-  if names.is_empty() {
-    IDENTIFIERS_NONE.to_owned()
-  } else {
-    names.join(LIST_SEPARATOR)
   }
 }

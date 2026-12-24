@@ -21,22 +21,22 @@
 //! reading each parameter set before it. As the maintainer chose at plan Phase 4, task 8, the record is the header of a
 //! stream that has one, with the first picture's activation once the container has a sample to read it from
 //! (`combine`), and a byte stream's first access unit is its header, which starts after its first sequence parameter
-//! set.
+//! set, or after the end of a bitstream.
 
 use super::activation::Activation;
-use super::constants::{CHARGE, SEQUENCE_PARAMETER_SET, UNIT_HEADER_BYTES};
+use super::constants::{CHARGE, END_OF_STREAM, SEQUENCE_PARAMETER_SET, UNIT_HEADER_BYTES};
 use super::links::MessageScan;
 use super::sequence::Sequence;
 use super::slice::SliceFields;
 use super::storage::Sets;
 use super::unit::UnitHeader;
-use crate::Limit;
 use crate::codecs::reading::{Fields, Record, Stop};
+use crate::codecs::video::parameter_sets::data_walk::{Beginning, ByteStream, DataWalk};
 use crate::codecs::video::parameter_sets::record::FieldBytes;
+use crate::codecs::video::parameter_sets::source::FromSets;
 use crate::codecs::video::parameter_sets::{built_from_sets, header_of_sets};
 use crate::details::h264::Chroma;
 use crate::details::h264::H264ConfigurationRecordValues;
-use crate::input::Budget;
 
 /// Whether the parameter sets that a stream's first picture can activate sit in its configuration record alone, by its
 /// binding (`api.md` section 11.5; the maintainer's choice at plan Phase 4, task 8).
@@ -119,21 +119,6 @@ pub(crate) enum List {
   Pictures,
 }
 
-/// What a byte stream's walk established of the bytes before its own (`api.md` section 11.5; the reviews of revisions
-/// 227, 230 and 232 of plan Phase 4, task 8).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Beginning {
-  /// Whether the stream's first start code follows other bytes than zero bytes, or its first unit is one that section
-  /// 7.4.1.2.3 places after another, of its access unit or its sequence parameter set, which came before the walk's
-  /// bytes: the walk began within a unit or an access unit, after sets that it could not read, so that its own sets
-  /// need not be every candidate of the first picture.
-  pub(super) within: bool,
-  /// Whether the walk met a unit other than those that section 7.4.1.2.3 places after the first VCL NAL unit of the
-  /// primary coded picture of their access unit, so that the unit that a later one follows lies within the walk's
-  /// bytes, where the stream conforms, and the later one shows nothing of the bytes before them.
-  pub(super) anchored: bool,
-}
-
 /// What the reader of an H.264 header established, and where it is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct H264Header {
@@ -149,7 +134,8 @@ pub(crate) struct H264Header {
   pub(crate) failed: Option<List>,
   /// The parameter sets of the stream's own data.
   pub(crate) sets: Sets,
-  /// The coded slices that a byte stream passed over before its first sequence parameter set.
+  /// The coded slices that a byte stream passed over before its first sequence parameter set, none of a bitstream that
+  /// follows the end of another.
   pub(crate) slices: u32,
   /// What the walk read of the first picture's activation (part 8b).
   pub(crate) activation: Activation,
@@ -165,16 +151,8 @@ pub(crate) struct H264Header {
   pub(super) extensions: u8,
   /// The bytes of the current unit still to pass over, or, while holding a byte stream's unit, the bytes of it scanned.
   pub(super) remaining: usize,
-  /// The zero bytes just scanned of a byte stream: while holding a unit, at most the two of a start code prefix, and
-  /// while searching, at most the three of `0x000000`, which ends a unit.
-  pub(super) zeros: u8,
-  /// Whether the last bytes that a byte stream's search scanned are `0x000003`, after which a byte above `0x03` is
-  /// malformed (section 7.4.1).
-  pub(super) escaped: bool,
-  /// While holding a byte stream's unit, its bytes through its last byte other than 0 scanned so far.
-  pub(super) unit_end: usize,
-  /// Whether a byte stream's walk met its first start code.
-  pub(super) started: bool,
+  /// Where the scan of a byte stream is.
+  pub(super) stream: ByteStream,
   /// What a byte stream's walk established of the bytes before its own.
   pub(super) beginning: Beginning,
   /// The header of the NAL unit at the walk's place, whose byte the walk judged before it waited for the unit's bytes:
@@ -205,12 +183,6 @@ impl H264Header {
   fn with_format(mut self, format: Format) -> Self {
     self.format = Some(format);
     self
-  }
-
-  /// Whether the header is a configuration record's beside a linked parameter-set track that the probe did not read,
-  /// whose sets may replace the record's or answer a link that none read answers (`Binding::LinkedTrack`).
-  pub(super) fn linked(&self) -> bool {
-    self.format == Some(Format::ConfigurationRecord(Binding::LinkedTrack))
   }
 
   /// Notes the chroma format of the record's sequence parameter set `set` in `chroma`, beside which the record's
@@ -247,6 +219,14 @@ impl H264Header {
     Ok(())
   }
 
+  /// Notes the unit of `unit_header`, whose header the walk judged and which lies within the stream's data: the
+  /// bitstream that it begins, after the end of the one before, and its header's `nal_ref_idc`, which counts whether or
+  /// not the walk reads the unit (section 7.4.1).
+  pub(super) fn note(&mut self, unit_header: UnitHeader) {
+    self.stand(unit_header.unit_type == END_OF_STREAM);
+    self.sets.warnings.header(unit_header);
+  }
+
   /// Whether the walk read a sequence parameter set, kept or not, after which a byte stream's walk holds the next coded
   /// slice as the first picture's.
   pub(super) fn sequence_read(&self) -> bool {
@@ -256,22 +236,16 @@ impl H264Header {
   /// Whether a byte stream's walk read every set before its buffering-period message: it read the stream from its start
   /// and a sequence parameter set, after which it passes no coded slice over and no unit that section 7.4.1.2.3 places
   /// after another leads it, so that nothing later shows that the stream began within a sequence (`api.md` section
-  /// 11.5; the review of revision 234 of plan Phase 4, task 8).
+  /// 11.5; the review of revision 234 of plan Phase 4, task 8). A bitstream after the end of another is read from its
+  /// start whether or not it gave a set yet (the review of revision 263 of task 9).
   pub(super) fn message_sets_read(&self) -> bool {
-    self.read_from_start() && self.sequence_read()
-  }
-
-  /// Returns to `before`, a copy of this state from before a reading that is not to stand, whose sets the room still
-  /// holds, since a state keeps a set after those that its counts name (`storage`).
-  pub(super) fn rewind(&mut self, mut before: Self) {
-    self.hand_over(&mut before);
-    *self = before;
+    self.read_from_start() && (self.sequence_read() || self.beginning.whole())
   }
 
   /// Ends the reading at `stage`, keeping no place, so that a header keeps what it read whatever the deliveries were.
   pub(super) fn end(&mut self, stage: Stage) {
-    (self.stage, self.remaining, self.zeros, self.unit_end, self.resume) = (stage, 0, 0, 0, 0);
-    (self.escaped, self.extensions, self.judged, self.previous) = (false, 0, None, None);
+    (self.stage, self.remaining, self.resume, self.stream) = (stage, 0, 0, ByteStream::default());
+    (self.extensions, self.judged, self.previous) = (0, None, None);
     (self.passing, self.slice, self.message) = (None, SliceFields::default(), MessageScan::default());
     self.begun = FieldBytes::default();
   }
@@ -302,29 +276,6 @@ impl Fields for H264Header {
 
   fn needs_prefix(&self) -> bool {
     self.stage == Stage::Start
-  }
-
-  /// The room of the sets that the walk of a stream's own data keeps (`Sets::reserve`): a configuration record's walk
-  /// keeps none, since the details read the record's sets again from its bytes.
-  fn reserve(&mut self, budget: &mut Budget) -> Result<(), Limit> {
-    match self.format {
-      Some(Format::ConfigurationRecord(_)) => Ok(()),
-      _ => self.sets.reserve(budget),
-    }
-  }
-
-  fn release(&mut self, budget: &mut Budget) {
-    self.sets.release(budget);
-  }
-
-  fn hand_over(&mut self, to: &mut Self) {
-    self.sets.hand_over(&mut to.sets);
-  }
-
-  /// A sample is the header of no stream alone, since its stream has a configuration record: the step of `combine`
-  /// tells how the header ended, and marks the limit that ended it.
-  fn concludes(format: Format) -> bool {
-    !matches!(format, Format::LengthPrefixed { .. })
   }
 
   /// A walk that a delimiter, another unit that starts an access unit, the end of a sequence or of the stream, or a
@@ -359,12 +310,6 @@ impl Fields for H264Header {
     }
   }
 
-  /// A packet's walk starts afresh from its first byte, whatever the last packet left, as a parameter set that its end
-  /// cut, since units are never concatenated across packets (the review of revision 216 of plan Phase 4, task 8).
-  fn next_packet(&self) -> Self {
-    self.format.map_or_else(|| self.clone(), Self::initial)
-  }
-
   /// A walk that passes a unit over needs only the bytes' length while it holds no byte after the unit, and the bytes
   /// after the record, which are passed over and counted, need only their length (the review of revision 219 of plan
   /// Phase 4, task 8).
@@ -394,10 +339,7 @@ impl Fields for H264Header {
   fn suffix(&mut self, format: Format, record: &mut Record<'_>) -> Result<(), Stop> {
     let result = match format {
       Format::ConfigurationRecord(_) => self.record_walk(record),
-      Format::LengthPrefixed {
-        length_size,
-        record: chroma,
-      } => self.prefixed_walk(record, length_size, chroma),
+      Format::LengthPrefixed { length_size, .. } => self.prefixed_walk(record, length_size),
       Format::ByteStream => self.stream_walk(record),
     };
     if matches!(result, Err(Stop::Malformed | Stop::Version)) {
@@ -406,7 +348,7 @@ impl Fields for H264Header {
     result
   }
 
-  built_from_sets!(super::map::mapped);
+  built_from_sets!();
 }
 
 header_of_sets!(H264Header, UnitHeader, UNIT_HEADER_BYTES);

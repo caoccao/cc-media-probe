@@ -201,6 +201,49 @@ pub(crate) trait BitFields: Copy {
   }
 }
 
+/// The first fields of a slice header, which a walk reads bit by bit as it meets the bytes of the slice's payload, each
+/// byte once, whatever the deliveries: the payload's last bit of 1 is its `rbsp_stop_one_bit`, so that the fields hold
+/// only once a bit of 1 follows them (the review of revision 223 of plan Phase 4, task 8; R36).
+pub(crate) trait SliceHeader: BitFields {
+  /// Judges `byte`, the next of the payload, as `Escapes::byte` does.
+  fn judge(&mut self, byte: u8) -> Result<bool, Halt>;
+
+  /// Whether every field is read and a bit of 1 followed the last.
+  fn holds(&self) -> bool;
+
+  /// The fewest bits that the fields still to read and the bit of 1 after them take, whatever bits come next.
+  fn unconstrained_fewest(&self) -> u64;
+
+  /// Reads `byte`, the next of the slice's payload after its NAL unit header: whether the fields hold now; malformed
+  /// where an Exp-Golomb code has more than 31 leading zero bits, the six zero bits that an emulation prevention byte
+  /// forces on the next byte among them whatever the unit's length (the review of revision 233 of plan Phase 4, task
+  /// 8), or where the byte makes a sequence that a NAL unit may not hold.
+  fn read(&mut self, byte: u8) -> Result<bool, Halt> {
+    // No NAL unit holds 0x000000, 0x000001 or 0x000002, nor 0x000003 before a byte above 0x03, and an
+    // emulation_prevention_three_byte belongs to no field, the next byte, 0x00 to 0x03, starting with six zero bits
+    // (section 7.4.1).
+    if !self.judge(byte)? {
+      return self.forced().map(|_| false).ok_or(Halt::Malformed);
+    }
+    for shift in (0..u8::BITS).rev() {
+      self.next_bit(byte.wrapping_shr(shift) & 1 == 1)?;
+      if self.holds() {
+        return Ok(true);
+      }
+    }
+    Ok(false)
+  }
+
+  /// The fewest bits of the payload that the fields still to read and the bit of 1 after them take: the bits that the
+  /// bytes read force on the next byte, then those that the fields take whatever bits come next; more than any payload
+  /// holds where the forced bits contradict the syntax.
+  fn fewest_bits(&self) -> u64 {
+    self.forced().map_or(u64::MAX, |(after, forced)| {
+      after.unconstrained_fewest().saturating_add(forced)
+    })
+  }
+}
+
 /// Why the reading of a parameter set stopped before its end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Halt {

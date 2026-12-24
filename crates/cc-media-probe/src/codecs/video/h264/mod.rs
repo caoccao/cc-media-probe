@@ -25,7 +25,6 @@
 mod activation;
 mod agreement;
 mod candidates;
-mod combine;
 mod constants;
 mod contents;
 mod declared;
@@ -34,7 +33,6 @@ mod details;
 mod escaping;
 mod extension;
 mod finding;
-mod identifiers;
 mod links;
 mod map;
 mod message;
@@ -59,7 +57,6 @@ mod unit;
 mod usability;
 mod warnings;
 
-pub(crate) use combine::combined;
 pub(crate) use constants::CODEC_STRING_ENTRIES;
 pub(crate) use finding::H264Finding;
 pub(crate) use parser::{Binding, Format, H264Header};

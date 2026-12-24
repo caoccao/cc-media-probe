@@ -23,18 +23,19 @@
 
 use super::constants::{
   AV1_CODEC_STRING_ELEMENTS, AV1_CODEC_STRING_ENTRY, AV1_CONFIGURATION_RECORD, AV1_ROUTES, CODE_SEPARATOR,
-  H264_BIT_DEPTHS, H264_CODEC_STRING_DIGITS, H264_RECORD_WITH_SAMPLE, H264_ROUTES, H265_BIT_DEPTHS, H265_ROUTES,
-  MPEG_VIDEO_ROUTES, VIDEO_BIT_DEPTHS, VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS,
-  VP_ROUTES,
+  H264_BIT_DEPTHS, H264_CODEC_STRING_DIGITS, H264_LINKED_TRACK, H264_RECORD_WITH_SAMPLE, H264_ROUTES, H265_BIT_DEPTHS,
+  H265_RECORD_WITH_SAMPLE, H265_ROUTES, MPEG_VIDEO_ROUTES, SAMPLE_LENGTH_SIZE, VIDEO_BIT_DEPTHS,
+  VP_CODEC_CONFIGURATION_BOX, VP_CODEC_STRING_LENGTH, VP_CODEC_STRING_SEPARATORS, VP_ROUTES,
 };
 use super::encoding::decode_context;
+use super::record_with_sample::{Joined, joined_or_routed};
 use super::records::{routed, with_codec_string};
 use super::{Parser, Reached};
 use crate::Codec;
 use crate::codecs::reading::{Mapped, Parser as RecordParser};
 use crate::codecs::video::av1::{self, Av1Header};
-use crate::codecs::video::h264::{CODEC_STRING_ENTRIES, H264Header, codec_string as h264_codec_string};
-use crate::codecs::video::h265::H265Header;
+use crate::codecs::video::h264::{self, CODEC_STRING_ENTRIES, H264Header, codec_string as h264_codec_string};
+use crate::codecs::video::h265::{self, H265Header};
 use crate::codecs::video::mpeg_video::MpegVideoHeader;
 use crate::codecs::video::vp_header::{Format, VpFrame, VpHeader, codec_string};
 use crate::codecs::video::vp8::Vp8Frame;
@@ -70,16 +71,60 @@ pub fn mpeg_video_codec(input: &[u8]) -> Reached {
 /// Runs H.264, a configuration record, a sample's length-prefixed NAL units or a start-code byte stream.
 #[must_use]
 pub fn h264_codec(input: &[u8]) -> Reached {
-  if let Some((&H264_RECORD_WITH_SAMPLE, rest)) = input.split_first() {
-    return super::h264::record_with_sample(rest, Parser::H264Codec);
-  }
-  routed::<H264Header>(input, Parser::H264Codec, H264_ROUTES, h264_holds)
+  joined_or_routed(input, Parser::H264Codec, &h264_joined(), H264_ROUTES)
 }
 
-/// Runs H.265, a configuration record.
+/// What the route of a record beside its first sample takes of H.264.
+fn h264_joined() -> Joined<H264Header> {
+  Joined(H264_RECORD_WITH_SAMPLE, h264_record, h264_sample, h264_holds)
+}
+
+/// What the route of a record beside its first sample takes of H.265.
+fn h265_joined() -> Joined<H265Header> {
+  Joined(H265_RECORD_WITH_SAMPLE, h265_record, h265_sample, h265_holds)
+}
+
+/// The representation of an H.264 record whose binding is `binding` in that route's payload.
+fn h264_record(binding: u8) -> h264::Format {
+  h264::Format::ConfigurationRecord(match binding {
+    0 => h264::Binding::RecordOnly,
+    H264_LINKED_TRACK => h264::Binding::LinkedTrack,
+    _ => h264::Binding::SamplesToo,
+  })
+}
+
+/// The representation of an H.264 sample beside `record`.
+fn h264_sample(record: &H264Header) -> h264::Format {
+  let length_size = length_size(record.record.length_size_minus_one);
+  let record = record.sets.chroma;
+  h264::Format::LengthPrefixed { length_size, record }
+}
+
+/// The representation of an H.265 record whose binding is `binding` in that route's payload.
+fn h265_record(binding: u8) -> h265::Format {
+  let binding = if binding == 0 {
+    h265::Binding::RecordOnly
+  } else {
+    h265::Binding::SamplesToo
+  };
+  h265::Format::ConfigurationRecord(binding)
+}
+
+/// The representation of an H.265 sample beside `record`.
+fn h265_sample(record: &H265Header) -> h265::Format {
+  let length_size = length_size(record.record.length_size_minus_one);
+  h265::Format::LengthPrefixed { length_size }
+}
+
+/// The bytes of each NAL unit's length in a sample beside a record whose `lengthSizeMinusOne` is `stated`.
+fn length_size(stated: Option<u8>) -> u8 {
+  stated.map_or(SAMPLE_LENGTH_SIZE, |size| size.saturating_add(1))
+}
+
+/// Runs H.265, a configuration record, a sample's length-prefixed NAL units or a start-code byte stream.
 #[must_use]
 pub fn h265_codec(input: &[u8]) -> Reached {
-  routed::<H265Header>(input, Parser::H265Codec, H265_ROUTES, h265_holds)
+  joined_or_routed(input, Parser::H265Codec, &h265_joined(), H265_ROUTES)
 }
 
 /// Runs `input` through the reader of `Frame`'s codec, a frame in a packet or a box, and checks its codecs string.
@@ -169,7 +214,7 @@ fn h265_holds(mapped: &Mapped, ending: &Assembled<H265Header, ()>, _parser: Pars
 /// What the mapping of an H.264 header holds: the details fit the header's status and are H.264's, no audio field is
 /// given, the visible size fits the coded size, a bit depth lies in 8 to 14, a frame rate is above 0, and the codecs
 /// parameter of each sequence parameter set read whole has its form, an entry code and three bytes in hexadecimal.
-pub(super) fn h264_holds(mapped: &Mapped, ending: &Assembled<H264Header, ()>, _parser: Parser) -> bool {
+fn h264_holds(mapped: &Mapped, ending: &Assembled<H264Header, ()>, _parser: Parser) -> bool {
   let CodecDetails::H264(details) = &mapped.details else {
     return false;
   };

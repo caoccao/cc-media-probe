@@ -183,7 +183,10 @@ pub(crate) trait HeaderParser {
   /// charge (plan section 7.5; the review of revision 242 of plan Phase 4, task 8). One value of the stream holds the
   /// storage at a time, the one that a call is given and then `established`, which the call gives back; a clone of it
   /// holds none, names what it keeps of it, and holds it again once handed it (`hand_over`). So a parser that keeps
-  /// storage adds to it after what its value names, never over it, and saves what it established at every wait.
+  /// storage adds to it after what its value names, never over it, and saves what it established at every wait. It
+  /// writes over what it keeps only past the end of a bitstream, whose sets its value forgets there: a call that counts
+  /// as not made, after which the value before it stands, never comes so far, since it starts where the call before it
+  /// waited and holds none of the bytes that this one waited for (the review of revision 262 of plan Phase 4, task 9).
   fn reserve(_continuation: &mut Self::Continuation, _budget: &mut Budget) -> Result<(), Limit> {
     Ok(())
   }

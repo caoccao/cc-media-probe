@@ -17,5 +17,6 @@
 
 //! What the tests of H.264's and H.265's parameter sets share.
 
+mod identifiers;
 mod normalized;
 pub(crate) mod payload;

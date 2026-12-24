@@ -22,8 +22,9 @@
 //! the `nuh_temporal_id_plus1` of the same header among it.
 
 use super::constants::{
-  FORBIDDEN_BIT, HIGHEST_LAYER_BIT, HIGHEST_LAYER_SHIFT, IGNORED_LAYER, LAYER_LOW_SHIFT, TEMPORAL_MASK, UNIT_TYPE_MASK,
-  UNIT_TYPE_SHIFT,
+  AFTER_PICTURE_TYPES, CODED_TYPES, END_OF_BITSTREAM, END_OF_SEQUENCE, FORBIDDEN_BIT, HIGHEST_LAYER_BIT,
+  HIGHEST_LAYER_SHIFT, IGNORED_LAYER, LAYER_LOW_SHIFT, NESTED_TYPES, RANDOM_ACCESS_TYPES, SLICE_TYPES,
+  STEP_WISE_ACCESS_TYPES, SUB_LAYER_ACCESS_TYPES, TEMPORAL_MASK, UNIT_TYPE_MASK, UNIT_TYPE_SHIFT,
 };
 use crate::codecs::video::parameter_sets::rbsp::Halt;
 use crate::details::h265::constants::{
@@ -41,6 +42,9 @@ pub(crate) enum Kind {
   Picture,
   /// Supplemental enhancement information ahead of a picture, which can hold the two messages that the reader keeps.
   Supplemental,
+  /// A coded slice segment of a type that this version of the specification defines, at which the walk of a stream's
+  /// own data ends.
+  Slice,
   /// Any other unit, passed over.
   Other,
 }
@@ -53,7 +57,7 @@ pub(crate) struct UnitHeader {
   /// `nuh_layer_id`.
   layer: u8,
   /// `nuh_temporal_id_plus1`, less 1: `TemporalId`.
-  temporal: u8,
+  pub(super) temporal: u8,
 }
 
 impl UnitHeader {
@@ -65,14 +69,68 @@ impl UnitHeader {
       SEQUENCE_PARAMETER_SET => Kind::Sequence,
       PICTURE_PARAMETER_SET => Kind::Picture,
       PREFIX_SUPPLEMENTAL_ENHANCEMENT_INFORMATION => Kind::Supplemental,
+      unit_type if SLICE_TYPES.iter().any(|types| types.contains(&unit_type)) => Kind::Slice,
       _ => Kind::Other,
     }
   }
 
-  /// Whether `TemporalId` is one that the unit's type forbids: other than 0 for a video or sequence parameter set
-  /// (section 7.4.2.2).
+  /// Whether the unit is of the base layer, the only one that the reader reads.
+  pub(super) fn base(self) -> bool {
+    self.layer == 0
+  }
+
+  /// Whether Table 7-1 classes the unit VCL, so that it is part of a coded picture, of whatever layer.
+  pub(super) fn coded(self) -> bool {
+    CODED_TYPES.contains(&self.unit_type)
+  }
+
+  /// Whether the unit is of an IRAP picture (section 3).
+  pub(super) fn random_access(self) -> bool {
+    RANDOM_ACCESS_TYPES.contains(&self.unit_type)
+  }
+
+  /// Whether section 7.4.2.4.4 lets no unit of this type precede the first VCL NAL unit of its access unit.
+  pub(super) fn follows_picture(self) -> bool {
+    AFTER_PICTURE_TYPES.iter().any(|types| types.contains(&self.unit_type))
+  }
+
+  /// Whether the unit ends the coded video sequence before it: the end of a sequence or of the bitstream.
+  pub(super) fn ends_sequence(self) -> bool {
+    self.ends_bitstream() || (self.base() && self.unit_type == END_OF_SEQUENCE)
+  }
+
+  /// Whether the unit ends the bitstream before it. The specification gives no other layer such a unit (section
+  /// 7.4.2.2), and decoders remove one.
+  pub(super) fn ends_bitstream(self) -> bool {
+    self.base() && self.unit_type == END_OF_BITSTREAM
+  }
+
+  /// Whether the header names a `TemporalId`: decoders ignore everything after a `nuh_layer_id` of 63.
+  pub(super) fn identified(self) -> bool {
+    self.layer != IGNORED_LAYER
+  }
+
+  /// Whether `TemporalId` is one that the type of the unit forbids: other than 0 for a video or sequence parameter set,
+  /// the end of a sequence or of the bitstream or an IRAP picture, and 0 for a TSA picture, or an STSA picture of the
+  /// base layer (section 7.4.2.2, which section F.7.4.2.2 takes over for the other layers).
   pub(super) fn forbidden_temporal(self) -> bool {
-    self.temporal != 0 && matches!(self.unit_type, VIDEO_PARAMETER_SET | SEQUENCE_PARAMETER_SET)
+    let sets_and_ends = [
+      VIDEO_PARAMETER_SET,
+      SEQUENCE_PARAMETER_SET,
+      END_OF_SEQUENCE,
+      END_OF_BITSTREAM,
+    ];
+    let lowest = sets_and_ends.contains(&self.unit_type) || self.random_access();
+    let step_wise = self.base() && STEP_WISE_ACCESS_TYPES.contains(&self.unit_type);
+    let upper = step_wise || SUB_LAYER_ACCESS_TYPES.contains(&self.unit_type);
+    self.identified() && ((lowest && self.temporal != 0) || (upper && self.temporal == 0))
+  }
+
+  /// Whether the picture of this coded slice segment is one that a sequence parameter set whose
+  /// `sps_temporal_id_nesting_flag` is 1 allows: of the lowest sub-layer, or of a type that lets a decoder switch up to
+  /// its own, or that belongs to an IRAP picture before it (section 7.4.2.2).
+  pub(super) fn nested(self) -> bool {
+    self.temporal == 0 || NESTED_TYPES.iter().any(|types| types.contains(&self.unit_type))
   }
 }
 

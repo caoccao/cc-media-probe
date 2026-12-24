@@ -102,8 +102,8 @@ pub use h264::{
   H264ParameterSetOrigin, H264PictureParameterSetDetails, H264SequenceParameterSetDetails,
 };
 pub use h265::{
-  H265ConfigurationArrayDetails, H265ConfigurationRecordDetails, H265ContentLightLevelDetails, H265Details,
-  H265HypotheticalReferenceDecoderDetails, H265MasteringDisplayDetails, H265ParameterSetOrigin,
+  H265ActivationDetails, H265ConfigurationArrayDetails, H265ConfigurationRecordDetails, H265ContentLightLevelDetails,
+  H265Details, H265HypotheticalReferenceDecoderDetails, H265MasteringDisplayDetails, H265ParameterSetOrigin,
   H265PictureParameterSetDetails, H265SequenceParameterSetDetails, H265SubLayerDetails, H265VideoParameterSetDetails,
 };
 pub(crate) use lists::DetailLists;

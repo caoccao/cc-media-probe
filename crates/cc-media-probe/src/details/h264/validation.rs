@@ -38,7 +38,9 @@
 //! identifier that both links of the activation name: the last picture parameter set of the slice's identifier, which
 //! the list holds, and the buffering-period message where there is one, without which the set is the last of it read,
 //! and beside which every later set of it holds the primary set's values; the primary set alone may be cut, after its
-//! identifier, beside the walk's counts (part 8b; the reviews of revisions 223 and 224).
+//! identifier, beside the walk's counts (part 8b; the reviews of revisions 223 and 224). A slice's link that ends at
+//! sets of the stream's own data, with none omitted and beside no message, establishes a primary set, which the details
+//! cannot lack (the review of revision 261 of plan Phase 4, task 9).
 
 use super::constants::MOST_KEPT_SETS;
 #[cfg(feature = "serde")]
@@ -292,10 +294,30 @@ fn activation_holds(details: &H264Details, values: &H264Values) -> bool {
     let message = activation.buffering_period_sequence_parameter_set_identifier();
     return message.is_some() && details.primary_index().is_none();
   };
-  let Some(index) = details.primary_index() else {
-    return reached;
-  };
   let sequences = details.sequence_parameter_sets();
+  let last_picture = details
+    .picture_parameter_sets()
+    .iter()
+    .rev()
+    .find(|set| set.picture_parameter_set_identifier() == Some(picture));
+  let named = last_picture.and_then(H264PictureParameterSetDetails::sequence_parameter_set_identifier);
+  let Some(index) = details.primary_index() else {
+    // Of a set of the record, or a link that no set answers, the details do not say whether a linked track that was not
+    // read hides it; the set that a message names lies before it, where the details do not place it.
+    let own = H264ParameterSetOrigin::Sample;
+    let last = sequences
+      .iter()
+      .rev()
+      .find(|set| named.is_some() && set.sequence_parameter_set_identifier() == named);
+    let followed = last_picture.is_some_and(|set| *set.origin() == own)
+      && last.is_some_and(|set| *set.origin() == own)
+      && values.omitted_sequence_parameter_sets == Some(0)
+      && values.omitted_picture_parameter_sets == Some(0)
+      && activation
+        .buffering_period_sequence_parameter_set_identifier()
+        .is_none();
+    return reached && !followed;
+  };
   let Some((index, primary)) = usize::try_from(index)
     .ok()
     .and_then(|index| Some((index, sequences.get(index)?)))
@@ -309,12 +331,6 @@ fn activation_holds(details: &H264Details, values: &H264Values) -> bool {
   ) else {
     return false;
   };
-  let named = details
-    .picture_parameter_sets()
-    .iter()
-    .rev()
-    .find(|set| set.picture_parameter_set_identifier() == Some(picture))
-    .and_then(H264PictureParameterSetDetails::sequence_parameter_set_identifier);
   if named != Some(identifier) {
     return false;
   }

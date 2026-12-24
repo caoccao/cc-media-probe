@@ -17718,9 +17718,310 @@ The maintainer reviewed the staged revisions 256 and 257, found the form of H.26
 
 **Plan revision.** Revision 258 amends the status line, task 9's line, sections 8.8, 8.9, 8.10, 9.2 and 9.8, D11, Phase 8, tasks 2, 5 and 13, Phase 16, Appendix C.2.2 and C.7, step 3, and Appendices D and E, and adds the paragraph of the review. `json-output.md` section 9, `stability.md` sections 2.2, 2.3, 3, 5.5 and 6.1 and the dependency dossier follow.
 
-**Verification.** On 2026-12-23, under the guard, with one Cargo job: `tests` passes at a peak of 1.8 GB, the library's tests 1,682, serialization 432, one of them new, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56; Clippy finds nothing in the serialization tests; the structure, hygiene, link, specification-table and script-structure checks find nothing; and `cargo deny` finds nothing in either workspace. `without-zlib`, `coverage` and `general` had not run to their end on this revision when it was committed at the maintainer's request, so that CI runs them first. No fuzz target was run, since the fuzz workspace has no Serde and no other code changed.
+**Verification.** On 2026-12-23, under the guard, with one Cargo job: `tests` passes at a peak of 1.8 GB, the library's tests 1,682, serialization 432, one of them new, golden 73, the public API surface 20, the command line 52 and 28, and the doc tests 243 and 56; Clippy finds nothing in the serialization tests; the structure, hygiene, link, specification-table and script-structure checks find nothing; and `cargo deny` finds nothing in either workspace. `without-zlib`, `coverage` and `general` had not run to their end on this revision when it was committed at the maintainer's request, as `e2f5b6b`. They passed on that commit the same day, at peaks of 2.5, 2.7 and 1.9 GB: the robustness sweeps ran 1,432,356 probes, of which none failed; line coverage is 98.44% for the library and 97.54% for the command line, and every area that holds code is above 98%; and the lints of the published configurations and of the Windows target find nothing. No fuzz target was run, since the fuzz workspace has no Serde and no other code changed. In CI, run 51396524940 on `e2f5b6b` passed 22 of its 25 jobs: the 20 on Linux and Windows, and `coverage` and `tests` on macOS. The other three macOS jobs, `without-zlib`, `general` and the tests on current stable, never had a runner, for want of capacity at GitHub, and were canceled before their first step, so that the run counts as failed although no check failed.
 
 **Open.**
 
 - The maintainer's review of revision 258. Part 9b, H.265's first access unit and activation, comes after the approval of part 9a, then 9c. G4.1 remains open.
-- Three macOS jobs of the CI run of `8262b5b` can be run again, at the maintainer's word.
+- The three macOS jobs of the CI run of `e2f5b6b` that never had a runner can be run again, at the maintainer's word. `general` and the tests on current stable had none in the run of `8262b5b` either, so that neither has checked part 9a on macOS in CI; the run of `8262b5b` itself need not be repeated.
+
+## 2026-12-23 — Part 9a and the overall plan approved at revision 258; the review's findings fixed at revision 259
+
+The maintainer reviewed the whole plan at revision 258 (`e2f5b6b`) and approved it: "The architecture, phase ordering, public API design and compatibility strategy are sound." **Part 9a of Phase 4, task 9, is approved** with it: "The previous H.265 serialization issue is resolved. Proceed with part 9b." No approved gate was reopened: G1.1 to G1.9, G2.1 to G2.5, G3.1 to G3.6 and tasks 1 to 8 of Phase 4 stand. G4.1 remains open, until parts 9b and 9c, task 10, the phase-wide verification and the comparison of the Matroska draft are done. GS.1 to GS.6 ask for nothing.
+
+The review's five findings, all of priority 2, block nothing and belong to G8.1 and G16.1. All of them hold.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The comparison of values asked a record of an unknown outcome to keep every member at every depth, while a detection of such an outcome still reads its `usage` as a known `Usage`, from which an unknown member goes rightly | The comparison goes down a record as the reader does: what the reader keeps unread comes back whole, and what it reads is held to the rules of its own type, wherever it stands (plan section 8.8; `json-output.md` section 9) |
+| 2 | The recovery ran one version's serialization tests against the other's package, which does not compile where a test names an added type, and whose assertions ask for equality where the contract lets a member go | Each commit's tests are built with that commit's own library and write the records that they read, each beside the name of its type. The two programs, each linked to one library alone, read them all, and the comparison of section 8.8 judges what they give (Appendix C.7, step 3; Phase 8, tasks 5 and 13) |
+| 3 | A withdrawn package that fails to build with every feature, or on one system, passed for one that exposes nothing, though it builds elsewhere | A package counts in each configuration in which it builds, a combination of its features on one system. What a failing one alone would expose leaves nothing to keep. One that nobody verified counts as one that builds until GS.6 settles it (Appendix C.7, step 3; section 8.10) |
+| 4 | A replacement gave an option its old meaning back even where the change had been deprecated and allowed, as one that `0.2.0` deprecated and the withdrawn `0.3.0` changed | The old meaning returns only where the change lacked its deprecation; otherwise the new one stays (Appendix C.7, step 3; Phase 16; `stability.md` section 6.1) |
+| 5 | G16.1 had every retained reader reject records of schema 2.0, the reader of the release candidate that began 2.0 among them | A retained reader judges a record by its own major: one of major 1 rejects schema 2.0, and one that a candidate left reads what comes after it (Phase 16, task 2; section 8.8; Appendix C.6, step 9) |
+
+**The maintainer's choice for finding 4.** A deprecation counts only once a release that announced it has completed. Where `0.2.0` completed without it and the withdrawn `0.3.0` deprecated an option, `0.4.0` keeps the option's meaning, deprecated, and `0.5.0` changes it at the earliest; the removal of an item of the library follows the same rule. The alternative let the deprecation of a withdrawn version count, since such a version counts as released for the number of the next.
+
+**Siblings.**
+
+- *Finding 1.* An entry of an unknown outcome and an error record of an unknown kind read and keep their members the same way (`EntryBody` and `ErrorRecordBody` in the code), so that the rule names all three.
+- *Finding 4.* An option or an item that a withdrawn version removed without its deprecation had no rule. It comes back, and one whose removal was allowed stays removed. The table of Phase 16 said that a replacement `2.0.0` changes no option's meaning, against the meaning that it takes back.
+- *Finding 5.* Appendix C.6, step 9, would have kept the reader of `1.0.0-rc.1` for all of major 2, as the first release of its schema major, beside Phase 16, which gives that place to `1.0.0`. A candidate's reader now gives way to that of the version that it was a candidate of.
+
+**Chosen without asking,** each open at the review of part 9b:
+
+- A form that a release candidate began changes afterwards by additions, or takes another major number. A record does not say which candidate wrote it.
+- A replacement gets no number while a configuration of the withdrawn package is unverified.
+
+**The maintainer's choices for part 9b,** made the same day before its implementation:
+
+| Question | Choice | Alternatives |
+|---|---|---|
+| NAL units out of the order of ITU-T H.265 section 7.4.2.4.4 before the first slice | A warning, `h265.unit_order`, and the header stays parsed, since no field depends on the order. The HDR10 messages count from the last end of a sequence, or the last slice passed over, on | Malformed, as in H.264, whose buffering-period message activates a set; not judged |
+| A video parameter set that the primary sequence parameter set names and that is missing | A warning, `h265.video_parameter_set_missing`, and the header stays parsed, since decoders of Annex A's profiles may ignore video parameter sets (section 7.4.3.1) | Malformed, as another missing set; not judged |
+| Coded pictures of the reserved NAL unit types 10 to 15 and 22 to 31 before the first slice | Passed over, as section 7.4.2.2 has decoders remove them, so that the first slice of a defined type is the first picture's | The walk ends there, partially parsed by design, as at H.264's types 20 to 23 |
+
+**Online checks.** [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), FAQ: "Before you completely remove the functionality in a new major release there should be at least one minor release that contains the deprecation so that users can smoothly transition to the new API." [The Cargo book, SemVer compatibility](https://doc.rust-lang.org/cargo/reference/semver.html), lists among possibly breaking changes "adding any sort of `cfg` attribute which can change which items or behavior is available based on conditional compilation".
+
+**Changed output.** None: revision 259 changes no code.
+
+**Plan revision.** Revision 259 amends the status line, task 9's line, sections 8.8, 8.9 and 8.10, Phase 8, tasks 5 and 13, Phase 16 with its tasks 1 and 2, Appendix C.6, step 9, Appendix C.7, step 3, and Appendices D and E, and adds the paragraphs of the review. `json-output.md` section 9 and `stability.md` sections 2.3, 5.2, 5.5 and 6.1 follow.
+
+**Verification.** The hygiene, link, specification-table and script-structure checks find nothing.
+
+**Open.**
+
+- Part 9b, H.265's first access unit and activation, then its review; then 9c and task 10. G4.1 remains open.
+- The three macOS jobs of the CI run of `e2f5b6b` that never had a runner. The next push runs all of them again.
+
+## 2026-12-23 — Phase 4, task 9, part 9b: H.265's first access unit, at revision 260
+
+Part 9b reads the first access unit of an H.265 stream, in a sample's length-prefixed NAL units and in a start-code byte stream, to its first slice segment, whose `slice_pic_parameter_set_id` alone activates. It follows the maintainer's choices for task 9 of 2026-12-22 and the three for this part, in the entry above.
+
+**What it delivers.**
+
+- *The walk* (`codecs/video/h265/walk.rs`). Each parameter set of the base layer ahead of the slice is read, the first 16, 16 and 64 kept and the others counted with their identifiers and findings. Units of other layers and of reserved types are passed over. A malformed set ends the walk.
+- *The activation* (`activation.rs`). The slice's link resolves through its picture parameter set to the primary sequence parameter set, among the sets of the configuration record and of the stream's own data, each to the last of its identifier. A set that was read and not kept hides what its identifier would answer. A link that no set answers damages the stream once every candidate was read, `h265.activation_damaged`.
+- *The findings that change nothing else:* `h265.unit_order`, `h265.video_parameter_set_missing`, `h265.first_slice_segment`, `h265.slices_passed_over`, and `h265.temporal_identifier`, which now judges every unit of the base layer by its type, its access unit and the activated picture parameter set.
+- *The HDR10 messages* ahead of the slice, after the record's own. The scan of an SEI NAL unit takes each byte as it comes and holds none, so that a unit of any size ends no header, and the record's units are read by the same scan.
+- *The details:* `activation()`, `primary_sequence_parameter_set()` and `slices_passed_over()`, with their JSON form and the rules that hold them to the sets beside them.
+- *One walk for two codecs* (R36). The search of a byte stream, the holding of a set, the reading of a cut set both ways, the judgment at a limit, a slice's first fields, the rooms of the sets, their identifiers and findings, and the step that joins a record with its first sample moved from `h264/` to `parameter_sets/`, which H.266 can use in part 9c. H.264's 1,000 and more tests pass on it, changed only in the path of that step.
+- *The fuzz target* `h265_codec` reads five more forms, with four new fixtures.
+
+**A change to part 9a's JSON rules.** A set of the origin `sample` beside a record read whole, without an activation, stood beside a `parsed` header in part 9a. It now shows a walk that stopped before its first slice, so that the header is not `parsed`, as for H.264. No release wrote such a record.
+
+**Chosen without asking,** each open at this review:
+
+- A first slice segment that is not its picture's first warns and activates all the same. Every segment of a picture names one picture parameter set (section 7.4.7.1).
+- A `TemporalId` that a unit's type, its access unit or the activated picture parameter set forbids warns.
+- A VCL NAL unit of any type or layer before a byte stream's first sequence parameter set shows that the stream began after sets that it lacks, so that a link that no set answers damages nothing there.
+- In a sample, the messages of a unit stand once the unit lies whole within it. In a byte stream each stands as soon as a bit of 1 follows it.
+
+**Specification.** The stored text of ITU-T H.265 (01/2026): sections 7.3.6.1, 7.4.2.2 with Table 7-1, 7.4.2.4.2, 7.4.2.4.4, 7.4.2.4.5, 7.4.3.1, 7.4.7.1 and Annex B (plan Appendix D).
+
+**Changed output.** None: no format reports an H.265 stream yet.
+
+**Plan revision.** Revision 260 amends the status line, task 9's line, Phase 5, task 7, and Appendices D and E, and adds the paragraphs of the part. `api.md` sections 5.4, 11.1 and 11.6, `json-output.md` section 8.12, `limits.md`, `test-kit.md`, `spec-map.md` and `CHANGELOG.md` follow.
+
+**Verification.** On 2026-12-23, under the guard, with one Cargo job. Clippy finds nothing in any target of the library. `tests` passes at a peak of 2.5 GB: the library's tests 1,727, 45 of them new, golden 73, serialization 438, six of them new, the public API surface 20, the command line 52 and 28, and the doc tests 244 and 56. The four new fixtures have their expectations, and no other expectation changed. Two older serialization tests of part 9a's record needed the activation that the stricter rule asks for. The duplicate-code, structure, hygiene, link, specification-table and script-structure checks find nothing, and neither does `cargo deny` in either workspace. `without-zlib` and `coverage` pass, at peaks of 2.5 and 2.7 GB: the robustness sweeps ran 1,462,806 probes, of which none failed, and line coverage is 98.46% for the library, 97.54% for the command line and 99.07% for the codecs, every other area above 98%. `general` found the list of the package's files without the new modules, and passes at a peak of 1.5 GB since that list holds them; the lints of the published configurations and of the Windows target find nothing. The fuzz targets `h265_codec` and `h264_codec` ran one minute each at the same time, 484,531 and 95,461 inputs, and found nothing. Their build took the group to a peak of 3.3 GB, the compiler alone 3.0 GB, close to the 3.4 GB at which the guard stops a run.
+
+**Open.**
+
+- The maintainer's review of part 9b, at revision 260, with the fixes of revision 259. Then part 9c, H.266 in its byte stream with ITU-T H.274, and task 10. G4.1 remains open.
+- The three macOS jobs of the CI run of `e2f5b6b` that never had a runner. The next push runs all of them again.
+
+## 2026-12-24 — Phase 4, task 9, part 9b: the maintainer's review, of revisions 259 and 260, fixed at revision 261
+
+The review held part 9b on nine findings: four of priority 2 and three of priority 3 for the H.265 reader and its JSON rules, and two of priority 2 for the release plan. All nine hold. Revision 261 fixes them, without a question.
+
+**H.265.**
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The configuration record's HDR10 messages survived an end of a sequence ahead of the first slice, so that a new sequence's own gave `h265.messages_disagree` and lost to the record's | The walk marks that such an end was passed, and the messages of a sample so marked stand alone (`message.rs`, `Messages::end` and `join`) |
+| 2 | A message of zero bytes, type 0 and size 0, took the place of a light level or a mastering display that still waited for the bit of 1 after it | A message that the reader does not keep leaves the waiting one in its place. The test that compared the scan with itself, once the record's reading became the same scan at revision 260, now compares it with a reading of the whole unit written for the test |
+| 3 | The JSON reader took an activation beside `unsupported_version` | A record at whose version the reader stopped stands alone, without an activation |
+| 4 | The JSON reader took a `parsed` header without an activation beside a message or omitted sets that the record's arrays cannot have given | Such a message or set shows the walk, as a set of the origin `sample` does. The same rule refuses it beside a record that was not read whole |
+| 5 | A missing sequence parameter set hid that the picture parameter set lay above its picture | Each step of the activation adds to one resolution, so that a later link takes nothing back |
+| 6 | `sps_temporal_id_nesting_flag` was not judged beside the first picture's type | A picture above the lowest sub-layer whose type is none of the six that section 7.4.2.2 allows gives `h265.temporal_identifier` |
+| 7 | The units after a picture passed over were not judged beside its `TemporalId` | The walk keeps that of the picture. Filler data has the same, every other unit that follows a picture none that is less |
+
+**Found beside them.**
+
+- The units ahead of a picture passed over bound that picture too. Only those ahead of a slice of a defined type did.
+- A unit ahead of its picture against the order, such as filler data, bounds the picture's `TemporalId`. It gave `h265.unit_order` alone.
+- An end of a sequence ahead of a picture starts no access unit. The bounds of the units before it were lost there.
+- A VCL NAL unit of another layer after an end of the base layer is of the same access unit, so that filler data after it lies out of order.
+
+H.264 has none of these: its details refuse an activation at a version that stopped the reader, its counts show its walk, and its resolution keeps the picture parameter set that it found beside a damage. No other codec's details keep a member beside `unsupported_version` that its rule leaves out.
+
+**The release plan.**
+
+- *8, the version error asked of a type without a version.* Across schema majors, the recovery of a withdrawn version asks the version error of root records alone. A type read below the root, such as a candidate, carries no version, so that neither program reads the other's across majors (Appendix C.7, "A spent version", step 3).
+- *9, a release candidate's reader beside another major.* It reads the later records of its own schema major, and rejects those of another. The final version's reader takes its place only where the two write the same major (section 8.8; Phase 16, task 2; Appendix C.6, step 9).
+
+**Chosen without asking,** each open at the next review:
+
+- A new sequence without a message of its own has none, though the record had one. The maintainer's rule is that a message counts from the last end of a sequence.
+- The reader of an earlier schema major's first release stays after a later major came, to show the rejection. `stability.md` section 5.5 says so now.
+
+**Specification.** The stored text of ITU-T H.265 (01/2026), sections 7.4.2.2, 7.4.2.4.4, 7.4.2.4.5, 7.4.3.2.1 and 7.4.7.1.
+
+**Online check.** [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), item 9: a pre-release version "might not satisfy the intended compatibility requirements as denoted by its associated normal version", so that a candidate's form may give way to another major's.
+
+**Changed output.** None: no format reports an H.265 stream yet.
+
+**Plan revision.** Revision 261 amends the status line, task 9's line, section 8.8, Phase 16, task 2, Appendix C.6, step 9, Appendix C.7, step 3, and Appendices D and E, and adds the paragraphs of the review. `api.md` section 11.6, `json-output.md` section 8.12 and `stability.md` section 5.5 follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time; the highest peak of the check groups is 2.8 GB. `tests`, `without-zlib`, `coverage` and `general` pass: the library's tests 1,734, seven of them new, golden 73, serialization 439, one of them new, the public API surface 20, the command line 52 and 28, and the doc tests 244 and 56. The robustness sweeps ran 1,462,806 probes, of which none failed. Line coverage is 98.46% for the library, 97.54% for the command line and 99.07% for the codecs, every other area above 98%. The lints of the published configurations and of the Windows target, the duplicate-code, hygiene, link, specification-table and script-structure checks, and `cargo deny` in both workspaces find nothing. The fuzz target `h265_codec` ran one minute, 432,885 inputs, and found nothing; its build peaked at 3.2 GB. No expectation file changed. One older test of part 9a gave a record the two messages without an array of SEI NAL units, which finding 4 refuses, and has the array now.
+
+**Open.**
+
+- The maintainer's review of revision 261. Then part 9c, H.266 in its byte stream with ITU-T H.274, and task 10. G4.1 remains open.
+- The three macOS jobs of the CI run of `e2f5b6b` that never had a runner. The next push runs all of them again.
+
+## 2026-12-24 — Phase 4, task 9, part 9b: the maintainer's second review, of revision 261, fixed at revision 262
+
+The review found the nine earlier findings fixed and held part 9b on three findings of priority 2, with three of priority 3 for the H.265 reader and two of priority 2 for the release plan. All eight hold. Revision 262 fixes them, without a question.
+
+**H.265.**
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | A suffix SEI NAL unit of another layer let a byte stream that began after a picture pass for one read from its start, so that a missing link damaged it | Only a unit of the base layer that starts an access unit settles where the stream began (`walk.rs`, `lead`). A unit of any layer that follows a picture, met before such a unit, shows that the walk began after one |
+| 2 | Two identifiers beyond 255 of sets not kept were one, so that an omitted picture parameter set 256 hid that 257 was missing, or did not where the record held one of the sets | The set of identifiers keeps the first eight beyond 255 as they are (`parameter_sets/identifiers.rs`). The search for a link joins the sets that the walk did not keep with those that the details do not, so that the split between record and sample changes nothing |
+| 3 | The JSON reader took a `parsed` header without a primary set whose activation named a missing set, or whose links both ended at sets | `details/h265/resolution.rs` follows the links again. Two that end at sets, with none omitted that may hide one, need the primary set. One that no set answers, beside a configuration record, needs a `malformed` header |
+| 4 | The primary set's `sps_max_sub_layers_minus1` was not judged beside the picture's `TemporalId` | A `TemporalId` above it gives `h265.temporal_identifier`, and so does one above its video parameter set's `vps_max_sub_layers_minus1` (section 7.4.3.1) |
+| 5 | A delimiter of `TemporalId` 1 and a video parameter set after it contradicted one another in silence until a picture came | Each unit bounds the `TemporalId` of its access unit, the picture as the others do, and one that leaves none warns at once (`access_unit.rs`) |
+| 6 | A coded slice of another layer after the end of the bitstream did not warn | It gives `h265.unit_order`, and so does any unit of another layer there that only follows a picture |
+
+**Found beside them.**
+
+- H.264 shares the identifiers, so that an omitted picture parameter set 256 hid a missing 257 there too. The message of a damaged activation names those identifiers now, where it said "others beyond 255".
+- H.264's JSON rules took details without a primary set whose links end at sets of the stream's own data, with none omitted and no buffering-period message. They are refused. Where a link ends at a set of the record or at none, a linked parameter-set track that was not read may hide it, which the details do not say, so that such details still read.
+- Two units that follow a picture before the bytes of a byte stream, such as filler data of 1 and of 0, contradict one another, and so do a delimiter and filler data around a coded slice of another layer alone.
+- A unit of another layer ahead of a sample's delimiter puts the delimiter out of its order, which must be "the first NAL unit" of any layer.
+
+**The release plan.**
+
+- *7, the recovery's tools after the first release.* Phase 8, task 6, writes, tests and rehearses what Appendix C.7, "A spent version", step 3, runs, before the first upload: the reader program, the comparison of values, the run of two readers, the second half of the API comparison, and the comparisons of the command-line tools and of the defaults. The review named the readers and their comparison; the API comparison's second half stood in task 13 too. Task 13 keeps the baselines alone.
+- *8, the version error across schema majors.* The major that a root record declares decides what each program owes it. A program reads its own major, always refuses a higher one, and refuses a lower one unless its own release documents a migration from it.
+
+**Chosen without asking,** each open at the next review:
+
+- Eight identifiers beyond 255 are told apart. No kind of set allows one, and storage of a fixed size cannot hold every one; past the eight, any may be the one that a link names, as before.
+- A unit of another layer that follows a picture shows by itself that a byte stream began after one, since section 7.4.2.4.4 lets no such unit of any layer come before its access unit's first VCL NAL unit.
+- After the end of the bitstream, a parameter set or a prefix SEI NAL unit of another layer does not warn: it may be the first unit of another bitstream, whose first access unit "starts with the first NAL unit of the bitstream". A delimiter after it does.
+- Beside a record of another version, the details may lack a primary set, since the record may say what hides a link.
+
+**Specification.** The stored text of ITU-T H.265 (01/2026), sections 7.4.2.2, 7.4.2.4.4, 7.4.3.1, 7.4.3.2.1 and F.7.4.2.4.4.
+
+**Online check.** [The Cargo book, cargo yank](https://doc.rust-lang.org/cargo/commands/cargo-yank.html): a yank "does not delete any data, and the crate will still be available for download", while no new lock file selects the version, so that the recovery unpacks the package and names it by its path.
+
+**Changed output.** None: no format reports an H.264 or an H.265 stream yet.
+
+**Plan revision.** Revision 262 amends the status line, task 9's line, sections 7.1, 8.8 and 8.10, Phase 8 (its first paragraphs, its diagram, tasks 6 and 13, and its tests), Appendix C.7, step 3, and Appendices D and E, and adds the paragraphs of the review. `api.md` sections 11.5 and 11.6 and `json-output.md` sections 8.11 and 8.12 follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time; the highest peak of the check groups is 2.8 GB. `tests`, `without-zlib`, `coverage` and `general` pass: the library's tests 1,741, seven of them new, golden 73, serialization 440, one of them new, the public API surface 20, the command line 52 and 28, and the doc tests 244 and 56. The robustness sweeps ran 1,462,806 probes, of which none failed. Line coverage is 98.46% for the library, 97.54% for the command line and 99.06% for the codecs, every other area above 98%. The lints of the workspace, of the published configurations and of the Windows target, the duplicate-code, hygiene, link, specification-table and script-structure checks, and `cargo deny` in both workspaces find nothing. The fuzz targets `h265_codec` and `h264_codec` ran one minute each, 330,594 and 87,977 inputs, and found nothing; their build peaked at 3.3 GB. `general` failed once, on the package's file list, which lacked a new test file, and passes with it. No expectation file of a fixture changed. Older tests that the fixes made wrong are corrected: the details of a walk without a primary set, in H.264 and in H.265, whose links both ended at sets; the units of a set of seven sub-layers beside a video parameter set of one; and a delimiter of 0 with filler data of 1 around a coded slice of another layer.
+
+**Open.**
+
+- The maintainer's review of revision 262. Then part 9c, H.266 in its byte stream with ITU-T H.274, and task 10. G4.1 remains open.
+- The three macOS jobs of the CI run of `e2f5b6b` that never had a runner. The next push runs all of them again.
+
+## 2026-12-24 — Phase 4, task 9, part 9b: the maintainer's third review, of revision 262, fixed at revision 263
+
+The review found the eight earlier findings fixed and held part 9b on findings 1 and 2, with three findings of priority 3 for the H.265 reader, and three of priority 2 and one of priority 3 for the release plan. All nine hold. Revision 263 fixes them, without a question.
+
+**H.265.**
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The sets and the candidates of a bitstream outlived its end, so that a bitstream without its picture parameter set took the size of the one before | The unit after the end of a bitstream begins another (section 7.4.3.7). The walk then forgets the sets, the slices passed over and what the bytes before showed (`parameter_sets/data_walk.rs`, `stand`), and reads on as from a stream's start |
+| 2 | 0x000003 before a byte above 0x03 in a prefix SEI NAL unit made a byte stream malformed, while the same unit in a sample warned | Such bytes, wherever they come between the start code of a prefix SEI NAL unit and the next one, give `h265.supplemental_message` and leave the header as it is |
+| 3 | A primary set of seven sub-layers beside a video parameter set of two, or without temporal nesting beside one that states it, did not warn | `h265.video_parameter_set_disagrees`, a new code (section 7.4.3.2.1) |
+| 4 | Filler data or a suffix SEI NAL unit of another layer ahead of the picture, and a coded slice of another layer whose `TemporalId` is not the picture's, passed in silence | The rules of the access unit hold for every layer (`access_unit.rs`), but for what section 7.4.2.4.4 states of `nuh_layer_id` 0 alone |
+| 5 | The identifiers that a damaged activation names depended on which of the record and the sample held a set | They are taken in decoding order, those of the sets that the walk counted after those kept, in H.264 as in H.265 |
+
+**Found beside them.**
+
+- H.264's end of the stream, a unit of type 11, left the sets before it to the bitstream after it too (section 7.4.2.6 of ITU-T H.264). The walk forgets them there as H.265's does.
+- Two sets of identifiers were joined in ascending order, not in the order read, so that finding 5 held for identifiers read in descending order even with the sets taken in their order.
+- The types that forbid a `TemporalId`, such as an IRAP picture's other than 0, were judged in the base layer alone, while section F.7.4.2.2 takes the rule over for every layer. Only an STSA picture's names `nuh_layer_id` 0.
+
+**What the walk keeps, after the end of a bitstream.** The sets lie in a room outside the reader's state, which a state before a call still names. The assembler returns to such a state where a call counts as not made. A call of that kind starts where the call before it waited, without the bytes that it waited for, so that it never comes past the end of a bitstream, and the walk can use the whole room again there. The contract says so now (`assemble/contract.rs`), and a test runs streams of three bitstreams, the first two of more sets than the room holds, under limits of the work units and of the header storage in steps of 61, in three deliveries and both framings: no state ever holds the sets of two of them.
+
+**The release plan.**
+
+- *6, records that no reader should take.* A serialization test writes each record with the outcome that it expects: read, refused with the version error, or refused as malformed (Phase 8, task 5). A program gives the records of its own commit's tests that outcome. Across schema majors, what a program owes a record of its own major comes from who holds it: one that a package wrote, an archive holds or a test expects to be read is read; one that only the other commit's tests hold for its version may be malformed (Appendix C.7, "A spent version", step 3).
+- *7, a package that lacks a type.* Each type of the reader program stands behind a Cargo feature of its own. The recovery builds each alone against the package, leaves out those that do not build, and compares the others (section 8.8; Phase 8, task 6; Appendix C.7). The programs that write the JSON of the fixtures and the defaults named types and options in the same way, and are built so too.
+- *8, two meanings of one option.* The meaning that the first published version documented stands until a completed release had deprecated it. The rule that decides between a completed release and a spent version is the same (Appendix C.7; `stability.md` section 6.1).
+- *9, the order of the members that a reader keeps.* The comparison of values holds them to the order read, at every depth, and to no other order (section 8.8).
+
+**Chosen without asking,** each open at the next review:
+
+- A stream that holds no unit after the end of its bitstream keeps the sets before it: no other bitstream came, and without them such a stream would report nothing.
+- The diagnostics of the units before that end stand, those of its sets' fields among them, since the stream holds the fault.
+- Bytes other than 0 after a prefix SEI NAL unit's 0x000000, which section B.2 ends the unit with, count as its damage, as they do in a sample. In or after any other unit they leave a byte stream malformed, as before.
+- A coded slice of another layer right after the base layer's picture is held to that picture's `TemporalId` by section 7.4.2.4.4, as the review asks. Section F.7.4.2.4.4 lets such a slice start an access unit of its own, without a unit before it that shows it, so that a stream of a higher picture rate in its other layer can warn here while it conforms to Annex F. Where no picture of the base layer came before them, two such slices are not held to one another, since a stream whose base layer lies outside it holds nothing else.
+- A unit of another layer that may come ahead of a picture is not held to the picture before it.
+- Of two meanings of an option that withdrawn versions gave, the first stands, not the last, which the replacement before it had no right to give.
+
+**Specification.** The stored text of ITU-T H.265 (01/2026), sections 7.4.2.2, 7.4.2.4.4, 7.4.3.2.1, 7.4.3.7, F.7.4.2.2 and F.7.4.2.4.4, and of ITU-T H.264, section 7.4.2.6. No page was asked online: no rule of the plan that changed rests on one.
+
+**Changed output.** None: no format reports an H.264 or an H.265 stream yet.
+
+**Plan revision.** Revision 263 amends the status line, task 9's line, section 8.8, Phase 8, tasks 5 and 6, Appendix C.7, step 3, and Appendices D and E, and adds the paragraphs of the review. `api.md` sections 11.5 and 11.6, `json-output.md` sections 8.11 and 8.12 and `stability.md` section 6.1 follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The lints of the workspace, `tests` and `without-zlib` pass, at a peak of 2.6 GB, and so do the duplicate-code, format, hygiene, link, specification-table and script-structure checks and `cargo deny` in both workspaces. The maintainer's next review came during `coverage`, which was stopped there. `coverage`, the lints of the published configurations and of the Windows target, the fuzz targets and `general` did not run on this revision; they run on the next.
+
+**Open.**
+
+- The three macOS jobs of the CI run of `e2f5b6b` that never had a runner. The next push runs all of them again.
+
+## 2026-12-24 — Phase 4, task 9, part 9b: the maintainer's fourth review, of revisions 259 to 263, fixed at revision 264
+
+The review held part 9b on finding 1, with three findings of priority 3 for the part, and named two of priority 2 and one of priority 3 for the release plan. All seven hold. Revision 264 fixes them, without a question.
+
+**H.265 and H.264.**
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | After the end of a bitstream, filler data or a slice ahead of the sets made the walk assume that sets came before its bytes, so that a missing link gave `parsed` with `h265.candidates_missing` | The walk read that bitstream from its first unit on (`parameter_sets/data_walk.rs`, `Beginning::whole`), so that no unit that leads it shows anything of the bytes before. A coded slice ahead of every set is its first picture, which the walk ends at, as in a sample, and whose link no set answers. H.264 had the same defect and follows |
+| 4 | `h265.messages_disagree` and `h265.mastering_display` went with the messages whose pictures ended, while `api.md` says that the diagnostics before an end stand | The code changes, not the sentence: the walk notes the findings of the messages that it drops (`walk.rs`, `end_messages`), and the details those of the configuration record's that give way (`contents.rs`) |
+| 5 | The unit after the end of a bitstream bounded no `TemporalId`, so that filler data of 1 before units of 0 gave `h265.unit_order` alone | That unit is the first of the next access unit, whatever it is (`access_unit.rs`, `pass`), and bounds it as at a sample's start |
+| 6 | `fields.md` said that the first message of each kind counts | It says from where on: the last end of a sequence or of a bitstream, or the last slice that a byte stream passed over |
+
+**Found beside them.**
+
+- A message of the configuration record and one that a sample holds before the end of a sequence describe the same pictures. That they differ was lost too, since the walk had dropped its own before the record's came. It keeps those before the first such end now, to compare them (`parser.rs`, `ended_messages`).
+- The text of `h265.messages_disagree` spoke of the header's messages, and that of `h265.slices_passed_over` of slices anywhere before the first sequence parameter set. Both say now what they mean: messages of one coded video sequence, and slices that the byte stream began with.
+
+**The release plan.**
+
+- *2, a Cargo feature for each type.* CI builds the workspace in every combination of its features, which some 60 more features would put out of the job's reach. The reader program names its types in one list instead, a module with a line for each, and the recovery shortens a copy of it in its scratch workspace (section 8.8; Phase 8, task 6; Appendix C.7, "A spent version", step 3). No workflow changes, and no crate leaves a job. The program that writes the defaults has its options in such a list too.
+- *3, the version error across schema majors.* The table leaves room for two rules of `json-output.md`: what the parser itself cannot read fails where the parser reaches it, before the version where it stands before it (section 2), and a record within a record has a version of its own (section 4.5). The outcome that a test expects of its own library can be the version error for such a record.
+- *7, two test cases run together* at Phase 8, task 6, are told apart, with two more for finding 3.
+
+**Chosen without asking,** each open at the next review:
+
+- A coded slice ahead of every set of a later bitstream damages the stream, though a whole access unit may follow. The rule is the sample's, whose walk ends at its first slice, and the maintainer's rule for a link that no set answers. The reader passes such slices over in the first bitstream of a byte stream alone, which may have begun before the bytes.
+- The diagnostics of messages stand after the end of a sequence too, not after that of a bitstream alone, and after a slice passed over. A test of revision 261 that held the record's disagreement gone there is changed.
+- The plan shortens a list instead of the two ways that the review named, to leave the crate out of the powerset or to move the programs out of the root workspace, since either takes the crate or the programs out of a check.
+
+**Specification.** The stored text of ITU-T H.265 (01/2026), sections 7.4.2.4.4 and 7.4.3.7, and of ITU-T H.264, section 7.4.2.6. No page was asked online: no rule that changed rests on one.
+
+**Changed output.** None: no format reports an H.264 or an H.265 stream yet.
+
+**Plan revision.** Revision 264 amends the status line, task 9's line, section 8.8, Phase 8, task 6, Appendix C.7, step 3, and Appendix E, and adds the paragraphs of the review. `api.md` sections 11.5 and 11.6, `json-output.md` section 8.12 and `fields.md` section 5.1 follow.
+
+**Verification.** On 2026-12-24, under the guard, with one Cargo job at a time. The library's 861 codec tests, the lints of the workspace, the duplicate-code, format, hygiene, link, specification-table and script-structure checks and `cargo deny` in both workspaces pass, at a peak of 2.5 GB. The maintainer's next review came during `tests`, which was stopped there. The other check groups, the lints of the published configurations and of the Windows target, and the fuzz targets did not run on this revision; they run on the next.
+
+**Open.**
+
+- The findings of the maintainer's review of this revision, below.
+
+## 2026-12-24 — Phase 4, task 9, part 9b: the maintainer's fifth review, of revision 264, fixed at revision 265
+
+The review found the seven earlier findings fixed, but for one new rule that was too broad, and named three new ones, none of which holds part 9b: one of priority 2 for the release plan and two of priority 3 for the part. All three hold. Revision 265 fixes them, without a question. The maintainer agreed with the three choices that the entry of revision 264 lists.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Appendix C.7, step 3, asked for the version error of every record that holds a record of another version, while `json-output.md` sections 2 and 4.5 let malformed input ahead of the inner version come first | The rule names that exception: a null, a repeated name, or a value that JSON does not carry. It names an error record with its partial report beside a document too. Phase 8, task 6, has a test for it |
+| 2 | The end of a sequence of another layer right after the end of the bitstream gave `h265.unit_order` at revision 263 and nothing at 264 | It gives it again. No end of a sequence precedes its access unit's first picture, whatever its layer (`access_unit.rs`, `follower`), so that the case needs no rule of its own |
+| 3 | The module and function documentation of both walks and H.264's row of `slices_passed_over` in `json-output.md` stated the rule before revision 264 for a slice ahead of every set | They state the new one, and so do the documentation of the state and of the details' accessors, which had the same gap |
+
+**Chosen without asking,** open at the next review:
+
+- The end of a sequence of another layer warns wherever it comes ahead of its access unit's first picture, not after the end of the bitstream alone. Revision 263 passed it over, with the reason that section 7.4.2.4.4 states no place for it. Section F.7.4.2.2 asks for a picture of its layer in its access unit, and F.7.4.2.4.4 makes it the last unit of that layer there, so that it cannot come first. An older test that held such a unit in its place is changed.
+
+**Specification.** The stored text of ITU-T H.265 (01/2026), sections 7.4.2.4.4, F.7.4.2.2 and F.7.4.2.4.4. No page was asked online: no rule that changed rests on one.
+
+**Changed output.** None: no format reports an H.264 or an H.265 stream yet.
+
+**Plan revision.** Revision 265 amends the status line, task 9's line, Phase 8, task 6, Appendix C.7, step 3, and Appendices D and E, and adds the paragraphs of the review. `api.md` section 11.6 and `json-output.md` section 8.11 follow.
+
+**Verification.** On 2026-12-24 the lints of the whole workspace, the duplicate-code, format, hygiene, link, specification-table and script-structure checks, the `cargo-deny` audit of both workspaces and the comparison of the package's file list passed on this revision. The tests did not run to their end on it, and the coverage, the other configurations and the fuzz targets did not start: the maintainer left them to CI, which runs all of them but the fuzz targets on the push.
+
+**Open.**
+
+- The maintainer's word on revision 265. Then part 9c, H.266 in its byte stream with ITU-T H.274, and task 10. G4.1 remains open.

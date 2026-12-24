@@ -175,7 +175,7 @@ pub(crate) const DELAY_LENGTHS: CodecFinding = CodecFinding::Warning(
 /// The warnings that the values of the units read give, each once, in the order that the findings list them: those of
 /// sections 7.4.1, 7.4.2.1.1, 7.4.2.2, 7.4.3, D.2.2 and D.2.8, then those of the fields that a sequence parameter set
 /// gives, from its profile to its frame rate, and of the lengths of its HRD parameters (field guide section 5.1).
-pub(crate) const UNIT_WARNINGS: [CodecFinding; 18] = [
+pub(crate) static UNIT_WARNINGS: [CodecFinding; 18] = [
   REFERENCE_INDICATION,
   RESERVED_ZERO_BITS,
   IDENTIFIER,
@@ -199,16 +199,9 @@ pub(crate) const UNIT_WARNINGS: [CodecFinding; 18] = [
 /// The code of a first picture's activation that breaks its rules, so that the stream is damaged (`api.md` section
 /// 11.5).
 pub(crate) const ACTIVATION_DAMAGED_CODE: &str = "h264.activation_damaged";
-/// The start of a damaged activation's message where the first slice names a picture parameter set that no set has.
-pub(crate) const ACTIVATION_SLICE: &str = "the first slice names picture parameter set";
-/// The start of a damaged activation's message where the first slice's picture parameter set names a sequence
-/// parameter set that no set has.
-pub(crate) const ACTIVATION_PICTURE: &str = "the first slice's picture parameter set names sequence parameter set";
 /// The start of a damaged activation's message where the buffering-period message names a sequence parameter set
 /// that no set read before it has, or another than the slice's.
 pub(crate) const ACTIVATION_MESSAGE: &str = "the buffering-period message names sequence parameter set";
-/// The part of a damaged activation's message after an identifier that no set has.
-pub(crate) const ACTIVATION_UNANSWERED: &str = "which no parameter set read before it has";
 /// The part of a damaged activation's message before the identifier that the slice's picture parameter set names.
 pub(crate) const ACTIVATION_DISAGREEING: &str = "while the first slice's picture parameter set names";
 /// The start of a damaged activation's message where a set of the activated identifier changed its content.
@@ -218,14 +211,6 @@ pub(crate) const ACTIVATION_CHANGED: &str = "a sequence parameter set read betwe
 /// alignment bits after the delay fields that the HRD parameters of the set that it names call for.
 pub(crate) const ACTIVATION_DELAYS: &str = "the buffering-period message's payload does not end with its alignment bits after the delay fields that the HRD \
    parameters of the sequence parameter set that it names call for, of the identifier";
-/// The label of the identifiers of the sequence parameter sets read, in a damaged activation's message.
-pub(crate) const SEQUENCE_SETS_READ: &str = "sequence parameter sets read";
-/// The label of the identifiers of the picture parameter sets read, in a damaged activation's message.
-pub(crate) const PICTURE_SETS_READ: &str = "picture parameter sets read";
-/// The list of identifiers where no set was read.
-pub(crate) const IDENTIFIERS_NONE: &str = "none";
-/// The item of a list of identifiers that stands for those beyond 255, or not known.
-pub(crate) const IDENTIFIERS_BEYOND: &str = "others beyond 255";
 /// The code of candidates that disagree on a field (`api.md` section 11.5).
 pub(crate) const CANDIDATES_DISAGREE_CODE: &str = "h264.candidates_disagree";
 /// The message of candidates that disagree, before the fields that they disagree on.

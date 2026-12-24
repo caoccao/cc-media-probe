@@ -17,12 +17,14 @@
 
 //! The two SEI messages of a record's arrays that give the mastering display and the content light level.
 
+use super::super::parser::Format;
+use super::builders::{SAMPLE, alike, delimiter, picture, sample, sequence, slice, stream, streamed, video};
 use super::support::{
   MAIN_TEN, RECORD, bare_sequence, codes, details, display_payload, message, packet, record, supplemental, unit,
 };
-use crate::codecs::Assembled;
 use crate::codecs::reading::Mapped;
-use crate::model::{Provenance, Rational};
+use crate::codecs::{Assembled, Framing};
+use crate::model::{Provenance, Rational, Size};
 
 /// The mapping of a record of one sequence parameter set and the SEI NAL units `units`, which must parse.
 fn with_messages(units: &[Vec<u8>]) -> Mapped {
@@ -30,6 +32,64 @@ fn with_messages(units: &[Vec<u8>]) -> Mapped {
   let (ending, mapped) = packet(RECORD, &record(&[(33, &sequence), (39, units)], &[]));
   assert!(matches!(ending, Assembled::Parsed(_)));
   mapped
+}
+
+#[test]
+fn a_sequence_that_no_unit_holds_breaks_a_message_alone_in_every_representation() {
+  // The review's case, 0x000003 before a byte above 0x03 in a prefix SEI NAL unit's payload, then the other sequences
+  // that no NAL unit holds, once and twice, after a message that holds and before one that does not count.
+  let whole = supplemental(&[message(144, &light(1000, 400)), message(5, &[7; 20])]);
+  let units = |damaged: Vec<u8>| {
+    vec![
+      delimiter(),
+      video(),
+      sequence(0, 1920),
+      picture(0, 0),
+      damaged,
+      supplemental(&[message(137, &display_payload())]),
+      slice(0),
+    ]
+  };
+  let faults: [&[u8]; 5] = [
+    &[0, 0, 3, 7],
+    &[0, 0, 2, 7],
+    &[0, 0, 0, 7],
+    &[0, 0, 3, 7, 0, 0, 3, 8, 0, 0, 2],
+    &[0, 0, 0, 0, 9, 9, 0, 0, 0, 5],
+  ];
+  for fault in faults {
+    // Within the second message, and after the unit's trailing bits
+    for place in [whole.len() - 6, whole.len()] {
+      let mut damaged = whole.clone();
+      damaged.splice(place..place, fault.iter().copied());
+      let units = units(damaged);
+      let read = [
+        packet(SAMPLE, &sample(&units)),
+        packet(Format::ByteStream, &stream(&units)),
+        streamed(&stream(&units)),
+      ];
+      for (ending, mapped) in read {
+        assert!(
+          matches!(ending, Assembled::Parsed(_)),
+          "{fault:02x?} {place} {ending:?}"
+        );
+        assert_eq!(codes(&mapped), ["h265.supplemental_message"], "{fault:02x?} {place}");
+        assert_eq!(mapped.video.coded_size, Size::new(1920, 1080));
+        assert!(mapped.video.content_light_level.is_some() && mapped.video.mastering_display.is_some());
+      }
+      assert!(matches!(
+        alike(Format::ByteStream, &stream(&units), &[Framing::Packet, Framing::Stream]),
+        Assembled::Parsed(_)
+      ));
+    }
+  }
+  // In a set the same sequence is the set's fault, and in a unit that the walk passes over the byte stream's.
+  for kind in [33, 38, 40] {
+    let mut damaged = unit(kind, &[7; 20]);
+    damaged.extend([0, 0, 3, 7]);
+    let (ending, _) = streamed(&stream(&units(damaged)));
+    assert_eq!(ending, Assembled::Malformed, "{kind}");
+  }
 }
 
 /// A content light level payload.

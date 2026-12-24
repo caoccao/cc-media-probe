@@ -20,6 +20,7 @@
 
 mod access_units;
 mod activation;
+mod bitstreams;
 mod boundaries;
 mod budgets;
 mod builders;

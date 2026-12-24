@@ -19,6 +19,7 @@
 //! description of ISO/IEC 14496-15, section 3): the configuration record with its arrays, the parameter sets kept, each
 //! with where it was read, and the two SEI messages that give the mastering display and the content light level.
 
+mod activation;
 mod configuration;
 pub(crate) mod constants;
 mod decoder;
@@ -28,12 +29,15 @@ pub(crate) mod layout;
 mod message;
 mod origin;
 mod picture;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod resolution;
 mod sequence;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod validation;
 mod values;
 mod video;
 
+pub use activation::H265ActivationDetails;
 pub use configuration::{H265ConfigurationArrayDetails, H265ConfigurationRecordDetails};
 pub use decoder::{H265HypotheticalReferenceDecoderDetails, H265SubLayerDetails};
 pub use fields::H265Details;

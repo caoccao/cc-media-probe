@@ -295,7 +295,7 @@ fn a_set_whose_base_layer_is_external_states_no_bit_of_its_profile() {
   };
   let findings = |set: &Video| {
     let mut findings = Vec::new();
-    video_findings(set, &mut findings);
+    video_findings(set, &mut |finding| findings.push(finding));
     findings
   };
   assert_eq!(findings(&external), []);
@@ -400,7 +400,7 @@ fn a_nesting_flag_of_0_is_allowed_beside_several_sub_layers_alone() {
       ..Sequence::default()
     };
     let (mut of_video, mut of_sequence) = (Vec::new(), Vec::new());
-    video_findings(&video, &mut of_video);
+    video_findings(&video, &mut |finding| of_video.push(finding));
     set_fields(&sequence, &mut |finding| of_sequence.push(finding));
     let expected: &[CodecFinding] = if warned { &[TEMPORAL_NESTING] } else { &[] };
     assert_eq!((of_video.as_slice(), of_sequence.as_slice()), (expected, expected));
