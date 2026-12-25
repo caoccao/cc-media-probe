@@ -28,7 +28,7 @@ fn partial() -> Value {
   json!({"state": "partially_parsed_by_design"})
 }
 
-fn header_block() -> Value {
+pub(crate) fn header_block() -> Value {
   json!({
     "sequence_flag": false, "track_application_identifier": "0", "audio_application_identifier": "0",
     "video_application_identifier": "0", "subcode_application_identifier": "0", "audio_transmitting_flag": false,
@@ -36,7 +36,7 @@ fn header_block() -> Value {
   })
 }
 
-fn frame() -> Value {
+pub(crate) fn frame() -> Value {
   let mut members = header_block();
   for (name, value) in [
     ("fifty_field_system", json!(false)),

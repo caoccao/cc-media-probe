@@ -496,6 +496,7 @@ src/completeness/feature.rs
 src/completeness/header_state.rs
 src/completeness/header_status.rs
 src/completeness/mod.rs
+src/completeness/omissions.rs
 src/completeness/part.rs
 src/completeness/part_reason.rs
 src/completeness/reason.rs
@@ -1087,6 +1088,7 @@ src/model/references/constants.rs
 src/model/references/external_reference.rs
 src/model/references/mod.rs
 src/model/references/owner.rs
+src/model/report/companions.rs
 src/model/report/constants.rs
 src/model/report/exact_fields.rs
 src/model/report/header_reasons.rs

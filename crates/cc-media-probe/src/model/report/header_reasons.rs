@@ -27,8 +27,7 @@
 //!   reason of the headers, or was counted among the omitted reasons, as a source entry's reason is
 //!   (`crate::source::request_reasons_not_kept`).
 //! - **Its companion.** A companion's reason says that the header lies in a companion that was not read, so the
-//!   companions fell short for the same cause (`header_companions_agree`), as the maintainer chose at the review of
-//!   revision 265 of the plan: they are not enabled beside `companions_not_enabled`, and cut short beside every other.
+//!   companions fell short for the same cause (`super::companions`).
 //! - **Its order.** The reasons of the headers that name a stream follow its state (`header_reasons_follow`), as the
 //!   review of revision 244 of plan Phase 4, task 8, asked, which read a parsed header beside a reason of its stream, a
 //!   header that the report could not keep beside its codec details, and the limit that refused a header's fields
@@ -38,9 +37,7 @@
 
 use super::MediaReport;
 use crate::Limit;
-use crate::completeness::{
-  CompanionStatus, HeaderState, Part, PartReason, Reason, ReasonKind, STORAGE_LIMITS, stated_reasons_not_kept,
-};
+use crate::completeness::{HeaderState, Part, PartReason, Reason, STORAGE_LIMITS, stated_reasons_not_kept};
 use crate::model::Stream;
 
 /// What a reason of the headers says of the stream that it names.
@@ -53,7 +50,7 @@ enum Told {
 }
 
 /// The reason of each stream's header state of this version, with the stream's index.
-fn header_reasons(streams: &[Stream]) -> impl Iterator<Item = (usize, &Reason)> {
+pub(super) fn header_reasons(streams: &[Stream]) -> impl Iterator<Item = (usize, &Reason)> {
   streams.iter().filter_map(|stream| {
     let status = stream.header_status();
     let known = !matches!(status.state(), HeaderState::Unrecognized(_));
@@ -68,25 +65,9 @@ pub(super) fn header_reasons_stopped(report: &MediaReport) -> bool {
   report.completeness.record().limits_stopped(reasons)
 }
 
-/// Whether the companions fell short for the cause of each header state whose reason is a companion's: not enabled
-/// beside `companions_not_enabled`, and cut short beside a companion not found, declined, limited or without a name. A
-/// companions status of a newer version needs their first reason instead, which it cannot erase.
-pub(super) fn header_companions_agree(report: &MediaReport) -> bool {
-  let completeness = &report.completeness;
-  header_reasons(&report.streams)
-    .map(|(_, reason)| reason)
-    .filter(|reason| reason.is_a_companions())
-    .all(|reason| match completeness.companions() {
-      CompanionStatus::NotEnabled => matches!(reason.kind(), ReasonKind::CompanionsNotEnabled),
-      CompanionStatus::CutShort => !matches!(reason.kind(), ReasonKind::CompanionsNotEnabled),
-      CompanionStatus::Unrecognized(_) => completeness.record().first_reason(&Part::Companions).is_some(),
-      _ => false,
-    })
-}
-
 /// The reasons of the header states that the completeness neither keeps nor gives as the first reason of the
 /// headers, which it counts among the first reasons that it lacks.
-pub(super) fn header_reasons_not_kept(report: &MediaReport) -> u64 {
+pub(super) fn header_reasons_not_kept(report: &MediaReport) -> Vec<(&Part, &Reason)> {
   stated_reasons_not_kept(
     &report.completeness,
     &Part::Headers,

@@ -89,6 +89,7 @@ fn a_kept_reason_beside_the_record_reasons_of_two_parts() {
   let stopped = json!([{ "limit": "streams", "part": "discovery" }]);
   let mut short = short_report(json!([streams]), first, "4", stopped);
   short["completeness"]["discovery"] = json!("incomplete");
+  short["completeness"]["record"]["omitted_declarations"] = json!("1");
   check_short("kept-and-record-reasons", short);
 }
 

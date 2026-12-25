@@ -285,8 +285,9 @@ fn what_the_other_form_lacks_is_a_reason_of_the_part_that_holds_it() {
     json!({ "kind": "limit_exhausted", "limit": "work_units" }),
     json!({ "kind": "limit_exhausted", "limit": "header_bytes_per_stream" }),
   ] {
-    // The packet of the data file, which the companions hold.
-    let beside = json!({ "part": "companions", "source_identifier": "1", "reason": cause });
+    // The packet of the data file, which the companions hold: the reason names the stream of the packet too, since a
+    // data file can hold several, as the review of revision 279 asked.
+    let beside = json!({ "part": "companions", "stream": 0, "source_identifier": "1", "reason": cause });
     // That of a track that holds both forms in the probed file, which discovery holds, as a later sample description.
     let within = json!({ "part": "discovery", "stream": 0, "reason": cause });
     let track = report_with("matroska", &header("vobsub", &parsed(), &index_members()));
@@ -304,6 +305,35 @@ fn what_the_other_form_lacks_is_a_reason_of_the_part_that_holds_it() {
       assert_eq!(serde_json::to_value(&read).unwrap(), known, "{cause}");
     }
   }
+}
+
+/// A data file that was not read has one reason, which names its request and no stream, however many languages the
+/// index declares, as the review of plan revision 280 asked, and the streams of the index, read whole, stay parsed.
+/// Their details hold what the index gave and no member of a packet, as the review of revision 281 asked.
+#[test]
+fn a_companion_that_was_not_read_has_one_reason_that_names_no_stream() {
+  let reason = json!({ "part": "companions", "source_identifier": "1", "reason": { "kind": "companion_not_found" } });
+  let mut report = falling_short(index_with_its_data_file(&parsed()), "cut_short", &reason);
+  let details = report["streams"][0]["codec_details"].take();
+  report["streams"][0]["codec_details"] = without(details, "sub_picture_size");
+  let second = with(report["streams"][0].clone(), "index", json!(1));
+  report["streams"].as_array_mut().unwrap().push(second);
+  report["sources"][1] = json!({
+    "identifier": "1", "role": "vobsub_data", "outcome": "not_found",
+    "attempted_identity": { "identifier": "movie", "requested_name": "movie.sub" },
+    "reason": { "kind": "companion_not_found" }
+  });
+  report["usage"]["bytes_read"] = json!(0);
+  report["usage"]["sources_opened"] = json!(0);
+  let read: MediaReport = serde_json::from_value(report.clone()).expect("a data file that was not found");
+  assert_eq!(serde_json::to_value(&read).unwrap(), report);
+  assert!(read.streams().iter().all(|stream| stream.header_status().is_parsed()));
+  assert!(!read.completeness().is_complete());
+  let [reason] = read.completeness().reasons() else {
+    panic!("one reason for one companion");
+  };
+  assert_eq!(reason.stream(), None);
+  assert!(reason.source_identifier().is_some());
 }
 
 #[test]

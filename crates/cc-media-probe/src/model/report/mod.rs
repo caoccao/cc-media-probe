@@ -18,6 +18,8 @@
 //! `MediaReport`, what a probe found (`api.md` section 6.2), with its stream inventory class (section 5.2) and the
 //! tag lookups (section 6.9). The crate root re-exports `MediaReport`.
 
+#[cfg(feature = "serde")]
+mod companions;
 mod constants;
 #[cfg(feature = "serde")]
 mod exact_fields;

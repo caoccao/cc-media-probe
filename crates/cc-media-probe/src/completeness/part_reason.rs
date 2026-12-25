@@ -54,13 +54,19 @@ impl PartReason {
     &self.part
   }
 
-  /// The stream, for a stream's headers, and for discovery where a reported stream's declaration fell short.
+  /// The stream, for a reason that concerns one stream of the report: of the headers; of discovery, where that stream's
+  /// declaration, or a header beside the one that its header status describes, fell short; and of the companions, where
+  /// a header of that stream lies in one that was opened. A companion that was never opened has one reason, which names
+  /// no stream, however many streams have a header in it, and which several share where one cause kept them from being
+  /// requested. A stream that is named is reported, so a reason of discovery that names one never says that a stream is
+  /// missing.
   #[must_use]
   pub fn stream(&self) -> Option<usize> {
     self.stream
   }
 
-  /// The source, for a companion's request or a source that failed, which names its entry in the source table.
+  /// The source, for a companion's request, for a header whose search ended in a companion or a source that failed,
+  /// which names its entry in the source table.
   #[must_use]
   pub fn source_identifier(&self) -> Option<SourceIdentifier> {
     self.source_identifier
@@ -82,6 +88,13 @@ impl PartReason {
       && self.reason.same_apart_from_detail(&other.reason)
   }
 
+  /// Whether the reason says that streams may be missing from the report: one of discovery that names no stream
+  /// (`api.md` section 5.3).
+  #[cfg(feature = "serde")]
+  pub(crate) fn tells_of_missing_streams(&self) -> bool {
+    self.part == Part::Discovery && self.stream.is_none()
+  }
+
   /// Whether a companion's reason stands against the companions and names its request, as the fourth review of the
   /// third slice's first part asked, which read `companion_not_found` without a source and against the tags: every
   /// reason of a companion kind is recorded against `Part::Companions` (`api.md` section 13), against the headers of a
@@ -93,6 +106,10 @@ impl PartReason {
   /// tags and a companion refused before its request by the stream limit, a limit that the reason names can stop its
   /// part (`Limit::can_stop`), and a `companion_limited` names a limit that can stop a companion before its request,
   /// or after it where it names its source (`Reason::fits_the_request`).
+  ///
+  /// As the review of plan revision 281 asked, a reason of discovery that names a stream never says that streams are
+  /// missing, so it is none of those that speak of the whole input or of a declaration refused
+  /// (`Reason::is_of_no_stream`).
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     use super::ReasonKind;
@@ -110,6 +127,9 @@ impl PartReason {
     }
     if !self.reason.can_stop(&self.part) {
       return Err(crate::constants::SCOPED_LIMIT_MESSAGE);
+    }
+    if self.part == Part::Discovery && self.stream.is_some() && self.reason.is_of_no_stream() {
+      return Err(super::constants::STREAMLESS_REASON_MESSAGE);
     }
     if self.reason.fits_the_request(self.source_identifier.is_some()) {
       Ok(())

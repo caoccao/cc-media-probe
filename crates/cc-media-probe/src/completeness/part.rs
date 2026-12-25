@@ -39,7 +39,8 @@ string_enumeration! {
   Part {
     /// Detection, with the validation checks of the candidates.
     Detection => DETECTION_NAME,
-    /// Stream discovery, with each reported stream's declaration.
+    /// Stream discovery, with each reported stream's declaration and each further header that it has in the probed
+    /// file.
     Discovery => DISCOVERY_NAME,
     /// The streams' headers.
     Headers => HEADERS_NAME,

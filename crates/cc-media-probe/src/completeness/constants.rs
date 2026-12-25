@@ -274,6 +274,20 @@ pub const HEADER_STATUS_MESSAGE: &str = "a header status holds an identification
 pub const COMPANION_REASON_MESSAGE: &str = "a companion's reason stands against another part, or a request's reason \
                                             names no source";
 
+/// The message of a reason of discovery that names a stream and yet says that streams are missing (`api.md` section
+/// 5.3; the review of plan revision 281).
+#[cfg(feature = "serde")]
+pub const STREAMLESS_REASON_MESSAGE: &str = "a reason of discovery names a stream, and its cause says that streams are \
+                                             missing";
+
+/// The message of a record whose stream limit was exhausted and stopped no part, or that has no first reason of
+/// discovery or no omitted declaration beside it: the limit refuses nothing but a stream's declaration, which is
+/// counted and which discovery then lacks (`api.md` section 4.5; the reviews of plan revisions 281 to 283).
+#[cfg(feature = "serde")]
+pub const STREAM_LIMIT_MESSAGE: &str = "a limit record holds the stream limit as exhausted without a part that it \
+                                        stopped, without the first reason of discovery or without an omitted \
+                                        declaration";
+
 /// The message of a completeness whose companions never ran beside an exhausted companion counter (sixth review of
 /// the third slice's first part).
 #[cfg(feature = "serde")]
@@ -312,10 +326,19 @@ pub const AFTER_REQUEST_LIMITS: [crate::Limit; 4] = [
 ];
 
 /// The message of a `companion_limited` reason whose limit cannot stop a companion where its source places it, before
-/// or after its request (`api.md` section 13; seventh review of the third slice's first part).
+/// or after its request, or at neither point where the reason stands without telling (`api.md` section 13; seventh
+/// review of the third slice's first part; the review of plan revision 283).
 #[cfg(feature = "serde")]
 pub const COMPANION_LIMIT_MESSAGE: &str = "a companion_limited reason names a limit that cannot stop a companion \
                                            before its request, or after it, as its source tells";
+
+/// The cause for which no companion was requested while lookup is off (`api.md` section 13).
+#[cfg(feature = "serde")]
+pub static LOOKUP_OFF: super::Reason = super::Reason::of_kind(super::ReasonKind::CompanionsNotEnabled);
+
+/// The cause for which a companion was not requested, since no name could be built for it (`api.md` section 13).
+#[cfg(feature = "serde")]
+pub static NAME_UNAVAILABLE: super::Reason = super::Reason::of_kind(super::ReasonKind::CompanionNameUnavailable);
 
 /// The parts that this version knows, each with a status of its own (`api.md` section 5.3).
 #[cfg(feature = "serde")]

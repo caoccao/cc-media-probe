@@ -41,7 +41,8 @@ fn exhausted(part: &str, limit: &str) -> Value {
   json!({ "part": part, "reason": { "kind": "limit_exhausted", "limit": limit } })
 }
 
-/// A record with those first reasons, whose limits each stopped the part given first, and that omitted count.
+/// A record with those first reasons, whose limits each stopped the part given first, and that omitted count, beside
+/// the declaration that the stream limit refuses.
 fn stopped(first_reasons: Value, limits: &[(&str, &str)], count: (&str, &str)) -> Value {
   let mut record = with(record(), "first_reasons", first_reasons);
   record["exhausted"] = limits.iter().map(|(limit, _)| json!(limit)).collect();
@@ -49,6 +50,9 @@ fn stopped(first_reasons: Value, limits: &[(&str, &str)], count: (&str, &str)) -
     .iter()
     .map(|(limit, part)| json!({ "limit": limit, "part": part }))
     .collect();
+  if limits.iter().any(|(limit, _)| *limit == "streams") {
+    record["omitted_declarations"] = json!("1");
+  }
   record[count.0] = json!(count.1);
   record
 }
@@ -155,11 +159,14 @@ fn a_limit_of_a_newer_version_can_keep_any_item_from_being_stored() {
 
 #[test]
 fn a_report_keeps_gives_first_or_counts_the_reason_of_an_omitted_declaration() {
-  // The limits `stopping` stopped discovery, and the retained data and the stream limit are exhausted beside them.
+  // The limits `stopping` stopped discovery, and the retained data is exhausted beside them.
   let cut = |kept: Value, first: Value, stopping: &[&str], omitted_reasons: &str| {
     let limits: Vec<(&str, &str)> = stopping.iter().map(|limit| (*limit, "discovery")).collect();
     let mut record = stopped(first, &limits, ("omitted_declarations", "1"));
-    record["exhausted"] = json!(["bytes_read", "retained_data", "streams"]);
+    record["exhausted"] = ["bytes_read", "retained_data", "streams"]
+      .into_iter()
+      .filter(|limit| *limit == "retained_data" || stopping.contains(limit))
+      .collect();
     record["omitted_reasons"] = json!(omitted_reasons);
     let mut completeness = with(with(completeness(), "reasons", kept), "record", record);
     completeness["discovery"] = json!("incomplete");

@@ -20,7 +20,8 @@
 //! room for: a DVD title set whose streams' headers lie in object files that were not read, and a program of a
 //! transport stream whose map was never found. Each report here stands beside the ones that contradict it:
 //!
-//! - a header in a companion that was not read (`api.md` section 5.4; plan Phase 15);
+//! - a header in a companion that was not read, that was opened and ends inside it, or that was read to its end without
+//!   it (`api.md` section 5.4; plan Phase 15);
 //! - a program whose map was cut short or never found (section 6.11; plan Phase 10);
 //! - media in another file, which the library never opens (section 5.4; plan Phase 6);
 //! - a part that a limit of the streams or of one stream's header cut short: the later links of an Ogg chain, a comment
@@ -28,36 +29,49 @@
 //!   review of revision 269 of the plan read refused.
 
 use cc_media_probe::MediaReport;
-use cc_media_probe::completeness::{HeaderState, Identification, ReasonKind};
+use cc_media_probe::completeness::{
+  CompanionStatus, HeaderState, HeadersStatus, Identification, PartReason, ReasonKind,
+};
 use cc_media_probe::model::MapState;
 use serde_json::{Value, json};
 
 use crate::fixtures::{primary_source, report, stream, with, without};
 
-fn read(report: &Value) -> Result<MediaReport, String> {
+pub(crate) fn read(report: &Value) -> Result<MediaReport, String> {
   serde_json::from_value(report.clone()).map_err(|error| error.to_string())
 }
 
-fn reads(report: &Value) -> bool {
+pub(crate) fn reads(report: &Value) -> bool {
   read(report).is_ok()
 }
 
 /// A complete report of that format.
-fn report_of(format: &str) -> Value {
+pub(crate) fn report_of(format: &str) -> Value {
   with(report("1.0"), "format", json!(format))
 }
 
 /// The report with those reasons, each the first of its part, in the order of the parts.
-fn short_of(mut report: Value, reasons: &[Value]) -> Value {
+pub(crate) fn short_of(mut report: Value, reasons: &[Value]) -> Value {
   report["completeness"]["reasons"] = json!(reasons);
   report["completeness"]["record"]["first_reasons"] = json!(reasons);
   report
 }
 
+/// The external reference of a title's object file, whose identifier and name are absent where `reason` says that no
+/// name could be built (`api.md` sections 6.12 and 13).
+pub(crate) fn object_file(name: &str, reason: &Value) -> Value {
+  let mut reference = json!({ "kind": "expected_companion" });
+  if reason["kind"] != "companion_name_unavailable" {
+    reference["identifier"] = json!("01");
+    reference["location"] = json!(name);
+  }
+  reference
+}
+
 /// A DVD title set of one audio stream whose header lies in the title's object file, which was not read for `reason`:
 /// the header in that state, the companions in that status, and both parts with the reason, which names the request
 /// at `source` where one was made.
-fn title_set(state: &str, status: &str, reason: &Value, source: Option<&str>) -> Value {
+pub(crate) fn title_set(state: &str, status: &str, reason: &Value, source: Option<&str>) -> Value {
   let mut report = report_of("dvd_video");
   let audio = with(
     stream(0, "audio"),
@@ -65,8 +79,7 @@ fn title_set(state: &str, status: &str, reason: &Value, source: Option<&str>) ->
     json!({ "state": state, "reason": reason }),
   );
   report["streams"] = json!([audio]);
-  report["external_references"] =
-    json!([{ "kind": "expected_companion", "identifier": "01", "location": "VTS_01_1.VOB" }]);
+  report["external_references"] = json!([object_file("VTS_01_1.VOB", reason)]);
   report["completeness"]["headers"] = json!("incomplete");
   report["completeness"]["companions"] = json!(status);
   let mut reasons = [
@@ -82,7 +95,7 @@ fn title_set(state: &str, status: &str, reason: &Value, source: Option<&str>) ->
 }
 
 /// The title set after a request for its object file, whose entry has that outcome.
-fn requested(state: &str, outcome: &str, reason: &Value) -> Value {
+pub(crate) fn requested(state: &str, outcome: &str, reason: &Value) -> Value {
   let mut report = title_set(state, "cut_short", reason, Some("1"));
   report["sources"] = json!([
     primary_source(),
@@ -95,6 +108,16 @@ fn requested(state: &str, outcome: &str, reason: &Value) -> Value {
     },
   ]);
   report["usage"]["companion_requests"] = json!(1);
+  report
+}
+
+/// The title set after its object file was opened, in which the search for the header ended with that cause.
+pub(crate) fn opened(state: &str, cause: &Value) -> Value {
+  let mut report = requested(state, "opened", cause);
+  let entry = without(report["sources"][1].clone(), "reason");
+  report["sources"][1] = with(entry, "bytes_read", json!(2_048));
+  report["usage"]["sources_opened"] = json!(1);
+  report["usage"]["bytes_read"] = json!(2_048);
   report
 }
 
@@ -138,6 +161,59 @@ fn a_header_in_a_companion_that_was_not_read_gives_the_companions_reason() {
   assert!(reads(&limited(true)));
   let nameless = json!({ "kind": "companion_name_unavailable" });
   assert!(reads(&title_set("not_attempted", "cut_short", &nameless, None)));
+}
+
+/// The review of plan revision 279 asked how two writers report a header that ends inside an object file that was
+/// opened alike: the same cause against the headers and against the companions, each with the stream and the file, and
+/// a limit that is the cause stops the headers first.
+#[test]
+fn a_header_cut_in_a_companion_that_was_opened_gives_both_parts_its_cause() {
+  for (state, cause) in [
+    ("not_found_within_budget", json!({ "kind": "truncated_input" })),
+    (
+      "partially_parsed_for_lack_of_bytes",
+      json!({ "kind": "truncated_input" }),
+    ),
+    (
+      "partially_parsed_for_lack_of_bytes",
+      json!({ "kind": "limit_exhausted", "limit": "header_bytes_per_stream" }),
+    ),
+    (
+      "partially_parsed_for_lack_of_bytes",
+      json!({ "kind": "limit_exhausted", "limit": "bytes_read" }),
+    ),
+    ("malformed", json!({ "kind": "damaged_structure" })),
+  ] {
+    let mut report = opened(state, &cause);
+    for list in ["/reasons", "/record/first_reasons"] {
+      let reasons = report["completeness"].pointer_mut(list).unwrap();
+      reasons[1]["stream"] = json!(0);
+    }
+    if let Some(limit) = cause.get("limit") {
+      report["completeness"]["record"]["exhausted"] = json!([limit]);
+      report["completeness"]["record"]["first_stopped"] = json!([{ "limit": limit, "part": "headers" }]);
+    }
+    let read = read(&report).unwrap_or_else(|error| panic!("{state} {cause}: {error}"));
+    let named: Vec<_> = read.completeness().reasons().iter().map(PartReason::stream).collect();
+    assert_eq!(named, [Some(0), Some(0)], "{state} {cause}");
+    assert_eq!(serde_json::to_value(&read).unwrap(), report, "{state} {cause}");
+  }
+}
+
+/// The review of plan revision 280 asked which status the companions have where every object file was read to its end
+/// and none holds the stream: they lacked nothing, so the headers alone fall short, where the last file ends.
+#[test]
+fn a_header_that_no_companion_holds_is_a_shortfall_of_the_headers_alone() {
+  let cause = json!({ "kind": "truncated_input" });
+  let mut report = opened("not_found_within_budget", &cause);
+  report["completeness"]["companions"] = json!("complete");
+  let reason = json!({ "part": "headers", "stream": 0, "source_identifier": "1", "reason": cause });
+  let report = short_of(report, &[reason]);
+  let read = read(&report).expect("the object file was read to its end");
+  assert_eq!(read.completeness().companions(), &CompanionStatus::Complete);
+  assert_eq!(read.completeness().headers(), &HeadersStatus::Incomplete);
+  assert!(!read.completeness().is_complete());
+  assert_eq!(serde_json::to_value(&read).unwrap(), report);
 }
 
 #[test]
@@ -269,6 +345,9 @@ fn limited_parts(format: &str, limit: &str, parts: &[&str]) -> Value {
   let mut report = short_of(report, &reasons);
   report["completeness"]["record"]["exhausted"] = json!([limit]);
   report["completeness"]["record"]["first_stopped"] = json!([{ "limit": limit, "part": parts[0] }]);
+  if limit == "streams" {
+    report["completeness"]["record"]["omitted_declarations"] = json!("1");
+  }
   report
 }
 

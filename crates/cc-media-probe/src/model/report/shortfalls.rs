@@ -24,8 +24,8 @@
 //! - **The companions.** A companion's entry in the source table says that lookup was on and a request was made, so
 //!   the companions are complete or cut short, and cut short when the entry was not opened: not found, declined or
 //!   refused by a limit (section 13). An expected companion that the report lists says that the input expects one,
-//!   so the companions are not "not applicable". The reason of an entry that names a limit names one that the
-//!   record pairs with the part that it stopped first, so one that it holds as exhausted.
+//!   so the companions are not "not applicable" (`super::companions`). The reason of an entry that names a limit names
+//!   one that the record pairs with the part that it stopped first, so one that it holds as exhausted.
 //!
 //! The third review of that part read a nameless expected companion beside complete companions, so, as the
 //! maintainer chose, an expected companion that no entry requested, whose name no entry's requested name is, rules
@@ -37,8 +37,10 @@
 //! The fourth review of that part read a protection declaration of the scope `unread` beside complete discovery, so
 //! such a declaration, which records an interruption of the structure that held it, leaves discovery incomplete
 //! (section 6.3), as a program whose map was cut short or never found does, since the map can declare streams that the
-//! report lacks (section 6.11; the review of revision 265 of the plan). A protection that was not examined in full states no shortfall of its own, since an encoding that
-//! this version cannot undo leaves it so by design.
+//! report lacks (section 6.11; the review of revision 265 of the plan). Such a program needs a reason of discovery that
+//! names no stream, kept, first or counted among the omitted ones, since one that names a stream says that none is
+//! missing (section 5.3; the review of revision 281). A protection that was not examined in full states no shortfall of
+//! its own, since an encoding that this version cannot undo leaves it so by design.
 //!
 //! The reasons that the records state agree with the completeness: a reason that names a request is its entry's
 //! (`crate::source::requests_agree`); and the reason of each entry not opened and of each header state is kept, the
@@ -46,25 +48,24 @@
 //! among the exhausted ones (`super::header_reasons`, fourth review), and paired with the part that it stopped
 //! first (fifth review). The reasons of the headers follow the header state of the stream that each names
 //! (`header_reasons_follow`; the review of revision 244 of plan Phase 4, task 8), and a companion's reason of a header
-//! stands beside companions that fell short for the same cause (`header_companions_agree`).
+//! stands beside companions that fell short for the same cause, which one of them can have had (`super::companions`;
+//! the review of revision 283 of the plan). The omitted reasons count what these records and the completeness say was
+//! neither kept nor first, together (`omitted_at_least`; that of revision 282).
 //!
 //! The usage states the companion lookup that ran, so, as the maintainer chose at the seventh review of that part,
 //! which read companion requests counted beside companions not applicable, companions that are not applicable or
 //! not enabled stand beside a usage that counts no companion request and no companion source opened. A status of a
 //! newer version is not checked.
 
-use std::collections::HashSet;
-
 use super::MediaReport;
+use super::companions::{
+  causes_not_given, companions_agree, header_companions_agree, header_requests_exist, refuses_a_companion,
+};
 use super::constants::{HEADER_REASONS_MESSAGE, LOOKUP_USAGE_MESSAGE, SHORTFALL_MESSAGE, UNCOUNTED_REASON_MESSAGE};
-use super::header_reasons::{
-  header_companions_agree, header_reasons_follow, header_reasons_not_kept, header_reasons_stopped,
-};
-use crate::completeness::{CompanionStatus, Part, Shortfall, omitted_at_least};
-use crate::model::{
-  Program, Protection, ProtectionDeclaration, ProtectionScope, ReferenceKind, Stream, TagSet, TargetScope,
-};
-use crate::source::{REQUEST_REASON_MESSAGE, SourceEntry, SourceRole, request_reasons_not_kept, requests_agree};
+use super::header_reasons::{header_reasons_follow, header_reasons_not_kept, header_reasons_stopped};
+use crate::completeness::{CompanionStatus, Part, Shortfall, Stated, omitted_at_least};
+use crate::model::{Program, Protection, ProtectionDeclaration, ProtectionScope, Stream, TagSet, TargetScope};
+use crate::source::{REQUEST_REASON_MESSAGE, Requests, SourceEntry, request_reasons_not_kept, requests_agree};
 
 /// The checks of the shortfalls that the report's records state.
 pub(super) fn check_shortfalls(report: &MediaReport) -> Result<(), &'static str> {
@@ -87,16 +88,24 @@ pub(super) fn check_shortfalls(report: &MediaReport) -> Result<(), &'static str>
     return Err(LOOKUP_USAGE_MESSAGE);
   }
   let reasons = completeness.reasons().iter().chain(record.first_reasons());
-  if !requests_agree(&report.sources, reasons) {
+  let requests = Requests::of(&report.sources);
+  if !requests_agree(&report.sources, reasons) || !header_requests_exist(report, &requests) {
     return Err(REQUEST_REASON_MESSAGE);
   }
   if !header_reasons_follow(report) {
     return Err(HEADER_REASONS_MESSAGE);
   }
-  let counted = omitted_at_least(completeness)
-    .saturating_add(request_reasons_not_kept(&report.sources, completeness))
-    .saturating_add(header_reasons_not_kept(report));
-  if counted <= record.omitted_reasons() {
+  let causes = causes_not_given(report, &requests);
+  let refuses_a_companion = refuses_a_companion(report, &causes);
+  let mut reasons = causes;
+  reasons.append(&mut request_reasons_not_kept(&report.sources, completeness));
+  reasons.append(&mut header_reasons_not_kept(report));
+  let stated = Stated {
+    reasons,
+    lacks_streams: lacks_streams(report),
+    refuses_a_companion,
+  };
+  if omitted_at_least(completeness, &stated) <= record.omitted_reasons() {
     Ok(())
   } else {
     Err(UNCOUNTED_REASON_MESSAGE)
@@ -128,6 +137,11 @@ fn tags_agree(report: &MediaReport) -> bool {
   stated_beside(report, &Part::Tags, report.completeness.tags().shortfall(), cut)
 }
 
+/// Whether a program of the report can hold streams that the report lacks, since its map was not read in full.
+fn lacks_streams(report: &MediaReport) -> bool {
+  report.programs.iter().any(Program::lacks_streams)
+}
+
 /// Whether a protection declaration whose scope was not read, and a program whose map was not read in full, stands
 /// beside incomplete discovery.
 fn discovery_agrees(report: &MediaReport) -> bool {
@@ -138,41 +152,11 @@ fn discovery_agrees(report: &MediaReport) -> bool {
     .flat_map(Protection::declarations)
     .map(ProtectionDeclaration::scope)
     .any(|scope| matches!(scope, ProtectionScope::Unread));
-  let cut = unread || report.programs.iter().any(Program::lacks_streams);
+  let cut = unread || lacks_streams(report);
   stated_beside(
     report,
     &Part::Discovery,
     report.completeness.discovery().shortfall(),
     cut,
   )
-}
-
-/// Whether the companions status agrees with the source table and the expected companions.
-fn companions_agree(report: &MediaReport) -> bool {
-  let companions: Vec<_> = report
-    .sources
-    .iter()
-    .filter(|entry| !matches!(entry.role(), SourceRole::Primary))
-    .collect();
-  let refused = companions.iter().any(|entry| entry.was_refused());
-  let requested_names: HashSet<&str> = companions
-    .iter()
-    .filter_map(|entry| entry.attempted_identity())
-    .filter_map(|identity| identity.requested_name())
-    .collect();
-  let mut expected = report
-    .external_references
-    .iter()
-    .filter(|reference| matches!(reference.kind(), ReferenceKind::ExpectedCompanion))
-    .peekable();
-  let any_expected = expected.peek().is_some();
-  let unrequested = expected.any(|reference| reference.location().is_none_or(|name| !requested_names.contains(name)));
-  let requested = !companions.is_empty();
-  match report.completeness.companions() {
-    CompanionStatus::NotApplicable => !requested && !any_expected,
-    CompanionStatus::NotEnabled => !requested,
-    CompanionStatus::Complete => !refused && !unrequested,
-    CompanionStatus::CutShort => true,
-    CompanionStatus::Unrecognized(_) => !(refused || unrequested) || has_first_reason(report, &Part::Companions),
-  }
 }

@@ -37,6 +37,10 @@ mod bytes_read;
 #[cfg(test)]
 mod candidate_order;
 #[cfg(test)]
+mod companion_omissions;
+#[cfg(test)]
+mod companion_shortfalls;
+#[cfg(test)]
 mod consistency;
 #[cfg(test)]
 mod data_enums;
@@ -66,6 +70,8 @@ mod dts;
 mod dts_sizes;
 #[cfg(test)]
 mod dv;
+#[cfg(test)]
+mod dv_frames;
 #[cfg(test)]
 mod endings;
 #[cfg(test)]
@@ -100,6 +106,8 @@ mod later_headers;
 mod limit_scopes;
 #[cfg(test)]
 mod lost_headers;
+#[cfg(test)]
+mod missing_streams;
 #[cfg(test)]
 mod model_checks;
 #[cfg(test)]
@@ -136,6 +144,8 @@ mod report_references;
 mod requests;
 #[cfg(test)]
 mod self_describing;
+#[cfg(test)]
+mod shared_reasons;
 #[cfg(test)]
 mod shortfalls;
 #[cfg(test)]

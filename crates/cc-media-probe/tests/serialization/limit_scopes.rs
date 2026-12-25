@@ -25,9 +25,11 @@
 //!   one: the stream limit discovery, and what the later links of a chain hold; the per-stream header limit the
 //!   headers, what a comment header holds, the timing, and discovery or the companions, where it cut a second header
 //!   that they hold, that of a later sample description of a track or of another form (the reviews of revision 247 of
-//!   plan Phase 4, task 9, and of plan revisions 269 and 278); the payload limit the attachments; and the companion
-//!   requests and sources opened the companions. The stream limit stops discovery first, wherever it stops a part (the
-//!   review of plan revision 270). A limit or a part of a newer version is not checked.
+//!   plan Phase 4, task 9, and of plan revisions 269 and 278), the companions after the headers, where it cut a
+//!   stream's only header in one of them (that of revision 279), and discovery before the headers, where it cut the
+//!   first frame of a type-1 DV stream (that of revision 281; `dv_frames.rs`); the payload limit the
+//!   attachments; and the companion requests and sources opened the companions. The stream limit stops discovery first,
+//!   wherever it stops a part (the review of plan revision 270). A limit or a part of a newer version is not checked.
 //! - **A companion refused by a limit** names the request limit, the source limit or the retained data before its
 //!   request, and the request, source or read limit, or the working memory, after it.
 
@@ -93,11 +95,15 @@ fn naming(kind: &str, limit: &str) -> Value {
   json!({ "kind": kind, "limit": limit })
 }
 
-/// A record whose limit stopped that part first, whose first reason the input's end gave.
+/// A record whose limit stopped that part first, whose first reason the input's end gave, with the declaration that the
+/// stream limit refuses.
 fn paired(limit: &str, part: &str) -> Value {
   let mut record = with(record(), "exhausted", json!([limit]));
   record["first_stopped"] = json!([{ "limit": limit, "part": part }]);
   record["first_reasons"] = json!([{ "part": part, "reason": { "kind": "truncated_input" } }]);
+  if limit == "streams" {
+    record["omitted_declarations"] = json!("1");
+  }
   record
 }
 
@@ -128,7 +134,12 @@ fn a_limit_that_one_activity_charges_is_paired_only_with_a_part_of_that_activity
         "{limit} {part}"
       );
     }
-    assert!(reads::<LimitRecord>(&paired(limit, "future_part")), "{limit}");
+    // The stream limit refuses nothing but a declaration, which discovery then lacks beside the newer part.
+    let mut newer = paired(limit, "future_part");
+    let of_discovery = paired(limit, "discovery")["first_reasons"][0].clone();
+    assert_eq!(reads::<LimitRecord>(&newer), limit != "streams", "{limit}");
+    newer["first_reasons"].as_array_mut().unwrap().insert(0, of_discovery);
+    assert!(reads::<LimitRecord>(&newer), "{limit}");
   }
   for limit in GENERAL_LIMITS {
     for part in PARTS {

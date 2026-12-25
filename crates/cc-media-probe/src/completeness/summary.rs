@@ -107,7 +107,8 @@ impl Completeness {
     &self.detection
   }
 
-  /// Whether every stream was found, with each reported stream's declaration in full.
+  /// Whether every stream was found, with each reported stream's declaration, and each further header that it has in
+  /// the probed file, in full.
   #[must_use]
   pub fn discovery(&self) -> &DiscoveryStatus {
     &self.discovery

@@ -16,7 +16,8 @@
 */
 
 //! The traits of the public types that `api.md` section 3.3 states, asserted at compile time as a crate that
-//! depends on the library sees them (C-COMMON-TRAITS, C-SEND-SYNC, C-GOOD-ERR, C-CTOR, C-DEBUG). A bound that a
+//! depends on the library sees them (C-COMMON-TRAITS, C-SEND-SYNC, C-GOOD-ERR, C-CTOR, C-DEBUG), with the two that let
+//! a caller take a value into `std::panic::catch_unwind`, as the review of plan revision 279 asked. A bound that a
 //! type lacks stops this test from building, and so does a detail type that is not reached at both of its paths, its
 //! format's or codec's module and the re-export from `details` (`api.md` sections 3.2 and 11.2), as the review of
 //! revision 163 of plan Phase 4, task 1, asked, which found `details::flac::FlacDetails` private.
@@ -24,14 +25,15 @@
 use std::error::Error as StandardError;
 use std::fmt::{Debug, Display};
 use std::hash::Hash;
+use std::panic::{RefUnwindSafe, UnwindSafe};
 
 use cc_media_probe::{
   Codec, Error, Format, Limit, Limits, Prober, completeness, details, diagnostics, error, model, source,
 };
 
 /// A type of the report model: cloned, compared exactly, hashed, debugged, and shared between threads, which a
-/// spawned thread can own since it borrows nothing.
-fn model_type<Value: Clone + PartialEq + Eq + Hash + Debug + Send + Sync + 'static>() {}
+/// spawned thread can own since it borrows nothing, and taken into `catch_unwind`, by value or by reference.
+fn model_type<Value: Clone + PartialEq + Eq + Hash + Debug + Send + Sync + UnwindSafe + RefUnwindSafe + 'static>() {}
 
 /// A value type that an accessor returns by value.
 fn copied<Value: Copy>() {}
@@ -45,8 +47,10 @@ fn displayed<Value: Display>() {}
 /// An error that a caller can pass on with `?` into any error type and send between threads.
 fn error_type<Value: StandardError + Send + Sync + 'static>() {}
 
-/// A type that is cloned, debugged and shared, without the comparisons of a model type.
-fn shared<Value: Clone + Debug + Send + Sync>() {}
+/// A type that is cloned, debugged, shared and taken into `catch_unwind`, without the comparisons of a model type:
+/// `Prober`, which keeps the last two traits when it holds a caller's resolver (`api.md` section 13; the maintainer's
+/// choice at the review of plan revision 279).
+fn shared<Value: Clone + Debug + Send + Sync + UnwindSafe + RefUnwindSafe>() {}
 
 /// A type that a spawned thread can own.
 fn owned<Value: Send + 'static>() {}

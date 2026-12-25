@@ -22,6 +22,10 @@ use super::{Feature, ReasonKind};
 use crate::Limit;
 use crate::form_record::form_record;
 
+/// The cause that a reason states, whatever its detail: its kind, its limit and its feature.
+#[cfg(feature = "serde")]
+pub(crate) type Cause<'reason> = (&'reason ReasonKind, Option<&'reason Limit>, Option<&'reason Feature>);
+
 form_record! {
   /// Why something fell short. A struct, so that a later reason can carry more data without a breaking change.
   ///
@@ -97,7 +101,8 @@ impl Reason {
   /// other kinds, while a kind of a newer version may hold either. As the maintainer chose at the sixth review of the
   /// third slice's first part, which read discovery stopped by the diagnostics limit, neither of the two kinds that
   /// name a limit names `diagnostics`, which only bounds the diagnostics stored and stops no part, wherever the reason
-  /// stands, alone too.
+  /// stands, alone too. A `companion_limited` names no limit that can stop a companion neither before its request nor
+  /// after it either, as the review of plan revision 283 asked, which read one of the work units in a header's state.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     let (limit, feature) = (self.limit.is_some(), self.feature.is_some());
@@ -111,9 +116,12 @@ impl Reason {
       return Err(super::constants::REASON_MESSAGE);
     }
     if self.named_limit() == Some(&Limit::Diagnostics) {
-      Err(super::constants::DIAGNOSTICS_CAUSE_MESSAGE)
-    } else {
+      return Err(super::constants::DIAGNOSTICS_CAUSE_MESSAGE);
+    }
+    if self.fits_the_request(false) || self.fits_the_request(true) {
       Ok(())
+    } else {
+      Err(super::constants::COMPANION_LIMIT_MESSAGE)
     }
   }
 
@@ -154,6 +162,21 @@ impl Reason {
       )
   }
 
+  /// Whether the reason speaks of the input or of the streams that the report lacks, and never of a stream that it
+  /// holds: the stream limit, which refuses a declaration, the end of an input that was not observed, further segments,
+  /// and a media segment that nothing declares. What keeps a part of a reported stream from discovery is another cause
+  /// (`api.md` sections 5.4, 6.3 and 6.12).
+  #[cfg(feature = "serde")]
+  pub(crate) fn is_of_no_stream(&self) -> bool {
+    self.named_limit() == Some(&Limit::Streams)
+      || matches!(
+        self.kind,
+        ReasonKind::EndOfInputNotObserved
+          | ReasonKind::FurtherSegmentsNotExamined
+          | ReasonKind::MediaSegmentWithoutInitializationData
+      )
+  }
+
   /// Whether a reason of the kind `companion_limited` names a limit that can stop a companion where it stands
   /// (`api.md` section 13), as the maintainer chose at the seventh review of the third slice's first part, which read
   /// one that named the stream limit without a source: before its request, which a reason without a source tells,
@@ -175,11 +198,24 @@ impl Reason {
     }
   }
 
+  /// Whether the reason can be that of a companion refused before its request, which has no entry (`api.md` section
+  /// 13): a `companion_limited` whose limit can refuse one there.
+  #[cfg(feature = "serde")]
+  pub(crate) fn refuses_a_request(&self) -> bool {
+    matches!(self.kind, ReasonKind::CompanionLimited) && self.fits_the_request(false)
+  }
+
+  /// The cause that the reason states, by which an index looks it up.
+  #[cfg(feature = "serde")]
+  pub(crate) fn stated_cause(&self) -> Cause<'_> {
+    (&self.kind, self.limit.as_ref(), self.feature.as_ref())
+  }
+
   /// Whether the two state the same cause: the same kind, limit and feature, whatever their details, which a first
   /// reason drops (`api.md` section 5.3).
   #[cfg(feature = "serde")]
   pub(crate) fn same_apart_from_detail(&self, other: &Reason) -> bool {
-    self.kind == other.kind && self.limit == other.limit && self.feature == other.feature
+    self.stated_cause() == other.stated_cause()
   }
 
   /// Whether the reason says that too few bytes were there to decide the format: the input's end, a named limit or
@@ -247,7 +283,7 @@ impl Reason {
 
 impl Reason {
   /// A reason of `kind`, without a limit, a feature or a detail.
-  pub(crate) fn of_kind(kind: ReasonKind) -> Reason {
+  pub(crate) const fn of_kind(kind: ReasonKind) -> Reason {
     Reason {
       kind,
       limit: None,

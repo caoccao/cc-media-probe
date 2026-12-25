@@ -8,7 +8,7 @@ Instructions for AI coding agents working in this repository. [AGENTS.md](AGENTS
 
 **Where things stand:** the development plan, [docs/plans/plan-init-project.md](docs/plans/plan-init-project.md), is approved, and its status line names the current phase. Every gate decision and the progress of each task are in the development log, [docs/plans/plan-init-project-log.md](docs/plans/plan-init-project-log.md). Read both before starting work.
 
-The plan is the authority, and this file summarizes the rules that apply to every change. Section numbers (§), requirement IDs (R…), decision IDs (D…) and gate IDs (G…) below refer to the plan. The plan is long (about 3,000 lines), so read the sections a task touches rather than the whole file. If this file and the plan disagree, stop and ask.
+The plan is the authority, and this file summarizes the rules that apply to every change. Section numbers (§), requirement IDs (R…), decision IDs (D…) and gate IDs (G…) below refer to the plan. The plan is long (about 4,900 lines), so read the sections a task touches rather than the whole file. If this file and the plan disagree, stop and ask.
 
 ## Working rules
 
@@ -34,7 +34,7 @@ flowchart TD
 - Nothing that depends on an unconfirmed decision is added to the workspace, the library or CI. Evidence for a decision comes from a disposable spike in `spikes/<name>/`, never from adopted code (§1.2).
 - **Standing gates** can arise at any time: a crate or tool outside the approved allow-list (GS.1); a specification source that changes, disappears or is newly proposed (GS.2); the crate name at risk (GS.3); a confirmed requirement of §3 that cannot be met as written (GS.4).
 - **Ask, don't guess.** Ask the maintainer about any decision that belongs to a gate or that the plan leaves open. Search online before proposing a technical decision.
-- Record gate decisions, with the date and the reasoning, and the progress of each task in the development log, [docs/plans/plan-init-project-log.md](docs/plans/plan-init-project-log.md). The plan holds what is to be done; the log holds what was decided and done; this file holds neither.
+- Record gate decisions, with the date and the reasoning, and the progress of each task in the development log, [docs/plans/plan-init-project-log.md](docs/plans/plan-init-project-log.md). The plan holds what is to be done; the log holds what was decided and done; this file holds neither. So an account of a task, a choice or a review goes to the log alone, and the plan takes the rule that follows from it, in the section or the task that applies it (§1.2).
 - When the plan turns out wrong or incomplete, amend it in the same change and call the amendment out at the phase gate (§1.2). A change to a requirement of §3 goes through GS.4 first.
 - When a plan revision changes a rule summarized here, update this file in the same change, and `CONTRIBUTING.md` where it states the rule for contributors.
 - **American English (R35).** Write everything in American English: documentation, plans, comments, rustdoc, messages, names in code and scripts, and commit messages. Write `color`, `behavior`, `license`, `initialize`, `analyze`, `catalog`, `signaling` and `labeled`, not `colour`, `behaviour`, `licence`, `initialise`, `analyse`, `catalogue`, `signalling` and `labelled`.

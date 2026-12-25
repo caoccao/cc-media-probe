@@ -25,7 +25,8 @@ use super::Reason;
 #[cfg(feature = "serde")]
 use super::constants::{
   DETECTION_LIMIT_MESSAGE, DIAGNOSTICS_LIMIT_MESSAGE, LIMIT_ORDER, LIMIT_RECORD_MESSAGE, OMITTED_REASONS_MESSAGE,
-  OMITTED_REFERENCES_MESSAGE, OMITTED_STORAGE_MESSAGE, PART_ORDER, STORAGE_LIMITS, UNSTOPPED_LIMIT_MESSAGE,
+  OMITTED_REFERENCES_MESSAGE, OMITTED_STORAGE_MESSAGE, PART_ORDER, STORAGE_LIMITS, STREAM_LIMIT_MESSAGE,
+  UNSTOPPED_LIMIT_MESSAGE,
 };
 use super::{Part, PartReason};
 use crate::Limit;
@@ -208,6 +209,12 @@ impl LimitRecord {
   /// A limit of a newer version can keep an item of any kind from being stored, which only its version knows, so it
   /// stands beside an omitted count where the retained data would: exhausted, or, for a reference and a declaration,
   /// paired with the part that it stopped (the review of plan revision 269, for G8.1).
+  ///
+  /// The stream limit is exhausted by refusing a declaration and by nothing else, so it always has its pair, where any
+  /// other limit can be exhausted and have stopped no part (the review of plan revision 281, for G8.1). It has the
+  /// first reason of discovery too, which then lacks that declaration, whatever part of a newer version it stopped
+  /// before (that of revision 282, which read such a pair beside complete discovery), and an omitted declaration, since
+  /// each one refused is counted (that of revision 283, which read the limit beside none).
   fn check_form(&self) -> Result<(), &'static str> {
     let (exhausted_set, parts): (HashSet<&Limit>, Vec<&Part>) = (
       self.exhausted.iter().collect(),
@@ -234,6 +241,11 @@ impl LimitRecord {
     let diagnostics_unused = exhausted_set.contains(&Limit::Diagnostics) && self.omitted_diagnostics == 0;
     if stopping.contains(&Limit::Diagnostics) || diagnostics_unused {
       return Err(DIAGNOSTICS_LIMIT_MESSAGE);
+    }
+    let streams_belong =
+      parts.contains(&&Part::Discovery) && stopping.contains(&Limit::Streams) && self.omitted_declarations > 0;
+    if exhausted_set.contains(&Limit::Streams) && !streams_belong {
+      return Err(STREAM_LIMIT_MESSAGE);
     }
     if !self.stopped_detection_first(LimitRecord::of_detection(self.first_reasons.iter())) {
       return Err(DETECTION_LIMIT_MESSAGE);
@@ -271,7 +283,7 @@ impl LimitRecord {
   }
 
   /// Each limit that stopped a part, with the part that it stopped first, in the order of the limits. A completeness
-  /// holds each to a reason of that part that names the limit (`super::agreement`), which the record alone cannot,
+  /// holds each to a reason of that part that names the limit (`super::omissions`), which the record alone cannot,
   /// since it keeps the first reason of each part and no other.
   pub(crate) fn stops(&self) -> impl Iterator<Item = (&Limit, &Part)> {
     self.first_stopped.iter().map(|stopped| (&stopped.limit, &stopped.part))

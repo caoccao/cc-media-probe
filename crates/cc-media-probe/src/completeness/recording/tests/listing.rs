@@ -304,6 +304,8 @@ fn ends_a_walk_only_with_a_cause_that_strikes_one_of_its_parts() {
   assert_eq!(shortfalls.stopped_before_inventory(), None);
   assert_eq!((shortfalls.reasons(), budget.exhausted()), (&[][..], vec![]));
   let streams = Reason::exhausted(Limit::Streams);
+  // A walk counts the declaration that the limit refuses, which reading requires (the review of plan revision 283).
+  shortfalls.omit_declarations(1);
   shortfalls.stop(&mut budget, &WALKED, &streams);
   assert_eq!(shortfalls.stopped_before_inventory(), Some(&streams));
   assert_eq!(shortfalls.stopped(), [(Limit::Streams, Part::Discovery)]);
@@ -329,6 +331,7 @@ fn pairs_a_limit_once_with_the_first_part_asked_for_that_it_can_stop() {
   let mut shortfalls = Shortfalls::new(&WALKED, skipped);
   let mut budget = Budget::new(&Limits::new());
   let streams = Reason::exhausted(Limit::Streams);
+  shortfalls.omit_declarations(1);
   shortfalls.fall_short(
     &mut budget,
     &mut NoOptionalMemory,

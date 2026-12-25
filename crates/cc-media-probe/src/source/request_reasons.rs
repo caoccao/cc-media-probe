@@ -22,16 +22,49 @@
 //! - **A reason that names a request,** `companion_not_found`, `companion_declined` or `companion_limited` with a
 //!   source, is that source's entry's reason, apart from its detail, among the kept reasons and the first ones. A
 //!   `companion_limited` without a source is a companion refused before its request, which has no entry.
+//! - **A reason of a request in a header's state,** which names no source, is one that an entry of the table gives, or
+//!   that of a companion refused before its request (`Requests`), as the review of plan revision 283 asked, which read
+//!   a header whose companion was not found beside no request, its reason counted among the omitted ones.
 //! - **An entry not opened,** not found, declined or refused by a limit, gives the companions a reason with its
 //!   source, kept within the retained-data limit and counted among the omitted reasons beyond it. Its reason is
 //!   then a first reason or among the omitted ones, so the first reason of the companions counts once.
 //!
 //! An outcome or a reason of a newer version is not checked.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use super::{SourceEntry, SourceIdentifier, SourceOutcome};
-use crate::completeness::{Completeness, Part, PartReason, stated_reasons_not_kept};
+use super::{SourceEntry, SourceIdentifier, SourceOutcome, SourceRole};
+use crate::completeness::{Cause, Completeness, Part, PartReason, Reason, stated_reasons_not_kept};
+
+/// The causes for which the requests that a source table holds gave no companion.
+pub(crate) struct Requests<'entry> {
+  causes: HashSet<Cause<'entry>>,
+  of_a_newer_outcome: bool,
+}
+
+impl<'entry> Requests<'entry> {
+  /// Those of the companions' entries among `sources`.
+  pub(crate) fn of(sources: &'entry [SourceEntry]) -> Requests<'entry> {
+    let requests = || {
+      sources
+        .iter()
+        .filter(|entry| !matches!(entry.role(), SourceRole::Primary))
+    };
+    Requests {
+      causes: requests()
+        .filter_map(SourceEntry::reason)
+        .map(Reason::stated_cause)
+        .collect(),
+      of_a_newer_outcome: requests().any(|entry| matches!(entry.outcome(), SourceOutcome::Unrecognized(_))),
+    }
+  }
+
+  /// Whether one of the requests can have given `reason`: its entry keeps the same cause, or has an outcome of a newer
+  /// version, which is not checked.
+  pub(crate) fn can_give(&self, reason: &Reason) -> bool {
+    self.of_a_newer_outcome || self.causes.contains(&reason.stated_cause())
+  }
+}
 
 /// Whether each reason that names a request is the reason of the entry that it names.
 pub(crate) fn requests_agree<'reason>(
@@ -55,7 +88,10 @@ pub(crate) fn requests_agree<'reason>(
 
 /// The reasons of the entries not opened that the completeness neither keeps nor gives as the first reason of the
 /// companions, which it counts among the first reasons that it lacks.
-pub(crate) fn request_reasons_not_kept(sources: &[SourceEntry], completeness: &Completeness) -> u64 {
+pub(crate) fn request_reasons_not_kept<'entry>(
+  sources: &'entry [SourceEntry],
+  completeness: &Completeness,
+) -> Vec<(&'entry Part, &'entry Reason)> {
   let refused = sources
     .iter()
     .filter(|entry| entry.was_refused())

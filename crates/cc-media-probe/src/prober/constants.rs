@@ -102,15 +102,20 @@ pub const DEFAULT_SOURCES_OPENED: u64 = 64;
 /// stop discovery, and, where they end a chain of links, whatever the links after them hold: tags, chapters,
 /// attachments and the total duration. The bytes held for one header stop a stream's headers or an attachment's image
 /// header; discovery, where they cut the header of a later sample description of a track (`api.md` section 5.4; the
-/// review of revision 247 of plan Phase 4, task 9), or a header of another form in the probed file; the companions,
-/// where they cut such a header in a companion, as a VobSub data file's beside an index that was read whole (the review
-/// of plan revision 278, for G8.1, which read that reason refused); the tags, the chapters and the attachments of a
-/// comment header; and the timing that a header would have proven. Neither stops detection, and the stream declarations
-/// stop neither the companions nor the headers, which are those of the streams kept (the review of plan revision 269,
-/// for G8.1, whose reports of later phases needed these pairs, which reading refused). Every other limit is charged by
-/// any activity and can stop any part, but the diagnostics limit, which stops none (`Limit::can_stop`). A probe records
-/// a limit's reason only against a part that the limit can stop (`completeness::Shortfalls`), as the second review of
-/// plan Phase 3, task 13, asked, and never the diagnostics limit's, as its third review asked.
+/// review of revision 247 of plan Phase 4, task 9), a header of another form in the probed file, or the first frame of
+/// a type-1 DV stream, which shows the streams of its audio, so that discovery is stopped before the headers (the
+/// review of plan revision 281); the companions, where they cut a header that lies in a companion, one of another form,
+/// as a VobSub data file's beside an index that was read whole (the review of plan revision 278, for G8.1, which read
+/// that reason refused), or a stream's only one, as a DVD object file's, so that the headers are stopped before the
+/// companions; the tags, the chapters and the attachments of a comment header; and the timing that a header would have
+/// proven. A limit that had stopped a part before stays that part's (the review of plan revision 282). Neither stops
+/// detection, and the stream declarations stop neither the companions nor the headers, which are those of the streams
+/// kept (the review of plan revision 269, for G8.1, whose reports of later phases needed these pairs, which reading
+/// refused).
+/// Every other limit is charged by any activity and can stop any part, but the diagnostics limit, which stops none
+/// (`Limit::can_stop`). A probe records a limit's reason only against a part that the limit can stop
+/// (`completeness::Shortfalls`), as the second review of plan Phase 3, task 13, asked, and never the diagnostics
+/// limit's, as its third review asked.
 pub const LIMIT_SCOPES: [(super::Limit, &[crate::completeness::Part]); 5] = [
   (
     super::Limit::Streams,

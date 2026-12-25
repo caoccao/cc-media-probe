@@ -220,7 +220,15 @@ fn a_pair_has_a_reason_of_its_part_that_names_its_limit() {
   let first = || json!([ended("discovery"), ended("tags")]);
   for limit in ["bytes_read", "retained_data", "streams", "future_limit"] {
     let pairs = [(limit, "discovery")];
-    let kept = |reasons: Value| short(reasons, first(), &[limit], &pairs, "0");
+    let short = |reasons: Value, first_reasons: Value| {
+      let mut short = short(reasons, first_reasons, &[limit], &pairs, "0");
+      if limit == "streams" {
+        // The limit refuses nothing but a declaration, which is counted (the review of plan revision 283).
+        short["record"]["omitted_declarations"] = json!("1");
+      }
+      short
+    };
+    let kept = |reasons: Value| short(reasons, first());
     // The review's case: the limit stopped discovery, whose only reason is the input's end, and none was omitted.
     assert!(!reads_completeness(&kept(first())), "{limit}");
     // The record alone keeps each part's first reason and no other, so it cannot tell.
@@ -228,7 +236,7 @@ fn a_pair_has_a_reason_of_its_part_that_names_its_limit() {
     let named = json!([ended("discovery"), ended("tags"), exhausted("discovery", limit)]);
     assert!(reads_completeness(&kept(named)), "{limit}");
     let given_first = json!([exhausted("discovery", limit), ended("tags")]);
-    let leading = short(given_first.clone(), given_first, &[limit], &pairs, "0");
+    let leading = short(given_first.clone(), given_first);
     assert!(reads_completeness(&leading), "{limit}");
   }
   // A reason of another part says nothing of the part that the limit stopped first.

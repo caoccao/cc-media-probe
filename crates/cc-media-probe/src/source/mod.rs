@@ -51,7 +51,7 @@ pub(crate) use positional::tests::Ranges;
 pub(crate) use primary_input::PrimaryInput;
 pub use raw_path::{RawPath, RawPathEncoding};
 #[cfg(feature = "serde")]
-pub(crate) use request_reasons::{request_reasons_not_kept, requests_agree};
+pub(crate) use request_reasons::{Requests, request_reasons_not_kept, requests_agree};
 pub use role::SourceRole;
 #[cfg(feature = "serde")]
 pub(crate) use table::{bytes_read_within, table_identifiers};

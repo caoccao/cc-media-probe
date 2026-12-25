@@ -43,19 +43,41 @@ string_enumeration! {
 }
 
 string_enumeration! {
-  /// Whether every stream was found, with each reported stream's declaration in full.
+  /// Whether every stream was found, with each reported stream's declaration, and each further header that it has in
+  /// the probed file, in full.
+  ///
+  /// A reason of discovery that names a stream (`PartReason::stream`) concerns that stream alone, which is reported,
+  /// and never says that a stream is missing. One that names no stream says that streams may be missing, and so does a
+  /// status of a newer version, which can stand without a reason. Reading a report holds it to this: a declaration that
+  /// was not kept, the stream limit and a program whose map was not read in full each need a reason without a stream,
+  /// or one that was omitted.
   ///
   /// ```
-  /// use cc_media_probe::completeness::{Completeness, DiscoveryStatus};
+  /// use cc_media_probe::completeness::{Completeness, DiscoveryStatus, Part};
   ///
-  /// fn every_stream_found(completeness: &Completeness) -> bool {
-  ///     matches!(completeness.discovery(), DiscoveryStatus::Complete)
+  /// fn streams_may_be_missing(completeness: &Completeness) -> bool {
+  ///     match completeness.discovery() {
+  ///         DiscoveryStatus::Complete => false,
+  ///         // A reason that the limits kept out of the report could be one that names no stream.
+  ///         DiscoveryStatus::Incomplete => {
+  ///             completeness.record().omitted_reasons() > 0
+  ///                 || completeness
+  ///                     .reasons()
+  ///                     .iter()
+  ///                     .any(|reason| matches!(reason.part(), Part::Discovery) && reason.stream().is_none())
+  ///         }
+  ///         // Only the version that wrote a newer status knows what it says.
+  ///         _ => true,
+  ///     }
   /// }
   /// ```
   DiscoveryStatus {
-    /// Every stream was found.
+    /// Every stream was found, and nothing of a reported one fell short that discovery holds.
     Complete => COMPLETE_NAME,
-    /// A stream may be missing, or a reported stream's declaration fell short.
+    /// Streams may be missing, or something of a reported stream fell short: its declaration, such as its protection or
+    /// a file that it refers to, or a header beside the one that its header status describes, that of a later sample
+    /// description or of another form. The reasons of discovery tell which: one of a reported stream names it, and one
+    /// that names no stream says that streams may be missing.
     Incomplete => INCOMPLETE_NAME,
   }
 }
@@ -143,11 +165,13 @@ string_enumeration! {
   CompanionStatus {
     /// The input expects no companion.
     NotApplicable => NOT_APPLICABLE_NAME,
-    /// Every expected companion was read.
+    /// Every expected companion was read, as far as this version reads it, also where none of them holds a stream that
+    /// the input declares: that stream's header state says so.
     Complete => COMPLETE_NAME,
     /// The input expects a companion, and companion lookup is off.
     NotEnabled => NOT_ENABLED_NAME,
-    /// A companion was not found, declined, refused by a limit or cut short.
+    /// A companion was not found, was declined or was refused by a limit, or what this version reads of one was cut
+    /// short or is damaged, such as a stream's header that lies in it.
     CutShort => CUT_SHORT_NAME,
   }
 }

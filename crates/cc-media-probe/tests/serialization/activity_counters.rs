@@ -126,7 +126,18 @@ fn a_probe_that_ended_at_detection_exhausts_no_counter_of_a_later_activity() {
 
 #[test]
 fn a_probe_that_failed_before_detection_found_a_format_exhausts_no_counter_of_a_later_activity() {
-  let exhausting = |limit: &str| with(record(), "exhausted", json!([limit]));
+  // The stream limit is exhausted only where it stopped discovery and refused a declaration (the reviews of plan
+  // revisions 281 and 283), the others here without a part that they stopped.
+  let exhausting = |limit: &str| {
+    let mut record = with(record(), "exhausted", json!([limit]));
+    if limit == "streams" {
+      let refused = json!({ "kind": "limit_exhausted", "limit": limit });
+      record["first_stopped"] = json!([{ "limit": limit, "part": "discovery" }]);
+      record["first_reasons"] = json!([{ "part": "discovery", "reason": refused }]);
+      record["omitted_declarations"] = json!("1");
+    }
+    record
+  };
   // The seventh review's case: the stream limit exhausted beside a primary file that could not be opened.
   for limit in LATER_LIMITS {
     assert!(!reads_error(&failed(exhausting(limit))), "{limit}");
@@ -187,6 +198,8 @@ fn a_disabled_feature_or_a_probe_stopped_before_its_inventory_ran_its_prober() {
       json!([{ "part": "discovery", "reason": reason }]),
     );
     error["record"]["exhausted"] = json!(["streams", "companion_requests"]);
+    error["record"]["first_stopped"] = json!([{ "limit": "streams", "part": "discovery" }]);
+    error["record"]["omitted_declarations"] = json!("1");
     assert!(reads_error(&error), "{kind}");
   }
 }

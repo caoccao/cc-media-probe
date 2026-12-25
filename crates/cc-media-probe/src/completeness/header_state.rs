@@ -69,8 +69,8 @@ string_enumeration! {
     Malformed => MALFORMED_NAME, MALFORMED_NAME,
     /// The header is compressed with zlib, the `zlib` feature is off, and no header field was read.
     CompressionUnavailable => COMPRESSION_UNAVAILABLE_NAME, COMPRESSION_UNAVAILABLE_TEXT,
-    /// The probe stopped before the stream's turn, or the header lies in a companion that was not read, such as one
-    /// that lookup, which is off, would have opened; the reason then names the companion's shortfall.
+    /// The probe stopped before the stream's turn, or the header lies in a companion and none that could hold it was
+    /// opened, as while lookup is off; the reason then names the companion's shortfall.
     NotAttempted => NOT_ATTEMPTED_NAME, NOT_ATTEMPTED_TEXT,
   }
 }
