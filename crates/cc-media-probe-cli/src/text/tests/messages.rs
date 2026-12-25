@@ -125,7 +125,10 @@ fn a_companion_names_its_source() {
   movie["streams"] = json!([stream(0, "video", "toy")]);
   movie["sources"] = json!([
     { "identifier": "0", "role": "primary", "outcome": "opened" },
-    { "identifier": "1", "role": "companion", "outcome": "opened" },
+    {
+      "identifier": "1", "role": "companion", "outcome": "opened",
+      "attempted_identity": { "identifier": "movie", "requested_name": "movie.sub" },
+    },
   ]);
   movie["diagnostics"] = json!([{
     "severity": "warning", "code": "toy.bad_body", "message": "a body does not have its code's form",
@@ -135,7 +138,11 @@ fn a_companion_names_its_source() {
   movie["completeness"]["companions"] = json!("cut_short");
   movie["completeness"]["reasons"] = json!([reason]);
   movie["completeness"]["record"]["first_reasons"] = json!([reason]);
-  movie["usage"] = with(usage(), "sources_opened", json!(1));
+  movie["usage"] = with(
+    with(usage(), "companion_requests", json!(1)),
+    "sources_opened",
+    json!(1),
+  );
   let entries = vec![entry("movie.toy", "partial", "report", movie)];
   check_document("companion", &document("1.0", entries));
 }

@@ -29,6 +29,7 @@ detect.internet-video-recording	detect	4.4	Detect-only	Internet Video Recording�
 detect.ivf	detect	4.4	Simple video containers	IVF† (`ivf`)		
 detect.matroska	detect	4.4	Matroska	Matroska (`mkv`, `mka`, `mks`, `mk3d`)		
 detect.microdvd	detect	4.4	Detect-only	MicroDVD†		
+detect.mlp	detect	4.4	Post-1.0 candidates	MLP in the FBB syntax of DVD-Audio		
 detect.monkey-s-audio	detect	4.4	Post-1.0 candidates	Monkey's Audio		
 detect.mov	detect	4.4	QuickTime	MOV (`mov`, `qt`)		
 detect.mp4	detect	4.4	ISO base media	MP4 (`mp4`, `m4v`, `m4a`)		
@@ -49,7 +50,7 @@ detect.riff-cd-xa	detect	4.4	Detect-only	RIFF CD-XA† (dropped at G1.5)
 detect.ssa-ass	detect	4.4	Subtitle files	SSA/ASS† (`ssa`, `ass`)		
 detect.subrip	detect	4.4	Subtitle files	SubRip† (`srt`)		
 detect.transport-stream	detect	4.4	MPEG systems	Transport stream (`ts`, `m2ts`, `mts`)		
-detect.truehd	detect	4.4	Raw audio streams	TrueHD / MLP (`thd`, `mlp`, `thd+ac3`)		
+detect.truehd	detect	4.4	Raw audio streams	TrueHD (`thd`, `mlp`, `thd+ac3`)		
 detect.tta	detect	4.4	Raw audio streams	TTA† (`tta`)		
 detect.usf	detect	4.4	Subtitle files	USF† (`usf`)		
 detect.vc-1	detect	4.4	Raw video streams	VC-1 (`vc1`)		
@@ -75,6 +76,7 @@ identify.kate.ogg	identify	4.3	Kate		Ogg	9
 identify.legacy-fourcc-video.avi	identify	4.3	Legacy FourCC video codecs		AVI	7
 identify.legacy-fourcc-video.matroska	identify	4.3	Legacy FourCC video codecs		Matroska	5
 identify.legacy-fourcc-video.mov	identify	4.3	Legacy FourCC video codecs		MOV	6
+identify.mlp.matroska	identify	4.3	MLP		Matroska	5
 identify.mpeg4-visual.avi	identify	4.3	MPEG-4 Visual		AVI	7
 identify.mpeg4-visual.matroska	identify	4.3	MPEG-4 Visual		Matroska	5
 identify.mpeg4-visual.mp4	identify	4.3	MPEG-4 Visual		MP4	6
@@ -179,6 +181,8 @@ pair.hevc.length-prefixed.matroska-frames	pair	4.3	H.265/HEVC	Length-prefixed NA
 pair.hevc.length-prefixed.mp4-samples	pair	4.3	H.265/HEVC	Length-prefixed NAL units	MP4 samples	6
 pair.kate.identification-header.matroska-laced-private-data	pair	4.3	Kate†	Identification header	Matroska laced private data	deferred to G17.n
 pair.kate.identification-header.ogg-packets	pair	4.3	Kate†	Identification header	Ogg packets	deferred to G17.n
+pair.mlp.major-sync.matroska-frames	pair	4.3	MLP	Major sync of the FBB syntax	Matroska frames	deferred to G17.n
+pair.mlp.major-sync.raw-file	pair	4.3	MLP	Major sync of the FBB syntax	raw file	deferred to G17.n
 pair.motion-jpeg.format-b-header.mov-samples	pair	4.3	Motion JPEG	QuickTime format B header and the frame header at its start-of-frame offset	MOV samples	6
 pair.motion-jpeg.frame-header.avi-chunks	pair	4.3	Motion JPEG	JPEG frame header	AVI chunks	7
 pair.motion-jpeg.frame-header.matroska-frames	pair	4.3	Motion JPEG	JPEG frame header	Matroska frames	5
@@ -231,9 +235,9 @@ pair.subrip.cue-scan.file	pair	4.3	SubRip†	Cue scan of a file	File	14
 pair.theora.identification-header.matroska-laced-private-data	pair	4.3	Theora	Identification header	Matroska laced private data	retrofit in 9
 pair.theora.identification-header.ogg-packets	pair	4.3	Theora	Identification header	Ogg packets	9
 pair.truehd.configuration-box.mp4-sample-entry	pair	4.3	TrueHD	Configuration box	MP4 sample entry	6
-pair.truehd.major-sync.matroska-frames	pair	4.3	TrueHD, MLP	Major sync	Matroska frames	5
-pair.truehd.major-sync.raw-file	pair	4.3	TrueHD, MLP	Major sync	raw file	11
-pair.truehd.major-sync.ts	pair	4.3	TrueHD, MLP	Major sync	TS	deferred to G17.n
+pair.truehd.major-sync.matroska-frames	pair	4.3	TrueHD	Major sync	Matroska frames	5
+pair.truehd.major-sync.raw-file	pair	4.3	TrueHD	Major sync	raw file	11
+pair.truehd.major-sync.ts	pair	4.3	TrueHD	Major sync	TS	deferred to G17.n
 pair.tta.file-header.matroska-private-data	pair	4.3	TTA†	File header structure	Matroska private data	retrofit in 11
 pair.tta.file-header.native-file	pair	4.3	TTA†	File header structure	Native file	11
 pair.usf.document-header.file	pair	4.3	USF†	Document header	File	14
@@ -303,6 +307,7 @@ probe.hdmv-textst	probe	4.1	Subtitle files	HDMV TextST† (`textst`)		14
 probe.hevc	probe	4.1	Raw video streams	HEVC (`265`, `h265`, `hevc`)		12
 probe.ivf	probe	4.1	Simple video containers	IVF† (`ivf`)		12
 probe.matroska	probe	4.1	Matroska	Matroska (`mkv`, `mka`, `mks`, `mk3d`)		5
+probe.mlp	probe	4.1	Post-1.0 candidates	MLP in the FBB syntax of DVD-Audio		17
 probe.monkey-s-audio	probe	4.1	Post-1.0 candidates	Monkey's Audio		17
 probe.mov	probe	4.1	QuickTime	MOV (`mov`, `qt`)		6
 probe.mp4	probe	4.1	ISO base media	MP4 (`mp4`, `m4v`, `m4a`)		6
@@ -321,7 +326,7 @@ probe.rf64-bw64	probe	4.1	PCM containers	RF64/BW64		11
 probe.ssa-ass	probe	4.1	Subtitle files	SSA/ASS† (`ssa`, `ass`)		14
 probe.subrip	probe	4.1	Subtitle files	SubRip† (`srt`)		14
 probe.transport-stream	probe	4.1	MPEG systems	Transport stream (`ts`, `m2ts`, `mts`)		10
-probe.truehd	probe	4.1	Raw audio streams	TrueHD / MLP (`thd`, `mlp`, `thd+ac3`)		11
+probe.truehd	probe	4.1	Raw audio streams	TrueHD (`thd`, `mlp`, `thd+ac3`)		11
 probe.tta	probe	4.1	Raw audio streams	TTA† (`tta`)		11
 probe.usf	probe	4.1	Subtitle files	USF† (`usf`)		14
 probe.vc-1	probe	4.1	Raw video streams	VC-1 (`vc1`)		12

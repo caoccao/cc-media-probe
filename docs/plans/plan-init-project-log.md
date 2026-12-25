@@ -19076,7 +19076,7 @@ A fifth, the codes that no approved source gives, stood in this log alone since 
 
 ## 2026-12-24 — Phase 4: the summary for G4.1
 
-The phase gate asks for this summary (plan section 1.2). Every condition of G4.1 is met but one: a CI run that is green in every job. The gate stays open until the maintainer's decision.
+The phase gate asks for this summary (plan section 1.2). Every condition of G4.1 is met but one: a CI run that is green in every job. The gate stays open until the maintainer's decision. The review of the plan at revision 284 held it on two findings too, which revision 285 fixes; the review of that revision raised none for this gate (below).
 
 | Condition | State |
 |---|---|
@@ -19085,7 +19085,7 @@ The phase gate asks for this summary (plan section 1.2). Every condition of G4.1
 | The 30-minute fuzz runs of every target of the phase (section 9.5) | Done: [run 51659894303](https://github.com/caoccao/cc-media-probe/actions/runs/51659894303) on `f4dedf4`, no failure |
 | The errata and the pinned drafts (section 5.3) | Compared on 2026-12-24, nothing to change |
 | Coverage above 90% for both published crates and every area (R28) | Met: the lowest area is at 98.22% |
-| One CI run that is green in every job (section 9.8) | **Not met.** [Run 51657230794](https://github.com/caoccao/cc-media-probe/actions/runs/51657230794) on `f4dedf4` passed 22 of its 25 jobs. The other three, on macOS, `general`, `without-zlib` and the tests on current stable, never got a runner. No job that started failed |
+| One CI run that is green in every job (section 9.8) | **Not met** for revisions 285 to 288, which no run has seen. [Run 51821401269](https://github.com/caoccao/cc-media-probe/actions/runs/51821401269) on `eec83f1`, revision 284, passed 24 of its 25 jobs, and the other one, `general` on macOS, never got a runner. Before it, [run 51657230794](https://github.com/caoccao/cc-media-probe/actions/runs/51657230794) on `f4dedf4` passed 22 of its 25 jobs. The other three, on macOS, `general`, `without-zlib` and the tests on current stable, never got a runner. No job that started failed |
 
 **Built.** The headers of every codec row that section 4.3 assigns to the phase, each with typed details, a mapping to the normalized fields, a serialized form, fixtures and a fuzz target: H.264, H.265, H.266, AV1, VP9, VP8, MPEG-1 and MPEG-2 video, Motion JPEG, ProRes, DV and FFV1; AAC, MPEG audio, AC-3, E-AC-3, AC-4, DTS, TrueHD, FLAC, Opus, Vorbis, ALAC and PCM; 3GPP timed text, WebVTT, VobSub, PGS and DVB subtitles; and the image headers of JPEG, PNG, GIF, BMP and WebP. The codec registry has six namespaces, and `Codec` names the codecs of `0.1.0`. No published build calls a parser yet: each joins it with the first container that carries it, from Phase 5 on. The phase took 27 commits, from `af33851` to `f4dedf4`, and the plan's revisions 161 to 279.
 
@@ -19127,7 +19127,7 @@ The areas `containers/`, `text/` and `disc/` hold no code yet.
 - before Phase 7: the codes that no approved source gives (Phase 7, task 3), and whether the RIFF specification's assumption of ISO 8859/1 counts as a declaration (Phase 7, task 10);
 - at G8.1: the public API and the JSON form are frozen, with the reports of later phases that Phase 8, task 2, still adds.
 
-**What is left.** The maintainer's review of revision 284, the commit of revisions 280 to 284, and a CI run on it that is green in every job, where a macOS job that never gets a runner counts as passed once its checks pass on the maintainer's Mac on the same sources (section 9.8; the maintainer's choice on 2026-12-25). Revisions 280 and 281 change documentation comments, tests and documents alone, and revisions 282 to 284 also what the reader of the JSON form refuses, which no fuzz target reads, so the fuzz runs stand for them.
+**What is left.** The maintainer's review of revision 288, the commit of revisions 285 to 288, and a CI run on it that is green in every job, where a macOS job that never gets a runner counts as passed once its checks pass on the maintainer's Mac on the same sources (section 9.8; the maintainer's choice on 2026-12-25). Revisions 280 and 281 change documentation comments, tests and documents alone, and revisions 282 to 288 also what the reader of the JSON form accepts and refuses, which no fuzz target reads, so the fuzz runs stand for them, as the maintainer accepted for revision 284.
 
 ## 2026-12-25 — The maintainer's review of revision 280, fixed at revision 281
 
@@ -19289,3 +19289,190 @@ The maintainer staged revision 283 beside revisions 280 to 282 and reviewed all 
 
 - The maintainer's review of revision 284, and the commit of revisions 280 to 284.
 - G4.1: one CI run that is green in every job, as section 9.8 counts it.
+
+## 2026-12-25 — The maintainer approves the plan at revision 284 and holds G4.1; that review's six findings fixed at revision 285
+
+The maintainer reviewed the whole plan at revision 284, on `eec83f1`, and approved it, with no approved gate reopened and no standing gate raised. G4.1 stays open on three items: the test of the registry, the delivery tables of MLP, and the CI run on that commit. The review accepts the fuzz runs of `f4dedf4` for revision 284, with the refresh of the specifications, the crate names and the coverage. Four more findings are for later gates. All six findings hold, and revision 285 fixes them, two by the maintainer's choice.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2, G4.1) | The test that every codec with a parser is reachable from a code whose pair parses it held FLAC alone, since task 1 | It takes the codecs with a parser from the kinds of typed details, so that a new kind joins it by itself, and holds the 29 codecs of the phase to it by name. It works in both directions: H.266 alone has a parser and no code that promises one, since its parsed carriages come with Phases 10 and 12, and the only codes that promise a parser which this version lacks are those of SSA, ASS, H.263, AMR, AMR-WB and QuickTime text, which Phases 5 and 6 bring (`registry/tests/tables.rs`) |
+| 2 (priority 3, G4.1) | Section 4.3 and the delivery tables gave MLP's major sync to Phase 4, while task 5, field guide F27 and the registry identify it only | MLP is identified only, in Matroska, by `A_MLP`. The pairs of its major sync, in Matroska and in a raw file, are deferred to G17.n, as those of every codec without an approved source are, and DVD-Audio's MLP joins the post-1.0 candidates (sections 4.1 to 4.3, milestone 4B, Phase 11, task 9, and Phase 17; `deliverables.tsv` and `coverage.tsv`, five rows more; `detection.md` and `fields.md`) |
+| 3 (priority 2, G8.1) | A source-table entry whose reservation the allocator refuses, before a companion's request, stops with the working memory named (section 7.5), which reading refused before a request | `companion_limited` names `working_memory` there too, the fourth limit that can refuse a companion before its request (sections 7.5 and 7.7; `api.md` sections 5.5 and 13; `json-output.md` section 7.2) |
+| 4 (priority 2, G14.3) | Requests are kept by role, identifier and root, and the object files of one DVD title set shared the identifier `01`, so that the second would have had the first one's answer | The identifier holds the file's number too, `01_2` for `VTS_01_2.VOB` (section 7.7; Phase 15, task 2; `api.md` section 13), and the tests' title sets with it |
+| 5 (priority 3, G8.1) | `api.md` section 5.4 took any partial header that names the retained data as one that lost its fields, while a limit can refuse a later companion after an earlier one gave some | The rule names `LimitExhausted`, and says that a refused companion takes no field with it. Reading had it so already; a test holds it now, for each of the four limits |
+| 6 (priority 3, G14.3) | `limit_reached(limit: Limit)` took twelve limits and allowed three | It takes a `ResolverLimit`, which has the three alone (`api.md` section 13) |
+
+**The maintainer's three choices.**
+
+| Choice | Chosen | Not chosen |
+|---|---|---|
+| The argument of `limit_reached` | A type of its own, `ResolverLimit`, so that a wrong limit does not compile | `Limit`, with any other value taken as declined, or with a `Result` that every resolver would have to handle |
+| Where the number of an object file goes | In the identifier | In the key alone, by the requested name, so that two source entries would have shared a role and an identifier |
+| The reference of a companion that was never requested, which revision 284 had left open | Reading asks for it, listed or counted. The rule can be dropped after 1.0, and could not be added then | The writer alone is held to it |
+
+**What the third choice means for a reader.** A status of `not_enabled`, a reason of the companions without a source, or a header state whose companion no request concerned says that there was such a companion. Lookup that was off needs any expected companion, a missing name one without a location, and a refusal one whose location no entry requested; what the list lacks is counted in `omitted_references` (`api.md` section 6.12; `json-output.md` section 7.11; `model/report/companions.rs`).
+
+**The search over the companions' reasons is wider.** It knows the working memory now, as the reason of a request, of a header and of an omitted reference, and as a limit that stopped the companions, and it knows which reports lack a reference. It holds 8,580 combinations, where it held 4,312 with each order of the two headers, and 2,058 of them lack a reference and are refused with any count. The largest needs nine reasons. A script apart from the test counts the same two numbers.
+
+**Found while fixing them:** *a listed companion that no limit can have refused.* The search could not find a reason for an expected companion that no entry requested where no limit that refuses a companion had stopped anything, and reading took such a report once its reason was counted. A limit that a reason names has stopped a part, so reading now asks the record for one that can have refused the companion (`api.md` section 5.3; `json-output.md` sections 7.2 and 10). Three test reports named a companion that was never requested without its reference, which the third choice refuses; they list it now.
+
+**The CI run on `eec83f1`,** [run 51821401269](https://github.com/caoccao/cc-media-probe/actions/runs/51821401269), passed 24 of its 25 jobs. The other one, `Checks (macos-26, general)`, was cancelled after 17 minutes without a runner. Its group passed on the maintainer's Mac at revision 284, at 18:20 on 2026-12-25, minutes before the commit, on the same code; the entry of that revision in this log was finished after it, and the text checks passed on that. No job that started failed.
+
+**Chosen without asking,** open at the next review:
+
+- *Refusals by several limits need one reference together,* not one each. A refusal is no answer that is kept, so a companion that a file names twice can be refused twice, by two limits.
+- *A reference of a newer kind can stand for an expected companion,* since only its version knows what it refers to.
+- *A companion that was requested is not asked for its reference,* though the design lists it too: its source entry already names it.
+- *MLP's raw streams are a post-1.0 candidate* like the other formats that want a source. The review named the pairs of section 4.3 alone; sections 4.1 and 4.4 had promised to detect and probe them in the same words.
+
+**Specifications and official documentation.** The pinned Matroska codec mapping, draft 22, section 3.4.21, says of `A_MLP` that it is the lossless codec of DVD-Audio discs, similar to TrueHD, and gives no header syntax; its row of the coverage table is confirmed anew. The stored description of the DVD information files names the title's object files `Vts_xx_1.vob` to `Vts_xx_9.vob`. The [Rust API guidelines](https://rust-lang.github.io/api-guidelines/dependability.html), C-VALIDATE, prefer an argument type that rules out bad input over a check at run time. The [standard library](https://doc.rust-lang.org/std/string/struct.String.html#method.try_reserve) has `try_reserve` give an error where the capacity overflows or the allocator reports a failure.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form accepts one report more, a companion that the working memory refused before its request, and refuses those that name a companion never requested without its reference, which no version of the library has written.
+
+**Plan revision.** Revision 285 amends the status line, sections 4.1 to 4.3, 7.5 and 7.7, the tests and milestone 4B of Phase 4, Phase 8, task 2, Phase 11, task 9, Phase 14, task 1, Phase 15, task 2 and its tests, Phase 17, and Appendices B and E.
+
+**Verification.** On 2026-12-25, under the guard, with one Cargo job at a time, at a peak of 2.4 GB, all passed on the final sources: the serialization tests (504, six more than before), the library's unit tests (1,911), the golden files (73), the public surface (22), the command-line tool's tests (80), the robustness sweeps, which read every report back (1,531,866 probes, none failed), the documentation examples of the completeness types (48), the lints of the library with its tests, the whole check group `general`, and `cargo deny` in both workspaces. The first run of the serialization tests failed in four: two whose reports lacked the reference that reading now asks for, one whose AC-3 header no parser gives, and the search, which found the gap above. The tests of the library without `zlib`, the coverage and the documentation examples of the other modules are left to CI, and the lints of the Windows build were not repeated. No fuzz target reads the JSON form, so none ran.
+
+**Open.**
+
+- The maintainer's review of revision 285, and its commit.
+- G4.1: one CI run that is green in every job on that commit, as section 9.8 counts it.
+
+## 2026-12-25 — The maintainer's review of revision 285, fixed at revision 286
+
+The maintainer reviewed the staged changes of revision 285 and found four issues, three of priority 2, all in what reading asks of a companion's reference. All four hold, and all are for G8.1, which freezes the form. Two choices went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2) | A companion that the allocator refused, and that was requested when the file named it again, has references that name the companion of an entry, so that reading took none of them for the refused one and refused a true report | A refusal by the retained data or the working memory needs an expected companion with a name, which an entry can have requested. One by the companion requests or the sources opened still needs one that no entry requested (`api.md` sections 6.12 and 13; `model/report/companions.rs`) |
+| 2 (priority 2) | One reference that was not kept stood for the companion's, beside a limit of the storage that was discovery's reason alone | Where the list lacks a companion's reference, the companions have a `LimitExhausted` of their own, without a source or a stream, kept, first or counted. The count of the omitted reasons knows it as a reason that no other part's can be (`api.md` sections 5.3 and 6.12; `completeness/omissions.rs`) |
+| 3 (priority 2) | A `companion_name_unavailable` that named source 0 was taken for a request's reason, and its report passed without a reference | It names no source, and neither does `companions_not_enabled`, since no request was made (`api.md` sections 5.5 and 6.15; `completeness/part_reason.rs`) |
+| 4 (priority 3) | An expected companion had an identifier without a name, and a refused one an empty name without an identifier | Both or neither, and neither empty (`api.md` section 6.12; `model/references/external_reference.rs`) |
+
+**The maintainer's two choices.**
+
+| Choice | Chosen | Not chosen |
+|---|---|---|
+| How far reading holds an expected companion's identifier and name | Both or neither, and neither empty. The rest of the naming rule is the writer's, so that a later version can widen it | The whole naming rule of `api.md` section 13, which would have frozen it with schema version 1.0 |
+| The identity that a request asked for, whose two members `json-output.md` had called optional since G2.3 | Held to the same rule, in a source entry, in an error record and alone. A companion's entry has one and the primary input none | The approved wording, with entries that do not say what was requested |
+
+**Finding 1 reaches one limit further.** The review named the working memory. The retained data can have room again too, since the charges of a header's fields that the report did not keep return (plan section 7.5). The counts of the requests and of the sources opened never fall.
+
+**Found while fixing them:** *a companion's reason with a stream.* Section 13 gives a companion that was not read one reason of the companions, which names no stream, however many streams have a header in it. Reading took such a reason with a stream, and refuses it now, as it refuses the source of finding 3.
+
+**The search over the companions' reasons is wider.** It knows whether the opened companion's reference is listed, which a refusal by a limit of the storage can be, and that a companion's missing reference needs a reason of the companions. It holds 17,160 combinations, where it held 8,580, and 3,240 of them lack a reference and are refused with any count. The largest needs ten reasons, one more than before, since a companion's reference no longer shares discovery's reason with a program's missing map. A script apart from the test counts the same two numbers.
+
+**The tests' companions have identities.** Ten test files, a fixture of the golden files and one of the command-line tool had stated a companion's entry without what was requested. They share one builder where they can (`tests/serialization/fixtures.rs`), and a new file holds the identities and the sources of the reasons (`companion_identities.rs`).
+
+**Chosen without asking,** open at the next review:
+
+- *The refusal's reason stays after a later request succeeds,* and the companions stay cut short: what needed the companion first went without it, and no reason is ever taken back.
+- *Several references of companions that were not kept need one reason together,* since one limit of the storage can have left them all out, and nothing in their reasons would tell them apart (section 13).
+- *A reason of a newer kind does not stand for a missing reference,* here as for any other reference since the nineteenth review.
+
+**Official documentation.** The [standard library](https://doc.rust-lang.org/std/alloc/trait.GlobalAlloc.html) says that an allocator which returns null tells of exhausted memory or of a layout that it does not support. The first is a state that passes, so the same reservation can succeed later in one probe.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form accepts one report more, that of finding 1, and refuses those of the other three findings and an identity that is not whole, which no version of the library has written.
+
+**Plan revision.** Revision 286 amends the status line, section 7.7, Phase 8, task 2, the tests of Phase 14, and Appendix E.
+
+**Verification.** On 2026-12-25, under the guard, with one Cargo job at a time, at a peak of 2.5 GB, all passed on the final sources: the serialization tests (511, seven more than before), the library's unit tests (1,911), the golden files (73), the public surface (22), the command-line tool's tests (80), the robustness sweeps, which read every report back (1,531,866 probes, none failed), the documentation examples of the completeness, source and reference types (94), the lints of the library with its tests, the whole check group `general`, and `cargo deny` in both workspaces. The first run of the serialization tests failed in one, whose expected size of the largest combination was nine where the search and the reader both gave ten. The tests of the library without `zlib`, the coverage and the documentation examples of the other modules are left to CI, and the lints of the Windows build were not repeated. No fuzz target reads the JSON form, so none ran.
+
+**Open.**
+
+- The maintainer's review of revision 286, and the commit of revisions 285 and 286.
+- G4.1: one CI run that is green in every job on that commit, as section 9.8 counts it.
+
+## 2026-12-25 — The maintainer's review of revisions 285 and 286, fixed at revision 287
+
+The maintainer reviewed the staged changes of revisions 285 and 286 and found five issues, three of priority 2, all in what reading takes of a report's companions. All five hold, and all are for G8.1, which freezes the form. One choice went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2) | An error record had an attempted identity beside a failure of the primary input, and a companion's failure had none, or another than its entry | The identity is that of the entry that the error's source names, both members alike. The primary input has none, and neither has an error that names no source. This holds for an error of any kind, since the identity belongs to the source (`api.md` section 10.1; `error/references.rs`) |
+| 2 (priority 2) | `companions_not_enabled` read beside `companion_name_unavailable`, and beside a refusal by the working memory | Lookup was on or off for the whole probe, and nothing says both (`api.md` section 5.3; `completeness/lookup.rs`) |
+| 3 (priority 2) | An entry that had requested the object file `01_1` stood for the reference of `01_2`, since both had one name, and the report was complete | A reference names an entry's companion by its identifier and its name (`api.md` section 6.12; `model/report/companions.rs`) |
+| 4 (priority 3) | A companion's reason could name source 0 as its request | It names no source or a companion's, for `companion_limited` too, read alone as in a report (`api.md` section 5.5; `completeness/part_reason.rs`) |
+| 5 (priority 3) | A test had the companion requests and the sources opened refuse one companion, which no probe can do | The test has the working memory refuse it first and the companion requests then (`companion_references.rs`) |
+
+**The maintainer's choice.** The reader took the sequence of finding 5 as well as the test did, so the question was how far reading goes.
+
+| Chosen | Not chosen |
+|---|---|
+| A report with refusals for good by both limits is malformed, and so is one whose reasons record another refusal or a later request after one, since `reasons` keeps the order recorded. This freezes the order in which `api.md` section 13 checks the limits | Both limits together alone, with no rule on the order; or the test alone, with the sequence left to the writer |
+
+**Why no refusal follows.** Neither count ever falls, and both are checked before every other limit. After a refusal by the companion requests, the first check fails for every later companion. After one by the sources opened, no request is made any more, so the count of the requests stays where the first check passes, and the second fails for every later companion. Section 13 of `api.md` now says so. Its sentence that "another limit can refuse it", when a file names a refused companion again, holds after a limit with room again alone, and says that now.
+
+**Finding 2 reaches further than the headers.** The review asked for a check that does not depend on the header states. The contradiction can stand wherever two of these meet, so one rule, in one module, holds them all: the first reasons of a record and its exhausted limits, read alone too; the kept reasons of a completeness; the header states, the source table and the usage of a report; and the reason, the observations and the usage of an error record. The companions' status is held to every companion's reason that a completeness gives, where only a header's was. A status of a newer version does not hide any of it.
+
+**Found while fixing finding 1:** *the library's own errors lacked the identity.* The function that builds the error of a failed source, which every probe shares, took the source's identifier and never its identity, so the first companion to fail would have given an error that reading refuses. No probe opens a companion yet, and a unit test with one, which had read its record back before the new rule, showed it. The error held the identity beside its source table, as a second copy that nothing compared and no limit paid for. It holds none now: `attempted_identity()` gives the one of the entry that the error names (`error/parts.rs`), so the two cannot differ, whoever writes the error.
+
+**What can follow a refusal for good:** a companion without a name, since the name comes before every limit; what became of a companion that was opened before; a limit or a kind of a newer version, which that version can check first; and a reason that stood before it, since a reason that is repeated contradicts nothing (`api.md` section 5.3).
+
+**Left out on purpose.** A record can pair both limits with the companions and count the reasons away. A resolver can have answered with one of them, whose entry then says so, and an omitted reason can be of a newer kind, so reading holds only the reasons and the header states that it has.
+
+**Tests.** A new file holds what a record says of lookup and what follows a refusal for good (`companion_lookup.rs`), and the identities of errors and the references of one name joined `companion_identities.rs` and `companion_references.rs`. Two older tests had a companion fail without saying what was requested, as finding 1 describes, and state it now.
+
+**Official documentation.** The [standard library](https://doc.rust-lang.org/std/collections/struct.HashSet.html) says that `HashSet::insert` returns whether the value was newly inserted, by which the check of the order tells a repeated reason from a new one.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the reports of the first four findings and of the choice, which no version of the library has written.
+
+**Plan revision.** Revision 287 amends the status line, section 7.7, Phase 8, task 2, the tests of Phase 14, and Appendix E.
+
+**Verification.** On 2026-12-25, under the guard, with one Cargo job at a time, at a peak of 2.6 GB, all passed on the final sources: the serialization tests (519, eight more than before), the library's unit tests (1,911), the golden files (73), the public surface (22), the command-line tool's tests (80), the robustness sweeps, which read every report back (1,531,866 probes, none failed), the documentation examples of the completeness, error, source and reference types (122), the lints of the library with its tests, the whole check group `general`, and `cargo deny` in both workspaces. Two runs before failed in one test each: a serialization test and a unit test with a companion that failed without its identity (above). The tests of the library without `zlib`, the coverage and the documentation examples of the other modules are left to CI, and the lints of the Windows build were not repeated. No fuzz target reads the JSON form, so none ran.
+
+**Open.**
+
+- The maintainer's review of revision 287, and the commit of revisions 285 to 287.
+- G4.1: one CI run that is green in every job on that commit, as section 9.8 counts it.
+
+## 2026-12-25 — The maintainer's review of revisions 285 to 287, fixed at revision 288
+
+The maintainer reviewed the staged changes of revisions 285 to 287 and found six issues, four of priority 2, all in what reading takes of a report's companions. All six hold, and all are for G8.1, which freezes the form. Three choices went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2) | A refusal for good, as the first reason of the companions, read beside a companion that was not found, whose reason was counted among the omitted ones | Whatever was omitted came after the first reason, and nothing comes after that refusal. So it stands beside no companion that was not opened, and beside no header with another refusal (`api.md` section 5.3; `completeness/lookup.rs`) |
+| 2 (priority 2) | An error counted a companion request, or gave `companion_name_unavailable` as its reason, beside a partial report that said by a second reason that lookup was off | An error is held to all that its partial report says of lookup: its kept reasons, its header states and its companions' status (`api.md` section 10.2; `error/lookup.rs`) |
+| 3 (priority 2) | A header that was not attempted, whose state held no reason, read beside a reason of the headers that said that its companion had no name, with neither that reason of the companions nor a reference. Both limits that refuse for good read together in the same way | A reason of the headers that names no source tells of such a companion by itself, whatever the state of its stream holds (`api.md` sections 5.3 and 6.12; `completeness/omissions.rs`, `model/report/companions.rs`) |
+| 4 (priority 2) | A header state said that lookup was off beside an exhausted limit of the companion requests, where the companions had a status of a newer version | The record's exhausted limits join what a report says of lookup (`model/report/companions.rs`) |
+| 5 (priority 3) | Two tests had the working memory refuse a companion and then the companion requests, without a request between them | The first has two limits that can have room again, and the second a request (`companion_references.rs`, `companion_refusals.rs`) |
+| 6 (priority 3) | A header partly parsed, or not found, read with the reason that lookup was off | That reason stands beside a header that was not attempted alone, in a status read alone too (`api.md` section 5.4; `completeness/header_status.rs`) |
+
+**The maintainer's choices.**
+
+| Question | Chosen | Not chosen |
+|---|---|---|
+| How far does reading go with the sequence of finding 5, which it took as well as the tests did? | It refuses the sequence. The limits of the requests and of the sources opened are checked first, so a refusal by the retained data or the working memory says that both had room. One of the two refuses a later companion only once a request took that room, and the sources opened only once that request opened its source | The two tests alone, with the sequence left to the writer |
+| Does reading hold a header to the rest of the sentence of finding 6, while lookup was on? | Yes. A header that was attempted, and that has a companion's reason, needs a companion that was opened, one that failed later or one of a newer outcome | Only while lookup was off |
+| Does reading hold the usage's two counters of lookup to the source table, which could list no companion beside five requests? Found while fixing finding 5 | Both. The requests are the companions of the table, and the sources opened lie between those that were opened and those that can have been. This holds for an error too | The requests alone, or neither |
+
+**One rule in one place.** Three of the four findings of priority 2 were one gap: a check that looked at some of the places where a result can say a thing, and not at the others. So what a report gives as reasons, and the causes for which it says that companions were never requested, are each collected once now, and the report's own check and the error's read the same two lists. The order of the refusals is one function too, which both call with their source table.
+
+**What tells that a request came between.** Requests take their identifiers in order (`api.md` section 6.15), and `reasons` keeps the order recorded. So a request after the refusal has an identifier above every one that a reason of the companions names ahead of it. A companion that was opened gives no reason, so the table alone lists it, and reading takes it for the request where its identifier allows. Without a source table, as in a completeness read alone, nothing tells, and reading does not ask.
+
+**Beyond the findings,** by the rules that they apply:
+
+- An error's own reason, where it is a companion's, is one that a companion of the probe had: the companions fell short for it, and a request that it speaks of has its entry. A header state was held to the same since revision 284.
+- A completeness read alone counts the reasons that the companions have by those of the headers, with a source and without one.
+- A record read alone refuses a header's refusal beside the companions' first reason where that ended lookup.
+
+**A check that nothing reached any more.** The rule that companions which are not applicable or not enabled stand beside a usage without lookup had a check of its own. Such a report lists no companion, so the counters of the table say the same, and the check went (`model/report/shortfalls.rs`).
+
+**Left open for Phase 14.** The reader takes either count for the source of an alias, which was opened and closed again. Plan section 7.7 says now what a probe counts: every open that succeeded, that one too.
+
+**Tests.** The order of the refusals has a file of its own (`companion_refusals.rs`), with every limit, every outcome of a request and both places of it, and so have the counters (`lookup_counters.rs`). What an error says beside its partial report, the reason of the headers alone, and the states of a header joined `companion_lookup.rs`. The search over every combination of what a report says of its companions (`companion_omissions.rs`) holds the reader to the order too: 320 of its 17,160 combinations have both refusals and no request. Tests that wrote a companion into a source table and left the usage at 0 now count it, through shared fixtures, those among them that expect a refusal too, which would otherwise have passed for the wrong reason. Two did pass so for some of their cases: a new one, whose fixture did not record the limit of its own first reason, and one of revision 287, which counted a reason beside no storage limit. So the tests of the order, of the counters and of an error beside its partial report hold each refusal to its message. The sample error of a failed companion, in the library's unit tests, counts its request now too.
+
+**Official documentation.** The [standard library](https://doc.rust-lang.org/std/option/index.html#comparison-operators) says that `None` compares as less than any `Some`, by which a table's first request comes after a refusal that no reason of a request precedes.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the reports of the findings and of the choices, which no version of the library has written.
+
+**Plan revision.** Revision 288 amends the status line, section 7.7, Phase 8, task 2, and Appendix E.
+
+**Verification.** On 2026-12-25, under the guard, with one Cargo job at a time, at a peak of 2.6 GB, all passed: the lints of the library with its tests, the serialization tests (529, ten more than before), the library's unit tests (1,911), the robustness sweeps, which read every report back (1,531,866 probes, none failed), the documentation examples of the completeness, error, source and reference types (122), the whole check group `general`, and `cargo deny` in both workspaces, on the final sources; and the golden files (73), the public surface (22) and the command-line tool's tests (80), before the sample error of the unit tests changed, which none of them builds. Of the runs before, the first failed in the 24 tests whose usage or sequence no probe can have, and later ones in three serialization tests and two unit tests, all corrected in the tests. The tests of the library without `zlib`, the coverage and the documentation examples of the other modules are left to CI, and the lints of the Windows build were not repeated. No fuzz target reads the JSON form, so none ran.
+
+**Open.**
+
+- The maintainer's review of revision 288, and the commit of revisions 285 to 288.
+- G4.1: one CI run that is green in every job on that commit, as section 9.8 counts it.

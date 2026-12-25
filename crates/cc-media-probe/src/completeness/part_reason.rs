@@ -100,7 +100,12 @@ impl PartReason {
   /// reason of a companion kind is recorded against `Part::Companions` (`api.md` section 13), against the headers of a
   /// stream whose header lies in that companion (section 5.4; the maintainer's choice at the review of revision 265 of
   /// the plan), or against a part of a newer version, which only its version knows, and a request that was not found or
-  /// declined was made, so it names its source (section 6.15). A `companion_limited` without a source is a companion refused before its request.
+  /// declined was made, so it names its source (section 6.15). A `companion_limited` without a source is a companion
+  /// refused before its request. While lookup is off, and where no name could be built, no request was made, so such a
+  /// reason names no source, as the review of plan revision 285 asked, which read one that did and so asked for no
+  /// external reference. The source that a companion's reason names is never the primary input, which nothing requested
+  /// (section 6.15; that of revision 286). And a companion that was not read gives the companions one reason, which
+  /// names no stream (section 13).
   ///
   /// As the maintainer chose at the seventh review of that part, which read the companion requests paired with the
   /// tags and a companion refused before its request by the stream limit, a limit that the reason names can stop its
@@ -114,15 +119,18 @@ impl PartReason {
   fn check_form(&self) -> Result<(), &'static str> {
     use super::ReasonKind;
     let in_place = match self.part {
-      Part::Companions | Part::Unrecognized(_) => true,
+      Part::Companions => self.stream.is_none(),
       Part::Headers => self.stream.is_some(),
+      Part::Unrecognized(_) => true,
       _ => false,
     };
-    let made = matches!(
-      self.reason.kind(),
-      ReasonKind::CompanionNotFound | ReasonKind::CompanionDeclined
-    );
-    if self.reason.is_a_companions() && !(in_place && (self.source_identifier.is_some() || !made)) {
+    let names_its_source = match self.reason.kind() {
+      ReasonKind::CompanionNotFound | ReasonKind::CompanionDeclined => self.source_identifier.is_some(),
+      ReasonKind::CompanionsNotEnabled | ReasonKind::CompanionNameUnavailable => self.source_identifier.is_none(),
+      _ => true,
+    };
+    let names_the_input = self.source_identifier == Some(SourceIdentifier::primary());
+    if self.reason.is_a_companions() && (names_the_input || !in_place || !names_its_source) {
       return Err(super::constants::COMPANION_REASON_MESSAGE);
     }
     if !self.reason.can_stop(&self.part) {

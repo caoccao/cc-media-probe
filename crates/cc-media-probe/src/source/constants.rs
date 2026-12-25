@@ -76,10 +76,15 @@ pub const PATH_DISAGREES_MESSAGE: &str = "a lossy path's raw data does not decod
 #[cfg(feature = "serde")]
 pub const PATH_MEMBERS_MESSAGE: &str = "a path's flag or raw form stands without its display string";
 
-/// The message of a source entry whose identifier is 0 while it is no primary input, or the reverse, or that is an
-/// alias of itself (`api.md` section 6.15).
+/// The message of a source entry whose identifier is 0 while it is no primary input, or the reverse, that is an alias
+/// of itself, or whose attempted identity a primary input has or a companion lacks (`api.md` section 6.15).
 #[cfg(feature = "serde")]
-pub const SOURCE_IDENTITY_MESSAGE: &str = "a source entry's identifier does not fit its role";
+pub const SOURCE_IDENTITY_MESSAGE: &str = "a source entry's identifier or attempted identity does not fit its role";
+
+/// The message of a companion's identity without its identifier or its name, or with an empty one: that of a request,
+/// or that of an expected companion which has one of the two (`api.md` sections 6.12, 6.15 and 13).
+#[cfg(feature = "serde")]
+pub const COMPANION_IDENTITY_MESSAGE: &str = "a companion's identity lacks its identifier or its name, or one is empty";
 
 /// The message of a source entry whose reason does not fit its role and its outcome (`api.md` section 6.15).
 #[cfg(feature = "serde")]
@@ -99,6 +104,12 @@ pub const UNKNOWN_SOURCE_MESSAGE: &str = "a member names a source that its sourc
 /// The message of source entries that read more bytes than the usage beside them counts (plan section 7.5).
 #[cfg(feature = "serde")]
 pub const BYTES_READ_MESSAGE: &str = "the sources of a table read more bytes than the usage beside them counts";
+
+/// The message of a usage whose companion requests or sources opened are not those that the source table beside it can
+/// have made (`api.md` sections 6.14 and 6.15).
+#[cfg(feature = "serde")]
+pub const LOOKUP_COUNTERS_MESSAGE: &str = "a usage counts other companion requests or sources opened than the source \
+                                           table beside it lists";
 
 /// The message of a reason of a companion's request that its source entry does not keep (`api.md` section 6.15).
 #[cfg(feature = "serde")]

@@ -27,7 +27,8 @@ use cc_media_probe::error::ErrorRecord;
 use serde_json::{Value, json};
 
 use crate::fixtures::{
-  error_record, failed_primary, partial_report, primary_source, record_omitting, report, with, with_partial,
+  companion_source, error_record, failed_primary, failure_of, observing, partial_report, primary_source,
+  record_omitting, report, with_partial, with_sources,
 };
 
 fn reads(report: &Value) -> bool {
@@ -40,7 +41,7 @@ fn reads_error(record: &Value) -> bool {
 
 /// A companion's entry of that outcome, with a reason of that kind when one is given.
 fn entry(identifier: &str, outcome: &str, kind: Option<&str>) -> Value {
-  let mut entry = json!({ "identifier": identifier, "role": "subtitle_index", "outcome": outcome });
+  let mut entry = companion_source(identifier, outcome);
   if let Some(kind) = kind {
     entry["reason"] = json!({ "kind": kind });
   }
@@ -58,11 +59,18 @@ fn cut(entries: &[&Value], kept: &[&Value], first: &Value, omitted: &str) -> Val
   let mut report = report("1.0");
   let mut sources = vec![primary_source()];
   sources.extend(entries.iter().map(|entry| (*entry).clone()));
-  report["sources"] = Value::Array(sources);
   report["completeness"]["companions"] = json!("cut_short");
   report["completeness"]["reasons"] = Value::Array(kept.iter().map(|reason| (*reason).clone()).collect());
   report["completeness"]["record"] = record_omitting(json!([first]), omitted);
-  report
+  with_sources(report, Value::Array(sources))
+}
+
+/// An error record that observed a companion which was not found, with those first reasons.
+fn observed(first_reasons: Value) -> Value {
+  let not_found = entry("1", "not_found", Some("companion_not_found"));
+  let mut error = observing(error_record("1.0"), &json!([failed_primary(), not_found]));
+  error["record"]["first_reasons"] = first_reasons;
+  error
 }
 
 #[test]
@@ -103,28 +111,15 @@ fn the_reason_of_each_entry_not_opened_is_kept_or_counted() {
 
 #[test]
 fn a_first_reason_that_names_an_observed_request_is_its_entrys_reason() {
-  let observed = |first: Value| {
-    let mut record = with(
-      error_record("1.0"),
-      "observations",
-      json!({ "diagnostics": [], "sources": [failed_primary(), entry("1", "not_found", Some("companion_not_found"))] }),
-    );
-    record["record"]["first_reasons"] = json!([first]);
-    record
-  };
-  assert!(reads_error(&observed(reason("1", "companion_not_found"))));
-  assert!(!reads_error(&observed(reason("1", "companion_declined"))));
+  assert!(reads_error(&observed(json!([reason("1", "companion_not_found")]))));
+  assert!(!reads_error(&observed(json!([reason("1", "companion_declined")]))));
 }
 
 #[test]
 fn a_source_failure_names_a_source_that_failed() {
   let failing = |companion: Value| {
-    let record = with(
-      error_record("1.0"),
-      "observations",
-      json!({ "diagnostics": [], "sources": [primary_source(), companion] }),
-    );
-    with(record, "source_identifier", json!("1"))
+    let identity = companion["attempted_identity"].clone();
+    failure_of("1", Some(&identity), &json!([primary_source(), companion]))
   };
   assert!(reads_error(&failing(entry("1", "failed", None))));
   assert!(reads_error(&failing(entry("1", "future_outcome", None))));
@@ -182,15 +177,6 @@ fn a_companions_reason_stands_against_the_companions_and_names_its_request() {
 
 #[test]
 fn an_observed_refusal_keeps_the_first_reason_of_the_companions() {
-  let observed = |first_reasons: Value| {
-    let mut record = with(
-      error_record("1.0"),
-      "observations",
-      json!({ "diagnostics": [], "sources": [failed_primary(), entry("1", "not_found", Some("companion_not_found"))] }),
-    );
-    record["record"]["first_reasons"] = first_reasons;
-    record
-  };
   assert!(reads_error(&observed(json!([reason("1", "companion_not_found")]))));
   // The review's case: a companion observed not found beside no first reason at all.
   assert!(!reads_error(&observed(json!([]))));

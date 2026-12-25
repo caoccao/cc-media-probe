@@ -27,7 +27,8 @@ use cc_media_probe::error::ErrorRecord;
 use serde_json::{Value, json};
 
 use crate::fixtures::{
-  error_record, failed_primary, partial_report, primary_source, report, stream, with, with_partial,
+  companion_source, error_record, failed_primary, failure_of, partial_report, primary_source, report, stream, with,
+  with_partial, with_sources,
 };
 
 fn reads(report: &Value) -> bool {
@@ -35,7 +36,7 @@ fn reads(report: &Value) -> bool {
 }
 
 fn companion(identifier: &str) -> Value {
-  json!({ "identifier": identifier, "role": "subtitle_index", "outcome": "opened" })
+  companion_source(identifier, "opened")
 }
 
 /// A report with two streams and the sources given, whose companions are complete when a companion was requested.
@@ -45,8 +46,7 @@ fn two_streams(sources: Vec<Value>) -> Value {
   if sources.len() > 1 {
     report["completeness"]["companions"] = json!("complete");
   }
-  report["sources"] = Value::Array(sources);
-  report
+  with_sources(report, Value::Array(sources))
 }
 
 #[test]
@@ -230,9 +230,7 @@ fn an_error_and_its_observations_name_the_sources_of_their_table() {
   // table that names one (second review of the third slice's first part).
   assert!(!read(with(error_record("1.0"), "source_identifier", json!("1"))));
   let failed = with(companion("1"), "outcome", json!("failed"));
-  assert!(read(with(
-    observations(vec![primary_source(), failed], Vec::new()),
-    "source_identifier",
-    json!("1")
-  )));
+  let identity = failed["attempted_identity"].clone();
+  let sources = json!([primary_source(), failed]);
+  assert!(read(failure_of("1", Some(&identity), &sources)));
 }

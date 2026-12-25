@@ -68,10 +68,16 @@ pub const SKIPPED_SECTION_MESSAGE: &str = "a section that was not requested hold
 pub const UNCOUNTED_REASON_MESSAGE: &str = "a reason that a report's records state is neither kept, first nor counted \
                                             among the omitted reasons";
 
-/// The message of a report whose usage counts a companion request or a companion source opened beside companions that
-/// never ran, not applicable or not enabled (plan section 7.5; seventh review of the third slice's first part).
+/// The message of a report that says that a companion was never requested, and neither lists it among the external
+/// references nor counts a reference that was not kept (`api.md` section 13).
 #[cfg(feature = "serde")]
-pub const LOOKUP_USAGE_MESSAGE: &str = "a report's usage counts companion lookup beside companions that never ran";
+pub const UNREFERENCED_COMPANION_MESSAGE: &str = "a companion that was never requested is neither listed among the \
+                                                  external references nor counted among the omitted ones";
+
+/// The message of a report with a header that was attempted and needed a companion that was not read, though none was
+/// opened in which its search can have begun (`api.md` section 5.4).
+#[cfg(feature = "serde")]
+pub const UNOPENED_COMPANION_MESSAGE: &str = "a header was attempted in companions of which none was opened";
 
 /// The message of a field of the whole report that stands beside its exact value in the format's details (R24;
 /// `json-output.md` section 8).

@@ -44,6 +44,10 @@
 //! an observed companion that was not opened, not found, declined or refused by a limit, needs the first reason of
 //! the companions, which the record keeps whatever the limits (sections 5.3 and 6.15).
 //!
+//! The review of plan revision 286 read an attempted identity of another source than the error's, which the form
+//! refuses, since the error keeps none of its own (`ErrorParts::attempted_identity`). What the record says of companion
+//! lookup is `super::lookup`'s.
+//!
 //! The second review of plan Phase 3, task 6, read a report of AVI with the toy format's details, so observed format
 //! details of a known kind are of the error's format, as a report's are of its own, and need one; a kind of a newer
 //! version is not checked.
@@ -65,11 +69,7 @@ use crate::source::{
 
 /// The checks of what the error record names.
 pub(super) fn check_references(parts: &ErrorParts) -> Result<(), &'static str> {
-  let table = parts
-    .partial_report
-    .as_ref()
-    .map(|report| report.sources())
-    .or_else(|| parts.observations.as_ref().map(Observations::sources));
+  let table = parts.sources();
   let identifiers: HashSet<SourceIdentifier> = table.map_or_else(
     || HashSet::from([SourceIdentifier::primary()]),
     |sources| sources.iter().map(SourceEntry::identifier).collect(),
@@ -91,7 +91,8 @@ pub(super) fn check_references(parts: &ErrorParts) -> Result<(), &'static str> {
   if !named {
     return Err(UNKNOWN_SOURCE_MESSAGE);
   }
-  if !failed_source_failed(parts, table.unwrap_or_default()) {
+  let table = table.unwrap_or_default();
+  if !failed_source_failed(parts, table) {
     return Err(FAILED_SOURCE_MESSAGE);
   }
   if !formats_agree(parts) || !limits_stopped(parts) {

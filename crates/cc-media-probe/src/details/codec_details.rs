@@ -214,10 +214,21 @@ mod tests {
   use crate::details::UnrecognizedDetails;
 
   #[cfg(feature = "serde")]
+  impl CodecDetails {
+    /// The details of every kind that this version knows, with no member read, which the tests of the codec registry
+    /// take the codecs with a parser from.
+    pub(crate) fn of_every_kind() -> Vec<CodecDetails> {
+      <CodecDetails as crate::form::KindRead>::KINDS
+        .iter()
+        .map(|kind| CodecDetails::unread(kind))
+        .collect()
+    }
+  }
+
+  #[cfg(feature = "serde")]
   #[test]
   fn details_without_a_known_field_read_beside_every_header_state() {
     use crate::completeness::{HeaderState, HeaderStatus, Identification};
-    use crate::form::KindRead;
 
     let states = [
       HeaderState::Parsed,
@@ -239,14 +250,14 @@ mod tests {
     ] {
       statuses.push(HeaderStatus::identified(identification));
     }
-    for kind in CodecDetails::KINDS {
-      let details = CodecDetails::unread(kind);
+    for details in CodecDetails::of_every_kind() {
+      let kind = details.as_str();
       for status in &statuses {
         assert!(details.reads_beside(status), "{kind} {status}");
       }
       // The parsers of this version give a field with a parsed header, but for WebVTT's, which may lack every part.
       let parsed = details.fits_status(&HeaderStatus::parsed());
-      assert_eq!(parsed, *kind == crate::codec::WEBVTT_NAME, "{kind}");
+      assert_eq!(parsed, kind == crate::codec::WEBVTT_NAME, "{kind}");
     }
   }
 

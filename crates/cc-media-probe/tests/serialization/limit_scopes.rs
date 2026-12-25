@@ -30,8 +30,9 @@
 //!   first frame of a type-1 DV stream (that of revision 281; `dv_frames.rs`); the payload limit the
 //!   attachments; and the companion requests and sources opened the companions. The stream limit stops discovery first,
 //!   wherever it stops a part (the review of plan revision 270). A limit or a part of a newer version is not checked.
-//! - **A companion refused by a limit** names the request limit, the source limit or the retained data before its
-//!   request, and the request, source or read limit, or the working memory, after it.
+//! - **A companion refused by a limit** names the request limit, the source limit, the retained data or the working
+//!   memory before its request, the last where the allocator refused the request's entry (the review of plan revision
+//!   284), and the request, source or read limit, or the working memory, after it.
 
 use cc_media_probe::completeness::{HeaderStatus, HeadersStatus, LimitRecord, PartReason};
 use cc_media_probe::error::{CandidateCheck, ErrorRecord};
@@ -40,7 +41,9 @@ use cc_media_probe::{Detection, MediaReport};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::fixtures::{detection, detection_stopped, error_record, record, report, stream, with, without};
+use crate::fixtures::{
+  companion_source, detection, detection_stopped, error_record, record, report, stream, with, without,
+};
 use crate::stream_records::report_of;
 
 /// The parts that this version knows.
@@ -236,21 +239,23 @@ fn a_later_descriptions_header_limit_stands_against_discovery_beside_a_parsed_st
 #[test]
 fn a_companion_limited_names_a_limit_that_can_stop_the_companion_where_it_stands() {
   // Before its request, which a reason without a source tells.
-  for limit in ["companion_requests", "sources_opened", "retained_data", "future_limit"] {
+  for limit in [
+    "companion_requests",
+    "sources_opened",
+    "retained_data",
+    "working_memory",
+    "future_limit",
+  ] {
     assert!(reads::<PartReason>(&limited(None, limit)), "{limit}");
   }
   // The review's case: the stream limit refusing a companion before its request.
-  for limit in ["streams", "bytes_read", "working_memory", "work_units"] {
+  for limit in ["streams", "bytes_read", "work_units"] {
     assert!(!reads::<PartReason>(&limited(None, limit)), "{limit}");
   }
   // After its request, which names its source, and in the entry that the request has.
   let entry = |limit: &str| {
-    json!({
-      "identifier": "1",
-      "role": "subtitle_index",
-      "outcome": "limit_reached",
-      "reason": naming("companion_limited", limit),
-    })
+    let refused = companion_source("1", "limit_reached");
+    with(refused, "reason", naming("companion_limited", limit))
   };
   for limit in [
     "companion_requests",

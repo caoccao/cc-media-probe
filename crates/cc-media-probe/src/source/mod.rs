@@ -38,7 +38,12 @@ mod table;
 
 pub use attempted_identity::AttemptedIdentity;
 #[cfg(feature = "serde")]
-pub(crate) use constants::{BYTES_READ_MESSAGE, REQUEST_REASON_MESSAGE, UNKNOWN_SOURCE_MESSAGE};
+pub(crate) use attempted_identity::names_a_companion;
+#[cfg(feature = "serde")]
+pub(crate) use constants::{
+  BYTES_READ_MESSAGE, COMPANION_IDENTITY_MESSAGE, LOOKUP_COUNTERS_MESSAGE, REQUEST_REASON_MESSAGE,
+  UNKNOWN_SOURCE_MESSAGE,
+};
 pub use entry::SourceEntry;
 pub use identifier::SourceIdentifier;
 pub use offset::SourceOffset;
@@ -54,4 +59,4 @@ pub use raw_path::{RawPath, RawPathEncoding};
 pub(crate) use request_reasons::{Requests, request_reasons_not_kept, requests_agree};
 pub use role::SourceRole;
 #[cfg(feature = "serde")]
-pub(crate) use table::{bytes_read_within, table_identifiers};
+pub(crate) use table::{bytes_read_within, lookup_counted, table_identifiers};

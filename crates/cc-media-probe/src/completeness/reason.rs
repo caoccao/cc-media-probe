@@ -180,9 +180,10 @@ impl Reason {
   /// Whether a reason of the kind `companion_limited` names a limit that can stop a companion where it stands
   /// (`api.md` section 13), as the maintainer chose at the seventh review of the third slice's first part, which read
   /// one that named the stream limit without a source: before its request, which a reason without a source tells,
-  /// the request limit, the source limit or the retained data for its entry, and once `requested`, the request, source
-  /// or read limit of a resolver's `limit_reached`, or the working memory that cannot hold the source's identity
-  /// token. A limit of a newer version, and a reason of any other kind, is not checked.
+  /// the request limit, the source limit, the retained data for its entry or the working memory where the allocator
+  /// refused that entry (the review of plan revision 284), and once `requested`, the request, source or read limit of a
+  /// resolver's `limit_reached`, or the working memory that cannot hold the source's identity token. A limit of a newer
+  /// version, and a reason of any other kind, is not checked.
   #[cfg(feature = "serde")]
   pub(crate) fn fits_the_request(&self, requested: bool) -> bool {
     use super::constants::{AFTER_REQUEST_LIMITS, BEFORE_REQUEST_LIMITS};
@@ -203,6 +204,14 @@ impl Reason {
   #[cfg(feature = "serde")]
   pub(crate) fn refuses_a_request(&self) -> bool {
     matches!(self.kind, ReasonKind::CompanionLimited) && self.fits_the_request(false)
+  }
+
+  /// Whether the reason is that of a companion which its limit refuses for the rest of the probe, so that no later
+  /// request asked for it (`api.md` section 13; the review of plan revision 285).
+  #[cfg(feature = "serde")]
+  pub(crate) fn refuses_for_good(&self) -> bool {
+    let lasts = |limit: &Limit| super::constants::LASTING_LIMITS.contains(limit);
+    matches!(self.kind, ReasonKind::CompanionLimited) && self.limit.as_ref().is_some_and(lasts)
   }
 
   /// The cause that the reason states, by which an index looks it up.

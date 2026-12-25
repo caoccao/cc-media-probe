@@ -20,17 +20,26 @@
 //! have had, and one that omitted a reason fewer than its companions had: a companion that a resolver declined, and one
 //! that the retained data refused, whose reference that limit left out too. So each combination of what the entries,
 //! the headers and the references of a report say of its companions is held against the fewest reasons that a search
-//! over every reason finds, as `shared_reasons.rs` holds what the other parts leave open.
+//! over every reason finds, as `shared_reasons.rs` holds what the other parts leave open. The working memory refuses a
+//! companion as the retained data does, before its request too since the review of plan revision 284. A report that
+//! names a cause of a companion never requested beside no reference of it is refused with any count, as the same review
+//! asked (`companion_references.rs`), and one that counts such a reference has a reason of the companions for it, as
+//! the review of plan revision 285 asked.
 
+use cc_media_probe::MediaReport;
 use cc_media_probe::completeness::{HeaderStatus, Reason};
 use serde_json::{Value, json};
 
-use crate::fixtures::{primary_source, stream, with, without};
-use crate::later_formats::{object_file, reads, report_of, requested, title_set};
+use crate::companion_lookup::{LOOKUP, reads_or_says};
+use crate::fixtures::{primary_source, stream, with, with_sources, without};
+use crate::later_formats::{object_file, object_file_entry, reads, report_of, requested, title_set};
 use crate::shared_reasons::{as_set, fewest_of, hold_to_the_fewest};
 
 const RETAINED_DATA: &str = "retained_data";
+const WORKING_MEMORY: &str = "working_memory";
 const COMPANION_REQUESTS: &str = "companion_requests";
+/// The limits that refuse a companion here: before its request each of them, and after it all but the retained data.
+const REFUSING: [&str; 3] = [WORKING_MEMORY, RETAINED_DATA, COMPANION_REQUESTS];
 
 /// Why a part fell short, as far as the companions tell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,68 +92,107 @@ struct Open {
   expected: [bool; 2],
   /// Whether an external reference was not kept, and whether a program lacks its map.
   lacking: [bool; 2],
+  /// Whether the reference of the companion that was opened is listed.
+  lists_the_opened: bool,
   /// The part that the retained data stopped first, where it stopped one.
   retained_data: Option<&'static str>,
-  /// Whether the companion requests stopped the companions.
+  /// Whether the companion requests stopped the companions, and whether the working memory did.
   companion_requests: bool,
+  working_memory: bool,
 }
 
 impl Open {
-  /// Every combination that the records of a report allow.
+  /// Every combination that the records of a report allow. The two headers differ in nothing but their order, so each
+  /// pair of causes stands once.
   fn all() -> Vec<Open> {
-    let refused = [Cause::Refused(RETAINED_DATA), Cause::Refused(COMPANION_REQUESTS)];
-    let of_a_header = || {
-      [
-        None,
-        Some(refused[0]),
-        Some(refused[1]),
-        Some(Cause::Declined),
-        Some(Cause::Nameless),
-      ]
-    };
+    let of_a_header = REFUSING.map(|limit| Some(Cause::Refused(limit)));
+    let of_a_header: Vec<Option<Cause>> = of_a_header
+      .into_iter()
+      .chain([None, Some(Cause::Declined), Some(Cause::Nameless)])
+      .collect();
+    let pairs = of_a_header.iter().enumerate();
+    let headers: Vec<[Option<Cause>; 2]> = pairs
+      .flat_map(|(position, one)| of_a_header[position..].iter().map(|other| [*one, *other]))
+      .collect();
+    let of_a_request = [WORKING_MEMORY, COMPANION_REQUESTS].map(|limit| Some(Cause::Refused(limit)));
     let flags = [[false, false], [false, true], [true, false], [true, true]];
     let mut all = Vec::new();
-    for request in [None, Some(Cause::Declined), Some(refused[1])] {
-      for headers in of_a_header()
-        .iter()
-        .flat_map(|one| of_a_header().map(|other| [*one, other]))
-      {
+    for request in of_a_request.into_iter().chain([None, Some(Cause::Declined)]) {
+      for headers in headers.iter().copied() {
         for (expected, lacking) in flags.iter().flat_map(|one| flags.map(|other| (*one, other))) {
           for retained_data in [None, Some("companions"), Some("discovery"), Some("headers")] {
-            for companion_requests in [false, true] {
-              let open = Open {
+            let stops = flags
+              .iter()
+              .flat_map(|stops| [false, true].map(|listed| (*stops, listed)));
+            all.extend(
+              stops.map(|([companion_requests, working_memory], lists_the_opened)| Open {
                 request,
                 headers,
                 expected,
                 lacking,
+                lists_the_opened,
                 retained_data,
                 companion_requests,
-              };
-              if open.is_possible() {
-                all.push(open);
-              }
-            }
+                working_memory,
+              }),
+            );
           }
         }
       }
     }
+    all.retain(Open::is_possible);
     all
   }
 
-  /// Whether a request gave the cause of each header that says so, and each limit that a record names stopped a part.
+  /// Whether that limit stopped a part.
+  fn stopped(&self, limit: &str) -> bool {
+    match limit {
+      RETAINED_DATA => self.retained_data.is_some(),
+      WORKING_MEMORY => self.working_memory,
+      _ => self.companion_requests,
+    }
+  }
+
+  /// Whether a request gave the cause of each header that says so, and each limit that a record names, or that kept a
+  /// reference from being stored or refused the listed companion that was not requested, stopped a part.
   fn is_possible(&self) -> bool {
-    let named = |limit: &str| {
-      self
-        .headers
-        .iter()
-        .chain([&self.request])
-        .flatten()
-        .any(|cause| cause.names(limit))
-    };
+    let causes = || self.headers.iter().chain([&self.request]).flatten();
     let declined = self.headers.contains(&Some(Cause::Declined));
     (!declined || self.request == Some(Cause::Declined))
-      && (self.retained_data.is_some() || !(named(RETAINED_DATA) || self.lacking[0]))
-      && (self.companion_requests || !named(COMPANION_REQUESTS))
+      && REFUSING
+        .iter()
+        .all(|limit| self.stopped(limit) || !causes().any(|cause| cause.names(limit)))
+      && (!self.lacking[0] || self.stopped(RETAINED_DATA) || self.stopped(WORKING_MEMORY))
+      && (!self.expected[0] || REFUSING.iter().any(|limit| self.stopped(limit)))
+  }
+
+  /// Whether a request was made after the storage refused the companion of one header, where the companion requests
+  /// refused that of the other, whose count had room before (`companion_refusals.rs`). The first reason of the
+  /// companions is that of the opened one, which was requested before either.
+  fn asked_between(&self) -> bool {
+    let refused = |limit: &'static str| {
+      let own = Some(Cause::Refused(limit));
+      self.request != own && self.headers.contains(&own)
+    };
+    self.request.is_some() || !refused(COMPANION_REQUESTS) || !(refused(RETAINED_DATA) || refused(WORKING_MEMORY))
+  }
+
+  /// How many companions that a header says were never requested have no reference of their kind in the list. That of
+  /// the opened one can be one that a limit of the storage refused before, and none that the companion requests did.
+  fn references_lacking(&self) -> u8 {
+    let says = |is_meant: &dyn Fn(Cause) -> bool| {
+      let own = |cause: &Cause| is_meant(*cause) && self.request != Some(*cause);
+      self.headers.iter().flatten().any(own)
+    };
+    let refused = says(&|cause| cause == Cause::Refused(COMPANION_REQUESTS))
+      || says(&|cause| matches!(cause, Cause::Refused(_))) && !self.lists_the_opened;
+    let nameless = says(&|cause| cause == Cause::Nameless);
+    u8::from(refused && !self.expected[0]).saturating_add(u8::from(nameless && !self.expected[1]))
+  }
+
+  /// Whether each of them can be the reference that was not kept, which stands for one companion.
+  fn has_its_references(&self) -> bool {
+    self.references_lacking() <= u8::from(self.lacking[0])
   }
 
   /// For each thing that is open, in the same order for every reason, whether the reason gives it.
@@ -164,7 +212,13 @@ impl Open {
     let [reference, map] = self.lacking;
     given.extend(named.then_some(unrequested && matches!(reason.cause, Cause::Refused(_))));
     given.extend(nameless.then_some(unrequested && reason.cause == Cause::Nameless));
-    given.extend(reference.then_some(reason.part != "headers" && reason.cause == Cause::Exhausted(RETAINED_DATA)));
+    // The reference is a companion's where a companion lacks its own, and any part's that finds one otherwise.
+    let of_its_part = if self.references_lacking() > 0 {
+      unrequested
+    } else {
+      reason.part != "headers"
+    };
+    given.extend(reference.then_some(of_its_part && matches!(reason.cause, Cause::Exhausted(_))));
     given.extend(map.then_some(reason.part == "discovery" && reason.stream.is_none()));
     // The limit that refused a companion stopped the companions, and not the headers that the companion held.
     let stopped_the_headers = reason.cause == Cause::Exhausted(RETAINED_DATA);
@@ -172,17 +226,18 @@ impl Open {
       reason.part == part && reason.cause.names(RETAINED_DATA) && (part != "headers" || stopped_the_headers)
     }));
     given.extend(
-      self
-        .companion_requests
-        .then_some(reason.part == "companions" && reason.cause.names(COMPANION_REQUESTS)),
+      [COMPANION_REQUESTS, WORKING_MEMORY]
+        .into_iter()
+        .filter(|limit| self.stopped(limit))
+        .map(|limit| reason.part == "companions" && reason.cause.names(limit)),
     );
     given
   }
 
   /// The fewest reasons that give everything that is open, among all that a probe can record.
   fn fewest(&self) -> usize {
-    let (requests, retained) = (Cause::Refused(COMPANION_REQUESTS), Cause::Refused(RETAINED_DATA));
-    let exhausted = Cause::Exhausted(RETAINED_DATA);
+    let [memory, retained, requests] = REFUSING.map(Cause::Refused);
+    let exhausted = [Cause::Exhausted(RETAINED_DATA), Cause::Exhausted(WORKING_MEMORY)];
     let reason = |part, stream, source, cause| Omitted {
       part,
       stream,
@@ -192,23 +247,32 @@ impl Open {
     let of_the_companions = [
       (false, requests),
       (false, retained),
+      (false, memory),
       (false, Cause::Nameless),
-      (false, exhausted),
+      (false, exhausted[0]),
+      (false, exhausted[1]),
       (true, requests),
+      (true, memory),
       (true, Cause::Declined),
     ];
-    let of_the_headers = [requests, retained, Cause::Declined, Cause::Nameless]
+    let of_the_headers = [requests, retained, memory, Cause::Declined, Cause::Nameless]
       .into_iter()
       .flat_map(|cause| [0, 1].map(|stream| reason("headers", Some(stream), false, cause)));
-    let of_discovery = [None, Some(2)]
-      .into_iter()
-      .flat_map(|stream| [exhausted, Cause::Other].map(|cause| reason("discovery", stream, false, cause)));
+    let of_discovery = [None, Some(2)].into_iter().flat_map(|stream| {
+      [exhausted[0], exhausted[1], Cause::Other].map(|cause| reason("discovery", stream, false, cause))
+    });
     let given: Vec<Vec<bool>> = of_the_companions
       .into_iter()
       .map(|(source, cause)| reason("companions", None, source, cause))
       .chain(of_the_headers)
-      .chain([reason("headers", None, false, exhausted)])
+      .chain([reason("headers", None, false, exhausted[0])])
       .chain(of_discovery)
+      // A limit that a reason names stopped a part.
+      .filter(|reason| {
+        REFUSING
+          .iter()
+          .all(|limit| self.stopped(limit) || !reason.cause.names(limit))
+      })
       .map(|reason| self.given_by(reason))
       .collect();
     let open = as_set(&vec![true; given.first().map_or(0, Vec::len)]);
@@ -230,26 +294,20 @@ impl Open {
       .zip(not_read.into_iter().chain([cut]))
       .map(|(index, status)| with(stream(index, "audio"), "header_status", status))
       .collect();
-    let entry = |identifier: &str, outcome: &str, name: &str| {
-      json!({
-        "identifier": identifier,
-        "role": "dvd_title_object_file",
-        "outcome": outcome,
-        "attempted_identity": { "identifier": "01", "requested_name": name },
-      })
-    };
     let request = self.request.map(|cause| {
       let outcome = if cause == Cause::Declined {
         "declined"
       } else {
         "limit_reached"
       };
-      with(entry("2", outcome, "VTS_01_2.VOB"), "reason", cause.json())
+      let entry = object_file_entry("2", "VTS_01_2.VOB", outcome);
+      with(entry, "reason", cause.json())
     });
-    let opened = entry("1", "opened", "VTS_01_1.VOB");
-    report["sources"] = [primary_source(), opened].into_iter().chain(request).collect();
+    let opened = object_file_entry("1", "VTS_01_1.VOB", "opened");
+    let sources = [primary_source(), opened].into_iter().chain(request).collect();
+    report = with_sources(report, sources);
     let references = [
-      ("VTS_01_1.VOB", Cause::Other, true),
+      ("VTS_01_1.VOB", Cause::Other, self.lists_the_opened),
       ("VTS_01_3.VOB", Cause::Other, self.expected[0]),
     ];
     report["external_references"] = references
@@ -276,14 +334,18 @@ impl Open {
     completeness["reasons"] = json!(first);
     let record = &mut completeness["record"];
     record["first_reasons"] = json!(first);
-    let requests = self.companion_requests.then_some(COMPANION_REQUESTS);
     // The retained data kept the reasons from being kept, whether or not it stopped a part too.
-    record["exhausted"] = [RETAINED_DATA].into_iter().chain(requests).collect();
-    record["first_stopped"] = self
-      .retained_data
-      .map(|part| json!({ "limit": RETAINED_DATA, "part": part }))
+    record["exhausted"] = REFUSING
       .into_iter()
-      .chain(requests.map(|limit| json!({ "limit": limit, "part": "companions" })))
+      .filter(|limit| *limit == RETAINED_DATA || self.stopped(limit))
+      .collect();
+    record["first_stopped"] = REFUSING
+      .into_iter()
+      .filter(|limit| self.stopped(limit))
+      .map(|limit| {
+        let part = self.retained_data.filter(|_| limit == RETAINED_DATA);
+        json!({ "limit": limit, "part": part.unwrap_or("companions") })
+      })
       .collect();
     record["omitted_references"] = json!(u8::from(self.lacking[0]).to_string());
     record["omitted_reasons"] = json!(omitted.to_string());
@@ -294,37 +356,31 @@ impl Open {
 #[test]
 fn a_report_omitted_at_least_the_fewest_reasons_that_its_companions_have() {
   let all = Open::all();
-  let mut largest = 0;
+  let (mut largest, mut without_a_reference, mut out_of_order) = (0, 0, 0);
   for open in &all {
     let fewest = open.fewest();
-    hold_to_the_fewest(fewest, |omitted| open.report(omitted), open);
-    largest = largest.max(fewest);
+    if !open.asked_between() {
+      assert!(!reads_or_says::<MediaReport>(&open.report(fewest), LOOKUP), "{open:?}");
+      out_of_order += 1;
+    } else if open.has_its_references() {
+      hold_to_the_fewest(fewest, |omitted| open.report(omitted), open);
+      largest = largest.max(fewest);
+    } else {
+      let more = fewest.saturating_add(1);
+      assert!(
+        [fewest, more].iter().all(|omitted| !reads(&open.report(*omitted))),
+        "{open:?}"
+      );
+      without_a_reference += 1;
+    }
   }
   // The largest leaves open the request's reason, those of two headers and of the companions for each of them, one for
-  // the companion requests, one for the limit that stopped the headers, and one for the reference and the missing map.
-  assert_eq!((all.len(), largest), (4312, 8));
-}
-
-/// The review's case: a declined companion, whose reason is kept, and one that the retained data refused, which also
-/// left out its reference. The header's reason, the companions' for the refusal and theirs for the reference are three.
-#[test]
-fn a_refusal_and_the_reference_that_was_left_out_beside_it_are_two_reasons_of_the_companions() {
-  let refused = Cause::Refused(RETAINED_DATA).json();
-  let declined = Cause::Declined.json();
-  let mut report = requested("not_attempted", "declined", &declined);
-  report["streams"][0]["header_status"]["reason"] = refused.clone();
-  let of_the_request = json!({ "part": "companions", "source_identifier": "1", "reason": declined });
-  let of_the_header = json!({ "part": "headers", "stream": 0, "reason": refused });
-  let completeness = &mut report["completeness"];
-  completeness["reasons"] = json!([of_the_request]);
-  completeness["record"]["first_reasons"] = json!([of_the_header, of_the_request]);
-  completeness["record"]["exhausted"] = json!([RETAINED_DATA]);
-  completeness["record"]["first_stopped"] = json!([{ "limit": RETAINED_DATA, "part": "companions" }]);
-  completeness["record"]["omitted_references"] = json!("1");
-  for (omitted, expected) in [("2", false), ("3", true)] {
-    report["completeness"]["record"]["omitted_reasons"] = json!(omitted);
-    assert_eq!(reads(&report), expected, "{omitted}");
-  }
+  // the listed companion without a name, one for the companion requests, one for the limit that stopped the headers,
+  // one for the reference, which is a companion's, and one for the missing map.
+  assert_eq!(
+    (all.len(), without_a_reference, out_of_order, largest),
+    (17160, 3160, 320, 10)
+  );
 }
 
 /// The review's two cases of a header's reason that no probe can have recorded, so that none was omitted either: a
@@ -341,12 +397,17 @@ fn an_omitted_reason_of_a_header_is_one_that_a_companion_can_have_had() {
     let cut = json!({ "state": "not_found_within_budget", "reason": Cause::Other.json() });
     let second = with(stream(1, "audio"), "header_status", cut);
     report["streams"].as_array_mut().unwrap().push(second);
+    let references = report["external_references"].as_array_mut().unwrap();
+    references.push(object_file("", of_the_companions));
     report["completeness"]["record"]["omitted_reasons"] = json!("3");
     report
   };
   let stopped = |mut report: Value, limit: &str| {
     let mut limits = vec![RETAINED_DATA, limit];
     limits.dedup();
+    if limit == WORKING_MEMORY {
+      limits.reverse();
+    }
     report["completeness"]["record"]["exhausted"] = json!(limits);
     report["completeness"]["record"]["first_stopped"] = json!([{ "limit": limit, "part": "companions" }]);
     report
@@ -356,6 +417,7 @@ fn an_omitted_reason_of_a_header_is_one_that_a_companion_can_have_had() {
     ("work_units", false, false),
     ("streams", false, false),
     ("bytes_read", false, true),
+    (WORKING_MEMORY, true, true),
     (RETAINED_DATA, true, false),
     (COMPANION_REQUESTS, true, true),
     ("sources_opened", true, true),
@@ -411,7 +473,8 @@ fn an_omitted_reason_of_a_header_is_one_that_a_companion_can_have_had() {
         Some(reason) => with(entry.clone(), "reason", json!({ "kind": reason })),
         None => without(entry.clone(), "reason"),
       };
-      report
+      let sources = report["sources"].clone();
+      with_sources(report, sources)
     };
     assert!(reads(&made(outcome, Some(kind))), "{kind}");
     // Another request, one that was opened, and one whose outcome only a newer version knows.
@@ -423,51 +486,5 @@ fn an_omitted_reason_of_a_header_is_one_that_a_companion_can_have_had() {
     assert!(!reads(&made(other, Some(of_another))), "{kind}");
     assert!(!reads(&made("opened", None)), "{kind}");
     assert!(reads(&made("future_outcome", None)), "{kind}");
-  }
-}
-
-/// A header's own reason tells whether a request gave it. One that names no source is that of a companion refused
-/// before its request, so the reason of a request that the same limit ended is not the companions' for it.
-#[test]
-fn a_header_refused_before_a_request_does_not_share_the_reason_of_a_request() {
-  let refused = Cause::Refused(COMPANION_REQUESTS).json();
-  let report = |of_the_request: bool, unrequested: bool| {
-    let mut report = requested("not_attempted", "limit_reached", &refused);
-    let own = &mut report["completeness"]["reasons"];
-    if !of_the_request {
-      own[0] = without(own[0].clone(), "source_identifier");
-    }
-    let first = own.clone();
-    if unrequested {
-      own
-        .as_array_mut()
-        .unwrap()
-        .push(json!({ "part": "companions", "reason": refused }));
-    }
-    let record = &mut report["completeness"]["record"];
-    record["first_reasons"] = first;
-    record["exhausted"] = json!([COMPANION_REQUESTS]);
-    record["first_stopped"] = json!([{ "limit": COMPANION_REQUESTS, "part": "companions" }]);
-    report
-  };
-  assert!(reads(&report(true, false)));
-  assert!(!reads(&report(false, false)));
-  assert!(reads(&report(false, true)));
-}
-
-/// The limit that refused a companion stopped the companions, so a header's reason for it is not the one of a limit
-/// that stopped the headers first.
-#[test]
-fn the_limit_that_refused_a_companion_did_not_stop_the_headers() {
-  let mut report = title_set(
-    "not_attempted",
-    "cut_short",
-    &Cause::Refused(RETAINED_DATA).json(),
-    None,
-  );
-  report["completeness"]["record"]["exhausted"] = json!([RETAINED_DATA]);
-  for (part, expected) in [("companions", true), ("headers", false)] {
-    report["completeness"]["record"]["first_stopped"] = json!([{ "limit": RETAINED_DATA, "part": part }]);
-    assert_eq!(reads(&report), expected, "{part}");
   }
 }

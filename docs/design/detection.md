@@ -224,7 +224,7 @@ Fifty entries, in the order that breaks ties (section 9). "Probed" is the releas
 | 49 | HDMV TextST | 0.7.0 | A dialog style segment, type `81`, and its 16-bit length, the number of presentation segments, then a presentation segment, type `82` | Weak, 2 segments | `jpo-jp-5339002`, figures 11 and 12; GS.2 | `textst` | |
 | 50 | DVD-Video | 0.8.0 | `DVDVIDEO-VMG` or `DVDVIDEO-VTS` | Certain | `dvdinfo-ifo`, GS.2; `dvdinfo-ifo-vts`, G1.5 | `ifo` | |
 
-**Each entry is one `Format` variant.** The plan's items that join two names are split where the file names its own: AC-3 and E-AC-3 by `bsid`, as `Codec` splits them; RF64 and BW64 by their first four bytes. They stay one entry where one rule reads the representations: DTS and DTS-HD, whose extension substreams follow core frames or stand alone; TrueHD and MLP, of which only TrueHD has an approved source (section 11); MPEG-1 and MPEG-2 video, which share the sequence header; SSA and ASS, which share `[Script Info]`; ASF, WMV and WMA, which are one structure; DVD-Video's manager and title sets. ADTS and ADIF are two entries, as plan section 4.4 requires. The `Format` names that task 18 adds are those of section 13.
+**Each entry is one `Format` variant.** The plan's items that join two names are split where the file names its own: AC-3 and E-AC-3 by `bsid`, as `Codec` splits them; RF64 and BW64 by their first four bytes. They stay one entry where one rule reads the representations: DTS and DTS-HD, whose extension substreams follow core frames or stand alone; TrueHD, whose `mlp` files are of the FBA syntax, since the MLP of DVD-Audio has no approved source (section 11); MPEG-1 and MPEG-2 video, which share the sequence header; SSA and ASS, which share `[Script Info]`; ASF, WMV and WMA, which are one structure; DVD-Video's manager and title sets. ADTS and ADIF are two entries, as plan section 4.4 requires. The `Format` names that task 18 adds are those of section 13.
 
 ## 4. Confidence
 
@@ -505,7 +505,7 @@ The spike runs every check, the ISO check as the maintainer chose at the fifth r
 
 | Left out | Why | Where it can join |
 |---|---|---|
-| MLP streams of the FBB syntax | The approved TrueHD description says that "the FBB syntax as used in DVD-Audio applications is not described"; an `mlp` file of the FBA syntax is TrueHD | GS.2, with a source of the FBB sync |
+| MLP streams of the FBB syntax | The approved TrueHD description says that "the FBB syntax as used in DVD-Audio applications is not described"; an `mlp` file of the FBA syntax is TrueHD | G17.n, once GS.2 approves a source of the FBB sync (plan section 4.1) |
 | The DTS-HD file header of `dtshd` files | No approved source describes it; such a file gives the hint-only outcome from its extension, DTS | GS.2 |
 | The randomized form of 204-byte packets | EN 300 421, section 4.4.1, inverts the sync byte of the first packet of eight to `B8` and scrambles every byte after each sync byte, which only a de-randomizer restores; plan Phase 10, task 1, reads the plain 188-byte packet followed by its parity bytes, whose header is readable. The first draft accepted `B8` and then read the scrambled header as plain | Phase 10 through GS.4, if a de-randomizer is wanted |
 | Top-level boxes before an ISO file's deciding box other than `free`, `skip`, `wide`, `pdin` and `sidx` | No approved source lists the boxes that may stand there; the W3C byte-stream format names these and allows "valid top-level boxes" without listing them | GS.2, with a source that lists them |

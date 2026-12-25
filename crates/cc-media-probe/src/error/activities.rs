@@ -37,7 +37,7 @@ use super::ErrorKind;
 use super::constants::ACTIVITY_COUNTER_MESSAGE;
 use super::parts::ErrorParts;
 use crate::completeness::Part;
-use crate::source::{SourceEntry, SourceRole};
+use crate::source::SourceEntry;
 
 /// Whether the error's probe ran its prober, so that a later activity can have charged its counters: a source failure
 /// that holds a partial report, observations or the format that detection found, and a disabled feature or a probe
@@ -54,13 +54,10 @@ pub(super) fn check_activities(parts: &ErrorParts) -> Result<(), &'static str> {
   if prober_ran(parts) {
     return Ok(());
   }
-  let observed_companion = parts.observations.as_ref().is_some_and(|observations| {
-    observations
-      .sources()
-      .iter()
-      .map(SourceEntry::role)
-      .any(|role| !matches!(role, SourceRole::Primary))
-  });
+  let observed_companion = parts
+    .observations
+    .as_ref()
+    .is_some_and(|observations| observations.sources().iter().any(SourceEntry::was_requested));
   let fits = parts.record.exhausted_limits_in_scope_of(&Part::Detection)
     && parts.usage.charges_no_prober()
     && !observed_companion;

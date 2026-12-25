@@ -112,11 +112,44 @@ impl SourceEntry {
     self.path.as_ref()
   }
 
+  /// Whether the source is a companion, which a request asked for, and not the primary input.
+  #[cfg(feature = "serde")]
+  pub(crate) fn was_requested(&self) -> bool {
+    !matches!(self.role, SourceRole::Primary)
+  }
+
   /// Whether the request was made and the companion was not opened: not found, declined or refused by a limit
   /// (`api.md` section 13), which gives the companions a reason with its source.
   #[cfg(feature = "serde")]
   pub(crate) fn was_refused(&self) -> bool {
     super::constants::REFUSED_OUTCOMES.contains(&self.outcome)
+  }
+
+  /// Whether the companion was requested and not opened for a cause that this version knows, by its kind and its limit.
+  #[cfg(feature = "serde")]
+  pub(crate) fn was_refused_for_a_known_cause(&self) -> bool {
+    self.was_refused() && !self.reason.as_ref().is_some_and(Reason::is_newer)
+  }
+
+  /// Whether the companion was opened, whether or not it failed later, or has an outcome that only a newer version
+  /// knows, so that a header's search can have begun in it (`api.md` section 5.4).
+  #[cfg(feature = "serde")]
+  pub(crate) fn was_opened(&self) -> bool {
+    let opened = matches!(
+      self.outcome,
+      SourceOutcome::Opened | SourceOutcome::Failed | SourceOutcome::Unrecognized(_)
+    );
+    self.was_requested() && opened
+  }
+
+  /// Whether the resolver can have found the companion's source, which is then opened and counted among the sources
+  /// opened (plan section 7.7), though it was not read: one whose identity token the working memory could not hold was
+  /// closed again (`api.md` section 13), and what a newer reason says, only its version knows.
+  #[cfg(feature = "serde")]
+  pub(crate) fn can_have_opened(&self) -> bool {
+    let closed_again = |reason: &Reason| reason.is_newer() || reason.limit() == Some(&crate::Limit::WorkingMemory);
+    let limited = matches!(self.outcome, SourceOutcome::LimitReached);
+    self.was_opened() || (limited && self.reason.as_ref().is_some_and(closed_again))
   }
 }
 
@@ -199,12 +232,13 @@ impl TryFrom<SourceEntryForm> for SourceEntry {
 /// Whether an entry's identifier, role, outcome and reason describe one request, which needs the entry alone, as the
 /// review of the third slice's first part found (`api.md` section 6.15): the identifier 0 is the primary input's;
 /// an alias was opened and names a source of a lower identifier, since requests take their identifiers in order,
-/// which the fourth review of that part read unchecked on an entry alone that was not found and named source 7; the
-/// primary input and an opened or failed source have no reason; and a companion that was not opened has the reason
-/// of its outcome, `companion_not_found`, `companion_declined` or `companion_limited`, or a reason of a newer kind. An
-/// outcome of a newer version is not checked. As the maintainer chose at the seventh review of that part, the
-/// `companion_limited` of an entry, whose request was made, names a limit that can stop a companion after its request
-/// (`Reason::fits_the_request`).
+/// which the fourth review of that part read unchecked on an entry alone that was not found and named source 7; a
+/// companion has the identity that its request asked for, and the primary input, which nothing requested, has none, as
+/// the maintainer chose at the review of revision 285 of the plan; the primary input and an opened or failed source
+/// have no reason; and a companion that was not opened has the reason of its outcome, `companion_not_found`,
+/// `companion_declined` or `companion_limited`, or a reason of a newer kind. The outcome of a newer version is not
+/// checked. As the maintainer chose at the seventh review of that part, the `companion_limited` of an entry, whose
+/// request was made, names a limit that can stop a companion after its request (`Reason::fits_the_request`).
 #[cfg(feature = "serde")]
 fn check_entry(entry: &SourceEntry) -> Result<(), &'static str> {
   use super::constants::{SOURCE_IDENTITY_MESSAGE, SOURCE_REASON_MESSAGE};
@@ -213,7 +247,8 @@ fn check_entry(entry: &SourceEntry) -> Result<(), &'static str> {
   let alias_fits = entry.alias_of.is_none_or(|first| {
     first < entry.identifier && matches!(entry.outcome, SourceOutcome::Opened | SourceOutcome::Unrecognized(_))
   });
-  if primary != (entry.identifier.value() == 0) || !alias_fits {
+  let identity_fits = primary == entry.attempted_identity.is_none();
+  if primary != (entry.identifier.value() == 0) || !identity_fits || !alias_fits {
     return Err(SOURCE_IDENTITY_MESSAGE);
   }
   let expected = match entry.outcome {

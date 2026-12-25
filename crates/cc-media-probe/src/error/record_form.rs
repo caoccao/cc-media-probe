@@ -33,7 +33,9 @@
 //! - what the record names exists in it: the error's source and the sources of the first reasons in its source
 //!   table, a failed source as the one that failed, no stream before an inventory, the partial report's format, the
 //!   counters of the limits that its reasons name, the reasons of the requests that its entries keep, and no fewer
-//!   bytes read than its partial report or its sources read (`references`, the same reviews).
+//!   bytes read than its partial report or its sources read (`references`, the same reviews);
+//! - what it says of companion lookup agrees, in its partial report too (`lookup`, the reviews of plan revisions 286
+//!   and 287).
 
 use serde::Serialize;
 
@@ -102,7 +104,7 @@ impl Serialize for ErrorRecord {
       hint: parts.hint.as_ref(),
       reason: parts.reason.as_ref(),
       source_identifier: parts.source_identifier,
-      attempted_identity: parts.attempted_identity.as_ref(),
+      attempted_identity: parts.attempted_identity(),
       offset,
       offset_exact,
       logical_offset,
@@ -164,7 +166,6 @@ impl TryFrom<Rooted<WithKept<ErrorRecordBody>>> for ErrorRecord {
       hint: body.hint,
       reason: body.reason,
       source_identifier: body.source_identifier,
-      attempted_identity: body.attempted_identity,
       offset: unsigned_value(body.offset, body.offset_exact)?,
       logical_offset: unsigned_value(body.logical_offset, body.logical_offset_exact)?,
       partial_report: body.partial_report.map(Box::new),
@@ -179,6 +180,9 @@ impl TryFrom<Rooted<WithKept<ErrorRecordBody>>> for ErrorRecord {
       cause_messages: body.cause_messages,
     };
     check_record(&parts, &description)?;
+    if parts.attempted_identity() != body.attempted_identity.as_ref() {
+      return Err(super::constants::ERROR_IDENTITY_MESSAGE);
+    }
     Ok(ErrorRecord {
       schema_version: rooted.version,
       parts,
@@ -224,7 +228,8 @@ fn check_record(parts: &ErrorParts, description: &Description) -> Result<(), &'s
   super::detection_stops::check_detection_stops(parts)?;
   super::activities::check_activities(parts)?;
   super::kind_rules::check_kind(parts, description)?;
-  super::references::check_references(parts)
+  super::references::check_references(parts)?;
+  super::lookup::check_lookup(parts)
 }
 
 impl ErrorRecord {

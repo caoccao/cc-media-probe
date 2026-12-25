@@ -108,6 +108,52 @@ pub fn primary_source() -> Value {
   json!({ "identifier": "0", "role": "primary", "outcome": "opened" })
 }
 
+/// The source entry of a companion that was requested, a subtitle's index of its own identity, with that outcome.
+pub fn companion_source(identifier: &str, outcome: &str) -> Value {
+  let stem = format!("movie_{identifier}");
+  json!({
+    "identifier": identifier,
+    "role": "subtitle_index",
+    "outcome": outcome,
+    "attempted_identity": { "identifier": stem, "requested_name": format!("{stem}.idx") },
+  })
+}
+
+/// The value whose usage counts the companions that those sources list: a request for each, and a source opened for
+/// each that was (`json-output.md` section 7.13).
+fn counting_companions(mut value: Value, sources: &Value) -> Value {
+  let is_companion = |entry: &&Value| entry["role"] != "primary";
+  let companions: Vec<&Value> = sources
+    .as_array()
+    .map_or_else(Vec::new, |sources| sources.iter().filter(is_companion).collect());
+  let opened = companions.iter().filter(|entry| entry["outcome"] == "opened").count();
+  value["usage"]["companion_requests"] = json!(companions.len());
+  value["usage"]["sources_opened"] = json!(opened);
+  value
+}
+
+/// The report whose source table is `sources`, with the usage that counts them.
+pub fn with_sources(report: Value, sources: Value) -> Value {
+  with(counting_companions(report, &sources), "sources", sources)
+}
+
+/// The error record with observations of `sources`, with the usage that counts them.
+pub fn observing(error: Value, sources: &Value) -> Value {
+  let observations = json!({ "diagnostics": [], "sources": sources });
+  with(counting_companions(error, sources), "observations", observations)
+}
+
+/// The error record of a failure that names the source `concerned`, with that identity where one is given, beside
+/// observations of those sources.
+pub fn failure_of(concerned: &str, identity: Option<&Value>, sources: &Value) -> Value {
+  let mut error = observing(error_record("1.0"), sources);
+  error["source_identifier"] = json!(concerned);
+  if let Some(identity) = identity {
+    error["attempted_identity"] = identity.clone();
+  }
+  error
+}
+
 /// The source entry of the primary input, which failed, as the source table of an error of the primary input
 /// names it (`api.md` section 10.1).
 pub fn failed_primary() -> Value {
@@ -120,9 +166,11 @@ pub fn partial_report(version: &str) -> Value {
   with(report(version), "sources", json!([failed_primary()]))
 }
 
-/// The error record with that partial report, whose format, which detection found, the error names too.
+/// The error record with that partial report, whose format, which detection found, the error names too, and whose
+/// companions the error's usage counts.
 pub fn with_partial(record: Value, partial: Value) -> Value {
   let format = partial["format"].clone();
+  let record = counting_companions(record, &partial["sources"]);
   with(with(record, "partial_report", partial), "format", format)
 }
 

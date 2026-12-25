@@ -37,9 +37,30 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     requested_name: Option<String>,
   }
+  check = AttemptedIdentity::check_form;
+}
+
+/// Whether the two name a companion: its validated identifier and the name built from it, neither of them empty
+/// (`api.md` sections 6.12, 6.15 and 13). The rest of the rule that a name follows is the writer's, so that a later
+/// version can name companions that this one could not, as the maintainer chose at the review of plan revision 285.
+#[cfg(feature = "serde")]
+pub(crate) fn names_a_companion(identifier: Option<&str>, name: Option<&str>) -> bool {
+  let is_given = |text: Option<&str>| text.is_some_and(|text| !text.is_empty());
+  is_given(identifier) && is_given(name)
 }
 
 impl AttemptedIdentity {
+  /// Whether the identity is one that a request asked for, which holds both, as the maintainer chose at the review of
+  /// plan revision 285, wherever it stands: in a source entry, in an error record and alone.
+  #[cfg(feature = "serde")]
+  fn check_form(&self) -> Result<(), &'static str> {
+    if names_a_companion(self.identifier(), self.requested_name()) {
+      Ok(())
+    } else {
+      Err(super::constants::COMPANION_IDENTITY_MESSAGE)
+    }
+  }
+
   /// The validated identifier of the companion, such as the stem `movie`.
   ///
   /// ```

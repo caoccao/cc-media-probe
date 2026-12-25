@@ -27,7 +27,7 @@ use cc_media_probe::MediaReport;
 use cc_media_probe::source::SourceEntry;
 use serde_json::{Value, json};
 
-use crate::fixtures::{primary_source, report, stream};
+use crate::fixtures::{companion_source, primary_source, report, stream, with_sources};
 
 fn reads(report: &Value) -> bool {
   serde_json::from_value::<MediaReport>(report.clone()).is_ok()
@@ -125,7 +125,7 @@ fn a_reference_of_a_sample_description_names_one_that_its_stream_can_have() {
 }
 
 fn companion(identifier: &str, alias_of: Option<&str>) -> Value {
-  let mut entry = json!({ "identifier": identifier, "role": "subtitle_index", "outcome": "opened" });
+  let mut entry = companion_source(identifier, "opened");
   if let Some(alias_of) = alias_of {
     entry["alias_of"] = json!(alias_of);
   }
@@ -135,8 +135,7 @@ fn companion(identifier: &str, alias_of: Option<&str>) -> Value {
 fn sourced(sources: Vec<Value>) -> Value {
   let mut report = report("1.0");
   report["completeness"]["companions"] = json!("complete");
-  report["sources"] = Value::Array(sources);
-  report
+  with_sources(report, Value::Array(sources))
 }
 
 #[test]

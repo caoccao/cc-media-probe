@@ -24,9 +24,9 @@ use std::collections::{HashMap, HashSet};
 use super::Reason;
 #[cfg(feature = "serde")]
 use super::constants::{
-  DETECTION_LIMIT_MESSAGE, DIAGNOSTICS_LIMIT_MESSAGE, LIMIT_ORDER, LIMIT_RECORD_MESSAGE, OMITTED_REASONS_MESSAGE,
-  OMITTED_REFERENCES_MESSAGE, OMITTED_STORAGE_MESSAGE, PART_ORDER, STORAGE_LIMITS, STREAM_LIMIT_MESSAGE,
-  UNSTOPPED_LIMIT_MESSAGE,
+  COMPANION_LOOKUP_MESSAGE, DETECTION_LIMIT_MESSAGE, DIAGNOSTICS_LIMIT_MESSAGE, LIMIT_ORDER, LIMIT_RECORD_MESSAGE,
+  OMITTED_REASONS_MESSAGE, OMITTED_REFERENCES_MESSAGE, OMITTED_STORAGE_MESSAGE, PART_ORDER, STORAGE_LIMITS,
+  STREAM_LIMIT_MESSAGE, UNSTOPPED_LIMIT_MESSAGE,
 };
 use super::{Part, PartReason};
 use crate::Limit;
@@ -215,6 +215,9 @@ impl LimitRecord {
   /// first reason of discovery too, which then lacks that declaration, whatever part of a newer version it stopped
   /// before (that of revision 282, which read such a pair beside complete discovery), and an omitted declaration, since
   /// each one refused is counted (that of revision 283, which read the limit beside none).
+  ///
+  /// The first reasons and the counters that only companion lookup charges agree whether it was on, and which limit
+  /// ended it (`super::lookup`; those of revisions 286 and 287).
   fn check_form(&self) -> Result<(), &'static str> {
     let (exhausted_set, parts): (HashSet<&Limit>, Vec<&Part>) = (
       self.exhausted.iter().collect(),
@@ -275,7 +278,13 @@ impl LimitRecord {
     {
       return Err(crate::constants::SCOPED_LIMIT_MESSAGE);
     }
-    if self.limits_stopped(self.first_reasons.iter().map(PartReason::reason)) {
+    let first_causes = || self.first_reasons.iter().map(PartReason::reason);
+    if !super::lookup::lookup_agrees(first_causes(), self.charges_lookup())
+      || !super::lookup::one_limit_ended_lookup(self.first_reason(&Part::Companions), self.first_reasons.iter())
+    {
+      return Err(COMPANION_LOOKUP_MESSAGE);
+    }
+    if self.limits_stopped(first_causes()) {
       Ok(())
     } else {
       Err(UNSTOPPED_LIMIT_MESSAGE)
@@ -298,6 +307,11 @@ impl LimitRecord {
   /// (`api.md` section 5.3; sixth review of the third slice's first part).
   pub(crate) fn exhausts_none_of(&self, limits: &[Limit]) -> bool {
     !self.exhausted.iter().any(|limit| limits.contains(limit))
+  }
+
+  /// Whether a counter that only companion lookup charges was exhausted, so that lookup was on (plan section 7.5).
+  pub(crate) fn charges_lookup(&self) -> bool {
+    !self.exhausts_none_of(&crate::constants::COMPANION_LIMITS)
   }
 
   /// Whether the activity that finds `part` can charge each limit that the record holds as exhausted

@@ -25,15 +25,19 @@
 //! - companions that were not read for one cause share one reason, unless each has a request, which its reason names.
 //!   Those without a name have no identifier and no location either;
 //! - companions that the status or a listed reference says were never requested have a reason that says why, beside
-//!   those of the requests (the review of plan revision 283; `companion_omissions.rs`).
+//!   those of the requests (the review of plan revision 283; `companion_omissions.rs`);
+//! - a limit that refused the companion in which a search would have gone on took nothing that a companion before it
+//!   gave, whichever limit it was, so that the header keeps those fields (the review of plan revision 284).
 
 use cc_media_probe::completeness::{CompanionStatus, Completeness, HeaderState, Part, PartReason};
 use cc_media_probe::model::ExternalReference;
 use cc_media_probe::source::SourceEntry;
 use serde_json::{Value, json};
 
+use crate::ac3::syncframe;
 use crate::fixtures::{completeness, stream, with, without};
-use crate::later_formats::{object_file, opened, read, reads, report_of, requested, short_of};
+use crate::later_formats::{asked_for, object_file, opened, read, reads, report_of, requested, short_of, title_set};
+use crate::stream_records::codec_header;
 
 const NOT_FOUND: &str = "not_found_within_budget";
 const PARTIAL: &str = "partially_parsed_for_lack_of_bytes";
@@ -47,7 +51,7 @@ fn with_a_second_file(mut report: Value) -> Value {
   let references = report["external_references"].as_array_mut().unwrap();
   references.push(object_file("VTS_01_2.VOB", &Value::Null));
   let mut entry = with(report["sources"][1].clone(), "identifier", json!("2"));
-  entry["attempted_identity"]["requested_name"] = json!("VTS_01_2.VOB");
+  entry["attempted_identity"] = asked_for("VTS_01_2.VOB");
   report["sources"].as_array_mut().unwrap().push(entry);
   report["usage"]["companion_requests"] = json!(2);
   report
@@ -198,6 +202,10 @@ fn companions_that_were_requested_have_a_reason_each() {
   let read = read(&report).expect("a reason for each request");
   assert_eq!(read.completeness().reasons().len(), 3);
   assert_eq!(serde_json::to_value(&read).unwrap(), report);
+  // The two files of one title set are two keys, so that the second is no answer of the first's again.
+  let asked = read.sources().iter().filter_map(SourceEntry::attempted_identity);
+  let identifiers: Vec<_> = asked.filter_map(|identity| identity.identifier()).collect();
+  assert_eq!(identifiers, ["01_1", "01_2"]);
   // Without its source it is another reason, which stands for no request.
   report["completeness"]["reasons"][2] = without(reason, "source_identifier");
   assert!(!reads(&report));
@@ -247,5 +255,108 @@ fn an_expected_companion_that_was_not_requested_has_a_reason_of_its_own() {
     }
     let read = read(&report).unwrap_or_else(|error| panic!("{cause}: {error}"));
     assert_eq!(serde_json::to_value(&read).unwrap(), report, "{cause}");
+  }
+}
+
+/// A header's own reason tells whether a request gave it. One that names no source is that of a companion refused
+/// before its request, so the reason of a request that the same limit ended is not the companions' for it.
+#[test]
+fn a_header_refused_before_a_request_does_not_share_the_reason_of_a_request() {
+  let refused = json!({ "kind": "companion_limited", "limit": "companion_requests" });
+  let report = |of_the_request: bool, unrequested: bool| {
+    let mut report = requested("not_attempted", "limit_reached", &refused);
+    let mut references = vec![object_file("VTS_01_1.VOB", &refused)];
+    let own = &mut report["completeness"]["reasons"];
+    if !of_the_request {
+      own[0] = without(own[0].clone(), "source_identifier");
+      references.push(object_file("VTS_01_2.VOB", &refused));
+    }
+    let first = own.clone();
+    if unrequested {
+      own
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "part": "companions", "reason": refused }));
+    }
+    let record = &mut report["completeness"]["record"];
+    record["first_reasons"] = first;
+    record["exhausted"] = json!(["companion_requests"]);
+    record["first_stopped"] = json!([{ "limit": "companion_requests", "part": "companions" }]);
+    report["external_references"] = json!(references);
+    report
+  };
+  assert!(reads(&report(true, false)));
+  assert!(!reads(&report(false, false)));
+  assert!(reads(&report(false, true)));
+}
+
+/// The limit that refused a companion stopped the companions, so a header's reason for it is not the one of a limit
+/// that stopped the headers first.
+#[test]
+fn the_limit_that_refused_a_companion_did_not_stop_the_headers() {
+  let mut report = title_set(
+    "not_attempted",
+    "cut_short",
+    &json!({ "kind": "companion_limited", "limit": "retained_data" }),
+    None,
+  );
+  report["completeness"]["record"]["exhausted"] = json!(["retained_data"]);
+  for (part, expected) in [("companions", true), ("headers", false)] {
+    report["completeness"]["record"]["first_stopped"] = json!([{ "limit": "retained_data", "part": part }]);
+    assert_eq!(reads(&report), expected, "{part}");
+  }
+}
+
+/// The review of plan revision 284: a header of which one object file gave a part, and whose next one a limit refused
+/// before its request. The limit refused the file and no field, so the fields stand, where one that refused the fields
+/// themselves, as the header's second reason, leaves none.
+#[test]
+fn a_limit_that_refused_a_later_companion_leaves_the_fields_of_an_earlier_one() {
+  // The syncframe's fields up to the second dialogue normalization, which its 1+1 mode needs.
+  let fields = with(syncframe(), "audio_coding_mode", json!(0));
+  for limit in [
+    "retained_data",
+    "working_memory",
+    "companion_requests",
+    "sources_opened",
+  ] {
+    let refused = json!({ "kind": "companion_limited", "limit": limit });
+    let mut report = title_set(PARTIAL, "cut_short", &refused, None);
+    let files = opened(PARTIAL, &refused);
+    for member in ["sources", "usage"] {
+      report[member] = files[member].clone();
+    }
+    report["external_references"] = json!([
+      object_file("VTS_01_1.VOB", &refused),
+      object_file("VTS_01_2.VOB", &refused)
+    ]);
+    report["completeness"]["record"]["exhausted"] = json!([limit]);
+    report["completeness"]["record"]["first_stopped"] = json!([{ "limit": limit, "part": "companions" }]);
+    let short = json!({ "state": PARTIAL, "reason": refused });
+    let without_fields = report.clone();
+    report["streams"] = json!([codec_header("ac3", &short, &fields)]);
+    let read = read(&report).unwrap_or_else(|error| panic!("{limit}: {error}"));
+    assert!(read.streams()[0].codec_details().is_some(), "{limit}");
+    assert_eq!(serde_json::to_value(&read).unwrap(), report, "{limit}");
+    // The report could not keep what the first file gave, which is a second reason of the header, and leaves nothing.
+    let lost = |mut report: Value| {
+      let reason = json!({ "part": "headers", "stream": 0, "reason": exhausted("retained_data") });
+      report["completeness"]["reasons"]
+        .as_array_mut()
+        .unwrap()
+        .insert(1, reason);
+      let record = &mut report["completeness"]["record"];
+      if limit != "retained_data" {
+        let mut stops = [("retained_data", "headers"), (limit, "companions")];
+        if limit == "working_memory" {
+          stops.reverse();
+        }
+        record["exhausted"] = json!(stops.map(|(limit, _)| limit));
+        record["first_stopped"] = json!(stops.map(|(limit, part)| json!({ "limit": limit, "part": part })));
+      }
+      report
+    };
+    assert!(!reads(&lost(report)), "{limit}");
+    assert!(reads(&lost(without_fields)), "{limit}");
   }
 }

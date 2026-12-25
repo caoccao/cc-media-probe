@@ -495,6 +495,7 @@ src/completeness/constants.rs
 src/completeness/feature.rs
 src/completeness/header_state.rs
 src/completeness/header_status.rs
+src/completeness/lookup.rs
 src/completeness/mod.rs
 src/completeness/omissions.rs
 src/completeness/part.rs
@@ -892,6 +893,7 @@ src/error/input_output_kinds.rs
 src/error/kind.rs
 src/error/kind_rules.rs
 src/error/live.rs
+src/error/lookup.rs
 src/error/mod.rs
 src/error/observations.rs
 src/error/parts.rs

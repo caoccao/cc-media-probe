@@ -37,7 +37,15 @@ mod bytes_read;
 #[cfg(test)]
 mod candidate_order;
 #[cfg(test)]
+mod companion_identities;
+#[cfg(test)]
+mod companion_lookup;
+#[cfg(test)]
 mod companion_omissions;
+#[cfg(test)]
+mod companion_references;
+#[cfg(test)]
+mod companion_refusals;
 #[cfg(test)]
 mod companion_shortfalls;
 #[cfg(test)]
@@ -104,6 +112,8 @@ mod later_formats;
 mod later_headers;
 #[cfg(test)]
 mod limit_scopes;
+#[cfg(test)]
+mod lookup_counters;
 #[cfg(test)]
 mod lost_headers;
 #[cfg(test)]

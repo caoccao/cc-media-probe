@@ -20,7 +20,8 @@
 //! container stores beside it, with a kind where its namespace registers one and a limit of support only for `m4ae`, a
 //! code left to its configuration only
 //! where a parser reads one that names the codec, each entry of a codec of the kind that its code is registered for,
-//! and every codec that this version names reachable from a code, the codecs with a parser among them.
+//! every codec that this version names reachable from a code, and the codecs with a parser held against those whose
+//! header a code promises, in both directions.
 
 use std::collections::BTreeSet;
 
@@ -275,15 +276,81 @@ fn every_codec_that_this_version_names_is_reachable_from_a_code() {
   assert!(reached.iter().all(|(codec, _)| codec.name().is_some()));
 }
 
+/// The codecs that have a parser: those whose typed details this version holds, since each parser gives the details of
+/// its codec. So a kind of details that a later task adds brings its codec here, as the review of plan revision 284
+/// asked, which found the list of this test left at FLAC.
+#[cfg(feature = "serde")]
+fn with_a_parser() -> Vec<Codec> {
+  let details = crate::details::CodecDetails::of_every_kind();
+  let codecs = Codec::EVERY_NAMED.into_iter().map(|(codec, _, _, _)| codec);
+  codecs
+    .filter(|codec| details.iter().any(|details| details.fits(Some(codec))))
+    .collect()
+}
+
+#[cfg(feature = "serde")]
 #[test]
 fn every_codec_with_a_parser_is_reachable_from_a_code_whose_pair_parses_it() {
-  // Each codec task of plan Phase 4 adds its codec here with its parser.
-  let parsers = [Codec::Flac];
+  let parsers = with_a_parser();
+  // The codecs of plan Phase 4's rows of section 4.3, each with its own parser or, for MPEG-1 and MPEG-2 video, one
+  // that reads both.
+  let of_phase_4 = [
+    Codec::H264,
+    Codec::H265,
+    Codec::H266,
+    Codec::Av1,
+    Codec::Vp8,
+    Codec::Vp9,
+    Codec::Mpeg1Video,
+    Codec::Mpeg2Video,
+    Codec::ProRes,
+    Codec::Dv,
+    Codec::Ffv1,
+    Codec::MotionJpeg,
+    Codec::Aac,
+    Codec::MpegAudio,
+    Codec::Ac3,
+    Codec::EnhancedAc3,
+    Codec::Ac4,
+    Codec::Dts,
+    Codec::TrueHd,
+    Codec::Flac,
+    Codec::Opus,
+    Codec::Vorbis,
+    Codec::Alac,
+    Codec::Pcm,
+    Codec::WebVtt,
+    Codec::ThreeGppTimedText,
+    Codec::VobSub,
+    Codec::Pgs,
+    Codec::DvbSubtitle,
+  ];
+  for codec in &of_phase_4 {
+    assert!(parsers.contains(codec), "{codec:?} has no parser");
+  }
+  // H.266 alone waits for a container: its parser reads the start-code byte stream, which transport streams (Phase 10)
+  // and raw files (Phase 12) carry, while no approved source gives the configuration record of Matroska and MP4
+  let waiting_for_a_carriage = [Codec::H266];
+  // The codecs that a code promises for the parser of a later phase of `0.1.0`, which takes its codecs off this list:
+  // SSA and ASS (Phase 5), and H.263, AMR, AMR-WB and QuickTime text (Phase 6)
+  let waiting_for_a_parser = [
+    Codec::SubStationAlpha,
+    Codec::AdvancedSubStationAlpha,
+    Codec::H263,
+    Codec::Amr,
+    Codec::AmrWideband,
+    Codec::QuickTimeText,
+  ];
   let named = every_named();
-  for codec in &parsers {
-    let parsed = named
+  for (codec, _, _, _) in Codec::EVERY_NAMED {
+    let promised = named
       .iter()
-      .any(|(named, support)| named == codec && *support == Support::Parsed);
-    assert!(parsed, "{codec:?}");
+      .any(|(named, support)| *named == codec && *support == Support::Parsed);
+    let expected = if parsers.contains(&codec) {
+      !waiting_for_a_carriage.contains(&codec)
+    } else {
+      waiting_for_a_parser.contains(&codec)
+    };
+    assert_eq!(promised, expected, "{codec:?}");
   }
 }

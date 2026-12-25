@@ -32,10 +32,15 @@
 //! Every source of the probe charges the one budget (plan section 7.5), so the bytes that the entries read add up
 //! to at most the usage's bytes read, as that review asked, which read a primary input of 150 bytes beside a usage
 //! of 64.
+//!
+//! The usage counts the requests and the companion sources opened (section 6.14), and every request has an entry
+//! (section 13), so the two agree (`lookup_counted`), as the maintainer chose at the review of plan revision 287.
 
 use std::collections::{HashMap, HashSet};
 
 use super::{SourceEntry, SourceIdentifier, SourceOutcome};
+use crate::model::Usage;
+use crate::utilities::widen;
 
 /// The identifiers of the table, or the message of a table that names a source twice, lacks the primary input or
 /// holds an alias of a source that it does not name, that is not earlier, that is an alias itself or whose outcome
@@ -72,4 +77,18 @@ pub(crate) fn bytes_read_within(sources: &[SourceEntry], total: u64) -> bool {
     .filter_map(SourceEntry::bytes_read)
     .try_fold(0_u64, u64::checked_add)
     .is_some_and(|read| read <= total)
+}
+
+/// Whether `usage` counts the requests that the table lists, one for each companion, and as many sources opened as they
+/// can have opened: at least the companions that were opened and are no alias, and at most those whose source a
+/// resolver can have found. Whether the source of an alias counts, which was opened and closed again, and that of a
+/// companion that failed, at its opening or later, the table does not tell.
+pub(crate) fn lookup_counted(sources: &[SourceEntry], usage: &Usage) -> bool {
+  let count = |is_meant: &dyn Fn(&SourceEntry) -> bool| {
+    let companions = sources.iter().filter(|entry| entry.was_requested());
+    widen(companions.filter(|entry| is_meant(entry)).count())
+  };
+  let opened = count(&|entry| matches!(entry.outcome(), SourceOutcome::Opened) && entry.alias_of().is_none());
+  usage.companion_requests() == count(&|_| true)
+    && (opened..=count(&SourceEntry::can_have_opened)).contains(&usage.sources_opened())
 }

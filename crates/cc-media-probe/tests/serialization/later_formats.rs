@@ -35,7 +35,7 @@ use cc_media_probe::completeness::{
 use cc_media_probe::model::MapState;
 use serde_json::{Value, json};
 
-use crate::fixtures::{primary_source, report, stream, with, without};
+use crate::fixtures::{primary_source, report, stream, with, with_sources, without};
 
 pub(crate) fn read(report: &Value) -> Result<MediaReport, String> {
   serde_json::from_value(report.clone()).map_err(|error| error.to_string())
@@ -57,12 +57,20 @@ pub(crate) fn short_of(mut report: Value, reasons: &[Value]) -> Value {
   report
 }
 
+/// What a request for a title's object file asks for: its validated identifier, the numbers of the title set and of the
+/// file in it, which tell two files of one title set apart (plan section 7.7; the review of plan revision 284), and the
+/// name built from it.
+pub(crate) fn asked_for(name: &str) -> Value {
+  let identifier = name.trim_start_matches("VTS_").trim_end_matches(".VOB");
+  json!({ "identifier": identifier, "requested_name": name })
+}
+
 /// The external reference of a title's object file, whose identifier and name are absent where `reason` says that no
 /// name could be built (`api.md` sections 6.12 and 13).
 pub(crate) fn object_file(name: &str, reason: &Value) -> Value {
   let mut reference = json!({ "kind": "expected_companion" });
   if reason["kind"] != "companion_name_unavailable" {
-    reference["identifier"] = json!("01");
+    reference["identifier"] = asked_for(name)["identifier"].clone();
     reference["location"] = json!(name);
   }
   reference
@@ -94,21 +102,37 @@ pub(crate) fn title_set(state: &str, status: &str, reason: &Value, source: Optio
   short_of(report, &reasons)
 }
 
+/// The entry of the request for a title's object file, with that outcome.
+pub(crate) fn object_file_entry(identifier: &str, name: &str, outcome: &str) -> Value {
+  json!({
+    "identifier": identifier,
+    "role": "dvd_title_object_file",
+    "outcome": outcome,
+    "attempted_identity": asked_for(name),
+  })
+}
+
 /// The title set after a request for its object file, whose entry has that outcome.
 pub(crate) fn requested(state: &str, outcome: &str, reason: &Value) -> Value {
-  let mut report = title_set(state, "cut_short", reason, Some("1"));
-  report["sources"] = json!([
-    primary_source(),
-    {
-      "identifier": "1",
-      "role": "dvd_title_object_file",
-      "outcome": outcome,
-      "attempted_identity": { "identifier": "01", "requested_name": "VTS_01_1.VOB" },
-      "reason": reason,
-    },
-  ]);
-  report["usage"]["companion_requests"] = json!(1);
-  report
+  let report = title_set(state, "cut_short", reason, Some("1"));
+  let entry = with(
+    object_file_entry("1", "VTS_01_1.VOB", outcome),
+    "reason",
+    reason.clone(),
+  );
+  with_sources(report, json!([primary_source(), entry]))
+}
+
+/// The title set whose first object file was read and gave the header in that state, and whose second, in which the
+/// search would have gone on, was requested with that outcome.
+fn searched_on(state: &str, outcome: &str, reason: &Value) -> Value {
+  let mut report = title_set(state, "cut_short", reason, Some("2"));
+  let references = report["external_references"].as_array_mut().unwrap();
+  references.push(object_file("VTS_01_2.VOB", reason));
+  let opened = object_file_entry("1", "VTS_01_1.VOB", "opened");
+  let missing = object_file_entry("2", "VTS_01_2.VOB", outcome);
+  let missing = with(missing, "reason", reason.clone());
+  with_sources(report, json!([primary_source(), opened, missing]))
 }
 
 /// The title set after its object file was opened, in which the search for the header ended with that cause.
@@ -149,12 +173,9 @@ fn a_header_in_a_companion_that_was_not_read_gives_the_companions_reason() {
   for (outcome, kind) in [("not_found", "companion_not_found"), ("declined", "companion_declined")] {
     let reason = json!({ "kind": kind });
     // The header was not begun, or a companion read before this one gave none of it, or a part of it.
-    for state in [
-      "not_attempted",
-      "not_found_within_budget",
-      "partially_parsed_for_lack_of_bytes",
-    ] {
-      assert!(reads(&requested(state, outcome, &reason)), "{state} {kind}");
+    assert!(reads(&requested("not_attempted", outcome, &reason)), "{kind}");
+    for state in ["not_found_within_budget", "partially_parsed_for_lack_of_bytes"] {
+      assert!(reads(&searched_on(state, outcome, &reason)), "{state} {kind}");
     }
   }
   assert!(reads(&limited(false)));

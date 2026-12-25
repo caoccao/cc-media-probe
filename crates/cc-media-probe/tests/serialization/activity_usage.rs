@@ -26,7 +26,10 @@ use cc_media_probe::error::ErrorRecord;
 use cc_media_probe::{Detection, MediaReport};
 use serde_json::{Value, json};
 
-use crate::fixtures::{detection, error_record, primary_source, report, with, without};
+use crate::fixtures::{
+  companion_source, detection, error_record, failed_primary, observing, primary_source, report, with, with_sources,
+  without,
+};
 
 /// The counters that only companion lookup charges, which a result whose lookup never ran leaves at 0.
 const LOOKUP_COUNTERS: [&str; 2] = ["companion_requests", "sources_opened"];
@@ -64,11 +67,6 @@ fn stopped_before_its_inventory() -> Value {
   error
 }
 
-/// The value with observations of these sources.
-fn observing(error: Value, sources: &Value) -> Value {
-  with(error, "observations", json!({ "diagnostics": [], "sources": sources }))
-}
-
 #[test]
 fn a_probe_that_never_ran_its_prober_counts_nothing_of_a_later_activity() {
   for counter in ["companion_requests", "sources_opened", "retained_payloads"] {
@@ -76,12 +74,16 @@ fn a_probe_that_never_ran_its_prober_counts_nothing_of_a_later_activity() {
     assert!(!reads_error(&counting(unknown(), counter)), "{counter}");
     // A primary file that could not be opened never ran its prober either.
     assert!(!reads_error(&counting(error_record("1.0"), counter)), "{counter}");
-    assert!(
-      reads_error(&counting(stopped_before_its_inventory(), counter)),
-      "{counter}"
-    );
-    let detected = with(error_record("1.0"), "format", json!("matroska"));
-    assert!(reads_error(&counting(detected, counter)), "{counter}");
+  }
+  // One that ran its prober can retain payloads, and counts the companions that its observations list.
+  let detected = with(error_record("1.0"), "format", json!("matroska"));
+  for ran in [stopped_before_its_inventory(), detected] {
+    assert!(reads_error(&counting(ran.clone(), "retained_payloads")), "{ran}");
+    let requested = json!([failed_primary(), companion_source("1", "opened")]);
+    assert!(reads_error(&observing(ran.clone(), &requested)), "{ran}");
+    for counter in LOOKUP_COUNTERS {
+      assert!(!reads_error(&counting(ran.clone(), counter)), "{counter} {ran}");
+    }
   }
   for counter in ["bytes_read", "peak_working_memory", "retained_data", "work_units"] {
     assert!(reads_error(&counting(unknown(), counter)), "{counter}");
@@ -94,16 +96,14 @@ fn a_probe_that_never_ran_its_prober_counts_nothing_of_a_later_activity() {
 
 #[test]
 fn a_probe_that_ended_at_detection_observes_no_companion() {
-  let companion = json!({ "identifier": "1", "role": "subtitle_index", "outcome": "opened" });
+  let companion = companion_source("1", "opened");
   assert!(reads_error(&observing(unknown(), &json!([primary_source()]))));
   // The review's case: an unknown format whose observations hold an opened companion.
   assert!(!reads_error(&observing(
     unknown(),
     &json!([primary_source(), companion.clone()])
   )));
-  let mut ran = observing(stopped_before_its_inventory(), &json!([primary_source(), companion]));
-  ran["usage"]["companion_requests"] = json!(1);
-  ran["usage"]["sources_opened"] = json!(1);
+  let ran = observing(stopped_before_its_inventory(), &json!([primary_source(), companion]));
   assert!(reads_error(&ran));
 }
 
@@ -116,6 +116,7 @@ fn companions_that_never_ran_stand_beside_a_usage_without_lookup() {
       let off = json!({ "part": "companions", "reason": { "kind": "companions_not_enabled" } });
       companions["completeness"]["reasons"] = json!([off]);
       companions["completeness"]["record"]["first_reasons"] = json!([off]);
+      companions["external_references"] = json!([{ "kind": "expected_companion" }]);
     }
     companions
   };
@@ -135,12 +136,8 @@ fn companions_that_never_ran_stand_beside_a_usage_without_lookup() {
     );
   }
   for status in ["complete", "future_status"] {
-    for counter in LOOKUP_COUNTERS {
-      assert!(
-        reads_report(&counting(companions(status), counter)),
-        "{status} {counter}"
-      );
-    }
+    let opened = json!([primary_source(), companion_source("1", "opened")]);
+    assert!(reads_report(&with_sources(companions(status), opened)), "{status}");
   }
 }
 

@@ -27,7 +27,7 @@
 use cc_media_probe::MediaReport;
 use serde_json::{Value, json};
 
-use crate::fixtures::{primary_source, report};
+use crate::fixtures::{companion_source, primary_source, report, with_sources};
 
 fn reads(report: &Value) -> bool {
   serde_json::from_value::<MediaReport>(report.clone()).is_ok()
@@ -90,7 +90,7 @@ fn with_tags(mut report: Value, status: &str) -> Value {
 }
 
 fn companion(outcome: &str, reason: Option<Value>) -> Value {
-  let mut entry = json!({ "identifier": "1", "role": "subtitle_index", "outcome": outcome });
+  let mut entry = companion_source("1", outcome);
   if let Some(reason) = reason {
     entry["reason"] = reason;
   }
@@ -98,36 +98,30 @@ fn companion(outcome: &str, reason: Option<Value>) -> Value {
 }
 
 /// A report whose source table holds the primary input and that companion, with its companions in that status.
-fn requested(entry: Value, status: &str) -> Value {
+fn requested(entry: &Value, status: &str) -> Value {
   let mut report = report("1.0");
-  report["sources"] = Value::Array(vec![primary_source(), entry]);
   report["completeness"]["companions"] = json!(status);
-  report
+  with_sources(report, json!([primary_source(), entry]))
 }
 
 #[test]
 fn a_companions_entry_needs_the_companions_requested_and_one_not_opened_needs_them_cut_short() {
   let not_found = json!({ "kind": "companion_not_found" });
   let declined = json!({ "kind": "companion_declined" });
-  assert!(reads(&requested(companion("opened", None), "complete")));
-  assert!(reads(&requested(companion("opened", None), "future_status")));
+  assert!(reads(&requested(&companion("opened", None), "complete")));
+  assert!(reads(&requested(&companion("opened", None), "future_status")));
   for (entry, reason) in [
     (companion("not_found", Some(not_found.clone())), not_found.clone()),
     (companion("declined", Some(declined.clone())), declined.clone()),
   ] {
-    let mut cut = short(
-      requested(entry.clone(), "cut_short"),
-      "companions",
-      "cut_short",
-      &reason,
-    );
+    let mut cut = short(requested(&entry, "cut_short"), "companions", "cut_short", &reason);
     cut["completeness"]["reasons"][0]["source_identifier"] = json!("1");
     cut["completeness"]["record"]["first_reasons"][0]["source_identifier"] = json!("1");
     assert!(reads(&cut), "{entry}");
-    assert!(!reads(&requested(entry.clone(), "complete")), "{entry}");
+    assert!(!reads(&requested(&entry, "complete")), "{entry}");
   }
   for status in ["not_applicable", "not_enabled"] {
-    assert!(!reads(&requested(companion("opened", None), status)), "{status}");
+    assert!(!reads(&requested(&companion("opened", None), status)), "{status}");
   }
 }
 
@@ -135,28 +129,18 @@ fn a_companions_entry_needs_the_companions_requested_and_one_not_opened_needs_th
 fn a_companion_refused_by_a_limit_names_a_limit_that_the_record_holds_as_exhausted() {
   let limited = json!({ "kind": "companion_limited", "limit": "sources_opened" });
   let entry = companion("limit_reached", Some(limited.clone()));
-  let mut cut = short(
-    requested(entry.clone(), "cut_short"),
-    "companions",
-    "cut_short",
-    &limited,
-  );
+  let mut cut = short(requested(&entry, "cut_short"), "companions", "cut_short", &limited);
   cut["completeness"]["reasons"][0]["source_identifier"] = json!("1");
   cut["completeness"]["record"]["first_reasons"][0]["source_identifier"] = json!("1");
   cut["completeness"]["record"]["exhausted"] = json!(["sources_opened"]);
   cut["completeness"]["record"]["first_stopped"] = json!([{ "limit": "sources_opened", "part": "companions" }]);
   assert!(reads(&cut));
   // The review's case: the entry beside companions that are not applicable and no exhausted limit.
-  assert!(!reads(&requested(entry.clone(), "not_applicable")));
+  assert!(!reads(&requested(&entry, "not_applicable")));
   // The entry's reason counted among the omitted reasons, with the input's end first: the limit that refused the
   // companion stopped the companions, so the record pairs it (fifth review of the third slice's first part).
   let truncated = json!({ "kind": "truncated_input" });
-  let mut counted = short(
-    requested(entry.clone(), "cut_short"),
-    "companions",
-    "cut_short",
-    &truncated,
-  );
+  let mut counted = short(requested(&entry, "cut_short"), "companions", "cut_short", &truncated);
   let record = &mut counted["completeness"]["record"];
   record["exhausted"] = json!(["retained_data", "sources_opened"]);
   record["first_stopped"] = json!([{ "limit": "sources_opened", "part": "companions" }]);
@@ -165,7 +149,7 @@ fn a_companion_refused_by_a_limit_names_a_limit_that_the_record_holds_as_exhaust
   counted["completeness"]["record"]["first_stopped"] = json!([]);
   assert!(!reads(&counted));
   // A cut-short report whose entry names a limit that the record does not hold as exhausted.
-  let mut unexhausted = requested(entry, "cut_short");
+  let mut unexhausted = requested(&entry, "cut_short");
   let declined = json!({ "part": "companions", "source_identifier": "1", "reason": { "kind": "companion_declined" } });
   unexhausted["completeness"]["reasons"] = json!([declined]);
   unexhausted["completeness"]["record"]["first_reasons"] = json!([declined]);
@@ -209,10 +193,7 @@ fn an_expected_companion_that_no_entry_requested_rules_out_complete_companions()
   };
   let found = with_identity(companion("opened", None), "movie.sub");
   let unnamed = json!({ "kind": "companion_name_unavailable" });
-  assert!(reads(&expecting(
-    requested(found.clone(), "complete"),
-    Some("movie.sub")
-  )));
+  assert!(reads(&expecting(requested(&found, "complete"), Some("movie.sub"))));
   assert!(reads(&expecting(
     short(report("1.0"), "companions", "cut_short", &unnamed),
     None
@@ -222,7 +203,7 @@ fn an_expected_companion_that_no_entry_requested_rules_out_complete_companions()
   nameless["completeness"]["companions"] = json!("complete");
   assert!(!reads(&nameless), "{nameless}");
   // A companion that no entry requested, whatever entry the table holds.
-  assert!(!reads(&expecting(requested(found, "complete"), Some("other.sub"))));
+  assert!(!reads(&expecting(requested(&found, "complete"), Some("other.sub"))));
   // Beside companions of a newer version, the companions' first reason.
   assert!(reads(&expecting(
     short(report("1.0"), "companions", "future_status", &unnamed),
@@ -245,7 +226,7 @@ fn a_companion_not_opened_beside_companions_of_a_newer_version_needs_their_first
   let not_found = json!({ "kind": "companion_not_found" });
   let entry = companion("not_found", Some(not_found.clone()));
   let mut kept = short(
-    requested(entry.clone(), "future_status"),
+    requested(&entry, "future_status"),
     "companions",
     "future_status",
     &not_found,
@@ -254,5 +235,5 @@ fn a_companion_not_opened_beside_companions_of_a_newer_version_needs_their_first
   kept["completeness"]["record"]["first_reasons"][0]["source_identifier"] = json!("1");
   assert!(reads(&kept), "{kept}");
   // The review's case: the entry beside a newer status and no first reason.
-  assert!(!reads(&requested(entry, "future_status")));
+  assert!(!reads(&requested(&entry, "future_status")));
 }

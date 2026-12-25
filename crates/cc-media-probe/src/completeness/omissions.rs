@@ -41,7 +41,9 @@
 //!   stream names it, whatever part the record pairs it with (the review of plan revision 282, which read it beside a
 //!   reason of a newer kind of one stream, and paired with a part of a newer version beside complete discovery).
 //! - **An omitted reference:** a reason `limit_exhausted` of a part that finds references names a limit of the storage
-//!   (nineteenth review).
+//!   (nineteenth review). Where the report says that it is that of a companion which was never requested, the part is
+//!   the companions, and the reason names no source (the review of plan revision 285, which read discovery's reason
+//!   stand for it).
 //! - **An omitted declaration:** a reason `limit_exhausted` of discovery without a stream names a limit of the storage
 //!   or the stream limit (fourth review of the third slice's first part; the review of plan revision 281).
 //! - **A program whose map was not read in full:** a reason of discovery without a stream (the review of plan revision
@@ -49,6 +51,8 @@
 //! - **An expected companion that was refused before its request:** a reason `companion_limited` of the companions,
 //!   whose limit the reference does not tell. No reason of another item in this list can be it, but it can be a pair's,
 //!   which then is no omitted reference's.
+//!
+//! The last and the companion's reference are the companions' alone (`reasons_of_companions`).
 
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
@@ -73,6 +77,8 @@ pub(crate) struct Stated<'report> {
   /// Whether an expected companion was refused before its request by a limit that nothing names: neither a reason that
   /// is given nor one of `reasons`.
   pub(crate) refuses_a_companion: bool,
+  /// Whether the external reference of a companion that was never requested is among those that were not kept.
+  pub(crate) omits_a_companion: bool,
 }
 
 /// The fewest reasons that the completeness says were omitted, or that the report which holds it does.
@@ -99,7 +105,7 @@ pub(super) fn first_reasons_lacking(completeness: &Completeness) -> impl Iterato
 }
 
 /// The kept reasons and the first ones, all that the completeness gives.
-fn given(completeness: &Completeness) -> impl Iterator<Item = &PartReason> {
+pub(super) fn given(completeness: &Completeness) -> impl Iterator<Item = &PartReason> {
   completeness
     .reasons()
     .iter()
@@ -145,26 +151,24 @@ fn stops_not_named<'report>(
 /// a declaration and a program too: the stream limit's is of discovery and names no stream, and so can a reference's.
 /// Without either, one reason of discovery that names the storage gives both.
 ///
-/// A refused companion shares with none of them. Its reason and a reference's can each be the one of the same pair of
-/// the companions, which gives one of the two: the companion, since a reason more for the reference can give a
-/// declaration and a program as well, and one more for the companion nothing else.
+/// A refused companion shares with none of them, and neither does the reference of a companion that was never
+/// requested, which a reason of the companions alone gives (`reasons_of_companions`). The refused companion's reason
+/// and any other reference's can each be the one of the same pair of the companions, which gives one of the two: the
+/// companion, since a reason more for the reference can give a declaration and a program as well, and one more for the
+/// companion nothing else.
 fn shared_reasons(completeness: &Completeness, stated: &Stated<'_>, unnamed: &[(&Limit, &Part)]) -> u64 {
   let record = completeness.record();
   let is_given = |is_meant: &dyn Fn(&PartReason) -> bool| given(completeness).any(is_meant);
   let pairs =
     |can_be: &dyn Fn(&Limit, &Part) -> bool| unnamed.iter().filter(|(limit, part)| can_be(limit, part)).count();
-  let keeps_references = |limit: &Limit, part: &Part| part.finds_references() && stores(limit);
-  let refuses_companions = |limit: &Limit, part: &Part| *part == Part::Companions && refuses_before_a_request(limit);
   let refusals = pairs(&refuses_companions);
-  let companion = stated.refuses_a_companion && refusals == 0;
-  let taken = stated.refuses_a_companion
-    && refusals > 0
-    && refusals == pairs(&|limit, part| refuses_companions(limit, part) && keeps_references(limit, part));
+  let taken = stated.refuses_a_companion && refusals > 0 && refusals == pairs(&keeps_companions);
   let stream_limit = record.exhausted(&Limit::Streams) && !is_given(&tells_of_the_stream_limit);
   let reference = record.omitted_references() > 0
+    && !stated.omits_a_companion
     && !is_given(&|reason| reason.part().finds_references() && reason.reason().exhausted_limit().is_some_and(stores))
-    && pairs(&keeps_references) <= usize::from(taken);
-  let of_the_companion = u64::from(companion);
+    && pairs(&|limit, part| part.finds_references() && stores(limit)) <= usize::from(taken);
+  let of_the_companion = reasons_of_companions(completeness, stated, refusals, pairs(&keeps_companions));
   if stream_limit || reference {
     return of_the_companion
       .saturating_add(u64::from(stream_limit))
@@ -177,6 +181,37 @@ fn shared_reasons(completeness: &Completeness, stated: &Stated<'_>, unnamed: &[(
     && !is_given(&PartReason::tells_of_missing_streams)
     && pairs(&|_, part| *part == Part::Discovery) == 0;
   of_the_companion.saturating_add(u64::from(declaration || program))
+}
+
+/// The fewest reasons more that give what is left open of the companions alone: the refusal of one before its request,
+/// and the reference of one that was never requested. They are two reasons, of two kinds. The `refusals` are the pairs
+/// whose reason can be the first, and the `keeping` those among them whose reason can be the second instead, of which
+/// it takes one, since no other pair can give it.
+fn reasons_of_companions(completeness: &Completeness, stated: &Stated<'_>, refusals: usize, keeping: usize) -> u64 {
+  let reference = stated.omits_a_companion && !given(completeness).any(tells_of_an_omitted_companion);
+  let left = refusals.saturating_sub(usize::from(reference && keeping > 0));
+  let refusal = stated.refuses_a_companion && left == 0;
+  u64::from(refusal).saturating_add(u64::from(reference && keeping == 0))
+}
+
+/// Whether the pair's reason can be that of a companion refused before its request.
+fn refuses_companions(limit: &Limit, part: &Part) -> bool {
+  *part == Part::Companions && refuses_before_a_request(limit)
+}
+
+/// Whether the pair's reason can be that of a companion's reference that was not kept.
+fn keeps_companions(limit: &Limit, part: &Part) -> bool {
+  *part == Part::Companions && stores(limit)
+}
+
+/// Whether the reason can be the one of the reference of a companion that was never requested, which was not kept: of
+/// the companions, naming a limit of the storage, and neither a source, since no request was made, nor a stream, since
+/// the reference is the whole file's (`api.md` sections 6.12 and 13).
+fn tells_of_an_omitted_companion(reason: &PartReason) -> bool {
+  *reason.part() == Part::Companions
+    && reason.source_identifier().is_none()
+    && reason.stream().is_none()
+    && reason.reason().exhausted_limit().is_some_and(stores)
 }
 
 /// Whether the reason can be the one of an omitted declaration: of discovery without a stream, naming the stream limit
@@ -205,11 +240,50 @@ fn refuses_before_a_request(limit: &Limit) -> bool {
   BEFORE_REQUEST_LIMITS.contains(limit) || limit.is_newer()
 }
 
+/// Whether a limit that stopped a part, as every limit that a reason names did, can have refused a companion before its
+/// request.
+pub(crate) fn can_have_refused_a_companion(completeness: &Completeness) -> bool {
+  completeness
+    .record()
+    .stops()
+    .any(|(limit, _)| refuses_before_a_request(limit))
+}
+
 /// The given reasons of companions that were never requested: those of the companions that name no source.
-fn of_the_unrequested(completeness: &Completeness) -> impl Iterator<Item = &Reason> {
+pub(crate) fn of_the_unrequested(completeness: &Completeness) -> impl Iterator<Item = &Reason> {
   given(completeness)
     .filter(|reason| *reason.part() == Part::Companions && reason.source_identifier().is_none())
     .map(PartReason::reason)
+}
+
+/// The given reasons of headers whose companions were never requested: those of a companion's kind that name no source.
+/// They tell it whatever the state of their stream holds, which can be one without a reason or of a newer version, as
+/// the review of plan revision 287 asked, which read such a reason beside no companion that had it.
+pub(crate) fn headers_of_the_unrequested(completeness: &Completeness) -> impl Iterator<Item = &Reason> {
+  given(completeness)
+    .filter(|reason| *reason.part() == Part::Headers && reason.source_identifier().is_none())
+    .map(PartReason::reason)
+    .filter(|reason| reason.is_a_companions())
+}
+
+/// The reasons that the companions have by what the completeness alone says, and that it neither keeps nor gives first:
+/// those of the given reasons of the headers, whose companions have the same (`api.md` section 5.4), of each request
+/// and of each cause without one once, and that of lookup which was off.
+pub(super) fn companions_not_given(completeness: &Completeness) -> Vec<StatedReason<'_>> {
+  let unrequested = headers_of_the_unrequested(completeness).chain(lookup_off(completeness));
+  let mut lacking = unrequested_not_given(completeness, unrequested);
+  let mut seen = HashSet::new();
+  let of_a_request = given(completeness)
+    .filter(|reason| *reason.part() == Part::Headers && reason.reason().is_a_requests())
+    .filter_map(|reason| reason.source_identifier().map(|source| (source, reason.reason())))
+    .filter(|(source, reason)| seen.insert((*source, reason.stated_cause())));
+  lacking.append(&mut stated_reasons_not_kept(
+    completeness,
+    &Part::Companions,
+    PartReason::source_identifier,
+    of_a_request,
+  ));
+  lacking
 }
 
 /// The `causes` for which companions were never requested, each once, that no given reason of theirs states. Such

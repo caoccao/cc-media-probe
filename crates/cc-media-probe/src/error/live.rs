@@ -131,7 +131,7 @@ impl Error {
   /// For a companion that was requested, the identity that the request asked for.
   #[must_use]
   pub fn attempted_identity(&self) -> Option<&AttemptedIdentity> {
-    self.data.parts.attempted_identity.as_ref()
+    self.data.parts.attempted_identity()
   }
 
   /// Where the failure or the stop happened, relative to the start of the source that `source_identifier()`
@@ -337,15 +337,14 @@ pub(crate) mod tests {
 
     /// A source failure at byte 2048 of a requested companion, the `.sub` file of a VobSub index, which carries
     /// the identity that the probe asked for, before the inventory: the observations hold the source table that
-    /// names the companion, as every record that names one holds (`api.md` section 10.2), and the usage counts the
-    /// bytes of both sources.
+    /// names the companion, as every record that names one holds (`api.md` section 10.2), and the usage counts its
+    /// request and the bytes of both sources.
     pub(crate) fn failed_companion() -> Error {
       let mut error = Error::sample(ErrorKind::SourceFailed);
       let parts = &mut error.data.parts;
       parts.source_identifier = Some(SourceIdentifier::sample(1));
       parts.observations = Some(Observations::of_a_failed_companion());
-      parts.usage = Usage::reading(6_144);
-      parts.attempted_identity = Some(AttemptedIdentity::sample(Some("movie"), Some("movie.sub")));
+      parts.usage = Usage::with_a_companion();
       parts.offset = Some(2_048);
       parts.logical_offset = Some(2_048);
       error.data.source_failure = Some(io::Error::from(io::ErrorKind::UnexpectedEof));

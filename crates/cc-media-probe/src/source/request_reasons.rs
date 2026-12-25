@@ -33,7 +33,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{SourceEntry, SourceIdentifier, SourceOutcome, SourceRole};
+use super::{SourceEntry, SourceIdentifier, SourceOutcome};
 use crate::completeness::{Cause, Completeness, Part, PartReason, Reason, stated_reasons_not_kept};
 
 /// The causes for which the requests that a source table holds gave no companion.
@@ -45,11 +45,7 @@ pub(crate) struct Requests<'entry> {
 impl<'entry> Requests<'entry> {
   /// Those of the companions' entries among `sources`.
   pub(crate) fn of(sources: &'entry [SourceEntry]) -> Requests<'entry> {
-    let requests = || {
-      sources
-        .iter()
-        .filter(|entry| !matches!(entry.role(), SourceRole::Primary))
-    };
+    let requests = || sources.iter().filter(|entry| entry.was_requested());
     Requests {
       causes: requests()
         .filter_map(SourceEntry::reason)
@@ -63,6 +59,13 @@ impl<'entry> Requests<'entry> {
   /// version, which is not checked.
   pub(crate) fn can_give(&self, reason: &Reason) -> bool {
     self.of_a_newer_outcome || self.causes.contains(&reason.stated_cause())
+  }
+
+  /// Whether a companion of the probe can have had `reason`, one of a companion's kind that names no source: one of the
+  /// requests gave it, or a limit refused the companion before its request. Every request has an entry, since none is
+  /// made that the retained data could not hold one for (`api.md` section 13). Any other kind needs no request.
+  pub(crate) fn tell_of(&self, reason: &Reason) -> bool {
+    !reason.is_a_requests() || self.can_give(reason) || reason.refuses_a_request()
   }
 }
 

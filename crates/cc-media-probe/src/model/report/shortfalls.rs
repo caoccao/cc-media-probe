@@ -49,21 +49,32 @@
 //! first (fifth review). The reasons of the headers follow the header state of the stream that each names
 //! (`header_reasons_follow`; the review of revision 244 of plan Phase 4, task 8), and a companion's reason of a header
 //! stands beside companions that fell short for the same cause, which one of them can have had (`super::companions`;
-//! the review of revision 283 of the plan). The omitted reasons count what these records and the completeness say was
-//! neither kept nor first, together (`omitted_at_least`; that of revision 282).
+//! the review of revision 283 of the plan). A companion that was never requested has an external reference, listed or
+//! counted, and one that a limit refused for a reason that was not kept stands beside a limit that can have refused it
+//! (that of revision 284). A reference of such a companion that was counted leaves the companions a reason of its own,
+//! which one of another part is not (that of revision 285). The omitted reasons count what these records and the
+//! completeness say was neither kept nor first, together (`omitted_at_least`; that of revision 282).
 //!
 //! The usage states the companion lookup that ran, so, as the maintainer chose at the seventh review of that part,
 //! which read companion requests counted beside companions not applicable, companions that are not applicable or
-//! not enabled stand beside a usage that counts no companion request and no companion source opened. A status of a
-//! newer version is not checked.
+//! not enabled stand beside a usage that counts no companion request and no companion source opened: they have no
+//! request, and the usage counts those of the table (`crate::source::lookup_counted`; the review of revision 287). A
+//! status of a newer version is not checked, but a reason that says that lookup was off is, beside it too
+//! (`says_one_thing_of_lookup`; the review of revision 286).
 
 use super::MediaReport;
 use super::companions::{
-  causes_not_given, companions_agree, header_companions_agree, header_requests_exist, refuses_a_companion,
+  causes_not_given, companions_agree, header_companions_agree, header_requests_exist, references_lacking,
+  refuses_a_companion, says_one_thing_of_lookup, searches_began, unrequested_by_the_headers,
 };
-use super::constants::{HEADER_REASONS_MESSAGE, LOOKUP_USAGE_MESSAGE, SHORTFALL_MESSAGE, UNCOUNTED_REASON_MESSAGE};
+use super::constants::{
+  HEADER_REASONS_MESSAGE, SHORTFALL_MESSAGE, UNCOUNTED_REASON_MESSAGE, UNOPENED_COMPANION_MESSAGE,
+  UNREFERENCED_COMPANION_MESSAGE,
+};
 use super::header_reasons::{header_reasons_follow, header_reasons_not_kept, header_reasons_stopped};
-use crate::completeness::{CompanionStatus, Part, Shortfall, Stated, omitted_at_least};
+use crate::completeness::{
+  COMPANION_LOOKUP_MESSAGE, Part, Shortfall, Stated, can_have_refused_a_companion, omitted_at_least,
+};
 use crate::model::{Program, Protection, ProtectionDeclaration, ProtectionScope, Stream, TagSet, TargetScope};
 use crate::source::{REQUEST_REASON_MESSAGE, Requests, SourceEntry, request_reasons_not_kept, requests_agree};
 
@@ -80,23 +91,30 @@ pub(super) fn check_shortfalls(report: &MediaReport) -> Result<(), &'static str>
   if !stated {
     return Err(SHORTFALL_MESSAGE);
   }
-  let lookup_never_ran = matches!(
-    completeness.companions(),
-    CompanionStatus::NotApplicable | CompanionStatus::NotEnabled
-  );
-  if lookup_never_ran && !report.usage.charges_no_lookup() {
-    return Err(LOOKUP_USAGE_MESSAGE);
-  }
   let reasons = completeness.reasons().iter().chain(record.first_reasons());
   let requests = Requests::of(&report.sources);
   if !requests_agree(&report.sources, reasons) || !header_requests_exist(report, &requests) {
     return Err(REQUEST_REASON_MESSAGE);
   }
+  if !searches_began(report) {
+    return Err(UNOPENED_COMPANION_MESSAGE);
+  }
   if !header_reasons_follow(report) {
     return Err(HEADER_REASONS_MESSAGE);
   }
-  let causes = causes_not_given(report, &requests);
+  let of_the_headers = unrequested_by_the_headers(report, &requests);
+  if !says_one_thing_of_lookup(report, &of_the_headers) {
+    return Err(COMPANION_LOOKUP_MESSAGE);
+  }
+  let references_lacking = references_lacking(report, &of_the_headers);
+  if references_lacking > record.omitted_references() {
+    return Err(UNREFERENCED_COMPANION_MESSAGE);
+  }
+  let causes = causes_not_given(report, &of_the_headers);
   let refuses_a_companion = refuses_a_companion(report, &causes);
+  if refuses_a_companion && !can_have_refused_a_companion(completeness) {
+    return Err(SHORTFALL_MESSAGE);
+  }
   let mut reasons = causes;
   reasons.append(&mut request_reasons_not_kept(&report.sources, completeness));
   reasons.append(&mut header_reasons_not_kept(report));
@@ -104,6 +122,7 @@ pub(super) fn check_shortfalls(report: &MediaReport) -> Result<(), &'static str>
     reasons,
     lacks_streams: lacks_streams(report),
     refuses_a_companion,
+    omits_a_companion: references_lacking > 0,
   };
   if omitted_at_least(completeness, &stated) <= record.omitted_reasons() {
     Ok(())

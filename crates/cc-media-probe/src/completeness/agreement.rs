@@ -30,32 +30,37 @@
 //! - **The omitted reasons.** `omitted_reasons` counts at least the fewest reasons that the completeness says were
 //!   neither kept nor first (`super::omissions`): what it lacks of its first reasons, of the limits that stopped a
 //!   part, of the references and the declarations that were omitted, and of companions whose status says that lookup
-//!   was off. A report checks the count again with what its own records say.
+//!   was off, or whose reason the headers give (the review of plan revision 287). A report checks the count again with
+//!   what its own records say.
 //! - **The companion counters.** Companions that are not applicable or not enabled never ran, so the record exhausts
 //!   neither of the counters that only companion lookup charges, as the maintainer chose at the sixth review of the
 //!   third slice's first part, which read the companion requests exhausted beside companions not applicable. A
 //!   status of a newer version is not checked.
+//! - **Companion lookup.** The reasons say that it was off or that it was on, the companions fell short for the cause
+//!   of each reason that is a companion's, and nothing follows a refusal that ended it (`super::lookup`; the review of
+//!   plan revision 286).
 //!
 //! Each check looks a part up in an index of the reasons by part, never in a list, so the checks stay linear
 //! whatever parts of a newer version a completeness names (review of the third slice's first part).
 
 use std::collections::{HashMap, HashSet};
 
-use super::constants::{COMPANION_COUNTER_MESSAGE, PART_COUNT, REASONS_DISAGREE_MESSAGE};
-use super::omissions::{Stated, first_reasons_lacking, lookup_off, omitted_at_least, unrequested_not_given};
+use super::constants::{COMPANION_COUNTER_MESSAGE, COMPANION_LOOKUP_MESSAGE, PART_COUNT, REASONS_DISAGREE_MESSAGE};
+use super::lookup::{companions_fell_short, final_refusal_is_last, lookup_agrees, one_limit_ended_lookup};
+use super::omissions::{Stated, companions_not_given, first_reasons_lacking, given, omitted_at_least};
 use super::{CompanionStatus, Completeness, LimitRecord, Part, PartReason};
-use crate::constants::COMPANION_LIMITS;
 
 /// Whether the statuses, the reasons and the record of a completeness agree. What the programs, the source entries and
 /// the header states say of its reasons, only the report that holds them tells.
 pub(super) fn check_agreement(completeness: &Completeness) -> Result<(), &'static str> {
   let stated = Stated {
-    reasons: unrequested_not_given(completeness, lookup_off(completeness).into_iter()),
+    reasons: companions_not_given(completeness),
     ..Stated::default()
   };
   let agree = kept_reasons_agree(completeness)
     && first_reasons_lead(completeness)
     && statuses_agree(completeness)
+    && companions_fell_short(completeness)
     && omitted_at_least(completeness, &stated) <= completeness.record().omitted_reasons();
   if !agree {
     return Err(REASONS_DISAGREE_MESSAGE);
@@ -64,10 +69,19 @@ pub(super) fn check_agreement(completeness: &Completeness) -> Result<(), &'stati
     completeness.companions(),
     CompanionStatus::NotApplicable | CompanionStatus::NotEnabled
   );
-  if companions_never_ran && !completeness.record().exhausts_none_of(&COMPANION_LIMITS) {
-    Err(COMPANION_COUNTER_MESSAGE)
-  } else {
+  let charges_lookup = completeness.record().charges_lookup();
+  if companions_never_ran && charges_lookup {
+    return Err(COMPANION_COUNTER_MESSAGE);
+  }
+  let causes = given(completeness).map(PartReason::reason);
+  let first = completeness.record().first_reason(&Part::Companions);
+  if lookup_agrees(causes, charges_lookup)
+    && final_refusal_is_last(completeness)
+    && one_limit_ended_lookup(first, given(completeness))
+  {
     Ok(())
+  } else {
+    Err(COMPANION_LOOKUP_MESSAGE)
   }
 }
 

@@ -21,7 +21,7 @@ use super::{CandidateCheck, ErrorKind, Observations};
 use crate::Format;
 use crate::completeness::{LimitRecord, Reason};
 use crate::model::{Hint, MediaReport, Usage};
-use crate::source::{AttemptedIdentity, SourceIdentifier};
+use crate::source::{AttemptedIdentity, SourceEntry, SourceIdentifier};
 
 /// What an error and its record keep alike: everything but the I/O error, which only the live error keeps, and the
 /// texts that only the record keeps in its place. A record of an error that it takes by value moves these parts,
@@ -40,8 +40,6 @@ pub(super) struct ErrorParts {
   pub(super) reason: Option<Reason>,
   /// The source concerned.
   pub(super) source_identifier: Option<SourceIdentifier>,
-  /// For a companion that was requested, the identity that the request asked for.
-  pub(super) attempted_identity: Option<AttemptedIdentity>,
   /// Where the failure or the stop happened, relative to the start of the source concerned.
   pub(super) offset: Option<u64>,
   /// Where the failure or the stop happened in the stream that several files form.
@@ -68,7 +66,6 @@ impl ErrorParts {
       hint: None,
       reason: None,
       source_identifier: None,
-      attempted_identity: None,
       offset: None,
       logical_offset: None,
       partial_report: None,
@@ -76,6 +73,21 @@ impl ErrorParts {
       usage,
       record: LimitRecord::empty(),
     }
+  }
+
+  /// The source table that the error holds, its partial report's or its observations', where it has one of the two.
+  pub(super) fn sources(&self) -> Option<&[SourceEntry]> {
+    let reported = self.partial_report.as_ref().map(|report| report.sources());
+    reported.or_else(|| self.observations.as_ref().map(Observations::sources))
+  }
+
+  /// The identity that the request of the source concerned asked for, where that source is a companion. Its entry of
+  /// the source table keeps it, so the error keeps no copy that could differ, as the review of plan revision 286 found
+  /// one read, and that no limit would pay for. The primary input has none.
+  pub(super) fn attempted_identity(&self) -> Option<&AttemptedIdentity> {
+    let concerned = self.source_identifier?;
+    let entry = self.sources()?.iter().find(|entry| entry.identifier() == concerned)?;
+    entry.attempted_identity()
   }
 }
 

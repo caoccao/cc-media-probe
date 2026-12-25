@@ -223,7 +223,7 @@ mod tests {
   use crate::input::{Budget, Failure, NoOptionalMemory};
   use crate::model::Usage;
   use crate::prober::Requests;
-  use crate::source::SourceIdentifier;
+  use crate::source::{AttemptedIdentity, SourceIdentifier};
   use crate::{Error, ErrorKind, Format, Limit, Limits, Prober};
 
   /// A read of the primary input that failed at 8.
@@ -263,7 +263,7 @@ mod tests {
     let established = Established::Observed {
       format: Format::Matroska,
       observations: Observations::of_a_failed_companion(),
-      usage: Usage::reading(6_144),
+      usage: Usage::with_a_companion(),
       record,
     };
     let cause = io::Error::other("unplugged");
@@ -273,6 +273,8 @@ mod tests {
       (error.source_identifier(), error.offset()),
       (Some(companion), Some(2_048))
     );
+    let identity = error.attempted_identity().and_then(AttemptedIdentity::requested_name);
+    assert_eq!(identity, Some("movie.sub"));
     assert_eq!(error.record().first_reason(&Part::Discovery), Some(&first));
     assert!(std::error::Error::source(&error).is_some());
     reads_back(&error);

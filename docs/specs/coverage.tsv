@@ -29,6 +29,7 @@ detect.internet-video-recording	dropped		G1.5
 detect.ivf	active	0.1.0		multimedia-wiki-ivf: Introduction		2026-11-21
 detect.matroska	active	0.1.0		rfc8794: 11; rfc9559: 4.3		2026-11-21
 detect.microdvd	active	0.1.0		multimedia-wiki-microdvd: Introduction		2026-11-21
+detect.mlp	deferred		G17.n			
 detect.monkey-s-audio	deferred		G17.n			
 detect.mov	active	0.1.0		apple-quicktime-file-format: Movie atoms		2026-11-21
 detect.mp4	active	0.1.0		iso-iec-14496-12.md: 2; iso-iec-14496-12.md: 3		2026-11-21
@@ -75,6 +76,7 @@ identify.kate.ogg	active	0.2.0		xiph-wiki-kate: Format specification; rfc3533: 6
 identify.legacy-fourcc-video.avi	active	0.1.0		microsoft-fourcc-codes: FOURCC Codes; rfc2361: Appendix B		2026-11-21
 identify.legacy-fourcc-video.matroska	active	0.1.0		ietf-draft-cellar-codec: V_MS/VFW/FOURCC		2026-11-21
 identify.legacy-fourcc-video.mov	active	0.1.0		mp4ra-sample-entries-qt: Sample entries		2026-11-21
+identify.mlp.matroska	active	0.1.0		ietf-draft-cellar-codec: A_MLP		2026-12-25
 identify.mpeg4-visual.avi	active	0.1.0		microsoft-fourcc-codes: FOURCC Codes; rfc2361: Appendix B		2026-11-21
 identify.mpeg4-visual.matroska	active	0.1.0		ietf-draft-cellar-codec: V_MPEG4/ISO/AP; ietf-draft-cellar-codec: V_MPEG4/ISO/ASP; ietf-draft-cellar-codec: V_MPEG4/ISO/SP		2026-11-21
 identify.mpeg4-visual.mp4	active	0.1.0		mp4ra-oti: Object types; iso-iec-14496-1.md: 3; iso-iec-14496-1.md: 4		2026-11-21
@@ -179,6 +181,8 @@ pair.hevc.length-prefixed.matroska-frames	active	0.1.0		iso-iec-14496-15.md: 4; 
 pair.hevc.length-prefixed.mp4-samples	active	0.1.0		iso-iec-14496-15.md: 4; itu-t-h-265: 7.3.1; iso-iec-14496-12.md: 3		2026-11-21
 pair.kate.identification-header.matroska-laced-private-data	deferred		G17.n			
 pair.kate.identification-header.ogg-packets	deferred		G17.n			
+pair.mlp.major-sync.matroska-frames	deferred		G17.n			
+pair.mlp.major-sync.raw-file	deferred		G17.n			
 pair.motion-jpeg.format-b-header.mov-samples	active	0.1.0		itu-t-t-81: B.2.2; apple-quicktime-file-format: Video sample data		2026-12-11
 pair.motion-jpeg.frame-header.avi-chunks	active	0.1.0		itu-t-t-81: B.2.2; microsoft-avi-riff-reference: AVI Stream Headers		2026-11-21
 pair.motion-jpeg.frame-header.matroska-frames	active	0.1.0		itu-t-t-81: B.2.2; ietf-draft-cellar-codec: V_MJPEG		2026-11-21
@@ -231,7 +235,7 @@ pair.subrip.cue-scan.file	active	0.7.0		loc-subrip: Description; loc-subrip: Not
 pair.theora.identification-header.matroska-laced-private-data	active	0.2.0		xiph-theora-specification: 6.1; xiph-theora-specification: 6.2; ietf-draft-cellar-codec: V_THEORA; rfc9559: 10.3.2		2026-11-21
 pair.theora.identification-header.ogg-packets	active	0.2.0		xiph-theora-specification: 6.1; xiph-theora-specification: 6.2; xiph-theora-specification: A.2.1; rfc3533: 6		2026-11-21
 pair.truehd.configuration-box.mp4-sample-entry	active	0.1.0		dolby-truehd-isobmff: 2.5; iso-iec-14496-12.md: 3		2026-11-21
-pair.truehd.major-sync.matroska-frames	active	0.1.0		dolby-truehd-bitstream: 3.3; dolby-truehd-bitstream: 4.2; ietf-draft-cellar-codec: A_TRUEHD; ietf-draft-cellar-codec: A_MLP		2026-11-21
+pair.truehd.major-sync.matroska-frames	active	0.1.0		dolby-truehd-bitstream: 3.3; dolby-truehd-bitstream: 4.2; ietf-draft-cellar-codec: A_TRUEHD		2026-11-21
 pair.truehd.major-sync.raw-file	active	0.4.0		dolby-truehd-bitstream: 3.3; dolby-truehd-bitstream: 4.1; dolby-truehd-bitstream: 4.2; dolby-truehd-bitstream: 5; etsi-ts-102366: 4.4; ietf-draft-cellar-codec: A_AC3/BSID9; ietf-draft-cellar-codec: A_AC3/BSID10; uspto-us-8086331: FIG. 7		2026-12-12
 pair.truehd.major-sync.ts	deferred		G17.n			
 pair.tta.file-header.matroska-private-data	active	0.4.0		tausoft-tta: TTA Header Structure; ietf-draft-cellar-codec: A_TTA1		2026-11-21
@@ -303,6 +307,7 @@ probe.hdmv-textst	active	0.7.0		jpo-jp-5339002: Figures 11 to 17; uspto-us-83261
 probe.hevc	active	0.5.0		itu-t-h-265: 7.3.1; itu-t-h-265: 7.4.2; itu-t-h-265: Annex B; itu-t-h-265: E.2.1; itu-t-h-265: E.3.1; uspto-us-10462491: Table 1		2026-11-21
 probe.ivf	active	0.5.0		multimedia-wiki-ivf: Introduction; rfc6386: 9.1; webm-vp9-bitstream-0-7: 6.2; webm-vp9-bitstream-0-7: 7.2; aom-av1-specification: 5.2; aom-av1-specification: 5.3; aom-av1-specification: 7.5		2026-11-21
 probe.matroska	active	0.1.0		rfc8794: 11; rfc9559: 5		2026-11-21
+probe.mlp	deferred		G17.n			
 probe.monkey-s-audio	deferred		G17.n			
 probe.mov	active	0.1.0		apple-quicktime-file-format: Movie atoms		2026-11-21
 probe.mp4	active	0.1.0		iso-iec-14496-12.md: 2; iso-iec-14496-12.md: 3; iso-iec-14496-14.md: 2; dolby-vision-isobmff: 3.2		2026-11-21

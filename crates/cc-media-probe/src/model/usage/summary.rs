@@ -287,10 +287,12 @@ mod tests {
       }
     }
 
-    /// The usage of the sample with `bytes_read` bytes read.
-    pub(crate) fn reading(bytes_read: u64) -> Usage {
+    /// The usage of the sample whose probe requested a companion too, opened it and read 2048 bytes of it.
+    pub(crate) fn with_a_companion() -> Usage {
       Usage {
-        bytes_read,
+        bytes_read: 6_144,
+        companion_requests: 1,
+        sources_opened: 1,
         ..Usage::sample()
       }
     }

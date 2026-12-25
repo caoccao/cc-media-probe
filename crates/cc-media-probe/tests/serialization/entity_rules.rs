@@ -33,14 +33,18 @@ use cc_media_probe::source::{RawPath, SourceEntry};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::fixtures::{error_record, with, without};
+use crate::fixtures::{companion_source, error_record, with, without};
 
 fn reads<Type: DeserializeOwned>(value: &Value) -> bool {
   serde_json::from_value::<Type>(value.clone()).is_ok()
 }
 
 fn source(identifier: &str, role: &str, outcome: &str, reason: Option<&str>) -> Value {
-  let mut entry = json!({ "identifier": identifier, "role": role, "outcome": outcome });
+  let mut entry = if role == "primary" {
+    json!({ "identifier": identifier, "role": role, "outcome": outcome })
+  } else {
+    companion_source(identifier, outcome)
+  };
   if let Some(kind) = reason {
     entry["reason"] = json!({ "kind": kind });
     if kind == "companion_limited" {

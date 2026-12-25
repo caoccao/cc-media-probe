@@ -53,6 +53,9 @@ fn limit_record() -> Value {
 pub fn entry(identifier: &str, outcome: &str, path: &Map<String, Value>) -> Value {
   let role = if identifier == "0" { "primary" } else { "subtitle_index" };
   let mut entry = json!({ "identifier": identifier, "role": role, "outcome": outcome });
+  if role != "primary" {
+    entry["attempted_identity"] = json!({ "identifier": "movie", "requested_name": "movie.idx" });
+  }
   entry.as_object_mut().unwrap().extend(path.clone());
   entry
 }

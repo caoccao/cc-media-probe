@@ -25,7 +25,9 @@
 use cc_media_probe::error::{CandidateCheck, ErrorRecord};
 use serde_json::{Value, json};
 
-use crate::fixtures::{detection_stopped, error_record, failed_primary, partial_report, with, without};
+use crate::fixtures::{
+  companion_source, detection_stopped, error_record, failed_primary, observing, partial_report, with, without,
+};
 
 fn reads(record: &Value) -> bool {
   serde_json::from_value::<ErrorRecord>(record.clone()).is_ok()
@@ -210,17 +212,12 @@ fn every_limit_that_a_candidate_or_an_observed_entry_names_is_exhausted() {
   );
   assert!(reads(&stopped(undetermined.clone(), "detection")));
   assert!(!reads(&undetermined));
-  let refused = json!({
-    "identifier": "1",
-    "role": "subtitle_index",
-    "outcome": "limit_reached",
-    "reason": { "kind": "companion_limited", "limit": "bytes_read" },
-  });
-  let entries = with(
-    error_record("1.0"),
-    "observations",
-    json!({ "diagnostics": [], "sources": [failed_primary(), refused] }),
+  let refused = with(
+    companion_source("1", "limit_reached"),
+    "reason",
+    json!({ "kind": "companion_limited", "limit": "bytes_read" }),
   );
+  let entries = observing(error_record("1.0"), &json!([failed_primary(), refused]));
   assert!(reads(&stopped(entries.clone(), "companions")));
   assert!(!reads(&entries));
 }

@@ -162,7 +162,7 @@ impl ErrorRecord {
   /// For a companion that was requested, the identity that the request asked for.
   #[must_use]
   pub fn attempted_identity(&self) -> Option<&AttemptedIdentity> {
-    self.parts.attempted_identity.as_ref()
+    self.parts.attempted_identity()
   }
 
   /// Where the failure or the stop happened, relative to the start of the source concerned.

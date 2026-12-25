@@ -60,9 +60,25 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     owner: Option<ReferenceOwner>,
   }
+  check = ExternalReference::check_form;
 }
 
 impl ExternalReference {
+  /// Whether an expected companion has its identity whole, the identifier and the name of a request, or neither where
+  /// no name could be built (`api.md` section 6.12), as the review of plan revision 285 asked, which read a companion
+  /// without a name that had an identifier, and one of an empty name without one.
+  #[cfg(feature = "serde")]
+  fn check_form(&self) -> Result<(), &'static str> {
+    let nameless = self.identifier.is_none() && self.location.is_none();
+    let identifier = self.identifier.as_ref().map(Identifier::as_str);
+    let whole = nameless || crate::source::names_a_companion(identifier, self.location());
+    if whole || !matches!(self.kind, ReferenceKind::ExpectedCompanion) {
+      Ok(())
+    } else {
+      Err(crate::source::COMPANION_IDENTITY_MESSAGE)
+    }
+  }
+
   /// What the reference points to.
   #[must_use]
   pub fn kind(&self) -> &ReferenceKind {

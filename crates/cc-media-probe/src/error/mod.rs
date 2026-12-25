@@ -35,6 +35,8 @@ mod kind;
 #[cfg(feature = "serde")]
 mod kind_rules;
 mod live;
+#[cfg(feature = "serde")]
+mod lookup;
 mod observations;
 mod parts;
 mod record;

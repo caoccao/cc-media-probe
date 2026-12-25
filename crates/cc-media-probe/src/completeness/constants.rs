@@ -268,11 +268,13 @@ pub const REASONS_DISAGREE_MESSAGE: &str = "the reasons of a completeness disagr
 pub const HEADER_STATUS_MESSAGE: &str = "a header status holds an identification or a reason that its state does not \
                                          allow";
 
-/// The message of a companion's reason against a part other than the companions and the headers of a stream, or of a
-/// companion not found or declined without its source (`api.md` sections 5.4, 6.15 and 13).
+/// The message of a companion's reason against a part other than the companions and the headers of a stream, or
+/// against the companions with a stream, of a companion not found or declined without its source, or of one that was
+/// never requested with a source (`api.md` sections 5.4, 6.15 and 13).
 #[cfg(feature = "serde")]
-pub const COMPANION_REASON_MESSAGE: &str = "a companion's reason stands against another part, or a request's reason \
-                                            names no source";
+pub const COMPANION_REASON_MESSAGE: &str = "a companion's reason stands against another part, or against the \
+                                            companions with a stream, or names the primary input, or a source where no \
+                                            request was made, or none where one was";
 
 /// The message of a reason of discovery that names a stream and yet says that streams are missing (`api.md` section
 /// 5.3; the review of plan revision 281).
@@ -293,6 +295,12 @@ pub const STREAM_LIMIT_MESSAGE: &str = "a limit record holds the stream limit as
 #[cfg(feature = "serde")]
 pub const COMPANION_COUNTER_MESSAGE: &str = "a completeness whose companions never ran exhausts a companion counter";
 
+/// The message of reasons that say of companion lookup both that it was off and that it was on, or that it went on
+/// after a limit had refused a companion for good (`api.md` section 13; the review of plan revision 286).
+#[cfg(feature = "serde")]
+pub const COMPANION_LOOKUP_MESSAGE: &str = "a record says that companion lookup was both off and on, or that it went on \
+                                            after a limit that ended it";
+
 /// The message of a reason that names the diagnostics limit as its cause, which only bounds the diagnostics stored
 /// and stops no part (sixth review of the third slice's first part).
 #[cfg(feature = "serde")]
@@ -305,14 +313,23 @@ pub const DIAGNOSTICS_LIMIT_MESSAGE: &str = "a limit record pairs the diagnostic
                                              exhausted without an omitted diagnostic";
 
 /// The limits that can refuse a companion before its request, in the order of the checks that a request needs (plan
-/// section 7.7): the request limit, the source limit and the retained data that holds the request's entry (`api.md`
-/// section 13; seventh review of the third slice's first part).
+/// section 7.7): the request limit, the source limit, the retained data that the request's entry is charged to, and the
+/// working memory where the allocator refuses to reserve that entry (`api.md` section 13; seventh review of the third
+/// slice's first part; the review of plan revision 284, which found that no reason could state the last).
 #[cfg(feature = "serde")]
-pub const BEFORE_REQUEST_LIMITS: [crate::Limit; 3] = [
+pub const BEFORE_REQUEST_LIMITS: [crate::Limit; 4] = [
   crate::Limit::CompanionRequests,
   crate::Limit::SourcesOpened,
   crate::Limit::RetainedData,
+  crate::Limit::WorkingMemory,
 ];
+
+/// The limits that refuse a companion for the rest of the probe, among those that can before its request: they count
+/// the requests made and the sources opened, which never become fewer. Every other can have room again, since the
+/// charges of what a report did not keep return, and the allocator can grant what it refused, so that a file which
+/// names the companion again has it requested after all (`api.md` section 13; the review of plan revision 285).
+#[cfg(feature = "serde")]
+pub const LASTING_LIMITS: [crate::Limit; 2] = [crate::Limit::CompanionRequests, crate::Limit::SourcesOpened];
 
 /// The limits that can stop a companion once its request was made: the request limit, the source limit and the read
 /// limit, which a resolver's `limit_reached` names, and the working memory that cannot hold the source's identity

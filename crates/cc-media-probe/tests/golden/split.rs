@@ -34,7 +34,9 @@ fn the_adapter_part_holds_the_size_the_bytes_read_the_peak_memory_and_the_paths(
     "usage": { "bytes_read": 57, "peak_working_memory": 4096, "work_units": 3, "retained_data": 12 },
     "sources": [{
       "identifier": "0", "role": "primary", "outcome": "opened", "bytes_read": 57, "path": "{folder}/b.bin",
-      "attempted_identity": { "identifier": "b" },
+    }, {
+      "identifier": "1", "role": "subtitle_index", "outcome": "opened",
+      "attempted_identity": { "identifier": "b", "requested_name": "b.idx" },
     }],
   });
   let (semantic, adapter) = split(&report);
@@ -45,7 +47,12 @@ fn the_adapter_part_holds_the_size_the_bytes_read_the_peak_memory_and_the_paths(
       "format": "matroska",
       "streams": [],
       "usage": { "work_units": 3, "retained_data": 12 },
-      "sources": [{ "identifier": "0", "role": "primary", "outcome": "opened", "attempted_identity": { "identifier": "b" } }],
+      "sources": [{
+        "identifier": "0", "role": "primary", "outcome": "opened",
+      }, {
+        "identifier": "1", "role": "subtitle_index", "outcome": "opened",
+        "attempted_identity": { "identifier": "b", "requested_name": "b.idx" },
+      }],
     })
   );
   assert_eq!(

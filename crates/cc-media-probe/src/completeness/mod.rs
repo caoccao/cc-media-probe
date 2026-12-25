@@ -26,6 +26,8 @@ mod feature;
 mod header_state;
 mod header_status;
 #[cfg(feature = "serde")]
+mod lookup;
+#[cfg(feature = "serde")]
 mod omissions;
 mod part;
 mod part_reason;
@@ -39,13 +41,16 @@ mod summary;
 #[cfg(feature = "serde")]
 pub(crate) use agreement::{Shortfall, shortfalls};
 #[cfg(feature = "serde")]
-pub(crate) use constants::{NAME_UNAVAILABLE, STORAGE_LIMITS};
+pub(crate) use constants::{COMPANION_LOOKUP_MESSAGE, NAME_UNAVAILABLE, STORAGE_LIMITS};
 pub use feature::Feature;
 pub use header_state::{HeaderState, Identification};
 pub use header_status::HeaderStatus;
 #[cfg(feature = "serde")]
+pub(crate) use lookup::{fell_short_for, lookup_agrees, recorded_of_companions, refusals_in_order};
+#[cfg(feature = "serde")]
 pub(crate) use omissions::{
-  Stated, lookup_off, omitted_at_least, stands_for_an_unrequested, stated_reasons_not_kept, unrequested_not_given,
+  Stated, can_have_refused_a_companion, headers_of_the_unrequested, lookup_off, of_the_unrequested, omitted_at_least,
+  stands_for_an_unrequested, stated_reasons_not_kept, unrequested_not_given,
 };
 pub use part::Part;
 pub use part_reason::PartReason;

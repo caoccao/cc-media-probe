@@ -133,6 +133,11 @@ pub const ERROR_USAGE_MESSAGE: &str = "an error's usage counts fewer bytes than 
 #[cfg(feature = "serde")]
 pub const FAILED_SOURCE_MESSAGE: &str = "a source failure names a source whose entry did not fail";
 
+/// The message of an error whose attempted identity is not that of the source that it names: one beside the primary
+/// input or beside no source, or none or another than the companion's entry has (`api.md` section 10.1).
+#[cfg(feature = "serde")]
+pub const ERROR_IDENTITY_MESSAGE: &str = "an error's attempted identity is not that of the source that it names";
+
 /// The message of an error whose format is not that of the candidate that validated (`api.md` section 5.1).
 #[cfg(feature = "serde")]
 pub const VALIDATED_FORMAT_MESSAGE: &str = "an error's format is not the format of the candidate that validated";
@@ -148,6 +153,11 @@ pub const DETECTION_STOPS_MESSAGE: &str = "an error record says that a limit of 
 #[cfg(feature = "serde")]
 pub const OBSERVED_REFUSAL_MESSAGE: &str = "an error's observations hold a companion that was not opened, and its \
                                             record has no first reason of the companions";
+
+/// The message of an error whose reason is a companion's that no companion of its probe had: no request of its source
+/// table gave it, or its companions did not fall short for it (`api.md` section 10.2).
+#[cfg(feature = "serde")]
+pub const ERROR_COMPANION_MESSAGE: &str = "an error's reason is that of a companion which its probe did not have";
 
 /// The message of an error record whose probe never ran its prober and that exhausts or counts a counter of a later
 /// activity, or observes a companion (`json-output.md` section 4.4; sixth and seventh reviews of the third slice's

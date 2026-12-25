@@ -97,9 +97,10 @@ impl HeaderStatus {
   /// 8); for `malformed`, `damaged_structure`; for `compression_unavailable`
   /// none, or `feature_disabled` naming `zlib`; and for `not_attempted` none, or `source_failed`. For the two cuts
   /// and `not_attempted` it can be a companion's reason too, where the header lies in a companion that was not read
-  /// (the maintainer's choice at the review of revision 265 of the plan). A reason, a
-  /// feature, an identification or a state of a newer version is not checked. As the maintainer chose at the seventh
-  /// review of that part, the limit that the reason of a known state names can stop the headers (`Limit::can_stop`).
+  /// (the maintainer's choice at the review of revision 265 of the plan), but lookup that was off opened no companion,
+  /// so that no search began and the state is `not_attempted` (that of revision 287). A reason, a feature, an
+  /// identification or a state of a newer version is not checked. As the maintainer chose at the seventh review of that
+  /// part, the limit that the reason of a known state names can stop the headers (`Limit::can_stop`).
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     use super::{Feature, ReasonKind};
@@ -114,7 +115,7 @@ impl HeaderStatus {
       HeaderState::Identified => kind.is_none() && self.identification.is_some(),
       HeaderState::NotFoundWithinBudget | HeaderState::PartiallyParsedForLackOfBytes => {
         newer
-          || companions
+          || (companions && !matches!(kind, Some(ReasonKind::CompanionsNotEnabled)))
           || (inflating && self.state == HeaderState::PartiallyParsedForLackOfBytes)
           || matches!(
             kind,
@@ -164,6 +165,16 @@ impl fmt::Display for HeaderStatus {
 
 #[cfg(feature = "serde")]
 impl HeaderStatus {
+  /// Whether the search for the header had begun in one companion when it needed another that was not read: it has that
+  /// companion's reason, and it was attempted (`api.md` section 5.4).
+  pub(crate) fn began_in_a_companion(&self) -> bool {
+    let began = matches!(
+      self.state,
+      HeaderState::NotFoundWithinBudget | HeaderState::PartiallyParsedForLackOfBytes
+    );
+    began && self.reason.as_ref().is_some_and(Reason::is_a_companions)
+  }
+
   /// The status of a header whose turn never came, beside which only details without a field stand.
   pub(crate) fn not_attempted() -> HeaderStatus {
     HeaderStatus {

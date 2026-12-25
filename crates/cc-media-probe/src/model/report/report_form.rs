@@ -24,7 +24,8 @@
 //! its format has sample descriptions exactly when the report's format is of the ISO base media family (second review
 //! of the skeleton's first slice). The completeness checks itself, alone as here. The bytes that the source entries
 //! read add up to at most the usage's bytes read, which every source charges (third review of the third slice's
-//! first part). What the report names exists in it (`references`), a section that was not requested holds nothing
+//! first part), and the usage counts the companions that they are (the review of plan revision 287). What the report
+//! names exists in it (`references`), a section that was not requested holds nothing
 //! (`skipped`), and a shortfall that its own records state is recorded in its completeness (`shortfalls`). As the
 //! second review of plan Phase 3, task 6, asked, which read an AVI report with the toy format's details and a size
 //! beside its exact value, format details of a known kind are of the report's format, and a field of the whole report
@@ -126,6 +127,9 @@ fn check_report(report: &MediaReport) -> Result<(), &'static str> {
   }
   if !crate::source::bytes_read_within(&report.sources, report.usage.bytes_read()) {
     return Err(crate::source::BYTES_READ_MESSAGE);
+  }
+  if !crate::source::lookup_counted(&report.sources, &report.usage) {
+    return Err(crate::source::LOOKUP_COUNTERS_MESSAGE);
   }
   if !report
     .format_details

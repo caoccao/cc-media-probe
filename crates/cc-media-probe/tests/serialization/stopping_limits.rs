@@ -35,7 +35,9 @@ use cc_media_probe::error::ErrorRecord;
 use cc_media_probe::{Detection, Limit, MediaReport};
 use serde_json::{Value, json};
 
-use crate::fixtures::{completeness, detection, error_record, failed_primary, record, report, with, without};
+use crate::fixtures::{
+  companion_source, completeness, detection, error_record, failed_primary, observing, record, report, with, without,
+};
 
 fn reads_record(record: &Value) -> bool {
   serde_json::from_value::<LimitRecord>(record.clone()).is_ok()
@@ -293,18 +295,10 @@ fn a_reason_of_a_newer_kind_can_name_the_limit_of_a_pair() {
 #[test]
 fn an_observed_entry_names_a_limit_with_its_pair() {
   let observed = |pairs: &[(&str, &str)]| {
-    let refused = json!({
-      "identifier": "1",
-      "role": "subtitle_index",
-      "outcome": "limit_reached",
-      "reason": { "kind": "companion_limited", "limit": "sources_opened" },
-    });
+    let limited = json!({ "kind": "companion_limited", "limit": "sources_opened" });
+    let refused = with(companion_source("1", "limit_reached"), "reason", limited);
     let first = json!([{ "part": "companions", "reason": { "kind": "truncated_input" } }]);
-    let mut error = with(
-      error_record("1.0"),
-      "observations",
-      json!({ "diagnostics": [], "sources": [failed_primary(), refused] }),
-    );
+    let mut error = observing(error_record("1.0"), &json!([failed_primary(), refused]));
     error["record"] = stops(&["sources_opened"], pairs, first, &[]);
     error
   };

@@ -25,7 +25,10 @@ use cc_media_probe::MediaReport;
 use cc_media_probe::error::ErrorRecord;
 use serde_json::{Value, json};
 
-use crate::fixtures::{error_record, failed_primary, partial_report, primary_source, report, with, with_partial};
+use crate::fixtures::{
+  companion_source, error_record, failed_primary, partial_report, primary_source, report, with, with_partial,
+  with_sources,
+};
 
 fn reads(report: &Value) -> bool {
   serde_json::from_value::<MediaReport>(report.clone()).is_ok()
@@ -52,15 +55,14 @@ fn report_reading(total: u64, read: &[u64]) -> Value {
     let entry = if identifier == 0 {
       primary_source()
     } else {
-      json!({ "identifier": identifier.to_string(), "role": "subtitle_index", "outcome": "opened" })
+      companion_source(&identifier.to_string(), "opened")
     };
     reading(entry, *bytes)
   });
-  report["sources"] = Value::Array(sources.collect());
   if read.len() > 1 {
     report["completeness"]["companions"] = json!("complete");
   }
-  report
+  with_sources(report, sources.collect())
 }
 
 #[test]
