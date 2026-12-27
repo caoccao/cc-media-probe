@@ -209,6 +209,8 @@ fn every_seed_reaches_its_parser_with_the_outcome_that_its_fixture_records() {
     ("values", "toy/undecoded-title#1"),
     ("values", "toy/undecoded-title#2"),
     ("id3v2_skip", "mpeg-audio/after-id3v2-tag#1"),
+    ("ebml", "matroska/signature#1"),
+    ("ebml", "matroska/element-tree#1"),
   ] {
     assert!(
       checked.iter().any(|seed| seed.target == target && seed.name == name),

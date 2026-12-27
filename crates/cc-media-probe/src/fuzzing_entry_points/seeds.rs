@@ -74,7 +74,7 @@ pub enum EncodingError {
 }
 
 /// Encodes a seed for `target` from its route's representation and context, its fixture's file name and its bytes:
-/// - for the toy container and the ID3v2 skip, the bytes as they are, the whole input;
+/// - for the toy container, the ID3v2 skip and the EBML target, the bytes as they are, the whole input;
 /// - for a codec, the representation's code, the context and the bytes. The five bytes of framing and length
 ///   follow the four-byte sample entry code for PCM in QuickTime and ISO descriptions;
 /// - for the readers, the reader's code, the script's length, the script, which is the context and holds whole
@@ -171,7 +171,7 @@ pub fn encode(
       let length = u8::try_from(file_name.len()).map_err(|_| EncodingError::FileNameLength(file_name.len()))?;
       [&[length][..], file_name.as_bytes(), bytes].concat()
     }
-    Target::Toy | Target::Id3v2Skip => {
+    Target::Toy | Target::Id3v2Skip | Target::Ebml => {
       without_route(representation, context)?;
       bytes.to_vec()
     }
@@ -259,7 +259,7 @@ mod tests {
     let named = encode(Target::Detection, None, &[], "movie.mkv", b"not a toy").unwrap();
     assert_eq!(&named[..10], b"\x09movie.mkv");
     assert_eq!(run(Target::Detection, &named).outcome(), "hint_only");
-    for target in [Target::Toy, Target::Id3v2Skip] {
+    for target in [Target::Toy, Target::Id3v2Skip, Target::Ebml] {
       assert_eq!(encode(target, None, &[], "a", b"xy").unwrap(), b"xy", "{target:?}");
     }
     // A script of one field of 8 bits, most significant bit first.

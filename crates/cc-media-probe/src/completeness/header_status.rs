@@ -165,14 +165,12 @@ impl fmt::Display for HeaderStatus {
 
 #[cfg(feature = "serde")]
 impl HeaderStatus {
-  /// Whether the search for the header had begun in one companion when it needed another that was not read: it has that
-  /// companion's reason, and it was attempted (`api.md` section 5.4).
-  pub(crate) fn began_in_a_companion(&self) -> bool {
-    let began = matches!(
-      self.state,
-      HeaderState::NotFoundWithinBudget | HeaderState::PartiallyParsedForLackOfBytes
-    );
-    began && self.reason.as_ref().is_some_and(Reason::is_a_companions)
+  /// Whether the header needed a companion that was not read: it has that companion's reason (`api.md` section 5.4).
+  /// What one that names a limit of a newer version says of the header's place, only that version knows (the review of
+  /// plan revision 294).
+  pub(crate) fn has_a_known_companions_reason(&self) -> bool {
+    let is_one = |reason: &Reason| reason.is_a_companions() && !reason.is_newer();
+    self.reason.as_ref().is_some_and(is_one)
   }
 
   /// The status of a header whose turn never came, beside which only details without a field stand.

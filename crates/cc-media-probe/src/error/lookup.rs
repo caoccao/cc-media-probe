@@ -25,26 +25,32 @@
 //!   source table gave it, or a limit refused the companion before its request, and the companions fell short for it.
 //! - **Lookup was off or on,** by that reason, every reason of the partial report or, without one, the first reasons,
 //!   by the requests of the table, the exhausted counters and the usage.
-//! - **The refusals** of companions before a request can have come in the order of the checks beside those requests.
+//! - **The order** in which some probe can have met it all, the refusals of companions, the requests and the failure
+//!   of the source that the error names, whatever that one's entry says (`crate::completeness::Course`; the reviews of
+//!   plan revisions 287 and 295). A partial report is held to it again with what the error says beside it
+//!   (`crate::model::Beside`), its count of omitted reasons among it.
 //! - **The counters** of the usage are those of the requests that the table lists. A probe that made one holds a
 //!   partial report or observations, so an error with neither counts none. One of a kind of a newer version can say
-//!   otherwise.
+//!   otherwise. A partial report counts the same (`super::references`).
 
-use super::ErrorKind;
 use super::constants::ERROR_COMPANION_MESSAGE;
 use super::parts::ErrorParts;
+use super::{ErrorKind, Observations};
 use crate::completeness::{
-  COMPANION_LOOKUP_MESSAGE, Part, PartReason, Reason, fell_short_for, lookup_agrees, recorded_of_companions,
-  refusals_in_order,
+  COMPANION_LOOKUP_MESSAGE, Course, Evidence, Part, PartReason, Reason, Requested, Tries, Way, fell_short_for,
+  last_request, lasting_causes, lookup_agrees, tells_of_a_request,
 };
-use crate::source::{LOOKUP_COUNTERS_MESSAGE, Requests, SourceEntry, lookup_counted};
+use crate::diagnostics::Diagnostic;
+use crate::model::Beside;
+use crate::source::{LOOKUP_COUNTERS_MESSAGE, Openings, Requests, Rows, SourceEntry, Told, lookup_counted};
 
 /// The checks of what the error record says of companion lookup.
 pub(super) fn check_lookup(parts: &ErrorParts) -> Result<(), &'static str> {
   let (own, given) = (own_reason(parts), given_reasons(parts));
   let ran = parts.record.charges_lookup() || !parts.usage.charges_no_lookup();
   let table = parts.sources();
-  let requested = table.unwrap_or_default().iter().any(SourceEntry::was_requested);
+  let requested = table.unwrap_or_default().iter().any(SourceEntry::was_requested)
+    || parts.record.first_reasons().iter().any(tells_of_a_request);
   if !lookup_agrees(given.into_iter().chain(own), ran || requested) {
     return Err(COMPANION_LOOKUP_MESSAGE);
   }
@@ -58,17 +64,87 @@ pub(super) fn check_lookup(parts: &ErrorParts) -> Result<(), &'static str> {
   if !lookup_counted(sources, &parts.usage) {
     return Err(LOOKUP_COUNTERS_MESSAGE);
   }
-  let requests = Requests::of(sources);
+  let has_failed = matches!(parts.kind, ErrorKind::SourceFailed);
+  let failed = parts.source_identifier.filter(|_| has_failed);
+  let requests = Requests::of(sources, failed);
   if !own.is_none_or(|reason| requests.tell_of(reason)) {
     return Err(ERROR_COMPANION_MESSAGE);
   }
-  let (recorded, mut unrequested) = refusals(parts);
-  unrequested.extend(own.filter(|reason| !requests.can_give(reason)));
-  if refusals_in_order(&recorded, unrequested.into_iter(), sources) {
-    Ok(())
-  } else {
-    Err(COMPANION_LOOKUP_MESSAGE)
+  // An offset in a source says that it was opened: one that failed at its opening has none (`api.md` section 10.1).
+  let beside = Beside {
+    cause: own,
+    place: parts.source_identifier.filter(|_| parts.offset.is_some()),
+    failed,
+  };
+  let agrees = match &parts.partial_report {
+    Some(report) => report.lookup_is_explained(&beside).is_ok(),
+    None => observed_agree(parts, sources, &beside),
+  };
+  if agrees { Ok(()) } else { Err(COMPANION_LOOKUP_MESSAGE) }
+}
+
+/// Whether some course of lookup gives what an error without a partial report states of companions, by the first
+/// reasons of its record and by what stands `beside` them, and the sources opened, since no stream is known whose
+/// header could. A companion whose source failed at its opening was not read, so the companions have a first reason
+/// beside it.
+fn observed_agree(parts: &ErrorParts, sources: &[SourceEntry], beside: &Beside<'_>) -> bool {
+  let mut told = Told::by(parts.record.first_reasons());
+  let observed = parts.observations.iter().flat_map(Observations::diagnostics);
+  let places = observed.filter(|diagnostic| diagnostic.offset().is_some());
+  for source in places.map(Diagnostic::source_identifier).chain(beside.place) {
+    told.add_opened(source);
   }
+  if let Some(failed) = beside.failed {
+    told.add_failure(failed);
+  }
+  let rows = Rows::of(sources, &told);
+  let requested = Requested {
+    record: &parts.record,
+    kept: &[],
+    stated: beside.cause.into_iter().collect(),
+    sources,
+    told: &told,
+    rows: &rows,
+    failed: beside.failed,
+    has_failed: false,
+  };
+  let Some(endings) = requested.endings() else {
+    return false;
+  };
+  let mut tries = Tries::of(sources.len().saturating_add(parts.record.first_reasons().len()));
+  let can_be = |way: Way<'_>| {
+    if !tries.take() {
+      return true;
+    }
+    let table = endings.table(&way, sources);
+    let requests = Requests::settled(&table);
+    let own = beside
+      .cause
+      .filter(|cause| !(cause.is_a_requests() && requests.can_give(cause)));
+    let evidence = Evidence {
+      unrequested: own.into_iter().chain(way.refused).collect(),
+      sources: Some(&table),
+      rows: Some(&rows),
+      failed: beside.failed,
+      ..Evidence::of(&parts.record, &[])
+    };
+    let mut told = told.clone();
+    told.last = last_request(&lasting_causes(&evidence));
+    let count = evidence.needs_of_a_row();
+    let openings = Openings::of(&table, &parts.usage, &told, Some((&rows, count)));
+    let Some(openings) = openings.filter(|_| lookup_counted(&table, &parts.usage)) else {
+      return false;
+    };
+    let mut readings = openings.readings();
+    let is_ordered = readings.by_ref().any(|reading| {
+      let mut evidence: Evidence<'_> = evidence.clone();
+      (evidence.reading, evidence.unread) = (Some(&reading), reading.unread);
+      !tries.take() || Course::of(&evidence).solve(&evidence, &mut tries, &mut |_| true)
+    });
+    is_ordered || readings.is_cut()
+  };
+  let mut ways = endings.ways();
+  ways.by_ref().any(can_be) || ways.is_cut()
 }
 
 /// The error's own reason, where it is a companion's.
@@ -91,22 +167,4 @@ fn fell_short(parts: &ErrorParts, reason: &Reason) -> bool {
     Some(report) => fell_short_for(report.completeness(), reason),
     None => parts.record.first_reason(&Part::Companions).is_some(),
   }
-}
-
-/// The companions' reasons as they were recorded, and the causes for which companions were never requested. Without a
-/// partial report the record tells both by the first reason of the companions alone, since no stream is known whose
-/// header could.
-fn refusals(parts: &ErrorParts) -> (Vec<&PartReason>, Vec<&Reason>) {
-  if let Some(report) = &parts.partial_report {
-    return (
-      recorded_of_companions(report.completeness()),
-      report.causes_of_the_unrequested(),
-    );
-  }
-  let first = parts.record.first_reason(&Part::Companions);
-  let unrequested = first.filter(|first| first.source_identifier().is_none());
-  (
-    first.into_iter().collect(),
-    unrequested.map(PartReason::reason).into_iter().collect(),
-  )
 }

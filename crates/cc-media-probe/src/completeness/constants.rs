@@ -274,7 +274,8 @@ pub const HEADER_STATUS_MESSAGE: &str = "a header status holds an identification
 #[cfg(feature = "serde")]
 pub const COMPANION_REASON_MESSAGE: &str = "a companion's reason stands against another part, or against the \
                                             companions with a stream, or names the primary input, or a source where no \
-                                            request was made, or none where one was";
+                                            request was made, or none where one was, or a reason of a header in a \
+                                            companion names the primary input";
 
 /// The message of a reason of discovery that names a stream and yet says that streams are missing (`api.md` section
 /// 5.3; the review of plan revision 281).
@@ -296,10 +297,19 @@ pub const STREAM_LIMIT_MESSAGE: &str = "a limit record holds the stream limit as
 pub const COMPANION_COUNTER_MESSAGE: &str = "a completeness whose companions never ran exhausts a companion counter";
 
 /// The message of reasons that say of companion lookup both that it was off and that it was on, or that it went on
-/// after a limit had refused a companion for good (`api.md` section 13; the review of plan revision 286).
+/// after a limit had refused a companion for good, or that stand in an order in which no probe can have recorded them,
+/// by its requests, its refusals and the parts that its limits stopped (`api.md` sections 5.3 and 13; the reviews of
+/// plan revisions 286 to 295).
 #[cfg(feature = "serde")]
 pub const COMPANION_LOOKUP_MESSAGE: &str = "a record says that companion lookup was both off and on, or that it went on \
-                                            after a limit that ended it";
+                                            after a limit that ended it, or gives its reasons in an order in which no \
+                                            probe records them";
+
+/// The message of a record that holds a counter of companion lookup as exhausted without a part that it stopped or
+/// without the first reason of the companions (`api.md` section 5.3; the review of plan revision 292).
+#[cfg(feature = "serde")]
+pub const LOOKUP_LIMIT_MESSAGE: &str = "a limit record holds a limit of companion lookup as exhausted without a part \
+                                        that it stopped or without the first reason of the companions";
 
 /// The message of a reason that names the diagnostics limit as its cause, which only bounds the diagnostics stored
 /// and stops no part (sixth review of the third slice's first part).
@@ -347,7 +357,8 @@ pub const AFTER_REQUEST_LIMITS: [crate::Limit; 4] = [
 /// review of the third slice's first part; the review of plan revision 283).
 #[cfg(feature = "serde")]
 pub const COMPANION_LIMIT_MESSAGE: &str = "a companion_limited reason names a limit that cannot stop a companion \
-                                           before its request, or after it, as its source tells";
+                                           before its request, or after it, as its source tells, or another reason \
+                                           names a limit that only refuses companions";
 
 /// The cause for which no companion was requested while lookup is off (`api.md` section 13).
 #[cfg(feature = "serde")]
@@ -357,6 +368,34 @@ pub static LOOKUP_OFF: super::Reason = super::Reason::of_kind(super::ReasonKind:
 #[cfg(feature = "serde")]
 pub static NAME_UNAVAILABLE: super::Reason = super::Reason::of_kind(super::ReasonKind::CompanionNameUnavailable);
 
+/// The cause of what a source that failed kept from being read (`api.md` section 5.5).
+#[cfg(feature = "serde")]
+pub static SOURCE_FAILED: super::Reason = super::Reason::of_kind(super::ReasonKind::SourceFailed);
+
 /// The parts that this version knows, each with a status of its own (`api.md` section 5.3).
 #[cfg(feature = "serde")]
 pub const PART_COUNT: usize = 8;
+
+/// The most choices that reading makes of what became of the requests that a result needs and does not name, where that
+/// is more than each needs once (`json-output.md` section 7.2).
+#[cfg(feature = "serde")]
+pub const MOST_CHOICES: usize = 200_000;
+
+/// How many choices each need of a request has beside the requests that can have met it: one that is known to have, a
+/// refusal, and a reason that only a newer version knows.
+#[cfg(feature = "serde")]
+pub const CHOICES_AHEAD_OF_REQUESTS: usize = 3;
+
+/// How many of a row of requests the headers can need: one that a header was searched for in, and one that gave a part
+/// of a header (`json-output.md` section 7.2).
+#[cfg(feature = "serde")]
+pub const HEADER_NEEDS: usize = 2;
+
+/// The tries that every result has, however many events each puts in order (`json-output.md` section 7.2).
+#[cfg(feature = "serde")]
+pub const FEWEST_TRIES: usize = 8;
+
+/// The most events that reading orders in all its tries, where that is more than the fewest tries (`json-output.md`
+/// section 7.2).
+#[cfg(feature = "serde")]
+pub const MOST_EVENTS_TRIED: usize = 200_000;

@@ -22,7 +22,9 @@
 use std::error::Error;
 use std::fmt;
 
-use super::constants::{BITS, DUPLICATE_LABEL, TOO_MANY_BITS, TOO_WIDE, UNALIGNED_END, UNKNOWN_LABEL};
+use super::constants::{
+  BITS, DUPLICATE_LABEL, TOO_MANY_BITS, TOO_WIDE, UNALIGNED_END, UNKNOWN_LABEL, WRONG_SIZE_LENGTH,
+};
 
 /// Why a writer or a builder could not give its bytes.
 ///
@@ -52,6 +54,8 @@ pub enum BuildError {
   UnknownLabel(String),
   /// A label that two elements of the file have.
   DuplicateLabel(String),
+  /// A length of an EBML element's size that no size has, which takes 1 to 8 bytes.
+  SizeLength(u32),
 }
 
 impl fmt::Display for BuildError {
@@ -62,6 +66,7 @@ impl fmt::Display for BuildError {
       BuildError::UnalignedEnd(bits) => write!(formatter, "{UNALIGNED_END} {bits}"),
       BuildError::UnknownLabel(label) => write!(formatter, "{UNKNOWN_LABEL} {label:?}"),
       BuildError::DuplicateLabel(label) => write!(formatter, "{DUPLICATE_LABEL} {label:?}"),
+      BuildError::SizeLength(length) => write!(formatter, "{WRONG_SIZE_LENGTH} {length}"),
     }
   }
 }

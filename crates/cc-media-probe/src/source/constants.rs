@@ -97,6 +97,11 @@ pub const SOURCE_REASON_MESSAGE: &str = "a source entry's reason does not fit it
 pub const SOURCE_TABLE_MESSAGE: &str = "a source table names a source twice, lacks the primary input or holds an alias \
                                         that does not name an earlier source that it was opened again for";
 
+/// The message of a source table or of reasons by which two sources failed, though the first that does ends the probe
+/// (`api.md` section 5.5).
+#[cfg(feature = "serde")]
+pub const SECOND_FAILURE_MESSAGE: &str = "two sources of one probe failed, though the first that does ends it";
+
 /// The message of a member that names a source that its source table does not hold (`json-output.md` section 10).
 #[cfg(feature = "serde")]
 pub const UNKNOWN_SOURCE_MESSAGE: &str = "a member names a source that its source table does not hold";
@@ -105,11 +110,21 @@ pub const UNKNOWN_SOURCE_MESSAGE: &str = "a member names a source that its sourc
 #[cfg(feature = "serde")]
 pub const BYTES_READ_MESSAGE: &str = "the sources of a table read more bytes than the usage beside them counts";
 
+/// The message of a source that was not opened, or that was closed again before it was read, with bytes read from it
+/// (plan section 7.7; `api.md` section 6.15).
+#[cfg(feature = "serde")]
+pub const UNREAD_SOURCE_MESSAGE: &str = "a source that was not opened, or was closed again at once, has bytes read";
+
 /// The message of a usage whose companion requests or sources opened are not those that the source table beside it can
 /// have made (`api.md` sections 6.14 and 6.15).
 #[cfg(feature = "serde")]
 pub const LOOKUP_COUNTERS_MESSAGE: &str = "a usage counts other companion requests or sources opened than the source \
                                            table beside it lists";
+
+/// The message of a reason `source_failed` that names a source which did not fail, or that names none where no source
+/// did (`api.md` section 5.5).
+#[cfg(feature = "serde")]
+pub const UNFAILED_SOURCE_MESSAGE: &str = "a reason says that a source failed whose entry says that it did not";
 
 /// The message of a reason of a companion's request that its source entry does not keep (`api.md` section 6.15).
 #[cfg(feature = "serde")]

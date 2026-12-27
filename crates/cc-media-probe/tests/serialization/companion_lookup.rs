@@ -33,8 +33,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::fixtures::{
-  companion_source, completeness, error_record, failed_primary, observing, primary_source, record, stream, with,
-  with_partial, with_sources, without,
+  companion_source, completeness, error_record, failed_primary, failure_of, observing, primary_source, record, stream,
+  with, with_partial, with_sources, without,
 };
 use crate::later_formats::{self, object_file, object_file_entry, report_of, title_set};
 
@@ -121,6 +121,20 @@ pub(crate) fn completeness_of(status: &str, reasons: &[Value]) -> Value {
   short["reasons"] = json!(reasons);
   short["record"] = record_of(reasons.get(..1).unwrap_or_default(), reasons);
   short
+}
+
+/// What a probe observed of those sources that a limit stopped before its inventory for `own`, the companions' first
+/// reason being `first`, or that ended with the one of them that failed (R19).
+pub(crate) fn ended_beside(own: &Value, first: &Value, sources: &Value) -> Value {
+  let failed = sources
+    .as_array()
+    .and_then(|sources| sources.iter().find(|entry| entry["outcome"] == "failed"));
+  let Some(failed) = failed else {
+    return observing(stopped(own, first), sources);
+  };
+  let concerned = failed["identifier"].as_str().unwrap();
+  let failure = failure_of(concerned, failed.get("attempted_identity"), sources);
+  with(failure, "format", json!("dvd_video"))
 }
 
 /// Whether the reasons read beside each status that they can have.
@@ -214,11 +228,7 @@ fn lookup_that_was_off_requested_and_charged_nothing() {
     let requesting = with_sources(report, opened.clone());
     assert_eq!(later_formats::reads(&requesting), expected, "{cause}");
     for counter in ["companion_requests", "sources_opened"] {
-      let charging = with(
-        record_of(std::slice::from_ref(&cause), &[]),
-        "exhausted",
-        json!([counter]),
-      );
+      let charging = record_of(std::slice::from_ref(&cause), &[cause.clone(), refused(counter)]);
       assert_eq!(reads::<LimitRecord>(&charging), expected, "{counter} {cause}");
       // The review's case: the state of a header alone says that lookup was off, whose reason was not kept.
       let newer = json!({ "part": "companions", "reason": { "kind": "future_kind" } });
@@ -230,6 +240,8 @@ fn lookup_that_was_off_requested_and_charged_nothing() {
       assert!(later_formats::reads(&told_by_a_header), "{cause}");
       let record = &mut told_by_a_header["completeness"]["record"];
       record["exhausted"].as_array_mut().unwrap().push(json!(counter));
+      let stop = json!({ "limit": counter, "part": "companions" });
+      record["first_stopped"].as_array_mut().unwrap().push(stop);
       assert_eq!(later_formats::reads(&told_by_a_header), expected, "{counter} {cause}");
     }
   }
@@ -351,10 +363,12 @@ fn the_reason_of_an_error_is_one_that_a_companion_had() {
     let entry = with(companion_source("1", outcome), "reason", own["reason"].clone());
     let requested = |entry: Value| observing(stopped(&own, &own), &json!([primary_source(), entry]));
     assert!(reads::<ErrorRecord>(&requested(entry)), "{kind}");
-    assert!(
-      reads::<ErrorRecord>(&requested(companion_source("1", "future_outcome"))),
-      "{kind}"
-    );
+    // An entry whose outcome only a newer version knows gave it, so its companion was not opened.
+    for (opened, expected) in [(0, true), (1, false)] {
+      let mut newer = requested(companion_source("1", "future_outcome"));
+      newer["usage"]["sources_opened"] = json!(opened);
+      assert_eq!(reads::<ErrorRecord>(&newer), expected, "{kind} {opened}");
+    }
     // Beside the reason of another companion, which leaves no entry that gave the error's.
     let mut another = observing(stopped(&own, &nameless()), &json!([primary_source()]));
     assert!(!reads::<ErrorRecord>(&another), "{kind}");
@@ -464,8 +478,16 @@ fn a_header_is_attempted_once_a_companion_was_opened() {
         report["completeness"]["record"]["first_stopped"] =
           json!([{ "limit": "working_memory", "part": "companions" }]);
       }
-      let report = with_sources(report, json!([primary_source(), entry]));
+      let mut report = with_sources(report, json!([primary_source(), entry]));
+      report["usage"]["bytes_read"] = json!(1);
       assert_eq!(later_formats::reads(&report), expected, "{state} {outcome}");
+      // One that failed at its opening was searched as little, which the usage tells where the entry does not, as the
+      // review of revision 289 asked.
+      if ["failed", "future_outcome"].contains(&outcome) {
+        let mut unopened = report.clone();
+        unopened["usage"]["sources_opened"] = json!(0);
+        assert!(!later_formats::reads(&unopened), "{state} {outcome}");
+      }
       // Beside a header that was not attempted, any of them reads.
       let mut not_attempted = report;
       not_attempted["streams"][0]["header_status"]["state"] = json!("not_attempted");

@@ -209,6 +209,8 @@ mod codec;
 mod codecs;
 pub mod completeness;
 mod constants;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod containers;
 mod data_enumeration;
 pub mod details;
 mod detect;

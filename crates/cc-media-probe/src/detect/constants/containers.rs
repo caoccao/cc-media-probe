@@ -25,15 +25,9 @@ pub(crate) const DOCUMENT_TYPE_IDENTIFIER: usize = 0x4282;
 /// `maxOccurs` 1 (RFC 8794, sections 11.1.6.5 and 11.2.2 to 11.2.8): `EBMLVersion`, `EBMLReadVersion`,
 /// `EBMLMaxIDLength`, `EBMLMaxSizeLength`, `DocTypeVersion` and `DocTypeReadVersion`.
 pub(crate) const ONCE_IDENTIFIERS: [usize; 6] = [0x4286, 0x42F7, 0x42F2, 0x42F3, 0x4287, 0x4285];
-/// The longest Element ID within an EBML header (RFC 8794, section 8.1).
-pub(crate) const LONGEST_HEADER_IDENTIFIER: usize = 4;
-/// The longest variable-size integer (RFC 8794, section 4).
-pub(crate) const LONGEST_SIZE: usize = 8;
 /// The least element that holds a `DocType`: its two-byte ID, 0x4282, and a size of one byte (RFC 8794, sections 4
 /// and 11.2.6).
 pub(crate) const SMALLEST_ELEMENT: usize = 3;
-/// The null octet that may end an EBML string (RFC 8794, section 7.4).
-pub(crate) const NULL_OCTET: u8 = 0;
 /// The `DocType` of Matroska (RFC 9559, section 4.3).
 pub(crate) const MATROSKA_DOCUMENT_TYPE: &[u8] = b"matroska";
 /// The `DocType` of WebM (WebM Container Guidelines).

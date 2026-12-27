@@ -61,11 +61,10 @@
 use super::state::{Checked, Enclosing, Position, State, Step, bytes, ended, one_of, reachable_end, stop};
 use crate::detect::bits::{greatest_big_endian, least_big_endian};
 use crate::detect::constants::checks::{AFTER_HEADER, SEGMENT_IDENTIFIER, SHORTEST_ELEMENT_HEADER};
-use crate::detect::constants::containers::{
-  DOCUMENT_TYPE_IDENTIFIER, EBML_MAGIC, LONGEST_HEADER_IDENTIFIER, LONGEST_SIZE, ONCE_IDENTIFIERS, SMALLEST_ELEMENT,
-};
+use crate::detect::constants::containers::{DOCUMENT_TYPE_IDENTIFIER, EBML_MAGIC, ONCE_IDENTIFIERS, SMALLEST_ELEMENT};
 use crate::detect::ebml_string::{agrees, deciding_length};
 use crate::detect::held::Held;
+use crate::utilities::ebml::{LONGEST_ELEMENT_IDENTIFIER, LONGEST_ELEMENT_SIZE, integer_length, value_bits};
 
 /// The check of Matroska or WebM, whose `DocType` is `wanted`, over `held`, from its start where `from` is the default
 /// position, from the child of the EBML header that `from` names, or from the element at the root at `from`, where an
@@ -85,15 +84,6 @@ enum Field {
   SegmentSize,
 }
 
-/// The bits after the marker of a variable-size integer of `length` bytes, each byte giving a bit to the marker and
-/// the rest to the value (RFC 8794, section 4), all set.
-fn all_set(length: usize) -> u64 {
-  let width = u32::try_from(length)
-    .unwrap_or(u32::MAX)
-    .saturating_mul(u8::BITS.saturating_sub(1));
-  1_u64.checked_shl(width).unwrap_or_default().saturating_sub(1)
-}
-
 /// The length of the EBML variable-size integer of `field` at `from`, read for the structure at `at` from its first
 /// byte, inside `end`, the end of the element that encloses it, where one does: a rejection where that byte gives a
 /// length longer than the field's, and where it starts at `end` or that byte gives a length that passes `end`; at the
@@ -103,13 +93,11 @@ fn length_of(held: &Held, at: usize, from: usize, end: Option<usize>, field: Fie
     return stop(State::Rejected, at);
   }
   let first = bytes(held, at, from, 1)?.first().copied().unwrap_or_default();
-  let length = usize::try_from(first.leading_zeros())
-    .unwrap_or(usize::MAX)
-    .saturating_add(1);
+  let length = integer_length(first);
   let longest = if field == Field::Identifier {
-    LONGEST_HEADER_IDENTIFIER
+    LONGEST_ELEMENT_IDENTIFIER
   } else {
-    LONGEST_SIZE
+    LONGEST_ELEMENT_SIZE
   };
   if length > longest {
     return stop(State::Rejected, at);
@@ -124,7 +112,7 @@ fn length_of(held: &Held, at: usize, from: usize, end: Option<usize>, field: Fie
 /// The least value of the size of `length` bytes at `from` that the bytes held allow, its bytes lacked taken as zeros,
 /// without its marker; past the largest offset, the largest offset, which no input holds.
 fn least_size(held: &Held, from: usize, length: usize) -> usize {
-  let least = least_big_endian(held.run(from), length) & all_set(length);
+  let least = least_big_endian(held.run(from), length) & value_bits(length);
   usize::try_from(least).unwrap_or(usize::MAX)
 }
 
@@ -133,11 +121,11 @@ fn least_size(held: &Held, from: usize, length: usize) -> usize {
 /// soon as the bytes held show that it does whatever the bytes lacked are, and where a size that must be known has all
 /// of those bits set. A value past the largest offset is taken as the largest offset, which no input holds.
 fn value_of(held: &Held, at: usize, from: usize, length: usize, field: Field) -> Step<usize> {
-  let every_bit = all_set(length);
+  let every_bit = value_bits(length);
   // A length shorter by a byte holds every value below its own all-ones value, so an ID whose greatest value, its
   // bytes lacked taken with every bit set, lies below it is rejected before they are asked for.
   let greatest = greatest_big_endian(held.run(from), length) & every_bit;
-  if field == Field::Identifier && greatest < all_set(length.saturating_sub(1)) {
+  if field == Field::Identifier && greatest < value_bits(length.saturating_sub(1)) {
     return stop(State::Rejected, at);
   }
   let value = least_big_endian(bytes(held, at, from, length)?, length);
@@ -185,7 +173,7 @@ fn may_be_document(held: &Held, at: usize, length: usize) -> bool {
 fn element_end(held: &Held, at: usize, from: usize) -> Step<usize> {
   let length = length_of(held, at, from, None, Field::Size)?;
   let data = from.saturating_add(length);
-  let every_bit = all_set(length);
+  let every_bit = value_bits(length);
   if greatest_big_endian(held.run(from), length) & every_bit != every_bit {
     reachable_end(at, data, least_size(held, from, length))?;
   }

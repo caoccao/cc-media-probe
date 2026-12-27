@@ -35,6 +35,8 @@
 //!
 //! A state of a newer version is not checked, since only its version knows what its reason records.
 
+use std::collections::HashSet;
+
 use super::MediaReport;
 use crate::Limit;
 use crate::completeness::{HeaderState, Part, PartReason, Reason, STORAGE_LIMITS, stated_reasons_not_kept};
@@ -58,6 +60,14 @@ pub(super) fn header_reasons(streams: &[Stream]) -> impl Iterator<Item = (usize,
   })
 }
 
+/// Whether the header state of the stream does not say what ended the header, though it fell short: a state without a
+/// reason or of a newer version, or a reason of one.
+pub(super) fn leaves_its_end_open(stream: &Stream) -> bool {
+  let status = stream.header_status();
+  let is_newer = matches!(status.state(), HeaderState::Unrecognized(_));
+  !status.is_final() && (is_newer || status.reason().is_none_or(Reason::is_newer))
+}
+
 /// Whether each limit that a header state's reason names stopped a part, so the record pairs it with the part that it
 /// stopped first and holds it as exhausted (fifth review of the third slice's first part).
 pub(super) fn header_reasons_stopped(report: &MediaReport) -> bool {
@@ -67,13 +77,32 @@ pub(super) fn header_reasons_stopped(report: &MediaReport) -> bool {
 
 /// The reasons of the header states that the completeness neither keeps nor gives as the first reason of the
 /// headers, which it counts among the first reasons that it lacks.
-pub(super) fn header_reasons_not_kept(report: &MediaReport) -> Vec<(&Part, &Reason)> {
+pub(super) fn header_reasons_not_kept(report: &MediaReport) -> Vec<(usize, &Reason)> {
   stated_reasons_not_kept(
     &report.completeness,
     &Part::Headers,
     PartReason::stream,
     header_reasons(&report.streams),
   )
+}
+
+/// The streams whose header lost its fields to a limit of the storage or can have, for a reason beside that of its
+/// state which the completeness does not give.
+pub(super) fn lost_fields(report: &MediaReport) -> Vec<usize> {
+  let completeness = &report.completeness;
+  let given = completeness
+    .reasons()
+    .iter()
+    .chain(completeness.record().first_reasons());
+  let refusals: HashSet<usize> = given
+    .filter(|reason| *reason.part() == Part::Headers)
+    .filter_map(|reason| told(report, reason))
+    .filter(|(_, told)| *told == Some(Told::Refusal))
+    .map(|(stream, _)| stream)
+    .collect();
+  let can_be_lost = |stream: &&Stream| STORAGE_LIMITS.iter().any(|limit| refused(stream, Some(limit)));
+  let lost = report.streams.iter().filter(can_be_lost).map(Stream::index);
+  lost.filter(|stream| !refusals.contains(stream)).collect()
 }
 
 /// Whether the reasons of the headers follow the header states of the streams that they name (`api.md` section 5.4):
@@ -97,20 +126,32 @@ pub(super) fn header_reasons_follow(report: &MediaReport) -> bool {
     return false;
   }
   let mut last: Vec<Option<Told>> = vec![None; report.streams.len()];
-  completeness
+  let kept = completeness
     .reasons()
     .iter()
-    .filter(|reason| *reason.part() == Part::Headers)
-    .filter_map(|reason| told(report, reason))
-    .all(|(stream, told)| {
-      last.get_mut(stream).is_some_and(|last| match (*last, told) {
-        (None, Some(_)) | (Some(Told::Own), Some(Told::Refusal)) => {
-          *last = told;
-          true
-        }
-        _ => false,
-      })
+    .filter(|reason| *reason.part() == Part::Headers);
+  // A first reason that was not kept is the one of its header all the same, whatever source it names.
+  let lacking = first.filter(|first| {
+    !kept
+      .clone()
+      .next()
+      .is_some_and(|kept| kept.same_apart_from_detail(first))
+  });
+  let of_the_first = lacking.and_then(|first| told(report, first));
+  if let Some((stream, told)) = of_the_first
+    && let Some(last) = last.get_mut(stream)
+  {
+    *last = told;
+  }
+  kept.filter_map(|reason| told(report, reason)).all(|(stream, told)| {
+    last.get_mut(stream).is_some_and(|last| match (*last, told) {
+      (None, Some(_)) | (Some(Told::Own), Some(Told::Refusal)) => {
+        *last = told;
+        true
+      }
+      _ => false,
     })
+  })
 }
 
 /// The stream that `reason`, one of the headers, names, with what it says of it, `None` where that contradicts the

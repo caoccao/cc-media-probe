@@ -166,26 +166,32 @@ impl Open {
       && (!self.expected[0] || REFUSING.iter().any(|limit| self.stopped(limit)))
   }
 
-  /// Whether a request was made after the storage refused the companion of one header, where the companion requests
-  /// refused that of the other, whose count had room before (`companion_refusals.rs`). The first reason of the
-  /// companions is that of the opened one, which was requested before either.
+  /// Whether a request was made after the storage refused the companion of a header, where the companion requests
+  /// refused one for good, whose count had room before (`companion_refusals.rs`). They did where they stopped the
+  /// companions and no request met them, which the record alone tells too (the review of plan revision 291). The first
+  /// reason of the companions is that of the opened one, which was requested before either.
   fn asked_between(&self) -> bool {
     let refused = |limit: &'static str| {
       let own = Some(Cause::Refused(limit));
       self.request != own && self.headers.contains(&own)
     };
-    self.request.is_some() || !refused(COMPANION_REQUESTS) || !(refused(RETAINED_DATA) || refused(WORKING_MEMORY))
+    self.request.is_some() || !self.ended_lookup() || !(refused(RETAINED_DATA) || refused(WORKING_MEMORY))
   }
 
-  /// How many companions that a header says were never requested have no reference of their kind in the list. That of
-  /// the opened one can be one that a limit of the storage refused before, and none that the companion requests did.
+  /// Whether the companion requests refused a companion for good, by their exhausted limit, which no request met.
+  fn ended_lookup(&self) -> bool {
+    self.companion_requests && self.request != Some(Cause::Refused(COMPANION_REQUESTS))
+  }
+
+  /// How many companions that a header or the exhausted companion requests say were never requested have no reference
+  /// of their kind in the list. That of the opened one is none of them, since the first reason of the companions, which
+  /// tells what lies in it, came before each refusal.
   fn references_lacking(&self) -> u8 {
     let says = |is_meant: &dyn Fn(Cause) -> bool| {
       let own = |cause: &Cause| is_meant(*cause) && self.request != Some(*cause);
       self.headers.iter().flatten().any(own)
     };
-    let refused = says(&|cause| cause == Cause::Refused(COMPANION_REQUESTS))
-      || says(&|cause| matches!(cause, Cause::Refused(_))) && !self.lists_the_opened;
+    let refused = self.ended_lookup() || says(&|cause| matches!(cause, Cause::Refused(_)));
     let nameless = says(&|cause| cause == Cause::Nameless);
     u8::from(refused && !self.expected[0]).saturating_add(u8::from(nameless && !self.expected[1]))
   }
@@ -379,7 +385,7 @@ fn a_report_omitted_at_least_the_fewest_reasons_that_its_companions_have() {
   // one for the reference, which is a companion's, and one for the missing map.
   assert_eq!(
     (all.len(), without_a_reference, out_of_order, largest),
-    (17160, 3160, 320, 10)
+    (17160, 4440, 1376, 10)
   );
 }
 
@@ -474,7 +480,10 @@ fn an_omitted_reason_of_a_header_is_one_that_a_companion_can_have_had() {
         None => without(entry.clone(), "reason"),
       };
       let sources = report["sources"].clone();
-      with_sources(report, sources)
+      let mut report = with_sources(report, sources);
+      // One that gave the header's reason was not opened, whatever outcome a newer version wrote.
+      report["usage"]["sources_opened"] = json!(usize::from(outcome == "opened"));
+      report
     };
     assert!(reads(&made(outcome, Some(kind))), "{kind}");
     // Another request, one that was opened, and one whose outcome only a newer version knows.

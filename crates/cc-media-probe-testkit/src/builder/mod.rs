@@ -17,12 +17,14 @@
 
 //! Builders (plan section 9.1, `docs/design/test-kit.md` section 5): a byte writer, a bit writer in either order of
 //! the bits in a byte, the escape of a NAL unit's payload against start-code emulation, the toy format's builders in
-//! [`toy`] (plan Phase 3, task 5), and zlib streams of stored blocks (plan Phase 3, task 14). The container
-//! builders, which compute each size, length, offset and checksum at `build()`, arrive with their formats.
+//! [`toy`] (plan Phase 3, task 5), zlib streams of stored blocks (plan Phase 3, task 14), and the elements of EBML in
+//! [`ebml`] (plan Phase 5). The container builders, which compute each size, length, offset and checksum at `build()`,
+//! arrive with their formats.
 
 mod bit_writer;
 mod byte_writer;
 mod constants;
+pub mod ebml;
 mod emulation_prevention;
 mod error;
 pub mod toy;

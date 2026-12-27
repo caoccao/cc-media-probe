@@ -37,17 +37,36 @@ mod bytes_read;
 #[cfg(test)]
 mod candidate_order;
 #[cfg(test)]
+mod companion_bounds;
+#[cfg(test)]
+mod companion_choices;
+#[cfg(test)]
+mod companion_courses;
+mod companion_endings;
+#[cfg(test)]
+mod companion_evidence;
+#[cfg(test)]
+mod companion_failures;
+#[cfg(test)]
 mod companion_identities;
 #[cfg(test)]
 mod companion_lookup;
 #[cfg(test)]
+mod companion_needs;
+#[cfg(test)]
 mod companion_omissions;
+#[cfg(feature = "serde")]
+mod companion_openings;
+#[cfg(test)]
+mod companion_order;
 #[cfg(test)]
 mod companion_references;
 #[cfg(test)]
 mod companion_refusals;
 #[cfg(test)]
 mod companion_shortfalls;
+#[cfg(test)]
+mod companion_sources;
 #[cfg(test)]
 mod consistency;
 #[cfg(test)]
@@ -114,6 +133,8 @@ mod later_headers;
 mod limit_scopes;
 #[cfg(test)]
 mod lookup_counters;
+#[cfg(test)]
+mod lookup_courses;
 #[cfg(test)]
 mod lost_headers;
 #[cfg(test)]

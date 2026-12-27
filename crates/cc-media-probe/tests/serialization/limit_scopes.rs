@@ -137,11 +137,17 @@ fn a_limit_that_one_activity_charges_is_paired_only_with_a_part_of_that_activity
         "{limit} {part}"
       );
     }
-    // The stream limit refuses nothing but a declaration, which discovery then lacks beside the newer part.
+    // The stream limit refuses nothing but a declaration, which discovery then lacks beside the newer part, and those
+    // of lookup nothing but a companion.
+    let own = match limit {
+      "streams" => Some("discovery"),
+      "companion_requests" | "sources_opened" => Some("companions"),
+      _ => None,
+    };
     let mut newer = paired(limit, "future_part");
-    let of_discovery = paired(limit, "discovery")["first_reasons"][0].clone();
-    assert_eq!(reads::<LimitRecord>(&newer), limit != "streams", "{limit}");
-    newer["first_reasons"].as_array_mut().unwrap().insert(0, of_discovery);
+    assert_eq!(reads::<LimitRecord>(&newer), own.is_none(), "{limit}");
+    let of_its_own = paired(limit, own.unwrap_or("discovery"))["first_reasons"][0].clone();
+    newer["first_reasons"].as_array_mut().unwrap().insert(0, of_its_own);
     assert!(reads::<LimitRecord>(&newer), "{limit}");
   }
   for limit in GENERAL_LIMITS {
@@ -191,7 +197,18 @@ fn a_reason_names_a_limit_that_can_stop_its_part() {
   for (limit, scope) in SCOPES {
     for part in PARTS {
       let reason = json!({ "part": part, "reason": naming("limit_exhausted", limit) });
-      assert_eq!(reads::<PartReason>(&reason), scope.contains(&part), "{limit} {part}");
+      // The two that only companion lookup charges refuse a companion, which is another kind of reason, as the review
+      // of plan revision 293 asked.
+      let of_lookup = ["companion_requests", "sources_opened"].contains(&limit);
+      assert_eq!(
+        reads::<PartReason>(&reason),
+        scope.contains(&part) && !of_lookup,
+        "{limit} {part}"
+      );
+      let refusal = json!({ "part": part, "reason": naming("companion_limited", limit) });
+      let refuses = of_lookup || ["working_memory", "retained_data"].contains(&limit);
+      let is_its_place = part == "companions";
+      assert_eq!(reads::<PartReason>(&refusal), refuses && is_its_place, "{limit} {part}");
     }
   }
   let newer = json!({ "part": "future_part", "reason": naming("limit_exhausted", "streams") });

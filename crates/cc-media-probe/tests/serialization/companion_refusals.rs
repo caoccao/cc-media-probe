@@ -24,7 +24,10 @@
 //!   among the omitted ones.
 //! - **A refusal by another limit says that both had room,** so a request stands between it and one of these, and one
 //!   that opened its source where the limit is that of the sources opened, as the maintainer chose at the review of
-//!   plan revision 287, which found two tests of this suite with both refusals and no request.
+//!   plan revision 287, which found two tests of this suite with both refusals and no request. The usage tells whether
+//!   one did, as the review of revision 288 asked, which read a count of none.
+//! - **The last request opened its source where the limit of the sources opened ended lookup,** since each request was
+//!   made while fewer were open than it allows, as the review of revision 289 asked.
 
 use cc_media_probe::MediaReport;
 use cc_media_probe::completeness::{Completeness, LimitRecord};
@@ -33,7 +36,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::companion_lookup::{
-  LOOKUP, completeness_of, nameless, reads_or_says, refused, requested, stopped, title_set_of,
+  LOOKUP, completeness_of, ended_beside, nameless, reads_or_says, refused, requested, stopped, title_set_of,
 };
 use crate::fixtures::{companion_source, observing, primary_source, with, with_sources};
 use crate::later_formats::{object_file, report_of};
@@ -154,7 +157,7 @@ fn a_refusal_for_good_that_came_first_came_alone() {
       let omitted = reasons.len().saturating_sub(1);
       report["completeness"] = keeping(report["completeness"].take(), std::slice::from_ref(&first), omitted);
       assert_eq!(in_order::<MediaReport>(&report), expected, "{limit} {outcome}");
-      let mut error = observing(stopped(&first, &first), &json!([primary_source(), entry]));
+      let mut error = ended_beside(&first, &first, &json!([primary_source(), entry]));
       error["record"] = completeness_of("cut_short", &reasons)["record"].clone();
       assert_eq!(in_order::<ErrorRecord>(&error), expected, "{limit} {outcome}");
     }
@@ -276,6 +279,114 @@ fn a_request_stands_between_a_refusal_that_can_pass_and_one_for_good() {
         &[refused("future_limit"), refused(last)],
         &[]
       )));
+    }
+  }
+}
+
+/// The review's case: a limit of the storage and then that of the sources refused companions, beside a request that can
+/// have opened its source and a usage that says whether it did.
+#[test]
+fn the_usage_says_whether_a_request_opened_its_source() {
+  let counting = |mut value: Value, opened: usize| {
+    value["usage"]["sources_opened"] = json!(opened);
+    value
+  };
+  // A companion that was opened ahead of both refusals, which counts and stands between none.
+  let cut = json!({ "part": "companions", "source_identifier": "1", "reason": { "kind": "truncated_input" } });
+  for passing in PASSING {
+    for last in LASTING {
+      let refusals = [refused(passing), refused(last)];
+      for outcome in ["failed", "future_outcome", "newer_limit"] {
+        for (opened, counts) in [(0, false), (1, true)] {
+          // One that failed at its opening ended the probe, so nothing was refused after it.
+          let expected = counts || (last == "companion_requests" && outcome != "failed");
+          let case = format!("{passing} {last} {outcome} {opened}");
+          let (first, own) = entry("1", outcome);
+          let [passed, ended] = refusals.clone();
+          let reasons: Vec<Value> = [passed].into_iter().chain(own).chain([ended]).collect();
+          let report = cut_short(&reasons, std::slice::from_ref(&first));
+          assert_eq!(in_order::<MediaReport>(&counting(report, opened)), expected, "{case}");
+          let mut error = ended_beside(&refusals[1], &refusals[0], &json!([primary_source(), first]));
+          error["record"] = completeness_of("cut_short", &reasons)["record"].clone();
+          // The error's own reason names no source, so the request of a newer outcome can have given it.
+          let expected_of_an_error = expected || outcome == "future_outcome";
+          assert_eq!(
+            in_order::<ErrorRecord>(&counting(error, opened)),
+            expected_of_an_error,
+            "{case}"
+          );
+          let (second, own) = entry("2", outcome);
+          let [passed, ended] = refusals.clone();
+          let reasons: Vec<Value> = [cut.clone(), passed].into_iter().chain(own).chain([ended]).collect();
+          let report = cut_short(&reasons, &[companion_source("1", "opened"), second]);
+          let report = counting(report, opened.saturating_add(1));
+          assert_eq!(in_order::<MediaReport>(&report), expected, "{case}");
+        }
+      }
+    }
+  }
+}
+
+/// The review's case: the last source that the limit allows was opened, so no request followed it, whether another
+/// limit had refused a companion before or none.
+#[test]
+fn no_request_follows_the_last_source_that_the_limit_allows() {
+  for last in LASTING {
+    let is_free = last == "companion_requests";
+    for (outcomes, expected) in [
+      (&["opened"][..], true),
+      (&["not_found"], is_free),
+      (&["opened", "not_found"], is_free),
+      (&["opened", "declined"], is_free),
+      (&["opened", "limit_reached"], is_free),
+      (&["not_found", "opened"], true),
+      (&["opened", "token"], true),
+      (&["opened", "failed"], true),
+      (&["not_found", "future_outcome"], true),
+    ] {
+      let (entries, own): (Vec<Value>, Vec<Option<Value>>) = ["1", "2"]
+        .iter()
+        .zip(outcomes)
+        .map(|(one, outcome)| entry(one, outcome))
+        .unzip();
+      let of_the_requests: Vec<Value> = own.into_iter().flatten().collect();
+      for before in [None, Some("working_memory"), Some("retained_data")] {
+        let before = before.map(refused);
+        let reasons = before.into_iter().chain(of_the_requests.clone()).chain([refused(last)]);
+        let reasons: Vec<Value> = reasons.collect();
+        let report = cut_short(&reasons, &entries);
+        // The review of revision 291 found the same lookup read where that refusal was only counted: its limit is
+        // exhausted all the same, which no entry can have met.
+        if let [kept @ .., _] = &reasons[..]
+          && !kept.is_empty()
+        {
+          let mut counted = report.clone();
+          counted["completeness"] = keeping(counted["completeness"].take(), kept, 1);
+          assert_eq!(
+            in_order::<MediaReport>(&counted),
+            expected,
+            "{last} {outcomes:?} {}",
+            reasons[0]
+          );
+        }
+        assert_eq!(
+          in_order::<MediaReport>(&report),
+          expected,
+          "{last} {outcomes:?} {}",
+          reasons[0]
+        );
+        let sources: Value = [primary_source()].iter().chain(&entries).cloned().collect();
+        let mut error = ended_beside(&refused(last), &reasons[0], &sources);
+        error["record"] = completeness_of("cut_short", &reasons)["record"].clone();
+        // An entry of a newer outcome can have given the error its own reason.
+        let expected = expected || outcomes.contains(&"future_outcome");
+        assert_eq!(
+          in_order::<ErrorRecord>(&error),
+          expected,
+          "{last} {outcomes:?} {}",
+          reasons[0]
+        );
+      }
     }
   }
 }

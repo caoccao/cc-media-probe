@@ -1,0 +1,51 @@
+description: a Matroska document that shows each construct of EBML that its walker meets, with sound checksums
+source: RFC 8794, sections 4 to 8, 11.2 and 11.3; RFC 9559, sections 4.3, 5.1 and 7
+target: detection
+outcome: identified
+# A seed of the EBML target too: sizes in one, two, four and eight octets and an unknown one, a checksum in three
+# elements, padding, an element of no version, an element of no schema, and texts, integers and a float.
+---
+## RFC 8794 section 11.2: the EBML header
+@seed target=ebml outcome=walked
+1a 45 df a3 99    # EBML: 25 octets
+bf 84 c7 d2 3b b5 # CRC-32: 0xb53bd2c7 of the 19 octets after it
+42 82 88          # DocType's ID and size: 8 octets
+"matroska"        # DocType
+42 87 81 04       # DocTypeVersion: 4
+42 85 81 02       # DocTypeReadVersion: 2
+
+## RFC 9559 section 5.1: the Segment
+18 53 80 67 01 00 00 00 00 00 00 70 # Segment: 112 octets, its size in a VINT of 8 octets
+
+## RFC 9559 section 5.1.2: the segment information
+15 49 a9 66 10 00 00 19 # Info: 25 octets, its size in a VINT of 4 octets
+bf 84 78 5d 16 78       # CRC-32: 0x78165d78 of the 19 octets after it
+2a d7 b1 83 0f 42 40    # TimestampScale: 1,000,000
+4d 80 83                # MuxingApp's ID and size: 3 octets
+"toy"                   # MuxingApp
+57 41 83                # WritingApp's ID and size: 3 octets
+"toy"                   # WritingApp
+
+## RFC 8794 section 11.3.2: padding
+ec 40 03 00 00 00 # Void: 3 octets of padding
+
+## RFC 9559 section 5.1.4: the one track
+16 54 ae 6b b4    # Tracks: 52 octets
+bf 84 72 04 21 1b # CRC-32: 0x1b210472 of the 46 octets after it
+ae ac             # TrackEntry: 44 octets
+d7 81 01          # TrackNumber: 1
+73 c5 81 01       # TrackUID: 1
+83 81 02          # TrackType: 2, audio
+86 8d             # CodecID's ID and size: 13 octets
+"A_PCM/INT/LIT"   # CodecID
+53 7f 81 01       # TrackOffset: 1, an element that no version of the document type has
+4f ff 81 00       # an element that the schema does not have
+e1 89             # Audio: 9 octets
+b5 84 47 3b 80 00 # SamplingFrequency: 48,000, in single precision
+9f 81 01          # Channels: 1
+
+## RFC 9559 section 5.1.3 and RFC 8794 section 6.2: a cluster of unknown size
+1f 43 b6 75 ff          # Cluster: unknown size, which the end of the Segment ends
+e7 81 00                # Timestamp: 0
+a3 86 81 00 00 80 00 00 # SimpleBlock: track 1, timestamp 0, a keyframe, and one sample
+@end

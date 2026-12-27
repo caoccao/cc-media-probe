@@ -31,15 +31,14 @@
 //! octet, past which RFC 8794, section 13, has the bytes ignored, as the eighth review of the proposal asked, which
 //! read "webm" followed by a null octet and another byte not match: the rule decides at the byte after the name.
 
-use crate::detect::constants::containers::{
-  DOCUMENT_TYPE_IDENTIFIER, EBML_MAGIC, LONGEST_HEADER_IDENTIFIER, LONGEST_SIZE, SMALLEST_ELEMENT,
-};
+use crate::detect::constants::containers::{DOCUMENT_TYPE_IDENTIFIER, EBML_MAGIC, SMALLEST_ELEMENT};
 use crate::detect::constants::containers::{MATROSKA_DOCUMENT_TYPE, WEBM_DOCUMENT_TYPE};
 use crate::detect::ebml_string::{agrees, deciding_length};
 use crate::detect::evaluation::Evaluation;
 use crate::detect::level::Level;
 use crate::detect::progress::Walker;
 use crate::detect::view::View;
+use crate::utilities::ebml::{LONGEST_ELEMENT_IDENTIFIER, LONGEST_ELEMENT_SIZE, integer_length};
 
 /// Matroska: an EBML header whose `DocType` is "matroska".
 pub(crate) fn matroska(view: &View) -> Evaluation {
@@ -120,7 +119,7 @@ fn document_type(view: &View, wanted: &'static [u8]) -> Result<(), Evaluation> {
     }
     let (identifier, identifier_length) = match variable_integer(view, at, true)? {
       Integer::Whole(identifier, length) => (identifier, length),
-      Integer::Cut { length, .. } if length > LONGEST_HEADER_IDENTIFIER => return Err(Evaluation::NoMatch),
+      Integer::Cut { length, .. } if length > LONGEST_ELEMENT_IDENTIFIER => return Err(Evaluation::NoMatch),
       Integer::Cut { length, .. } => {
         // No byte read leaves the ID's length unknown, so it can still be `DocType`.
         let read = view.available(at, length);
@@ -137,7 +136,7 @@ fn document_type(view: &View, wanted: &'static [u8]) -> Result<(), Evaluation> {
       }
     };
     let size_at = at.saturating_add(identifier_length);
-    if identifier_length > LONGEST_HEADER_IDENTIFIER || size_at >= end {
+    if identifier_length > LONGEST_ELEMENT_IDENTIFIER || size_at >= end {
       return Err(Evaluation::NoMatch);
     }
     let document = identifier == DOCUMENT_TYPE_IDENTIFIER;
@@ -193,10 +192,8 @@ fn variable_integer(view: &View, at: usize, with_marker: bool) -> Result<Integer
   let Some(first) = view.available(at, 1).first().copied() else {
     return Ok(Integer::Cut { length: 1, least: 0 });
   };
-  let length = usize::try_from(first.leading_zeros())
-    .map_err(|_| Evaluation::NoMatch)?
-    .saturating_add(1);
-  if length > LONGEST_SIZE {
+  let length = integer_length(first);
+  if length > LONGEST_ELEMENT_SIZE {
     return Err(Evaluation::NoMatch);
   }
   let bytes = view.available(at, length);

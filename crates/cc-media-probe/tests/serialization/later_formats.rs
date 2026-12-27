@@ -132,6 +132,7 @@ fn searched_on(state: &str, outcome: &str, reason: &Value) -> Value {
   let opened = object_file_entry("1", "VTS_01_1.VOB", "opened");
   let missing = object_file_entry("2", "VTS_01_2.VOB", outcome);
   let missing = with(missing, "reason", reason.clone());
+  report["usage"]["bytes_read"] = json!(1);
   with_sources(report, json!([primary_source(), opened, missing]))
 }
 

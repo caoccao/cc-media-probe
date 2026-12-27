@@ -124,10 +124,11 @@ pub const CANDIDATES_MESSAGE: &str = "an error's candidates name a format twice 
 pub const DETECTION_REASON_MESSAGE: &str = "an error record's first reason of detection is not the first cause that \
                                             its candidates or its reason give";
 
-/// The message of an error whose usage counts fewer bytes than its partial report or its observed sources read
-/// (plan section 7.5).
+/// The message of an error whose usage does not follow that of its partial report, or counts fewer bytes than its
+/// observed sources read (plan section 7.5; `api.md` sections 6.14 and 10.2).
 #[cfg(feature = "serde")]
-pub const ERROR_USAGE_MESSAGE: &str = "an error's usage counts fewer bytes than its partial report or its sources read";
+pub const ERROR_USAGE_MESSAGE: &str = "an error's usage counts less than its partial report, other companions, or \
+                                       fewer bytes than its sources read";
 
 /// The message of a source failure that names a source whose entry did not fail (`api.md` section 10.1).
 #[cfg(feature = "serde")]

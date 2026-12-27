@@ -24,6 +24,8 @@ mod constants;
 mod entry;
 mod identifier;
 mod offset;
+#[cfg(feature = "serde")]
+mod opens;
 mod outcome;
 mod portable_path;
 mod positional;
@@ -34,6 +36,8 @@ mod raw_path;
 mod request_reasons;
 mod role;
 #[cfg(feature = "serde")]
+mod rows;
+#[cfg(feature = "serde")]
 mod table;
 
 pub use attempted_identity::AttemptedIdentity;
@@ -42,11 +46,15 @@ pub(crate) use attempted_identity::names_a_companion;
 #[cfg(feature = "serde")]
 pub(crate) use constants::{
   BYTES_READ_MESSAGE, COMPANION_IDENTITY_MESSAGE, LOOKUP_COUNTERS_MESSAGE, REQUEST_REASON_MESSAGE,
-  UNKNOWN_SOURCE_MESSAGE,
+  SECOND_FAILURE_MESSAGE, UNFAILED_SOURCE_MESSAGE, UNKNOWN_SOURCE_MESSAGE,
 };
 pub use entry::SourceEntry;
 pub use identifier::SourceIdentifier;
 pub use offset::SourceOffset;
+#[cfg(feature = "serde")]
+pub(crate) use opens::{
+  LastRequest, Need, Openings, Reading, Told, led_to_again, lookup_counted, needed_by, opens_explain, opens_leave,
+};
 pub use outcome::SourceOutcome;
 pub use portable_path::PortablePath;
 pub use positional::PositionalSource;
@@ -56,7 +64,12 @@ pub(crate) use positional::tests::Ranges;
 pub(crate) use primary_input::PrimaryInput;
 pub use raw_path::{RawPath, RawPathEncoding};
 #[cfg(feature = "serde")]
-pub(crate) use request_reasons::{Requests, request_reasons_not_kept, requests_agree};
+pub(crate) use request_reasons::{
+  Requests, failure_reasons, failures_agree, first_answers, names_two_failures, request_reasons_not_kept,
+  requests_agree,
+};
 pub use role::SourceRole;
 #[cfg(feature = "serde")]
-pub(crate) use table::{bytes_read_within, lookup_counted, table_identifiers};
+pub(crate) use rows::Rows;
+#[cfg(feature = "serde")]
+pub(crate) use table::{bytes_read_within, table_identifiers};

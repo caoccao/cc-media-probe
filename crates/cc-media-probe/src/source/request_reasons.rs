@@ -29,12 +29,15 @@
 //!   source, kept within the retained-data limit and counted among the omitted reasons beyond it. Its reason is
 //!   then a first reason or among the omitted ones, so the first reason of the companions counts once.
 //!
+//! - **A reason `source_failed`** names a source that failed (`failures_agree`; section 5.5), as the review of plan
+//!   revision 292 asked, which read one that named a companion which was not found.
+//!
 //! An outcome or a reason of a newer version is not checked.
 
 use std::collections::{HashMap, HashSet};
 
-use super::{SourceEntry, SourceIdentifier, SourceOutcome};
-use crate::completeness::{Cause, Completeness, Part, PartReason, Reason, stated_reasons_not_kept};
+use super::{SourceEntry, SourceIdentifier};
+use crate::completeness::{Cause, Completeness, Part, PartReason, Reason, ReasonKind, stated_reasons_not_kept};
 
 /// The causes for which the requests that a source table holds gave no companion.
 pub(crate) struct Requests<'entry> {
@@ -43,15 +46,28 @@ pub(crate) struct Requests<'entry> {
 }
 
 impl<'entry> Requests<'entry> {
-  /// Those of the companions' entries among `sources`.
-  pub(crate) fn of(sources: &'entry [SourceEntry]) -> Requests<'entry> {
-    let requests = || sources.iter().filter(|entry| entry.was_requested());
+  /// Those of the companions' entries among `sources`, of which the one that `failed` gave no companion for no cause of
+  /// a request, whatever its outcome (the wider search over the courses of lookup, at the review of plan revision 295).
+  pub(crate) fn of(sources: &'entry [SourceEntry], failed: Option<SourceIdentifier>) -> Requests<'entry> {
+    let requests = || {
+      let companions = sources.iter().filter(|entry| entry.was_requested());
+      companions.filter(|entry| Some(entry.identifier()) != failed)
+    };
     Requests {
       causes: requests()
-        .filter_map(SourceEntry::reason)
+        .filter_map(SourceEntry::answer)
         .map(Reason::stated_cause)
         .collect(),
-      of_a_newer_outcome: requests().any(|entry| matches!(entry.outcome(), SourceOutcome::Unrecognized(_))),
+      of_a_newer_outcome: requests().any(SourceEntry::is_of_a_newer_outcome),
+    }
+  }
+
+  /// Those of `sources` in which each request is settled that a newer version wrote and that a result needs
+  /// (`crate::completeness::Requested`), so that no other gave a companion's reason.
+  pub(crate) fn settled(sources: &'entry [SourceEntry]) -> Requests<'entry> {
+    Requests {
+      of_a_newer_outcome: false,
+      ..Requests::of(sources, None)
     }
   }
 
@@ -69,6 +85,20 @@ impl<'entry> Requests<'entry> {
   }
 }
 
+/// The first request that gave no companion for each cause, looked up in an index, so that no number of headers makes a
+/// check slow (the review of plan revision 297).
+pub(crate) fn first_answers(sources: &[SourceEntry]) -> HashMap<Cause<'_>, SourceIdentifier> {
+  let mut first: HashMap<Cause<'_>, SourceIdentifier> = HashMap::new();
+  let answers = sources
+    .iter()
+    .filter_map(|entry| Some((entry.answer()?.stated_cause(), entry.identifier())));
+  for (cause, source) in answers {
+    let known = first.entry(cause).or_insert(source);
+    *known = source.min(*known);
+  }
+  first
+}
+
 /// Whether each reason that names a request is the reason of the entry that it names.
 pub(crate) fn requests_agree<'reason>(
   sources: &[SourceEntry],
@@ -79,7 +109,7 @@ pub(crate) fn requests_agree<'reason>(
   reasons.into_iter().all(
     |reason| match (reason.reason().is_a_requests(), reason.source_identifier()) {
       (true, Some(source)) => entries.get(&source).is_none_or(|entry| {
-        matches!(entry.outcome(), SourceOutcome::Unrecognized(_))
+        entry.is_of_a_newer_outcome()
           || entry
             .reason()
             .is_some_and(|own| own.same_apart_from_detail(reason.reason()))
@@ -89,12 +119,53 @@ pub(crate) fn requests_agree<'reason>(
   )
 }
 
+/// The reasons `source_failed` among those, whether or not each names its source. What a part of a newer version makes
+/// of such a reason, only its version knows.
+pub(crate) fn failure_reasons<'reason>(
+  reasons: impl IntoIterator<Item = &'reason PartReason>,
+) -> impl Iterator<Item = &'reason PartReason> {
+  let is_a_failure = |reason: &&PartReason| {
+    !matches!(reason.part(), Part::Unrecognized(_)) && *reason.reason().kind() == ReasonKind::SourceFailed
+  };
+  reasons.into_iter().filter(is_a_failure)
+}
+
+/// Whether the reasons say that two sources failed, whatever became of their entries, though the first that fails ends
+/// the probe (R19; the review of plan revision 294, which read it of an outcome of a newer version).
+pub(crate) fn names_two_failures<'reason>(reasons: impl IntoIterator<Item = &'reason PartReason>) -> bool {
+  let mut named = failure_reasons(reasons).filter_map(PartReason::source_identifier);
+  let first = named.next();
+  named.any(|source| Some(source) != first)
+}
+
+/// Whether each reason `source_failed`, one of `reasons` or one `of_the_headers` that a stream's state holds, is that
+/// of a source which failed: the one that it names, or any where it names none. Where an entry says that its source
+/// failed, no reason names another. What a part of a newer version makes of such a reason, only its version knows.
+pub(crate) fn failures_agree<'reason>(
+  sources: &[SourceEntry],
+  reasons: impl IntoIterator<Item = &'reason PartReason>,
+  of_the_headers: impl IntoIterator<Item = &'reason Reason>,
+) -> bool {
+  let known = sources.iter().any(SourceEntry::has_failed);
+  let failed: HashSet<SourceIdentifier> = sources
+    .iter()
+    .filter(|entry| entry.has_failed() || (!known && entry.is_of_a_newer_outcome()))
+    .map(SourceEntry::identifier)
+    .collect();
+  let is_a_failure = |reason: &Reason| *reason.kind() == ReasonKind::SourceFailed;
+  let of_the_parts = failure_reasons(reasons).all(|reason| match reason.source_identifier() {
+    Some(source) => failed.contains(&source),
+    None => !failed.is_empty(),
+  });
+  of_the_parts && (!failed.is_empty() || !of_the_headers.into_iter().any(is_a_failure))
+}
+
 /// The reasons of the entries not opened that the completeness neither keeps nor gives as the first reason of the
 /// companions, which it counts among the first reasons that it lacks.
 pub(crate) fn request_reasons_not_kept<'entry>(
   sources: &'entry [SourceEntry],
   completeness: &Completeness,
-) -> Vec<(&'entry Part, &'entry Reason)> {
+) -> Vec<(SourceIdentifier, &'entry Reason)> {
   let refused = sources
     .iter()
     .filter(|entry| entry.was_refused())

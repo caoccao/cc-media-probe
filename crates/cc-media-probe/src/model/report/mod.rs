@@ -22,10 +22,15 @@
 mod companions;
 mod constants;
 #[cfg(feature = "serde")]
+#[cfg(feature = "serde")]
+mod every_way;
+#[cfg(feature = "serde")]
 mod exact_fields;
 #[cfg(feature = "serde")]
 mod header_reasons;
 mod inventory_class;
+#[cfg(feature = "serde")]
+mod lookup;
 mod lookups;
 mod media_report;
 #[cfg(feature = "serde")]
@@ -39,6 +44,8 @@ mod shortfalls;
 mod skipped;
 
 pub use inventory_class::InventoryClass;
+#[cfg(feature = "serde")]
+pub(crate) use lookup::Beside;
 pub use lookups::{FileTags, StreamTags, TagsWithKey};
 pub use media_report::MediaReport;
 #[cfg(any(fuzzing, cc_media_probe_repository))]

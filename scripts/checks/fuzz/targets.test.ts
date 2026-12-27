@@ -83,5 +83,6 @@ test('reads the targets of the fuzz workspace from its manifest', () => {
     'readers',
     'values',
     'id3v2_skip',
+    'ebml',
   ]);
 });

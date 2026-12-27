@@ -20,11 +20,12 @@
 //! that the seed check and the binaries of `fuzz/` run each target through one function.
 
 use super::constants::{
-  AAC_CODEC, AC3_CODEC, AC4_CODEC, ALAC, AV1_CODEC, DETECTION, DTS_CODEC, DV_CODEC, DVB_SUBTITLE, FFV1, FLAC_CODEC,
-  H264_CODEC, H265_CODEC, H266_CODEC, ID3V2_SKIP, IMAGE_HEADER, MOTION_JPEG, MPEG_AUDIO_CODEC, MPEG_VIDEO_CODEC, OPUS,
-  PCM, PGS_CODEC, PROBE, PRORES, READERS, TARGETS, THREE_GPP_TIMED_TEXT, TOY, TOY_CODEC, TRUEHD_CODEC, VALUES,
-  VOBSUB_CODEC, VORBIS, VP8, VP9, WEBVTT_CODEC,
+  AAC_CODEC, AC3_CODEC, AC4_CODEC, ALAC, AV1_CODEC, DETECTION, DTS_CODEC, DV_CODEC, DVB_SUBTITLE, EBML, FFV1,
+  FLAC_CODEC, H264_CODEC, H265_CODEC, H266_CODEC, ID3V2_SKIP, IMAGE_HEADER, MOTION_JPEG, MPEG_AUDIO_CODEC,
+  MPEG_VIDEO_CODEC, OPUS, PCM, PGS_CODEC, PROBE, PRORES, READERS, TARGETS, THREE_GPP_TIMED_TEXT, TOY, TOY_CODEC,
+  TRUEHD_CODEC, VALUES, VOBSUB_CODEC, VORBIS, VP8, VP9, WEBVTT_CODEC,
 };
+use super::ebml::ebml;
 use super::flac_codec::flac_codec;
 use super::id3v2_skip::id3v2_skip;
 use super::public::{detection, probe};
@@ -108,6 +109,8 @@ pub enum Target {
   Values,
   /// The skip over a leading ID3v2 tag: the bytes at an input's start.
   Id3v2Skip,
+  /// The EBML layer and the schema of Matroska: the bytes of a file.
+  Ebml,
 }
 
 impl Target {
@@ -172,6 +175,7 @@ impl Target {
       Target::Readers => (READERS, Parser::Readers),
       Target::Values => (VALUES, Parser::Values),
       Target::Id3v2Skip => (ID3V2_SKIP, Parser::Id3v2Skip),
+      Target::Ebml => (EBML, Parser::Ebml),
     }
   }
 }
@@ -215,6 +219,7 @@ pub fn run(target: Target, input: &[u8]) -> Reached {
     Target::Readers => readers(input),
     Target::Values => values(input),
     Target::Id3v2Skip => id3v2_skip(input),
+    Target::Ebml => ebml(input),
   }
 }
 
@@ -224,7 +229,7 @@ mod tests {
 
   #[test]
   fn each_target_is_found_by_its_name_and_names_its_parser() {
-    assert_eq!(Target::all().len(), 35);
+    assert_eq!(Target::all().len(), 36);
     for &target in Target::all() {
       assert_eq!(Target::from_name(target.name()), Some(target));
     }
@@ -234,7 +239,7 @@ mod tests {
 
   #[test]
   fn each_target_reaches_its_parser_or_rejects_its_input_before_any() {
-    let inputs: [(Target, &[u8]); 21] = [
+    let inputs: [(Target, &[u8]); 22] = [
       (Target::Toy, b"CCToy\0\x01\0\0\0\0\x0cTITL\0"),
       (Target::ToyCodec, b"\x00\x01\x00\x00\x00\x00\x00\x02\x05\x05"),
       (Target::FlacCodec, b"\x00\x01\x00\x00\x00\x00\x80"),
@@ -256,6 +261,7 @@ mod tests {
       (Target::Readers, b"\x00\x02\x00\x08\x01"),
       (Target::Values, b"\x0a\x41\x42\x43\x44"),
       (Target::Id3v2Skip, b"ID3"),
+      (Target::Ebml, b"\x1a\x45\xdf\xa3\x80"),
     ];
     for (target, input) in inputs {
       let reached = run(target, input);

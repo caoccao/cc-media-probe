@@ -25,7 +25,7 @@ use crate::toy::{ONE_BYTE_LENGTHS, TWO_BYTE_LENGTHS};
 
 /// Every target, in the order of `docs/design/test-kit.md` section 6.2: the containers, the codecs, detection and the
 /// full public probe, then the targets of the shared code.
-pub const TARGETS: [Target; 35] = [
+pub const TARGETS: [Target; 36] = [
   Target::Toy,
   Target::ToyCodec,
   Target::FlacCodec,
@@ -61,6 +61,7 @@ pub const TARGETS: [Target; 35] = [
   Target::Readers,
   Target::Values,
   Target::Id3v2Skip,
+  Target::Ebml,
 ];
 /// The name of the toy container's target, after its format (section 6.1).
 pub const TOY: &str = "toy";
@@ -168,6 +169,8 @@ pub const READERS: &str = "readers";
 pub const VALUES: &str = "values";
 /// The name of the ID3v2 skip's target, after what it reaches.
 pub const ID3V2_SKIP: &str = "id3v2_skip";
+/// The name of the EBML target, after what it reaches.
+pub const EBML: &str = "ebml";
 
 /// Each representation of the toy codec by the name that a fixture's route gives it, with the code that its target's
 /// input encoding writes (section 6.2, "Names, not codes").

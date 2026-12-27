@@ -17,18 +17,22 @@
 
 //! The counters of companion lookup beside the source table (`api.md` sections 6.14 and 6.15; `json-output.md` sections
 //! 7.13 and 10), as the maintainer chose at the review of plan revision 287: every request has an entry, so the usage
-//! counts as many requests as the table lists companions, and as many sources opened as they can have opened. The
-//! opened ones that are no alias were, and those that a resolver found can have been: an alias, a companion that failed
-//! and one whose identity token the working memory could not hold.
+//! counts as many requests as the table lists companions, and as many sources opened as they opened. As the maintainer
+//! chose at the review of revision 288, every source that was opened counts, whatever became of it: an alias, one of a
+//! companion that failed after it gave a byte, and one closed again since the working memory could not hold its
+//! identity token. A companion that failed and gave none was opened first or not. An error counts what its partial
+//! report counts, of which that review read one open beside none.
 
 use cc_media_probe::MediaReport;
 use cc_media_probe::error::ErrorRecord;
+use cc_media_probe::source::SourceEntry;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::companion_lookup::{completeness_of, reads_or_says};
 use crate::fixtures::{
-  companion_source, error_record, failed_primary, observing, report, with, with_partial, with_sources,
+  companion_source, error_record, failed_primary, observing, partial_report, primary_source, report, with,
+  with_partial, with_sources,
 };
 
 /// The entry of a companion for each thing that can have become of its request.
@@ -40,6 +44,22 @@ fn entry(identifier: &str, case: &str) -> Value {
   };
   match case {
     "alias" => with(entry("opened"), "alias_of", json!("0")),
+    "alias_of_the_first" => with(entry("opened"), "alias_of", json!("1")),
+    "newer_alias" => with(entry("future_outcome"), "alias_of", json!("0")),
+    "newer_alias_of_the_first" => with(entry("future_outcome"), "alias_of", json!("1")),
+    "not_found_newer" | "declined_newer" => {
+      let outcome = case.trim_end_matches("_newer");
+      with(
+        companion_source(identifier, outcome),
+        "reason",
+        json!({ "kind": "future_kind" }),
+      )
+    }
+    "future_kind" => {
+      let reason = json!({ "kind": "future_kind", "limit": "working_memory" });
+      with(entry("limit_reached"), "reason", reason)
+    }
+    "failed_later" => with(entry("failed"), "bytes_read", json!(1)),
     "not_found" => with(entry(case), "reason", json!({ "kind": "companion_not_found" })),
     "declined" => with(entry(case), "reason", json!({ "kind": "companion_declined" })),
     "bytes_read" | "working_memory" | "future_limit" => limited(case),
@@ -47,8 +67,9 @@ fn entry(identifier: &str, case: &str) -> Value {
   }
 }
 
-/// The value whose usage counts that many requests and sources opened.
+/// The value whose usage counts that many requests and sources opened, beside the byte that a source gave.
 fn counting(mut value: Value, requests: usize, opened: usize) -> Value {
+  value["usage"]["bytes_read"] = json!(1);
   value["usage"]["companion_requests"] = json!(requests);
   value["usage"]["sources_opened"] = json!(opened);
   value
@@ -62,32 +83,67 @@ fn counts<Type: DeserializeOwned>(value: &Value) -> bool {
 
 #[test]
 fn the_usage_counts_the_companions_that_the_table_lists() {
-  // Each case with the fewest and the most sources that its companions can have opened.
+  // Each case with the fewest and the most sources that its companions can have opened, which differ only where one
+  // failed and gave no byte, or where a newer version says what became of it.
   for (cases, fewest, most) in [
     (&[][..], 0, 0),
     (&["opened"], 1, 1),
     (&["opened", "opened"], 2, 2),
-    (&["alias"], 0, 1),
-    (&["opened", "alias"], 1, 2),
+    (&["alias"], 1, 1),
+    (&["opened", "alias"], 2, 2),
     (&["failed"], 0, 1),
+    (&["failed_later"], 1, 1),
+    // One that failed at its opening ended the probe, so one that failed ahead of a request was opened, as the review
+    // of revision 293 asked.
+    (&["failed", "alias"], 2, 2),
+    (&["failed", "not_found"], 1, 1),
+    (&["not_found", "failed"], 0, 1),
     (&["future_outcome"], 0, 1),
-    (&["working_memory"], 0, 1),
+    (&["working_memory"], 1, 1),
     (&["future_limit"], 0, 1),
+    (&["working_memory", "failed"], 1, 2),
+    // The two that the review of revision 289 read otherwise: an alias tells that the source it names was open, and
+    // what a reason of a newer kind says of its source is not known, whatever limit it names.
+    (&["failed", "alias_of_the_first"], 2, 2),
+    (&["future_outcome", "alias_of_the_first"], 2, 2),
+    (&["future_kind"], 0, 1),
+    // One that was not found or declined was not opened, whatever its reason, as the review of revision 291 asked.
+    (&["not_found_newer"], 0, 0),
+    (&["declined_newer"], 0, 0),
     (&["bytes_read"], 0, 0),
     (&["not_found", "declined"], 0, 0),
     (&["not_found", "opened"], 1, 1),
+    // What an alias of a newer outcome says of the source that it names, only its version knows, as that review asked.
+    (&["future_outcome", "newer_alias_of_the_first"], 0, 2),
   ] {
     let entries: Vec<Value> = ["1", "2"]
       .iter()
       .zip(cases)
       .map(|(one, case)| entry(one, case))
       .collect();
-    let sources: Value = [failed_primary()].iter().chain(&entries).cloned().collect();
+    // The companion that failed, or the probed file where none did, is the source of the error.
+    let failed = entries.iter().find(|entry| entry["outcome"] == "failed");
+    let probed = if failed.is_some() {
+      primary_source()
+    } else {
+      failed_primary()
+    };
+    let sources: Value = [probed].iter().chain(&entries).cloned().collect();
+    let naming = |error: Value| {
+      let Some(failed) = failed else { return error };
+      let error = with(error, "source_identifier", failed["identifier"].clone());
+      with(error, "attempted_identity", failed["attempted_identity"].clone())
+    };
     let of_a_request = |entry: &Value| {
       let (source, reason) = (&entry["identifier"], entry.get("reason")?);
       Some(json!({ "part": "companions", "source_identifier": source, "reason": reason }))
     };
     let reasons: Vec<Value> = entries.iter().filter_map(of_a_request).collect();
+    let failure = failed.map(|entry| {
+      let source = &entry["identifier"];
+      json!({ "part": "companions", "source_identifier": source, "reason": { "kind": "source_failed" } })
+    });
+    let reasons: Vec<Value> = reasons.into_iter().chain(failure).collect();
     let completeness = match (cases, &reasons[..]) {
       ([], _) => completeness_of("not_applicable", &[]),
       (_, []) => completeness_of("complete", &[]),
@@ -96,16 +152,97 @@ fn the_usage_counts_the_companions_that_the_table_lists() {
     let partial = with(report("1.0"), "completeness", completeness.clone());
     let partial = with_sources(partial, sources.clone());
     let observed = observing(with(error_record("1.0"), "format", json!("matroska")), &sources);
-    let observed = with(observed, "record", completeness["record"].clone());
-    let failed = with_partial(error_record("1.0"), counting(partial.clone(), cases.len(), fewest));
-    let failed = with(failed, "record", completeness["record"].clone());
+    let observed = naming(with(observed, "record", completeness["record"].clone()));
     for (requests, opened) in (0..4).flat_map(|requests| (0..4).map(move |opened| (requests, opened))) {
       let expected = requests == cases.len() && (fewest..=most).contains(&opened);
       let case = format!("{cases:?} {requests} {opened}");
       let counted = |value: &Value| counting(value.clone(), requests, opened);
       assert_eq!(counts::<MediaReport>(&counted(&partial)), expected, "{case}");
       assert_eq!(counts::<ErrorRecord>(&counted(&observed)), expected, "{case}");
+      let failed = with_partial(naming(error_record("1.0")), counted(&partial));
+      let failed = with(failed, "record", completeness["record"].clone());
       assert_eq!(counts::<ErrorRecord>(&counted(&failed)), expected, "{case}");
+    }
+  }
+}
+
+/// Whether the error reads, where nothing but its usage beside that of its partial report keeps it from being read.
+fn follows(error: &Value) -> bool {
+  let message = "an error's usage counts less than its partial report, other companions, or fewer bytes than its \
+                 sources read";
+  reads_or_says::<ErrorRecord>(error, message)
+}
+
+/// The review's case, in both directions: the error and its partial report count the sources that one companion opened,
+/// which failed and can have been opened or not, so that each count alone fits the table.
+#[test]
+fn an_error_counts_the_companions_of_its_partial_report() {
+  let companion = entry("1", "failed");
+  let partial = with_sources(partial_report("1.0"), json!([primary_source(), companion]));
+  let failure = json!({ "part": "companions", "source_identifier": "1", "reason": { "kind": "source_failed" } });
+  let short = completeness_of("cut_short", &[failure]);
+  let partial = with(partial, "completeness", short.clone());
+  let naming = with(error_record("1.0"), "source_identifier", json!("1"));
+  let naming = with(naming, "attempted_identity", companion["attempted_identity"].clone());
+  let naming = with(naming, "record", short["record"].clone());
+  for (reported, opened) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+    let failed = with_partial(naming.clone(), counting(partial.clone(), 1, reported));
+    let failed = counting(failed, 1, opened);
+    for kind in ["source_failed", "future_kind"] {
+      let failed = with(failed.clone(), "kind", json!(kind));
+      assert_eq!(follows(&failed), reported == opened, "{kind} {reported} {opened}");
+    }
+  }
+}
+
+/// No counter ever falls, so none of an error's is below that of the report which the probe had built by then.
+#[test]
+fn no_counter_of_an_error_is_below_that_of_its_partial_report() {
+  for counter in [
+    "bytes_read",
+    "peak_working_memory",
+    "retained_data",
+    "retained_payloads",
+    "decompressed_output",
+    "work_units",
+  ] {
+    let mut partial = partial_report("1.0");
+    partial["usage"][counter] = json!(5);
+    for (counted, expected) in [(0, false), (4, false), (5, true), (6, true)] {
+      let mut failed = with_partial(error_record("1.0"), partial.clone());
+      failed["usage"][counter] = json!(counted);
+      assert_eq!(follows(&failed), expected, "{counter} {counted}");
+    }
+  }
+}
+
+/// A companion that was not opened gave no bytes, and neither did a source that was closed again before it was read.
+/// What a newer version says of one, only that version knows.
+#[test]
+fn a_source_that_was_not_read_gave_no_bytes() {
+  let message = "a source that was not opened, or was closed again at once, has bytes read";
+  for (case, was_read) in [
+    ("opened", true),
+    ("failed", true),
+    ("future_outcome", true),
+    ("future_limit", true),
+    ("alias", false),
+    ("newer_alias", true),
+    ("future_kind", true),
+    ("not_found", false),
+    ("not_found_newer", false),
+    ("declined", false),
+    ("declined_newer", false),
+    ("bytes_read", false),
+    ("working_memory", false),
+  ] {
+    for (bytes, expected) in [(0, true), (1, was_read)] {
+      let entry = with(entry("1", case), "bytes_read", json!(bytes));
+      assert_eq!(
+        reads_or_says::<SourceEntry>(&entry, message),
+        expected,
+        "{case} {bytes}"
+      );
     }
   }
 }

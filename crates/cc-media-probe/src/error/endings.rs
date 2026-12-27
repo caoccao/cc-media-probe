@@ -273,7 +273,7 @@ mod tests {
       (error.source_identifier(), error.offset()),
       (Some(companion), Some(2_048))
     );
-    let identity = error.attempted_identity().and_then(AttemptedIdentity::requested_name);
+    let identity = error.attempted_identity().map(AttemptedIdentity::requested_name);
     assert_eq!(identity, Some("movie.sub"));
     assert_eq!(error.record().first_reason(&Part::Discovery), Some(&first));
     assert!(std::error::Error::source(&error).is_some());

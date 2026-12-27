@@ -74,10 +74,11 @@ pub const UNCOUNTED_REASON_MESSAGE: &str = "a reason that a report's records sta
 pub const UNREFERENCED_COMPANION_MESSAGE: &str = "a companion that was never requested is neither listed among the \
                                                   external references nor counted among the omitted ones";
 
-/// The message of a report with a header that was attempted and needed a companion that was not read, though none was
-/// opened in which its search can have begun (`api.md` section 5.4).
+/// The message of a report that says of a companion what only one that was opened can have, or that gave bytes, though
+/// none can have been or can have given one by its entry and the usage (`api.md` section 5.4).
 #[cfg(feature = "serde")]
-pub const UNOPENED_COMPANION_MESSAGE: &str = "a header was attempted in companions of which none was opened";
+pub const UNOPENED_COMPANION_MESSAGE: &str =
+  "a report tells more of what lies in its companions than those that were opened and the bytes read can have given";
 
 /// The message of a field of the whole report that stands beside its exact value in the format's details (R24;
 /// `json-output.md` section 8).

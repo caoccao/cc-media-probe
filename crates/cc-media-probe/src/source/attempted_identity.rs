@@ -27,15 +27,13 @@ form_record! {
   /// use cc_media_probe::source::SourceEntry;
   ///
   /// fn requested(entry: &SourceEntry) -> Option<&str> {
-  ///     entry.attempted_identity()?.requested_name()
+  ///     Some(entry.attempted_identity()?.requested_name())
   /// }
   /// ```
   #[derive(Clone, Debug, PartialEq, Eq, Hash)]
   pub struct AttemptedIdentity {
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    identifier: Option<String>,
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    requested_name: Option<String>,
+    identifier: String,
+    requested_name: String,
   }
   check = AttemptedIdentity::check_form;
 }
@@ -50,11 +48,11 @@ pub(crate) fn names_a_companion(identifier: Option<&str>, name: Option<&str>) ->
 }
 
 impl AttemptedIdentity {
-  /// Whether the identity is one that a request asked for, which holds both, as the maintainer chose at the review of
-  /// plan revision 285, wherever it stands: in a source entry, in an error record and alone.
+  /// Whether the identity is one that a request asked for, which holds both, neither of them empty, as the maintainer
+  /// chose at the review of plan revision 285, wherever it stands: in a source entry, in an error record and alone.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    if names_a_companion(self.identifier(), self.requested_name()) {
+    if names_a_companion(Some(self.identifier()), Some(self.requested_name())) {
       Ok(())
     } else {
       Err(super::constants::COMPANION_IDENTITY_MESSAGE)
@@ -67,12 +65,12 @@ impl AttemptedIdentity {
   /// use cc_media_probe::source::AttemptedIdentity;
   ///
   /// fn stem(identity: &AttemptedIdentity) -> &str {
-  ///     identity.identifier().unwrap_or("")
+  ///     identity.identifier()
   /// }
   /// ```
   #[must_use]
-  pub fn identifier(&self) -> Option<&str> {
-    self.identifier.as_deref()
+  pub fn identifier(&self) -> &str {
+    &self.identifier
   }
 
   /// The name that the request carried, such as `movie.sub`.
@@ -81,12 +79,12 @@ impl AttemptedIdentity {
   /// use cc_media_probe::source::AttemptedIdentity;
   ///
   /// fn name(identity: &AttemptedIdentity) -> &str {
-  ///     identity.requested_name().unwrap_or("")
+  ///     identity.requested_name()
   /// }
   /// ```
   #[must_use]
-  pub fn requested_name(&self) -> Option<&str> {
-    self.requested_name.as_deref()
+  pub fn requested_name(&self) -> &str {
+    &self.requested_name
   }
 }
 
@@ -96,19 +94,18 @@ mod tests {
 
   impl AttemptedIdentity {
     /// The identity of a request for `requested_name` under `identifier`.
-    pub(crate) fn sample(identifier: Option<&str>, requested_name: Option<&str>) -> AttemptedIdentity {
+    pub(crate) fn sample(identifier: &str, requested_name: &str) -> AttemptedIdentity {
       AttemptedIdentity {
-        identifier: identifier.map(str::to_owned),
-        requested_name: requested_name.map(str::to_owned),
+        identifier: identifier.to_owned(),
+        requested_name: requested_name.to_owned(),
       }
     }
   }
 
   #[test]
   fn keeps_the_identifier_and_the_name() {
-    let identity = AttemptedIdentity::sample(Some("movie"), Some("movie.sub"));
-    assert_eq!(identity.identifier(), Some("movie"));
-    assert_eq!(identity.requested_name(), Some("movie.sub"));
-    assert_eq!(AttemptedIdentity::sample(None, None).identifier(), None);
+    let identity = AttemptedIdentity::sample("movie", "movie.sub");
+    assert_eq!(identity.identifier(), "movie");
+    assert_eq!(identity.requested_name(), "movie.sub");
   }
 }

@@ -55,6 +55,12 @@ impl SourceIdentifier {
   pub(crate) fn primary() -> SourceIdentifier {
     SourceIdentifier(0)
   }
+
+  /// The number of the request after that one, or the last number again behind it.
+  #[cfg(feature = "serde")]
+  pub(crate) fn next(self) -> SourceIdentifier {
+    SourceIdentifier(self.0.saturating_add(1))
+  }
 }
 
 impl fmt::Display for SourceIdentifier {

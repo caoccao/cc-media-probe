@@ -52,6 +52,8 @@ pub const UNALIGNED_END: &str = "the bits end inside a byte, after this many bit
 pub const UNKNOWN_LABEL: &str = "no element has the label";
 /// The message of a label that two elements have.
 pub const DUPLICATE_LABEL: &str = "two elements have the label";
+/// The message of a length that no Element Data Size has.
+pub const WRONG_SIZE_LENGTH: &str = "an element's size takes 1 to 8 bytes, not";
 
 /// The modulus of the two sums of an Adler-32, "the largest prime smaller than 65536" (RFC 1950 sections 2.2 and 9).
 pub const ADLER_BASE: u32 = 65_521;

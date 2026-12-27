@@ -60,23 +60,18 @@
 //! not enabled stand beside a usage that counts no companion request and no companion source opened: they have no
 //! request, and the usage counts those of the table (`crate::source::lookup_counted`; the review of revision 287). A
 //! status of a newer version is not checked, but a reason that says that lookup was off is, beside it too
-//! (`says_one_thing_of_lookup`; the review of revision 286).
+//! (`super::lookup`; the review of revision 286).
 
 use super::MediaReport;
-use super::companions::{
-  causes_not_given, companions_agree, header_companions_agree, header_requests_exist, references_lacking,
-  refuses_a_companion, says_one_thing_of_lookup, searches_began, unrequested_by_the_headers,
-};
-use super::constants::{
-  HEADER_REASONS_MESSAGE, SHORTFALL_MESSAGE, UNCOUNTED_REASON_MESSAGE, UNOPENED_COMPANION_MESSAGE,
-  UNREFERENCED_COMPANION_MESSAGE,
-};
-use super::header_reasons::{header_reasons_follow, header_reasons_not_kept, header_reasons_stopped};
-use crate::completeness::{
-  COMPANION_LOOKUP_MESSAGE, Part, Shortfall, Stated, can_have_refused_a_companion, omitted_at_least,
-};
+use super::companions::{companions_agree, header_companions_agree, header_requests_exist};
+use super::constants::{HEADER_REASONS_MESSAGE, SHORTFALL_MESSAGE, UNOPENED_COMPANION_MESSAGE};
+use super::header_reasons::{header_reasons, header_reasons_follow, header_reasons_stopped};
+use super::lookup::Beside;
+use crate::completeness::{Part, Shortfall};
 use crate::model::{Program, Protection, ProtectionDeclaration, ProtectionScope, Stream, TagSet, TargetScope};
-use crate::source::{REQUEST_REASON_MESSAGE, Requests, SourceEntry, request_reasons_not_kept, requests_agree};
+use crate::source::{
+  REQUEST_REASON_MESSAGE, SourceEntry, UNFAILED_SOURCE_MESSAGE, failures_agree, opens_explain, requests_agree,
+};
 
 /// The checks of the shortfalls that the report's records state.
 pub(super) fn check_shortfalls(report: &MediaReport) -> Result<(), &'static str> {
@@ -92,43 +87,21 @@ pub(super) fn check_shortfalls(report: &MediaReport) -> Result<(), &'static str>
     return Err(SHORTFALL_MESSAGE);
   }
   let reasons = completeness.reasons().iter().chain(record.first_reasons());
-  let requests = Requests::of(&report.sources);
-  if !requests_agree(&report.sources, reasons) || !header_requests_exist(report, &requests) {
+  if !requests_agree(&report.sources, reasons.clone()) || !header_requests_exist(report, None) {
     return Err(REQUEST_REASON_MESSAGE);
   }
-  if !searches_began(report) {
+  let of_the_headers = header_reasons(&report.streams).map(|(_, reason)| reason);
+  if !failures_agree(&report.sources, reasons, of_the_headers) {
+    return Err(UNFAILED_SOURCE_MESSAGE);
+  }
+  let beside = Beside::default();
+  if !opens_explain(&report.sources, &report.usage, &report.told_of_sources(&beside)) {
     return Err(UNOPENED_COMPANION_MESSAGE);
   }
   if !header_reasons_follow(report) {
     return Err(HEADER_REASONS_MESSAGE);
   }
-  let of_the_headers = unrequested_by_the_headers(report, &requests);
-  if !says_one_thing_of_lookup(report, &of_the_headers) {
-    return Err(COMPANION_LOOKUP_MESSAGE);
-  }
-  let references_lacking = references_lacking(report, &of_the_headers);
-  if references_lacking > record.omitted_references() {
-    return Err(UNREFERENCED_COMPANION_MESSAGE);
-  }
-  let causes = causes_not_given(report, &of_the_headers);
-  let refuses_a_companion = refuses_a_companion(report, &causes);
-  if refuses_a_companion && !can_have_refused_a_companion(completeness) {
-    return Err(SHORTFALL_MESSAGE);
-  }
-  let mut reasons = causes;
-  reasons.append(&mut request_reasons_not_kept(&report.sources, completeness));
-  reasons.append(&mut header_reasons_not_kept(report));
-  let stated = Stated {
-    reasons,
-    lacks_streams: lacks_streams(report),
-    refuses_a_companion,
-    omits_a_companion: references_lacking > 0,
-  };
-  if omitted_at_least(completeness, &stated) <= record.omitted_reasons() {
-    Ok(())
-  } else {
-    Err(UNCOUNTED_REASON_MESSAGE)
-  }
+  report.lookup_is_explained(&beside)
 }
 
 /// Whether the part has its first reason in the record, which a shortfall beside a status of a newer version needs.

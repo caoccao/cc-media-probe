@@ -25,6 +25,7 @@
 //! The review of plan revision 286 read more of them that no probe gives: an error whose identity is not that of the
 //! source that it names, and a companion's reason that names the primary input.
 
+use cc_media_probe::MediaReport;
 use cc_media_probe::completeness::PartReason;
 use cc_media_probe::error::ErrorRecord;
 use cc_media_probe::model::ExternalReference;
@@ -32,11 +33,12 @@ use cc_media_probe::source::{AttemptedIdentity, SourceEntry};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::companion_lookup::{completeness_of, refused};
 use crate::fixtures::{
   companion_source, error_record, failed_primary, failure_of, partial_report, primary_source, with, with_partial,
   with_sources, without,
 };
-use crate::later_formats;
+use crate::later_formats::{self, report_of};
 
 fn reads<Type: DeserializeOwned>(value: &Value) -> bool {
   serde_json::from_value::<Type>(value.clone()).is_ok()
@@ -109,9 +111,17 @@ fn a_request_asked_for_an_identifier_and_a_name() {
 /// source's entry keeps it, and none beside the primary input, which nothing requested.
 #[test]
 fn an_error_has_the_identity_of_the_source_that_it_names() {
-  let [first, second] = ["1", "2"].map(|identifier| companion_source(identifier, "failed"));
-  let [own, other] = [&first, &second].map(|entry| entry["attempted_identity"].clone());
-  let sources = json!([failed_primary(), first, second]);
+  let [own, other] = ["1", "2"].map(|source| companion_source(source, "opened")["attempted_identity"].clone());
+  // The source that the error names failed, and no other did.
+  let sources_of = |concerned: &str| {
+    let of_a_companion = |source| companion_source(source, if source == concerned { "failed" } else { "opened" });
+    let primary = if concerned == "0" {
+      failed_primary()
+    } else {
+      primary_source()
+    };
+    json!([primary, of_a_companion("1"), of_a_companion("2")])
+  };
   let renamed = with(own.clone(), "requested_name", json!("MOVIE_1.IDX"));
   let retold = with(own.clone(), "identifier", json!("movie"));
   for (concerned, identity, expected) in [
@@ -124,14 +134,16 @@ fn an_error_has_the_identity_of_the_source_that_it_names() {
     ("1", Some(&retold), false),
     ("2", Some(&other), true),
   ] {
+    let sources = sources_of(concerned);
     let failure = failure_of(concerned, identity, &sources);
     assert_eq!(reads::<ErrorRecord>(&failure), expected, "{concerned} {identity:?}");
     // The identity says the same whatever the kind of the error, and where its partial report holds the table.
     let newer = with(failure, "kind", json!("future_kind"));
     assert_eq!(reads::<ErrorRecord>(&newer), expected, "{concerned} {identity:?}");
     let mut partial = with_sources(partial_report("1.0"), sources.clone());
-    let cause = json!({ "part": "companions", "source_identifier": "1", "reason": { "kind": "source_failed" } });
-    partial["completeness"]["companions"] = json!("cut_short");
+    let cause = json!({ "part": "tags", "source_identifier": concerned, "reason": { "kind": "source_failed" } });
+    partial["completeness"]["tags"] = json!("incomplete");
+    partial["completeness"]["companions"] = json!("complete");
     let partial = later_formats::short_of(partial, &[cause]);
     let mut reported = with_partial(error_record("1.0"), partial);
     reported["record"] = reported["partial_report"]["completeness"]["record"].clone();
@@ -208,4 +220,32 @@ fn a_reason_names_a_source_only_where_a_request_was_made() {
     json!(0),
   );
   assert!(reads::<PartReason>(&with(cut, "source_identifier", json!("1"))));
+}
+
+/// The review of plan revision 295: two requests, each for a role of its own, asked for one companion, and a limit
+/// refused it between them. The second can have asked for it after that, wherever the table lists its entry.
+#[test]
+fn a_reference_is_that_of_the_last_request_wherever_the_table_lists_it() {
+  let first = companion_source("1", "opened");
+  let second = with(first.clone(), "identifier", json!("2"));
+  let second = with(second, "role", json!("future_role"));
+  let asked = &first["attempted_identity"];
+  let reference = json!({
+    "kind": "expected_companion", "identifier": asked["identifier"], "location": asked["requested_name"],
+  });
+  let read_out_of =
+    |source: &str| json!({ "part": "tags", "source_identifier": source, "reason": { "kind": "truncated_input" } });
+  for (source, expected) in [("1", true), ("2", false)] {
+    let mut report = report_of("dvd_video");
+    report["completeness"] = completeness_of("cut_short", &[refused("working_memory")]);
+    let completeness = &mut report["completeness"];
+    completeness["tags"] = json!("incomplete");
+    completeness["reasons"] = json!([read_out_of(source), refused("working_memory")]);
+    completeness["record"]["first_reasons"] = completeness["reasons"].clone();
+    report["external_references"] = json!([reference]);
+    for entries in [[&first, &second], [&second, &first]] {
+      let report = with_sources(report.clone(), json!([primary_source(), entries[0], entries[1]]));
+      assert_eq!(reads::<MediaReport>(&report), expected, "{source} {entries:?}");
+    }
+  }
 }

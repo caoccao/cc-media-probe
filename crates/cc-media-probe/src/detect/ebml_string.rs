@@ -21,7 +21,7 @@
 //! of the proposal read a `DocType` "webm" followed by a null octet and another byte not match, where both compared
 //! every byte after the name with a null octet.
 
-use super::constants::containers::NULL_OCTET;
+use crate::utilities::ebml::NULL_OCTET;
 
 /// The bytes of a string element of `length` bytes that decide whether its value is `wanted`: those of `wanted`, and
 /// the byte after them, which ends the value where it is a null octet; the bytes after that one are ignored.

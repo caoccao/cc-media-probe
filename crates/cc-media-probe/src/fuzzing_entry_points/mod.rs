@@ -32,12 +32,14 @@
 //! targets by name with `run`, the encoding of a seed, the targets of detection and of the full public probe, and the
 //! configuration of the build, which the seed check and the binaries of `fuzz/` use. Plan Phase 4, task 1, adds the
 //! FLAC codec's target, the caller of the FLAC codec header's parser, mapping and details until a container of the
-//! published build carries them, as the maintainer chose on 2026-12-10.
+//! published build carries them, as the maintainer chose on 2026-12-10. Plan Phase 5, part 5a, adds the EBML target,
+//! the caller of Matroska's EBML layer and schema until the walk of part 5b reads through them.
 
 mod assembled;
 mod audio;
 mod configuration;
 mod constants;
+mod ebml;
 mod encoding;
 mod flac_codec;
 mod id3v2_skip;
@@ -59,6 +61,7 @@ mod video;
 pub use audio::{aac_codec, ac3_codec, ac4_codec, alac, dts_codec, mpeg_audio_codec, opus, pcm, truehd_codec, vorbis};
 pub use configuration::{Configuration, configuration};
 pub use constants::MAXIMUM_INPUT_LENGTH;
+pub use ebml::ebml;
 pub use flac_codec::flac_codec;
 pub use id3v2_skip::id3v2_skip;
 pub use image::image_header;

@@ -41,7 +41,7 @@ use crate::completeness::Reason;
 ///             println!("  not opened: {}", reason.kind().as_str());
 ///         }
 ///         if let Some(identity) = entry.attempted_identity() {
-///             println!("  requested {:?}", identity.requested_name());
+///             println!("  requested {}", identity.requested_name());
 ///         }
 ///         if let Some(original) = entry.alias_of() {
 ///             println!("  the same source as {original}");
@@ -112,6 +112,17 @@ impl SourceEntry {
     self.path.as_ref()
   }
 
+  /// The same entry of an outcome of a newer version with that one and that reason instead, as this version would have
+  /// written it, but for its alias, which no such entry of this version has. What that says, only the newer version
+  /// knows (`read_through`): the source can have given what was read of it through the other one, as the review of plan
+  /// revision 300 asked, which found an error refused whose alias had been damaged and had failed.
+  #[cfg(feature = "serde")]
+  pub(crate) fn that_ended(&self, outcome: SourceOutcome, reason: Option<Reason>) -> SourceEntry {
+    let mut entry = self.clone();
+    (entry.outcome, entry.reason) = (outcome, reason);
+    entry
+  }
+
   /// Whether the source is a companion, which a request asked for, and not the primary input.
   #[cfg(feature = "serde")]
   pub(crate) fn was_requested(&self) -> bool {
@@ -125,14 +136,50 @@ impl SourceEntry {
     super::constants::REFUSED_OUTCOMES.contains(&self.outcome)
   }
 
+  /// Whether the source failed, which ended the probe (R19).
+  #[cfg(feature = "serde")]
+  pub(crate) fn has_failed(&self) -> bool {
+    matches!(self.outcome, SourceOutcome::Failed)
+  }
+
+  /// Whether the outcome is one of a newer version, so that only that version knows what became of the source.
+  #[cfg(feature = "serde")]
+  pub(crate) fn is_of_a_newer_outcome(&self) -> bool {
+    matches!(self.outcome, SourceOutcome::Unrecognized(_))
+  }
+
+  /// The reason for which the request gave no companion, where its outcome is one that this version knows. What a
+  /// reason beside another says, only its version knows (the review of plan revision 297).
+  #[cfg(feature = "serde")]
+  pub(crate) fn answer(&self) -> Option<&Reason> {
+    self.reason().filter(|_| !self.is_of_a_newer_outcome())
+  }
+
+  /// Whether the request can have given no companion, by an entry whose outcome is one of a newer version: it gave no
+  /// byte, and no source was found to be that of an earlier request (the review of plan revision 297).
+  #[cfg(feature = "serde")]
+  pub(crate) fn can_have_given_none(&self) -> bool {
+    self.was_requested() && self.is_of_a_newer_outcome() && !self.gave_bytes() && self.alias_of.is_none()
+  }
+
+  /// The source through which this one is read, where it is an alias, which was opened in this version. What an alias
+  /// of an outcome of a newer version is, only that version knows (`json-output.md` section 7.14; the review of plan
+  /// revision 293), whatever became of it (`that_ended`).
+  #[cfg(feature = "serde")]
+  pub(crate) fn read_through(&self) -> Option<SourceIdentifier> {
+    self.alias_of.filter(|_| matches!(self.outcome, SourceOutcome::Opened))
+  }
+
   /// Whether the companion was requested and not opened for a cause that this version knows, by its kind and its limit.
   #[cfg(feature = "serde")]
   pub(crate) fn was_refused_for_a_known_cause(&self) -> bool {
     self.was_refused() && !self.reason.as_ref().is_some_and(Reason::is_newer)
   }
 
-  /// Whether the companion was opened, whether or not it failed later, or has an outcome that only a newer version
-  /// knows, so that a header's search can have begun in it (`api.md` section 5.4).
+  /// Whether the companion was opened to be read, whether or not it failed later, or has an outcome that only a newer
+  /// version knows, so that a header's search can have begun in it (`api.md` section 5.4). A source that was closed
+  /// again for its identity token was opened and counted, and no search began in it (plan section 7.7; the review of
+  /// plan revision 288).
   #[cfg(feature = "serde")]
   pub(crate) fn was_opened(&self) -> bool {
     let opened = matches!(
@@ -142,14 +189,73 @@ impl SourceEntry {
     self.was_requested() && opened
   }
 
-  /// Whether the resolver can have found the companion's source, which is then opened and counted among the sources
-  /// opened (plan section 7.7), though it was not read: one whose identity token the working memory could not hold was
-  /// closed again (`api.md` section 13), and what a newer reason says, only its version knows.
+  /// Whether the entry tells that the companion's source was opened, which counts among the sources opened whatever
+  /// became of it (plan section 7.7), as the maintainer chose at the review of plan revision 288: that of a companion
+  /// which was opened, an alias too, which gave a byte, whatever its outcome (the review of revision 298, which read
+  /// one of a newer version that no count had), or whose identity token the working memory could not hold, so that it
+  /// was closed again (`api.md` section 13). What a reason of a newer kind says, whatever limit it names, only its
+  /// version knows (the review of revision 289).
+  #[cfg(feature = "serde")]
+  pub(crate) fn is_known_to_have_opened(&self) -> bool {
+    let opened = match self.outcome {
+      SourceOutcome::Opened => true,
+      SourceOutcome::LimitReached => self
+        .reason
+        .as_ref()
+        .filter(|reason| !reason.is_newer())
+        .is_some_and(|reason| reason.limit() == Some(&crate::Limit::WorkingMemory)),
+      _ => false,
+    };
+    self.was_requested() && (opened || self.gave_bytes())
+  }
+
+  /// Whether the companion's source was opened or can have been: one that failed and gave no byte failed at its opening
+  /// or later, and what an outcome of a newer version says, and a reason of one beside `limit_reached`, only its
+  /// version knows. One that is `not_found` or `declined` was not opened, whatever its reason (the review of plan
+  /// revision 291).
   #[cfg(feature = "serde")]
   pub(crate) fn can_have_opened(&self) -> bool {
-    let closed_again = |reason: &Reason| reason.is_newer() || reason.limit() == Some(&crate::Limit::WorkingMemory);
-    let limited = matches!(self.outcome, SourceOutcome::LimitReached);
-    self.was_opened() || (limited && self.reason.as_ref().is_some_and(closed_again))
+    self.is_known_to_have_opened() || self.was_opened() || self.was_limited_for_a_newer_cause()
+  }
+
+  /// Whether something of the companion's source can have been read: it was opened for that or can have been, and what
+  /// a reason of a newer version says of one that a limit stopped, only its version knows.
+  #[cfg(feature = "serde")]
+  pub(crate) fn can_have_been_read(&self) -> bool {
+    self.was_opened() || self.was_limited_for_a_newer_cause()
+  }
+
+  /// Whether a limit stopped the companion for a reason of a newer kind, or one that names a limit of a newer version.
+  #[cfg(feature = "serde")]
+  fn was_limited_for_a_newer_cause(&self) -> bool {
+    matches!(self.outcome, SourceOutcome::LimitReached) && self.reason.as_ref().is_some_and(Reason::is_newer)
+  }
+
+  /// Whether the two say the same of their sources, apart from which these are, as far as this version knows: it reads
+  /// no outcome of a newer one and no reason beside it, and how many bytes a source gave only the usage counts.
+  #[cfg(feature = "serde")]
+  pub(super) fn says_the_same_as(&self, other: &SourceEntry) -> bool {
+    let ending = |entry: &SourceEntry| {
+      let is_known = !entry.is_of_a_newer_outcome();
+      is_known.then(|| (entry.outcome.clone(), entry.reason.as_ref().map(Reason::without_detail)))
+    };
+    let gave = |entry: &SourceEntry| entry.bytes_given().map(|bytes| bytes > 0);
+    self.alias_of == other.alias_of && gave(self) == gave(other) && ending(self) == ending(other)
+  }
+
+  /// Whether a byte was read from the source.
+  #[cfg(feature = "serde")]
+  pub(crate) fn gave_bytes(&self) -> bool {
+    self.bytes_read.is_some_and(|bytes| bytes > 0)
+  }
+
+  /// The bytes that the source gave, where the entry tells it: none for one that was not opened, or closed again before
+  /// it was read, whether or not the entry says so (`check_entry`; the review of plan revision 294), and otherwise what
+  /// it says.
+  #[cfg(feature = "serde")]
+  pub(crate) fn bytes_given(&self) -> Option<u64> {
+    let was_never_read = self.was_requested() && !self.can_have_been_read();
+    if was_never_read { Some(0) } else { self.bytes_read }
   }
 }
 
@@ -238,10 +344,12 @@ impl TryFrom<SourceEntryForm> for SourceEntry {
 /// have no reason; and a companion that was not opened has the reason of its outcome, `companion_not_found`,
 /// `companion_declined` or `companion_limited`, or a reason of a newer kind. The outcome of a newer version is not
 /// checked. As the maintainer chose at the seventh review of that part, the `companion_limited` of an entry, whose
-/// request was made, names a limit that can stop a companion after its request (`Reason::fits_the_request`).
+/// request was made, names a limit that can stop a companion after its request (`Reason::fits_the_request`). A source
+/// that was not opened, or was closed again before it was read, gave no bytes (plan section 7.7), and neither did an
+/// alias, unless its outcome is one of a newer version.
 #[cfg(feature = "serde")]
 fn check_entry(entry: &SourceEntry) -> Result<(), &'static str> {
-  use super::constants::{SOURCE_IDENTITY_MESSAGE, SOURCE_REASON_MESSAGE};
+  use super::constants::{SOURCE_IDENTITY_MESSAGE, SOURCE_REASON_MESSAGE, UNREAD_SOURCE_MESSAGE};
   use crate::completeness::ReasonKind;
   let primary = matches!(entry.role, SourceRole::Primary);
   let alias_fits = entry.alias_of.is_none_or(|first| {
@@ -250,6 +358,10 @@ fn check_entry(entry: &SourceEntry) -> Result<(), &'static str> {
   let identity_fits = primary == entry.attempted_identity.is_none();
   if primary != (entry.identifier.value() == 0) || !identity_fits || !alias_fits {
     return Err(SOURCE_IDENTITY_MESSAGE);
+  }
+  let was_read = entry.read_through().is_none() && (primary || entry.can_have_been_read());
+  if entry.gave_bytes() && !was_read {
+    return Err(UNREAD_SOURCE_MESSAGE);
   }
   let expected = match entry.outcome {
     SourceOutcome::Opened | SourceOutcome::Failed => None,
@@ -316,6 +428,14 @@ mod tests {
       }
     }
 
+    /// The entry of the primary input, opened, which gave that many bytes.
+    pub(crate) fn sample_of(bytes: u64) -> SourceEntry {
+      SourceEntry {
+        bytes_read: Some(bytes),
+        ..SourceEntry::sample()
+      }
+    }
+
     /// The entry of the primary input, which failed after 4096 bytes, as the partial data of a source failure names
     /// it (`api.md` section 10.1).
     pub(crate) fn failed_primary() -> SourceEntry {
@@ -331,7 +451,7 @@ mod tests {
       SourceEntry {
         identifier: SourceIdentifier::sample(1),
         role: SourceRole::Unrecognized(UnrecognizedValue::sample("vob_sub_data")),
-        attempted_identity: Some(AttemptedIdentity::sample(Some("movie"), Some("movie.sub"))),
+        attempted_identity: Some(AttemptedIdentity::sample("movie", "movie.sub")),
         outcome: SourceOutcome::Failed,
         bytes_read: Some(2_048),
         path: None,
@@ -357,7 +477,7 @@ mod tests {
   fn describes_a_companion_that_was_not_found() {
     let entry = SourceEntry {
       identifier: SourceIdentifier::sample(1),
-      attempted_identity: Some(AttemptedIdentity::sample(Some("movie"), Some("movie.sub"))),
+      attempted_identity: Some(AttemptedIdentity::sample("movie", "movie.sub")),
       outcome: SourceOutcome::NotFound,
       reason: Some(Reason::sample(ReasonKind::CompanionNotFound)),
       bytes_read: None,
@@ -366,7 +486,7 @@ mod tests {
       ..SourceEntry::sample()
     };
     assert_eq!(
-      entry.attempted_identity().and_then(AttemptedIdentity::requested_name),
+      entry.attempted_identity().map(AttemptedIdentity::requested_name),
       Some("movie.sub")
     );
     assert_eq!(entry.reason().map(Reason::kind), Some(&ReasonKind::CompanionNotFound));

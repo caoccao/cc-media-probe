@@ -303,10 +303,19 @@ impl Reason {
 
   /// A reason of the kind `LimitExhausted` that names this limit.
   pub(crate) fn exhausted(limit: Limit) -> Reason {
-    Reason {
-      limit: Some(limit),
-      ..Reason::of_kind(ReasonKind::LimitExhausted)
-    }
+    Reason::of_kind(ReasonKind::LimitExhausted).naming(limit)
+  }
+
+  /// A reason of the kind `CompanionLimited` that names this limit.
+  #[cfg(feature = "serde")]
+  pub(crate) fn limited(limit: Limit) -> Reason {
+    Reason::of_kind(ReasonKind::CompanionLimited).naming(limit)
+  }
+
+  /// The reason with this limit.
+  fn naming(mut self, limit: Limit) -> Reason {
+    self.limit = Some(limit);
+    self
   }
 
   /// A reason of the kind `FeatureDisabled` that names this feature, which enabling would read what fell short. In

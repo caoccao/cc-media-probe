@@ -224,6 +224,24 @@ fn an_alias_was_opened_again_for_a_source_that_was_open() {
     companion("2", Some("1")),
   ]);
   assert!(!reads(&unfound), "{unfound}");
+  // What an alias of a newer outcome says of that source, only its version knows, and it can have bytes of its own, as
+  // the review of plan revision 293 asked. It names an earlier source that is no alias all the same.
+  let newer = |first: &str| {
+    let mut alias = with_outcome(companion("2", Some(first)), "future_outcome");
+    alias["bytes_read"] = json!(1);
+    alias
+  };
+  let counting = |mut report: Value| {
+    report["usage"]["bytes_read"] = json!(1);
+    report
+  };
+  let missing = || not_found(companion("1", None));
+  assert!(reads(&counting(cut(vec![primary_source(), missing(), newer("1")]))));
+  assert!(!reads(&counting(sourced(vec![
+    primary_source(),
+    companion("1", Some("0")),
+    newer("1")
+  ]))));
   // An alias that was never opened.
   assert!(!reads(&cut(vec![
     primary_source(),

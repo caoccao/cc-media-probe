@@ -49,7 +49,7 @@ fn reads_error(error: &Value) -> bool {
 }
 
 /// A completeness whose companions have that status, with their reason where lookup was off, and with those limits
-/// exhausted and paired with no part.
+/// exhausted, which only the companions can have met.
 fn companions(status: &str, limits: &[&str]) -> Value {
   let mut companions = with(completeness(), "companions", json!(status));
   if status == "not_enabled" {
@@ -58,6 +58,10 @@ fn companions(status: &str, limits: &[&str]) -> Value {
     companions["record"]["first_reasons"] = json!([off]);
   }
   companions["record"]["exhausted"] = limits.iter().map(|limit| json!(limit)).collect();
+  companions["record"]["first_stopped"] = limits
+    .iter()
+    .map(|limit| json!({ "limit": limit, "part": "companions" }))
+    .collect();
   companions
 }
 
@@ -67,7 +71,7 @@ fn companions(status: &str, limits: &[&str]) -> Value {
 fn ended(kind: &str, limit: &str) -> Value {
   let mut error = without(without(error_record("1.0"), "source_failure_kind"), "source_identifier");
   error["kind"] = json!(kind);
-  error["record"]["exhausted"] = json!([limit]);
+  error["record"] = exhausting(limit);
   match kind {
     "format_not_determined" => {
       error["candidates"] = json!([{ "format": "matroska", "confidence": 60, "state": "not_checkable" }]);
@@ -79,6 +83,24 @@ fn ended(kind: &str, limit: &str) -> Value {
     _ => {}
   }
   error
+}
+
+/// A record of that limit alone, exhausted. The stream limit is so only where it stopped discovery and refused a
+/// declaration (the reviews of plan revisions 281 and 283), and those of lookup where they stopped the companions (that
+/// of revision 292), the others here without a part that they stopped.
+fn exhausting(limit: &str) -> Value {
+  let mut record = with(record(), "exhausted", json!([limit]));
+  let (part, kind) = match limit {
+    "streams" => ("discovery", "limit_exhausted"),
+    "companion_requests" | "sources_opened" => ("companions", "companion_limited"),
+    _ => return record,
+  };
+  record["first_stopped"] = json!([{ "limit": limit, "part": part }]);
+  record["first_reasons"] = json!([{ "part": part, "reason": { "kind": kind, "limit": limit } }]);
+  if limit == "streams" {
+    record["omitted_declarations"] = json!("1");
+  }
+  record
 }
 
 /// The error record of a primary file that could not be opened, with that record.
@@ -101,11 +123,35 @@ fn companions_that_never_ran_exhaust_no_companion_counter() {
       assert!(!reads_completeness(&companions(status, &[limit])), "{status} {limit}");
     }
   }
-  for status in ["complete", "future_status"] {
-    assert!(
-      reads_completeness(&companions(status, &["companion_requests", "sources_opened"])),
-      "{status}"
-    );
+  // Each is exhausted where it refused a companion or a resolver answered with it, so the companions have a reason, and
+  // the limit its pair, as the review of plan revision 292 asked, which read one exhausted beside complete companions.
+  for limit in ["companion_requests", "sources_opened"] {
+    let refused = json!({ "part": "companions", "reason": { "kind": "companion_limited", "limit": limit } });
+    for status in ["cut_short", "future_status", "complete"] {
+      let mut stopped = companions(status, &[limit]);
+      assert!(!reads_completeness(&stopped), "{status} {limit}");
+      stopped["reasons"] = json!([refused]);
+      stopped["record"]["first_reasons"] = json!([refused]);
+      assert_eq!(reads_completeness(&stopped), status != "complete", "{status} {limit}");
+      stopped["record"]["first_stopped"] = json!([]);
+      assert!(!reads_completeness(&stopped), "{status} {limit}");
+      // Another part of a newer version met the limit first, and the companions have their reason all the same.
+      stopped["record"]["first_stopped"] = json!([{ "limit": limit, "part": "future_part" }]);
+      let newer = json!({ "part": "future_part", "reason": refused["reason"] });
+      stopped["record"]["first_reasons"]
+        .as_array_mut()
+        .unwrap()
+        .push(newer.clone());
+      stopped["reasons"].as_array_mut().unwrap().push(newer.clone());
+      assert_eq!(reads_completeness(&stopped), status != "complete", "{status} {limit}");
+      let other = json!({ "part": "companions", "source_identifier": "1", "reason": { "kind": "truncated_input" } });
+      stopped["reasons"] = json!([other, newer]);
+      stopped["record"]["first_reasons"] = json!([other, newer]);
+      assert!(!reads_completeness(&stopped), "{status} {limit}");
+      stopped["record"]["exhausted"] = json!(["retained_data", limit]);
+      stopped["record"]["omitted_reasons"] = json!("1");
+      assert_eq!(reads_completeness(&stopped), status != "complete", "{status} {limit}");
+    }
   }
   let mut report = crate::fixtures::report("1.0");
   report["completeness"] = companions("not_applicable", &["companion_requests"]);
@@ -126,18 +172,6 @@ fn a_probe_that_ended_at_detection_exhausts_no_counter_of_a_later_activity() {
 
 #[test]
 fn a_probe_that_failed_before_detection_found_a_format_exhausts_no_counter_of_a_later_activity() {
-  // The stream limit is exhausted only where it stopped discovery and refused a declaration (the reviews of plan
-  // revisions 281 and 283), the others here without a part that they stopped.
-  let exhausting = |limit: &str| {
-    let mut record = with(record(), "exhausted", json!([limit]));
-    if limit == "streams" {
-      let refused = json!({ "kind": "limit_exhausted", "limit": limit });
-      record["first_stopped"] = json!([{ "limit": limit, "part": "discovery" }]);
-      record["first_reasons"] = json!([{ "part": "discovery", "reason": refused }]);
-      record["omitted_declarations"] = json!("1");
-    }
-    record
-  };
   // The seventh review's case: the stream limit exhausted beside a primary file that could not be opened.
   for limit in LATER_LIMITS {
     assert!(!reads_error(&failed(exhausting(limit))), "{limit}");
@@ -192,13 +226,17 @@ fn a_disabled_feature_or_a_probe_stopped_before_its_inventory_ran_its_prober() {
     error["kind"] = json!(kind);
     error["format"] = json!("matroska");
     error["reason"] = reason.clone();
-    error["record"] = with(
-      record(),
-      "first_reasons",
-      json!([{ "part": "discovery", "reason": reason }]),
-    );
+    let refused = json!({ "kind": "companion_limited", "limit": "companion_requests" });
+    let first = [
+      json!({ "part": "discovery", "reason": reason }),
+      json!({ "part": "companions", "reason": refused }),
+    ];
+    error["record"] = with(record(), "first_reasons", json!(first));
     error["record"]["exhausted"] = json!(["streams", "companion_requests"]);
-    error["record"]["first_stopped"] = json!([{ "limit": "streams", "part": "discovery" }]);
+    error["record"]["first_stopped"] = json!([
+      { "limit": "streams", "part": "discovery" },
+      { "limit": "companion_requests", "part": "companions" },
+    ]);
     error["record"]["omitted_declarations"] = json!("1");
     assert!(reads_error(&error), "{kind}");
   }

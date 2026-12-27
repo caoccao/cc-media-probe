@@ -31,7 +31,7 @@
 
 use cc_media_probe::completeness::{CompanionStatus, Completeness, HeaderState, Part, PartReason};
 use cc_media_probe::model::ExternalReference;
-use cc_media_probe::source::SourceEntry;
+use cc_media_probe::source::{AttemptedIdentity, SourceEntry};
 use serde_json::{Value, json};
 
 use crate::ac3::syncframe;
@@ -204,7 +204,7 @@ fn companions_that_were_requested_have_a_reason_each() {
   assert_eq!(serde_json::to_value(&read).unwrap(), report);
   // The two files of one title set are two keys, so that the second is no answer of the first's again.
   let asked = read.sources().iter().filter_map(SourceEntry::attempted_identity);
-  let identifiers: Vec<_> = asked.filter_map(|identity| identity.identifier()).collect();
+  let identifiers: Vec<_> = asked.map(AttemptedIdentity::identifier).collect();
   assert_eq!(identifiers, ["01_1", "01_2"]);
   // Without its source it is another reason, which stands for no request.
   report["completeness"]["reasons"][2] = without(reason, "source_identifier");

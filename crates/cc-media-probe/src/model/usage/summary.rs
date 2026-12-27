@@ -135,6 +135,30 @@ impl Usage {
     self.charges_no_lookup() && self.retained_payloads == 0
   }
 
+  /// Whether an error can have this usage beside a partial report of the usage `reported`, as the maintainer chose at
+  /// the review of plan revision 288, which read an error that counted another number of sources opened than its
+  /// partial report. No counter ever falls, so none is below the report's, and both count the companions of one source
+  /// table, so those are equal.
+  #[cfg(feature = "serde")]
+  pub(crate) fn can_follow(&self, reported: &Usage) -> bool {
+    let rising = |usage: &Usage| {
+      [
+        usage.bytes_read,
+        usage.peak_working_memory,
+        usage.retained_data,
+        usage.retained_payloads,
+        usage.decompressed_output,
+        usage.work_units,
+      ]
+    };
+    let companions = |usage: &Usage| (usage.companion_requests, usage.sources_opened);
+    companions(self) == companions(reported)
+      && rising(reported)
+        .into_iter()
+        .zip(rising(self))
+        .all(|(before, after)| before <= after)
+  }
+
   /// The usage of a probe that read nothing and held nothing.
   pub(crate) fn unused() -> Usage {
     Usage {

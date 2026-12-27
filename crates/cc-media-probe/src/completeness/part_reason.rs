@@ -105,12 +105,18 @@ impl PartReason {
   /// reason names no source, as the review of plan revision 285 asked, which read one that did and so asked for no
   /// external reference. The source that a companion's reason names is never the primary input, which nothing requested
   /// (section 6.15; that of revision 286). And a companion that was not read gives the companions one reason, which
-  /// names no stream (section 13).
+  /// names no stream (section 13). Every other reason of the companions that names a stream is that of a header in a
+  /// companion that was opened (section 5.4), so it names no primary input either: a header there is discovery's or the
+  /// headers' own (the review of revision 300). What a reason of a newer version says, only its version knows.
   ///
   /// As the maintainer chose at the seventh review of that part, which read the companion requests paired with the
   /// tags and a companion refused before its request by the stream limit, a limit that the reason names can stop its
   /// part (`Limit::can_stop`), and a `companion_limited` names a limit that can stop a companion before its request,
   /// or after it where it names its source (`Reason::fits_the_request`).
+  ///
+  /// The two limits that only companion lookup charges refuse a companion and stop nothing else (`api.md` section 13),
+  /// so only a `companion_limited` names one against a part of this version, as the wider search over the courses of
+  /// lookup found, which read a `limit_exhausted` of one that no probe records.
   ///
   /// As the review of plan revision 281 asked, a reason of discovery that names a stream never says that streams are
   /// missing, so it is none of those that speak of the whole input or of a declaration refused
@@ -130,7 +136,9 @@ impl PartReason {
       _ => true,
     };
     let names_the_input = self.source_identifier == Some(SourceIdentifier::primary());
-    if self.reason.is_a_companions() && (names_the_input || !in_place || !names_its_source) {
+    let is_of_a_header = self.part == Part::Companions && self.stream.is_some() && !self.reason.is_newer();
+    let is_misplaced = self.reason.is_a_companions() && (!in_place || !names_its_source);
+    if is_misplaced || (names_the_input && (self.reason.is_a_companions() || is_of_a_header)) {
       return Err(super::constants::COMPANION_REASON_MESSAGE);
     }
     if !self.reason.can_stop(&self.part) {
@@ -139,7 +147,10 @@ impl PartReason {
     if self.part == Part::Discovery && self.stream.is_some() && self.reason.is_of_no_stream() {
       return Err(super::constants::STREAMLESS_REASON_MESSAGE);
     }
-    if self.reason.fits_the_request(self.source_identifier.is_some()) {
+    let refuses = |limit: &crate::Limit| super::constants::LASTING_LIMITS.contains(limit);
+    let is_known = !matches!(self.part, Part::Unrecognized(_));
+    let stops_with_lookup = is_known && self.reason.exhausted_limit().is_some_and(refuses);
+    if !stops_with_lookup && self.reason.fits_the_request(self.source_identifier.is_some()) {
       Ok(())
     } else {
       Err(super::constants::COMPANION_LIMIT_MESSAGE)

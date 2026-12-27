@@ -352,7 +352,7 @@ mod tests {
     let record = ErrorRecord::from(Error::failed_companion());
     assert_eq!(record.source_identifier(), Some(SourceIdentifier::sample(1)));
     assert_eq!(
-      record.attempted_identity().and_then(AttemptedIdentity::identifier),
+      record.attempted_identity().map(AttemptedIdentity::identifier),
       Some("movie")
     );
     assert_eq!(record.source_failure_kind(), Some("unexpected_eof"));

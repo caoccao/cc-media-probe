@@ -19076,7 +19076,7 @@ A fifth, the codes that no approved source gives, stood in this log alone since 
 
 ## 2026-12-24 — Phase 4: the summary for G4.1
 
-The phase gate asks for this summary (plan section 1.2). Every condition of G4.1 is met but one: a CI run that is green in every job. The gate stays open until the maintainer's decision. The review of the plan at revision 284 held it on two findings too, which revision 285 fixes; the review of that revision raised none for this gate (below).
+The phase gate asks for this summary (plan section 1.2). Every condition of G4.1 is met, the CI run as section 9.8 counts it. The gate stays open until the maintainer's decision. The review of the plan at revision 284 held it on two findings too, which revision 285 fixes; the review of that revision raised none for this gate (below).
 
 | Condition | State |
 |---|---|
@@ -19085,7 +19085,7 @@ The phase gate asks for this summary (plan section 1.2). Every condition of G4.1
 | The 30-minute fuzz runs of every target of the phase (section 9.5) | Done: [run 51659894303](https://github.com/caoccao/cc-media-probe/actions/runs/51659894303) on `f4dedf4`, no failure |
 | The errata and the pinned drafts (section 5.3) | Compared on 2026-12-24, nothing to change |
 | Coverage above 90% for both published crates and every area (R28) | Met: the lowest area is at 98.22% |
-| One CI run that is green in every job (section 9.8) | **Not met** for revisions 285 to 288, which no run has seen. [Run 51821401269](https://github.com/caoccao/cc-media-probe/actions/runs/51821401269) on `eec83f1`, revision 284, passed 24 of its 25 jobs, and the other one, `general` on macOS, never got a runner. Before it, [run 51657230794](https://github.com/caoccao/cc-media-probe/actions/runs/51657230794) on `f4dedf4` passed 22 of its 25 jobs. The other three, on macOS, `general`, `without-zlib` and the tests on current stable, never got a runner. No job that started failed |
+| One CI run that is green in every job (section 9.8) | Met on `f50a066`, revision 288, as section 9.8 counts it: [run 51843357746](https://github.com/caoccao/cc-media-probe/actions/runs/51843357746) passed 24 of its 25 jobs, and the other one, `tests` on macOS, never got a runner; that whole check group passed on the maintainer's Mac on the same sources (below, at the CI run on `f50a066`). Before it, [run 51821401269](https://github.com/caoccao/cc-media-probe/actions/runs/51821401269) on `eec83f1`, revision 284, passed 24 of its 25 jobs, and the other one, `general` on macOS, never got a runner; and [run 51657230794](https://github.com/caoccao/cc-media-probe/actions/runs/51657230794) on `f4dedf4` passed 22 of its 25 jobs. The other three, on macOS, `general`, `without-zlib` and the tests on current stable, never got a runner. No job that started failed |
 
 **Built.** The headers of every codec row that section 4.3 assigns to the phase, each with typed details, a mapping to the normalized fields, a serialized form, fixtures and a fuzz target: H.264, H.265, H.266, AV1, VP9, VP8, MPEG-1 and MPEG-2 video, Motion JPEG, ProRes, DV and FFV1; AAC, MPEG audio, AC-3, E-AC-3, AC-4, DTS, TrueHD, FLAC, Opus, Vorbis, ALAC and PCM; 3GPP timed text, WebVTT, VobSub, PGS and DVB subtitles; and the image headers of JPEG, PNG, GIF, BMP and WebP. The codec registry has six namespaces, and `Codec` names the codecs of `0.1.0`. No published build calls a parser yet: each joins it with the first container that carries it, from Phase 5 on. The phase took 27 commits, from `af33851` to `f4dedf4`, and the plan's revisions 161 to 279.
 
@@ -19476,3 +19476,614 @@ The maintainer reviewed the staged changes of revisions 285 to 287 and found six
 
 - The maintainer's review of revision 288, and the commit of revisions 285 to 288.
 - G4.1: one CI run that is green in every job on that commit, as section 9.8 counts it.
+
+## 2026-12-25 — Phase 4: the CI run of G4.1 on `f50a066`, revision 288
+
+Revisions 285 to 288 are one commit, `f50a066`, pushed to `main` at the maintainer's request.
+
+**The run.** [Run 51843357746](https://github.com/caoccao/cc-media-probe/actions/runs/51843357746) passed 24 of its 25 jobs: every job on Linux and on Windows, and on macOS the check groups `general`, `without-zlib` and `coverage` and the tests on current stable. GitHub canceled the other one, `tests` on macOS, after 18 minutes without a runner and without a step, so GitHub marks the run as failed. No job that started failed.
+
+**The job without a runner.** Section 9.8 counts it as passed at a phase gate where its checks pass on the maintainer's Mac on the same sources. `node scripts/check.ts tests` ran there on the unchanged checkout of `f50a066`, the release build under the guard: 3,742 tests, none failed and none ignored, in 467 seconds at a peak of 2.9 GB. The same group ran 3,742 tests on Linux in CI. No job was run again.
+
+**What was left to CI at revision 288** has passed there: the tests without `zlib`, 3,283 on Linux and on macOS and 3,281 on Windows; the lints and the group `tests` on Windows, 3,733 tests; the documentation examples of every module; and the coverage, whose lowest area is `utilities/` at 98.22% on each system.
+
+| Coverage of lines on `f50a066` | Linux and macOS | Windows |
+|---|---|---|
+| `cc-media-probe` | 98.54% | 98.53% |
+| `cc-media-probe-cli` | 97.54% | 97.54% |
+
+The areas stand as the summary for G4.1 gives them. The commit changes no codec parser, no detection rule and no input source, so the fuzz runs on `f4dedf4` saw the parsers as they are.
+
+**Open.**
+
+- The maintainer's review of revision 288.
+- G4.1: the maintainer's decision. Every condition is met.
+
+## 2026-12-26 — G4.1 Phase gate [CONFIRM]
+
+**Approved for revision 288 at `f50a066`. Phase 4 is complete and Phase 5 may begin.** The maintainer approved the overall plan at the same revision. No approved gate is reopened and no standing gate is raised.
+
+| Requirement | Result |
+|---|---|
+| Tasks 1 to 10 of Phase 4 | Approved |
+| The test of the registry and the scope of MLP, which held the gate at revision 284 | Resolved |
+| The 30-minute fuzz runs of all 35 targets | Passed, [run 51659894303](https://github.com/caoccao/cc-media-probe/actions/runs/51659894303) |
+| The refresh of the specifications and the crate names | Accepted |
+| Coverage | Passed, the lowest area at 98.22% |
+| CI on `f50a066` | Passed as section 9.8 counts it, [run 51843357746](https://github.com/caoccao/cc-media-probe/actions/runs/51843357746): the 24 jobs that started passed |
+
+The maintainer's reviewer ran the test group of the job that never got a runner on the same commit too, with the same result: 3,742 tests, none failed and none ignored. Its first builds met a memory guard, and the whole run passed with the incremental release output there. The remaining implementation choices of revisions 285 to 288 are accepted, subject to the findings below, which are all for later gates.
+
+## 2026-12-26 — The maintainer's review of the plan at revision 288, fixed at revision 289
+
+The review that approved G4.1 has six findings, four of priority 2. All six hold. Three choices went to the maintainer, with the delivery of Phase 5 as a fourth question.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2, G5.2) | Phase 5, task 4, took an empty read at a segment's declared end for the end of the input. A positional source without a stated length can end anywhere before it, since the clusters are skipped by their sizes. And nothing said whether `further_segments()` lists every later segment | The segment is the whole input only where the source states a length that ends there, or where the byte before the declared end was delivered too. An input that ends before it is truncated, and a limit that refuses the read is named. The list holds the segments observed and promises no more (Phase 5, tasks 4 and 14 and tests; `api.md` section 11.4) |
+| 2 (priority 2, G8.1) | Section 7.7 counted a source that was closed again for its identity token as opened, and section 8.3 had every open begin the search for a header, while the reader refuses such a header where it is `not_found_within_budget` | The reader was right. An open counts whether or not a search begins, and a source closed again for its token begins none, so that the header is `not_attempted`. Section 8.3 no longer lets the two states of a header that was attempted have the reason "companions not enabled", which reading refuses since revision 288 (sections 7.7 and 8.3; `api.md` sections 5.4 and 6.14; `json-output.md` section 7.2) |
+| 3 (priority 2, G8.1) | An error counted no source opened beside a partial report that counted one, or the reverse. And a refusal by the storage stood before one by the sources opened beside a usage that counted no open, which the request between them can have had but did not | The usage of an error follows its partial report's (`Usage::can_follow`, `error/references.rs`). The order of the refusals reads the count: an entry that only can have been opened stands between them only where the usage counts more sources than the entries tell of (`opened_after`, `source/table.rs`) |
+| 4 (priority 2, G14.3) | Section 7.7 and its diagram checked for a regular file after opening alone, while the I/O spike had found that opening a named pipe can wait without end | The check before the open is back, with the one after it kept, in the text, in the diagram and in the tests of section 7.7 |
+| 5 (priority 3, G8.1) | Both accessors of `AttemptedIdentity` returned an `Option`, though an identity has both members since revision 285 | Both return `&str`, as the review recommends, and the record holds two strings (`source/attempted_identity.rs`; `api.md` section 6.15) |
+| 6 (priority 3, G8.1) | Section 8.9 said that every error with partial data has a `partial_report` | It names `observations` before the inventory and `partial_report` after it, as the contract of the JSON form does |
+
+**The maintainer's choices.**
+
+| Question | Chosen | Not chosen |
+|---|---|---|
+| Does reading count an alias, and a source that was closed again for its token, as opened, which revision 288 left to either count? | Yes, every open that an entry tells of, that of a companion that failed after it gave a byte among them. A companion that failed and gave none, and one of an outcome or a reason of a newer version, count or not | The two cases of the review alone |
+| How does an error's usage relate to its partial report's? | The two counters of lookup are equal, since both count one source table. No other counter of the error is lower, as the bytes read since the third review of the form | The counters of lookup alone; the whole usage equal, which would keep a later version from charging anything once it built the partial report |
+| How far does the probe look for further Matroska segments? | From one to the next by their sizes, as its last step and within the budget, until the input ends, something else follows, or a segment has no known size | The first further one alone |
+| How is Phase 5 delivered? | In four parts: EBML and the schema table (5a); the walk of the segment, segment information, WebM and completeness (5b); tracks, codec headers and content encodings (5c); chapters, tags, attachments and the rest of the details (5d) | Task by task; the whole phase at once |
+
+**Beyond the findings,** by the rule of section 7.7 that they apply: an entry whose source was not opened, or was closed again before it was read, has no bytes read, so reading refuses one with more than 0. An alias is read through its first source, whose entry has the bytes. An outcome or a reason of a newer version is not checked.
+
+**Tests.** `lookup_counters.rs` holds the count for each thing that can have become of a companion, alone and in pairs, the usage of an error beside its partial report in both directions and for each of the six other counters, and the bytes of a source that was not read. `companion_refusals.rs` holds the order beside the count, in a report and in an error, with an open that came before both refusals. The shared fixture counts every companion that can have been opened. The header state of a source closed again for its token had its test since revision 288 (`companion_lookup.rs`). The plan takes tests for what later phases build: the end of a segment from three kinds of source, whole and cut, and three segments in a row (Phase 5), and a named pipe as a companion (section 7.7).
+
+**Official documentation.** POSIX.1-2024 says of [`open()`](https://pubs.opengroup.org/onlinepubs/9799919799/functions/open.html) that opening a pipe for reading only, without `O_NONBLOCK`, blocks until a thread opens it for writing. RFC 8794 section 9 has a file hold one or more EBML documents, each of which an EBML header begins.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the records of finding 3, of the choices and of the paragraph on bytes, which no version of the library has written. `AttemptedIdentity::identifier()` and `requested_name()` change their type before the first release.
+
+**Plan revision.** Revision 289 amends the status line, sections 7.7, 8.3 and 8.9, Phase 5, tasks 4 and 14, its parts and its tests, Phase 8, task 2, and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time, at a peak of 2.7 GB, all passed on the final sources: the lints of the library with its tests, the serialization tests (533, four more than before), the library's unit tests (1,911), the golden files (73), the public surface (22), the command-line tool's tests (80), the robustness sweeps, which read every report back (1,531,866 probes, none failed), the documentation examples of the completeness, error, source and reference types (122), the whole check group `general`, and `cargo deny` in both workspaces. Of the runs before, one failed to build for a closure and one for a test of the old accessors, the new test of the refusals failed twice for its own fixture and its own expectation, and the lints refused a closure. The tests of the library without `zlib`, the coverage, the documentation examples of the other modules and the lints of the Windows build are left to CI. No fuzz target reads the JSON form, so none ran.
+
+**Open.**
+
+- The maintainer's review of revision 289, which came with that of part 5a (below).
+
+## 2026-12-26 — Phase 5, part 5a: EBML and the schema table, at revision 290
+
+Tasks 1 and 2 of Phase 5, the layer under Matroska's walk, for the maintainer's review. No published build calls it yet: part 5b reads a file through it. The maintainer staged the part and reviewed it while its checks still ran, before this log had it, so this entry stands beside that of the review (below).
+
+**The maintainer's choices.**
+
+| Question | Chosen | Not chosen |
+|---|---|---|
+| What does the probe do with a `CRC-32` that does not match, whose element a reader "MAY ignore" (RFC 8794 section 12)? | It checks each element that it reads whole anyway, warns and keeps the values, since many edited files have a stale checksum over good data | Drop the element, which would leave a file without a stream for one stale checksum over its tracks; check nothing |
+| How does the walk go on past damage? | It skips the rest of the innermost element of a known size and goes on after it. Damage directly in the segment ends the segment's walk | A search for the next known ID after that too, which media data can hold by chance and which costs many bytes read; an end at the first damage |
+
+**What it holds.**
+
+- `containers/matroska/ebml/` decides and never reads the input. `ElementHeader` reads an ID and a size, or says how many bytes the header needs. `read_value` gives an element's value by its row of the schema, or how its data break it. `Checksum` takes in the bytes that the walk reads. `Navigator` is the place of the walk among the elements that it is inside, on a stack of its own, charged to the working memory and held to the nesting depth.
+- `containers/matroska/schema/` has 273 elements: the 260 of the document, 11 of the EBML header, and `CRC-32` and `Void`. Each row has the ID, the name, the parent, the type, the occurrences, the default, the values allowed and the versions.
+- What stands where it says nothing is passed over with its cause: padding, an element that the schema does not have or has elsewhere, one that the document's version no longer has, and one more than its parent can hold. What repeats by design, as the tracks of a live stream, is told from that.
+- An element of unknown size ends where RFC 8794 section 6.2 says, at one that it cannot hold, at the end of the one around it or at the input's end.
+- An element that was left tells which of its mandatory children it lacks.
+
+**One form of the integers.** The bits and the length of a variable-size integer, and the bounds of an ID and of a size, stood in detection's check of the EBML header. They are in `utilities/ebml/` now, and detection's two readers use them, each still over the bytes that it holds.
+
+**The tables against their sources.** The rows were written from the element schema by a program and then read back from the finished files and compared with it, attribute by attribute: no difference. The 206 elements that the text of RFC 9559 prints agree in name, ID and type. The registry "Matroska Element IDs" has 250 of the 260, and nothing that the table lacks. The other ten came to the schema after RFC 9559 or were left out of it: `Emphasis`, `EditionFlagHidden`, `EditionDisplay`, `EditionString`, `EditionLanguageIETF`, `ChapterFlagEnabled`, `ChapterSkipType`, `ChapterTrack`, `ChapterTrackUID` and `TagBlockAddIDValue`. A test holds the count and the ten.
+
+**Tests.** The layer's own are against RFC 8794's tables 2, 3, 4, 6, 7 and 11 with erratum 7191, and over documents that the test kit's new builder writes, `builder::ebml`, which computes each size and checksum. The fuzz target `ebml` walks the elements of its input and holds what the walk finds to the bytes themselves, a checksum's verdict to a sum over the whole slice among it. Its seeds are the Matroska signature and a new fixture, `matroska/element-tree`, a document with sizes in one, two, four and eight bytes and an unknown one, three checksums, padding, and elements of no version and of no schema. Its test cuts a document at every byte and changes each byte to eleven values.
+
+**Official documentation.** RFC 8794 and RFC 9559, both held in `docs/specs/rfc/`, with errata 7189 and 7191, which RFC 9559 section 4.2 takes in: `0x80` is an Element ID, that of `ChapterDisplay`.
+
+**Choices made without asking,** for the review of this part: an empty element of a type with a default gives the default, and a value that the row forbids gives none, never the default; `DocTypeVersion` counts as 1 until the header states another; elements at the root are not counted, since each document of a file has its own; and an element that a later version added gives one warning for each kind of element, which part 5b's walk writes.
+
+**Changed output.** None. No published build reaches the code, and detection's outcomes are the same.
+
+**Plan revision.** Revision 290 amends the status line, Phase 5, tasks 1 and 2, and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time: the library's unit tests (1,943), the golden files (73), the test kit's tests (136), the lints of the workspace, and the check group `without-zlib` with the robustness sweeps (3,319 tests) passed. The group `tests` did not finish: the guard stopped it at 3.4 GB, the first time since revision 249 that a group does not fit, which revision 292 looks into. The coverage was stopped for the changes of the review, and the group `general` and the fuzz run of the new target had not run.
+
+**Open.**
+
+- The review of the part, whose findings revision 291 fixes (below).
+
+## 2026-12-26 — The maintainer's review of revisions 289 and 290, fixed at revision 291
+
+The maintainer reviewed the staged changes of revisions 289 and 290 and found twelve issues, eight of priority 2 and four of priority 3. All twelve hold. Two choices went to the maintainer. The review had no build of finding 8, which its memory guard stopped, and found it by reading the code; the tests here reproduce it.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2) | The walk took sizes of eight bytes in a document that allows fewer (`EBMLMaxSizeLength`, RFC 8794 section 11.2.5) | `Navigator` takes the value from the header, and `long_size` gives the first element whose size is longer, which part 5b reports once for the file. The header's own elements are not bound by it |
+| 2 (priority 2) | `StereoMode` in a document of version 2 was reported as an element of a later version, against the field guide and RFC 9559 section 18.10 | A row can name a version that stored the element with other values, and such an element stands as `Standing::Legacy`, by which part 5c reads it with the old values |
+| 3 (priority 2) | A document whose header states no version was read by the version of the one before it | Each EBML header at the root starts the settings of its document anew, the size limit among them |
+| 4 (priority 2) | `FlagInterlaced` and `FieldOrder` took any value, and a `SegmentUUID` all zeros | The lists that nothing extends are closed, by the choice below. A `SegmentUUID` has a bit set, and so have `PrevUUID`, `NextUUID` and `ChapterSegmentUUID`, which name one |
+| 5 (priority 2) | A header was searched for in a companion that failed, beside a usage that counted no source opened | The report asks what the entries and the count say together (`source/opens.rs`) |
+| 6 (priority 2) | A companion that failed without a byte could count as not opened beside an alias of it | The source that an alias names was open when a later request led to it, so it counts |
+| 7 (priority 2) | A reason of a newer kind that names `working_memory` forced its companion to count as opened | Only a reason of this version tells it |
+| 8 (priority 2) | A request could follow the last source that the limit of the sources opened allows | Where that limit ended lookup, the last request opened its source. This replaces the rule of revision 288, that some request after the other refusal had, and holds without another refusal too |
+| 9 (priority 3) | Every further `Info`, `Tracks` and `Chapters` was passed over, though the first copy "with a valid CRC-32 value should be used" (RFC 8794 section 11.1.17) | A copy is read until the checksum of one matched, and `Element::is_copy` says that it stands for the first only where its own matches |
+| 10 (priority 3) | A walk of 2,000,001 empty elements passed the limit of two million work units | `Navigator::take` charges one for each header, so that no walk can leave it out |
+| 11 (priority 3) | The test kit's builder wrote an unsigned 0 without data, which reads as the default, and an unknown size of 0 or 9 bytes | A 0 takes a byte, and such a size is `BuildError::SizeLength` |
+| 12 (priority 3) | This log had no entry of part 5a | The entry above |
+
+**The maintainer's choices.**
+
+| Question | Chosen | Not chosen |
+|---|---|---|
+| What does the walk do with an element whose size is longer than its document allows? | It reads the element, and one warning says so for the file, since the size can be read without doubt | Damage, which would leave a file without a stream where the `Segment` has such a size |
+| Which of the schema's 29 lists of values are closed? | Those that nothing extends: `FlagInterlaced`, `FieldOrder`, `OldStereoMode`, `Emphasis`, `ChapterSkipType`, `ChapProcessTime`, and three of elements that no version has. A value beyond one of the 17 that an IANA registry extends, or of the three that follow ITU-T H.273, is one that this version does not know | Every list, by which a value registered next year would break the specification; the two of the finding alone |
+
+**One count for every question.** Findings 5, 6 and 8 were one gap: each check asked by itself whether a companion can have been opened, and none asked whether all of them can hold in one probe. `source/opens.rs` answers them together now. It takes what is certain from the entries and the aliases, gives what the usage counts beyond that to the companions of which the entries do not tell, and asks whether the last request and a header's search can both be served. A test holds it to a search over every table of up to three companions of seven kinds, every count and every need. Two needs that one source cannot serve together take two, which no finding had named.
+
+**Tests.** `ebml/tests/documents.rs` and `copies.rs` hold the settings of each document, the size limit, the work and the copies, and `values.rs` the closed and the open lists. The fuzz target counts the long sizes apart from the walk. `lookup_counters.rs`, `companion_refusals.rs` and `companion_lookup.rs` have the review's cases in a report and in an error.
+
+**Official documentation.** RFC 8794 sections 11.1.11, 11.1.17 and 11.2.5, and RFC 9559 sections 5.1.2.1, 18.10 and 27 and its tables 3 and 4, all held in `docs/specs/rfc/`.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the records of findings 5, 6 and 8, which no version of the library has written, and takes that of finding 7.
+
+**Plan revision.** Revision 291 amends the status line, Phase 5, tasks 1 and 2, and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time, at a peak of 3.2 GB, all passed: the lints of the library and the test kit with their tests, the serialization tests (534), the library's unit tests (1,953) and the golden files (73). The groups `tests`, `without-zlib`, `coverage` and `general` and the fuzz run had not run on this revision when the maintainer reviewed it. Their results are in the entry of revision 292.
+
+**Open.**
+
+- The maintainer's review of revision 291, and with it of part 5a (below).
+
+## 2026-12-26 — The maintainer's review of revision 291, fixed at revision 292
+
+The maintainer reviewed the staged changes at revision 291 and found eleven issues, seven of priority 2 and four of priority 3. All eleven hold, and each names its fix, so no question went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2) | The fuzz target reported a mismatch, which is a crash, for three documents that allow sizes of one byte: a `CRC-32` with a size of two, a `Void` that ends past its parent and one of unknown size. Its model counted ordinary and ignored elements alone | The model reads the size of each header from the bytes itself, whatever the walk makes of the element (`walked.rs`, `sizes`) |
+| 2 (priority 2) | An empty `OutputSamplingFrequency`, `DisplayWidth` or `DisplayHeight` was a fault of its range, though implementation notes give each a default | A row can have a derived default, and `read_value` gives `Value::Derived`, which part 5c resolves with the other elements of the track, as it does where the element is not stored. `BlockDuration` has one too |
+| 3 (priority 2) | A child that is mandatory under a condition was never missing | A row can have a condition. `Closed::missing` has the child that another child makes mandatory, and `Closed::conditional` gives those that depend on a value or on another parent, with whether each was met, to the reader of that parent |
+| 4 (priority 2) | A refusal for good by the sources opened was held to the requests where its reason was kept, and not where it was counted among the omitted ones | Such a limit is exhausted only where it refused a companion or where an entry met it, so without such an entry it refused one (`Refusals::of`, `completeness/lookup.rs`). The same holds of the companion requests |
+| 5 (priority 2) | A header ended inside a companion that was not found, or that failed beside no source opened | A reason that names a companion's source, but for a request's and `source_failed`, says that it was opened (`Told`, `source/opens.rs`) |
+| 6 (priority 2) | A header was partly parsed where no companion had given a byte | That state, and `malformed`, need a companion that was opened and whose `bytes_read` is not 0 |
+| 7 (priority 2) | The plan took a `Void` element between two segments for trailing data, so that discovery would be complete without the second | The walk passes over `Void` elements at the root, and what follows the last of them decides (Phase 5, task 4 and tests). The layer of part 5a took them so already |
+| 8 (priority 3) | A header that states version 2 and asks for version 4 had no finding | `Navigator::late_read_version` gives the first such header, by the defaults where one is not stated, and part 5b warns of it |
+| 9 (priority 3) | The API specification let any reason of a newer kind leave the open count free, and the code only that of `limit_reached` | The code was right: a companion that was not found or declined was not opened, whatever its reason. Both contracts say so, and by the same rule such an entry has no bytes read, which the code had still let pass |
+| 10 (priority 3) | The plan asked for later copies of the chapters, and called one copy sufficient | One copy is sufficient where its checksum matched or it has none, since every copy "MUST be identical". One whose checksum differs leaves its part incomplete until a later copy matched or the enumeration ended. The same holds of `Info` and `Tracks` (Phase 5, task 13 and tests) |
+| 11 (priority 3) | This log ended at revision 289 | The entries of revisions 290 and 291 were appended before any other change of this revision. They had waited for the results of the last checks, against the rule of plan section 1.2. An entry now goes in with its revision and says what has not run |
+
+**Beyond the findings,** by the rules that they apply: a diagnostic or an error that names an offset in a companion says that it was opened, since an error of an opening names none (`api.md` section 10.1); `damaged_structure`, `unsupported_structure` and `feature_disabled` say that the companion gave bytes; and the empty `BlockDuration` of finding 2.
+
+**The note that is no rule.** The schema has eleven implementation notes. Ten are in the table now. The eleventh, that of `Cues`, says "SHOULD" of a file that is no live stream, so its absence breaks nothing.
+
+**The memory of the test builds.** The group `tests` had passed the guard's 3.4 GB at revision 290. The library's unit tests take 2.9 GB to compile without incremental output, as `node scripts/check.ts` builds them, and 3.1 to 3.4 GB with it, which only the runs by hand had switched on. So the groups run without it from here on, and nothing in the code had grown.
+
+**Tests.** The search over every table of companions (`source/opens.rs`) takes the bytes that each gave, a reason that names one and every need together: more than 10,000 cases. `companion_sources.rs` has the review's reports. The table of the schema was read back and compared with its source again, the notes and the closed lists among the attributes: no difference.
+
+**Official documentation.** RFC 8794 sections 11.1, 11.1.10.1, 11.1.17, 11.2.8 and 11.3.2, and RFC 9559 tables 8, 9, 19, 29 and 30, held in `docs/specs/rfc/`.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the records of findings 4, 5 and 6, of the paragraph beyond the findings, and an entry `not_found` or `declined` for a newer reason with bytes read, which no version of the library has written.
+
+**Plan revision.** Revision 292 amends the status line, Phase 5, tasks 1, 2, 4 and 13 and its tests, and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time, at a peak of 2.8 GB, all passed on the final sources: the lints of the workspace with its tests, the serialization tests (537) and the library's unit tests (1,958). Of the runs before, three tests failed and were corrected: two for their own expectations, and the search over every combination of what companions leave open, which had to learn the rule of finding 4 and has 1,376 combinations out of order where it had 320, as a count written apart from it finds too. When this entry was written, the check groups `tests`, `without-zlib`, `coverage` and `general`, `cargo deny` and a fuzz run of the target `ebml` had not run on this revision.
+
+**Open.**
+
+- The maintainer's review of revision 292, and with it of part 5a.
+- Phase 5, part 5b: the walk of the segment, the first reports, segment information, WebM and the evidence of completeness.
+
+### Phase 5, part 5a: the review of revision 292, revision 293 (2026-12-26)
+
+The maintainer reviewed the staged changes at revision 292 and found eleven issues, seven of priority 2 and four of priority 3. All eleven hold, and each names its fix, so no question went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2) | A companion that a limit refused needed its external reference where the reason was kept, and not where it was counted | The reference is asked for by the refusals of `Refusals::of`, which knows those that only an exhausted limit tells (`references_lacking`, `model/report/companions.rs`) |
+| 2 (priority 2) | A companion without `bytes_read` was taken to have given a byte, though the usage had none left for it, and one byte did for two companions | The bytes are counted as the opens are: what the usage has beyond the other entries, one at least for each source that gave some (`Bytes`, `source/opens.rs`) |
+| 3 (priority 2) | A reason of a newer kind that named a companion placed the header in it, so that a report was refused for what only a newer version knows | Such a reason, and one that names a limit of a newer version, says nothing of the header's place |
+| 4 (priority 2) | A reason `source_failed` could name a companion that was not found | It names an entry that failed, or of an outcome of a newer version, in a report and in what an error observed (`failures_agree`, `source/request_reasons.rs`). One in a header's state, which names no source, needs one such entry |
+| 5 (priority 2) | A request that ended at `future_limit` was taken as one that can have met the limit of the sources opened | Only a reason of a newer kind leaves the limit open. A known kind names the limit that it met |
+| 6 (priority 2) | `sources_opened` could be exhausted beside complete companions, without a part that it stopped | Either limit of lookup has its pair and the first reason of the companions wherever it is exhausted, as the stream limit has that of discovery, and a reason of theirs names it, kept, first or counted (`LimitRecord::check_form`) |
+| 7 (priority 2) | The schema had the conditions of the implementation notes, and not those of the text: `SegmentFamily`, `ProjectionPrivate`, `ContentCompression` and `ContentEncryption` | All four are in the table (below) |
+| 8 (priority 3) | The reason of request 2 could stand ahead of that of request 1 | The reasons of the requests stand in their order (`requests_stand_in_order`), and the first reason of the companions follows no request that gave none. `api.md` section 13 now says when a reason is recorded |
+| 9 (priority 3) | The end of a chapter was called mandatory for every leaf of an ordered edition | A chapter that links an edition of another segment can lack it (RFC 9559 section 17.2.2), in the schema and in the plan (Phase 5, task 9) |
+| 10 (priority 3) | Two `Segment`s behind one EBML header were both read | A document has one. The second is passed over as repeated, and the first document without its `Segment` is told (`Navigator::empty_document`) |
+| 11 (priority 3) | Each alias searched the whole source table again | One index of the table serves every alias |
+
+**The conditions of the text.** Every sentence of RFC 9559 and of the element schema that says "MUST", "REQUIRED" or "cannot" was read for this, so that the table is not found short again. Four more elements have a condition: `SegmentUUID` beside `PrevUUID` or `NextUUID`, `TagBinary` beside `TagString`, a `ReferenceBlock` beside one of 0, and `ChapterSkipType` inside a chapter that has one. A comparison of the table with the element schema, sentence by sentence, leaves `PrevUUID` and `NextUUID`, of which a hard-linked segment has one, and nothing else shows that a segment is hard-linked. Three sentences of the RFC are no condition of an element and are left out: that a frame which is no access point has a `ReferenceBlock` (section 10.4), which only the frame tells; that a `CuePoint` has a `CueCodecState` beside a `CodecState` (section 22.1), whose default stands where it is not stored; and that "certain elements (like SeekHead, Cues, Chapters, and Attachments)" are not used in a continuous live stream (section 23.2), which names no closed list and which a `Segment` of unknown size does not prove.
+
+**A search over the courses of lookup.** This review and the ones before it found, one report after another, what no lookup can give and the reader took. So a new test runs the checks of `api.md` section 13 over every course of up to four steps under every limit, takes the reports of the short ones and each that differs from one in one thing, and asks of each whether a course gives it (`lookup_courses.rs`). It found four kinds more, now refused:
+
+- a companion refused by the storage after the last request, whose only listed reference was that of the entry answered before;
+- a listed companion for whose refusal the record had the limit of the sources opened alone, beside a usage of none;
+- a reason of what lies in a companion taken for that of a reference which was not kept;
+- a reference that was not kept as all that tells of a companion, whose own cause was then missing from the count of the omitted reasons.
+
+It also showed two rules written during this revision to be too strict, before they reached anyone: a limit or a cut in the probed file leaves the companions short without any request, so a companions' reason that names no source says nothing of one that was read. Both were taken back.
+
+**Duplicate code.** The group `general` had failed on revision 292 for a constructor of the test kit that was 90% alike to one of the reader's. It is gone.
+
+**Tests.** `lookup_courses.rs`, which holds the reader to about 44,000 reports in a second or two, `companion_order.rs`, and the review's reports in `companion_sources.rs`, `companion_references.rs` and `activity_counters.rs`; two `Segment`s, an empty document and the conditions of the text in the tests of the layer and of the fuzz target, whose model now holds the one `Segment` of a document too. Four fixtures of older tests held records that no lookup gives, a limit of lookup exhausted alone and a header partly read beside no byte, and were corrected.
+
+**Official documentation.** RFC 8794 sections 8, 8.2, 9, 11.1, 11.1.9 and 12, and RFC 9559 sections 4.5, 5.1.2.1, 5.1.2.3 to 5.1.2.7, 5.1.3.5.5, 5.1.4.1.28.43, 5.1.4.1.31.4 to 5.1.4.1.31.12, 5.1.7.1.4.4, 5.1.8.1.2.6, 17, 20.2.4, 22.1 and 23.2, held in `docs/specs/rfc/`, and the element schema `matroska-elements`.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the records of findings 1, 2, 4, 5, 6 and 8 and of the four kinds that the search found, which no version of the library has written, and takes those of finding 3.
+
+**Plan revision.** Revision 293 amends the status line, section 7.7, Phase 5, tasks 1, 2 and 9 and its tests, and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time, passed on the final sources: the lints of the workspace with its tests and the serialization tests (546). When this entry was written, the library's unit tests were running, and the check groups `tests`, `without-zlib`, `coverage` and `general`, `cargo deny` and a fuzz run of the target `ebml` had not run on this revision.
+
+**Open.**
+
+- The maintainer's review of revision 293, and with it of part 5a.
+- For part 5b, a question to the maintainer: what a second `Segment` behind the same EBML header means for discovery. Such a file breaks RFC 8794 section 11.1, and RFC 9559 section 23.2 still describes live streams that "concatenate Segment elements". Plan Phase 5, task 4, takes whatever is neither a `Void` element nor an EBML header for trailing data and discovery for complete.
+- Phase 5, part 5b: the walk of the segment, the first reports, segment information, WebM and the evidence of completeness.
+
+### Phase 5, part 5a: the review of revision 293, revision 294 (2026-12-26)
+
+The maintainer reviewed the staged changes at revision 293 and found eleven issues, seven of priority 2 and four of priority 3. All eleven hold, and what each asks for follows from a rule that stands, so no question went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2) | The companions' first reason was taken as the first of all, also where the list of the reasons had it behind others, so a header read out of source 2 could stand ahead of the answer of request 1 | The reasons stand in the order recorded, those of every part in one order. A first reason that the list has stands where it stands there, and one that it lacks ahead of its part's (`recorded`, `completeness/order.rs`) |
+| 2 (priority 2) | Which companion had been requested before a refusal was asked of the companions' own reasons alone, so a header read out of source 1 did not say so | Every reason that names a source says that it was requested, whatever its part (`Before`, the same module) |
+| 3 (priority 2) | Any other part that fell short was taken to explain a reference that was not kept, for whatever cause | Only a reason of the storage says that a part lost a reference. Where another part fell short for another cause, its reason of the reference or the cause of a companion was counted, so one omitted reason at least (`lost_an_unrequested`, `Finder`) |
+| 4 (priority 2) | A refusal for good that only its limit tells needed no reason of its own, and a `limit_exhausted` of that limit stood for it | It has one, given or counted (`Refusals::lasting_causes`). A `limit_exhausted` names neither limit of lookup against a part of this version, since they refuse companions and stop nothing else |
+| 5 (priority 2) | Two companions could fail, and one could fail at its opening ahead of another request | One source fails at the most (`source/table.rs`). One that failed ahead of a request, or of a refusal for good, was opened, and the usage counts it. No answer and no refusal follows the reason of a failure |
+| 6 (priority 2) | A header's search was refused in a companion that a limit of a newer version had stopped | It can have been searched for wherever something can have been read (`source/opens.rs`) |
+| 7 (priority 2) | A `DocTypeVersion` with a forbidden value left the document at version 1 | A setting that nothing tells is unknown, and never its default (below) |
+| 8 (priority 3) | Damage in an EBML header lost the warning that what it had stated asks for | The walk leaves every element that it entered with what it found, whole or cut (below) |
+| 9 (priority 3) | A `StereoMode` of version 2 could be 14 | The row holds the values of that version, 0 to 3 (RFC 9559 section 18.10), and `read_value` takes them by how the element stands |
+| 10 (priority 3) | Two extensions of one name had no finding | The first name that repeats one is told (`Breaches::repeated_extension`). The names are compared at the header's end, sorted, so that many of them do not make it slow |
+| 11 (priority 3) | `api.md` and the code differed on an alias of an outcome of a newer version, in its bytes and in what it says of the source that it names | Only its version knows either. The code takes its bytes, and `api.md` counts the source that the alias of an `Opened` entry names, as `json-output.md` had it |
+
+**A setting that nothing tells** (finding 7). The rule of Phase 5, task 1, is that a default stands for an element that is not stored or stored without data. So a setting is unknown in five cases and not only in the review's: stored with a forbidden value; stored and not read; not stated ahead of damage, a cut or a limit in the header; the header passed over whole; and no header at all. In a document of an unknown version an element that every version has alike stands as in any, and the 80 others that some version has are read without a word on their version (`Standing::Unsettled`), so no field may take a value that two versions read otherwise. The plan says so for `StereoMode`, the one element that has such values (Phase 5, task 1). The version and the version read of `MatroskaDetails` are absent then (`api.md` section 11.4).
+
+**One end for each element** (finding 8). Damage dropped the elements that it left, so what they had broken went unsaid: the review's header, and a `TagBinary` beside a `TagString` ahead of a broken child. `next` now gives a `Closed` for each element that the walk entered, however it leaves it, with `is_whole`. What a cut element lacks is not told, since the rest can hold it. Before, an element of unknown size that the input's end cut inside an element of a known size was said to lack its children.
+
+**Beyond the findings.**
+
+- *A companion that failed at its opening* was not read, so the companions cannot be complete beside it and have its reason, given or counted. Reading asks for it where the usage leaves no opened source for that companion.
+- *An error of another kind beside a source that failed* contradicted R19 as two failures do, and is refused.
+- *What must be unique.* RFC 9559 has two more values that "MUST be unique": `BlockAddID` within a `BlockAdditions` and `ContentEncodingOrder` within a track. The readers of their parents will check them, so they stand in the plan (Phase 5, task 2) and not in this part's code. Both RFCs and the element schema were searched for "unique", and hold no other.
+
+**The search over the courses of lookup,** which revision 293 had added, did not know what findings 1 to 5 turned on: other parts, sources that fail, and references of another part. It now does (`lookup_courses/`, five modules in place of one file). Run against the reader of revision 293 in a scratch copy, it found 3,623 of 136,242 reports read otherwise than a course gives them, with all five findings among them, and three kinds more, each refused now:
+
+- a `limit_exhausted` that names a limit of lookup;
+- a limit paired with a part whose reasons all stand behind one of another part that names it, though a limit is paired with the part that it stopped first (`overtaken`, `completeness/order.rs`);
+- an answer or a refusal beside a failure as the companions' first reason, which was counted, though nothing was recorded for the companions ahead of the first and nothing after the failure.
+
+**Coverage.** The group `coverage` measured the area `containers/` for the first time, on revision 293, and failed: 88.21%, where R28 asks for more than 90%. The functions that build the schema's rows run as the library is compiled, so no test ran them. One does now, a row for each function.
+
+**Tests.** `companion_failures.rs` and `companion_evidence.rs` hold the review's reports, `ebml/tests/settings.rs` its documents. The model of the fuzz target holds what each header states in a module of its own (`documents.rs`). Nine tests of older reviews held reports that no probe gives, two sources that failed or one beside an error of another kind, and were corrected.
+
+**Official documentation.** RFC 8794 sections 6.1, 9, 11.1.19, 11.2.3 to 11.2.10 and 13, and RFC 9559 sections 5.1.3.5.2.3, 5.1.4.1.28.3, 5.1.4.1.28.5, 5.1.4.1.31.2 and 18.10, held in `docs/specs/rfc/`, and the element schema `matroska-elements`.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the records of findings 1 to 5 and of the kinds above, which no version of the library has written, and takes those of findings 6 and 11.
+
+**Plan revision.** Revision 294 amends the status line, section 7.7, Phase 5, tasks 1 and 2 and its tests, and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time. On revision 293: the group `general` passed; `coverage` failed as said above; the rest was stopped for this review. On revision 294: the lints of the library with its tests, `cargo dupes`, the serialization tests (557) and the library's unit tests (1,973) passed. The maintainer staged and reviewed the tree while the last of these were running, so the staged copy lacked the fix for two reports of the search, which the review found as its first issue. The check groups, `cargo deny` and a fuzz run of `ebml` had not run on this revision, and run on the next.
+
+**Open.** The maintainer's review, which came as the next entry says, and the question of revision 293 for part 5b, what a second `Segment` behind one EBML header means for discovery.
+
+### Phase 5, part 5a: the review of revision 294, revision 295 (2026-12-26)
+
+The maintainer reviewed the staged changes at revision 294 and found eight issues, one of priority 1, four of priority 2 and three of priority 3. All eight hold, and none leaves a choice open, so no question went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 1) | The test `lookup_courses` failed on two reports: a limit had stopped the timing behind what was read out of a companion, and refused a companion after that, which was taken for the one read. The fix that was not staged yet looked at the timing's first reason alone | A refusal came after every reason that stands ahead of the first of the part that its limit had stopped, and of the kept one that names the limit, unless one more was counted (`Refusals::before_the_stop`, `Stop`, `completeness/lookup.rs`) |
+| 2 (priority 2) | An answer whose reason was only counted could follow a failure that stood ahead of the companions' first reason | Where a failure is the companions' first reason or stands ahead of it, no request gave none and no limit refused a companion (`Before::had_failed`, `completeness/order.rs`) |
+| 3 (priority 2) | The model of the EBML fuzz target searched every element of a header for each setting, 5.28 seconds for an input of 480 KB | It looks each up by its ID. A test walks a header of 640,000 elements and one of 160,000 names |
+| 4 (priority 2) | Two reasons `source_failed` could name two sources where the entry of one had an outcome of a newer version | They name one source, in a record, in a completeness, in a report beside the entry that failed, and in an error, whose source it is (`names_two_failures`, `source/request_reasons.rs`). None stands beside an error of another known kind |
+| 5 (priority 2) | A `limit_exhausted` of a limit of a newer version stood for the cause of the companion whose reference it had kept out | A known kind says what it is of, whatever limit it names. Only a reason of a newer kind can be the cause |
+| 6 (priority 3) | The state of a header that named a limit of a newer version placed the header in a companion, where the reason that named it did not | Neither places it (`has_a_known_companions_reason`) |
+| 7 (priority 3) | An alias of a newer outcome could have its byte from a source that was not found, where that entry left `bytes_read` absent | A source that was not opened, or closed again at once, gave none, whether or not its entry says so (`SourceEntry::bytes_given`) |
+| 8 (priority 3) | The walk that the tests of the EBML layer share took an element that the input's end cut for a whole one, and would have panicked at a cut checksum | It ends there, and what the cut element would have said stays unknown. Every cut of an element with a checksum is a test |
+
+**The search over the courses of lookup, at any length.** Finding 1 needs a course of four steps, and the search took the reports of two and what lies one step around them. A table of longer courses would have been too large: the one of four steps already held 900 MB, and the maintainer's own guard stopped the run of the whole suite. So the table is gone. `timeline.rs` asks of one report whether some course of any length gives it, and looks for that course through the kept reasons in their order. It agrees with the table on each of the 136,242 reports, in a tenth of a second for all, and the whole suite now takes 480 MB where it took 880. A second test takes the reports of 1,500 courses of three to six steps, chosen as if by chance and the same at every run, and what lies around them.
+
+**What the reader still takes.** On the 136,242 reports around the short courses, reading and the search agree. On the 49,835 around the longer ones, reading refuses none that a course gives, and takes 38 that none gives. In each of them the record pairs a limit with one part, and a kept reason of another part names that limit first, so that a reason of the paired part was counted ahead of it. Whether such a reason was possible, another than the one that is kept later, only what became of every companion tells, and the rules of `api.md` section 5.3 do not ask for it. No rule was written for these 38. The test holds the reader to refuse no possible report, and to take no more than 40 of the others, so that neither changes unseen.
+
+**A larger search, once.** Refusing a report that a probe can write is the worse mistake, so the second search ran once over 1,240,139 reports in a scratch copy, and found two that reading refused. Both came with the fix of finding 1: where a reason that names a limit was counted ahead of the kept one, the rule of the limits' pairs and that of the refusals each asked for one more omitted reason, though it is the same one. It is asked for once now (`Order::counted`), and both reports are a test (`a_reason_that_was_counted_ahead_is_counted_once`). The same search from three other starting points then read 4,157,610 reports, refused none that a course gives, and took 3,062 that none gives, 7 in 10,000 as in the test.
+
+**Tests.** The review's reports are in `companion_evidence.rs`, `companion_failures.rs` and the unit tests of `source/opens.rs`.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the records of findings 1, 2, 4, 5 and 7, which no version of the library has written, and takes those of finding 6.
+
+**Plan revision.** Revision 295 amends the status line, section 7.7 and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time: the lints of the workspace with its tests and `cargo dupes` passed on the final sources, and so did the check groups `general`, `tests` (3,851), `coverage` and `without-zlib` (3,382), with a peak of 3.1 GB, and `cargo deny` in the root and in `fuzz/`. The library's lines are covered to 98.51%, the command-line tool's to 97.54% and those of `containers/` to 99.69%, and every other area is above 98%. A fuzz run of `ebml` of three minutes read 1,594,722 inputs without a failure. It ran before the fix that the larger search asked for, which changed nothing that the target reaches. CI has not run on it.
+
+**Open.**
+
+- The maintainer's review of revision 295, and with it of part 5a.
+- A question to the maintainer: how exact the reader has to be about companion lookup. Its rules are checks of their own beside each other, and each review has found another way in which two of them join. The search of the tests decides one report in less than a microsecond and is exact. The choices are to state that reading holds the rules that `api.md` lists and proves no more, or to let the reader look for a course as the test does, within a bound on its steps.
+- For part 5b, the question of revision 293: what a second `Segment` behind one EBML header means for discovery.
+- Phase 5, part 5b: the walk of the segment, the first reports, segment information, WebM and the evidence of completeness.
+
+### Phase 5, part 5a: the review of revision 295, revision 296 (2026-12-26)
+
+The maintainer reviewed the staged changes at revision 295 and found nine issues, seven of priority 2 and two of priority 3. All nine hold, and none leaves a choice open, so no question went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2) | A `source_failed` that names no source was left out where the reasons of an error are held to its kind, so that one stood beside an error of kind `no_stream_inventory` | A reason of that kind says that a source failed, whether or not it names one (`failure_reasons`, `source/request_reasons.rs`). An error of another known kind has none, among its first reasons, as its own reason or as that of a candidate |
+| 2 (priority 2) | The source that an error says failed was not told to the check of the sources opened, where the entry of that source has an outcome of a newer version | The error's failure stands beside its data, its partial report's too (`Beside`, `model/report/lookup.rs`; `Told::add_failure`) |
+| 3 (priority 2) | The companions' first reason, where it was not kept, was placed ahead of everything, though its limit had stopped the timing behind a failure | One order holds all events (below) |
+| 4 (priority 2) | A limit that had stopped the headers was never held to where their kept reasons stand | The same |
+| 5 (priority 2) | The order of the requests assumed one more omitted reason, whether or not one was left | The same, which gives the count what it assumed |
+| 6 (priority 2) | One more omitted reason was charged for any number of limits | One for each limit that needs it (`Course::solve`, `Stated::counted_ahead`) |
+| 7 (priority 2) | Of two requests for one companion, the last in the list of `sources` was taken for the later one | The one of the highest identifier is |
+| 8 (priority 3) | The walk that the tests of the EBML layer share closed the parents of a `Void` that the input ends inside as whole ones | It ends at every element that the input ends inside, read, passed over or deeper than the walk goes. The fuzz target did so but for the last of these, and does now |
+| 9 (priority 3) | The model of the EBML fuzz target kept every name of an extension, and the layer leaves out one that its working memory does not hold | Where the names of a header may not all fit, the model takes a repeated one that was found and one that was not, and no other |
+
+**One order in place of rules beside each other.** Findings 3 to 6 are one kind, and so were most findings of the reviews of revisions 286 to 294: each rule compared two events, and a contradiction that runs through three passed all of them. Four more rules would have left the next chain open. So the rules of the order are gone, about 350 lines of them (`Refusals`, `Before`, `overtaken`, `one_limit_ended_lookup`, `lookup_stands_in_order`). In their place `completeness/order/` takes every event that a result tells of: each reason, given or counted, each request and its answer, each companion that a limit refused, the first stop of each limit, and the failure of a source. Of each two of which `api.md` section 5.3 says which came first, it takes that. Whether all of it can hold at once is then one question, whether a chain leads back to its start, and its answer takes a time in proportion to the size of the report. That was measured on reports of 5,000, 20,000 and 80,000 companions, each named by a reason at one limit: 25, 92 and 397 milliseconds, the last of 21 MB. Two searches of a first form had gone through a list once for each source, and were found by reading the code again. The rules themselves are those that the specification had, but for three that it had left unsaid, which the search below found:
+
+- **Nothing else of lookup comes between a request and its answer,** which a header can show whose own reason stands ahead of the companions'.
+- **A source that failed gave no other answer.** An error could name source 1 as failed beside a reason that says that it was declined.
+- **A reason that was counted ahead of a kept one is another reason,** since a cause stands against a part once (section 5.3, "One cause, one reason"). The timing has one reason alone that names a limit and no source, so none can have been counted ahead of it.
+
+**The question of revision 295 is answered so.** It asked how exact the reader has to be about companion lookup: to state that it proves no more than its rules, or to let it search for a course within a bound of steps. The order needs neither. It is as exact as the search, as far as that one looks, without a bound and in fewer lines than the rules took.
+
+**The search knows more.** It had left out what findings 2 to 4 turn on. So it takes the headers of two streams, a failure that the timing tells and one of the probed file, an entry of a newer outcome, which can be any other, and error records, with a partial report and with first reasons alone. Its allowance of 40 reports that no course gives is gone: reading and the search agree on each of the 137,000 and more reports of each of the two tests of short courses, on 52,000 of longer ones and on 29,000 errors. A first form of the wider search said of some reports that they are impossible which are not: the headers can have a reason that names no stream, as the recorder of `completeness/recording/` gives one, and the test of revision 282 has it so. The search was corrected there, and no rule was written.
+
+**Larger searches, once.** Refusing a report that a probe can write is the worse mistake, and the search of the tests is small. So it ran in a scratch copy with courses of up to eight steps, from ten starting points, over about 5 million reports and 2.5 million errors. The first runs found the new order refusing about 1 valid report in 100,000. In each of them the header of a companion that a limit had refused named the limit ahead of the companions, for a reason that was only counted, or could have where a completeness is read without its streams. They found three that no course gives and that reading took too: a header that owes its cause to the source that failed, one whose reason stands ahead of the request it is of, and a reason of the companions that names a stream whose header ended for another cause. All of them are settled, and on the last sources the ten runs agree on every report. One of them is a test (`a_header_whose_reason_was_counted_can_have_named_the_limit_first`), which revision 295 fails too.
+
+**Tests.** `companion_courses.rs` holds findings 3 to 6 and the three rules above, each beside reports that differ in one thing. All seven tests of that file fail on revision 295, which was exported to a scratch copy for it. `companion_failures.rs` has findings 1 and 2, `companion_identities.rs` finding 7, `ebml/tests/navigation.rs` and `settings.rs` finding 8, and the tests of the fuzz target finding 9. Two reports of `companion_evidence.rs` counted a reason ahead that no probe can have recorded, and were corrected.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the records of findings 1 to 6 and of the three rules, which no version of the library has written, and reads those of finding 7 in either order.
+
+**Plan revision.** Revision 296 amends the status line, section 7.7 and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time: the lints of the library with its tests, `cargo dupes`, the unit tests of the library (1,980) and the tests of companion lookup (137) passed. The check groups `general` and `tests` (3,868) and `cargo deny` in both workspaces passed. The maintainer reviewed the revision while `coverage` was running, which was stopped for that review, so `coverage`, `without-zlib` and a fuzz run of `ebml` did not run on it.
+
+**Open.**
+
+- The maintainer's review of revision 296, and with it of part 5a.
+- For part 5b, the question of revision 293: what a second `Segment` behind one EBML header means for discovery.
+- Phase 5, part 5b: the walk of the segment, the first reports, segment information, WebM and the evidence of completeness.
+
+### Phase 5, part 5a: the review of revision 296, revision 297 (2026-12-26)
+
+The maintainer reviewed the staged changes at revision 296 and found twelve issues, eleven of priority 2 and one of priority 3, with a file of eleven reports that show them. All twelve hold, and none leaves a choice open, so no question went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 2) | A valid report was refused: the storage had refused the fields of a header read in part, for a reason that was counted | The reasons that a part can still have are listed (`Course::another`, `completeness/order/stops.rs`), that one among them, behind the header's own |
+| 2 (priority 2) | Any stream let discovery have one reason more, though every one was given | They are compared with those that are given, by stream and source |
+| 3 (priority 2) | The timing had one more reason of a companion that was not opened by the usage | A companion that such a reason names takes one of the count (`Taken`) |
+| 4 (priority 2) | The reason that a header state holds had no place in the order where it was counted, so that a companion was refused behind a failure | Each has one (`completeness/order/headers.rs`) |
+| 5 (priority 2) | A companion requested behind the end of a header's search served it | The search began ahead of its end, in the first companion that can have served it (`readings`, `source/opens.rs`) |
+| 6 (priority 2) | One request gave two answers | It gives one, which a completeness tells alone |
+| 7 (priority 2) | An entry of a newer outcome was opened and read beside the reason that it was not found, and closed again for its token beside a usage that counts no source | The request has one ending (below) |
+| 8 (priority 2) | One such entry stood for both exhausted limits of lookup | It meets one, and the other refused a companion |
+| 9 (priority 2) | A `source_failed` without a source was that of none, though one entry alone can have failed | It is that of an entry which can have |
+| 10 (priority 2) | The companions of a partial report were complete beside a companion that failed at its opening by the error alone | They have a reason that was counted, so a first one |
+| 11 (priority 2) | A header state had one omitted reason with the companions, where such an entry had given both | The entry's answer is a reason of the companions |
+| 12 (priority 3) | The rest of a damaged element, past the input's end, let the walk close the EBML header around it as a whole one | The walk says how far the input reaches (below) |
+
+**One ending for each request.** Findings 3 and 6 to 11 are one kind. An entry of an outcome that a newer version wrote was asked by each check what it can have been, and each took what it needed. So what became of it is settled first now (`completeness/endings.rs`), and every check then reads one table: by the reason or the error that names it, or by what the result needs of a request that it does not name, one for each need. Where several can have met a need, each way is tried. The first requests that can serve a need best, so of many entries only those and the last two are tried, and no more than 4,096 ways and 200,000 events in all.
+
+**The bound.** A first form gave up at more than four such entries and took the report, which a run on hostile reports showed. With the bound as it is, a report of ten such entries with every need open takes 0.06 seconds to refuse or to take, and one of 80,000 entries and 17 MB takes 1.5 seconds. Without such entries reading takes a time in proportion to the size, 0.3 seconds for 16 MB.
+
+**The search looks two steps away.** It had held entries of a newer outcome since revision 296 and found none of these, for two reasons. It changed a report in one thing alone, and finding 8 needs two. And it never started from a report that a newer version wrote. So a third of its reports now differ in two things, and a test of its own starts from such reports. It knows a header whose search began in an earlier companion, one that lost its fields, a failure without a source, and a companion that was read or not by one count. On revision 296 the widened search finds about 4,000 reports that no course gives and that reading took, among 710,000. On this one it finds none, and none that it refuses though a course gives it. In a scratch copy it ran over several million reports and errors more, with courses of up to eight steps from seven starting points. That found six that reading took, by three gaps: a header's own reason given under two sources, an answer by the working memory that opened a source which nothing counted, and a failed opening that was judged apart from what else took the count. All are settled, and the runs since agree on every report.
+
+**The walk of the EBML layer.** This is the third walk that closed a truncated element as a whole one, after those of the tests and of the fuzz target, and each had been left to see to it. So the layer asks now: `Navigator::next` gives `Next::Unread` for each position that the walk went to without reading up to it, and leaves no element there until the walk says that the input reaches it. The walk of part 5b cannot forget it.
+
+**Tests.** `companion_endings.rs` holds findings 1 to 11, each beside reports that differ in one thing, and `ebml/tests/navigation.rs` the bytes of finding 12. All ten tests of that file fail on revision 296, which was exported to a scratch copy for it. The maintainer's file of reports, and the variants beside it, read as the review says. Five older tests held an entry that was opened and not found at once, and were corrected.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form refuses the records of findings 2 to 11, which no version of the library has written, and takes that of finding 1.
+
+**Plan revision.** Revision 297 amends the status line, section 7.7, Phase 5, task 1, and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time: the lints of the library with its tests, `cargo dupes`, the unit tests of the library (1,981) and the tests of companion lookup (149) passed. The check group `general` passed on it. The maintainer reviewed the revision while `tests` was running, which was stopped for that review, so `tests`, `coverage`, `without-zlib`, `cargo deny` and a fuzz run of `ebml` did not run on it. That review found a test of the serialization suite that fails on it, in a file that the scratch copy had left out.
+
+**Open.**
+
+- The maintainer's review of revision 297, and with it of part 5a.
+- For part 5b, the question of revision 293: what a second `Segment` behind one EBML header means for discovery.
+- Phase 5, part 5b: the walk of the segment, the first reports, segment information, WebM and the evidence of completeness.
+
+### Phase 5, part 5a: the review of revision 297, revision 298 (2026-12-26)
+
+The maintainer reviewed the staged changes at revision 297 and found eleven issues, one of priority 1, eight of priority 2 and two of priority 3, with a file of nine reports that show findings 1 to 9. All eleven hold, and none leaves a choice open, so no question went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 (priority 1) | A test of the serialization suite failed: its fixture counted an entry of a newer outcome as opened whose reason says that it was not found | The fixture counts it as not opened (`can_have_opened`, `fixtures.rs`) |
+| 2 (priority 2) | The probed file of a newer outcome was no source that can have failed | It is one, whether or not the reason names it (`completeness/endings.rs`) |
+| 3 (priority 2) | Where a known entry gave the answer that a header needs, no other one was looked for, though the header had ended ahead of it | An earlier one is tried too, and a refusal (`Demand::known`) |
+| 4 (priority 2) | The first kept reason of the companions was taken for their first one, so that requests ahead of it were left out | Only where it is the first one does it say so |
+| 5 (priority 2) | Of the requests that can have met a limit the first and the last two were tried, before those that were read were left out | Those that can serve are found first, and of them as many are tried as there are limits left |
+| 6 (priority 2) | Such an answer could follow the failure of a source | It is an answer like any other (`Course::take_an_answer`) |
+| 7 (priority 2) | An alias named a source that had been closed again | A source that a later request led to again gave no answer, and neither did an alias |
+| 8 (priority 2) | The reason of an entry of a newer outcome stood for a header's answer without settling the entry | It settles nothing, so that a header's answer settles the entry like any other |
+| 9 (priority 2) | One header lost its fields to two limits | It loses them to one (`Taken`, `completeness/order/spots.rs`) |
+| 10 (priority 3) | For each header whose reason was counted the whole source table was searched | The first answer of each cause is looked up in an index. 16,000 headers beside as many entries take 0.09 seconds, where they took 0.74, and twice as many take twice as long |
+| 11 (priority 3) | The test kit's builder left out an EBML ID of zero, so that the element was one of another ID | It is written as the byte that it is, and a test has the walk refuse it |
+
+**Two kinds.** Findings 2 to 5 are of what reading did not look at: something can explain the report, and the choice of what to try had left it out. Findings 6 to 9 are of what it did not hold: it took something of a request or of a header that a given reason of the same could not have been. So the choice is made after everything that rules a request out, and what is taken goes through the same step as what is given.
+
+**A choice can be taken back.** Which reason of its part each limit stopped first was settled one limit after another, and the first spot that was free was taken. Where one limit takes what another needs, that fails though another choice would not. So where the limits do not come out, the last one that has another spot takes that one (`Course::settle`, `completeness/order/stops.rs`), and the graph gives back what was taken (`Graph::back_to`). Each choice after the first counts among the tries that reading bounds since revision 297, 200,000 events in all, or eight tries where a result is larger (`completeness/order/tries.rs`).
+
+**Why the search of the tests had not found them.** It made one entry one of a newer outcome and never the probed file, it had no aliases and no reason in such an entry, and its courses were taken from all steps alike, so that they seldom have two of a kind. All of these are in it now. Its own model settles each such entry when its request is made (`lookup_courses/fates.rs`), so that any number of them can be in one report, where it had tried every combination. Half of the longer courses have a few kinds of steps alone. With that, and before a line of the library was changed, it found about 6,500 reports read wrongly from one starting point in a scratch copy, and about 2,700 at the size that the tests have.
+
+**What it found beyond the review.** After the fixes one report in 700,000 was still refused though a course gives it: an alias of a newer outcome that had failed was read through the source that it names, though only the newer version knows what its alias says. It is settled without the alias now. On the last sources the search agrees on 1.4 million reports and errors more, from four starting points, with courses of up to eight steps.
+
+**Tests.** `companion_choices.rs` holds findings 2 to 9 in seven tests, each beside reports that differ in one thing. All seven fail on revision 297, which was exported to a scratch copy for it, and so do the nine reports of the maintainer's file, which read as the review says now.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form takes the records of findings 2 to 5 and refuses those of findings 6 to 9, which no version of the library has written.
+
+**Plan revision.** Revision 298 amends the status line, section 7.7 and Appendix E.
+
+**Verification.** On 2026-12-26, under the guard, with one Cargo job at a time: the four check groups passed, `general`, `tests` (3,889 tests), `coverage` (2,980) and `without-zlib` (3,420), with a peak of 3.1 GB, and `cargo deny` passed in the root and in `fuzz/`. A fuzz run of `ebml` of three minutes found nothing in 1.17 million runs. Line coverage is 98.51% for the library and 97.54% for the command-line tool, and no area is below 98.23% (`utilities/`); `containers/` has 99.70%.
+
+**Open.**
+
+- The maintainer's review of revision 298, and with it of part 5a.
+- For part 5b, the question of revision 293: what a second `Segment` behind one EBML header means for discovery.
+- Phase 5, part 5b: the walk of the segment, the first reports, segment information, WebM and the evidence of completeness.
+
+### Phase 5, part 5a: the review of revision 298, revision 299 (2026-12-27)
+
+The maintainer reviewed the staged changes at revision 298 and found eight issues of priority 2, with a file of seven results that show findings 1 to 7, one of controls, and a trace of a walk for finding 8. All eight hold, and none leaves a choice open, so no question went to the maintainer.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Of the requests that can have given an answer the first and the last two were tried, before the order had ruled any out, so that a request between them was never tried | None is ruled out for its place. Of each row of requests that nothing tells apart as many are tried as there are needs (`source/rows.rs`) |
+| 2 | A reason that was omitted could name only a stream whose header's state names the same limit, though a second header of a stream can end inside a companion | It can name any stream (`completeness/order/spots.rs`) |
+| 3 | A reason of a newer kind, or of a part of a newer version, said ahead of which requests no answer was looked for | Nothing does any more. The order of everything decides it |
+| 4 | A header that names a limit of a newer version was held to a companion that was never requested, though an entry of a newer outcome can have given it | It is a need of a request like any other (`Requested::demands`), also of one that was read, since such a limit can stop a companion at any time |
+| 5 | An entry of a newer outcome that gave bytes did not count as opened | One that gave bytes was opened, whatever its outcome (`SourceEntry::is_known_to_have_opened`) |
+| 6 | A completeness read alone could say of one companion that a limit of a newer version stopped it and that it failed | A request has one ending there too (`Course::add_requests`) |
+| 7 | A `source_failed` of the companions that names a stream was taken for the reason that a failed opening leaves them | It says that a header was read in the companion, so that one had been opened, and the other names no stream |
+| 8 | An element of unknown size was left only once the whole header behind it had been read, so that the input's end inside that header hid what the element's checksum says | The ID alone ends it (RFC 8794, section 6.2, "when reading a new Element ID"), whatever follows (`Navigator::take`) |
+
+**Rows.** Findings 1 and 3 are of one kind with findings 2 to 5 of the review before: the choice of what to try had left out what explains the result. Each time there was an argument for the place of a request, which something else in the order broke. So there is no such argument now. Two requests that follow each other, whose entries say the same and that nothing names, can change places in whatever a lookup did, and nothing else can. A row is as many of these as stand together, and with as many needs as there are, the first ones of each row serve whatever the row can. The same holds for what a limit takes of a request (`super::spots`), where the first few had been tried too. The bound of 4,096 ways and 200,000 events stands, beyond which reading takes the result.
+
+**The search knows what the review turned on:** a limit, a kind of reason and a part of a newer version, the companions' reasons that name a stream, entries that say how many bytes they gave, references that are listed in part, and a completeness read alone, for which it looks for any report that can hold it. A test of its own puts rows of requests that gave nothing between those of a course, which stays a course whatever their number, so that no search over all of them is needed. With the code broken on purpose, so that the first few of all are tried and not those of each row, it refuses 639 of 197,000 such reports.
+
+**What it found beyond the review,** each fixed:
+
+- a reason of a newer kind was taken for the one by which a limit had stopped its part first, though it stands behind the other part's reason that names the limit, so that one reason too few was counted;
+- a completeness alone could have a limit of lookup met behind the failure that had ended it;
+- there, the header of another stream that names a limit ahead of the companions was counted, and the reason that the companions then have was not;
+- there, companions that never ran could have one of them named by a reason;
+- a header whose state names a limit of a newer version was held to an order where its reason was counted, and not where it was kept.
+
+On revision 298, exported to a scratch copy, it finds between 0.2% and 0.5% of the results that it tries read wrongly, nearly all of them taken. It did not find finding 1 there in more than a million reports, so a test of its own holds that one at each place where it can stand among nine requests.
+
+**Its size.** All of it takes two minutes in the tests, where it had taken 20 seconds. So the tests take every fourth of the short courses and fewer of the longer ones, which is 15 seconds. All of the short courses passed once before that. A report that takes the search of the tests too far is left out, since one had it keep 2.5 GB.
+
+**Tests.** `companion_needs.rs` holds findings 1 to 7 and what the search found in twelve tests, each beside results that differ in one thing. All twelve fail on revision 298. `checksums.rs` holds finding 8 for each way in which the header behind the element can end. One case of the test of revision 298's fifth finding was wrong by finding 2, since its report has streams, and it stands now beside the same without them.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form takes the results of findings 1 to 4 and refuses those of findings 5 to 7, which no version of the library has written.
+
+**Plan revision.** Revision 299 amends the status line, section 7.7, Phase 5, task 1, and Appendix E.
+
+**Verification.** On 2026-12-27, under the guard, with one Cargo job at a time: the lints of the workspace with its tests, the structure check, `cargo dupes`, the text checks and `cargo deny` in the root and in `fuzz/` passed, and so did the unit tests of the library (1,986) and the serialization tests (607). The seven results of the maintainer's file and the seven controls read as the review says. The four check groups passed on the final sources, with 3.1 GB of memory at the most: `general`, `tests` (3,905 tests), `coverage` (2,996 tests; the library at 98.51%, the command-line tool at 97.54%, the lowest area, `utilities/`, at 98.23%, and `containers/` at 99.70%) and `without-zlib` (3,436 tests). A fuzz run of `ebml` of three minutes made 1.02 million runs and found nothing.
+
+**Open.**
+
+- The maintainer's review of revision 299, and with it of part 5a.
+- For part 5b, the question of revision 293: what a second `Segment` behind one EBML header means for discovery.
+- Phase 5, part 5b: the walk of the segment, the first reports, segment information, WebM and the evidence of completeness.
+
+### Phase 5, part 5a: the review of revision 299, revision 300 (2026-12-27)
+
+The maintainer's review of revision 299 found nine issues, one of priority 1, six of priority 2 and two of priority 3: eight on what a result says of companion lookup and one on the end of an EBML document. All hold and are fixed. The eight findings of the review before are resolved, as the review says. It asked no question.
+
+| Finding | What was wrong | What holds now |
+|---|---|---|
+| 1 (priority 1) | Up to 4,096 ways in which the requests can have ended were made at once, each with a copy of its reasons, so that a report of 24 KB took 242 MB to read | A walk makes one way after another, each when it is tried, and copies no reason (`completeness/ways.rs`). That report takes 6.7 MB, with everything else that the test program holds |
+| 2 | Of two limits of a newer version, the one that had refused a companion was the first in the record that no reason of the companions names, though the answer of a request named it | It is one that nothing names, the answers of the requests among them (`can_have_refused`) |
+| 3 | A `source_failed` of the companions that names a stream and no source was passed over, so that a companion whose opening failed had a header read in it | Whichever companion failed was opened (`Told::by`), and it is not the probed file |
+| 4 | An alias of a newer outcome that gave no byte of its own was read through the source that it names, which the count of the sources opened left out | The source that gave a byte was opened (`source/opens/bytes.rs`), and where either can have given it, both are tried |
+| 5 | Where a completeness is read alone, the header of a stream that nothing tells of could name any limit ahead of the companions, the work units too | It names one that can stop a companion, before its request or after it |
+| 6 | That header had no place behind the request that it is of | It stands behind the first request that the limit is given to have answered, or its companion has one more reason (`Course::of_another_header`) |
+| 7 | `companions_not_enabled` stood beside a reason that names a companion, where the status of the companions was one of a newer version | Such a reason says that lookup was on, wherever reasons stand together: in a record, a completeness and an error (`lookup_agrees`) |
+| 8 (priority 3) | A refusal by a limit of a newer version had no place in the order, so that its reference could be that of a companion requested before it | It has its place, and its reference is that of a later request or of none (`api.md` section 6.12) |
+| 9 (priority 3) | A document without its `Segment` was told only once the whole header of the next one had been read | The ID of the next header ends it (RFC 8794, section 8.2: "the beginning of a new EBML Header at the Root Level"), whatever follows |
+
+**Finding 8: the contract stands.** `api.md` section 6.12 has held a limit of a newer version to the reference of a later request since revision 285, and `json-output.md` section 7.11 too. The reader and the model of the tests had let it be, so both follow the contract now. The rest of the order of such a refusal stays open, as section 5.3 has it: when that version checks the limit beside the others, whether it can have room again, and what it records as the probe ends.
+
+**Every choice for a limit is tried.** Which reason each limit stopped its part by first was settled by the first choice that came out, and the count of the reasons it needs was judged after that. Findings 5 and 6 were in what those choices left out. So each choice says now what it needs and what it counts, and the search goes on until the result counts as many (`completeness/order/settle.rs`). A choice is left out only where another stands in for it. The same goes for the companion that a header was searched for in, of which only the first had been tried. No result is known that either had read wrongly.
+
+**A count that is too low is refused at any size.** With 48 limits the tries end before every way was tried, and such a result is taken. But the reasons that every way needs do not depend on the way, so they are counted ahead of the search.
+
+**The search knows what the review turned on:** a second limit of a newer version, a limit that stops no companion, a reason of a structure, a source whose entry says that it gave no byte, a failure of a header that names no source, and the header of a stream more for a request that a limit answered. On revision 299, exported to a scratch copy, it finds between 0.4% and 1.3% of the results that it tries read wrongly, all of them taken. It did not find finding 2 there, whose report was refused, so a test of its own holds that one. The model had one fault of its own: it let a refusal by a limit of a newer version be counted beside its like, though a cause is recorded once.
+
+**What it leaves undecided** is counted now. A report that takes it past 10,000 places is left out, and a test fails where more than one in twenty are.
+
+**Tests.** `companion_openings.rs` holds findings 1 to 8 in seven tests, each beside results that differ in one thing. All seven fail on revision 299. In `source/opens/tests.rs` a search over every combination holds what aliases say of the sources opened, `completeness/ways.rs` has tests of the walk, one of them over more ways than any memory holds, and `documents.rs` holds finding 9 for each way in which the next header can end.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form takes the result of finding 2, reads that of finding 1 in less memory, and refuses those of findings 3 to 8, which no version of the library has written.
+
+**Plan revision.** Revision 300 amends the status line, section 7.7, Phase 5, task 1, and Appendix E.
+
+**Verification.** On 2026-12-27, under the guard, with one Cargo job at a time: the lints of the library with its tests, the structure check, `cargo dupes`, the text checks and `cargo deny` in the root and in `fuzz/` passed. The unit tests of the library passed but for one of the new ones, whose own way of telling two ways apart was wrong. It was corrected, and failed again for a second expectation of its own. The serialization tests of companion lookup passed in a scratch crate, and the search agreed with the reader from eight starting points, two of them on the final sources. The eight results of the maintainer's file, its eight controls and the cases of the two reviews before read as each review says. Reading stays linear: 0.1 s for 16,000 headers in 7 MB, and 0.8 s for 80,000 requests of a newer outcome in 17 MB. A report of 4,000 limits and 400 requests, 1.4 MB, takes 60 MB. The check group `general` passed on it. `tests` stopped at that unit test, which the maintainer's review found too, so `coverage`, `without-zlib` and a fuzz run of `ebml` did not run on it. That review found that the fuzz run would have failed.
+
+**Open.**
+
+- The maintainer's review of revision 300, and with it of part 5a.
+- For part 5b, the question of revision 293: what a second `Segment` behind one EBML header means for discovery.
+- Phase 5, part 5b: the walk of the segment, the first reports, segment information, WebM and the evidence of completeness.
+
+### Phase 5, part 5a: the review of revision 300, revision 301 (2026-12-27)
+
+The maintainer staged revision 300 and reviewed it: nine findings, two of priority 1, five of priority 2 and two of priority 3, without a question. All nine were right.
+
+| Finding | Cause | Fix |
+|---|---|---|
+| 1 (priority 1) | A new unit test expected the walk over the ways to stop at its bound, though one request leaves so few choices that it comes to its end | The test asks for both: a walk that ends without a way, and one that stops at its bound |
+| 2 (priority 1) | The walk ends a document at the ID of the next EBML header since revision 300, and the model of its fuzz target still waited for the size | The model ends it at the ID too (`Walked::identifies`), whatever follows: the input's end, a damaged size or the end of the work units |
+| 3 | Pairs of companions were tried that the count of the sources opened had no room for. With 59 requests that was more than reading tries, so the result was taken | The count is asked first: none is opened where none is left, one where one is, and a pair where two are (`Served::count`) |
+| 4 | The count of the reasons that every way needs left out an answer that a reason of the headers names | It is taken from the table in which every request that a reason names is settled, by the same code as the count of each way (`every_way.rs`) |
+| 5 | Where a completeness is read alone, a header more could end for the bytes of a companion without a request for one | That request is an event: it takes a free number among those known, its answer stands ahead of the next one, and the header behind it (`Course::add_another`) |
+| 6 | A reason of the companions that names a stream said nothing where it named no source, but for `source_failed`, and could name the probed file | It needs a companion that was opened ahead of it, or one that gave a byte for a structure, and says that lookup was on (`needed_by`, `tells_of_a_request`). It never names source 0 (`PartReason`) |
+| 7 | An alias of a newer outcome lost its `alias_of` once a reason had said how it ended | It keeps it, and what the alias says stays open (`SourceEntry::that_ended`) |
+| 8 (priority 3) | A refusal by a limit of a newer version is not held to its place behind a failure, which section 7.2 of `json-output.md` and section 5.3 of `api.md` did not say | Both say it |
+| 9 (priority 3) | Each alias was looked up in the list of all aliases of its source | It is looked up in an index |
+
+**Finding 8: the reader stays.** When a newer version checks its limit, and what it records as a probe ends, only that version knows, and a test holds this (`companion_failures.rs`). So the contract says now what the reader does: such a refusal is held to its reference alone (`api.md` section 6.12).
+
+**What holds in every way is asked first.** Findings 3 and 4 are of one kind: a result with more ways than reading tries is taken, though something that holds in every way contradicts it. So whatever else holds in every way was looked at too, with results larger than the review's, and six more kinds of result are refused now:
+
+- as many sources opened as companions that can have been, though the headers need the answers of some that were not (`opens_leave`);
+- fewer requests that can have given no companion than answers that are needed (`Endings::has_enough`), where the walk over the ways had stopped at its bound;
+- too few bytes for what was read, whichever companions were opened (`Openings::of`);
+- a header that was partly read where nothing can have given a byte (`Bytes::can_have_been_read`), which a new unit test found: one companion was opened, and each of 1,000 was tried for it;
+- a header that was partly read, or searched for, ahead of the first request that can have been opened, of 121 or more (`Openings::can_be_in_order`), and the same beside 48 limits of a newer version (`Lookup::is_in_order`);
+- as many limits beside a limit whose reasons all came too late for its first stop, with one reason counted too few (`Lookup::counts_enough`).
+
+The questions that are asked ahead of every way leave out what the ways differ in, so they refuse no result that one of them explains. They stand in a file of their own, `model/report/every_way.rs`.
+
+And requests whose outcomes only a newer version knows are one row whatever these are called, and so are sources that gave different numbers of bytes, since this version reads neither. The review's report had two such names in turn, which made a row of each request.
+
+**The search knows what the review turned on:** a reason of a header in a companion that names no source or the probed file, an alias that gave no byte of its own and what became of it, and a limit that stopped a part beside two reasons that were counted. On revision 300, exported to a scratch copy, it finds between 1.6% and 4.7% of the results that it tries read wrongly, all of them taken: nearly all by finding 6, and one by finding 5. It did not come to finding 7, whose result was refused, and findings 3 and 4 need larger results than it makes, so tests of their own hold these.
+
+**Tests.** `companion_bounds.rs` holds findings 3 to 7 and what holds in every way in eight tests, each beside results that differ in one thing. All eight fail on revision 300. The unit tests hold the model of the fuzz target to every cut of a document behind a header without its `Segment` and to every change of a byte, the openings to 1,000 companions that say two things in turn, and read 100,000 aliases of one source, of which the review's 40,000 take 0.3 seconds with their exact bytes and with one to spare. The tests of `source/opens` are a directory now, since they came to more than 500 lines.
+
+**Changed output.** None in what a probe writes. The reader of the JSON form takes the result of finding 7 and refuses those of findings 3 to 6, which no version of the library has written.
+
+**Plan revision.** Revision 301 amends the status line, section 7.7, Phase 5, task 1, and Appendix E.
+
+**Verification.** On 2026-12-27, under the guard, with one Cargo job at a time: the lints of the library with its tests, the text checks and `cargo deny` in the root and in `fuzz/` passed. The serialization tests of companion lookup (200, eight of them new) passed in a scratch crate, and the search agreed with the reader from ten starting points, two of them on the final sources. The review's six results and six controls read as it says, with that of finding 8 as before, and so do the cases of the three reviews before. The unit tests of the library (1,995) and a fuzz run of `ebml` of three minutes (754,872 runs, nothing found) passed ahead of the last changes, which are those of `every_way.rs`. The unit tests (1,995) passed on the final sources too. So did the four check groups, with 3.1 GB of memory at the most: `general`, `tests` (3,929 tests), `coverage` (3,020 tests; the library at 98.53%, the command-line tool at 97.54%, the lowest area, `utilities/`, at 98.23%, and `containers/` at 99.70%) and `without-zlib` (3,460 tests). Another fuzz run of `ebml` of three minutes on them made 660,484 runs and found nothing.
+
+**Open.**
+
+- The maintainer's review of revision 301, and with it of part 5a.
+- For part 5b, the question of revision 293: what a second `Segment` behind one EBML header means for discovery.
+- Phase 5, part 5b: the walk of the segment, the first reports, segment information, WebM and the evidence of completeness.
+
+### Phase 5, part 5a: verifying the fixes for revision 300, revision 302 (2026-12-27)
+
+The maintainer asked for all nine findings to be checked against revision 301 and for any remaining gaps to be fixed in the working tree.
+
+**Verification of revision 301.** Under the memory guard, all 1,995 library unit tests and 622 serialization tests passed. The search tests distinguish exhaustion from the choice bound. The EBML target ran all twelve inputs from the review, including the nine bytes that end with the ID of the second header. The unit test checked `cut_short` for that input. A further 225,592 fuzz runs in 61 seconds found no mismatch.
+
+The reader rejected the four examples for findings 3 to 6, accepted the error with an alias for finding 7 and accepted all six controls. For finding 8 it accepted a refusal by `future_limit` after a failure, rejected the same refusal without its reference and rejected `working_memory` after the failure. For finding 9 the original inputs with 40,000 aliases took 0.30 seconds with the exact byte count and 0.29 seconds with one byte to spare.
+
+**Findings 5 and 6 together.** A standalone `Completeness` said that `bytes_read` stopped the companions before the tags. The first reason of the companions came after the tags and described a damaged header of stream 0 without naming its source. Request 2 then found no companion. The omitted header reason needed a request that met the byte limit before the tags, and the damaged header needed an opened companion. Revision 301 accepted this by using request 1 for both.
+
+The first fix reserved the earliest opening too soon. A control put the damaged header after request 2, where request 3 could open its companion. The reader now checks the earliest possible opening again after placing the omitted answer. Where two numbers are free between known requests, it can use the second for the answer and leave the first for an opening. It finds the earliest opening once for all such headers per choice of answers.
+
+The test in `companion_bounds.rs` checks damage and truncation with the missing companion numbered 1 through 4. It moves the stream's reason from before the missing companion to after it and also checks the case without that reason. Of these 32 cases, revision 301 accepted four that it should have rejected. The revised reader passed all 32 and 97 more in a separate check that varied the gaps between two missing companions and included a request numbered `u64::MAX`.
+
+**Changed output.** A probe writes the same output. Reading rejects the contradictory standalone value. The JSON guide also says explicitly that the source named by an alias can supply the bytes of a damaged structure if the alias later fails.
+
+**Plan revision.** Revision 302 updates section 7.7, the status line and Appendix E. The API specification and the JSON guide clarify the rule in sections 5.3 and 7.2 respectively.
+
+**Verification of revision 302.** The review's six JSON examples and six controls gave the same results as on revision 301. With 40,000 aliases the two inputs each took 0.31 seconds. The examples with 57, 58, 59 and 80 newer outcomes needed at least one opening. Beside eight omitted header reasons with distinct limits, one, two and three named requests needed at least 17, 18 and 19 omitted reasons respectively.
+
+All four groups of `node scripts/check.ts` passed under the memory guard with one Cargo job at a time. The workspace passed all 3,930 tests with all features and the library passed all 3,461 tests without zlib. Each run included 623 serialization tests. The robustness sweeps ran 1,540,083 probes without a failure.
+
+The coverage run passed 3,021 tests and measured 98.53% for the library and 97.54% for the command-line tool. Peak memory across the four runs was 3,142 MiB. The general checks included 183 script tests. The published build still warns that `miniz_oxide` is unused.
+
+**Open.**
+
+- The maintainer's review of revision 302 and of part 5a.
+- For part 5b, the question of revision 293 about what a second `Segment` behind one EBML header means for discovery.
+- Phase 5, part 5b covers the segment walk, the first reports, segment information, WebM and the evidence of completeness.

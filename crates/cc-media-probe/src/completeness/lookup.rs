@@ -20,29 +20,30 @@
 //!
 //! - **Lookup was off or on,** never both, wherever reasons stand together: in a record, a completeness, a report with
 //!   its header states and an error record with its partial report. `companions_not_enabled` says that it was off, and
-//!   the reason of any other companion, a request, or a counter that only lookup charges that it was on
-//!   (`lookup_agrees`). That review read the first beside a companion without a name, and beside one that the working
-//!   memory refused.
+//!   the reason of any other companion, a request, a reason that names its source, or a counter that only lookup
+//!   charges that it was on (`lookup_agrees`). That review read the first beside a companion without a name, and beside
+//!   one that the working memory refused, that of revision 299 beside a reason of the tags that named a companion,
+//!   where the status of the companions was one of a newer version, and that of revision 300 beside a reason of the
+//!   companions that named a stream (`tells_of_a_request`).
 //! - **The status** of the companions records the same cause (`fell_short_for`), which only a header's reason was held
 //!   to before that review.
-//! - **A refusal for good ends lookup.** The counts of the requests made and of the sources opened never fall, and they
-//!   are checked first and in one order, so once either refuses a companion, it refuses every later one and no request
-//!   is made. So no other refusal and no request's reason follows it (`final_refusal_is_last`), and one of the two
-//!   limits at most refuses for good (`one_limit_ended_lookup`), as the maintainer chose at that review. Where it is
-//!   the first reason of the companions, nothing came before it either: the review of revision 287 read it beside an
-//!   entry that was not found, whose reason was counted among the omitted ones, which all came later.
-//! - **A refusal that can pass leaves both counts below their limits,** since they were checked before it. So a request
-//!   stands between it and a refusal for good, one that opened its source where that is the limit of the sources
-//!   opened (`refusals_in_order`), as the maintainer chose at the review of revision 287, whose reviewer found a test
-//!   with both refusals and no request.
-
-use std::collections::HashSet;
+//! - **A limit that refuses for good** has a reason of its own, `companion_limited`, which nothing else that names the
+//!   limit stands for (`lasting_causes`), as the review of plan revision 293 asked, which read one that only its limit
+//!   told beside a `limit_exhausted` of that limit and no reason omitted.
+//! - **It says more of the last request** (`last_request`). The limit of the sources opened allows a request while
+//!   fewer are open, so the last one opened the source that reached it (`crate::source::opens_explain`). The review of
+//!   revision 288 read such a report beside a usage that counted no source opened, and that of revision 289 found one
+//!   whose last request had given no companion. The limit of the requests followed the last of them too, so that one
+//!   did not fail at its opening, which ends the probe (R19; the review of revision 293).
+//!
+//! In which order all of that can have come is `super::order`'s.
 
 use super::constants::LASTING_LIMITS;
 use super::omissions::given;
+use super::order::Evidence;
 use super::{CompanionStatus, Completeness, Part, PartReason, Reason, ReasonKind};
 use crate::Limit;
-use crate::source::{SourceEntry, SourceIdentifier};
+use crate::source::{LastRequest, SourceIdentifier};
 
 /// Whether `reasons` agree whether companion lookup was on, and agree with the rest of their record, which says that it
 /// `ran` where it holds a request or charges one. A reason of a newer kind says nothing of it.
@@ -56,6 +57,18 @@ pub(crate) fn lookup_agrees<'reason>(reasons: impl Iterator<Item = &'reason Reas
     }
   }
   !(off && on)
+}
+
+/// Whether the reason says that a companion was requested, so that lookup was on: it names the source of one, whatever
+/// part it is of, or it is one of the companions that names a stream, whose header lies in one that was opened. What a
+/// part and a reason of a newer version say of either, only that version knows.
+pub(crate) fn tells_of_a_request(reason: &PartReason) -> bool {
+  let is_known = !matches!(reason.part(), Part::Unrecognized(_)) && !reason.reason().is_of_a_newer_kind();
+  let names_one = reason
+    .source_identifier()
+    .is_some_and(|source| source != SourceIdentifier::primary());
+  let is_of_a_header = *reason.part() == Part::Companions && reason.stream().is_some();
+  is_known && (names_one || is_of_a_header)
 }
 
 /// Whether the reason is the one that a companion has while lookup is off.
@@ -85,117 +98,33 @@ pub(super) fn companions_fell_short(completeness: &Completeness) -> bool {
     .all(|reason| fell_short_for(completeness, reason))
 }
 
-/// The reasons of the companions in the order recorded, as far as the completeness gives them: the first one, and then
-/// the kept ones.
-pub(crate) fn recorded_of_companions(completeness: &Completeness) -> Vec<&PartReason> {
-  let first = completeness.record().first_reason(&Part::Companions);
-  first
-    .into_iter()
-    .chain(completeness.reasons())
-    .filter(|reason| *reason.part() == Part::Companions)
-    .collect()
-}
-
-/// Whether the reason is that of a companion which a limit refused for good, before its request, so that it ended
-/// lookup.
-fn ended_lookup(reason: &PartReason) -> bool {
-  reason.source_identifier().is_none() && reason.reason().refuses_for_good()
-}
-
-/// Whether the reasons of the companions, as they were recorded, give no other refusal and no request's reason after a
-/// refusal for good. The name of a companion is built before any limit is checked, so `companion_name_unavailable` can
-/// follow, and so can the reason of a companion that was opened before. A limit of a newer version can be checked ahead
-/// of the others. A reason that is repeated contradicts nothing (`api.md` section 5.3), so one that stood before the
-/// refusal can stand after it too.
-pub(super) fn final_refusal_is_last(completeness: &Completeness) -> bool {
-  let mut recorded = HashSet::new();
-  let mut has_ended = false;
-  recorded_of_companions(completeness)
-    .into_iter()
-    .filter(|reason| reason.reason().is_a_requests() && !reason.reason().is_newer())
-    .all(|reason| {
-      let is_new = recorded.insert((reason.source_identifier(), reason.reason().stated_cause()));
-      let fits = !(has_ended && is_new);
-      has_ended |= ended_lookup(reason);
-      fits
-    })
-}
-
-/// Whether one limit at most refused companions for good, by the `given` reasons of the companions and of the headers.
-/// Where that refusal is the `first` reason of the companions, it is the only one of a companion that was refused or
-/// requested in vain, since nothing came before it and nothing can follow. Otherwise the reasons of the headers tell no
-/// order, since theirs is that of their streams. A part, a limit and a kind of a newer version are not checked.
-pub(super) fn one_limit_ended_lookup<'reason>(
-  first: Option<&PartReason>,
-  given: impl Iterator<Item = &'reason PartReason>,
-) -> bool {
-  let ended_at_once = first.is_some_and(ended_lookup);
-  let mut ending = first.filter(|_| ended_at_once).and_then(|first| first.reason().limit());
-  given
-    .filter(|reason| matches!(reason.part(), Part::Companions | Part::Headers))
-    .filter(|reason| reason.reason().is_a_requests() && !reason.reason().is_newer())
-    .all(|reason| {
-      if !ended_lookup(reason) {
-        return !ended_at_once;
-      }
-      let limit = reason.reason().limit();
-      ending = ending.or(limit);
-      ending == limit
-    })
-}
-
-/// Whether the refusals of companions before a request can have come in the order of their checks, beside the `sources`
-/// that the probe requested. The `unrequested` causes are those for which companions were never requested, wherever
-/// the result says so, and `recorded` are the companions' reasons as they were recorded:
-///
-/// - one limit at most refused for good;
-/// - where that refusal is the first reason, no other limit refused a companion, and no request ended without one;
-/// - otherwise a request that can have spent that limit followed each refusal by another, which had left it room.
-///
-/// A limit, a kind and an outcome of a newer version are not checked.
-pub(crate) fn refusals_in_order<'reason>(
-  recorded: &[&PartReason],
-  unrequested: impl Iterator<Item = &'reason Reason>,
-  sources: &[SourceEntry],
-) -> bool {
-  let refusing: HashSet<&Limit> = unrequested
-    .filter(|cause| cause.refuses_a_request() && !cause.is_newer())
-    .filter_map(Reason::limit)
+/// The causes of the companions that a limit refused for good, by which lookup ended: those of the `evidence` that name
+/// such a limit, of the companions' own reasons and of what else says that one was never requested. A limit that only
+/// its exhaustion tells is among the latter, unless a request met it (`super::endings`), as the review of plan revision
+/// 291 asked, which read such a report beside a request that its limit rules out.
+pub(crate) fn lasting_causes(evidence: &Evidence<'_>) -> Vec<Reason> {
+  let given = evidence.kept.iter().chain(evidence.record.first_reasons());
+  let of_the_companions = given.filter(|reason| *reason.part() == Part::Companions);
+  let own = of_the_companions.filter(|reason| reason.source_identifier().is_none());
+  let causes: Vec<&Reason> = own
+    .map(PartReason::reason)
+    .chain(evidence.unrequested.iter().copied())
+    .filter(|reason| reason.refuses_for_good())
     .collect();
-  let (lasting, passing): (Vec<&Limit>, Vec<&Limit>) =
-    refusing.into_iter().partition(|limit| LASTING_LIMITS.contains(limit));
-  let last = match lasting[..] {
-    [] => return true,
-    [last] => last,
-    _ => return false,
-  };
-  if recorded.first().is_some_and(|first| ended_lookup(first)) {
-    return passing.is_empty() && !sources.iter().any(SourceEntry::was_refused_for_a_known_cause);
-  }
-  let can_have_spent = |entry: &SourceEntry| match last {
-    Limit::SourcesOpened => entry.can_have_opened(),
-    _ => entry.was_requested(),
-  };
-  passing.into_iter().all(|limit| {
-    let requested = requested_before(recorded, limit);
-    sources
-      .iter()
-      .any(|entry| Some(entry.identifier()) > requested && can_have_spent(entry))
-  })
+  let is_named = |limit: &&Limit| causes.iter().any(|cause| cause.limit() == Some(*limit));
+  let lasting = LASTING_LIMITS.iter().filter(is_named);
+  lasting.map(|limit| Reason::limited(limit.clone())).collect()
 }
 
-/// The last source that was requested, as far as the `recorded` reasons tell, before `limit` first refused a companion.
-/// Requests take their identifiers in order, so an entry of a higher one came after it. A refusal whose own reason was
-/// not kept came after the first reason all the same.
-fn requested_before(recorded: &[&PartReason], limit: &Limit) -> Option<SourceIdentifier> {
-  let refused = |reason: &&PartReason| {
-    let own = reason.reason();
-    reason.source_identifier().is_none() && own.refuses_a_request() && own.limit() == Some(limit)
-  };
-  let before = recorded.iter().position(refused).unwrap_or(1);
-  recorded
-    .iter()
-    .take(before)
-    .filter_map(|reason| reason.source_identifier())
-    .max()
+/// What the end of lookup, by the `lasting` causes, says of the last request, which it followed
+/// (`crate::source::Told`).
+pub(crate) fn last_request(lasting: &[Reason]) -> LastRequest {
+  let ended_at = |limit: &Limit| lasting.iter().any(|cause| cause.limit() == Some(limit));
+  if ended_at(&Limit::SourcesOpened) {
+    LastRequest::Opened
+  } else if ended_at(&Limit::CompanionRequests) {
+    LastRequest::Answered
+  } else {
+    LastRequest::Any
+  }
 }

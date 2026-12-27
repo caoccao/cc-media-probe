@@ -25,6 +25,8 @@
 //! - **Their order.** `reasons` keeps the order recorded, so a first reason that it holds leads those of its part, as
 //!   the review of revision 245 of plan Phase 4, task 8, asked, which read the record's first reason of the headers
 //!   counted as omitted and kept all the same, below another stream's (`first_reasons_lead`).
+//! - **The limits.** The first reason that names a limit is of the part that the record pairs it with, unless one of
+//!   that part was counted ahead of it.
 //! - **The statuses.** A known part whose status records a shortfall has a first reason, and one whose status
 //!   records none has no first reason. A status of a newer version leaves its part open.
 //! - **The omitted reasons.** `omitted_reasons` counts at least the fewest reasons that the completeness says were
@@ -35,10 +37,14 @@
 //! - **The companion counters.** Companions that are not applicable or not enabled never ran, so the record exhausts
 //!   neither of the counters that only companion lookup charges, as the maintainer chose at the sixth review of the
 //!   third slice's first part, which read the companion requests exhausted beside companions not applicable. A
-//!   status of a newer version is not checked.
+//!   status of a newer version is not checked. Nor does a reason name a companion's source beside them, which only a
+//!   request has (the wider search at the review of plan revision 298).
 //! - **Companion lookup.** The reasons say that it was off or that it was on, the companions fell short for the cause
-//!   of each reason that is a companion's, and nothing follows a refusal that ended it (`super::lookup`; the review of
-//!   plan revision 286).
+//!   of each reason that is a companion's (`super::lookup`), and some probe can have recorded them in their order
+//!   (`super::order`; the reviews of plan revisions 286 to 295).
+//!
+//! - **The failure.** The first source that fails ends the probe, so its reasons name one source (the review of plan
+//!   revision 294).
 //!
 //! Each check looks a part up in an index of the reasons by part, never in a list, so the checks stay linear
 //! whatever parts of a newer version a completeness names (review of the third slice's first part).
@@ -46,24 +52,41 @@
 use std::collections::{HashMap, HashSet};
 
 use super::constants::{COMPANION_COUNTER_MESSAGE, COMPANION_LOOKUP_MESSAGE, PART_COUNT, REASONS_DISAGREE_MESSAGE};
-use super::lookup::{companions_fell_short, final_refusal_is_last, lookup_agrees, one_limit_ended_lookup};
+use super::lookup::{companions_fell_short, lookup_agrees, tells_of_a_request};
 use super::omissions::{Stated, companions_not_given, first_reasons_lacking, given, omitted_at_least};
+use super::order::{Course, Evidence, Tries};
 use super::{CompanionStatus, Completeness, LimitRecord, Part, PartReason};
+use crate::source::{SECOND_FAILURE_MESSAGE, names_two_failures};
 
 /// Whether the statuses, the reasons and the record of a completeness agree. What the programs, the source entries and
 /// the header states say of its reasons, only the report that holds them tells.
 pub(super) fn check_agreement(completeness: &Completeness) -> Result<(), &'static str> {
-  let stated = Stated {
+  let evidence = Evidence::of(completeness.record(), completeness.reasons());
+  let mut stated = Stated {
     reasons: companions_not_given(completeness),
     ..Stated::default()
   };
+  let counts = |stated: &Stated<'_>| omitted_at_least(completeness, stated) <= completeness.record().omitted_reasons();
+  let is_counted = counts(&stated);
+  // Whether some order gives it all, and whether one gives everything but the count.
+  let mut is_ordered = false;
+  let mut tries = Tries::of(given(completeness).count());
+  let is_possible = Course::of(&evidence).solve(&evidence, &mut tries, &mut |counted| {
+    is_ordered = true;
+    stated.counted = counted.clone();
+    counts(&stated)
+  });
   let agree = kept_reasons_agree(completeness)
     && first_reasons_lead(completeness)
     && statuses_agree(completeness)
     && companions_fell_short(completeness)
-    && omitted_at_least(completeness, &stated) <= completeness.record().omitted_reasons();
+    && is_counted
+    && (is_possible || !is_ordered);
   if !agree {
     return Err(REASONS_DISAGREE_MESSAGE);
+  }
+  if names_two_failures(given(completeness)) {
+    return Err(SECOND_FAILURE_MESSAGE);
   }
   let companions_never_ran = matches!(
     completeness.companions(),
@@ -73,12 +96,12 @@ pub(super) fn check_agreement(completeness: &Completeness) -> Result<(), &'stati
   if companions_never_ran && charges_lookup {
     return Err(COMPANION_COUNTER_MESSAGE);
   }
+  if companions_never_ran && given(completeness).any(tells_of_a_request) {
+    return Err(COMPANION_LOOKUP_MESSAGE);
+  }
   let causes = given(completeness).map(PartReason::reason);
-  let first = completeness.record().first_reason(&Part::Companions);
-  if lookup_agrees(causes, charges_lookup)
-    && final_refusal_is_last(completeness)
-    && one_limit_ended_lookup(first, given(completeness))
-  {
+  let ran = charges_lookup || given(completeness).any(tells_of_a_request);
+  if lookup_agrees(causes, ran) && is_possible {
     Ok(())
   } else {
     Err(COMPANION_LOOKUP_MESSAGE)
@@ -131,7 +154,7 @@ fn statuses_agree(completeness: &Completeness) -> bool {
 /// one that does not lead them was not kept, was counted among the omitted reasons, and stands nowhere among them. A
 /// part or a reason of a newer version is not compared, since only its version knows what tells two of them apart.
 fn first_reasons_lead(completeness: &Completeness) -> bool {
-  let lacking: HashMap<&Part, &PartReason> = first_reasons_lacking(completeness)
+  let lacking: HashMap<&Part, &PartReason> = first_reasons_lacking(completeness.record(), completeness.reasons())
     .filter(|first| !matches!(first.part(), Part::Unrecognized(_)) && !first.reason().is_newer())
     .map(|first| (first.part(), first))
     .collect();

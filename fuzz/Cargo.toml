@@ -273,6 +273,13 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "ebml"
+path = "targets/ebml/main.rs"
+test = false
+doc = false
+bench = false
+
 # The root workspace's lint table, which a workspace of its own cannot inherit (`docs/design/test-kit.md` section
 # 6.5). `fuzz_target!` writes a `no_mangle` function, but from another crate's macro, which `unsafe_code` does not
 # report.

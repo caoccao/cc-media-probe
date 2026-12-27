@@ -119,14 +119,26 @@ pub fn companion_source(identifier: &str, outcome: &str) -> Value {
   })
 }
 
+/// Whether that companion's source was opened or can have been, so that a usage can count it (`json-output.md` section
+/// 7.13). One of an outcome of a newer version that has the reason of a request which gave no companion was not.
+fn can_have_opened(entry: &Value) -> bool {
+  let reason = &entry["reason"];
+  let gave_none = ["companion_not_found", "companion_declined"].map(|kind| reason["kind"] == kind);
+  match entry["outcome"].as_str() {
+    Some("not_found" | "declined") => false,
+    Some("limit_reached") => reason["limit"] == "working_memory" || reason["limit"] == "future_limit",
+    _ => gave_none == [false; 2],
+  }
+}
+
 /// The value whose usage counts the companions that those sources list: a request for each, and a source opened for
-/// each that was (`json-output.md` section 7.13).
+/// each that can have been.
 fn counting_companions(mut value: Value, sources: &Value) -> Value {
   let is_companion = |entry: &&Value| entry["role"] != "primary";
   let companions: Vec<&Value> = sources
     .as_array()
     .map_or_else(Vec::new, |sources| sources.iter().filter(is_companion).collect());
-  let opened = companions.iter().filter(|entry| entry["outcome"] == "opened").count();
+  let opened = companions.iter().filter(|entry| can_have_opened(entry)).count();
   value["usage"]["companion_requests"] = json!(companions.len());
   value["usage"]["sources_opened"] = json!(opened);
   value

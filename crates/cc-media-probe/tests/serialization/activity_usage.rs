@@ -77,9 +77,12 @@ fn a_probe_that_never_ran_its_prober_counts_nothing_of_a_later_activity() {
   }
   // One that ran its prober can retain payloads, and counts the companions that its observations list.
   let detected = with(error_record("1.0"), "format", json!("matroska"));
-  for ran in [stopped_before_its_inventory(), detected] {
+  for (ran, probed) in [
+    (stopped_before_its_inventory(), primary_source()),
+    (detected, failed_primary()),
+  ] {
     assert!(reads_error(&counting(ran.clone(), "retained_payloads")), "{ran}");
-    let requested = json!([failed_primary(), companion_source("1", "opened")]);
+    let requested = json!([probed, companion_source("1", "opened")]);
     assert!(reads_error(&observing(ran.clone(), &requested)), "{ran}");
     for counter in LOOKUP_COUNTERS {
       assert!(!reads_error(&counting(ran.clone(), counter)), "{counter} {ran}");

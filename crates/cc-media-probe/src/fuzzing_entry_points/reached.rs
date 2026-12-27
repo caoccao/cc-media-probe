@@ -93,6 +93,8 @@ pub enum Parser {
   Values,
   /// The skip over a leading ID3v2 tag.
   Id3v2Skip,
+  /// The EBML layer and the schema of Matroska.
+  Ebml,
   /// Detection, through the public API.
   Detection,
   /// The full public probe, through the public API.

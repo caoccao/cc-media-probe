@@ -171,6 +171,78 @@ fn a_companion_without_a_name_and_a_refused_one_have_a_reference_each() {
   }
 }
 
+/// The review's case: a companion that was not found, and another that the companion requests refused, whose reason was
+/// counted, so that only its exhausted limit tells of it. It has a reference all the same, whichever way the refusal is
+/// told, and that of the entry is another one's.
+#[test]
+fn a_companion_whose_refusal_was_counted_is_listed_or_counted_too() {
+  let missing = json!({ "kind": "companion_not_found" });
+  for limit in ["companion_requests", "sources_opened"] {
+    let refused = json!({ "kind": "companion_limited", "limit": limit });
+    // The last request before a refusal by the limit of the sources opened its source.
+    let is_opened = limit == "sources_opened";
+    let mut report = report_of("dvd_video");
+    report["completeness"]["companions"] = json!("cut_short");
+    let own = json!({ "part": "companions", "source_identifier": "1", "reason": missing });
+    let cut = json!({ "part": "companions", "source_identifier": "1", "reason": { "kind": "truncated_input" } });
+    let report = limited(short_of(report, &[if is_opened { cut } else { own }]), &refused);
+    let asked = if is_opened {
+      opened("parsed", &Value::Null)
+    } else {
+      requested("not_attempted", "not_found", &missing)
+    };
+    let mut counted = report;
+    for member in ["sources", "usage"] {
+      counted[member] = asked[member].clone();
+    }
+    let of_the_entry = object_file("VTS_01_1.VOB", &Value::Null);
+    let another = object_file("VTS_01_2.VOB", &Value::Null);
+    let mut told = counted.clone();
+    let reason = json!({ "part": "companions", "reason": refused });
+    told["completeness"]["reasons"].as_array_mut().unwrap().push(reason);
+    let record = &mut counted["completeness"]["record"];
+    record["exhausted"] = json!(["retained_data", limit]);
+    record["omitted_reasons"] = json!("1");
+    for report in [told, counted] {
+      for (references, expected) in [
+        (json!([]), false),
+        (json!([of_the_entry]), false),
+        (json!([another]), true),
+        (json!([of_the_entry, another]), true),
+      ] {
+        let listing = with(report.clone(), "external_references", references.clone());
+        assert_eq!(reads(&listing), expected, "{limit} {references}");
+      }
+      assert!(reads(&unlisted(report, "1")), "{limit}");
+    }
+  }
+}
+
+/// What the search over the courses of lookup found (`lookup_courses.rs`): a companion that a limit of the storage
+/// refused after the only request was not requested later, so its reference is not that of the entry.
+#[test]
+fn a_refusal_after_the_last_request_is_not_of_the_entry() {
+  let missing = json!({ "kind": "companion_not_found" });
+  let refused = json!({ "kind": "companion_limited", "limit": "working_memory" });
+  let mut report = requested("not_attempted", "not_found", &missing);
+  report["streams"] = json!([]);
+  report["completeness"]["headers"] = json!("complete");
+  let answer = json!({ "part": "companions", "source_identifier": "1", "reason": missing });
+  let refusal = json!({ "part": "companions", "reason": refused });
+  let another = object_file("VTS_01_2.VOB", &Value::Null);
+  for (reasons, is_requested_later) in [([&refusal, &answer], true), ([&answer, &refusal], false)] {
+    report["completeness"]["reasons"] = json!(reasons);
+    report["completeness"]["record"]["first_reasons"] = json!([reasons[0]]);
+    let mut report = limited(report.clone(), &refused);
+    assert_eq!(reads(&report), is_requested_later, "{reasons:?}");
+    report["external_references"]
+      .as_array_mut()
+      .unwrap()
+      .push(another.clone());
+    assert!(reads(&report), "{reasons:?}");
+  }
+}
+
 /// The one listed companion was refused, and its reason counted among the omitted ones, so that only the record tells
 /// which limit can have refused it.
 #[test]

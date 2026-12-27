@@ -34,11 +34,17 @@
 //! partial report beside it, so:
 //!
 //! - **The format.** A partial report says that detection found the format, so a known kind names it (section 5.1).
-//! - **The failed source.** A source failure's entry has the outcome `failed`, or one of a newer version.
+//! - **The failed source.** A source failure's entry has the outcome `failed`, or one of a newer version. A source that
+//!   fails ends the probe with this kind (R19), so no other entry has that outcome, and none beside another known kind
+//!   (the review of plan revision 293). No reason `source_failed` names another, or stands beside another known kind,
+//!   whatever its entry says (that of revision 294), and whether or not it names one, the error's own and those of its
+//!   candidates among them (that of revision 295).
 //! - **The requests.** A first reason that names a request is the reason of the observed entry that it names
-//!   (`crate::source::requests_agree`); a partial report checks its own.
+//!   (`crate::source::requests_agree`), and one that says that a source failed names one that did (`failures_agree`);
+//!   a partial report checks its own.
 //! - **The bytes.** Every source charges the one budget (plan section 7.5), so the error's bytes read are at least
-//!   its partial report's and at least what its observed entries read.
+//!   its partial report's and at least what its observed entries read. Since the review of plan revision 288 every
+//!   counter of the error follows its partial report's (`crate::model::Usage::can_follow`).
 //!
 //! Its fourth review read a source failure whose observations held a companion not found beside no first reason, so
 //! an observed companion that was not opened, not found, declined or refused by a limit, needs the first reason of
@@ -61,10 +67,10 @@ use super::constants::{
 use super::parts::ErrorParts;
 use super::{CandidateCheck, ErrorKind, Observations};
 use crate::Format;
-use crate::completeness::{Part, PartReason};
+use crate::completeness::{Part, PartReason, ReasonKind};
 use crate::source::{
-  REQUEST_REASON_MESSAGE, SourceEntry, SourceIdentifier, SourceOutcome, UNKNOWN_SOURCE_MESSAGE, bytes_read_within,
-  requests_agree,
+  REQUEST_REASON_MESSAGE, SourceEntry, SourceIdentifier, UNFAILED_SOURCE_MESSAGE, UNKNOWN_SOURCE_MESSAGE,
+  bytes_read_within, failure_reasons, failures_agree, requests_agree,
 };
 
 /// The checks of what the error record names.
@@ -105,32 +111,44 @@ pub(super) fn check_references(parts: &ErrorParts) -> Result<(), &'static str> {
   if !observed.is_none_or(|sources| requests_agree(sources, first_reasons)) {
     return Err(REQUEST_REASON_MESSAGE);
   }
+  if !observed.is_none_or(|sources| failures_agree(sources, first_reasons, [])) {
+    return Err(UNFAILED_SOURCE_MESSAGE);
+  }
   let refused = observed.is_some_and(|sources| sources.iter().any(SourceEntry::was_refused));
   if refused && parts.record.first_reason(&Part::Companions).is_none() {
     return Err(OBSERVED_REFUSAL_MESSAGE);
   }
-  let bytes_read = parts.usage.bytes_read();
-  let bytes_counted = parts
-    .partial_report
-    .as_ref()
-    .is_none_or(|report| report.usage().bytes_read() <= bytes_read)
-    && observed.is_none_or(|sources| bytes_read_within(sources, bytes_read));
-  if bytes_counted {
-    Ok(())
-  } else {
-    Err(ERROR_USAGE_MESSAGE)
-  }
+  let reported = parts.partial_report.as_ref().map(|report| report.usage());
+  let counted = reported.is_none_or(|usage| parts.usage.can_follow(usage))
+    && observed.is_none_or(|sources| bytes_read_within(sources, parts.usage.bytes_read()));
+  if counted { Ok(()) } else { Err(ERROR_USAGE_MESSAGE) }
 }
 
-/// Whether the entry of a source failure's source has the outcome `failed`, or one of a newer version.
+/// Whether the entry of a source failure's source has the outcome `failed`, or one of a newer version, and no other
+/// entry and no reason says that another failed, nor any that one did beside an error of another known kind.
 fn failed_source_failed(parts: &ErrorParts, table: &[SourceEntry]) -> bool {
-  let failure = matches!(parts.kind, ErrorKind::SourceFailed);
-  parts.source_identifier.filter(|_| failure).is_none_or(|source| {
-    table
-      .iter()
-      .filter(|entry| entry.identifier() == source)
-      .all(|entry| matches!(entry.outcome(), SourceOutcome::Failed | SourceOutcome::Unrecognized(_)))
-  })
+  let kept = parts
+    .partial_report
+    .iter()
+    .flat_map(|report| report.completeness().reasons());
+  let mut failures = failure_reasons(kept.chain(parts.record.first_reasons()));
+  let of_the_candidates = parts.candidates.iter().filter_map(CandidateCheck::reason);
+  let mut own = parts.reason.iter().chain(of_the_candidates);
+  let is_this = |source| Some(source) == parts.source_identifier;
+  match parts.kind {
+    ErrorKind::Unrecognized(_) => true,
+    ErrorKind::SourceFailed => {
+      table.iter().all(|entry| {
+        let has_failed = entry.has_failed();
+        has_failed == is_this(entry.identifier()) || (!has_failed && entry.is_of_a_newer_outcome())
+      }) && failures.filter_map(PartReason::source_identifier).all(is_this)
+    }
+    _ => {
+      failures.next().is_none()
+        && !own.any(|reason| *reason.kind() == ReasonKind::SourceFailed)
+        && !table.iter().any(SourceEntry::has_failed)
+    }
+  }
 }
 
 /// Whether the observations' format details are of a kind that the error's format has.

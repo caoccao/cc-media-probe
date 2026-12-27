@@ -61,6 +61,8 @@ pub use protection::{
   SampleDescriptionProtection, SampleDescriptionState,
 };
 pub use references::{ExternalReference, ReferenceKind, ReferenceOwner, ReferenceRole};
+#[cfg(feature = "serde")]
+pub(crate) use report::Beside;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use report::ReportContents;
 pub use report::{FileTags, InventoryClass, MediaReport, StreamTags, TagsWithKey};

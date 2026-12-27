@@ -4,6 +4,7 @@ target: detection
 outcome: identified
 ---
 ## RFC 8794 section 11.2.1: the EBML header element
+@seed target=ebml outcome=walked
 1a 45 df a3             # EBML Element ID
 a3                      # EBML Element Data Size, a VINT of one octet
 
@@ -20,3 +21,4 @@ a3                      # EBML Element Data Size, a VINT of one octet
 ## RFC 9559 section 5.1 and RFC 8794 section 6.2: the Segment element
 18 53 80 67             # Segment Element ID
 01 ff ff ff ff ff ff ff # Element Data Size: unknown, every data bit set
+@end

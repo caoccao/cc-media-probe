@@ -55,7 +55,7 @@ use crate::source::{AttemptedIdentity, SourceIdentifier};
 ///         error.candidates().len(),
 ///         error.hint().map(|hint| hint.format().name()),
 ///         error.reason().map(|reason| reason.kind().as_str()),
-///         error.attempted_identity().and_then(|identity| identity.requested_name()),
+///         error.attempted_identity().map(|identity| identity.requested_name()),
 ///     );
 ///     eprintln!(
 ///         "  at byte {:?} (logical {:?}), {} bytes read, {} reasons omitted",
@@ -601,7 +601,7 @@ pub(crate) mod tests {
     assert_eq!(error.to_string(), "the source failed at byte 2048");
     assert_eq!(error.source_identifier(), Some(SourceIdentifier::sample(1)));
     assert_eq!(
-      error.attempted_identity().and_then(AttemptedIdentity::requested_name),
+      error.attempted_identity().map(AttemptedIdentity::requested_name),
       Some("movie.sub")
     );
     assert_eq!(error.partial_report(), None);

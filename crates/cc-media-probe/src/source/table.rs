@@ -27,24 +27,25 @@
 //! already open, so, as the third review of that part asked, which read the alias of a source not found, the alias
 //! was opened and the source it names was opened, or failed later, in the partial data of an error. As its fourth
 //! review asked, an entry checks alone what it can know alone: that it was opened and names an earlier source. An
-//! outcome of a newer version is not checked.
+//! outcome of a newer version is not checked, neither the alias's own nor that of the source it names.
+//!
+//! **One source fails at the most,** since the first that does ends the probe (R19; plan section 7.7), as the review of
+//! plan revision 293 asked, which read two failed companions in one table.
 //!
 //! Every source of the probe charges the one budget (plan section 7.5), so the bytes that the entries read add up
 //! to at most the usage's bytes read, as that review asked, which read a primary input of 150 bytes beside a usage
 //! of 64.
 //!
 //! The usage counts the requests and the companion sources opened (section 6.14), and every request has an entry
-//! (section 13), so the two agree (`lookup_counted`), as the maintainer chose at the review of plan revision 287.
+//! (section 13), so the two agree (`super::opens`), as the maintainer chose at the review of plan revision 287.
 
 use std::collections::{HashMap, HashSet};
 
 use super::{SourceEntry, SourceIdentifier, SourceOutcome};
-use crate::model::Usage;
-use crate::utilities::widen;
 
 /// The identifiers of the table, or the message of a table that names a source twice, lacks the primary input or
 /// holds an alias of a source that it does not name, that is not earlier, that is an alias itself or whose outcome
-/// no alias has.
+/// no alias has, or of one in which two sources failed.
 pub(crate) fn table_identifiers(sources: &[SourceEntry]) -> Result<HashSet<SourceIdentifier>, &'static str> {
   let mut entries: HashMap<SourceIdentifier, &SourceEntry> = HashMap::with_capacity(sources.len());
   let once = sources
@@ -55,19 +56,18 @@ pub(crate) fn table_identifiers(sources: &[SourceEntry]) -> Result<HashSet<Sourc
   let aliases_end = sources.iter().all(|entry| {
     entry.alias_of().is_none_or(|first| {
       entries.get(&first).is_some_and(|target| {
-        target.alias_of().is_none()
-          && matches!(
-            target.outcome(),
-            SourceOutcome::Opened | SourceOutcome::Failed | SourceOutcome::Unrecognized(_)
-          )
+        let was_open = matches!(target.outcome(), SourceOutcome::Opened | SourceOutcome::Failed);
+        target.alias_of().is_none() && (was_open || target.is_of_a_newer_outcome() || entry.is_of_a_newer_outcome())
       })
     })
   });
-  if once && primary && aliases_end {
-    Ok(entries.into_keys().collect())
-  } else {
-    Err(super::constants::SOURCE_TABLE_MESSAGE)
+  if !(once && primary && aliases_end) {
+    return Err(super::constants::SOURCE_TABLE_MESSAGE);
   }
+  if sources.iter().filter(|entry| entry.has_failed()).count() > 1 {
+    return Err(super::constants::SECOND_FAILURE_MESSAGE);
+  }
+  Ok(entries.into_keys().collect())
 }
 
 /// Whether the bytes that the entries read add up to at most `total`, the bytes read of the usage beside them.
@@ -77,18 +77,4 @@ pub(crate) fn bytes_read_within(sources: &[SourceEntry], total: u64) -> bool {
     .filter_map(SourceEntry::bytes_read)
     .try_fold(0_u64, u64::checked_add)
     .is_some_and(|read| read <= total)
-}
-
-/// Whether `usage` counts the requests that the table lists, one for each companion, and as many sources opened as they
-/// can have opened: at least the companions that were opened and are no alias, and at most those whose source a
-/// resolver can have found. Whether the source of an alias counts, which was opened and closed again, and that of a
-/// companion that failed, at its opening or later, the table does not tell.
-pub(crate) fn lookup_counted(sources: &[SourceEntry], usage: &Usage) -> bool {
-  let count = |is_meant: &dyn Fn(&SourceEntry) -> bool| {
-    let companions = sources.iter().filter(|entry| entry.was_requested());
-    widen(companions.filter(|entry| is_meant(entry)).count())
-  };
-  let opened = count(&|entry| matches!(entry.outcome(), SourceOutcome::Opened) && entry.alias_of().is_none());
-  usage.companion_requests() == count(&|_| true)
-    && (opened..=count(&SourceEntry::can_have_opened)).contains(&usage.sources_opened())
 }
