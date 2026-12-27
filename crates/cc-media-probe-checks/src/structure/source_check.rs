@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2026. caoccao.com Sam Cao
+* Copyright (c) 2026-2027. caoccao.com Sam Cao
 * All rights reserved.
 
 * Licensed under the Apache License, Version 2.0 (the "License");
@@ -62,7 +62,7 @@ mod tests {
   use crate::repository::classify;
 
   const HEADER: &str = "/*
-* Copyright (c) 2026. caoccao.com Sam Cao
+* Copyright (c) 2026-2027. caoccao.com Sam Cao
 * All rights reserved.
 
 * Licensed under the Apache License, Version 2.0 (the \"License\");

@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2026. caoccao.com Sam Cao
+* Copyright (c) 2026-2027. caoccao.com Sam Cao
 * All rights reserved.
 
 * Licensed under the Apache License, Version 2.0 (the "License");
@@ -72,7 +72,7 @@ mod tests {
   use super::check_header;
 
   const HEADER: &str = "/*
-* Copyright (c) 2026. caoccao.com Sam Cao
+* Copyright (c) 2026-2027. caoccao.com Sam Cao
 * All rights reserved.
 
 * Licensed under the Apache License, Version 2.0 (the \"License\");
@@ -96,8 +96,8 @@ mod tests {
   #[test]
   fn accepts_the_approved_header() {
     assert_eq!(line_of_finding(&format!("{HEADER}\n//! Docs.\n")), None);
-    let range = HEADER.replace("2026.", "2026-2027.");
-    assert_eq!(line_of_finding(&range), None);
+    let single_year = HEADER.replace("2026-2027.", "2026.");
+    assert_eq!(line_of_finding(&single_year), None);
   }
 
   #[test]
@@ -109,7 +109,7 @@ mod tests {
   #[test]
   fn rejects_malformed_years() {
     for years in ["26", "2027-2026", "2026-", "year", "2026-2026"] {
-      let source = HEADER.replace("2026", years);
+      let source = HEADER.replace("2026-2027", years);
       assert_eq!(line_of_finding(&source), Some(2), "{years}");
     }
     assert_eq!(line_of_finding("/*\n"), Some(2));

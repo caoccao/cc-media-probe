@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2026. caoccao.com Sam Cao
+* Copyright (c) 2026-2027. caoccao.com Sam Cao
 * All rights reserved.
 
 * Licensed under the Apache License, Version 2.0 (the "License");
@@ -26,7 +26,7 @@ import { topLevelStatements } from './statements.ts';
 import { checkHeader, checkScript } from './structure.ts';
 import { tokenize } from './tokenizer.ts';
 
-const HEADER = ['/*', '* Copyright (c) 2026. caoccao.com Sam Cao', ...HEADER_BODY, ''].join('\n');
+const HEADER = ['/*', '* Copyright (c) 2026-2027. caoccao.com Sam Cao', ...HEADER_BODY, ''].join('\n');
 
 test('tokenizes literals, templates, regular expressions and comments', () => {
   const tokens = tokenize("// note\nconst value = `a${b + `c${d}`}e` / 2; /* x */ f(/[/]+/u, 'q\\'', 1_000n);\n");
@@ -81,9 +81,9 @@ test('accepts constants modules, data tables and tests, and checks constants mod
 
 test('checks the copyright header', () => {
   assert.equal(checkHeader('a.ts', `${HEADER}\nexport {};\n`), undefined);
-  assert.equal(checkHeader('a.ts', HEADER.replace('2026.', '2026-2027.')), undefined);
+  assert.equal(checkHeader('a.ts', HEADER.replace('2026-2027.', '2026.')), undefined);
   assert.equal(checkHeader('a.ts', '// no header\n'), 'a.ts:1: the file does not start with the copyright header');
-  assert.equal(checkHeader('a.ts', HEADER.replace('2026.', '2027-2026.')), 'a.ts:2: the copyright line needs a year or a rising year range');
+  assert.equal(checkHeader('a.ts', HEADER.replace('2026-2027.', '2027-2026.')), 'a.ts:2: the copyright line needs a year or a rising year range');
   assert.equal(checkHeader('a.ts', '/*\n'), 'a.ts:2: the copyright line needs a year or a rising year range');
   assert.equal(
     checkHeader('a.ts', HEADER.replace('All rights reserved.', 'Some rights reserved.')),

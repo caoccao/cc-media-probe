@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2026. caoccao.com Sam Cao
+* Copyright (c) 2026-2027. caoccao.com Sam Cao
 * All rights reserved.
 
 * Licensed under the Apache License, Version 2.0 (the "License");
@@ -34,7 +34,7 @@ test('writes the codes before m and the rest into two files, each with its count
   const [first, second] = renderTable(entries, source);
   assert.equal(first?.fileName, 'codes_through_l.rs');
   assert.equal(second?.fileName, 'codes_from_m.rs');
-  assert.match(first?.text ?? '', /^\/\*\n\* Copyright \(c\) 2026\. caoccao\.com Sam Cao\n\* All rights reserved\.\n/u);
+  assert.match(first?.text ?? '', /^\/\*\n\* Copyright \(c\) 2026-2027\. caoccao\.com Sam Cao\n\* All rights reserved\.\n/u);
   assert.match(first?.text ?? '', /\npub const CODES_THROUGH_L: \[\(\[u8; 3\], &str\); 2\] = \[\n {2}\(\*b"aar", "aa"\),\n {2}\(\*b"lus", "lus"\),\n\];\n$/u);
   assert.match(second?.text ?? '', /\npub const CODES_FROM_M: \[\(\[u8; 3\], &str\); 1\] = \[\n {2}\(\*b"mis", "mis"\),\n\];\n$/u);
   assert.match(second?.text ?? '', /\n\/\/! "Living", whose SHA-256 checksum is\n\/\/! `a{64}`\. Do not edit it\.\n/u);

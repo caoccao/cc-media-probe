@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2026. caoccao.com Sam Cao
+* Copyright (c) 2026-2027. caoccao.com Sam Cao
 * All rights reserved.
 
 * Licensed under the Apache License, Version 2.0 (the "License");
@@ -80,7 +80,7 @@ export const REGION_FILE = {
 } as const;
 
 /** The copyright line of the files that the generator writes. */
-export const COPYRIGHT_LINE = '* Copyright (c) 2026. caoccao.com Sam Cao';
+export const COPYRIGHT_LINE = '* Copyright (c) 2026-2027. caoccao.com Sam Cao';
 /** The lines of the table's documentation before the source. */
 export const DOCUMENTATION_LINES = [
   '//! The codes of ISO 639-2, each with the primary language subtag of BCP 47 that names its language',
