@@ -179,7 +179,9 @@ pub(super) fn outline_passing(bytes: &[u8], limits: &Limits, passed: &[u32]) -> 
       }
       Step::Ignored(ignored) => {
         found.push(format!("({} {:?})", name(ignored.identifier), ignored.cause));
-        navigator.observe(ignored.data, at(ignored.data, ignored.end));
+        if let Some(end) = ignored.end {
+          navigator.observe(ignored.data, at(ignored.data, end));
+        }
       }
       Step::Checksum(data) => {
         found.push("CRC-32".to_owned());

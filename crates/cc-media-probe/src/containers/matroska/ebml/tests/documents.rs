@@ -21,8 +21,8 @@
 use cc_media_probe_testkit::builder::ebml::EbmlElement;
 
 use super::support::{
-  DOCUMENT_TYPE, EBML, INFORMATION, SEGMENT, TITLE, TRACK_ENTRY, TRACKS, VOID, bytes_of, header_of, outline,
-  outline_of, outline_passing,
+  DOCUMENT_TYPE, EBML, INFORMATION, SEGMENT, TITLE, TRACK_ENTRY, TRACKS, VOID, bytes_of, header_of, header_with,
+  outline, outline_of, outline_passing,
 };
 use crate::Limits;
 
@@ -111,6 +111,33 @@ fn tells_the_first_size_that_is_longer_than_its_document_allows() {
   assert!(steps.last().unwrap().starts_with("long size at "), "{steps:?}");
 }
 
+/// An overlong but readable size still reaches `Tracks` (plan Phase 5, task 13). One more declared byte would
+/// overrun the `Segment`. An unknown size is forbidden for `Tracks` even where the `Segment` has room.
+#[test]
+fn accepts_a_long_tracks_size_only_within_the_segment() {
+  for kind in ["matroska", "webm"] {
+    let header = header_with(kind, &[EbmlElement::unsigned(0x42F3, 1)]);
+    let entry = EbmlElement::master(TRACK_ENTRY, []);
+    let tracks = EbmlElement::master(TRACKS, [entry]).with_size_length(2);
+    let segment = EbmlElement::master(SEGMENT, [tracks]);
+    let bytes = bytes_of(&[header, segment]);
+    // Omit the two bytes of TrackEntry, leaving the complete six-byte Tracks header.
+    let cut = &bytes[..bytes.len() - 2];
+    let walk = |input: &[u8]| outline_passing(input, &Limits::new(), &[]);
+    let steps = walk(cut);
+    assert!(steps.iter().any(|step| step == "Tracks"));
+    assert!(steps.iter().any(|step| step == "/Tracks cut"));
+    assert!(!steps.iter().any(|step| step == "TrackEntry"));
+    assert_eq!(steps.last().unwrap(), &format!("long size at {}", cut.len() - 6));
+    for (size, damage) in [([0x40, 3], "Overrun"), ([0x7F, 0xFF], "UnknownSize")] {
+      let changed = [&cut[..cut.len() - 2], &size].concat();
+      let steps = walk(&changed);
+      assert!(!steps.iter().any(|step| step == "Tracks"));
+      assert!(steps.contains(&format!("!{damage} Segment")));
+    }
+  }
+}
+
 /// The review's case: a header that states version 2 and asks a reader for version 4, though the second "MUST be less
 /// than or equal to" the first (section 11.2.8), each of them 1 where the header does not state it.
 #[test]
@@ -174,8 +201,17 @@ fn reads_one_segment_of_each_document() {
   assert_eq!(read(&[header_of(4), segment(), header_of(4), segment()]), (2, 0, end()));
   let live = || segment().with_unknown_size(8);
   assert_eq!(read(&[header_of(4), live(), segment()]), (1, 1, end()));
-  let steps = outline(&[header_of(4), segment(), live()]);
-  assert_eq!(steps[steps.len() - 2..], ["!UnknownSize nothing", "ended"]);
+  // An unknown size is legal for a Segment. It prevents skipping the second one, but the walk still identifies
+  // the repeat, even if a third document follows its unread contents.
+  for first in [segment(), live()] {
+    for between in [vec![], vec![padding(), padding()]] {
+      let mut elements = vec![header_of(4), first.clone()];
+      elements.extend(between);
+      elements.extend([live(), header_of(4), segment()]);
+      assert_eq!(read(&elements), (1, 1, "ended".to_owned()));
+    }
+  }
+  assert_eq!(read(&[header_of(4), segment(), header_of(4), live()]), (2, 0, end()));
   // A walk that starts behind a header takes one too.
   assert_eq!(read(&[segment(), segment()]), (1, 1, end()));
 }
@@ -234,18 +270,17 @@ fn an_identifier_alone_ends_a_document() {
 /// Each header costs a work unit once it was read, so that as many as the limit allows are read and no more.
 #[test]
 fn costs_a_work_unit_for_each_header() {
-  let elements = [
-    header_of(4),
-    EbmlElement::master(SEGMENT, [EbmlElement::new(VOID, []), EbmlElement::new(VOID, [])]),
-  ];
-  let bytes = bytes_of(&elements);
-  let walk = |units: u64| {
-    outline_passing(&bytes, &Limits::new().with_work_units(units), &[])
-      .pop()
-      .unwrap()
-  };
-  // The header with its two elements, and the `Segment` with its own.
-  assert_eq!(walk(6), "end");
-  assert_eq!(walk(5), "worked");
-  assert_eq!(walk(0), "worked");
+  let segment = EbmlElement::master(SEGMENT, [EbmlElement::new(VOID, []), EbmlElement::new(VOID, [])]);
+  for segment in [segment.clone(), segment.with_unknown_size(1)] {
+    let bytes = bytes_of(&[header_of(4), segment]);
+    let walk = |units: u64| {
+      outline_passing(&bytes, &Limits::new().with_work_units(units), &[])
+        .pop()
+        .unwrap()
+    };
+    // The header with its two elements, and the `Segment` with its own.
+    assert_eq!(walk(6), "end");
+    assert_eq!(walk(5), "worked");
+    assert_eq!(walk(0), "worked");
+  }
 }

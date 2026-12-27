@@ -22,7 +22,7 @@
 //!
 //! - **The tags.** A tag set whose target scope is incomplete leaves the tags incomplete (section 6.9).
 //! - **The companions.** A companion's entry in the source table says that lookup was on and a request was made, so
-//!   the companions are complete or cut short, and cut short when the entry was not opened: not found, declined or
+//!   the companions are complete or cut short, and cut short when a request returned no companion: not found, declined or
 //!   refused by a limit (section 13). An expected companion that the report lists says that the input expects one,
 //!   so the companions are not "not applicable" (`super::companions`). The reason of an entry that names a limit names
 //!   one that the record pairs with the part that it stopped first, so one that it holds as exhausted.
@@ -43,7 +43,7 @@
 //! its own, since an encoding that this version cannot undo leaves it so by design.
 //!
 //! The reasons that the records state agree with the completeness: a reason that names a request is its entry's
-//! (`crate::source::requests_agree`); and the reason of each entry not opened and of each header state is kept, the
+//! (`crate::source::requests_agree`); and the reason of each refusal and of each header state is kept, the
 //! first reason of its part, or counted among the omitted reasons, with a limit that a header state's reason names
 //! among the exhausted ones (`super::header_reasons`, fourth review), and paired with the part that it stopped
 //! first (fifth review). The reasons of the headers follow the header state of the stream that each names

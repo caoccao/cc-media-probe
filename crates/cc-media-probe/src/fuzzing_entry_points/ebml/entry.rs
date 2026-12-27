@@ -122,11 +122,15 @@ fn walk(walked: &mut Walked, navigator: &mut Navigator, budget: &mut Budget) -> 
         let place = Place {
           start: ignored.position,
           data: ignored.data,
-          end: Some(ignored.end),
+          end: ignored.end,
         };
         walked.meets(position, ignored.identifier, &place)?;
         walked.stands(ignored.identifier, false)?;
-        navigator.observe(ignored.data, walked.data(ignored.data, ignored.end));
+        if let Some(until) = ignored.end {
+          navigator.observe(ignored.data, walked.data(ignored.data, until));
+        } else {
+          walked.repeated_segment(ignored.identifier)?;
+        }
         walked.pass(&place, false);
       }
       Step::Checksum(data) => {

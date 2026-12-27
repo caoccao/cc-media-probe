@@ -111,12 +111,16 @@ pub fn primary_source() -> Value {
 /// The source entry of a companion that was requested, a subtitle's index of its own identity, with that outcome.
 pub fn companion_source(identifier: &str, outcome: &str) -> Value {
   let stem = format!("movie_{identifier}");
-  json!({
+  let mut entry = json!({
     "identifier": identifier,
     "role": "subtitle_index",
     "outcome": outcome,
     "attempted_identity": { "identifier": stem, "requested_name": format!("{stem}.idx") },
-  })
+  });
+  if outcome == "declined_after_open" {
+    entry["bytes_read"] = json!(0);
+  }
+  entry
 }
 
 /// Whether that companion's source was opened or can have been, so that a usage can count it (`json-output.md` section
@@ -126,6 +130,7 @@ fn can_have_opened(entry: &Value) -> bool {
   let gave_none = ["companion_not_found", "companion_declined"].map(|kind| reason["kind"] == kind);
   match entry["outcome"].as_str() {
     Some("not_found" | "declined") => false,
+    Some("declined_after_open") => true,
     Some("limit_reached") => reason["limit"] == "working_memory" || reason["limit"] == "future_limit",
     _ => gave_none == [false; 2],
   }

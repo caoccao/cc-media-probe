@@ -99,7 +99,7 @@ pub(crate) struct Told {
 }
 
 impl Told {
-  /// What the `reasons` say that name a companion's source. One of a request says that the companion was not opened,
+  /// What the `reasons` say that name a companion's source. A request's own reason rules out reading the companion,
   /// and that of a source that failed can be of its opening. Every other says how far the source was read, so it was
   /// opened (`api.md` section 5.4), and one of a structure in it says that it gave the bytes of that structure. One of
   /// the companions that names a stream is that of a header in a companion which was opened, a failure too, since one

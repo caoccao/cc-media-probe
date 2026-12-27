@@ -47,7 +47,7 @@
 //!   counter of the error follows its partial report's (`crate::model::Usage::can_follow`).
 //!
 //! Its fourth review read a source failure whose observations held a companion not found beside no first reason, so
-//! an observed companion that was not opened, not found, declined or refused by a limit, needs the first reason of
+//! an observed request that returned no companion (not found, declined or limited) needs the first reason of
 //! the companions, which the record keeps whatever the limits (sections 5.3 and 6.15).
 //!
 //! The review of plan revision 286 read an attempted identity of another source than the error's, which the form

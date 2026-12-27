@@ -35,7 +35,7 @@ use cc_media_probe::completeness::{
 use cc_media_probe::model::MapState;
 use serde_json::{Value, json};
 
-use crate::fixtures::{primary_source, report, stream, with, with_sources, without};
+use crate::fixtures::{companion_source, primary_source, report, stream, with, with_sources, without};
 
 pub(crate) fn read(report: &Value) -> Result<MediaReport, String> {
   serde_json::from_value(report.clone()).map_err(|error| error.to_string())
@@ -104,12 +104,10 @@ pub(crate) fn title_set(state: &str, status: &str, reason: &Value, source: Optio
 
 /// The entry of the request for a title's object file, with that outcome.
 pub(crate) fn object_file_entry(identifier: &str, name: &str, outcome: &str) -> Value {
-  json!({
-    "identifier": identifier,
-    "role": "dvd_title_object_file",
-    "outcome": outcome,
-    "attempted_identity": asked_for(name),
-  })
+  let mut entry = companion_source(identifier, outcome);
+  entry["role"] = json!("dvd_title_object_file");
+  entry["attempted_identity"] = asked_for(name);
+  entry
 }
 
 /// The title set after a request for its object file, whose entry has that outcome.
@@ -171,11 +169,16 @@ fn a_header_in_a_companion_that_was_not_read_gives_the_companions_reason() {
   );
   assert_eq!(status.to_string(), "not attempted (companion lookup, which is off)");
   assert!(!read.completeness().is_complete());
-  for (outcome, kind) in [("not_found", "companion_not_found"), ("declined", "companion_declined")] {
+  for (outcome, kind) in [
+    ("not_found", "companion_not_found"),
+    ("declined", "companion_declined"),
+    ("declined_after_open", "companion_declined"),
+  ] {
     let reason = json!({ "kind": kind });
     // The header was not begun, or a companion read before this one gave none of it, or a part of it.
     assert!(reads(&requested("not_attempted", outcome, &reason)), "{kind}");
     for state in ["not_found_within_budget", "partially_parsed_for_lack_of_bytes"] {
+      assert!(!reads(&requested(state, outcome, &reason)), "{state} {outcome}");
       assert!(reads(&searched_on(state, outcome, &reason)), "{state} {kind}");
     }
   }

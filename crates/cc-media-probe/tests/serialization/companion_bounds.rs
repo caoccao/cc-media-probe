@@ -148,8 +148,8 @@ fn no_header_was_read_ahead_of_the_first_of_many() {
   }
 }
 
-/// Of the requests that gave no companion none was opened, so the usage counts no more than the others, and there are
-/// as many as the headers need, whichever they are.
+/// The three answers need distinct requests. A decline can follow an open, but a missing companion and
+/// a resolver's refusal for the read limit cannot.
 #[test]
 fn as_many_requests_gave_none_as_the_headers_need() {
   const COUNT: usize = 80;
@@ -158,7 +158,13 @@ fn as_many_requests_gave_none_as_the_headers_need() {
     cause("companion_not_found"),
     cause("companion_declined"),
   ];
-  for (opened, expected) in [(0, true), (COUNT - 3, true), (COUNT - 2, false), (COUNT, false)] {
+  for (opened, expected) in [
+    (0, true),
+    (COUNT - 3, true),
+    (COUNT - 2, true),
+    (COUNT - 1, false),
+    (COUNT, false),
+  ] {
     let entries = of_newer_outcomes(COUNT);
     assert_eq!(reads_beside(&answers, entries, opened), expected, "{opened}");
   }

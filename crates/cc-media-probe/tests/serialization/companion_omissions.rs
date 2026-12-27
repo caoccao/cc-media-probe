@@ -481,7 +481,7 @@ fn an_omitted_reason_of_a_header_is_one_that_a_companion_can_have_had() {
       };
       let sources = report["sources"].clone();
       let mut report = with_sources(report, sources);
-      // One that gave the header's reason was not opened, whatever outcome a newer version wrote.
+      // Here the decline happens before opening, even for an outcome of a newer version.
       report["usage"]["sources_opened"] = json!(usize::from(outcome == "opened"));
       report
     };

@@ -149,10 +149,10 @@ pub const VALIDATED_FORMAT_MESSAGE: &str = "an error's format is not the format 
 pub const DETECTION_STOPS_MESSAGE: &str = "an error record says that a limit of detection stopped another part \
                                            first, or names a part that its probe never reached";
 
-/// The message of an error whose observations hold a companion that was not opened beside no first reason of the
+/// The message of an error whose observations hold a refusal beside no first reason of the
 /// companions (`api.md` sections 5.3 and 6.15).
 #[cfg(feature = "serde")]
-pub const OBSERVED_REFUSAL_MESSAGE: &str = "an error's observations hold a companion that was not opened, and its \
+pub const OBSERVED_REFUSAL_MESSAGE: &str = "an error's observations hold a request that returned no companion, and its \
                                             record has no first reason of the companions";
 
 /// The message of an error whose reason is a companion's that no companion of its probe had: no request of its source

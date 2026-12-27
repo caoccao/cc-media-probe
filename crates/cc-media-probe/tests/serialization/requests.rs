@@ -91,7 +91,12 @@ fn a_reason_that_names_a_request_is_its_entrys_reason() {
   assert!(!reads(&cut(&[&opened], &[&its_own], &its_own, "0")));
   // An outcome of a newer version is not checked.
   let newer = entry("1", "future_outcome", Some("companion_not_found"));
-  assert!(reads(&cut(&[&newer], &[&declined], &declined, "0")));
+  let mut report = cut(&[&newer], &[&declined], &declined, "0");
+  // The reason alone leaves open whether the decline came before or after a successful open.
+  for opened in [0, 1] {
+    report["usage"]["sources_opened"] = json!(opened);
+    assert!(reads(&report));
+  }
 }
 
 #[test]

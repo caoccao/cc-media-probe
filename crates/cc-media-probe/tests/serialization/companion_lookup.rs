@@ -363,8 +363,8 @@ fn the_reason_of_an_error_is_one_that_a_companion_had() {
     let entry = with(companion_source("1", outcome), "reason", own["reason"].clone());
     let requested = |entry: Value| observing(stopped(&own, &own), &json!([primary_source(), entry]));
     assert!(reads::<ErrorRecord>(&requested(entry)), "{kind}");
-    // An entry whose outcome only a newer version knows gave it, so its companion was not opened.
-    for (opened, expected) in [(0, true), (1, false)] {
+    // Of these answers, only a decline can follow a successful open.
+    for (opened, expected) in [(0, true), (1, kind == "companion_declined")] {
       let mut newer = requested(companion_source("1", "future_outcome"));
       newer["usage"]["sources_opened"] = json!(opened);
       assert_eq!(reads::<ErrorRecord>(&newer), expected, "{kind} {opened}");

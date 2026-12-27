@@ -73,8 +73,10 @@ pub(crate) struct Reading {
   pub(crate) known: Vec<SourceIdentifier>,
   /// The others that can have been.
   pub(crate) others: Vec<SourceIdentifier>,
-  /// How many of the others were.
+  /// How many more openings the usage counts.
   pub(crate) left: u64,
+  /// How many of those openings could be declines of a newer outcome, unavailable to read in either case.
+  pub(crate) possible_declines: u64,
   /// The one that failed at its opening, so that nothing of it was read.
   pub(crate) unread: Option<SourceIdentifier>,
 }
@@ -87,6 +89,7 @@ pub(crate) struct Openings<'table> {
   /// Those that were opened for certain, and how many more the usage counts.
   known: HashSet<SourceIdentifier>,
   left: u64,
+  possible_declines: u64,
   /// The one that failed, where it can have at its opening, and whether it did not.
   failed: Option<SourceIdentifier>,
   failed_later: bool,
@@ -136,6 +139,11 @@ impl<'table> Openings<'table> {
       return None;
     }
     let left = usage.sources_opened().checked_sub(widen(known.len()))?;
+    // A newer outcome with a known decline can account for an opening without ever serving a header.
+    // If the last request had to open its source, that opening is already in the known count.
+    let possible_declines = companions()
+      .filter(|entry| entry.can_have_opened() && !entry.can_have_been_read() && !known.contains(&entry.identifier()))
+      .count();
     let failed = companions()
       .find(|entry| told.has_failed(entry))
       .map(SourceEntry::identifier);
@@ -158,6 +166,7 @@ impl<'table> Openings<'table> {
       readable,
       known,
       left,
+      possible_declines: widen(possible_declines),
       serving,
       rows,
     })
@@ -217,7 +226,7 @@ impl<'table> Openings<'table> {
         .given(&known)
         .map(|given| self.served(&given, &known, (left, unread)));
       let steps = served.as_ref().map_or(1, Served::count);
-      (0..steps).map(move |number| served.as_ref()?.reading(number))
+      (0..steps).map(move |number| served.as_ref()?.reading(number, self.possible_declines))
     })
   }
 
@@ -327,7 +336,7 @@ impl Served {
   }
 
   /// What was read by the way of that `number`, or nothing where a header is left without a companion.
-  fn reading(&self, number: usize) -> Option<Reading> {
+  fn reading(&self, number: usize, possible_declines: u64) -> Option<Reading> {
     let taken = self.taken(number);
     let left = self.left.checked_sub(widen(taken.len()))?;
     let (more, rest): (Vec<Companion>, Vec<Companion>) =
@@ -340,6 +349,7 @@ impl Served {
       known: read.into_iter().map(|(source, _)| source).collect(),
       others: rest.into_iter().map(|(source, _)| source).collect(),
       left,
+      possible_declines,
       unread: self.unread,
     };
     let is_met = match self.need {

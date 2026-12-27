@@ -99,7 +99,9 @@ impl Taken {
       }
     }
     let left = reading.map_or(0, |reading| reading.left);
-    let count = reading.map_or(0, |reading| widen(reading.others.len()));
+    let count = reading.map_or(0, |reading| {
+      widen(reading.others.len()).saturating_add(reading.possible_declines)
+    });
     let opened = widen(self.read.len().saturating_add(self.closed_again));
     let unopened = widen(self.answered.len().saturating_sub(self.closed_again));
     opened <= left && unopened.saturating_add(left) <= count

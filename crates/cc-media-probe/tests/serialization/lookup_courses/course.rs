@@ -245,7 +245,8 @@ impl Way {
         }
         way.course.refused_for_good = false;
         way.course.entries.push(outcome);
-        way.course.opens = opens.saturating_add(usize::from(["opened", "token"].contains(&outcome)));
+        let opened = ["opened", "token", "declined_after_open"].contains(&outcome);
+        way.course.opens = opens.saturating_add(usize::from(opened));
         way.opened.push(outcome == "opened");
         way.is_over = outcome == "failed";
         if outcome != "opened" {

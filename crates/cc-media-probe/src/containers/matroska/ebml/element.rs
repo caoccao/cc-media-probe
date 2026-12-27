@@ -46,7 +46,7 @@ pub(crate) enum Next {
 pub(crate) enum Step {
   /// An element that can stand there, to read, to enter or to pass over.
   Element(Element),
-  /// An element that says nothing there, which the walk passed over.
+  /// An element the walk skips. If its size is unknown, the walk stops at its header.
   Ignored(Ignored),
   /// A `CRC-32` as the first element of its parent, whose 4 bytes start at that position. The walk passed over it, and
   /// takes the bytes where they are read.
@@ -99,7 +99,7 @@ pub(crate) enum IgnoredCause {
   Recurring,
 }
 
-/// An element that the walk passed over.
+/// An element whose contents the walk ignores.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Ignored {
   /// Why.
@@ -110,8 +110,8 @@ pub(crate) struct Ignored {
   pub(crate) position: u64,
   /// Where its data start.
   pub(crate) data: u64,
-  /// Where its data end.
-  pub(crate) end: u64,
+  /// Where its data end, absent for a repeated `Segment` of unknown size.
+  pub(crate) end: Option<u64>,
 }
 
 /// A master element that the walk left, at its end or where it could not go on inside it.

@@ -97,7 +97,7 @@ fn a_refusal_for_good_is_the_last_that_lookup_gives() {
 fn entry(identifier: &str, outcome: &str) -> (Value, Option<Value>) {
   let reason = match outcome {
     "not_found" => json!({ "kind": "companion_not_found" }),
-    "declined" => json!({ "kind": "companion_declined" }),
+    "declined" | "declined_after_open" => json!({ "kind": "companion_declined" }),
     // The working memory could not hold the token of a source that was found, and the read limit was a resolver's.
     "token" => json!({ "kind": "companion_limited", "limit": "working_memory" }),
     "limit_reached" => json!({ "kind": "companion_limited", "limit": "bytes_read" }),
@@ -147,6 +147,7 @@ fn a_refusal_for_good_that_came_first_came_alone() {
       ("newer_limit", true),
       ("not_found", false),
       ("declined", false),
+      ("declined_after_open", false),
       ("token", false),
       ("limit_reached", false),
     ] {
@@ -239,6 +240,7 @@ fn a_request_stands_between_a_refusal_that_can_pass_and_one_for_good() {
         ("newer_limit", true),
         ("not_found", false),
         ("declined", false),
+        ("declined_after_open", true),
         ("limit_reached", false),
       ] {
         let expected = opens || last == "companion_requests";

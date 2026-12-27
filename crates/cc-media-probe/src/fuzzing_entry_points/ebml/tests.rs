@@ -156,6 +156,28 @@ fn walks_documents_of_one_segment_or_of_none_or_of_two() {
   }
 }
 
+/// A second Segment without its own header cannot be skipped when its size is unknown. The walk stops for the
+/// repeated root even if another document follows. A limit before that header still ends the walk first.
+#[test]
+fn stops_at_a_repeated_segment_of_unknown_size() {
+  let first = [0x18, 0x53, 0x80, 0x67, 0x80];
+  let padding = [0xEC, 0x80];
+  for length in 1..=8 {
+    let repeat = EbmlElement::master(0x1853_8067, [])
+      .with_unknown_size(length)
+      .build()
+      .unwrap();
+    let input = [&first[..], &padding, &repeat].concat();
+    assert_eq!(outcome(&input), "damaged");
+    assert_eq!(outcome(&[input.clone(), document()].concat()), "damaged");
+    assert_eq!(
+      ebml_within(&input, &Limits::new().with_work_units(2)).outcome(),
+      "limited"
+    );
+    assert_eq!(outcome(&[document(), repeat].concat()), "damaged");
+  }
+}
+
 /// Every cut of a document, alone and behind a header that has none of its `Segment`, and each of their bytes changed
 /// in turn to each of these.
 #[test]

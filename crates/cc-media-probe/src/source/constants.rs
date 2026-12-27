@@ -45,6 +45,8 @@ pub const OPENED_NAME: &str = "opened";
 pub const NOT_FOUND_NAME: &str = "not_found";
 /// The serialized name of `SourceOutcome::Declined`.
 pub const DECLINED_NAME: &str = "declined";
+/// The serialized name of `SourceOutcome::DeclinedAfterOpen`.
+pub const DECLINED_AFTER_OPEN_NAME: &str = "declined_after_open";
 /// The serialized name of `SourceOutcome::LimitReached`.
 pub const LIMIT_REACHED_NAME: &str = "limit_reached";
 /// The serialized name of `SourceOutcome::Failed`.
@@ -115,6 +117,10 @@ pub const BYTES_READ_MESSAGE: &str = "the sources of a table read more bytes tha
 #[cfg(feature = "serde")]
 pub const UNREAD_SOURCE_MESSAGE: &str = "a source that was not opened, or was closed again at once, has bytes read";
 
+/// A post-open decline must explicitly account for zero bytes (plan section 7.7).
+#[cfg(feature = "serde")]
+pub const MISSING_ZERO_MESSAGE: &str = "a companion declined after opening must record zero bytes read";
+
 /// The message of a usage whose companion requests or sources opened are not those that the source table beside it can
 /// have made (`api.md` sections 6.14 and 6.15).
 #[cfg(feature = "serde")]
@@ -130,11 +136,11 @@ pub const UNFAILED_SOURCE_MESSAGE: &str = "a reason says that a source failed wh
 #[cfg(feature = "serde")]
 pub const REQUEST_REASON_MESSAGE: &str = "a reason of a companion's request disagrees with its source entry";
 
-/// The outcomes of a request that was made and whose companion was not opened: not found, declined or refused by a
-/// limit (`api.md` section 13).
+/// The outcomes of a request that returned no companion to read (`api.md` section 13).
 #[cfg(feature = "serde")]
-pub const REFUSED_OUTCOMES: [super::SourceOutcome; 3] = [
+pub const REFUSED_OUTCOMES: [super::SourceOutcome; 4] = [
   super::SourceOutcome::NotFound,
   super::SourceOutcome::Declined,
+  super::SourceOutcome::DeclinedAfterOpen,
   super::SourceOutcome::LimitReached,
 ];

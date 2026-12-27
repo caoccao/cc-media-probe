@@ -16,7 +16,7 @@
 */
 
 //! The companions that were opened by the entries and the usage alone. An entry tells it of a companion that was
-//! opened, of one that failed after it gave a byte, and of one that was closed again for its identity token. An alias
+//! opened, of one that failed after it gave a byte, and of one closed after verification or for its identity token. An alias
 //! tells it of the source that it names, which was open when a later request led to it again. A companion that failed
 //! and gave no byte, and one of an outcome or a reason of a newer version, can have been opened or not, and the usage
 //! counts how many of those were. A source that fails ends the probe (R19), so one that failed ahead of another request

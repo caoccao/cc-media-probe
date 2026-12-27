@@ -56,7 +56,7 @@ impl PartReason {
 
   /// The stream, for a reason that concerns one stream of the report: of the headers; of discovery, where that stream's
   /// declaration, or a header beside the one that its header status describes, fell short; and of the companions, where
-  /// a header of that stream lies in one that was opened. A companion that was never opened has one reason, which names
+  /// a header of that stream lies in one opened for reading. A declined companion has one reason, which names
   /// no stream, however many streams have a header in it, and which several share where one cause kept them from being
   /// requested. A stream that is named is reported, so a reason of discovery that names one never says that a stream is
   /// missing.

@@ -26,11 +26,12 @@ pub(super) const LASTING: [&str; 2] = ["companion_requests", "sources_opened"];
 /// The limits of the storage.
 pub(super) const STORAGE: [&str; 2] = ["working_memory", "retained_data"];
 /// The outcomes of a request, but for `opened` and `failed` each with the kind and the limit of its reason.
-pub(super) const OUTCOMES: [(&str, &str, Option<&str>); 10] = [
+pub(super) const OUTCOMES: [(&str, &str, Option<&str>); 11] = [
   ("opened", "", None),
   ("failed", "source_failed", None),
   ("not_found", "companion_not_found", None),
   ("declined", "companion_declined", None),
+  ("declined_after_open", "companion_declined", None),
   ("token", "companion_limited", Some("working_memory")),
   ("bytes_read", "companion_limited", Some("bytes_read")),
   ("companion_requests", "companion_limited", Some("companion_requests")),

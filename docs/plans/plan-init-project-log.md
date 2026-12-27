@@ -20091,3 +20091,45 @@ The coverage run passed 3,021 tests and measured 98.53% for the library and 97.5
 ### Copyright headers (2026-12-27)
 
 At the maintainer's request, the Rust and TypeScript files, the language table generator and the header example at G1.2 now use 2026-2027. The header tests still check both a single year and a year range.
+
+### Review of revision 302 and plan revision 303 (2026-12-27)
+
+**Gate decisions.** The maintainer approved the overall plan at revision 302. Approvals through G4.1 stand. The design of Phase 5, part 5a is approved, with acceptance pending successful CI. G5.1 remains optional. G5.2 awaits parts 5b through 5d. The review opened no standing gate.
+
+**Part 5a.** Six feature jobs failed in both the [revision 302 run](https://github.com/caoccao/cc-media-probe/actions/runs/52113273818) and the [following run](https://github.com/caoccao/cc-media-probe/actions/runs/52118940097). Without `serde`, the tests had no caller of `SourceEntry::sample_of` and the compiler denied dead code. The helper now has the same feature condition as its caller. The release check of the library tests without default features reproduced the failure before the change.
+
+**Part 5b and G5.2.** The maintainer settled the question from revision 293. [RFC 8794 section 11.1](https://www.rfc-editor.org/rfc/rfc8794.html#section-11.1) allows one root per document. [RFC 9559 section 23.2](https://www.rfc-editor.org/rfc/rfc9559.html#section-23.2) describes consecutive segments in a live stream. For a second `Segment` under the same EBML header, report the first, warn about the structure and mark discovery incomplete with `FurtherSegmentsNotExamined`. Omit the second from `further_segments()` because there is no header from which the caller could restart the probe.
+
+A clean EOF at an element boundary can close a segment of unknown size under [RFC 8794 section 6.2](https://www.rfc-editor.org/rfc/rfc8794.html#section-6.2). Discovery can then be complete when all its other conditions hold. A limit that stops the probe short of that evidence leaves the end unconfirmed.
+
+The maintainer chose acceptance of the `Tracks` ID and size in the first segment as the point at which the probe has reached the stream inventory. Until then a cut gives `NoStreamInventory`. Afterward a cut gives a partial report, with zero streams if the first entry has yet to begin. This lets a caller keep the facts already collected even in that case. Section 8.3, Phase 5 tasks 1, 4 and 13, the API, the JSON guide and the CLI contract give the rules and the tests to run when the parser returns reports.
+
+**G8.1 and G14.3.** The maintainer chose to charge a successful open even when the built-in resolver rejects the file during verification. The new source outcome `DeclinedAfterOpen` (`declined_after_open`) distinguishes that case without changing the meaning of `Declined` or the five results of a caller's resolver. Both declines cost a request and give `CompanionDeclined`. The new one also costs one opening and requires an explicit zero byte count. The handle closes before any read or identity comparison. Neither decline starts a header search.
+
+The library and the JSON reader implement that distinction for reports and errors. A decline inferred from a reason beside a newer outcome leaves the timing uncertain. The reader allows either opening count where the other evidence permits it, without making the source available to read. The tests cover the counts, the last opening, the header state, a round trip, and invalid entries. The public documentation of `CompanionLimited` now covers a refusal before a request and a limit that stops one afterward. Section 7.7 and the Phase 14 tasks specify the resolver work still to come.
+
+**Changed output.** A probe writes the same output. The new outcome is part of the model before schema 1.0 is frozen. No Matroska or WebM report or built-in resolver is implemented by this revision.
+
+**Local verification of revision 303.** The release build of all library targets without default features passed. `cargo hack check` passed for all targets in all 12 library feature combinations without `serde`. The checks ran in a temporary copy under the memory guard with one Cargo job and one test thread. The highest measured peak was 3,084 MiB.
+
+All four groups of `node scripts/check.ts` passed. The workspace passed 3,931 tests with all features. The library passed 3,462 tests without zlib. Each run included 624 serialization tests. The robustness sweeps ran 1,540,083 probes without a failure. The coverage run passed 3,022 tests and measured 98.50% for the library and 97.54% for the CLI. The general checks included 183 script tests. The published build still warns that `miniz_oxide` is unused.
+
+**Open.** Acceptance of part 5a awaits hosted CI on the fix. Part 5b covers the segment walk, the first reports, segment information, WebM and evidence of completeness.
+
+### Review of revision 303 and plan revision 304 (2026-12-27)
+
+**Repeated segments.** The new regression test against revision 303 found one title and zero repeats when the second `Segment` had unknown size. The navigator knew the element was a repeat, but returned `Damage::UnknownSize` when it could not skip to the end. [RFC 8794 section 11.1](https://www.rfc-editor.org/rfc/rfc8794.html#section-11.1) requires one root per document. [RFC 9559 section 23.2](https://www.rfc-editor.org/rfc/rfc9559.html#section-23.2) allows an unknown size for a live segment and describes concatenation for segments of known size.
+
+The navigator now gives part 5b the same ID, position and `Repeated` cause for either size. A missing end stops the walk at the repeated header. This preserves the evidence for a structural warning and `FurtherSegmentsNotExamined` without creating a restart position. The EBML fuzz model checks the repeat against the document it has seen. Its outcome for a repeat that stops the walk remains `damaged`.
+
+**Inventory threshold.** [RFC 8794 section 11.2.5](https://www.rfc-editor.org/rfc/rfc8794.html#section-11.2.5) constrains the width of the size encoding. The maintainer chose to apply task 1's recovery rule to the `Tracks` header too. The probe accepts an otherwise readable, correctly placed header with a known size within the segment bounds and warns once per file if its encoding exceeds `EBMLMaxSizeLength`. A cut immediately afterward gives `partial` with zero streams. A body declared past the enclosing segment or a malformed or unknown size does not reach the inventory.
+
+**Discovery.** An unknown segment size says nothing about whether the probe knows the input length. When a walk over `probe_bytes` exhausts its work units, the reason is `LimitExhausted` with `WorkUnits`. Only an input of unknown length whose end remains unobserved also gets `EndOfInputNotObserved`. Phase 5, tasks 4 and 13 and the API, CLI and JSON contracts describe the cases for the report tests.
+
+**Resolver.** The second diagram in section 7.7 now charges the open before verification. A changed or missing path or a nonregular object gives `DeclinedAfterOpen` with `CompanionDeclined`, zero bytes and no alias. Other verification I/O errors give `Failed`. Both retain the charge. The source model is unchanged.
+
+**Changed output and gates.** This revision changes no published probe output. Part 5a still awaits successful CI. The Matroska and WebM reports and the built-in resolver remain work for their scheduled phases.
+
+**Local verification.** All 63 tests selected by `ebml` passed, including both document types with a two-byte `Tracks` size under a one-byte maximum, a one-byte overrun and an unknown size. The repeat tests cover all eight unknown-size widths, intervening padding, the work limit and a separate EBML header.
+
+The full `node scripts/check.ts` run passed in a temporary copy under the memory guard with one Cargo job and one test thread. Peak memory was 3,055 MiB. All 183 script tests, 3,933 workspace tests with all features and 3,464 library tests without zlib passed. The sweeps ran 1,540,083 probes without a failure. The coverage run passed 3,024 tests and measured 98.50% for the library, 99.70% for containers and 97.54% for the CLI. The published build still warns that `miniz_oxide` is unused.

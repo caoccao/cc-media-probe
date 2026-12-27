@@ -42,7 +42,7 @@ pub(super) enum Fate {
 impl Fate {
   /// Whether the source was opened, which the usage counts.
   pub(super) fn was_opened(self) -> bool {
-    self.can_be_read() || self == Fate::Answered("token")
+    self.can_be_read() || matches!(self, Fate::Answered("token" | "declined_after_open"))
   }
 
   /// Whether it was opened to be read.

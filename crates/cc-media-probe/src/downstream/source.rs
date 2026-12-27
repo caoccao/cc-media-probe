@@ -24,7 +24,7 @@ use crate as cc_media_probe;
 no_exhaustive_match! {
   in [cc_media_probe::source];
   RawPathEncoding { UnixBytes, WindowsWide, Unrecognized(..) }
-  SourceOutcome { Opened, NotFound, Declined, LimitReached, Failed, Unrecognized(..) }
+  SourceOutcome { Opened, NotFound, Declined, DeclinedAfterOpen, LimitReached, Failed, Unrecognized(..) }
   SourceRole { Primary, Unrecognized(..) }
 }
 

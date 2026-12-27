@@ -67,7 +67,8 @@ string_enumeration! {
     CompanionNotFound => COMPANION_NOT_FOUND_NAME, COMPANION_NOT_FOUND_TEXT,
     /// The resolver declined the request; the detail holds its reason within the retained-data limit.
     CompanionDeclined => COMPANION_DECLINED_NAME, COMPANION_DECLINED_TEXT,
-    /// A limit refused the companion before its request; the reason names it.
+    /// A limit prevented a request or stopped the companion after the request was made.
+    /// The reason names the limit. The part reason names the source only if a request was made.
     CompanionLimited => COMPANION_LIMITED_NAME, COMPANION_LIMITED_TEXT,
     /// No name could be built for the companion.
     CompanionNameUnavailable => COMPANION_NAME_UNAVAILABLE_NAME, COMPANION_NAME_UNAVAILABLE_TEXT,

@@ -38,7 +38,7 @@ use crate::completeness::Reason;
 ///             entry.bytes_read().unwrap_or(0),
 ///         );
 ///         if let Some(reason) = entry.reason() {
-///             println!("  not opened: {}", reason.kind().as_str());
+///             println!("  unavailable: {}", reason.kind().as_str());
 ///         }
 ///         if let Some(identity) = entry.attempted_identity() {
 ///             println!("  requested {}", identity.requested_name());
@@ -55,6 +55,10 @@ pub struct SourceEntry {
   role: SourceRole,
   attempted_identity: Option<AttemptedIdentity>,
   outcome: SourceOutcome,
+  /// Only in the temporary table used to check a newer outcome. A decline tells us the source was never
+  /// read, but the outcome that distinguishes the two times of refusal is unknown.
+  #[cfg(feature = "serde")]
+  decline_time_unknown: bool,
   reason: Option<Reason>,
   bytes_read: Option<u64>,
   alias_of: Option<SourceIdentifier>,
@@ -86,15 +90,15 @@ impl SourceEntry {
     &self.outcome
   }
 
-  /// Why a requested companion was not opened: `CompanionNotFound`, `CompanionDeclined` with the resolver's reason
-  /// as its detail within the retained-data limit, or `CompanionLimited` with the limit named. Absent for the
-  /// primary input, for an opened source and for a failed one, whose cause the error keeps (R19).
+  /// Why a request returned no companion to read. Both declines have `CompanionDeclined`, with the resolver's
+  /// explanation as its detail within the retained-data limit. The other reasons are `CompanionNotFound` and
+  /// `CompanionLimited` with the limit named. Absent for the primary input and for `Opened` and `Failed`.
   #[must_use]
   pub fn reason(&self) -> Option<&Reason> {
     self.reason.as_ref()
   }
 
-  /// The bytes read from the source, as the budget counted them.
+  /// The bytes read from the source, as the budget counted them. Always `Some(0)` for `DeclinedAfterOpen`.
   #[must_use]
   pub fn bytes_read(&self) -> Option<u64> {
     self.bytes_read
@@ -119,6 +123,7 @@ impl SourceEntry {
   #[cfg(feature = "serde")]
   pub(crate) fn that_ended(&self, outcome: SourceOutcome, reason: Option<Reason>) -> SourceEntry {
     let mut entry = self.clone();
+    entry.decline_time_unknown = outcome == SourceOutcome::Declined;
     (entry.outcome, entry.reason) = (outcome, reason);
     entry
   }
@@ -129,7 +134,7 @@ impl SourceEntry {
     !matches!(self.role, SourceRole::Primary)
   }
 
-  /// Whether the request was made and the companion was not opened: not found, declined or refused by a limit
+  /// Whether the request gave no companion to read: not found, declined or refused by a limit
   /// (`api.md` section 13), which gives the companions a reason with its source.
   #[cfg(feature = "serde")]
   pub(crate) fn was_refused(&self) -> bool {
@@ -170,16 +175,15 @@ impl SourceEntry {
     self.alias_of.filter(|_| matches!(self.outcome, SourceOutcome::Opened))
   }
 
-  /// Whether the companion was requested and not opened for a cause that this version knows, by its kind and its limit.
+  /// Whether the request gave no companion for a cause that this version knows, by its kind and its limit.
   #[cfg(feature = "serde")]
   pub(crate) fn was_refused_for_a_known_cause(&self) -> bool {
     self.was_refused() && !self.reason.as_ref().is_some_and(Reason::is_newer)
   }
 
   /// Whether the companion was opened to be read, whether or not it failed later, or has an outcome that only a newer
-  /// version knows, so that a header's search can have begun in it (`api.md` section 5.4). A source that was closed
-  /// again for its identity token was opened and counted, and no search began in it (plan section 7.7; the review of
-  /// plan revision 288).
+  /// version knows, so that a header's search can have begun in it (`api.md` section 5.4). A source closed after
+  /// verification failed or for its identity token counts as opened, but no search began in it (plan section 7.7).
   #[cfg(feature = "serde")]
   pub(crate) fn was_opened(&self) -> bool {
     let opened = matches!(
@@ -198,7 +202,7 @@ impl SourceEntry {
   #[cfg(feature = "serde")]
   pub(crate) fn is_known_to_have_opened(&self) -> bool {
     let opened = match self.outcome {
-      SourceOutcome::Opened => true,
+      SourceOutcome::Opened | SourceOutcome::DeclinedAfterOpen => true,
       SourceOutcome::LimitReached => self
         .reason
         .as_ref()
@@ -211,11 +215,13 @@ impl SourceEntry {
 
   /// Whether the companion's source was opened or can have been: one that failed and gave no byte failed at its opening
   /// or later, and what an outcome of a newer version says, and a reason of one beside `limit_reached`, only its
-  /// version knows. One that is `not_found` or `declined` was not opened, whatever its reason (the review of plan
-  /// revision 291).
+  /// version knows. A known `declined` never counts. A decline inferred from a reason alone can have followed an open.
   #[cfg(feature = "serde")]
   pub(crate) fn can_have_opened(&self) -> bool {
-    self.is_known_to_have_opened() || self.was_opened() || self.was_limited_for_a_newer_cause()
+    self.is_known_to_have_opened()
+      || self.was_opened()
+      || self.was_limited_for_a_newer_cause()
+      || self.decline_time_unknown
   }
 
   /// Whether something of the companion's source can have been read: it was opened for that or can have been, and what
@@ -325,6 +331,7 @@ impl TryFrom<SourceEntryForm> for SourceEntry {
       role: form.role,
       attempted_identity: form.attempted_identity,
       outcome: form.outcome,
+      decline_time_unknown: false,
       reason: form.reason,
       bytes_read: crate::form::unsigned_value(form.bytes_read, form.bytes_read_exact)?,
       alias_of: form.alias_of,
@@ -341,7 +348,7 @@ impl TryFrom<SourceEntryForm> for SourceEntry {
 /// which the fourth review of that part read unchecked on an entry alone that was not found and named source 7; a
 /// companion has the identity that its request asked for, and the primary input, which nothing requested, has none, as
 /// the maintainer chose at the review of revision 285 of the plan; the primary input and an opened or failed source
-/// have no reason; and a companion that was not opened has the reason of its outcome, `companion_not_found`,
+/// have no reason; and a request that returned no companion has the reason of its outcome, `companion_not_found`,
 /// `companion_declined` or `companion_limited`, or a reason of a newer kind. The outcome of a newer version is not
 /// checked. As the maintainer chose at the seventh review of that part, the `companion_limited` of an entry, whose
 /// request was made, names a limit that can stop a companion after its request (`Reason::fits_the_request`). A source
@@ -363,10 +370,13 @@ fn check_entry(entry: &SourceEntry) -> Result<(), &'static str> {
   if entry.gave_bytes() && !was_read {
     return Err(UNREAD_SOURCE_MESSAGE);
   }
+  if entry.outcome == SourceOutcome::DeclinedAfterOpen && entry.bytes_read.is_none() {
+    return Err(super::constants::MISSING_ZERO_MESSAGE);
+  }
   let expected = match entry.outcome {
     SourceOutcome::Opened | SourceOutcome::Failed => None,
     SourceOutcome::NotFound => Some(ReasonKind::CompanionNotFound),
-    SourceOutcome::Declined => Some(ReasonKind::CompanionDeclined),
+    SourceOutcome::Declined | SourceOutcome::DeclinedAfterOpen => Some(ReasonKind::CompanionDeclined),
     SourceOutcome::LimitReached => Some(ReasonKind::CompanionLimited),
     SourceOutcome::Unrecognized(_) => return Ok(()),
   };
@@ -396,6 +406,8 @@ impl SourceEntry {
       role: SourceRole::Primary,
       attempted_identity: None,
       outcome,
+      #[cfg(feature = "serde")]
+      decline_time_unknown: false,
       reason: None,
       bytes_read: Some(bytes_read),
       alias_of: None,
@@ -421,6 +433,8 @@ mod tests {
         role: SourceRole::Primary,
         attempted_identity: None,
         outcome: SourceOutcome::Opened,
+        #[cfg(feature = "serde")]
+        decline_time_unknown: false,
         reason: None,
         bytes_read: Some(4_096),
         alias_of: None,
@@ -429,6 +443,7 @@ mod tests {
     }
 
     /// The entry of the primary input, opened, which gave that many bytes.
+    #[cfg(feature = "serde")]
     pub(crate) fn sample_of(bytes: u64) -> SourceEntry {
       SourceEntry {
         bytes_read: Some(bytes),

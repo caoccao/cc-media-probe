@@ -25,14 +25,14 @@
 
 use cc_media_probe::MediaReport;
 use cc_media_probe::error::ErrorRecord;
-use cc_media_probe::source::SourceEntry;
+use cc_media_probe::source::{SourceEntry, SourceOutcome};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::companion_lookup::{completeness_of, reads_or_says};
 use crate::fixtures::{
   companion_source, error_record, failed_primary, observing, partial_report, primary_source, report, with,
-  with_partial, with_sources,
+  with_partial, with_sources, without,
 };
 
 /// The entry of a companion for each thing that can have become of its request.
@@ -47,7 +47,7 @@ fn entry(identifier: &str, case: &str) -> Value {
     "alias_of_the_first" => with(entry("opened"), "alias_of", json!("1")),
     "newer_alias" => with(entry("future_outcome"), "alias_of", json!("0")),
     "newer_alias_of_the_first" => with(entry("future_outcome"), "alias_of", json!("1")),
-    "not_found_newer" | "declined_newer" => {
+    "not_found_newer" | "declined_newer" | "declined_after_open_newer" => {
       let outcome = case.trim_end_matches("_newer");
       with(
         companion_source(identifier, outcome),
@@ -61,7 +61,7 @@ fn entry(identifier: &str, case: &str) -> Value {
     }
     "failed_later" => with(entry("failed"), "bytes_read", json!(1)),
     "not_found" => with(entry(case), "reason", json!({ "kind": "companion_not_found" })),
-    "declined" => with(entry(case), "reason", json!({ "kind": "companion_declined" })),
+    "declined" | "declined_after_open" => with(entry(case), "reason", json!({ "kind": "companion_declined" })),
     "bytes_read" | "working_memory" | "future_limit" => limited(case),
     _ => entry(case),
   }
@@ -110,6 +110,9 @@ fn the_usage_counts_the_companions_that_the_table_lists() {
     // One that was not found or declined was not opened, whatever its reason, as the review of revision 291 asked.
     (&["not_found_newer"], 0, 0),
     (&["declined_newer"], 0, 0),
+    (&["declined_after_open"], 1, 1),
+    (&["declined_after_open_newer"], 1, 1),
+    (&["declined", "declined_after_open"], 1, 1),
     (&["bytes_read"], 0, 0),
     (&["not_found", "declined"], 0, 0),
     (&["not_found", "opened"], 1, 1),
@@ -233,6 +236,7 @@ fn a_source_that_was_not_read_gave_no_bytes() {
     ("not_found_newer", false),
     ("declined", false),
     ("declined_newer", false),
+    ("declined_after_open", false),
     ("bytes_read", false),
     ("working_memory", false),
   ] {
@@ -244,6 +248,29 @@ fn a_source_that_was_not_read_gave_no_bytes() {
         "{case} {bytes}"
       );
     }
+  }
+}
+
+/// The built-in resolver closed the file before reading or comparing identities.
+#[test]
+fn a_decline_after_opening_keeps_its_reason_and_zero_bytes() {
+  let mut source = entry("1", "declined_after_open");
+  source["reason"]["detail"] = json!("the path changed");
+  let parsed: SourceEntry = serde_json::from_value(source.clone()).unwrap();
+  assert_eq!(parsed.outcome(), &SourceOutcome::DeclinedAfterOpen);
+  assert_eq!(parsed.bytes_read(), Some(0));
+  assert_eq!(serde_json::to_value(parsed).unwrap(), source);
+  for invalid in [
+    without(source.clone(), "bytes_read"),
+    without(source.clone(), "reason"),
+    with(source.clone(), "reason", json!({ "kind": "companion_not_found" })),
+    with(source.clone(), "alias_of", json!("0")),
+    with(source.clone(), "role", json!("primary")),
+  ] {
+    assert!(
+      serde_json::from_value::<SourceEntry>(invalid.clone()).is_err(),
+      "{invalid}"
+    );
   }
 }
 

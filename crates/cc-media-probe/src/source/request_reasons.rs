@@ -25,7 +25,7 @@
 //! - **A reason of a request in a header's state,** which names no source, is one that an entry of the table gives, or
 //!   that of a companion refused before its request (`Requests`), as the review of plan revision 283 asked, which read
 //!   a header whose companion was not found beside no request, its reason counted among the omitted ones.
-//! - **An entry not opened,** not found, declined or refused by a limit, gives the companions a reason with its
+//! - **A request that returned no companion,** not found, declined or refused by a limit, gives the companions a reason with its
 //!   source, kept within the retained-data limit and counted among the omitted reasons beyond it. Its reason is
 //!   then a first reason or among the omitted ones, so the first reason of the companions counts once.
 //!
@@ -160,7 +160,7 @@ pub(crate) fn failures_agree<'reason>(
   of_the_parts && (!failed.is_empty() || !of_the_headers.into_iter().any(is_a_failure))
 }
 
-/// The reasons of the entries not opened that the completeness neither keeps nor gives as the first reason of the
+/// The reasons of unanswered or refused requests that the completeness neither keeps nor gives as the first reason of the
 /// companions, which it counts among the first reasons that it lacks.
 pub(crate) fn request_reasons_not_kept<'entry>(
   sources: &'entry [SourceEntry],

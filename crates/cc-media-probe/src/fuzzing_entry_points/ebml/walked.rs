@@ -181,6 +181,12 @@ impl<'input> Walked<'input> {
     (can_be_read == was_read).then_some(())
   }
 
+  /// Only a repeated root can prevent the walk from skipping an ignored element of unknown size.
+  pub(super) fn repeated_segment(&mut self, identifier: u32) -> Option<()> {
+    self.is_damaged = true;
+    (self.inside.is_empty() && identifier == SEGMENT && self.documents.has_segment()).then_some(())
+  }
+
   /// Goes into the master element at `place` with that ID.
   pub(super) fn enter(&mut self, place: &Place, identifier: u32) {
     if identifier == EBML_HEADER {

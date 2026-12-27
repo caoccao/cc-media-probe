@@ -96,7 +96,8 @@ impl Usage {
     self.companion_requests
   }
 
-  /// The sources opened.
+  /// Companion sources opened, including aliases and sources closed immediately after opening.
+  /// The primary input never counts.
   #[must_use]
   pub fn sources_opened(&self) -> u64 {
     self.sources_opened

@@ -167,17 +167,28 @@ impl Endings {
     table
   }
 
-  /// How many requests more gave no companion in every way, so that their sources were not opened: one for each need
-  /// that no request is known to have met and no refusal answers.
+  /// The demands that require another request, whichever one meets each.
+  fn unanswered(&self) -> impl Iterator<Item = &Demand> {
+    self
+      .demands
+      .iter()
+      .filter(|demand| demand.known.is_none() && demand.needs_an_answer())
+  }
+
+  /// How many of those requests could not have opened a source. A decline can follow a successful open.
   pub(crate) fn unopened(&self) -> usize {
-    let unmet = self.demands.iter().filter(|demand| demand.known.is_none());
-    unmet.filter(|demand| demand.needs_an_answer()).count()
+    self
+      .unanswered()
+      .filter(
+        |demand| !matches!(&demand.ending, Ending::Answered(reason) if *reason.kind() == ReasonKind::CompanionDeclined),
+      )
+      .count()
   }
 
   /// Whether there are as many requests that can have given no companion as the needs that only an answer meets, so
   /// that the walk over the ways does not look for more.
   pub(super) fn has_enough(&self) -> bool {
-    self.unopened() <= self.answered.len()
+    self.unanswered().count() <= self.answered.len()
   }
 
   /// The causes for which the companions have a reason more in every way, whichever request gave each or whether one

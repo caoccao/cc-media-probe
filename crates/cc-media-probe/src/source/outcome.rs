@@ -17,7 +17,9 @@
 
 //! `SourceOutcome`, what became of a request for a source (`api.md` section 6.15).
 
-use super::constants::{DECLINED_NAME, FAILED_NAME, LIMIT_REACHED_NAME, NOT_FOUND_NAME, OPENED_NAME};
+use super::constants::{
+  DECLINED_AFTER_OPEN_NAME, DECLINED_NAME, FAILED_NAME, LIMIT_REACHED_NAME, NOT_FOUND_NAME, OPENED_NAME,
+};
 use crate::string_enumeration::string_enumeration;
 
 string_enumeration! {
@@ -26,20 +28,23 @@ string_enumeration! {
   /// ```
   /// use cc_media_probe::source::{SourceEntry, SourceOutcome};
   ///
-  /// fn was_read(entry: &SourceEntry) -> bool {
+  /// fn available_to_read(entry: &SourceEntry) -> bool {
   ///     matches!(entry.outcome(), SourceOutcome::Opened)
   /// }
   ///
   /// assert_eq!(SourceOutcome::LimitReached.as_str(), "limit_reached");
   /// ```
   SourceOutcome {
-    /// The source was opened and read.
+    /// The source was opened for reading, possibly through an alias.
     Opened => OPENED_NAME,
     /// The resolver found no such source.
     NotFound => NOT_FOUND_NAME,
-    /// The resolver declined the request.
+    /// The resolver declined the request without opening the companion.
     Declined => DECLINED_NAME,
-    /// A limit refused the request before it was made.
+    /// The built-in resolver opened the companion, then rejected it during verification.
+    /// The opening counts toward the limit. The source was closed without reading any bytes.
+    DeclinedAfterOpen => DECLINED_AFTER_OPEN_NAME,
+    /// A limit stopped the companion after the request was made.
     LimitReached => LIMIT_REACHED_NAME,
     /// The source failed with an I/O error, which the error keeps (R19).
     Failed => FAILED_NAME,
@@ -57,6 +62,7 @@ mod tests {
       (SourceOutcome::Opened, "opened"),
       (SourceOutcome::NotFound, "not_found"),
       (SourceOutcome::Declined, "declined"),
+      (SourceOutcome::DeclinedAfterOpen, "declined_after_open"),
       (SourceOutcome::LimitReached, "limit_reached"),
       (SourceOutcome::Failed, "failed"),
       (

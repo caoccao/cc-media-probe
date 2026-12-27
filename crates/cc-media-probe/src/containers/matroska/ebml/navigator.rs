@@ -40,11 +40,10 @@
 //! the review of plan revision 298 asked, which found its corruption hidden.
 //!
 //! **A document has one Root Element,** its `Segment` (RFC 8794, section 11.1), after which an EBML header starts
-//! another document. So a second `Segment` behind one header is passed over as any element that stands more often than
-//! it can, and a document that ends without its `Segment` is told, as the review of plan revision 292 asked, which
-//! walked two `Segment`s behind one header as though each had its own. A document ends where the next header starts
-//! (section 8.2), so the ID of that one ends it, whether or not the size behind it can be read, as the review of plan
-//! revision 299 asked, which lost the warning where the input ended inside the second header.
+//! another document. A second `Segment` behind one header is reported as a repeat even when its size is unknown.
+//! In that case the walk stops at its header. It also reports a document that ends without its `Segment` (the review
+//! of plan revision 292). The ID of the next header ends the document (section 8.2) even if the walk cannot read
+//! its size, so a cut inside that header preserves the warning (the review of plan revision 299).
 //!
 //! **Each header costs a work unit,** so that a file of nothing but empty elements ends the walk at the limit, as that
 //! review asked.
@@ -221,34 +220,33 @@ impl Navigator {
       self.position = end.unwrap_or(data);
       return Step::Checksum(data);
     }
-    let cause = match known {
-      Some(entry) => self.says_nothing(entry.definition, entry.place),
-      None if header.identifier == VOID => Some(IgnoredCause::Void),
-      None if entry.is_some() => Some(IgnoredCause::Misplaced),
-      None => Some(IgnoredCause::Unknown),
-    };
     let position = self.position;
-    match (cause, known, end) {
-      (Some(cause), _, Some(end)) => {
-        self.position = end;
-        Step::Ignored(Ignored {
-          cause,
-          identifier: header.identifier,
-          position,
-          data,
-          end,
-        })
+    let cause = match known {
+      Some(entry) => {
+        let Some(cause) = self.says_nothing(entry.definition, entry.place) else {
+          return Step::Element(Element {
+            entry,
+            position,
+            data,
+            end,
+            standing: entry.definition.standing(self.version()),
+            is_copy: self.counts_again(&entry),
+          });
+        };
+        cause
       }
-      (None, Some(entry), end) => Step::Element(Element {
-        entry,
-        position,
-        data,
-        end,
-        standing: entry.definition.standing(self.version()),
-        is_copy: self.counts_again(&entry),
-      }),
-      _ => self.damaged(Damage::UnknownSize),
-    }
+      None if header.identifier == VOID => IgnoredCause::Void,
+      None if entry.is_some() => IgnoredCause::Misplaced,
+      None => IgnoredCause::Unknown,
+    };
+    self.advance(end);
+    Step::Ignored(Ignored {
+      cause,
+      identifier: header.identifier,
+      position,
+      data,
+      end,
+    })
   }
 
   /// Whether the element can stand here: in the innermost master element or, outside every one, at the root.
@@ -388,7 +386,12 @@ impl Navigator {
     if element.entry.definition.identifier == EBML_HEADER {
       self.document.end_header(false);
     }
-    match element.end {
+    self.advance(element.end);
+  }
+
+  /// Skips the contents of an element. Without a known end there is no position at which to resume.
+  fn advance(&mut self, end: Option<u64>) {
+    match end {
       Some(end) => self.position = end,
       None => self.stop(),
     }

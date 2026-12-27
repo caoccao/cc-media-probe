@@ -230,6 +230,8 @@ Each input gets one result, with the outcome of plan section 8.9:
 
 The run exits with the highest status that any result requires, or with 1 after an output failure. A usage error exits with 2, also when its document cannot be written, and help and the version with 0 once their text is written and flushed, or with 1 (section 9).
 
+For Matroska and WebM, truncation before the first segment's complete, accepted `Tracks` header gives `error` and status 1. A correctly placed header with a readable, known size within the segment still counts if the encoding exceeds `EBMLMaxSizeLength`. The probe warns once per file. Truncation immediately after that header gives `partial` with zero streams, status 0 by default and 1 under `--strict`. A confirmed clean end of an unknown-size segment allows `ok` and status 0 even under `--strict` if every part is complete (plan Phase 5, tasks 4 and 13).
+
 ### 6.4 Inputs that fail
 
 An input that cannot be opened gets the outcome `error`, like an input that opens and then fails. Its error record names the kind `source_failed`, the I/O error kind as a stable string, the operating system's code where there is one, and the messages of its cause chain (`api.md` section 10.2). In text mode the error goes to standard error (section 8.6). In JSON mode it is the entry's `error`.
