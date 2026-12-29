@@ -70,8 +70,8 @@ impl FormatDetails {
     self.fits(Some(report.format())) && self.matches_streams(report.streams()) && matches_the_rest
   }
 
-  /// Whether what an error observed of these details says so, by its `diagnostics` and its `record`: each value that
-  /// the specification forbids has its warning, or one that was omitted, and a time that it leaves out has its reason.
+  /// Whether what an error observed of these details says so, by its `diagnostics` and its `record`: each thing in them
+  /// that a probe warns of has its warning, or one that was omitted, and a time that it leaves out has its reason.
   pub(crate) fn have_their_faults_told(
     &self,
     diagnostics: &[crate::diagnostics::Diagnostic],
@@ -79,7 +79,7 @@ impl FormatDetails {
   ) -> bool {
     match self {
       Self::Matroska(segment) | Self::WebM(segment) => {
-        segment.have_their_faults_named(diagnostics, record) && segment.have_their_time_explained(record)
+        segment.has_its_observed_warnings(diagnostics, record) && segment.have_their_time_explained(record)
       }
       _ => true,
     }

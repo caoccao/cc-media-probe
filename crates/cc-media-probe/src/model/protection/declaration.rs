@@ -21,40 +21,33 @@ use super::ProtectionScheme;
 use super::constants::{
   CODEC_PRIVATE_DATA_NAME, ENCODING_SETTINGS_NAME, OTHER_NAME, PACKETS_NAME, SAMPLE_DESCRIPTION_NAME, UNREAD_NAME,
 };
-use crate::form_record::form_record;
 use crate::string_enumeration::string_enumeration;
 
-form_record! {
-  /// One declaration of protection: a scheme, as written, and the scope it protects. A declaration establishes a
-  /// protection mechanism for its scope; it does not say that every byte of that scope is encrypted.
-  ///
-  /// ```
-  /// use cc_media_probe::model::{ProtectionDeclaration, ProtectionScope};
-  ///
-  /// fn describe(declaration: &ProtectionDeclaration) -> String {
-  ///     let scheme = declaration.scheme().map_or("an unknown scheme", |scheme| scheme.value());
-  ///     match declaration.scope() {
-  ///         ProtectionScope::SampleDescription => {
-  ///             format!("{scheme} for description {:?}", declaration.sample_description_index())
-  ///         }
-  ///         ProtectionScope::EncodingSettings => {
-  ///             format!("{scheme} for the settings of encoding {:?}", declaration.encoding_order())
-  ///         }
-  ///         scope => format!("{scheme} for {}", scope.as_str()),
-  ///     }
-  /// }
-  /// ```
-  #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-  pub struct ProtectionDeclaration {
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    scheme: Option<ProtectionScheme>,
-    scope: ProtectionScope,
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    sample_description_index: Option<u64>,
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    encoding_order: Option<u64>,
-  }
-  check = ProtectionDeclaration::check_form;
+/// One declaration of protection: a scheme, as written, and the scope it protects. A declaration establishes a
+/// protection mechanism for its scope; it does not say that every byte of that scope is encrypted.
+///
+/// ```
+/// use cc_media_probe::model::{ProtectionDeclaration, ProtectionScope};
+///
+/// fn describe(declaration: &ProtectionDeclaration) -> String {
+///     let scheme = declaration.scheme().map_or("an unknown scheme", |scheme| scheme.value());
+///     match declaration.scope() {
+///         ProtectionScope::SampleDescription => {
+///             format!("{scheme} for description {:?}", declaration.sample_description_index())
+///         }
+///         ProtectionScope::EncodingSettings => {
+///             format!("{scheme} for the settings of encoding {:?}", declaration.encoding_order())
+///         }
+///         scope => format!("{scheme} for {}", scope.as_str()),
+///     }
+/// }
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProtectionDeclaration {
+  scheme: Option<ProtectionScheme>,
+  scope: ProtectionScope,
+  sample_description_index: Option<u64>,
+  encoding_order: Option<u64>,
 }
 
 impl ProtectionDeclaration {
@@ -78,7 +71,8 @@ impl ProtectionDeclaration {
   }
 
   /// The `ContentEncodingOrder` of the next encoding, whose settings the declaration protects, for the scope
-  /// `EncodingSettings`; absent when the track has no next encoding.
+  /// `EncodingSettings`; absent when the track has no next encoding. Any 64-bit number can be one (RFC 9559 section
+  /// 5.1.4.1.31.2), which the serialized form writes as `encoding_order_exact` beyond 2^53 - 1.
   #[must_use]
   pub fn encoding_order(&self) -> Option<u64> {
     self.encoding_order
@@ -103,6 +97,56 @@ impl ProtectionDeclaration {
     }
   }
 }
+
+/// A declaration as written: the order of an encoding as a number or beyond 2^53 - 1 its twin (`json-output.md`
+/// sections 5.5 and 7.3).
+#[cfg(feature = "serde")]
+#[derive(serde::Serialize, serde::Deserialize)]
+struct ProtectionDeclarationForm {
+  #[serde(skip_serializing_if = "Option::is_none")]
+  scheme: Option<ProtectionScheme>,
+  scope: ProtectionScope,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  sample_description_index: Option<u64>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  encoding_order: Option<u64>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  encoding_order_exact: Option<String>,
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for ProtectionDeclaration {
+  fn serialize<Output: serde::Serializer>(&self, serializer: Output) -> Result<Output::Ok, Output::Error> {
+    let (encoding_order, encoding_order_exact) = crate::form::unsigned_members(self.encoding_order);
+    let form = ProtectionDeclarationForm {
+      scheme: self.scheme.clone(),
+      scope: self.scope.clone(),
+      sample_description_index: self.sample_description_index,
+      encoding_order,
+      encoding_order_exact,
+    };
+    serde::Serialize::serialize(&form, serializer)
+  }
+}
+
+#[cfg(feature = "serde")]
+impl TryFrom<ProtectionDeclarationForm> for ProtectionDeclaration {
+  type Error = &'static str;
+
+  fn try_from(form: ProtectionDeclarationForm) -> Result<ProtectionDeclaration, &'static str> {
+    let declaration = ProtectionDeclaration {
+      scheme: form.scheme,
+      scope: form.scope,
+      sample_description_index: form.sample_description_index,
+      encoding_order: crate::form::unsigned_value(form.encoding_order, form.encoding_order_exact)?,
+    };
+    declaration.check_form()?;
+    Ok(declaration)
+  }
+}
+
+#[cfg(feature = "serde")]
+crate::form::checked_form!(ProtectionDeclaration from ProtectionDeclarationForm);
 
 string_enumeration! {
   /// What a protection declaration protects.

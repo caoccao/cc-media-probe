@@ -29,11 +29,15 @@ mod forbidden;
 #[cfg(feature = "serde")]
 mod form;
 #[cfg(feature = "serde")]
+mod places;
+#[cfg(feature = "serde")]
 mod report;
 mod segment;
 #[cfg(feature = "serde")]
 mod timing;
 mod track;
+#[cfg(feature = "serde")]
+mod warnings;
 
 pub(crate) use duration::{rate_of_bytes, seconds_of_ticks};
 pub use segment::{FurtherSegment, LinkedSegment, MatroskaDetails};

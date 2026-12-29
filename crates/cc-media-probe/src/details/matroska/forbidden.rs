@@ -17,47 +17,35 @@
 
 //! The values that the specification forbids and that the details keep as the file stores them (plan Phase 5, task 1;
 //! the maintainer's choice at the review of plan revision 312). No field of the common model takes one, and a report
-//! that is read has one only where it says so: by the warning of each such value, and by the damage of what it belongs
-//! to. The review of plan revision 313 read four of them beside one warning, and an error whose observations had a
-//! scale of 0 without the reason of the timing.
-
-use std::collections::HashSet;
+//! that is read has one only where it says so: by the warning of each such value (`warnings`), and by the damage of
+//! what it belongs to. The review of plan revision 313 read an error whose observations had a scale of 0 without the
+//! reason of the timing.
 
 use super::discovery::tells_of_damage;
 use super::{LinkedSegment, MatroskaDetails, MatroskaTrackDetails};
 use crate::MediaReport;
 use crate::completeness::{DAMAGED_STRUCTURE, LimitRecord, Part, PartReason, StatedReason, TimingStatus};
-use crate::constants::INVALID_VALUE_CODE;
-use crate::diagnostics::Diagnostic;
 use crate::model::FloatingPointWidth;
 use crate::utilities::widen;
 
-/// How many elements with a value that they cannot have `diagnostics` and `record` tell of: each has a warning at an
-/// offset of its own, or one that was omitted.
-pub(super) fn faults_told(diagnostics: &[Diagnostic], record: &LimitRecord) -> u64 {
-  let warnings = diagnostics.iter().filter(|entry| entry.warns_of(INVALID_VALUE_CODE));
-  let offsets: HashSet<Option<u64>> = warnings.map(Diagnostic::offset).collect();
-  record.omitted_diagnostics().saturating_add(widen(offsets.len()))
-}
-
 impl MatroskaDetails {
-  /// Whether each value that these details hold and that the specification forbids has its warning among
-  /// `diagnostics`, or among those that `record` counts as omitted.
-  pub(in crate::details) fn have_their_faults_named(&self, diagnostics: &[Diagnostic], record: &LimitRecord) -> bool {
-    self.forbidden_values() <= faults_told(diagnostics, record)
+  /// How many versions of the document type the details hold that no document can have.
+  pub(super) fn forbidden_versions(&self) -> u64 {
+    let versions = [self.document_type_version(), self.document_type_read_version()];
+    let forbidden = versions.into_iter().flatten().filter(|version| *version.value() == 0);
+    widen(forbidden.count())
   }
 
-  /// How many values that the specification forbids the details hold, each of an element of its own.
+  /// How many values of the first segment the details hold that the specification forbids, each of an element of its
+  /// own.
   pub(super) fn forbidden_values(&self) -> u64 {
-    let versions = [self.document_type_version(), self.document_type_read_version()];
-    let versions = versions.into_iter().flatten().filter(|version| *version.value() == 0);
     let links = [self.previous_segment(), self.next_segment()].into_iter().flatten();
     let identifiers = links
       .filter_map(LinkedSegment::unique_identifier)
       .chain(self.segment_unique_identifier())
       .filter(|identifier| identifier.is_zero());
     let of_the_tracks = self.tracks().iter().map(MatroskaTrackDetails::forbidden_identities);
-    [versions.count(), identifiers.count(), self.forbidden_times()]
+    [identifiers.count(), self.forbidden_times()]
       .into_iter()
       .chain(of_the_tracks)
       .fold(0, |total, count| total.saturating_add(widen(count)))

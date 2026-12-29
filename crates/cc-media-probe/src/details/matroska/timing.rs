@@ -44,7 +44,7 @@ pub(super) enum SegmentSize {
 
 impl MatroskaDetails {
   /// The exact value of the whole report's `field`, which has one at most (`check_exact_fields`).
-  fn exact(&self, field: &str) -> Option<&ExactValue> {
+  pub(super) fn exact(&self, field: &str) -> Option<&ExactValue> {
     let mut values = self.exact_values().iter();
     values.find(|value| value.owner().is_none() && value.field() == field)
   }

@@ -40,7 +40,7 @@ impl MatroskaDetails {
     let Some(size) = self.segment_size(report) else {
       return false;
     };
-    self.have_their_faults_named(report.diagnostics(), report.completeness().record())
+    self.has_its_warnings(report)
       && self.has_its_codecs(report)
       && self.has_its_kinds(report)
       && self.has_its_cut_entries(report)

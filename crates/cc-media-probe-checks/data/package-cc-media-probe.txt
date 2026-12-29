@@ -733,10 +733,12 @@ src/details/matroska/duration.rs
 src/details/matroska/forbidden.rs
 src/details/matroska/form.rs
 src/details/matroska/mod.rs
+src/details/matroska/places.rs
 src/details/matroska/report.rs
 src/details/matroska/segment.rs
 src/details/matroska/timing.rs
 src/details/matroska/track.rs
+src/details/matroska/warnings.rs
 src/details/mod.rs
 src/details/motion_jpeg/component.rs
 src/details/motion_jpeg/constants.rs

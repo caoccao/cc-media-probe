@@ -29,8 +29,7 @@
 use std::collections::HashSet;
 
 use super::MatroskaDetails;
-use super::constants::{LEAST_DOCUMENT, LEAST_HEADERS, LEAST_TRACKS};
-use super::forbidden::faults_told;
+use super::constants::{LEAST_DOCUMENT, LEAST_HEADERS, LEAST_MASTER};
 use super::timing::SegmentSize;
 use crate::completeness::{
   DAMAGED_STRUCTURE, DiscoveryStatus, END_NOT_OBSERVED, FURTHER_SEGMENTS, Lacking, Missing, Part, PartReason, Reason,
@@ -114,14 +113,14 @@ pub(super) fn missed_the_end(report: &MediaReport) -> bool {
 impl MatroskaDetails {
   /// The fewest bytes ahead of the first segment's data: an EBML header with the `DocType` alone and the header of the
   /// `Segment`.
-  fn ahead(&self) -> u64 {
+  pub(super) fn ahead(&self) -> u64 {
     LEAST_HEADERS.saturating_add(widen(self.document_type().len()))
   }
 
   /// Whether the first segment, which has a `Tracks`, each document that follows it and the input's end lie one behind
   /// the other.
   pub(super) fn has_room_for_its_documents(&self, length: Option<u64>) -> bool {
-    let first = self.ahead().saturating_add(LEAST_TRACKS);
+    let first = self.ahead().saturating_add(LEAST_MASTER);
     let mut further = self.further_segments().iter();
     // Nothing lies past the largest offset, whatever the length of the input.
     let end = further.try_fold(first, |least, segment| {
@@ -151,7 +150,7 @@ impl MatroskaDetails {
     }
     match size {
       SegmentSize::Stated(bytes) => {
-        *bytes >= LEAST_TRACKS
+        *bytes >= LEAST_MASTER
           && self.fits(*bytes, next)
           && (!has_ended || self.fits(*bytes, self.input_length(report)))
       }
@@ -203,7 +202,7 @@ impl MatroskaDetails {
 
   /// Whether the report says that the probe walked the first segment to its end: another one or other data follow, no
   /// tags were left behind (plan Phase 5, task 13) or the audio type says that nothing was.
-  fn has_ended(&self, report: &MediaReport) -> bool {
+  pub(super) fn has_ended(&self, report: &MediaReport) -> bool {
     let media_type = report.media_type().map(MediaType::as_str);
     self.has_another_segment(report)
       || report.completeness().tags() == &SectionStatus::Complete
@@ -280,23 +279,27 @@ impl MatroskaDetails {
   }
 
   /// Whether the report lacks a version of the document type that no warning tells of as one of a length that no number
-  /// has, beside those of the values that the details hold. A header that was read whole has a default for each (API
-  /// section 11.4), so damage cut this one short.
+  /// has, beside those of what else it warns of. A header that was read whole has a default for each (API section
+  /// 11.4), so damage cut this one short.
   fn lacks_a_version(&self, report: &MediaReport) -> bool {
-    let versions = [self.document_type_version(), self.document_type_read_version()];
-    let missing = widen(versions.into_iter().filter(Option::is_none).count());
-    let told = faults_told(report.diagnostics(), report.completeness().record());
-    missing > told.saturating_sub(self.forbidden_values())
+    let missing = self.missing_versions();
+    // An omitted diagnostic that can tell of the length does, where no reason is given for that. The length's reason
+    // would explain nothing else and need another one beside it, while damage explains every version.
+    let is_of_the_length = !missed_the_end(report) && self.leaves_its_length_open(report);
+    let has_one = is_of_the_length && self.has_warnings_for(report, 0, 1);
+    missing > 0 && !self.has_warnings_for(report, missing, u64::from(has_one))
   }
 
   /// Whether the report has no length of its input and no diagnostic that tells why: that data of no document follow
-  /// the segment, which count as the end (plan Phase 5, task 4), or that the length is beyond the exact range. One that
-  /// was omitted can be either.
+  /// the segment, which count as the end (plan Phase 5, task 4), or that the length is beyond the exact range.
+  fn leaves_its_length_open(&self, report: &MediaReport) -> bool {
+    self.input_length(report).is_none() && !has_trailing_data(report) && !is_beyond_the_exact_range(report)
+  }
+
+  /// Whether nothing but a reason of discovery can tell why the report has no length of its input. An omitted
+  /// diagnostic can, where it is of nothing else.
   fn lacks_its_length(&self, report: &MediaReport) -> bool {
-    self.input_length(report).is_none()
-      && report.completeness().record().omitted_diagnostics() == 0
-      && !has_trailing_data(report)
-      && !is_beyond_the_exact_range(report)
+    self.leaves_its_length_open(report) && !self.has_warnings_for(report, 0, 1)
   }
 
   /// Whether the length of the input is beyond the exact range and stands nowhere, which only the storage can refuse.

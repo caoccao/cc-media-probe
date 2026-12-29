@@ -171,12 +171,19 @@ fn an_exact_duration_is_the_one_that_the_segment_stores() {
   let size = json!({
     "field": "size", "numerator": "9007199254740993", "inputs": [{"name": "length", "value": "9007199254740993"}],
   });
-  let sized = |sizes: Vec<Value>| {
-    let mut paths = vec![("/size", None)];
+  let mut warnings = report["diagnostics"].as_array().unwrap().clone();
+  let mut of_the_size = warnings[0].clone();
+  of_the_size["offset"] = json!(0);
+  let unwarned = warnings.clone();
+  warnings.push(of_the_size);
+  let sized_beside = |sizes: Vec<Value>, warnings: &[Value]| {
+    let mut paths = vec![("/size", None), ("/diagnostics", Some(json!(warnings)))];
     paths.extend(with([exact.clone(), sizes].concat()));
     reads_with(&report, &paths)
   };
+  let sized = |sizes: Vec<Value>| sized_beside(sizes, &warnings);
   assert!(sized(vec![size.clone()]));
+  assert!(!sized_beside(vec![size.clone()], &unwarned));
   assert!(!sized(vec![size.clone(), size.clone()]));
   for (path, value) in [
     ("/inputs/0/value", json!("9007199254740995")),

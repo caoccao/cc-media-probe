@@ -20,8 +20,8 @@
 use super::schema::constants::{ATTACHMENTS, CUES, SEEK_HEAD};
 use crate::completeness::Part;
 use crate::constants::{
-  AUDIO_TRACK, BEYOND_EXACT_RANGE_CODE, MISSING_ELEMENT_CODE, REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE,
-  SUBTITLE_TRACK, TRAILING_DATA_CODE, VIDEO_TRACK,
+  AUDIO_TRACK, BEYOND_EXACT_RANGE_CODE, INCOMPLETE_HEADER_CODE, MISSING_ELEMENT_CODE, REPEATED_SEGMENT_CODE,
+  SEEK_RECOVERY_CODE, SUBTITLE_TRACK, TRAILING_DATA_CODE, VIDEO_TRACK,
 };
 
 /// Code for the unused candidates in detection rank (API section 5.1).
@@ -119,6 +119,8 @@ pub(super) const DAMAGE_NOTICE: (&str, &str) = (
 );
 /// A required child element is missing.
 pub(super) const MISSING_NOTICE: (&str, &str) = (MISSING_ELEMENT_CODE, "a required child element is missing");
+/// The probe ended inside the EBML header, whose defaults stand only once it was read whole (RFC 8794 section 11.1.19).
+pub(super) const HEADER_NOTICE: (&str, &str) = (INCOMPLETE_HEADER_CODE, "the EBML header was not read to its end");
 /// The stored CRC-32 differs from the computed checksum.
 pub(super) const CHECKSUM_NOTICE: (&str, &str) = (
   "matroska.checksum_mismatch",

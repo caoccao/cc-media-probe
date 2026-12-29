@@ -72,6 +72,9 @@ pub(crate) const SUBTITLE_TRACK: u64 = 17;
 pub(crate) const BUTTONS_TRACK: u64 = 18;
 /// The `TrackType` values of complex, logo, control and metadata tracks (RFC 9559 section 5.1.4.1.3).
 pub(crate) const DATA_TRACKS: [u64; 4] = [3, 16, 32, 33];
+/// The code of the diagnostic of an EBML header inside which the probe ended, so that no default stands for what it did
+/// not state (plan Phase 5, task 1).
+pub(crate) const INCOMPLETE_HEADER_CODE: &str = "matroska.incomplete_header";
 /// The code of the diagnostic of an element that lacks one that it must have (plan Phase 5, task 2).
 pub(crate) const MISSING_ELEMENT_CODE: &str = "matroska.missing_element";
 /// The code of the diagnostic of an element with a value that it cannot have (plan Phase 5, task 1).

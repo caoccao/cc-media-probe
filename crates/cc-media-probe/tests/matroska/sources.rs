@@ -109,6 +109,29 @@ fn skipped_ranges_require_evidence_of_the_last_byte() {
   }
 }
 
+/// Trailing data count as the end of the input, and the probe looks for nothing behind them (plan Phase 5, task 4). So
+/// a source that states no length lacks its size, without a reason, and is as one that does in everything else (plan
+/// section 9.2).
+#[test]
+fn trailing_data_leave_the_size_of_an_unmeasured_source_open_without_a_reason() {
+  let segment = Element::master(0x1853_8067, [information_element(), tracks("A_TEST")]);
+  let first = [header("matroska"), segment.build().unwrap()].concat();
+  for trailing in [1, 40, 150_000] {
+    let bytes = [&first[..], &vec![0; trailing]].concat();
+    let fail = false;
+    let source = Unmeasured { bytes: &bytes, fail };
+    let unmeasured = cc_media_probe::probe_source(source).unwrap();
+    let measured = cc_media_probe::probe_bytes(&bytes).unwrap();
+    assert_eq!(measured.size(), Some(bytes.len() as u64));
+    assert_eq!(unmeasured.size(), None);
+    assert_eq!(unmeasured.completeness(), measured.completeness());
+    assert!(unmeasured.completeness().is_complete());
+    assert_eq!(unmeasured.diagnostics(), measured.diagnostics());
+    assert_eq!(unmeasured.media_type(), measured.media_type());
+    details(&unmeasured);
+  }
+}
+
 #[test]
 fn one_more_byte_of_allowance_proves_eof() {
   use cc_media_probe::{Limits, Prober};

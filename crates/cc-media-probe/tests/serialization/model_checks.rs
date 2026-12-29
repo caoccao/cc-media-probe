@@ -106,6 +106,44 @@ fn a_declaration_holds_the_members_of_its_scope() {
   }
 }
 
+/// `ContentEncodingOrder` is any unsigned integer of 8 bytes (RFC 9559 section 5.1.4.1.31.2), and a declaration that
+/// lacks it says that the track has no next encoding. So each one stands in the form, once.
+#[test]
+fn an_order_beyond_the_exact_range_has_its_twin() {
+  let largest = (1_u64 << 53) - 1;
+  for order in [0, 1, largest, largest + 1, u64::MAX] {
+    let (member, value) = if order > largest {
+      ("encoding_order_exact", json!(order.to_string()))
+    } else {
+      ("encoding_order", json!(order))
+    };
+    let written = json!({ "scope": "encoding_settings", member: value });
+    let declaration: ProtectionDeclaration = serde_json::from_value(written.clone()).unwrap();
+    assert_eq!(declaration.encoding_order(), Some(order));
+    assert_eq!(serde_json::to_value(&declaration).unwrap(), written);
+  }
+  for (number, exact) in [
+    (Some(json!(largest + 1)), None),
+    (Some(json!("9007199254740992")), None),
+    (None, Some("9007199254740991")),
+    (None, Some("09007199254740992")),
+    (None, Some("18446744073709551616")),
+    (Some(json!(1)), Some("9007199254740992")),
+  ] {
+    let mut malformed = json!({ "scope": "encoding_settings" });
+    if let Some(number) = number {
+      malformed["encoding_order"] = number;
+    }
+    if let Some(exact) = exact {
+      malformed["encoding_order_exact"] = json!(exact);
+    }
+    let read = serde_json::from_value::<ProtectionDeclaration>(malformed.clone());
+    assert!(read.is_err(), "{malformed}");
+  }
+  let elsewhere = json!({ "scope": "packets", "encoding_order_exact": "9007199254740992" });
+  assert!(serde_json::from_value::<ProtectionDeclaration>(elsewhere).is_err());
+}
+
 #[test]
 fn a_timecode_has_a_nominal_rate_of_at_least_1() {
   let timecode = |nominal: u64| {

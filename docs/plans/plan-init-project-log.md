@@ -20458,3 +20458,84 @@ The coverage run passed 3,214 tests. Line coverage reached 98.50% for the librar
 What CI alone runs did not: the tests on other systems, the current stable and the declared Rust version, and the build of every feature combination.
 
 **Review status.** The maintainer asked for the commit of revisions 313 and 314 on 2026-12-29. Every local check above ran on its sources. What CI alone runs did not, as said above. Part 5b awaits the maintainer's review.
+
+### Review of revision 314 and plan revision 315 (2026-12-29)
+
+**Gate status.** The maintainer reviewed the committed revision 314 (`3e12e685`). The overall plan and the design of part 5b stay approved, and so do the approvals through G4.1 and part 5a. The implementation of part 5b is on hold for three findings and for CI. Three findings more belong to G5.2 and are to be resolved in part 5c. No standing gate is triggered. All six are settled in the working tree, those of part 5c as rules of the plan, the API and the JSON guide.
+
+**CI for revision 314.** [Run 52554090148](https://github.com/caoccao/cc-media-probe/actions/runs/52554090148) ended with 20 jobs passed, all of Linux and Windows and every feature combination among them. The five macOS jobs got no runner and were canceled, for which the tests on the maintainer's Mac stand (section 9.8). The `general` group passed on Windows, where it had failed for revision 312.
+
+**The maintainer's choices**, each the recommended one:
+
+- *What the reader counts (1).* Everything that a probe always warns of, not only the four things that the reader had looked at.
+- *The order of an encoding (5).* A twin, `encoding_order_exact`, by the rule of section 5.5 of the JSON guide. The alternatives were a decimal string for every order, and no order beyond the range, which would have read as a track without a next encoding.
+- *Flags in the details (4).* `StoredValue<u64>`. The alternative was a new public type with a variant for other values.
+- *When the reader learns of a decompression limit (6).* In part 5c, with the probe.
+
+**One omitted diagnostic for one thing (1).** Each check of the reader had asked by itself whether a diagnostic was omitted. The needs now stand in one account. What only one kind of warning can tell takes its own first, then what two kinds can, and what is left open has to be covered by the omitted ones. A missing size and a missing version can have a reason of discovery instead. The size takes a spare diagnostic first, since its reason explains nothing else and needs another beside it, while one reason of damage explains every version. By the maintainer's choice the account also holds texts that were not decoded, exact values, and the other identities that a whole entry lacks.
+
+**The place of a warning (2).** A warning that the reader counts names the primary input and an offset inside it. One of the first document starts ahead of the next one, by the two bytes that an element's header takes, and behind the least headers that can stand ahead of it. A warning without a place, or with one outside the input, is refused even where nothing needs it.
+
+**Trailing data and a source without a length (3).** Section 9.2 now says that such a source lacks its size beside the warning of trailing data too, without a reason. The finding had 150,000 bytes behind the segment. A test shows that one byte is enough, since the probe looks for nothing behind them, and that such a source agrees with bytes in everything else.
+
+**Flags as stored (4).** Thirteen elements of [RFC 9559](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.4.1.4), twelve flags and `TagDefault`, are unsigned integers with a range of 0 to 1, so a stored 2 is a value that the specification forbids, as others of task 1 are. The API gives them as integers in the details, and the normalized accessors stay boolean and absent for such a one.
+
+**The order of an encoding (5).** [Section 5.1.4.1.31.2 of RFC 9559](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.4.1.31.2) sets no range, and a JSON number is exact up to 2^53 − 1 alone ([RFC 7493 section 2.2](https://www.rfc-editor.org/rfc/rfc7493.html#section-2.2)). The type stands in the library since Phase 2, so the twin is written and read from this revision on. No probe gives such a declaration yet.
+
+**A decompression limit (6).** Plan Phase 5, tasks 7 and 8, section 6.3 of the API and section 8 of the JSON guide now tell such a shortfall from an entry cut short. The entry was read whole, the walk goes on, the tracks behind it are reported, no reason of discovery without a stream follows, and the limit's first stop leaves no stream open. The tests of the phase ask for a file whose later tracks show it. The code follows in part 5c.
+
+**Reproduction.** The new tests ran against the sources of revision 314 first. All six failed there, among them the two reports that the review describes and the warnings without an offset and at offset 4,096.
+
+**Randomized checks.** The programs ran on the final code of the library, but for the name of one private function and the wording of comments, which changed behind them. None found a report or an error of a probe that reading refuses.
+
+- A new program stores everything that a probe warns of, reads through random limits, and then takes warnings away, makes them informations, copies of others or other codes, and changes the count of those omitted. A matching of needs and warnings, written without the library, says whether enough are left. In 1.95 million changes reading agreed with it each time, and took 1.39 million.
+- The program of revision 313's values read back about 330,000 reports and 220,000 errors, and took none of 360,000 changes. The program with the two storage limits read back about 420,000 reports.
+
+**Changed output.** None for a probe.
+
+**Verification.** The four groups of `node scripts/check.ts` passed on the final sources, one after another under the memory guard, with release builds and one Cargo job. The highest peak was 2,930 MiB.
+
+The workspace passed 4,146 tests with all features and the library 3,676 tests without zlib, among them 2,007 library unit tests, 73 golden tests, 626 serialization tests and 185 Matroska tests, and 188 script tests passed. The robustness sweeps ran 1,540,083 probes without a failure. The published build still warns about the unused `miniz_oxide` dependency, and `cargo deny` passes in both workspaces.
+
+The coverage run passed 3,222 tests. Line coverage reached 98.50% for the library and 97.54% for the CLI. The measured areas were containers 98.00%, codecs 98.94%, detection 99.02%, input 98.48%, registry 97.77%, tags 100.00% and utilities 98.38%. No code of the probe changed, so each target of Matroska was fuzzed for one minute alone, which found nothing: 130,304 runs of `ebml` and 22,356 of `probe`.
+
+What CI alone runs did not: the tests on other systems, the current stable and the declared Rust version, and the build of every feature combination.
+
+**Review status.** The maintainer reviewed these changes in the working tree (below). They are committed together with revision 316.
+
+### Review of revision 315 and plan revision 316 (2026-12-29)
+
+**Gate status.** The maintainer reviewed revision 315 in the working tree and found five reproducible faults, two of medium and three of low priority, all in what reading asks of the warnings beside a segment's details. The approval of part 5b stays open. No standing gate is triggered. All five are settled in the working tree.
+
+**The maintainer's choice**, the recommended one. A probe that ends inside the EBML header warns of it, with the new code `matroska.incomplete_header` at offset 0. The first finding could not be settled by the reader alone. The error that the review describes, whose `DocTypeReadVersion` of nine bytes had lost its warning, was compared with the error of another file, whose header the input's end cut ahead of that element. The two records were equal but for the usage. The alternative was a stricter reader that refuses such an error only where something of the segment was observed. It would have left the reviewed record readable.
+
+**The versions of an error (1).** The reader had asked a report alone for the versions that it lacks. An error now needs a warning for each, that of the header, or damage as the first reason of discovery. One omitted diagnostic can stand for the header only where nothing of a segment was observed. A limit can end the probe ahead of the header itself, which a test with no work units showed. So the probe warns wherever the walk never left the header.
+
+**One input for all warnings (2 to 5).** Reading had judged each warning by itself, by the least offset that its code can have. It now asks for one start of the segment's data that suits all of them. Each finding is a case of that:
+
+- *Two elements at one offset (2).* Two warnings of elements stand at least two bytes apart, whatever their codes, since each element has an ID and a size.
+- *Two starts (3).* The warnings of the duration and of the bit rate name the start itself, so they name the same one.
+- *A version inside the segment (4), and trailing data inside it (5).* The bytes that give the bit rate say how far the data reach. So the input's length, or what follows the segment, says where they start at the latest.
+
+The first segment's elements also end ahead of whatever follows it, a repeated segment and trailing data among them, and nothing follows trailing data. A warning in the gap that the header of the `Segment` takes is refused as well.
+
+**A fault of the first draft.** The check that no value stands ahead of the header's own ID and size passed where only one of two lists had an entry. The new tests, which move a warning to every offset of a file, found it.
+
+**Reproduction.** Nine new tests hold the five findings and the new warning. All nine failed on the sources of revision 315 and pass now.
+
+**Randomized checks.** The programs ran on the final sources. None found a report or an error of a probe that reading refuses.
+
+- The program of revision 315 now also moves the warnings, and its check, written without the library, tries every start of the data one after another. In 1.51 million changes reading took nothing that the check refuses. It refused one that the check allows, and rightly: a warning of a size beyond the exact range beside no limit of the storage, a rule of section 8 of the JSON guide that the check does not have.
+- The program of forbidden values read back about 272,000 reports and 182,000 errors and took none of 293,000 changes. The program with the two storage limits read back about 339,000 reports. The program of the index now reads back each outcome of its 563,000 probes, 27,000 with a recovered element among them.
+
+**Changed output.** The observations of an error have one warning more where the probe ended inside the EBML header. No golden expectation held this case, so none changed.
+
+**Verification.** The four groups of `node scripts/check.ts` passed on the final sources, one after another under the memory guard, with release builds and one Cargo job. The highest peak was 2,902 MiB.
+
+The workspace passed 4,155 tests with all features and the library 3,685 tests without zlib, among them 2,007 library unit tests, 73 golden tests, 626 serialization tests and 194 Matroska tests, and 188 script tests passed. The robustness sweeps ran 1,540,083 probes without a failure. `cargo deny` passes in both workspaces.
+
+The coverage run passed 3,231 tests. Line coverage reached 98.50% for the library and 97.54% for the CLI. The measured areas were containers 98.00%, codecs 98.94%, detection 99.02%, input 98.48%, registry 97.77%, tags 100.00% and utilities 98.38%. Each target of Matroska was fuzzed for three minutes, which found nothing: 445,368 runs of `ebml` and 61,845 of `probe`.
+
+What CI alone runs did not: the tests on other systems, the current stable and the declared Rust version, and the build of every feature combination.
+
+**Review status.** Part 5b awaits the maintainer's review of these changes. They are committed and pushed at the maintainer's request, together with revision 315.

@@ -67,6 +67,8 @@ pub(super) struct Following {
 pub(super) struct Header {
   pub(super) bad_version: bool,
   pub(super) bad_read_version: bool,
+  /// Whether the walk left it, at its end or by damage, ahead of what ended the probe.
+  left: bool,
 }
 
 pub(crate) struct Walk {
@@ -324,6 +326,7 @@ impl Walk {
 
   pub(super) fn close(&mut self, budget: &mut Budget, room: &mut dyn Room, closed: &Closed) -> Result<(), Limit> {
     let version = self.navigator.version();
+    self.header.left |= closed.identifier == EBML_HEADER;
     // Commit the evidence of a closed master even when its warning stops the walk.
     match closed.identifier {
       EBML_HEADER if closed.is_whole => {
@@ -423,11 +426,17 @@ impl Walk {
     if let Some(reason) = reason {
       self.current.cut_track(reason);
     }
+    let mut has_a_cut_header = !self.header.left;
     self.navigator.stop();
     while let super::ebml::Next::Closed(closed) = self.navigator.next() {
       if let Err(limit) = self.close(budget, &mut NoOptionalMemory, &closed) {
         self.short(budget, &[Part::Discovery], &Reason::exhausted(limit));
       }
+      has_a_cut_header &= closed.identifier != EBML_HEADER || !closed.is_whole;
+    }
+    // Damage has a warning of its own, while nothing else tells that a version was not read.
+    if has_a_cut_header {
+      self.final_warning(budget, Part::Discovery, 0, Notice::Header);
     }
     let breaches = self.navigator.breaches();
     let warnings = [

@@ -27,10 +27,10 @@
 
 use std::collections::HashSet;
 
-use super::discovery::{has_diagnostic, names_the_storage, reasons_of_discovery, takes_a_part, tells_of_damage};
+use super::discovery::{names_the_storage, reasons_of_discovery, takes_a_part, tells_of_damage};
+use super::warnings::Entries;
 use super::{MatroskaDetails, MatroskaTrackDetails};
 use crate::completeness::{HeaderState, Lacking, PartReason, Reason, ReasonKind};
-use crate::constants::MISSING_ELEMENT_CODE;
 use crate::{MediaReport, Stream};
 
 /// Whether only an entry that was not read whole has the reason: neither damage, which an entry can store, nor a limit
@@ -70,11 +70,8 @@ pub(super) struct Told<'report> {
 impl MatroskaDetails {
   /// What the headers say of the entries, those that fall short for a reason of the entry.
   pub(super) fn told_by_headers<'report>(&self, report: &'report MediaReport) -> impl Iterator<Item = Told<'report>> {
-    // A whole entry can lack its codec for damage, of which a warning tells.
-    let record = report.completeness().record();
-    let can_lack_a_codec = record.omitted_diagnostics() > 0 || has_diagnostic(report, MISSING_ELEMENT_CODE);
     // Encodings alone leave the protection of a whole entry open, for which every reason that was not omitted stands.
-    let has_every_reason = record.omitted_reasons() == 0;
+    let has_every_reason = report.completeness().record().omitted_reasons() == 0;
     let unread = unread_entries(report);
     let told_by = move |(track, stream): (&MatroskaTrackDetails, &'report Stream)| {
       let status = stream.header_status();
@@ -87,8 +84,7 @@ impl MatroskaDetails {
       let is_of_an_entry = is_damage || names_the_storage(cause) || cuts_an_entry(cause);
       let index = stream.index();
       let is_left_open = is_open(stream) && has_every_reason && !unread.contains(&index);
-      let has_its_codec = track.codec_identifier.is_some() || (is_damage && !can_lack_a_codec);
-      let is_cut = cuts_an_entry(cause) || has_its_codec || is_left_open;
+      let is_cut = cuts_an_entry(cause) || track.codec_identifier.is_some() || is_left_open;
       is_of_an_entry.then_some(Told { index, cause, is_cut })
     };
     self.tracks().iter().zip(report.streams()).filter_map(told_by)
@@ -128,6 +124,38 @@ impl MatroskaDetails {
     report: &'report MediaReport,
   ) -> impl Iterator<Item = &'report Reason> {
     self.last_entries(report).map(|(_, cause)| cause)
+  }
+
+  /// The entries that lack an identity for damage though the probe read them whole, since nothing leaves their
+  /// protection open. A warning tells of each: that of the entry, which misses an element, or that of the identity,
+  /// whose length no number has. A `CodecID` can have any length, so it is always missing, and the header of its stream
+  /// has the damage. Where a reason was omitted, the storage can have refused another identity.
+  pub(super) fn entries_to_warn_of(&self, report: &MediaReport) -> Entries {
+    let is_damage = |cause: &Reason| cause.kind() == &ReasonKind::DamagedStructure;
+    let is_another = |cause: &Reason| !is_damage(cause) && cause.kind() != &ReasonKind::UnsupportedStructure;
+    let of_headers = || self.told_by_headers(report).map(|told| (told.index, told.cause));
+    let damaged: HashSet<usize> = of_headers()
+      .filter(|(_, cause)| is_damage(cause))
+      .map(|(index, _)| index)
+      .collect();
+    let of_discovery = reasons_of_discovery(report).filter_map(|reason| Some((reason.stream()?, reason.reason())));
+    let otherwise: HashSet<usize> = of_discovery
+      .chain(of_headers())
+      .filter(|(_, cause)| is_another(cause))
+      .map(|(index, _)| index)
+      .collect();
+    let has_every_reason = report.completeness().record().omitted_reasons() == 0;
+    let mut entries = Entries::default();
+    let whole = self.tracks().iter().zip(report.streams());
+    for (track, stream) in whole.filter(|(_, stream)| !is_open(stream) && !is_of_a_newer_state(stream)) {
+      let index = stream.index();
+      if track.codec_identifier.is_none() && damaged.contains(&index) {
+        entries.without_a_codec = entries.without_a_codec.saturating_add(1);
+      } else if track.lacks_an_identity() && has_every_reason && !otherwise.contains(&index) {
+        entries.without_another = entries.without_another.saturating_add(1);
+      }
+    }
+    entries
   }
 
   /// How many tracks lack something of their entry for a reason which neither discovery nor their header gives. Those

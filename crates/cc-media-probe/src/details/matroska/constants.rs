@@ -53,8 +53,14 @@ pub(super) const IDENTIFIER_BYTES: usize = 16;
 /// an ID of 4 bytes and a size of one each, and the ID and the size of the `DocType` (RFC 8794 sections 5, 6 and
 /// 11.2.6).
 pub(super) const LEAST_HEADERS: u64 = 13;
-/// The fewest bytes of a `Tracks`, its header (RFC 9559 section 5.1.4).
-pub(super) const LEAST_TRACKS: u64 = 5;
+/// The fewest bytes of an element: an ID and a size of one each (RFC 8794 sections 5 and 6).
+pub(super) const LEAST_ELEMENT: u64 = 2;
+/// The fewest bytes of an EBML header, a `Segment`, an `Info` or a `Tracks`: an ID of 4 and a size of one (RFC 8794
+/// section 11.2.1; RFC 9559 sections 5.1, 5.1.2 and 5.1.4).
+pub(super) const LEAST_MASTER: u64 = 5;
+/// The fewest bytes from an element of the EBML header to the data of the `Segment`: its ID of 2, its size of one and
+/// the header of the `Segment` (RFC 8794 section 11.2).
+pub(super) const BEHIND_A_SETTING: u64 = 8;
 /// The fewest bytes of a document that another one follows: the header of its EBML header and that of its `Segment`.
 pub(super) const LEAST_DOCUMENT: u64 = 10;
 /// The media type of a document with a stereoscopic video track (RFC 9559 section 27.18.3), which this version never

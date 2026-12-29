@@ -20,7 +20,7 @@
 use super::Walk;
 use super::constants::{
   ALTERNATIVES_CODE, ALTERNATIVES_MESSAGE, BETWEEN_CANDIDATES, BETWEEN_FIELDS, CHECKSUM_NOTICE, DAMAGE_NOTICE,
-  DISAGREEMENT_NOTICE, EXACT_NOTICE, MISSING_NOTICE, OVERSIZED_NOTICE, PROFILE_NOTICE, RECOVERED_NOTICE,
+  DISAGREEMENT_NOTICE, EXACT_NOTICE, HEADER_NOTICE, MISSING_NOTICE, OVERSIZED_NOTICE, PROFILE_NOTICE, RECOVERED_NOTICE,
   REPEATED_NOTICE, TRAILING_NOTICE, VERSION_NOTICE,
 };
 use super::ebml::ValueFault;
@@ -39,6 +39,8 @@ pub(super) enum Notice {
   Exact,
   Damage,
   Missing,
+  /// Of the EBML header, inside which the probe ended.
+  Header,
   /// Of the element of that name.
   Checksum(&'static str),
   Oversized,
@@ -61,6 +63,7 @@ impl Described for Notice {
       Self::Exact => EXACT_NOTICE,
       Self::Damage => DAMAGE_NOTICE,
       Self::Missing => MISSING_NOTICE,
+      Self::Header => HEADER_NOTICE,
       Self::Checksum(_) => CHECKSUM_NOTICE,
       Self::Oversized => OVERSIZED_NOTICE,
       Self::Version => VERSION_NOTICE,
