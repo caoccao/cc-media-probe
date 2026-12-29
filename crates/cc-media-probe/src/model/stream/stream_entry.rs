@@ -574,6 +574,9 @@ mod tests {
         start_timecode: None,
         video: None,
         audio: Some(AudioInformation::sample()),
+        #[cfg(not(any(fuzzing, cc_media_probe_repository)))]
+        codec_details: None,
+        #[cfg(any(fuzzing, cc_media_probe_repository))]
         codec_details: Some(CodecDetails::Opus(crate::details::OpusDetails::new(
           crate::details::opus::OpusValues {
             version: Some(1),

@@ -43,5 +43,6 @@ pub use limits::Limits;
 pub(crate) use requests::Requests;
 pub use section_request::SectionRequest;
 
+#[cfg(cc_media_probe_repository)]
 #[cfg(test)]
 mod tests;

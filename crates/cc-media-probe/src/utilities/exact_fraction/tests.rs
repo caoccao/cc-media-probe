@@ -15,6 +15,8 @@
 * limitations under the License.
 */
 
+#![cfg(any(fuzzing, cc_media_probe_repository))]
+
 use super::ExactFraction;
 use crate::constants::MAXIMUM_EXACT_DIGITS;
 use crate::input::tests::OptionalBlocks;

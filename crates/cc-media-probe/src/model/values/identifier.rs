@@ -19,6 +19,8 @@
 
 use std::fmt;
 
+use super::constants::ZERO_DIGIT;
+
 /// A value whose meaning is identity, such as a track's unique identifier, as text: an integer in canonical
 /// decimal, a binary value in lowercase hexadecimal (R24).
 ///
@@ -63,6 +65,11 @@ impl Identifier {
   pub(crate) fn new(text: String) -> Identifier {
     Identifier(text)
   }
+
+  /// Whether it is the number 0, or bytes without a bit set, which some formats give no element.
+  pub(crate) fn is_zero(&self) -> bool {
+    self.0.trim_start_matches(ZERO_DIGIT).is_empty()
+  }
 }
 
 #[cfg(test)]
@@ -81,5 +88,18 @@ mod tests {
     let identifier = Identifier::sample("12345");
     assert_eq!(identifier.as_str(), "12345");
     assert_eq!(identifier.to_string(), "12345");
+  }
+
+  #[test]
+  fn tells_a_number_or_bytes_of_zero() {
+    for (text, is_zero) in [
+      ("0", true),
+      ("0000", true),
+      ("10", false),
+      ("0001", false),
+      ("00a0", false),
+    ] {
+      assert_eq!(Identifier::sample(text).is_zero(), is_zero, "{text}");
+    }
   }
 }

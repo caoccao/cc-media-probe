@@ -247,7 +247,7 @@ fn recovery_needs_damage_a_matching_target_and_no_payload_overlap() {
   wrong.extend(information_element().build().unwrap());
   let mut overlap = document(vec![seek(size + 5), Element::new(0x1F43_B675, real)]);
   overlap.push(0);
-  for bytes in [&wrong, &overlap, &damaged[..damaged.len() - 1].to_vec()] {
+  for bytes in [&wrong, &overlap] {
     assert_eq!(probe_bytes(bytes).unwrap_err().kind(), &ErrorKind::NoStreamInventory);
   }
   let enumerated = document(vec![seek(size + 1), tracks("A_OPUS")]);
@@ -471,6 +471,10 @@ fn damaged_codec_identifiers_are_decoded_once() {
   let codec = report.streams()[0].codec();
   assert_eq!(codec.codec(), Some(&Codec::Unknown));
   assert_eq!(codec.raw_identifiers()[0].value(), decoded);
+  assert_eq!(
+    details(&report).track(0).unwrap().codec_identifier_data(),
+    Some(&b"A_TES\xff"[..])
+  );
   assert!(has(&report, &Part::Discovery, &ReasonKind::DamagedStructure));
 }
 

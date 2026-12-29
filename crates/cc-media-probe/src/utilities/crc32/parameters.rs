@@ -105,6 +105,7 @@ fn divided(register: u32, order: BitOrder) -> u32 {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[cfg(test)]
 mod tests {
   use super::Crc32Parameters;

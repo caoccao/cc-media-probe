@@ -68,8 +68,10 @@ impl Crc32 {
 #[cfg(test)]
 mod tests {
   use super::Crc32;
+  use crate::utilities::crc32::EBML_CRC;
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  use crate::utilities::crc32::OGG_CRC;
   use crate::utilities::crc32::parameters::Crc32Parameters;
-  use crate::utilities::crc32::{EBML_CRC, OGG_CRC};
 
   /// The generator polynomial with its x^32 term.
   const POLYNOMIAL: u64 = 0x1_04c1_1db7;
@@ -89,6 +91,7 @@ mod tests {
 
   /// The Ogg page CRC of `bytes` by the definition: the remainder of the message, each byte most significant bit
   /// first, times x^32.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn ogg_by_definition(bytes: &[u8]) -> u32 {
     let message = bytes
       .iter()
@@ -128,6 +131,7 @@ mod tests {
     b"OggS\x00\x02\x01\x80",
   ];
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[test]
   fn computes_the_ogg_page_crc_by_its_definition() {
     for message in MESSAGES {
@@ -154,6 +158,7 @@ mod tests {
     }
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[test]
   fn gives_no_remainder_for_a_message_followed_by_its_ogg_crc() {
     // A message times x^32 plus its remainder is a multiple of the generator polynomial.

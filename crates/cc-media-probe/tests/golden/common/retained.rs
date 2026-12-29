@@ -32,7 +32,7 @@ use cc_media_probe::{Error, MediaReport, Stream};
 /// The stated charge of a stream entry.
 const STREAM_CHARGE: u64 = 3_328;
 /// One separate track detail in the segment.
-const MATROSKA_TRACK_CHARGE: u64 = 128;
+const MATROSKA_TRACK_CHARGE: u64 = 192;
 /// One family identifier in the segment.
 const MATROSKA_FAMILY_CHARGE: u64 = 64;
 /// The stated charge of a raw codec identifier.
@@ -153,6 +153,9 @@ fn segment_data(segment: &cc_media_probe::details::MatroskaDetails) -> u64 {
         .track_unique_identifier()
         .map_or(0, |unique| length(unique.as_str())),
       track.codec_identifier().map_or(0, length),
+      track
+        .codec_identifier_data()
+        .map_or(0, |data| u64::try_from(data.len()).unwrap_or(u64::MAX)),
       track.codec_name().map_or(0, length),
       track.undecoded_codec_name().map_or(0, undecoded),
     ])

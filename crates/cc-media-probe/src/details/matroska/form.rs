@@ -127,7 +127,7 @@ impl DetailsKind for MatroskaDetails {
       (self.document_type_read_version(), 1),
       (self.timestamp_scale(), crate::constants::DEFAULT_TIMESTAMP_SCALE),
     ] {
-      if field.is_some_and(|field| *field.value() == 0 || (!field.is_stored() && *field.value() != default)) {
+      if field.is_some_and(|field| !field.is_stored() && *field.value() != default) {
         return Err(KIND_MESSAGE);
       }
     }

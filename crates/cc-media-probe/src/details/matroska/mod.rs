@@ -25,6 +25,8 @@ mod declarations;
 mod discovery;
 mod duration;
 #[cfg(feature = "serde")]
+mod forbidden;
+#[cfg(feature = "serde")]
 mod form;
 #[cfg(feature = "serde")]
 mod report;
@@ -36,3 +38,4 @@ mod track;
 pub(crate) use duration::{rate_of_bytes, seconds_of_ticks};
 pub use segment::{FurtherSegment, LinkedSegment, MatroskaDetails};
 pub use track::MatroskaTrackDetails;
+pub(crate) use track::kind_of_codec;

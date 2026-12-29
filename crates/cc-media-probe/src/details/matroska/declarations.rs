@@ -19,7 +19,7 @@
 //! section 8). The header of its stream has the cause, since nothing of a codec is told by an entry cut short, and
 //! discovery has it for the stream. What the probe did not read can declare a protection, so nothing says that there is
 //! none (RFC 9559 section 5.1.4.1.31). The review of plan revision 310 read reports whose streams had none proven all
-//! the same.
+//! the same. That holds while no encoding is read: plan Phase 5, task 8, narrows it to what the cut left open.
 //!
 //! In this version every such state of a header tells of the entry, since no header of a codec is read yet. So a reason
 //! of discovery that says that an entry was cut short is that of its header too. The review of plan revision 311 read
@@ -27,9 +27,9 @@
 
 use std::collections::HashSet;
 
-use super::discovery::{has_diagnostic, names_the_storage, reasons_of_discovery, takes_a_part};
+use super::discovery::{has_diagnostic, names_the_storage, reasons_of_discovery, takes_a_part, tells_of_damage};
 use super::{MatroskaDetails, MatroskaTrackDetails};
-use crate::completeness::{HeaderState, PartReason, Reason, ReasonKind};
+use crate::completeness::{HeaderState, Lacking, PartReason, Reason, ReasonKind};
 use crate::constants::MISSING_ELEMENT_CODE;
 use crate::{MediaReport, Stream};
 
@@ -130,29 +130,42 @@ impl MatroskaDetails {
     self.last_entries(report).map(|(_, cause)| cause)
   }
 
-  /// How many tracks lack something of their entry for a reason which neither discovery nor their header gives. The
-  /// first count is of those without a `TrackNumber`, a `TrackUID` or a `CodecID`, each of which an entry has (RFC 9559
-  /// section 5.1.4.1), for one that took a part of the input. The second is of those whose protection is not settled,
-  /// for a structure that this version does not read: the encodings (API section 6.3), since only an entry that was cut
-  /// short leaves it open otherwise, of which the header tells. So the two are never one reason.
-  pub(super) fn unexplained_tracks(&self, report: &MediaReport) -> (usize, usize) {
-    let told: HashSet<usize> = self.told_by_headers(report).map(|told| told.index).collect();
-    let unread: HashSet<usize> = told.union(&unread_entries(report)).copied().collect();
-    let that_take = reasons_of_discovery(report).filter(|reason| takes_a_part(reason.reason()));
-    let taken: HashSet<usize> = that_take.filter_map(PartReason::stream).chain(told).collect();
-    let lacks_an_identity = |track: &&MatroskaTrackDetails| {
-      track.track_number.is_none() || track.track_unique_identifier.is_none() || track.codec_identifier.is_none()
+  /// How many tracks lack something of their entry for a reason which neither discovery nor their header gives. Those
+  /// without a `TrackNumber`, a `TrackUID`, a `TrackType` or a `CodecID`, each of which an entry has (RFC 9559 section
+  /// 5.1.4.1), need one that took a part of the input. Those that store one with a value that it cannot have need
+  /// damage, the reason of what else they lack too. Those whose protection is not settled need a structure that this
+  /// version does not read: the encodings (API section 6.3), since only an entry that was cut short leaves it open
+  /// otherwise, of which the header tells. So no two of the counts have one reason.
+  pub(super) fn unexplained_tracks(&self, report: &MediaReport) -> Lacking {
+    let told: Vec<Told<'_>> = self.told_by_headers(report).collect();
+    let of_headers = || told.iter().map(|told| (told.index, told.cause));
+    let of_discovery = reasons_of_discovery(report).filter_map(|reason| Some((reason.stream()?, reason.reason())));
+    let given: Vec<(usize, &Reason)> = of_discovery.chain(of_headers()).collect();
+    let with = |is_meant: &dyn Fn(&Reason) -> bool| -> HashSet<usize> {
+      let meant = given.iter().filter(|(_, reason)| is_meant(reason));
+      meant.map(|(index, _)| *index).collect()
     };
-    let without_an_identity = self.tracks().iter().filter(lacks_an_identity);
+    let taken = with(&takes_a_part);
+    let damaged = with(&tells_of_damage);
+    let unread: HashSet<usize> = of_headers()
+      .map(|(index, _)| index)
+      .chain(unread_entries(report))
+      .collect();
+    let tracks = || self.tracks().iter();
+    let is_unexplained =
+      |track: &MatroskaTrackDetails| track.forbidden_identities() > 0 && !damaged.contains(&track.stream_index);
+    let without_an_identity = tracks().filter(|track| track.lacks_an_identity() && !is_unexplained(track));
     let left_open = report.streams().iter().filter(|stream| is_open(stream));
-    (
-      without_an_identity
+    Lacking {
+      streams: without_an_identity
         .filter(|track| !taken.contains(&track.stream_index))
         .count(),
-      left_open
+      damaged: tracks().filter(|track| is_unexplained(track)).count(),
+      unread: left_open
         .filter(|stream| !unread.contains(&stream.index()) && !is_of_a_newer_state(stream))
         .count(),
-    )
+      beyond: Vec::new(),
+    }
   }
 }
 

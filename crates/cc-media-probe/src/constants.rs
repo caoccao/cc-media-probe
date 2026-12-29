@@ -62,6 +62,16 @@ pub(crate) const REPEATED_SEGMENT_CODE: &str = "matroska.repeated_segment";
 /// The code of the diagnostic of an element that the index gave behind damage right in the segment (plan Phase 5, task
 /// 13).
 pub(crate) const SEEK_RECOVERY_CODE: &str = "matroska.seek_recovery";
+/// The `TrackType` of a video track (RFC 9559 section 5.1.4.1.3).
+pub(crate) const VIDEO_TRACK: u64 = 1;
+/// The `TrackType` of an audio track (RFC 9559 section 5.1.4.1.3).
+pub(crate) const AUDIO_TRACK: u64 = 2;
+/// The `TrackType` of a subtitle track (RFC 9559 section 5.1.4.1.3).
+pub(crate) const SUBTITLE_TRACK: u64 = 17;
+/// The `TrackType` of a buttons track (RFC 9559 section 5.1.4.1.3).
+pub(crate) const BUTTONS_TRACK: u64 = 18;
+/// The `TrackType` values of complex, logo, control and metadata tracks (RFC 9559 section 5.1.4.1.3).
+pub(crate) const DATA_TRACKS: [u64; 4] = [3, 16, 32, 33];
 /// The code of the diagnostic of an element that lacks one that it must have (plan Phase 5, task 2).
 pub(crate) const MISSING_ELEMENT_CODE: &str = "matroska.missing_element";
 /// The code of the diagnostic of an element with a value that it cannot have (plan Phase 5, task 1).

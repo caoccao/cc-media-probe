@@ -20375,3 +20375,86 @@ The lints of the library's tests without any feature found imports that only the
 The coverage run passed 3,184 tests. Line coverage reached 98.49% for the library and 97.54% for the CLI. The measured areas were containers 97.86%, codecs 98.94%, detection 99.02%, input 98.48%, registry 97.77%, tags 100.00% and utilities 98.38%. Three minutes of fuzzing for each changed target found nothing: 431,596 runs of `ebml` and 44,212 of `probe`.
 
 **Review status.** The maintainer asked for the commit of revisions 305 to 312 on 2026-12-29. Every local check above ran on its sources. What CI alone runs did not: the other systems, the current stable and the declared Rust version, and the build of every feature combination. Part 5b awaits the maintainer's review.
+
+### Review of revision 312 and plan revision 313 (2026-12-29)
+
+**Gate status.** The maintainer approved the overall plan at revision 312 and holds Phase 5b on two findings, one of priority 1 and one of priority 2. Three more findings of priority 2 belong to G5.2, and one to G8.1. The approvals through G4.1 and part 5a stand, no standing gate reopens, and G5.1 stays optional. All six findings are settled in the working tree. The code of finding 5 follows in part 5c, as the finding asks.
+
+**The maintainer's four choices,** each the recommended one:
+
+- *Recovery (2).* An indexed element that the input's end cuts is recovered from every seekable source. The alternative asked a source without a stated length for the last byte of each indexed element, and gave no report from any source.
+- *Forbidden values (4).* The accessor of the details gives the value as stored, the rule that codec details have followed since the maintainer's choice of 2026-12-10. The alternative was a list of rejected values in each record, with a new public type.
+- *The bytes of a `CodecID` (3).* `codec_identifier_data()` gives plain bytes. The alternative was an `UndecodedText`, which would have needed a new public encoding for printable ASCII.
+- *Packaged tests (6).* Every test's condition is aligned now, and the check run compiles the tests in the unpacked package.
+
+**CI for revision 312.** [Run 52484238561](https://github.com/caoccao/cc-media-probe/actions/runs/52484238561) ended with 22 jobs passed, two macOS jobs canceled and one failure, the `general` group on Windows. It stopped at finding 1, so the steps behind the published builds did not run there.
+
+**The published build on Windows (1).** `lossy_length` lost its condition when the published build began to read Matroska, since every other system measures a path with it. Windows measures a path by its 16-bit units, so there only repository and fuzz builds call it. It has a condition that says so. The published builds were checked for Windows, Linux and macOS with every feature, with none and with `serde` alone, by compiling for each target on the maintainer's machine.
+
+**The packaged tests (6).** The finding names three tests of `text.rs`. Compiling the tests of the unpacked package gave 186 messages in 38 files, since tests used the test kit, the toy format, or code that only repository builds have. Each now has the condition of what it uses, and what can run in the package still does. A step of `node scripts/check.ts`, beside that of the published builds, packages the library, unpacks it with a small archive reader of the scripts and compiles its tests with the three sets of features. No new tool or crate is needed. The root manifest excludes `target` from the workspace, so that the unpacked package stands on its own there.
+
+**Recovery (2).** The threshold is that of the enumeration: a whole header whose size stays inside the segment. A new test cuts an indexed `Tracks` and an indexed `Info` at every byte and compares bytes, a reader, and a blocking and an async source without a length. The comparison left two things that such a source cannot know: the size of an input whose end the walk did not reach, and the end itself where a read behind a skipped range gives nothing, so that the offset of an error is that of the read. Section 9.2 now names both. The entry of revision 308 had recorded the difference of recovery and left it.
+
+**Forbidden values and the bytes of a damaged text (3, 4).** The fields of part 5b that can store one are `TrackNumber`, `TrackUID`, `TrackType`, `TimestampScale`, the two versions of the document type, `SegmentUUID` and the identifiers of the links, all by the ranges of [RFC 9559](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.4.1) and [RFC 8794](https://www.rfc-editor.org/rfc/rfc8794.html#section-11.2.7), which the committed copies of both confirm. `Duration` kept its bits already. The details had no `TrackType` at all, so `track_type()` joins them, which also shows a type that this version does not know. A link whose only field is an identifier without a bit set stands in the details and has no external reference, since it names no segment. A number whose length no number has is still not held, as task 1 has it. The text of a damaged `CodecID` and its bytes are charged together, so that the storage keeps both or neither.
+
+Reading JSON holds each such value to its warning and to the damage of what it belongs to, in a report and in the observations of an error. Two rules beyond the findings follow from the new field: a track without a `TrackType` needs a reason as one without a `TrackNumber` does, and the kind of a stream is that of its track's type, or of its codec without one.
+
+**Protection of an entry cut short (5).** Task 13 took every such entry for one with an open protection, while section 8.3 and the API let what was read settle it. [RFC 9559 section 5.1.4.1.31](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.4.1.31) gives an entry one `ContentEncodings` at most, so one that was read ahead of the cut settles it. Task 13 now has that rule, and says that nothing settles it before the encodings are read. Task 8 of part 5c gives it to the probe and to the reader of a report in one change. The behavior of part 5b does not change.
+
+**Reproduction.** Eight tests ran against a copy of the committed revision 312. Six failed: the comparison of the seekable sources in three forms, and a stored 0 in `TrackNumber`, `TrackUID` and `TimestampScale`. The other two hold rules that stand. The two accessors that did not exist reproduce finding 3 and the missing type by themselves.
+
+**Randomized checks.** Each program ended on the final sources of the library, and none found a report of a probe that reading refuses.
+
+- The comparison of the kinds of input now has a positional source without a length beside bytes, a reader and a stream, and its files store zeros, empty numbers, numbers of nine bytes and damaged codec identifiers. In about 5 million outcomes that source differed from bytes in the two things of section 9.2 alone. The stream differed only where the detection of a forward-only input gives no cause, as revision 308 records.
+- The program with the two storage limits read back about 2.8 million reports, whose files store the same values.
+- The program that changes facts of real reports now makes identities, scales, types and kinds contradict each other. In about 2 million changes, reading took a forbidden value only beside its warning and its damage, or with an omitted reason that can be the damage. It takes any kind beside a track type that this version does not know, as section 8 of the JSON guide says.
+- The programs with a segment of known layout and with copies of `Info` and `Tracks` found nothing in about 1.3 million and 340,000 probes.
+
+**Changed output.** Reports keep forbidden values and the bytes of a damaged `CodecID` in the details, every Matroska and WebM track has its `track_type`, and an indexed element that the end cuts gives a report. The stated charge of a track's details rises from 128 to 192 bytes. The only expectation file that changes is that of the element tree, by its `track_type` and 64 bytes of retained data.
+
+**Verification.** The four groups of `node scripts/check.ts` passed on the final sources, one after another under the memory guard, with release builds and one Cargo job. The highest peak was 3,258 MiB. An earlier run had stopped twice: `general` had found the length of an array written as a literal, and the target of the measured peak had no room for the bytes of a damaged `CodecID` of 1 MB, which the report now keeps, so its working memory rises by them. The library's code did not change after the second.
+
+The workspace passed 4,126 tests with all features and the library 3,656 tests without zlib, among them 2,005 library unit tests, 73 golden tests, 625 serialization tests and 168 Matroska tests, and 186 script tests passed. The robustness sweeps ran 1,540,083 probes without a failure. `cargo test` ran in the unpacked package too, with every feature and with none, and passed. The published build still warns about the unused `miniz_oxide` dependency, and `cargo deny` passes in both workspaces.
+
+The coverage run passed 3,202 tests. Line coverage reached 98.49% for the library and 97.54% for the CLI. The measured areas were containers 97.97%, codecs 98.94%, detection 99.02%, input 98.48%, registry 97.77%, tags 100.00% and utilities 98.38%. Three minutes of fuzzing for each changed target found nothing: 394,458 runs of `ebml` and 56,510 of `probe`.
+
+What CI alone runs did not: the tests on other systems, the current stable and the declared Rust version, and the build of every feature combination.
+
+**Review status.** Part 5b awaits the maintainer's review of these changes. Nothing is committed.
+
+### Review of revision 313 and plan revision 314 (2026-12-29)
+
+**Gate status.** The maintainer reviewed the staged changes of revision 313 and found seven issues, three of priority 2 on correctness, four of priority 3, and none of priority 1. All seven are settled in the working tree, beside the staged changes. The approvals through G4.1 and part 5a stand, no standing gate reopens, and part 5b stays in review. No finding left a choice open, so there was no question.
+
+**A refused filename beside an identifier without a bit set (1).** The probe told that a link names a segment by whether anything of it was kept. Since revision 313 the details keep an identifier without a bit set, which names none, so it hid that the storage had refused the filename. A copy of `Info` now holds apart whether the file names a segment by the link, and counts the reference as omitted where nothing that names one was kept. A test goes through every amount of retained data: such a link has its reference or is counted, and one with that identifier alone is never counted.
+
+**A duration of an unknown width (2).** The reader looked at the width of the stored duration first, and took everything beside one that only a newer version knows. It now asks for the scale first: with a stored 0, or without a scale, no width gives a duration, a bit rate or an exact value of either, and the timing is cut short.
+
+**The timing of an error's observations (3).** An error has no status of its parts, so the reader now asks its record for the first reason of the timing, which has to be damage or one of a newer kind. The probe records it as it leaves the `Info`, ahead of what ended the probe.
+
+**A warning for each value (4).** The reader counts the forbidden values and the warnings, those that were omitted among them. A warning counts only with the severity `warning`, or with one that only a newer version knows, and two at one offset count once, since each element has an offset of its own. Two rules beyond the finding follow from it. The warnings that the values need no longer excuse a missing version of the document type, and every other diagnostic that excuses something in section 8 of the JSON guide has to be a warning too.
+
+**A stored type of 0 in WebM (5).** The check of the profile takes the type as stored, so 0 is outside it as any other type is that none of its codecs has. A type that the entry does not store, or whose length no number has, still leaves the check to the codec.
+
+**The messages (6).** A warning of `matroska.invalid_value` names the element and the rule that its value breaks, such as `TrackNumber: the value must not be 0`, by the `range` and the `length` of its row and by the lengths of its type ([RFC 8794 sections 7 and 11.1.6](https://www.rfc-editor.org/rfc/rfc8794.html#section-7), [RFC 9559 section 5.1](https://www.rfc-editor.org/rfc/rfc9559.html#section-5.1.4.1.1), whose two reported [errata](https://errata.rfc-editor.org/rfc9559) touch none of these elements). `text.not_decoded` names its element too, since a text that is no UTF-8 is such a value. A kept warning takes no more memory than before, which a test holds.
+
+**What the check of the packaged tests leaves (7).** The archive and the unpacked package are removed behind the check, whether it passes, fails or throws, and ahead of it where an earlier run was stopped. The removal tries again where the system still holds a file, by the [documented option](https://nodejs.org/api/fs.html#fsrmsyncpath-options) of Node.js. What Cargo built stays in `target/published`, so that the next run is short.
+
+**Reproduction.** The new tests ran against the staged revision 313 first. Those of findings 1 to 6 failed there as the review says, and so did one of the version that a foreign warning excused.
+
+**Randomized checks.** Each program ended on the final sources of the library.
+
+- A new program stores values that the specification forbids, links with an identifier, a name of up to 4,000 bytes or both, and probes each file through random limits. About 1 million reports and 680,000 errors read back, and each link that names a segment had its reference or was counted. Of 1.09 million changes, which took a needed warning away, made it an information or a copy of another, took the damage of the timing out of a report or an error, or gave a time beside a scale of 0, reading took none.
+- The program with the two storage limits read back about 760,000 reports, and the program that changes facts of real reports showed no contradiction that reading takes. The comparison of the kinds of input differed only for a forward-only input whose detection gives no cause, as the entry of revision 308 records.
+
+**Changed output.** The messages of two warnings and the warning of the profile change as described above, and `omitted_references` counts a link that it left out. The retained data rises by the longer messages, for a file with such a warning alone. No expectation file changes.
+
+**Verification.** The four groups of `node scripts/check.ts` passed on the final sources, one after another under the memory guard, with release builds and one Cargo job. The highest peak was 2,994 MiB. The guard had first refused to start the last two groups for want of free memory, and they ran in full afterwards.
+
+The workspace passed 4,138 tests with all features and the library 3,668 tests without zlib, among them 2,007 library unit tests, 73 golden tests, 625 serialization tests and 178 Matroska tests, and 188 script tests passed. The robustness sweeps ran 1,540,083 probes without a failure. The tests of the unpacked package compile with the three sets of features, and nothing of the package is left behind that check. The published build still warns about the unused `miniz_oxide` dependency, and `cargo deny` passes in both workspaces.
+
+The coverage run passed 3,214 tests. Line coverage reached 98.50% for the library and 97.54% for the CLI. The measured areas were containers 98.00%, codecs 98.94%, detection 99.02%, input 98.48%, registry 97.77%, tags 100.00% and utilities 98.38%. Three minutes of fuzzing for each changed target found nothing: 370,131 runs of `ebml` and 47,042 of `probe`.
+
+What CI alone runs did not: the tests on other systems, the current stable and the declared Rust version, and the build of every feature combination.
+
+**Review status.** The maintainer asked for the commit of revisions 313 and 314 on 2026-12-29. Every local check above ran on its sources. What CI alone runs did not, as said above. Part 5b awaits the maintainer's review.

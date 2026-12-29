@@ -107,6 +107,7 @@ mod tests {
     time.map(|time| (time.seconds_since_unix_epoch(), time.nanoseconds()))
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[test]
   fn counts_from_each_epoch() {
     // Each epoch itself, and 1970-01-01 from each: 11,644,473,600 seconds after 1601, 2,082,844,800 after 1904, and
@@ -124,7 +125,6 @@ mod tests {
     }
     assert_eq!(
       parts(UtcTime::after(
-        #[cfg(any(fuzzing, cc_media_probe_repository))]
         Epoch::Year1601,
         116_444_736_010_000_005,
         TimeUnit::Intervals
@@ -143,6 +143,7 @@ mod tests {
     assert_eq!(parts(latest), Some((10_201_679_236, 854_775_807)));
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[test]
   fn leaves_out_an_instant_outside_the_years_0_to_9999() {
     // 2^64 - 1 seconds after 1904 lies far beyond year 9999; the last nanosecond of 9999 and the first of year 0 do

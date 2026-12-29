@@ -8,8 +8,9 @@ members = [
     "crates/cc-media-probe-compatibility",
     "crates/cc-media-probe-checks",
 ]
-# Separate workspaces with their own lock files (plan section 7.1).
-exclude = ["fuzz", "spikes", "readers"]
+# Separate workspaces with their own lock files (plan section 7.1), and the build output, where the check run compiles
+# the library's unpacked package on its own (section 9.7).
+exclude = ["fuzz", "spikes", "readers", "target"]
 
 [workspace.package]
 version = "0.1.0"

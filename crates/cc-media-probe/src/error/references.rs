@@ -151,14 +151,16 @@ fn failed_source_failed(parts: &ErrorParts, table: &[SourceEntry]) -> bool {
   }
 }
 
-/// Whether the observations' format details are of a kind that the error's format has.
+/// Whether the observations' format details are of a kind that the error's format has, and each value that they hold
+/// and that the specification forbids has its warning, and the timing the reason that such a value gives it (the
+/// review of plan revision 313).
 fn observed_details_fit(parts: &ErrorParts) -> bool {
-  matches!(parts.kind, ErrorKind::Unrecognized(_))
-    || parts
-      .observations
-      .as_ref()
-      .and_then(Observations::format_details)
-      .is_none_or(|details| details.fits(parts.format.as_ref()))
+  let fits = |observations: &Observations| {
+    observations.format_details().is_none_or(|details| {
+      details.fits(parts.format.as_ref()) && details.have_their_faults_told(observations.diagnostics(), &parts.record)
+    })
+  };
+  matches!(parts.kind, ErrorKind::Unrecognized(_)) || parts.observations.as_ref().is_none_or(fits)
 }
 
 /// Whether a partial report stands beside the error's format, and is of it when both are of this version.

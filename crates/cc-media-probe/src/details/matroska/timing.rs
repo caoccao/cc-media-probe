@@ -75,12 +75,17 @@ impl MatroskaDetails {
     let Some(stored) = self.stored_duration() else {
       return open_where(has_none && !matches!(timing, TimingStatus::Established | TimingStatus::NotApplicable));
     };
+    let gives_no_time =
+      || open_where(has_none && matches!(timing, TimingStatus::CutShort | TimingStatus::Unrecognized(_)));
+    // Without a scale that a segment can have, ticks of no width give a time (the review of plan revision 313).
+    let Some(scale) = self.timestamp_scale().filter(|scale| *scale.value() > 0) else {
+      return gives_no_time();
+    };
     if matches!(stored.width(), FloatingPointWidth::Unrecognized(_)) {
       return Some(SegmentSize::Open);
     }
-    let ticks = stored.binary_parts().filter(|(ticks, _)| *ticks > 0);
-    let Some((ticks, scale)) = ticks.zip(self.timestamp_scale()) else {
-      return open_where(has_none && matches!(timing, TimingStatus::CutShort | TimingStatus::Unrecognized(_)));
+    let Some(ticks) = stored.binary_parts().filter(|(ticks, _)| *ticks > 0) else {
+      return gives_no_time();
     };
     let is_settled = match timing {
       TimingStatus::Established => has_duration,

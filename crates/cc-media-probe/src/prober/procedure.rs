@@ -194,6 +194,7 @@ mod tests {
     assert_eq!(cause, Some(io::ErrorKind::WouldBlock));
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[test]
   fn ends_a_blocking_probe_whose_walk_waits_with_a_failure_that_would_block() {
     let prober = Prober::new().add_toy_format();

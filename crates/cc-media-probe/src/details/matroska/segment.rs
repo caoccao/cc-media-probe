@@ -42,10 +42,11 @@ form_record! {
   check = LinkedSegment::check_form;
 }
 
+/// Whether it has the form of an identifier of a segment. One without a bit set is none, and the details keep it as
+/// stored (RFC 9559 section 5.1.2.1; plan Phase 5, task 1).
 #[cfg(feature = "serde")]
 pub(super) fn valid_identifier(identifier: &Identifier) -> bool {
-  identifier.as_str() != super::constants::ZERO_IDENTIFIER
-    && crate::form::is_bytes(identifier.as_str(), super::constants::IDENTIFIER_BYTES)
+  crate::form::is_bytes(identifier.as_str(), super::constants::IDENTIFIER_BYTES)
 }
 
 /// RFC 8794 section 13 ends the value at the first null octet.
@@ -58,17 +59,35 @@ pub(super) fn valid_text(decoded: Option<&str>, undecoded: Option<&UndecodedText
 }
 
 impl LinkedSegment {
+  /// The identifier of the segment that the link names, unless it is one that none can have.
+  pub(crate) fn permitted_identifier(&self) -> Option<&Identifier> {
+    self
+      .unique_identifier
+      .as_ref()
+      .filter(|identifier| !identifier.is_zero())
+  }
+
+  /// Whether the link names a segment, by which it has an external reference.
+  pub(crate) fn names_a_segment(&self) -> bool {
+    self.permitted_identifier().is_some() || self.filename.is_some() || self.undecoded_filename.is_some()
+  }
+
+  /// Whether it holds any field.
+  pub(crate) fn is_stated(&self) -> bool {
+    self.unique_identifier.is_some() || self.names_a_segment()
+  }
+
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    let stated = self.unique_identifier.is_some() || self.filename.is_some() || self.undecoded_filename.is_some();
-    (stated
+    (self.is_stated()
       && valid_text(self.filename(), self.undecoded_filename())
       && self.unique_identifier.as_ref().is_none_or(valid_identifier))
     .then_some(())
     .ok_or(crate::form::KIND_MESSAGE)
   }
 
-  /// `PrevUUID` or `NextUUID`, in hexadecimal.
+  /// `PrevUUID` or `NextUUID`, in hexadecimal, as stored. One without a bit set names no segment (RFC 9559 section
+  /// 5.1.2.1), so it stands here with a warning and the external reference of the link has no identifier.
   #[must_use]
   pub fn unique_identifier(&self) -> Option<&Identifier> {
     self.unique_identifier.as_ref()
@@ -197,19 +216,22 @@ impl MatroskaDetails {
     self.document_type.as_deref().unwrap_or_default()
   }
 
-  /// `DocTypeVersion`, including the default for a whole header.
+  /// `DocTypeVersion`, including the default for a whole header. A stored 0, which no document can have, stands here
+  /// with a warning.
   #[must_use]
   pub fn document_type_version(&self) -> Option<&StoredValue<u64>> {
     self.document_type_version.as_ref()
   }
 
-  /// `DocTypeReadVersion`, the minimum version a reader needs.
+  /// `DocTypeReadVersion`, the minimum version a reader needs. A stored 0, which no document can have, stands here with
+  /// a warning.
   #[must_use]
   pub fn document_type_read_version(&self) -> Option<&StoredValue<u64>> {
     self.document_type_read_version.as_ref()
   }
 
-  /// `SegmentUUID` in hexadecimal.
+  /// `SegmentUUID` in hexadecimal, as stored. One without a bit set, which no segment can have, stands here with a
+  /// warning.
   #[must_use]
   pub fn segment_unique_identifier(&self) -> Option<&Identifier> {
     self.segment_unique_identifier.as_ref()
@@ -233,13 +255,15 @@ impl MatroskaDetails {
     self.segment_families.as_deref().unwrap_or_default()
   }
 
-  /// `TimestampScale`, the number of nanoseconds in one segment tick.
+  /// `TimestampScale`, the number of nanoseconds in one segment tick. A stored 0, which no segment can have, stands
+  /// here with a warning, and the report has no duration then.
   #[must_use]
   pub fn timestamp_scale(&self) -> Option<&StoredValue<u64>> {
     self.timestamp_scale.as_ref()
   }
 
-  /// Duration in segment ticks, with its stored precision.
+  /// Duration in segment ticks, with its stored precision. One that is not a number above 0, which no segment can have,
+  /// stands here with a warning, and the report has no duration then.
   #[must_use]
   pub fn stored_duration(&self) -> Option<&FloatingPointValue> {
     self.stored_duration.as_ref()

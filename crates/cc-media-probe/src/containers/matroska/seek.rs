@@ -386,9 +386,12 @@ impl Walk {
         }
         Found::Cut => continue,
       };
-      // Never cross a document boundary. An unbounded or overrunning indexed payload gives no safe next position.
+      // Never cross a document boundary. An unbounded or overrunning indexed payload gives no safe next position. One
+      // that the input's end cuts is bounded all the same, as where the enumeration meets it, so that a source that
+      // tells no length ahead gives what every other one does (the review of plan revision 312).
       let is_a_boundary = matches!(header.identifier, EBML_HEADER | SEGMENT);
-      let ends = header.end(position).filter(|reaches| *reaches <= end && !is_a_boundary);
+      let fits = |reaches: &u64| self.segment_end.is_none_or(|end| *reaches <= end);
+      let ends = header.end(position).filter(|reaches| fits(reaches) && !is_a_boundary);
       let Some(reaches) = ends else {
         return Ok(None);
       };

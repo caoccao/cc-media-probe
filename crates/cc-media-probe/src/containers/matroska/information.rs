@@ -20,39 +20,28 @@
 
 use super::Walk;
 use super::constants::{
-  AUDIO_TRACK, BUTTONS_TRACK, CODEC_IDENTIFIER, DATA_TRACKS, DATE, DURATION, NEXT_FILENAME, PREVIOUS_FILENAME,
-  SEEK_IDENTIFIER, SEEK_POSITION, SEGMENT_FAMILY, SEGMENT_IDENTIFIER, SUBTITLE_TRACK, TIMESTAMP_SCALE, TRACK_NUMBER,
-  TRACK_TYPE, TRACK_UNIQUE_IDENTIFIER, VIDEO_TRACK,
+  CODEC_IDENTIFIER, DATE, DURATION, NEXT_FILENAME, PREVIOUS_FILENAME, SEEK_IDENTIFIER, SEEK_POSITION, SEGMENT_FAMILY,
+  SEGMENT_IDENTIFIER, TIMESTAMP_SCALE, TRACK_NUMBER, TRACK_TYPE, TRACK_UNIQUE_IDENTIFIER,
 };
 use super::ebml::constants::{DOCUMENT_TYPE_READ_VERSION, DOCUMENT_TYPE_VERSION};
-use super::ebml::{Element, Value, before_null, big_endian};
+use super::ebml::{Element, Value, ValueFault, before_null, big_endian, stored_value};
 use super::notices::Notice;
 use super::schema::Definition;
 use super::schema::constants::{INFORMATION, NEXT_SEGMENT, PREVIOUS_SEGMENT, TRACK_ENTRY};
+use crate::Limit;
 use crate::completeness::{Part, Reason, ReasonKind};
 use crate::details::StoredValue;
 use crate::input::{Budget, MATROSKA_FAMILY_CHARGE, Room, Rooms};
 use crate::model::Identifier;
 use crate::utilities::{encode_bytes, widen};
-use crate::{Limit, StreamKind};
 
 pub(super) fn family_charge(family: &Identifier) -> u64 {
   MATROSKA_FAMILY_CHARGE.saturating_add(widen(family.as_str().len()))
 }
 
-/// The kind of stream of a `TrackType` (RFC 9559 section 5.1.4.1.3).
-fn kind_of(stored_type: u64) -> StreamKind {
-  match stored_type {
-    VIDEO_TRACK => StreamKind::Video,
-    AUDIO_TRACK => StreamKind::Audio,
-    SUBTITLE_TRACK => StreamKind::Subtitle,
-    BUTTONS_TRACK => StreamKind::Buttons,
-    _ if DATA_TRACKS.contains(&stored_type) => StreamKind::Data,
-    _ => StreamKind::Unknown,
-  }
-}
-
 impl Walk {
+  /// Keeps `value`, which `element` stores, and which can be one that it cannot have: the details have it all the same,
+  /// and no field of the common model does (plan Phase 5, task 1; the review of plan revision 312).
   pub(super) fn keep(
     &mut self,
     budget: &mut Budget,
@@ -86,29 +75,23 @@ impl Walk {
         group.unique = Some(Identifier::new(text));
       }
       (PREVIOUS_SEGMENT | NEXT_SEGMENT, Value::Binary(bytes)) => {
-        // Record a declared link before trying to retain either of its fields. At selection
-        // an empty link counts as one omission, even if both the UUID and the filename failed.
-        group.link(identifier);
+        // A link that names a segment is told ahead of any try to keep its fields, so that the copy which is chosen
+        // counts it once where neither the UUID nor the filename was kept. An identifier without a bit set names none
+        // (RFC 9559 section 5.1.2.1).
+        if bytes.iter().any(|byte| *byte != 0) {
+          group.name_a_segment(identifier);
+        }
         let [text] = group.copies(budget, room, &encode_bytes(bytes), 0)?;
-        group.link(identifier).unique_identifier = Some(Identifier::new(text));
+        group.link_to(identifier, Identifier::new(text));
       }
       (CODEC_IDENTIFIER, Value::Text(text)) => group.codec(budget, room, text.as_bytes())?,
+      (CODEC_IDENTIFIER, Value::Binary(bytes)) => group.codec(budget, room, bytes)?,
       (TRACK_NUMBER | TRACK_UNIQUE_IDENTIFIER, Value::Unsigned(number)) => {
-        // One spelling for the details and one for the normalized stream.
-        let [text, twin] = group.copies(budget, room, &number.to_string(), 0)?;
-        if let Some(track) = group.entries.last_mut() {
-          let (field, own) = if identifier == TRACK_NUMBER {
-            (&mut track.details.track_number, &mut track.twin.number)
-          } else {
-            (&mut track.details.track_unique_identifier, &mut track.twin.unique)
-          };
-          (*field, *own) = (Some(Identifier::new(text)), Some(Identifier::new(twin)));
-        }
+        group.number(budget, room, identifier, number)?;
       }
       (TRACK_TYPE, Value::Unsigned(number)) => {
         if let Some(track) = group.entries.last_mut() {
-          track.kind = Some(kind_of(number));
-          track.stored_type = Some(number);
+          track.details.track_type = Some(number);
         }
       }
       _ => {}
@@ -124,11 +107,11 @@ impl Walk {
     element: &Element,
     payload: Vec<u8>,
   ) -> Result<(), Limit> {
-    let identifier = element.entry.definition.identifier;
+    let Definition { identifier, name, .. } = *element.entry.definition;
     let text = before_null(&payload);
     let (length, is_text) = (text.len(), std::str::from_utf8(text).is_ok());
     if matches!(identifier, PREVIOUS_FILENAME | NEXT_FILENAME) {
-      self.current.link(identifier);
+      self.current.name_a_segment(identifier);
     }
     let rooms = &mut Rooms::new(&mut *room, &mut self.shortfalls);
     if let Err(limit) = self.current.text(budget, rooms, identifier, (payload, length)) {
@@ -137,7 +120,7 @@ impl Walk {
     if is_text {
       return Ok(());
     }
-    self.warn(budget, room, element.position, Notice::Undecoded)
+    self.warn(budget, room, element.position, Notice::Undecoded(name))
   }
 
   /// Takes that the working memory has no room for the text of the element of `definition`. A copy lacks the field
@@ -147,38 +130,41 @@ impl Walk {
       return;
     }
     if matches!(definition.identifier, PREVIOUS_FILENAME | NEXT_FILENAME) {
-      self.current.link(definition.identifier);
+      self.current.name_a_segment(definition.identifier);
     }
     self.current.refused_value(definition.identifier, limit);
   }
 
-  /// Takes that `element` has no value that it can have. `data` are its bytes, absent where its length alone says so.
+  /// Takes that `element` has no value that it can have, for `fault`. `data` are its bytes, which the details keep as
+  /// they are, and absent where its length alone says so, since nothing holds them then (plan Phase 5, task 1). The
+  /// warning names the element and the rule that it breaks (`docs/guide/fields.md` section 2).
   pub(super) fn invalid(
     &mut self,
     budget: &mut Budget,
     room: &mut dyn Room,
     element: &Element,
-    data: Option<&[u8]>,
+    (fault, data): (ValueFault, Option<&[u8]>),
   ) -> Result<(), Limit> {
-    match element.entry.definition.identifier {
+    let definition = element.entry.definition;
+    match definition.identifier {
       DOCUMENT_TYPE_VERSION => self.header.bad_version = true,
       DOCUMENT_TYPE_READ_VERSION => self.header.bad_read_version = true,
       TIMESTAMP_SCALE => self.current.invalid.scale = true,
-      DURATION => {
-        self.current.invalid.duration = true;
-        self.current.duration = data.and_then(super::ebml::stored_float);
-      }
-      TRACK_NUMBER | TRACK_UNIQUE_IDENTIFIER | TRACK_TYPE => self.current.spoil_track(),
-      CODEC_IDENTIFIER => {
-        self.current.spoil_track();
-        let rooms = &mut Rooms::new(&mut *room, &mut self.shortfalls);
-        if let Err(limit) = self.current.codec(budget, rooms, data.unwrap_or_default()) {
-          self.current.refused_value(CODEC_IDENTIFIER, limit);
-        }
-      }
+      DURATION => self.current.invalid.duration = true,
+      TRACK_NUMBER | TRACK_UNIQUE_IDENTIFIER | TRACK_TYPE | CODEC_IDENTIFIER => self.current.spoil_track(),
       _ => {}
     }
-    self.warn(budget, room, element.position, Notice::Value)
+    if let Some(value) = data.and_then(|data| stored_value(definition, data))
+      && let Err(limit) = self.keep(budget, room, element, value)
+    {
+      self.current.refused_value(definition.identifier, limit);
+    }
+    self.warn(
+      budget,
+      room,
+      element.position,
+      Notice::Value(definition, element.standing, fault),
+    )
   }
 
   /// Records what the chosen copies leave open, once no other can take their place. A copy that was given up leaves

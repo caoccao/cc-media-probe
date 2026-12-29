@@ -203,7 +203,7 @@ impl Budget {
 
   /// Has the allocator refuse the next reservation charged to the working memory at a size above 0, once its charge
   /// fits, as `refuse_next_retained_reservation` does for the retained data.
-  #[cfg(test)]
+  #[cfg(all(test, any(fuzzing, cc_media_probe_repository)))]
   pub(crate) fn refuse_next_working_reservation(&mut self) {
     self.refused_reservation = Some(super::growth::Counter::WorkingMemory);
   }

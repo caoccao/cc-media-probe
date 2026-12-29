@@ -30,16 +30,15 @@ use std::collections::HashSet;
 
 use super::MatroskaDetails;
 use super::constants::{LEAST_DOCUMENT, LEAST_HEADERS, LEAST_TRACKS};
+use super::forbidden::faults_told;
 use super::timing::SegmentSize;
 use crate::completeness::{
   DAMAGED_STRUCTURE, DiscoveryStatus, END_NOT_OBSERVED, FURTHER_SEGMENTS, Lacking, Missing, Part, PartReason, Reason,
   ReasonKind, SectionStatus, StatedReason, TRUNCATED_INPUT, stated_reasons_not_kept, stores,
 };
 use crate::constants::{
-  BEYOND_EXACT_RANGE_CODE, INVALID_VALUE_CODE, MATROSKA_AUDIO, REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE,
-  TRAILING_DATA_CODE, WEB_AUDIO,
+  BEYOND_EXACT_RANGE_CODE, MATROSKA_AUDIO, REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE, TRAILING_DATA_CODE, WEB_AUDIO,
 };
-use crate::diagnostics::Diagnostic;
 use crate::model::MediaType;
 use crate::utilities::widen;
 use crate::{Limit, MediaReport, StreamKind};
@@ -71,6 +70,11 @@ pub(super) fn takes_a_part(reason: &Reason) -> bool {
 /// Whether the reason names a limit that keeps an item from being stored, or one of a newer version.
 pub(super) fn names_the_storage(reason: &Reason) -> bool {
   reason.exhausted_limit().is_some_and(stores)
+}
+
+/// Whether the reason is damage, or one of a newer kind, which can stand for it.
+pub(super) fn tells_of_damage(reason: &Reason) -> bool {
+  reason.kind() == &ReasonKind::DamagedStructure || reason.is_of_a_newer_kind()
 }
 
 fn tells_of_further_segments(reason: &Reason) -> bool {
@@ -210,11 +214,12 @@ impl MatroskaDetails {
 
   /// The reasons that discovery has by what the report says elsewhere, and that it does not give: those that `stated`
   /// lists, and that of each entry for which a header falls short, which names the stream. One of a newer kind can
-  /// stand for each.
+  /// stand for each. And that of the timing for a time that no segment can have.
   pub(in crate::details) fn untold<'report>(&self, report: &'report MediaReport) -> Vec<StatedReason<'report>> {
     let completeness = report.completeness();
+    let of_the_timing = self.untold_of_the_timing(report);
     if matches!(completeness.discovery(), DiscoveryStatus::Unrecognized(_)) {
-      return Vec::new();
+      return of_the_timing.into_iter().collect();
     }
     // What a reason is of: a stream, or the whole of discovery.
     let of = |reason: &PartReason| Some(reason.stream());
@@ -230,7 +235,7 @@ impl MatroskaDetails {
       stream,
       ..StatedReason::new(&Part::Discovery, reason)
     });
-    lacking.collect()
+    lacking.chain(of_the_timing).collect()
   }
 
   /// What the report lacks that no reason explains which it gives or `untold` asks for, beside a first segment of that
@@ -253,33 +258,35 @@ impl MatroskaDetails {
     // The end of an input that was not observed has a cause of its own, whether the report gives that reason or not.
     let is_open = lacks_the_audio_type(report) || missed_the_end(report) || self.lacks_its_length(report);
     let leaves_it_open = |reason: &Reason| takes_a_part(reason) || tells_of_further_segments(reason);
-    let damages = |reason: &Reason| reason.kind() == &ReasonKind::DamagedStructure || reason.is_of_a_newer_kind();
     // The storage alone keeps a link from having its reference, and a length from standing anywhere.
     let is_unkept = self.is_too_long(report) || self.links_without_references(report).is_some_and(|links| links > 0);
     let of_a_part = if has_ended { Missing::ByEither } else { Missing::Open };
     let needs = [
       (lacks_a_part && !is_told(&hides_a_part), of_a_part),
-      (self.lacks_a_version(report) && !is_told(&damages), Missing::ByDamage),
+      (
+        self.lacks_a_version(report) && !is_told(&tells_of_damage),
+        Missing::ByDamage,
+      ),
       (is_open && !is_told(&leaves_it_open), Missing::Open),
       (is_unkept && !is_told(&is_refused), Missing::ByStorage),
     ];
-    let (streams, unread) = self.unexplained_tracks(report);
     Lacking {
-      streams,
-      unread,
       beyond: needs
         .into_iter()
         .filter_map(|(is_missing, by)| is_missing.then_some(by))
         .collect(),
+      ..self.unexplained_tracks(report)
     }
   }
 
-  /// Whether the report lacks a version of the document type and no diagnostic tells of one that no version can have. A
-  /// header that was read whole has a default for each (API section 11.4), so damage cut this one short.
+  /// Whether the report lacks a version of the document type that no warning tells of as one of a length that no number
+  /// has, beside those of the values that the details hold. A header that was read whole has a default for each (API
+  /// section 11.4), so damage cut this one short.
   fn lacks_a_version(&self, report: &MediaReport) -> bool {
-    (self.document_type_version().is_none() || self.document_type_read_version().is_none())
-      && report.completeness().record().omitted_diagnostics() == 0
-      && !has_diagnostic(report, INVALID_VALUE_CODE)
+    let versions = [self.document_type_version(), self.document_type_read_version()];
+    let missing = widen(versions.into_iter().filter(Option::is_none).count());
+    let told = faults_told(report.diagnostics(), report.completeness().record());
+    missing > told.saturating_sub(self.forbidden_values())
   }
 
   /// Whether the report has no length of its input and no diagnostic that tells why: that data of no document follow
@@ -298,10 +305,9 @@ impl MatroskaDetails {
   }
 }
 
-/// Whether the report has a diagnostic of that `code`.
+/// Whether the report has the warning of that `code`.
 pub(super) fn has_diagnostic(report: &MediaReport, code: &str) -> bool {
-  let mut codes = report.diagnostics().iter().map(Diagnostic::code);
-  codes.any(|own| own.as_str() == code)
+  report.diagnostics().iter().any(|entry| entry.warns_of(code))
 }
 
 /// Whether the report has the diagnostic of an element that the index gave, which only damage right in the segment has
@@ -318,7 +324,7 @@ fn has_trailing_data(report: &MediaReport) -> bool {
 /// Whether the report has the diagnostic of a length beyond the exact range, which names the start of the input.
 fn is_beyond_the_exact_range(report: &MediaReport) -> bool {
   let mut diagnostics = report.diagnostics().iter();
-  diagnostics.any(|entry| entry.code().as_str() == BEYOND_EXACT_RANGE_CODE && entry.offset() == Some(0))
+  diagnostics.any(|entry| entry.warns_of(BEYOND_EXACT_RANGE_CODE) && entry.offset() == Some(0))
 }
 
 /// Whether the report has audio streams, no other stream that can be video and no media type.

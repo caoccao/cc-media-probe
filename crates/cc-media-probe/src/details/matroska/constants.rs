@@ -49,8 +49,6 @@ pub(super) const TRACKS_MEMBER: &str = "tracks";
 
 /// Size of `SegmentUUID`, `PrevUUID`, `NextUUID` and `SegmentFamily` (RFC 9559 section 5.1.2).
 pub(super) const IDENTIFIER_BYTES: usize = 16;
-/// Reserved segment UUID (RFC 9559 section 5.1.2.1).
-pub(super) const ZERO_IDENTIFIER: &str = "00000000000000000000000000000000";
 /// The fewest bytes of an EBML header that has a `DocType` alone, without its text, and of the header of a `Segment`:
 /// an ID of 4 bytes and a size of one each, and the ID and the size of the `DocType` (RFC 8794 sections 5, 6 and
 /// 11.2.6).

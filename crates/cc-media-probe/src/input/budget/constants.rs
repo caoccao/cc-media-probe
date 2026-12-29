@@ -53,8 +53,8 @@ pub const SEGMENT_LENGTH: usize = 64;
 pub const STREAM_CHARGE: u64 = 3_328;
 /// One Matroska `SegmentFamily` list entry, an `Identifier` of 24 bytes on a 64-bit target.
 pub const MATROSKA_FAMILY_CHARGE: u64 = 64;
-/// The stated charge of a Matroska track detail, 112 bytes on a 64-bit target.
-pub const MATROSKA_TRACK_CHARGE: u64 = 128;
+/// The stated charge of a Matroska track detail, 152 bytes on a 64-bit target.
+pub const MATROSKA_TRACK_CHARGE: u64 = 192;
 /// The stated charge of a raw codec identifier, `RawCodecIdentifier`, 48 bytes on a 64-bit target.
 pub const RAW_CODEC_IDENTIFIER_CHARGE: u64 = 64;
 /// The stated charge of a tag set, `TagSet`, 192 bytes on a 64-bit target.

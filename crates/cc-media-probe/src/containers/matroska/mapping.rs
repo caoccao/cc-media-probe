@@ -23,7 +23,7 @@ use super::notices::Notice;
 use super::staging::{Deferred, Track};
 use crate::completeness::{HeaderState, HeaderStatus, Identification, Part, Reason, ReasonKind};
 use crate::constants::{MATROSKA_AUDIO, MATROSKA_VIDEO, WEB_AUDIO, WEB_VIDEO};
-use crate::details::{FormatDetails, LinkedSegment};
+use crate::details::{FormatDetails, LinkedSegment, kind_of_codec};
 use crate::input::{Budget, NoOptionalMemory, REFERENCE_CHARGE};
 use crate::model::{
   CodecInformation, CodecNamespace, ExternalReference, Identifier, MediaType, RawCodecIdentifier, ReferenceRole,
@@ -36,18 +36,20 @@ use crate::{Codec, Limit, Stream, StreamKind};
 
 /// Whether no codec of the WebM profile can have `track`, by its `CodecID` and its `TrackType`, or by the one of the
 /// two that is known: a type that the profile gives none of its codecs says so by itself (the review of plan revision
-/// 311).
+/// 311), and so does 0, which no track can have (that of revision 313).
 fn is_outside_the_profile(track: &Track) -> bool {
   !WEB_PROFILE.iter().any(|(codec, own)| {
     let identifier = track.details.codec_identifier();
-    identifier.is_none_or(|identifier| identifier == *codec) && track.stored_type.is_none_or(|stored| stored == *own)
+    let stored_type = track.details.track_type();
+    identifier.is_none_or(|identifier| identifier == *codec) && stored_type.is_none_or(|stored| stored == *own)
   })
 }
 
-/// The reference to the segment that `link` names, with texts of its own.
+/// The reference to the segment that `link` names, with texts of its own. An identifier that names none is not one of
+/// its fields (plan Phase 5, task 1).
 fn linked(budget: &mut Budget, role: ReferenceRole, link: &LinkedSegment) -> Result<ExternalReference, Limit> {
   budget.try_charge_retained(REFERENCE_CHARGE)?;
-  let unique = link.unique_identifier().map(Identifier::as_str);
+  let unique = link.permitted_identifier().map(Identifier::as_str);
   let unique = unique.map(|unique| budget.try_retain_copy(unique)).transpose()?;
   let name = link.filename().map(|name| budget.try_retain_copy(name)).transpose()?;
   Ok(ExternalReference::linked(role, unique.map(Identifier::new), name))
@@ -115,7 +117,8 @@ impl Walk {
   fn stream(&mut self, budget: &mut Budget, track: &mut Track) -> Stream {
     let index = track.details.stream_index();
     let found = track.details.codec_identifier();
-    let (codec, support) = match found.map(|text| find_codec(text, track.kind.as_ref())) {
+    let stored_kind = track.details.kind();
+    let (codec, support) = match found.map(|text| find_codec(text, stored_kind.as_ref())) {
       Some(Found::Codec(codec, support)) => (Some(codec), Some(support)),
       Some(_) => (Some(Codec::Unknown), None),
       None => (None, None),
@@ -136,11 +139,7 @@ impl Walk {
       self.stream_reason(budget, Part::Discovery, index, &cause);
     }
     let status = self.header_status(budget, track, support);
-    let kind = if let Some(kind) = &track.kind {
-      kind.clone()
-    } else {
-      codec.as_ref().and_then(Codec::kind).unwrap_or(StreamKind::Unknown)
-    };
+    let kind = stored_kind.unwrap_or_else(|| kind_of_codec(codec.as_ref()));
     let twin = std::mem::take(&mut track.twin);
     let raw = twin
       .codec
@@ -183,7 +182,9 @@ impl Walk {
       (ReferenceRole::PreviousSegment, self.details.previous_segment()),
       (ReferenceRole::NextSegment, self.details.next_segment()),
     ] {
-      let Some(link) = link else { continue };
+      let Some(link) = link.filter(|link| link.names_a_segment()) else {
+        continue;
+      };
       let kept = budget.keep_whole(|budget| {
         let reference = linked(budget, role, link)?;
         budget.try_lengthen(&mut references)?;

@@ -95,6 +95,12 @@ impl Diagnostic {
   pub fn stream(&self) -> Option<usize> {
     self.stream
   }
+
+  /// Whether it is the warning of that `code`. One of a severity that only a newer version knows can be it.
+  #[cfg(feature = "serde")]
+  pub(crate) fn warns_of(&self, code: &str) -> bool {
+    matches!(self.severity, Severity::Warning | Severity::Unrecognized(_)) && self.code.as_str() == code
+  }
 }
 
 /// A diagnostic as written: each offset as a number or beyond 2^53 - 1 its twin (`json-output.md` sections 5.5 and

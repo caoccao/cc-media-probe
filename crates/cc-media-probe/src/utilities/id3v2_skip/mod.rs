@@ -39,5 +39,6 @@ pub(crate) use header::Id3v2Header;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use skip::{Id3v2Ending, LeadingId3v2, id3v2_ending, leading_id3v2};
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[cfg(test)]
 mod tests;

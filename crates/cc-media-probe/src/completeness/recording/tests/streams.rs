@@ -119,6 +119,7 @@ fn counts_the_reason_of_a_further_stream_that_the_working_memory_or_the_retained
   assert_eq!(completeness.record().omitted_reasons(), shortfalls.omitted_reasons());
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[test]
 fn forgets_every_reason_of_a_stream_with_a_list_of_streams_that_the_report_does_not_keep() {
   let (mut shortfalls, mut budget) = past_inventory_of(&EVERY_PART, &Limits::new());
@@ -204,7 +205,7 @@ fn records_no_stream_in_the_record_of_a_walk_stopped_before_the_stream_inventory
   let headers = PartReason::new(Part::Headers, disabled());
   assert_eq!(record.first_reason(&Part::Headers), Some(&headers));
   let observations = Observations::new(Vec::new(), vec![SourceEntry::sample()]);
-  let error = Error::stopped_before_inventory(Format::Toy, work, None, observations, Usage::sample(), record);
+  let error = Error::stopped_before_inventory(Format::Mp4, work, None, observations, Usage::sample(), record);
   #[cfg(feature = "serde")]
   {
     let written = error.to_record();
@@ -219,6 +220,7 @@ fn records_no_stream_in_the_record_of_a_walk_stopped_before_the_stream_inventory
 /// The third review of plan Phase 3, task 14, read a reason of a stream recorded before the inventory, kept without
 /// its stream, outlive a list of streams that the report could not keep, beside headers complete, which reading
 /// refuses: the reason keeps its stream until the record of a walk stopped before the inventory.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[test]
 fn forgets_a_reason_of_a_stream_recorded_before_the_stream_inventory_with_a_refused_list_of_streams() {
   let (mut shortfalls, mut budget) = (Shortfalls::new(&EVERY_PART, ALL), Budget::new(&Limits::new()));

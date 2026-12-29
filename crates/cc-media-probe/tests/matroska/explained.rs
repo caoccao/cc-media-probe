@@ -185,14 +185,14 @@ fn a_reason_that_hides_nothing_explains_nothing() {
 }
 
 #[test]
-fn a_version_is_missing_for_a_value_that_it_cannot_have_or_for_damage() {
+fn a_version_is_missing_for_a_length_that_no_number_has_or_for_damage() {
   let whole = known(vec![information_element(), tracks("A_TEST")]);
   let segment = &whole[header("matroska").len()..];
   let head = |behind: Vec<u8>| {
     let body = [Element::new(0x4282, b"matroska").build().unwrap(), behind].concat();
     [&Element::new(0x1A45_DFA3, body).build().unwrap()[..], segment].concat()
   };
-  let invalid = head(Element::unsigned(0x4287, 0).build().unwrap());
+  let invalid = head(Element::new(0x4287, [0; 9]).build().unwrap());
   let damaged = head(vec![0]);
   for bytes in [&invalid, &damaged] {
     let report = probe_bytes(bytes).unwrap();

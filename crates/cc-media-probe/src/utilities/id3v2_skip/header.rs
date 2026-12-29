@@ -76,13 +76,13 @@ impl Id3v2Header {
   }
 
   /// The major version.
-  #[cfg(any(test, fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn major_version(self) -> u8 {
     self.major_version
   }
 
   /// The revision number.
-  #[cfg(any(test, fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn revision(self) -> u8 {
     self.revision
   }

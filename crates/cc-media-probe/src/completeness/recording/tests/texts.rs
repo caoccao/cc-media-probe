@@ -22,7 +22,9 @@
 //! and a reason that the list cannot keep holds none, nor one of a walk that ended before the inventory, whose end
 //! frees each text that waits, as its third review asked.
 
-use super::support::{ALL, WALKED, baseline, built, of, past_inventory, record_reads_back};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::support::record_reads_back;
+use super::support::{ALL, WALKED, baseline, built, of, past_inventory};
 use crate::completeness::recording::{Listing, Shortfalls};
 use crate::completeness::{Part, PartReason, Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory, PART_REASON_CHARGE};
@@ -99,6 +101,7 @@ fn holds_the_text_of_a_reason_before_the_stream_inventory_in_the_working_memory_
 /// it, so that the storage of its error, its diagnostics among them, has the working memory that they held: the third
 /// review of plan Phase 3, task 13, read a stop's text of 900 bytes for each of three parts leave a diagnostic of its
 /// error out of a working memory of 3,000 bytes.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[test]
 fn frees_a_waiting_text_that_no_list_keeps() {
   let mut shortfalls = Shortfalls::new(&WALKED, ALL);

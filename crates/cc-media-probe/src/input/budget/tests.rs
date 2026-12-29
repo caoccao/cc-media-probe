@@ -21,14 +21,18 @@ use std::mem::size_of;
 
 use super::constants::{
   DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, MATROSKA_FAMILY_CHARGE, MATROSKA_TRACK_CHARGE,
-  PART_REASON_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE,
-  TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
+  PART_REASON_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE,
+  UNDECODED_TEXT_CHARGE,
 };
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::constants::{TAG_CHARGE, TAG_SET_CHARGE};
 use crate::Stream;
 use crate::completeness::PartReason;
 use crate::details::{ExactInput, ExactValue};
 use crate::diagnostics::Diagnostic;
-use crate::model::{ExternalReference, RawCodecIdentifier, Tag, TagSet, UndecodedText};
+use crate::model::{ExternalReference, RawCodecIdentifier, UndecodedText};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::model::{Tag, TagSet};
 
 fn size<Type>() -> u64 {
   u64::try_from(size_of::<Type>()).unwrap()
@@ -41,7 +45,9 @@ fn states_each_entry_s_charge_at_least_at_its_size_and_at_a_multiple_of_64_bytes
     (MATROSKA_FAMILY_CHARGE, size::<crate::model::Identifier>()),
     (MATROSKA_TRACK_CHARGE, size::<crate::details::MatroskaTrackDetails>()),
     (RAW_CODEC_IDENTIFIER_CHARGE, size::<RawCodecIdentifier>()),
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     (TAG_SET_CHARGE, size::<TagSet>()),
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     (TAG_CHARGE, size::<Tag>()),
     (REFERENCE_CHARGE, size::<ExternalReference>()),
     (DIAGNOSTIC_CHARGE, size::<Diagnostic>()),

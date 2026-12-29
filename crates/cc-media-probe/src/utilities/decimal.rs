@@ -37,6 +37,7 @@ pub(crate) fn decimal(value: u64) -> String {
   text
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[cfg(test)]
 mod tests {
   use super::{decimal, decimal_length};

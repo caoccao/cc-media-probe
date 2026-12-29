@@ -31,9 +31,11 @@
 
 use super::constants::{
   CODEC_IDENTIFIER, CODEC_NAME, MUXING_APPLICATION, NEXT_FILENAME, PREVIOUS_FILENAME, STORAGE_LIMITS, TITLE,
-  WRITING_APPLICATION,
+  TRACK_NUMBER, WRITING_APPLICATION,
 };
+use super::ebml::before_null;
 use super::schema::constants::PREVIOUS_SEGMENT;
+use crate::Limit;
 use crate::completeness::{Reason, ReasonKind};
 use crate::details::{LinkedSegment, MatroskaDetails, MatroskaTrackDetails, StoredValue};
 use crate::input::{
@@ -41,7 +43,6 @@ use crate::input::{
 };
 use crate::model::{FloatingPointValue, Identifier, TextEncoding, UndecodedText};
 use crate::utilities::widen;
-use crate::{Limit, StreamKind};
 
 /// Unread fields of an accepted declaration. `ContentEncodings` also leaves
 /// protection unresolved (RFC 9559 section 5.1.4.1.31).
@@ -83,9 +84,6 @@ pub(super) struct Twin {
 pub(super) struct Track {
   pub(super) details: MatroskaTrackDetails,
   pub(super) twin: Twin,
-  pub(super) kind: Option<StreamKind>,
-  /// `TrackType` as stored, of which several are one kind.
-  pub(super) stored_type: Option<u64>,
   pub(super) deferred: Deferred,
   pub(super) refused: Refusals,
   pub(super) private: bool,
@@ -112,6 +110,14 @@ pub(super) struct InvalidTiming {
   pub(super) duration: bool,
 }
 
+/// A link to another segment as its copy holds it.
+struct Link {
+  fields: LinkedSegment,
+  /// Whether the file names a segment by it, whatever the storage kept of that: an identifier with a bit set, or a
+  /// filename (RFC 9559 sections 5.1.2.3 to 5.1.2.6).
+  names_a_segment: bool,
+}
+
 #[derive(Default)]
 pub(super) struct Group {
   pub(super) copy: CopyStatus,
@@ -126,8 +132,8 @@ pub(super) struct Group {
   pub(super) duration: Option<FloatingPointValue>,
   pub(super) date: Option<i64>,
   pub(super) unique: Option<Identifier>,
-  previous: Option<LinkedSegment>,
-  next: Option<LinkedSegment>,
+  previous: Option<Link>,
+  next: Option<Link>,
   pub(super) families: Vec<Identifier>,
   title: Option<String>,
   undecoded_title: Option<Box<UndecodedText>>,
@@ -204,15 +210,15 @@ impl Group {
       stream_index,
       track_number: None,
       track_unique_identifier: None,
+      track_type: None,
       codec_identifier: None,
+      codec_identifier_data: None,
       codec_name: None,
       undecoded_codec_name: None,
     };
     self.entries.push(Track {
       details,
       twin: Twin::default(),
-      kind: None,
-      stored_type: None,
       deferred: Deferred::None,
       refused: Refusals::default(),
       private: false,
@@ -252,22 +258,27 @@ impl Group {
     }
   }
 
-  /// Moves the fields of the chosen `Info` into `details`, and gives how many links it lost every field of.
+  /// Moves the fields of the chosen `Info` into `details`, and gives how many links name a segment by nothing that was
+  /// kept. An identifier without a bit set stays in the details and names none, so it stands for no filename that the
+  /// storage refused (the review of plan revision 313).
   pub(super) fn fill(&mut self, budget: &mut Budget, details: &mut MatroskaDetails) -> u64 {
     let mut omitted = 0_u64;
-    let mut kept = |link: &LinkedSegment| {
-      let present = link.unique_identifier.is_some() || link.filename.is_some() || link.undecoded_filename.is_some();
-      if !present {
+    let mut kept = |link: Option<Link>| {
+      let Link {
+        fields,
+        names_a_segment,
+      } = link?;
+      if names_a_segment && !fields.names_a_segment() {
         omitted = omitted.saturating_add(1);
       }
-      present
+      fields.is_stated().then_some(fields)
     };
     details.timestamp_scale = self.scale.take();
     details.stored_duration = self.duration.take();
     details.date_utc = self.date;
     details.segment_unique_identifier = self.unique.take();
-    details.previous_segment = self.previous.take().filter(&mut kept);
-    details.next_segment = self.next.take().filter(kept);
+    details.previous_segment = kept(self.previous.take());
+    details.next_segment = kept(self.next.take());
     details.title = self.title.take();
     details.undecoded_title = self.undecoded_title.take();
     details.muxing_application = self.muxing.take();
@@ -293,29 +304,91 @@ impl Group {
     *self = Self::default();
   }
 
-  pub(super) fn link(&mut self, identifier: u32) -> &mut LinkedSegment {
+  /// Takes that the link to which the element `identifier` belongs names a segment, ahead of any try to keep what
+  /// names it.
+  pub(super) fn name_a_segment(&mut self, identifier: u32) {
+    self.link(identifier).names_a_segment = true;
+  }
+
+  /// Keeps the `stored` identifier of the link of the element `identifier`.
+  pub(super) fn link_to(&mut self, identifier: u32, stored: Identifier) {
+    self.link(identifier).fields.unique_identifier = Some(stored);
+  }
+
+  fn link(&mut self, identifier: u32) -> &mut Link {
     let link = if matches!(identifier, PREVIOUS_SEGMENT | PREVIOUS_FILENAME) {
       &mut self.previous
     } else {
       &mut self.next
     };
-    link.get_or_insert(LinkedSegment {
-      unique_identifier: None,
-      filename: None,
-      undecoded_filename: None,
+    link.get_or_insert(Link {
+      fields: LinkedSegment {
+        unique_identifier: None,
+        filename: None,
+        undecoded_filename: None,
+      },
+      names_a_segment: false,
     })
   }
 
+  /// Keeps the number of the last entry that the element `identifier` stores: one spelling for the details and, of a
+  /// number that the element can have, one for the normalized stream.
+  pub(super) fn number(
+    &mut self,
+    budget: &mut Budget,
+    room: &mut dyn Room,
+    identifier: u32,
+    number: u64,
+  ) -> Result<(), Limit> {
+    let text = number.to_string();
+    let (kept, twin) = if number > 0 {
+      let [kept, twin] = self.copies(budget, room, &text, 0)?;
+      (kept, Some(Identifier::new(twin)))
+    } else {
+      let [kept] = self.copies(budget, room, &text, 0)?;
+      (kept, None)
+    };
+    if let Some(track) = self.entries.last_mut() {
+      let (field, own) = if identifier == TRACK_NUMBER {
+        (&mut track.details.track_number, &mut track.twin.number)
+      } else {
+        (&mut track.details.track_unique_identifier, &mut track.twin.unique)
+      };
+      (*field, *own) = (Some(Identifier::new(kept)), twin);
+    }
+    Ok(())
+  }
+
   /// Pay for both spellings of `CodecID` before constructing either. A damaged byte can expand
-  /// to a three-byte replacement, so the input length alone cannot bound the decoded string.
+  /// to a three-byte replacement, so the input length alone cannot bound the decoded string. The bytes of a damaged one
+  /// are kept beside it, and paid for with it, so that its text never stands without them (the review of plan revision
+  /// 312).
   pub(super) fn codec(&mut self, budget: &mut Budget, room: &mut dyn Room, bytes: &[u8]) -> Result<(), Limit> {
+    let bytes = before_null(bytes);
     let characters = crate::registry::matroska_characters(bytes);
     let length = characters.clone().map(char::len_utf8).fold(0, usize::saturating_add);
-    let [text, twin] = self.hold(budget, room, (length, RAW_CODEC_IDENTIFIER_CHARGE), |text| {
-      text.extend(characters.clone());
-    })?;
+    let is_damaged = characters
+      .clone()
+      .any(|character| character == char::REPLACEMENT_CHARACTER);
+    let data = is_damaged.then(|| budget.giving_way(Some(&mut *room), |budget| budget.try_allocate(bytes.len())));
+    let data: Option<Vec<u8>> = data.transpose()?;
+    let own = data.as_ref().map_or(0, |data| widen(data.capacity()));
+    let entry = RAW_CODEC_IDENTIFIER_CHARGE.saturating_add(own);
+    let texts = self.hold(budget, room, (length, entry), |text| text.extend(characters.clone()));
+    let [text, twin] = match texts {
+      Ok(texts) => texts,
+      Err(limit) => {
+        budget.release_memory(own);
+        return Err(limit);
+      }
+    };
+    self.held = self.held.saturating_add(own);
     if let Some(track) = self.entries.last_mut() {
       track.details.codec_identifier = Some(text);
+      track.details.codec_identifier_data = data.map(|mut data| {
+        data.extend_from_slice(bytes);
+        data
+      });
       track.twin.codec = Some(twin);
     }
     Ok(())
@@ -378,8 +451,8 @@ impl Group {
       MUXING_APPLICATION => (self.muxing, self.undecoded_muxing) = kept,
       WRITING_APPLICATION => (self.writing, self.undecoded_writing) = kept,
       PREVIOUS_FILENAME | NEXT_FILENAME => {
-        let link = self.link(identifier);
-        (link.filename, link.undecoded_filename) = kept;
+        let fields = &mut self.link(identifier).fields;
+        (fields.filename, fields.undecoded_filename) = kept;
       }
       CODEC_NAME => {
         if let Some(track) = self.entries.last_mut() {

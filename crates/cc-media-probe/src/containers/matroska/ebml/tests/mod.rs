@@ -18,12 +18,19 @@
 //! The tests of the EBML layer: headers and values against the tables of RFC 8794, checksums, and the walk over
 //! documents that the test kit builds.
 
+#[cfg(cc_media_probe_repository)]
 mod checksums;
+#[cfg(cc_media_probe_repository)]
 mod copies;
+#[cfg(cc_media_probe_repository)]
 mod damage;
+#[cfg(cc_media_probe_repository)]
 mod documents;
 mod headers;
+#[cfg(cc_media_probe_repository)]
 mod navigation;
+#[cfg(cc_media_probe_repository)]
 mod settings;
+#[cfg(cc_media_probe_repository)]
 mod support;
 mod values;

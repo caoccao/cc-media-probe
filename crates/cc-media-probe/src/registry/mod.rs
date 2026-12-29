@@ -53,5 +53,6 @@ pub(crate) use lookup::{Found, identify};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use wave_subformat::wave_format_tag;
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[cfg(test)]
 mod tests;

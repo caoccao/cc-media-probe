@@ -26,12 +26,16 @@ use std::ops::Range;
 use std::pin::{Pin, pin};
 use std::task::{Context, Poll, Waker};
 
-use super::{Budget, Delivery, Failure, InternalSource, RawPositional, RawSequential, Refusal, Refused, Room};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::Room;
+use super::{Budget, Delivery, Failure, InternalSource, RawPositional, RawSequential, Refusal, Refused};
 
 /// The optional blocks of a source's cache: bytes charged to the working memory, which they give back when a buffer
 /// that the probe requires does not fit.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) struct OptionalBlocks(pub(crate) u64);
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Room for OptionalBlocks {
   fn make_room(&mut self, budget: &mut Budget) -> bool {
     budget.release_memory(self.0);
@@ -263,8 +267,10 @@ impl RawPositional for Unmeasured<'_> {
 
 /// An internal source of the greatest length, `u64::MAX`, which it knows, whose last bytes are those of `.0` and whose
 /// bytes before them are 0, so that a range near the last position that an offset names can be read.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) struct LastBytes<'bytes>(pub(crate) &'bytes [u8]);
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl LastBytes<'_> {
   /// The bytes from `position` on, as many as `buffer` holds, up to the end.
   fn serve(&self, position: u64, buffer: &mut [u8]) -> Delivery {
@@ -280,6 +286,7 @@ impl LastBytes<'_> {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl InternalSource for LastBytes<'_> {
   fn read_at(
     &mut self,

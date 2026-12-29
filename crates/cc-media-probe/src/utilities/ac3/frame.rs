@@ -62,7 +62,11 @@ pub(crate) fn sample_rate(rate: u32, bsid: u32) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-  use super::{frame_bytes, frame_words, nominal_kilobits, sample_rate};
+  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  use super::frame_bytes;
+  use super::frame_words;
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  use super::{nominal_kilobits, sample_rate};
 
   #[test]
   fn sizes_a_syncframe_from_its_rate_and_code() {
@@ -71,9 +75,11 @@ mod tests {
     assert_eq!(frame_words(2, 37), Some(1920));
     assert_eq!(frame_words(3, 0), None);
     assert_eq!(frame_words(0, 38), None);
+    #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
     assert_eq!(frame_bytes(0, 18), Some(640));
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[test]
   fn rates_follow_the_bit_stream_identification() {
     assert_eq!(sample_rate(0, 8), Some(48_000));

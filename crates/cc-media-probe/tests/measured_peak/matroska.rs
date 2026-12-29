@@ -20,7 +20,7 @@
 //! what is left alone would hide a copy that the walk gave up, as the review of plan revision 307 found of two titles.
 
 use super::measured::{ALLOCATOR, Measured, OVERHEAD, usage};
-use cc_media_probe::details::{FormatDetails, MatroskaDetails};
+use cc_media_probe::details::{FormatDetails, MatroskaDetails, MatroskaTrackDetails};
 use cc_media_probe::{Limits, MediaReport, Prober};
 use cc_media_probe_testkit::builder::ebml::EbmlElement as Element;
 
@@ -211,18 +211,21 @@ pub(super) fn measured() -> Vec<Measured> {
     )
     .0,
   ];
-  // A damaged byte of a CodecID is three of its text, which the stream and the track's details hold each.
+  // A damaged byte of a CodecID is three of its text, which the stream and the track's details hold each, and the
+  // details keep the byte itself, beside the buffer that all of them were read into.
   let damaged = vec![0xff; LARGE];
   for (retained, length) in [(20_000, None), (defaults.retained_data(), Some(3 * LARGE))] {
     let limits = Limits::new()
       .with_retained_data(retained)
-      .with_working_memory(7_100_000);
+      .with_working_memory(8_100_000);
     measured.push(
       probe("a damaged codec", &limits, vec![tracks(1, &damaged)], |report| {
         let raw = report
           .stream(0)
           .and_then(|stream| stream.codec().raw_identifiers().first());
-        raw.map(|raw| raw.value().len()) == length
+        let track = details(report).and_then(|segment| segment.track(0));
+        let data = track.and_then(MatroskaTrackDetails::codec_identifier_data);
+        raw.map(|raw| raw.value().len()) == length && data.map(|data| data.len().saturating_mul(3)) == length
       })
       .0,
     );

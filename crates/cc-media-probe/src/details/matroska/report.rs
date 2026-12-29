@@ -24,6 +24,7 @@ use super::MatroskaDetails;
 use super::constants::STEREOSCOPIC_VIDEO;
 use super::discovery::{missed_the_end, recovered};
 use super::timing::SegmentSize;
+use super::track::kind_of_codec;
 use crate::completeness::{
   HeaderState, Identification, Lacking, Missing, Part, Reason, ReasonKind, SectionStatus, stores,
 };
@@ -39,7 +40,9 @@ impl MatroskaDetails {
     let Some(size) = self.segment_size(report) else {
       return false;
     };
-    self.has_its_codecs(report)
+    self.have_their_faults_named(report.diagnostics(), report.completeness().record())
+      && self.has_its_codecs(report)
+      && self.has_its_kinds(report)
       && self.has_its_cut_entries(report)
       && self.has_its_links(report)
       && self.has_its_size()
@@ -60,16 +63,17 @@ impl MatroskaDetails {
     size.map_or_default(|size| self.lacks(&size, report))
   }
 
-  /// Whether a reason of discovery can have been omitted where the report lacks something without one: discovery fell
+  /// Whether a reason of a part can have been omitted where the report lacks something without one: the part fell
   /// short, whose first reason the record always has. One of the storage names a limit that stopped a part, whether or
   /// not it was omitted (the review of plan revision 311).
   fn can_lack_what_it_lacks(&self, size: &SegmentSize, report: &MediaReport) -> bool {
     let record = report.completeness().record();
     let lacks = self.lacks(size, report);
-    let can_be_omitted = record.omitted_reasons() > 0 && record.first_reason(&Part::Discovery).is_some();
+    let can_be_omitted = |part: &Part| record.omitted_reasons() > 0 && record.first_reason(part).is_some();
     let has_stopped = || record.stops().any(|(limit, _)| stores(limit));
     let is_possible = !lacks.beyond.contains(&Missing::ByStorage) || has_stopped();
-    (can_be_omitted && is_possible) || (self.untold(report).is_empty() && lacks == Lacking::default())
+    self.untold(report).iter().all(|reason| can_be_omitted(reason.part))
+      && (lacks == Lacking::default() || (can_be_omitted(&Part::Discovery) && is_possible))
   }
 
   /// The codec of a stream is what the `CodecID` of its track names, and a header state that follows from the codec
@@ -89,6 +93,19 @@ impl MatroskaDetails {
     })
   }
 
+  /// The kind of a stream is that of its track's `TrackType`, or of its codec where the track has none that it can have
+  /// (the review of plan revision 312). A type or a codec that only a newer version knows can have any.
+  fn has_its_kinds(&self, report: &MediaReport) -> bool {
+    let mut streams = self.tracks().iter().zip(report.streams());
+    streams.all(|(track, stream)| {
+      let codec = stream.codec().codec();
+      let is_open = matches!(codec, Some(Codec::Unrecognized(_))) && track.permitted_type().is_none();
+      let kind = track.kind().unwrap_or_else(|| kind_of_codec(codec));
+      let is_newer = matches!(stream.kind(), StreamKind::Unrecognized(_));
+      is_open || is_newer || (track.permitted_type().is_some() && kind == StreamKind::Unknown) || *stream.kind() == kind
+    })
+  }
+
   /// Each link has its external reference or is among those that the report counts as omitted.
   fn has_its_links(&self, report: &MediaReport) -> bool {
     let omitted = report.completeness().record().omitted_references();
@@ -96,8 +113,8 @@ impl MatroskaDetails {
     missing.is_some_and(|missing| missing <= omitted)
   }
 
-  /// How many links have no external reference, which nothing owns, or nothing where another reference stands in its
-  /// place. The whole file refers to no other segment.
+  /// How many links that name a segment have no external reference, which nothing owns, or nothing where another
+  /// reference stands in its place. The whole file refers to no other segment.
   pub(super) fn links_without_references(&self, report: &MediaReport) -> Option<u64> {
     let is_linked = |reference: &ExternalReference| reference.kind() == &ReferenceKind::LinkedSegment;
     let has_no_role = |reference: &ExternalReference| reference.owner().is_none() && reference.role().is_none();
@@ -112,13 +129,14 @@ impl MatroskaDetails {
     ] {
       let is_own = |reference: &&ExternalReference| reference.role() == Some(&role);
       let mut references = report.external_references().iter().filter(is_own);
+      let link = link.filter(|link| link.names_a_segment());
       match (link, references.next(), references.next()) {
         (None, None, _) => {}
         (Some(_), None, _) => missing = missing.saturating_add(1),
         (Some(link), Some(reference), None)
           if is_linked(reference)
             && reference.owner().is_none()
-            && reference.identifier() == link.unique_identifier()
+            && reference.identifier() == link.permitted_identifier()
             && reference.location() == link.filename() => {}
         _ => return None,
       }

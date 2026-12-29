@@ -21,10 +21,14 @@ use super::Walk;
 use super::constants::{
   ALTERNATIVES_CODE, ALTERNATIVES_MESSAGE, BETWEEN_CANDIDATES, BETWEEN_FIELDS, CHECKSUM_NOTICE, DAMAGE_NOTICE,
   DISAGREEMENT_NOTICE, EXACT_NOTICE, MISSING_NOTICE, OVERSIZED_NOTICE, PROFILE_NOTICE, RECOVERED_NOTICE,
-  REPEATED_NOTICE, TRAILING_NOTICE, UNDECODED_MESSAGE, VALUE_NOTICE, VERSION_NOTICE,
+  REPEATED_NOTICE, TRAILING_NOTICE, VERSION_NOTICE,
 };
+use super::ebml::ValueFault;
+use super::ebml::constants::DECODED_RULE;
+use super::schema::{Definition, Standing};
 use crate::Limit;
 use crate::completeness::{Part, Reason};
+use crate::constants::INVALID_VALUE_CODE;
 use crate::diagnostics::{Described, Finding, Severity};
 use crate::error::{CandidateCheck, CheckState};
 use crate::input::{Budget, NoOptionalMemory, Room};
@@ -39,8 +43,10 @@ pub(super) enum Notice {
   Checksum(&'static str),
   Oversized,
   Version,
-  Value,
-  Undecoded,
+  /// Of an element of that row, which stands so, for that fault of its value.
+  Value(&'static Definition, Standing, ValueFault),
+  /// Of the element of that name.
+  Undecoded(&'static str),
   Profile,
   Repeated,
   Trailing,
@@ -58,8 +64,8 @@ impl Described for Notice {
       Self::Checksum(_) => CHECKSUM_NOTICE,
       Self::Oversized => OVERSIZED_NOTICE,
       Self::Version => VERSION_NOTICE,
-      Self::Value => VALUE_NOTICE,
-      Self::Undecoded => (crate::utilities::NOT_DECODED_CODE, UNDECODED_MESSAGE),
+      Self::Value(definition, standing, fault) => (INVALID_VALUE_CODE, fault.broken_rule(definition, *standing)),
+      Self::Undecoded(_) => (crate::utilities::NOT_DECODED_CODE, DECODED_RULE),
       Self::Profile => PROFILE_NOTICE,
       Self::Repeated => REPEATED_NOTICE,
       Self::Trailing => TRAILING_NOTICE,
@@ -70,8 +76,11 @@ impl Described for Notice {
   }
 
   fn subject(&self) -> Option<&'static str> {
-    let Self::Checksum(name) = self else { return None };
-    Some(name)
+    match self {
+      Self::Checksum(name) | Self::Undecoded(name) => Some(name),
+      Self::Value(definition, ..) => Some(definition.name),
+      _ => None,
+    }
   }
 }
 
@@ -136,5 +145,16 @@ impl Walk {
     if let Err(limit) = self.warn(budget, &mut NoOptionalMemory, position, kind) {
       self.short(budget, &[part], &Reason::exhausted(limit));
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  /// Each kept notice takes its size from the working memory (`docs/design/limits.md` section 4), so the element and
+  /// the rule that one names stand in no more room than the longest other one has.
+  #[cfg(target_pointer_width = "64")]
+  #[test]
+  fn a_notice_is_no_larger_than_a_text() {
+    assert_eq!(size_of::<super::Notice>(), size_of::<String>());
   }
 }

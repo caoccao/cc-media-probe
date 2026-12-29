@@ -22,10 +22,14 @@
 use super::support::{ALL, WALKED, baseline, built, of, past_inventory, record_reads_back, stream};
 use crate::completeness::recording::{Baseline, Shortfalls, insufficient_reason};
 use crate::completeness::{HeaderStatus, Part, PartReason, Reason, ReasonKind};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::error::CandidateCheck;
 use crate::input::{Budget, NoOptionalMemory, PART_REASON_CHARGE, Refusal};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::model::Confidence;
-use crate::{Error, Format, Limit, Limits};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::{Error, Format};
+use crate::{Limit, Limits};
 
 #[test]
 fn builds_a_completeness_whose_list_keeps_the_reasons_within_the_retained_data() {
@@ -179,6 +183,7 @@ fn records_a_limit_that_only_kept_a_diagnostic_from_being_stored_as_stopping_no_
 /// The second review of plan Phase 3, task 13, read the first of two candidates that could not be checked, for a
 /// range outside the readable one, and the second for the read limit, whose error reading refused, since only the
 /// first reason's limit stood paired with detection.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[test]
 fn pairs_with_detection_each_limit_that_a_check_s_cause_names() {
   let mut budget = Budget::new(&Limits::new());

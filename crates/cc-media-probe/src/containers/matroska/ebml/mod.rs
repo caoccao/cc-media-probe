@@ -46,4 +46,4 @@ pub(crate) use header::Damage;
 pub(super) use header::{ElementHeader, HeaderStop, big_endian};
 pub(crate) use navigator::Navigator;
 pub(crate) use value::{Value, read_value};
-pub(super) use value::{before_null, can_hold, stored_float};
+pub(super) use value::{ValueFault, before_null, can_hold, stored_value};

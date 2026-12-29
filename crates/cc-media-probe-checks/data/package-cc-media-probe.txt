@@ -730,6 +730,7 @@ src/details/matroska/constants.rs
 src/details/matroska/declarations.rs
 src/details/matroska/discovery.rs
 src/details/matroska/duration.rs
+src/details/matroska/forbidden.rs
 src/details/matroska/form.rs
 src/details/matroska/mod.rs
 src/details/matroska/report.rs

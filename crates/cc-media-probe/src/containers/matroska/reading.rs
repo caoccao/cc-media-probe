@@ -20,7 +20,7 @@
 use super::Walk;
 use super::constants::PASSED_AT_ONCE;
 use super::ebml::constants::{CHECKSUM, CHECKSUM_LENGTH, LONGEST_HEADER, VOID};
-use super::ebml::{Damage, Damaged, Element, ElementHeader, Next, Step, can_hold, read_value};
+use super::ebml::{Damage, Damaged, Element, ElementHeader, Next, Step, ValueFault, can_hold, read_value};
 use super::notices::Notice;
 use super::schema::ElementType;
 use super::schema::constants::{EBML_HEADER, INFORMATION, SEEK, SEEK_HEAD, SEGMENT, TRACK_ENTRY, TRACKS};
@@ -193,7 +193,7 @@ impl Walk {
     let room = reclaimable(source, self.pending.as_ref(), &mut none);
     // The header says so before anything tells whether the input holds the data.
     if !can_hold(definition, element.standing, length) {
-      self.invalid(budget, room, element, None)?;
+      self.invalid(budget, room, element, (ValueFault::Length, None))?;
       return self.pass_over(source, budget, element.data, element.end).await;
     }
     if let Some(end) = element.end
@@ -234,7 +234,11 @@ impl Walk {
             self.current.refused_value(definition.identifier, limit);
           }
         }
-        Err(_) => result = self.invalid(budget, room, element, Some(&bytes)).map_err(Stop::from),
+        Err(fault) => {
+          result = self
+            .invalid(budget, room, element, (fault, Some(&bytes)))
+            .map_err(Stop::from);
+        }
       }
     }
     budget.free(bytes);

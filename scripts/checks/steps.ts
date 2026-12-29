@@ -66,6 +66,14 @@ export const PUBLISHED_BUILDS: readonly (readonly string[])[] = [
   [...PUBLISHED_BUILD, ...PUBLISHED_LIBRARY],
   [...PUBLISHED_BUILD, ...PUBLISHED_LIBRARY, '--features', 'serde'],
 ];
+/** The checks of the tests in the unpacked package of the library, with the features of its published builds, each
+ * followed by the output's option and its directory (the maintainer's choice at the review of plan revision 312). The
+ * package lies below the repository, whose marker Cargo would find there too. */
+export const PACKAGED_TESTS: readonly (readonly string[])[] = [
+  [...PUBLISHED_BUILD, '--tests', '--all-features'],
+  [...PUBLISHED_BUILD, '--tests', '--no-default-features'],
+  [...PUBLISHED_BUILD, '--tests', '--no-default-features', '--features', 'serde'],
+];
 /** The option of Cargo that names the directory of the output. */
 export const OUTPUT_OPTION = '--target-dir';
 /** The directory of the published builds' output, relative to the repository root, by component. */
@@ -96,10 +104,10 @@ export const TESTS_WITHOUT_ZLIB_ARGUMENTS = ['test', '--quiet', ...LIBRARY_WITHO
 export const CLEAN_DOCUMENTATION_ARGUMENTS = ['clean', '--quiet', '--locked', '--doc'];
 /** Builds the documentation of every crate. */
 export const DOCUMENTATION_ARGUMENTS = ['doc', '--quiet', '--locked', RELEASE, '--workspace', '--no-deps', '--all-features'];
-/** Packages both published crates in one command (Appendix C.2.1, step 3), without the build that verifies each
- * package, since `cargo package` builds it in the debug version alone (the maintainer's choice on 2026-12-16). The
- * support crates are never selected. Uncommitted changes are allowed, so that the check runs before a commit. */
-export const JOINT_PACKAGING_ARGUMENTS = [
+/** Packages the library without the build that verifies the package, since `cargo package` builds it in the debug
+ * version alone (the maintainer's choice on 2026-12-16). Uncommitted changes are allowed, so that the check runs before
+ * a commit. */
+export const LIBRARY_PACKAGING_ARGUMENTS = [
   'package',
   '--quiet',
   '--locked',
@@ -107,9 +115,9 @@ export const JOINT_PACKAGING_ARGUMENTS = [
   '--allow-dirty',
   '--package',
   'cc-media-probe',
-  '--package',
-  'cc-media-probe-cli',
 ];
+/** Packages both published crates in one command (Appendix C.2.1, step 3). The support crates are never selected. */
+export const JOINT_PACKAGING_ARGUMENTS = [...LIBRARY_PACKAGING_ARGUMENTS, '--package', 'cc-media-probe-cli'];
 /** The Rust structure check. */
 export const STRUCTURE_COMMAND = 'structure';
 /**

@@ -28,6 +28,8 @@ use crate::Limit;
 
 /// The length of `bytes` read as text with U+FFFD for each sequence that is not UTF-8, as
 /// `String::from_utf8_lossy` reads them: the display string of a path that is not Unicode (`api.md` section 6.15).
+/// Windows measures such a path by its 16-bit units, so there only what repository and fuzz builds have needs it.
+#[cfg(any(not(windows), fuzzing, cc_media_probe_repository))]
 pub(crate) fn lossy_length(bytes: &[u8]) -> usize {
   bytes
     .utf8_chunks()
@@ -117,6 +119,7 @@ impl Budget {
   }
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[cfg(test)]
 mod tests {
   use super::lossy_length;

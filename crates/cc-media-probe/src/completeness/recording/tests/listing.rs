@@ -25,12 +25,17 @@ use super::support::{
 };
 use crate::completeness::recording::{Listing, Shortfalls};
 use crate::completeness::{Part, PartReason, Reason, ReasonKind};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::error::Observations;
 use crate::input::{Budget, NoOptionalMemory, PART_REASON_CHARGE};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::model::Usage;
 use crate::prober::Requests;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::source::{SourceEntry, SourceIdentifier};
-use crate::{Error, Format, Limit, Limits};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::{Error, Format};
+use crate::{Limit, Limits};
 
 #[test]
 fn records_a_cause_once_against_each_part_that_the_walk_finds_and_the_caller_asked_for() {
@@ -138,6 +143,7 @@ fn keeps_a_reason_before_the_stream_inventory_pending_until_the_walk_reaches_it(
 
 /// The review of plan Phase 3, task 13, read the first reason that a walk recorded named as its stop, where a later
 /// event ended it.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[test]
 fn names_the_cause_that_ended_a_walk_before_the_stream_inventory_and_charges_nothing() {
   let mut shortfalls = Shortfalls::new(&WALKED, ALL);
@@ -294,6 +300,7 @@ fn records_the_stream_limit_against_discovery_beside_any_part_that_it_stops() {
 /// task 13, read the stream limit stop the companions before the inventory, which it cannot stop, and end the walk
 /// with an error whose record paired the limit with no part, which reading refuses. Tags that were not requested
 /// lack nothing, so a cause against them alone ends nothing either.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[test]
 fn ends_a_walk_only_with_a_cause_that_strikes_one_of_its_parts() {
   let skipped = Requests { tags: false, ..ALL };
@@ -401,6 +408,7 @@ fn pairs_a_limit_only_with_a_part_that_the_walk_finds() {
 
 /// A source other than the primary input, so that a recorder that named the primary input whatever failed fails, and
 /// only the part that the failure cut short, as the review of plan Phase 3, task 13, asked.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[test]
 fn names_the_failing_source_on_the_parts_that_it_cut_short() {
   let (mut shortfalls, mut budget) = past_inventory(&Limits::new());

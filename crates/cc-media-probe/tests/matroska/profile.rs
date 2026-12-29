@@ -45,7 +45,7 @@ fn probed(document: &str, kind: Option<u64>, codec: &str, extra: Vec<Element>) -
 /// revision 311).
 #[test]
 fn the_profile_holds_a_track_to_its_type_alone() {
-  for kind in 1..=40 {
+  for kind in 0..=40 {
     let is_outside = !matches!(kind, 1 | 2 | 17 | 33);
     for (document, warned) in [("webm", is_outside), ("matroska", false)] {
       let report = probe_bytes(&built(document, Some(kind), None, Vec::new())).unwrap();
@@ -111,8 +111,9 @@ fn the_profile_holds_each_codec_to_its_track_type() {
     ("D_WEBVTT/METADATA", 33),
   ];
   for (codec, own) in types {
-    // Types 3 and 32 are data as type 33 is, and 99 is in no registry.
-    for kind in [1, 2, 3, 17, 18, 32, 33, 99] {
+    // Types 3 and 32 are data as type 33 is, 99 is in no registry, and no track can have 0 (the review of plan revision
+    // 313).
+    for kind in [0, 1, 2, 3, 17, 18, 32, 33, 99] {
       let report = probed("webm", Some(kind), codec, Vec::new());
       assert_eq!(warns(&report, PROFILE), kind != own, "{codec} of type {kind}");
       details(&report);

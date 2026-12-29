@@ -20,8 +20,8 @@
 use super::schema::constants::{ATTACHMENTS, CUES, SEEK_HEAD};
 use crate::completeness::Part;
 use crate::constants::{
-  BEYOND_EXACT_RANGE_CODE, INVALID_VALUE_CODE, MISSING_ELEMENT_CODE, REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE,
-  TRAILING_DATA_CODE,
+  AUDIO_TRACK, BEYOND_EXACT_RANGE_CODE, MISSING_ELEMENT_CODE, REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE,
+  SUBTITLE_TRACK, TRAILING_DATA_CODE, VIDEO_TRACK,
 };
 
 /// Code for the unused candidates in detection rank (API section 5.1).
@@ -86,15 +86,6 @@ pub(super) const IDENTITIES: [u32; 4] = [TRACK_NUMBER, TRACK_UNIQUE_IDENTIFIER, 
 pub(super) const CODEC_NAME: u32 = 0x25_8688;
 /// codec private element.
 pub(super) const CODEC_PRIVATE: u32 = 0x63A2;
-/// `TrackType` values (RFC 9559 section 5.1.4.1.3).
-pub(super) const VIDEO_TRACK: u64 = 1;
-pub(super) const AUDIO_TRACK: u64 = 2;
-pub(super) const SUBTITLE_TRACK: u64 = 17;
-/// Buttons `TrackType` (RFC 9559 section 5.1.4.1.3).
-pub(super) const BUTTONS_TRACK: u64 = 18;
-
-/// Other defined `TrackType` values (RFC 9559 section 5.1.4.1.3, Table 2).
-pub(super) const DATA_TRACKS: [u64; 4] = [3, 16, 32, 33];
 /// `TrackType` of WebVTT descriptions and metadata (WebM Container Guidelines, "Storing WebVTT data in a WebM Track").
 const METADATA_TRACK: u64 = 33;
 /// The codecs of WebM, by `CodecID`, each with the `TrackType` of its tracks (WebM Container Guidelines, "Video Codec",
@@ -120,8 +111,6 @@ pub(super) const SHARE_OF_PADDING: u64 = 16;
 pub(super) const BOUNDED: [u32; 3] = [SEEK_HEAD, ATTACHMENTS, CUES];
 /// The limits of the storage, by which a field of a copy can be refused: the working memory and the retained data.
 pub(super) const STORAGE_LIMITS: usize = 2;
-/// Malformed text (RFC 8794 section 7.5).
-pub(super) const UNDECODED_MESSAGE: &str = "the stored text is not valid UTF-8";
 
 /// An element breaks the structural rules of its parent.
 pub(super) const DAMAGE_NOTICE: (&str, &str) = (
@@ -142,8 +131,6 @@ pub(super) const VERSION_NOTICE: (&str, &str) = (
   "matroska.element_version",
   "the document version does not allow this element",
 );
-/// An element has an invalid value.
-pub(super) const VALUE_NOTICE: (&str, &str) = (INVALID_VALUE_CODE, "an element has an invalid value");
 /// The document uses an element, a codec or a track type outside the WebM profile.
 pub(super) const PROFILE_NOTICE: (&str, &str) = (
   "matroska.webm_profile",

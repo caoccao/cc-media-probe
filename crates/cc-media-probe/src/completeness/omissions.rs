@@ -185,6 +185,8 @@ impl Finder {
 pub(crate) struct Lacking {
   /// The streams that lack an identity, each for a reason that names it: damage or a limit of the storage.
   pub(crate) streams: usize,
+  /// Those that store one with a value that it cannot have, each for a reason of damage which names it.
+  pub(crate) damaged: usize,
   /// Those whose protection an unread structure left open, each for a reason of that kind which names it.
   pub(crate) unread: usize,
   /// What else is missing, each for a reason that names no stream.
@@ -234,6 +236,7 @@ pub(crate) fn omitted_at_least<'report>(completeness: &'report Completeness, sta
     .saturating_add(stated.reasons.len())
     .saturating_add(unnamed.len())
     .saturating_add(of_streams)
+    .saturating_add(stated.lacking.damaged)
     .saturating_add(stated.lacking.unread);
   let alone = widen(alone).saturating_add(stated.counted.headers);
   if stated.lacking.streams >= of_discovery {

@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-// Commands, files and messages of the package-contents check.
+// Commands, files and messages of the package-contents check, and the format of a package's archive.
 
 /** Lists the files of a package without packaging it; uncommitted changes are allowed, since the check runs before
  * a commit. */
@@ -33,6 +33,33 @@ export const COPIED_FILES = [
   { copy: ['crates', 'cc-media-probe', 'LICENSE-WHATWG'], original: ['LICENSE-WHATWG'] },
   { copy: ['crates', 'cc-media-probe-cli', 'LICENSE'], original: ['LICENSE'] },
 ];
+/** The directory of the build output in which Cargo leaves the archives of packages. */
+export const ARCHIVE_DIRECTORY = 'package';
+/** The extension of a package's archive. */
+export const ARCHIVE_EXTENSION = '.crate';
+/** The directory of the build output in which the packages are unpacked. */
+export const UNPACKED_DIRECTORY = 'unpacked';
+/** Removes a directory with everything in it, or nothing where there is none, and tries again where the system still
+ * holds a file of it, as Windows can behind a program that has just ended. */
+export const REMOVAL = { recursive: true, force: true, maxRetries: 5 };
+/** The bytes of a block of an archive: a header is one, and the data of an entry fills whole ones. */
+export const ARCHIVE_BLOCK = 512;
+/** Where an entry's header has the name of its file. */
+export const ARCHIVE_NAME = { start: 0, length: 100 };
+/** Where an entry's header has the size of its data, in octal digits. */
+export const ARCHIVE_SIZE = { start: 124, length: 12 };
+/** Where an entry's header has its type. */
+export const ARCHIVE_TYPE = { start: 156, length: 1 };
+/** The base of the numbers in a header. */
+export const ARCHIVE_NUMBER_BASE = 8;
+/** The types of a regular file, the older one a NUL character. */
+export const FILE_TYPES = ['0', '\0'];
+/** The type of an entry whose data are the name of the file behind it. */
+export const LONG_NAME_TYPE = 'L';
+/** Separates the components of a name in an archive. */
+export const ARCHIVE_NAME_SEPARATOR = '/';
+/** An entry that is neither a file nor a file's name. */
+export const UNKNOWN_ENTRY = 'an entry of the package is no regular file';
 /** `cargo package --list` failed. */
 export const LISTING_FAILED = 'cargo package --list failed';
 /** A file in the package that is not expected. */

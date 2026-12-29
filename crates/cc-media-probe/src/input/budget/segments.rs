@@ -234,9 +234,11 @@ mod tests {
   use std::mem::size_of;
 
   use super::{Cursor, Segments};
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  use crate::Limit;
+  use crate::Limits;
   use crate::input::budget::constants::{MINIMUM_CAPACITY, SEGMENT_LENGTH};
   use crate::input::{Budget, Room};
-  use crate::{Limit, Limits};
 
   /// Bytes of optional memory that a source gives back.
   struct Optional(u64);
@@ -252,6 +254,7 @@ mod tests {
     u64::try_from(count).unwrap()
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[test]
   fn keeps_items_in_segments_charged_before_they_are_reserved_and_never_moved() {
     let segment = widened(SEGMENT_LENGTH * size_of::<u64>());
@@ -283,6 +286,7 @@ mod tests {
     assert_eq!(budget.working_memory(), 0);
   }
 
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[test]
   fn finds_each_item_of_many_segments_and_none_between_them() {
     let mut budget = Budget::new(&Limits::new());
@@ -302,6 +306,7 @@ mod tests {
   /// The review of plan revision 115 read the segments of items given up held: the items kept move toward the start,
   /// in order, the segments left empty are released, the list of them too once no item is left, and a push goes on
   /// after the last item kept.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[test]
   fn keeps_the_items_accepted_toward_the_start_and_releases_the_segments_left_empty() {
     let segment = widened(SEGMENT_LENGTH * size_of::<u64>());

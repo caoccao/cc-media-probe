@@ -69,6 +69,7 @@ import {
   WITHOUT_ZLIB_STEP,
 } from './messages.ts';
 import { checkNodeVersion } from './node-version.ts';
+import { compilePackagedTests } from './packages/packaged-tests.ts';
 import { checkPackages } from './packages/packages.ts';
 import { verifyPureRust } from './pure-rust/pure-rust.ts';
 import { repositoryFiles } from './repository-files.ts';
@@ -175,10 +176,14 @@ function fuzzWorkspace(root: string): boolean {
   );
 }
 
-/** Checks that the published crates compile as their users build them, without the repository marker. */
+/** Checks that the published crates compile as their users build them, without the repository marker, and so do the
+ * tests that the library's package ships. */
 function publishedBuilds(root: string): boolean {
-  const output = [OUTPUT_OPTION, join(root, ...PUBLISHED_OUTPUT)];
-  return PUBLISHED_BUILDS.every((build) => runCommand(CARGO, [...build, ...output], root));
+  const output = join(root, ...PUBLISHED_OUTPUT);
+  return (
+    PUBLISHED_BUILDS.every((build) => runCommand(CARGO, [...build, OUTPUT_OPTION, output], root)) &&
+    compilePackagedTests(root, output)
+  );
 }
 
 /** The scripts' test files, as file-system paths. */

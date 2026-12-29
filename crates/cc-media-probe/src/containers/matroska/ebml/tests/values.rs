@@ -53,6 +53,47 @@ fn reads_integers_of_at_most_eight_bytes() {
   assert_eq!(value(0x75A2, &[0; 9]), Err(ValueFault::Length));
 }
 
+/// Each fault names the rule of the element that it is of, for the warning, which names the element itself (the
+/// review of plan revision 313).
+#[test]
+fn names_the_rule_that_a_value_breaks() {
+  let printable = "the text must hold printable ASCII alone";
+  let length = "the data must have the length that the specification gives the element";
+  let range = "the value must be one that the specification allows the element";
+  let integer = "an integer must have at most 8 bytes";
+  for (identifier, name, data, expected) in [
+    (0xD7, "TrackNumber", &[0][..], "the value must not be 0"),
+    (0xD7, "TrackNumber", &[0; 9], integer),
+    (0x75A2, "DiscardPadding", &[0; 9], integer),
+    (0x4461, "DateUTC", &[0; 4], "a date must have 0 or 8 bytes"),
+    (
+      0x4489,
+      "Duration",
+      &[0; 3],
+      "a floating-point number must have 0, 4 or 8 bytes",
+    ),
+    (0x4489, "Duration", &[0; 4], "the value must be a finite number above 0"),
+    (0x73A4, "SegmentUUID", &[0; 16], "at least one bit must be set"),
+    (0x73A4, "SegmentUUID", &[1; 15], length),
+    (0x53AB, "SeekID", &[1; 5], length),
+    (0x4282, "DocType", &[], "the value must not be empty"),
+    (0x4282, "DocType", b"\x07", printable),
+    (0x86, "CodecID", b"\x7F", printable),
+    (0x7BA9, "Title", b"\xFF", "the stored text is not valid UTF-8"),
+    // From 1 to 8, and 1 alone.
+    (0x42F3, "EBMLMaxSizeLength", &[9], range),
+    (0x42F7, "EBMLReadVersion", &[2], range),
+  ] {
+    let definition = row(identifier);
+    let fault = value(identifier, data).unwrap_err();
+    let rule = fault.broken_rule(definition, Standing::Present);
+    assert_eq!((definition.name, rule), (name, expected), "{data:x?}");
+  }
+  // Version 2 had a `StereoMode` of 0 to 3 alone.
+  let fault = read_value(row(0x53B8), Standing::Legacy, &[4]).unwrap_err();
+  assert_eq!(fault.broken_rule(row(0x53B8), Standing::Legacy), range);
+}
+
 #[test]
 fn reads_a_date_of_eight_bytes_or_none() {
   assert_eq!(value(0x4461, &[]), Ok(Value::Signed(0)));
