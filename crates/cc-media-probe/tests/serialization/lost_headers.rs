@@ -56,7 +56,7 @@ fn every_reason() -> [Value; 3] {
 /// `first`, beside the retained data exhausted and each limit that a header state or a reason names, which stopped the
 /// headers.
 fn report(streams: &[Value; 2], kept: &[Value], first: &Value, omitted: &str) -> Value {
-  let mut report = report_of("matroska", &[&streams[0], &streams[1]]);
+  let mut report = report_of("ogg", &[&streams[0], &streams[1]]);
   let named: Vec<&Value> = streams
     .iter()
     .map(|stream| &stream["header_status"])

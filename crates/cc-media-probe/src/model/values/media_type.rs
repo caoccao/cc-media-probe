@@ -38,6 +38,11 @@ pub struct MediaType(String);
 crate::form::text_form!(MediaType);
 
 impl MediaType {
+  /// A registered or profile media type derived from the stream inventory.
+  pub(crate) fn derived(text: &'static str) -> Self {
+    Self(text.to_owned())
+  }
+
   /// The media type as text. `Display` writes the same text.
   ///
   /// ```

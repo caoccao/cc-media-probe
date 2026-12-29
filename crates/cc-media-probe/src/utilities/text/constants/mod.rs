@@ -20,13 +20,13 @@
 //! only the formats that decode text use. The marks of UTF-8 and UTF-16 and the width of a UTF-16 code unit are
 //! compiled in every build, since detection's text rules read them (plan Phase 3, task 18).
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod findings;
 mod marks;
 mod units;
 
+pub(crate) use findings::NOT_DECODED_CODE;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use findings::{ENCODING_ASSUMED_CODE, ENCODING_UNSUPPORTED_CODE, NOT_DECODED_CODE, UTF8};
+pub(crate) use findings::{ENCODING_ASSUMED_CODE, ENCODING_UNSUPPORTED_CODE, UTF8};
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use marks::BYTE_ORDER_MARKS;
 pub(crate) use marks::{UTF8_BYTE_ORDER_MARK, UTF16_BIG_ENDIAN_BYTE_ORDER_MARK, UTF16_LITTLE_ENDIAN_BYTE_ORDER_MARK};

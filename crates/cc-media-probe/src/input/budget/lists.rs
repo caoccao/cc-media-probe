@@ -29,7 +29,6 @@ use crate::utilities::widen;
 
 /// The entries of a list that the report could not keep: the limit that refused the list, and their number.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) struct Unlisted {
   /// The limit that refused the list: the working memory where the allocator refused it, or the retained data
   /// where it could not hold the room beyond the entries that the allocator handed out.
@@ -44,7 +43,6 @@ impl Budget {
   /// section 7.5 asks of a reservation refused after its charge fit. Every entry of a report is owned, so `Entry` is
   /// `'static`, which lets the unit tests name the lists that the allocator is taken to refuse: each that would
   /// allocate, since an empty list allocates nothing, as the review of plan Phase 3, task 9, found.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn try_list<Entry: 'static>(&mut self, count: usize) -> Result<Vec<Entry>, Limit> {
     #[cfg(test)]
     if bytes_of::<Entry>(count) > 0 && self.refuses_lists_of::<Entry>() {
@@ -58,9 +56,19 @@ impl Budget {
     Ok(list)
   }
 
+  /// Makes room for one more entry in `list`, one of the few entries that a report's fixed parts give, such as the
+  /// links of a segment: its entries move into a list of exactly one more, which the entry's own charge pays for.
+  pub(crate) fn try_lengthen<Entry: 'static>(&mut self, list: &mut Vec<Entry>) -> Result<(), Limit> {
+    let count = list.len();
+    let mut longer = self.try_list(count.saturating_add(1))?;
+    longer.append(list);
+    let shorter = std::mem::replace(list, longer);
+    self.drop_list(shorter, count);
+    Ok(())
+  }
+
   /// Drops a list reserved for `count` entries that the report does not keep after all, and returns the charge of
   /// the room beyond them.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn drop_list<Entry>(&mut self, list: Vec<Entry>, count: usize) {
     self.release_retained(bytes_of::<Entry>(list.capacity().saturating_sub(count)));
     drop(list);
@@ -68,7 +76,6 @@ impl Budget {
 
   /// The entries that `entry` makes of `items`, each charged at what `charge` gives, in a list reserved at exactly
   /// their number; or, where it cannot be reserved, none of them, as `unlisted` says.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn listed<Item, Entry: 'static>(
     &mut self,
     items: impl ExactSizeIterator<Item = Item>,
@@ -86,7 +93,6 @@ impl Budget {
 
   /// Gives up `items`, which a list that `limit` refused would have held: each item's charge, which `charge` gives,
   /// is returned and the limit is marked exhausted, since it kept them from being stored.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn unlisted<Item>(
     &mut self,
     items: impl ExactSizeIterator<Item = Item>,
@@ -118,6 +124,14 @@ mod tests {
     let one: Vec<u8> = budget.try_list(1).unwrap();
     assert_eq!(one.capacity(), 1);
     budget.drop_list(one, 1);
+    // A list that grows by one entry at a time has room for no more, and what it holds moves with it.
+    let mut few = Vec::new();
+    for entry in [1_u8, 2, 3] {
+      budget.try_lengthen(&mut few).unwrap();
+      few.push(entry);
+      assert_eq!(few.capacity(), few.len());
+    }
+    assert_eq!((few, budget.usage().retained_data()), (vec![1, 2, 3], 30));
     // A list that the allocator refuses names the working memory, and its entries' charges are returned.
     let refused = budget.try_list::<u64>(usize::MAX).unwrap_err();
     assert_eq!(refused, Limit::WorkingMemory);

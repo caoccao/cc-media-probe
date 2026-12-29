@@ -1,0 +1,174 @@
+/*
+* Copyright (c) 2026-2027. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! What a report that is read says of a `TrackEntry` that the probe did not read whole (API section 11.4; JSON guide
+//! section 8). The header of its stream has the cause, since nothing of a codec is told by an entry cut short, and
+//! discovery has it for the stream. What the probe did not read can declare a protection, so nothing says that there is
+//! none (RFC 9559 section 5.1.4.1.31). The review of plan revision 310 read reports whose streams had none proven all
+//! the same.
+//!
+//! In this version every such state of a header tells of the entry, since no header of a codec is read yet. So a reason
+//! of discovery that says that an entry was cut short is that of its header too. The review of plan revision 311 read
+//! one beside a header that named an unknown codec, which a whole entry alone gives.
+
+use std::collections::HashSet;
+
+use super::discovery::{has_diagnostic, names_the_storage, reasons_of_discovery, takes_a_part};
+use super::{MatroskaDetails, MatroskaTrackDetails};
+use crate::completeness::{HeaderState, PartReason, Reason, ReasonKind};
+use crate::constants::MISSING_ELEMENT_CODE;
+use crate::{MediaReport, Stream};
+
+/// Whether only an entry that was not read whole has the reason: neither damage, which an entry can store, nor a limit
+/// of the storage, which can have refused one field.
+fn cuts_an_entry(reason: &Reason) -> bool {
+  match reason.kind() {
+    ReasonKind::TruncatedInput | ReasonKind::RangeUnavailable | ReasonKind::SourceFailed => true,
+    ReasonKind::LimitExhausted => !names_the_storage(reason),
+    _ => false,
+  }
+}
+
+/// The reasons of discovery that tell of an entry cut short, each with its stream.
+fn cut_entries(report: &MediaReport) -> impl Iterator<Item = (usize, &Reason)> {
+  let reasons = reasons_of_discovery(report).filter(|reason| cuts_an_entry(reason.reason()));
+  reasons.filter_map(|reason| Some((reason.stream()?, reason.reason())))
+}
+
+/// The streams whose entry has a structure that this version does not read, by what discovery gives, or one that only a
+/// newer version knows.
+fn unread_entries(report: &MediaReport) -> HashSet<usize> {
+  let is_meant = |own: &Reason| own.kind() == &ReasonKind::UnsupportedStructure || own.is_of_a_newer_kind();
+  let reasons = reasons_of_discovery(report).filter(|reason| is_meant(reason.reason()));
+  reasons.filter_map(PartReason::stream).collect()
+}
+
+/// What the header of a stream says of its entry.
+pub(super) struct Told<'report> {
+  /// The stream.
+  pub(super) index: usize,
+  /// What the entry lacks its codec for, or what cut it short.
+  pub(super) cause: &'report Reason,
+  /// Whether it was cut short, by that cause.
+  is_cut: bool,
+}
+
+impl MatroskaDetails {
+  /// What the headers say of the entries, those that fall short for a reason of the entry.
+  pub(super) fn told_by_headers<'report>(&self, report: &'report MediaReport) -> impl Iterator<Item = Told<'report>> {
+    // A whole entry can lack its codec for damage, of which a warning tells.
+    let record = report.completeness().record();
+    let can_lack_a_codec = record.omitted_diagnostics() > 0 || has_diagnostic(report, MISSING_ELEMENT_CODE);
+    // Encodings alone leave the protection of a whole entry open, for which every reason that was not omitted stands.
+    let has_every_reason = record.omitted_reasons() == 0;
+    let unread = unread_entries(report);
+    let told_by = move |(track, stream): (&MatroskaTrackDetails, &'report Stream)| {
+      let status = stream.header_status();
+      let falls_short = matches!(
+        status.state(),
+        HeaderState::Malformed | HeaderState::NotFoundWithinBudget | HeaderState::NotAttempted
+      );
+      let cause = status.reason().filter(|_| falls_short)?;
+      let is_damage = cause.kind() == &ReasonKind::DamagedStructure;
+      let is_of_an_entry = is_damage || names_the_storage(cause) || cuts_an_entry(cause);
+      let index = stream.index();
+      let is_left_open = is_open(stream) && has_every_reason && !unread.contains(&index);
+      let has_its_codec = track.codec_identifier.is_some() || (is_damage && !can_lack_a_codec);
+      let is_cut = cuts_an_entry(cause) || has_its_codec || is_left_open;
+      is_of_an_entry.then_some(Told { index, cause, is_cut })
+    };
+    self.tracks().iter().zip(report.streams()).filter_map(told_by)
+  }
+
+  /// What cut entries short by what discovery or a header says, each with its stream.
+  fn cut_short<'report>(&self, report: &'report MediaReport) -> impl Iterator<Item = (usize, &'report Reason)> {
+    let headers = self.told_by_headers(report).filter(|told| told.is_cut);
+    headers.map(|told| (told.index, told.cause)).chain(cut_entries(report))
+  }
+
+  /// Whether each stream whose entry was cut short has a protection that was not examined in full, and a header with
+  /// what discovery says that cut it, and whether the entry in which the walk ended is the last one.
+  pub(super) fn has_its_cut_entries(&self, report: &MediaReport) -> bool {
+    let cut: HashSet<usize> = self.cut_short(report).map(|(index, _)| index).collect();
+    let mut streams = report.streams().iter();
+    let mut entries = cut_entries(report);
+    let last = report.streams().last().map(Stream::index);
+    streams.all(|stream| !cut.contains(&stream.index()) || is_open(stream))
+      && self.last_entries(report).all(|(index, _)| Some(index) == last)
+      && entries.all(|(index, cause)| {
+        report
+          .stream(index)
+          .is_none_or(|stream| is_header_cut_by(stream, cause))
+      })
+  }
+
+  /// What ended the walk inside an entry, with the stream of that entry. Damage ends the entry alone.
+  fn last_entries<'report>(&self, report: &'report MediaReport) -> impl Iterator<Item = (usize, &'report Reason)> {
+    let entries = self.cut_short(report);
+    entries.filter(|(_, cause)| cause.kind() != &ReasonKind::DamagedStructure)
+  }
+
+  /// The causes of that, of each of which discovery has a reason without a stream beside that of the stream.
+  pub(super) fn ends_in_an_entry<'report>(
+    &self,
+    report: &'report MediaReport,
+  ) -> impl Iterator<Item = &'report Reason> {
+    self.last_entries(report).map(|(_, cause)| cause)
+  }
+
+  /// How many tracks lack something of their entry for a reason which neither discovery nor their header gives. The
+  /// first count is of those without a `TrackNumber`, a `TrackUID` or a `CodecID`, each of which an entry has (RFC 9559
+  /// section 5.1.4.1), for one that took a part of the input. The second is of those whose protection is not settled,
+  /// for a structure that this version does not read: the encodings (API section 6.3), since only an entry that was cut
+  /// short leaves it open otherwise, of which the header tells. So the two are never one reason.
+  pub(super) fn unexplained_tracks(&self, report: &MediaReport) -> (usize, usize) {
+    let told: HashSet<usize> = self.told_by_headers(report).map(|told| told.index).collect();
+    let unread: HashSet<usize> = told.union(&unread_entries(report)).copied().collect();
+    let that_take = reasons_of_discovery(report).filter(|reason| takes_a_part(reason.reason()));
+    let taken: HashSet<usize> = that_take.filter_map(PartReason::stream).chain(told).collect();
+    let lacks_an_identity = |track: &&MatroskaTrackDetails| {
+      track.track_number.is_none() || track.track_unique_identifier.is_none() || track.codec_identifier.is_none()
+    };
+    let without_an_identity = self.tracks().iter().filter(lacks_an_identity);
+    let left_open = report.streams().iter().filter(|stream| is_open(stream));
+    (
+      without_an_identity
+        .filter(|track| !taken.contains(&track.stream_index))
+        .count(),
+      left_open
+        .filter(|stream| !unread.contains(&stream.index()) && !is_of_a_newer_state(stream))
+        .count(),
+    )
+  }
+}
+
+/// Whether the state of the stream's header is one of a newer version, which only that version knows.
+fn is_of_a_newer_state(stream: &Stream) -> bool {
+  matches!(stream.header_status().state(), HeaderState::Unrecognized(_))
+}
+
+/// Whether the header of the stream fell short for `cause`, or for what only a newer version knows.
+fn is_header_cut_by(stream: &Stream, cause: &Reason) -> bool {
+  let own = stream.header_status().reason();
+  is_of_a_newer_state(stream) || own.is_some_and(|own| own.is_newer() || own.same_apart_from_detail(cause))
+}
+
+/// Whether a part of what can declare the stream's protection was not examined.
+fn is_open(stream: &Stream) -> bool {
+  let protection = stream.protection();
+  protection.is_some_and(|protection| !protection.is_fully_examined())
+}

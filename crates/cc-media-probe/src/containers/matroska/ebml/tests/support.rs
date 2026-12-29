@@ -113,7 +113,30 @@ fn broken(navigator: &Navigator) -> impl Iterator<Item = String> {
 /// ended. `passed` are the elements that it passes over unread. An element whose data the input ends inside is cut,
 /// read or not: it gives no value and no checksum (the review of plan revision 294), and the elements around it end
 /// there too, none of them whole (that of revision 295, where a cut `Void` had closed its header as a whole one).
+///
+/// It is the same whether a header comes at once or in the pieces that the navigator asks for, as the walk of a file
+/// reads it. The review of plan revision 310 found an ID that ended an element at once alone.
 pub(super) fn outline_passing(bytes: &[u8], limits: &Limits, passed: &[u32]) -> Vec<String> {
+  let [whole, asked] = [false, true].map(|as_asked| outline_fed(bytes, limits, passed, as_asked));
+  assert_eq!(whole, asked);
+  whole
+}
+
+/// What `navigator` makes of `header`, given at once or in the pieces that it asks for.
+fn take(navigator: &mut Navigator, budget: &mut Budget, header: &[u8], as_asked: bool) -> Result<Step, Limit> {
+  let mut given = if as_asked { 1 } else { header.len() };
+  loop {
+    match navigator.take(budget, &header[..given])? {
+      Step::Short(least) if given < header.len() => {
+        assert!(least > given);
+        given = least.min(header.len());
+      }
+      step => return Ok(step),
+    }
+  }
+}
+
+fn outline_fed(bytes: &[u8], limits: &Limits, passed: &[u32], as_asked: bool) -> Vec<String> {
   let mut budget = Budget::new(limits);
   let mut navigator = Navigator::new(0);
   let at = |start: u64, end: u64| {
@@ -146,7 +169,7 @@ pub(super) fn outline_passing(bytes: &[u8], limits: &Limits, passed: &[u32]) -> 
       if navigator.is_cut() { "cut" } else { "end" }.clone_into(&mut end);
       continue;
     }
-    let Ok(step) = navigator.take(&mut budget, header) else {
+    let Ok(step) = take(&mut navigator, &mut budget, header, as_asked) else {
       assert!(budget.exhausted().contains(&Limit::WorkUnits));
       "worked".clone_into(&mut end);
       navigator.stop();
@@ -200,6 +223,9 @@ pub(super) fn outline_passing(bytes: &[u8], limits: &Limits, passed: &[u32]) -> 
       Step::Damaged(damaged) => {
         let parent = damaged.left.map_or_else(|| "nothing".to_owned(), name);
         found.push(format!("!{:?} {parent}", damaged.damage));
+        if let Some(end) = damaged.end {
+          navigator.observe(damaged.position, at(damaged.position, end));
+        }
       }
     }
   }

@@ -236,7 +236,7 @@ fn a_bare_error_record_reads_the_version_of_its_partial_report_first_too() {
   }
   let report_members = members_of(&crate::fixtures::partial_report("1.0"));
   let members = with_member(
-    &with_member(&record.members, "format", "\"matroska\"", 0),
+    &with_member(&record.members, "format", "\"ogg\"", 0),
     "partial_report",
     &text_of(&report_members, Some((9, "1.0"))),
     0,

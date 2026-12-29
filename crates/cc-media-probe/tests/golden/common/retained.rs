@@ -31,6 +31,10 @@ use cc_media_probe::{Error, MediaReport, Stream};
 
 /// The stated charge of a stream entry.
 const STREAM_CHARGE: u64 = 3_328;
+/// One separate track detail in the segment.
+const MATROSKA_TRACK_CHARGE: u64 = 128;
+/// One family identifier in the segment.
+const MATROSKA_FAMILY_CHARGE: u64 = 64;
 /// The stated charge of a raw codec identifier.
 const RAW_CODEC_IDENTIFIER_CHARGE: u64 = 64;
 /// The stated charge of a tag set.
@@ -116,10 +120,67 @@ fn paths(sources: &[SourceEntry]) -> u64 {
   sum(each)
 }
 
+/// The copies of the variable fields in the typed details (API section 11.4).
+fn segment_data(segment: &cc_media_probe::details::MatroskaDetails) -> u64 {
+  let undecoded = |value: &cc_media_probe::model::UndecodedText| {
+    sum([
+      UNDECODED_TEXT_CHARGE,
+      u64::try_from(value.data().len()).unwrap_or(u64::MAX),
+    ])
+  };
+  let texts = [
+    segment.undecoded_title(),
+    segment.undecoded_muxing_application(),
+    segment.undecoded_writing_application(),
+  ];
+  let information = [
+    segment.title(),
+    segment.muxing_application(),
+    segment.writing_application(),
+  ];
+  let links = [segment.previous_segment(), segment.next_segment()]
+    .into_iter()
+    .flatten();
+  let identifiers = segment
+    .segment_families()
+    .iter()
+    .chain(segment.segment_unique_identifier());
+  let tracks = segment.tracks().iter().map(|track| {
+    sum([
+      MATROSKA_TRACK_CHARGE,
+      track.track_number().map_or(0, |number| length(&number.to_string())),
+      track
+        .track_unique_identifier()
+        .map_or(0, |unique| length(unique.as_str())),
+      track.codec_identifier().map_or(0, length),
+      track.codec_name().map_or(0, length),
+      track.undecoded_codec_name().map_or(0, undecoded),
+    ])
+  });
+  sum([
+    sum(information.into_iter().flatten().map(length)),
+    sum(texts.into_iter().flatten().map(undecoded)),
+    sum(segment.segment_families().iter().map(|_| MATROSKA_FAMILY_CHARGE)),
+    sum(identifiers.map(|unique| length(unique.as_str()))),
+    sum(links.map(|link| {
+      sum([
+        link.filename().map_or(0, length),
+        link.undecoded_filename().map_or(0, undecoded),
+        link.unique_identifier().map_or(0, |unique| length(unique.as_str())),
+      ])
+    })),
+    sum(tracks),
+    sum(segment.further_segments().iter().map(|_| 128)),
+  ])
+}
+
 /// The charge of the format's details: the exact values with their strings and inputs, and the toy format's titles
 /// that are not UTF-8, each an undecoded text with the offset of its element and its bytes.
 fn details(details: Option<&FormatDetails>) -> Result<u64, String> {
   let undecoded = match details {
+    Some(FormatDetails::Matroska(segment) | FormatDetails::WebM(segment)) => {
+      return Ok(sum([segment_data(segment), exact_values(details)]));
+    }
     Some(FormatDetails::Toy(toy)) => toy.undecoded_titles(),
     _ => &[],
   };

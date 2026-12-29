@@ -113,7 +113,6 @@ impl Disposition {
   }
 }
 
-#[cfg(any(test, fuzzing, cc_media_probe_repository))]
 impl Disposition {
   /// A disposition that states nothing.
   pub(crate) fn unstated() -> Disposition {

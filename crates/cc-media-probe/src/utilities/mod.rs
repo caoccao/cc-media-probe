@@ -50,36 +50,22 @@
 
 pub(crate) mod ac3;
 pub(crate) mod av1;
+mod bit_order;
 mod constants;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod crc32;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod decimal;
 pub(crate) mod dts;
 pub(crate) mod ebml;
 mod exact_float;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod exact_fraction;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod four_character_code;
 mod greatest_common_divisor;
-#[cfg(any(
-  feature = "serde",
-  fuzzing,
-  cc_media_probe_repository,
-  unix,
-  windows,
-  target_os = "wasi",
-  target_os = "hermit",
-  target_os = "solid_asp3",
-  target_os = "xous"
-))]
 mod hexadecimal;
 mod id3v2_skip;
 #[cfg(all(feature = "zlib", any(fuzzing, cc_media_probe_repository)))]
 mod inflate;
 pub(crate) mod mpeg_audio;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod natural;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod readers;
@@ -87,18 +73,21 @@ mod text;
 pub(crate) mod truehd;
 mod widths;
 
+pub(crate) use bit_order::BitOrder;
+pub(crate) use crc32::{Crc32, EBML_CRC};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use crc32::{Crc32, Crc32Parameters, EBML_CRC, FFV1_CRC, OGG_CRC};
+pub(crate) use crc32::{Crc32Parameters, FFV1_CRC, OGG_CRC};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use decimal::{decimal, decimal_length};
+pub(crate) use decimal::decimal;
+pub(crate) use decimal::decimal_length;
 pub(crate) use exact_float::{signed_to_float, unsigned_to_float};
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use exact_fraction::ExactFraction;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use four_character_code::FourCharacterCode;
 pub(crate) use greatest_common_divisor::greatest_common_divisor;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) use hexadecimal::{decode_bytes, encode_bytes};
+pub(crate) use hexadecimal::decode_bytes;
+pub(crate) use hexadecimal::encode_bytes;
 #[cfg(any(
   feature = "serde",
   unix,
@@ -114,21 +103,22 @@ pub(crate) use id3v2_skip::{ID3V2_HEADER_LENGTH, Id3v2Header};
 pub(crate) use id3v2_skip::{Id3v2Ending, LeadingId3v2, id3v2_ending, leading_id3v2};
 #[cfg(all(feature = "zlib", any(fuzzing, cc_media_probe_repository)))]
 pub(crate) use inflate::{Inflater, Inflation, ZLIB_HEADER_LENGTH};
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use natural::EXACT_DIGITS_BOUND_BITS;
+pub(crate) use natural::LimbSource;
 pub(crate) use natural::Natural;
 #[cfg(feature = "serde")]
 pub(crate) use natural::Uncounted;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use natural::{EXACT_DIGITS_BOUND_BITS, LimbSource};
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use readers::{
-  BitOrder, BitReader, BitRemainder, ByteReader, FOUR_CHARACTER_CODE_LENGTH, FieldOrder, FixedPoint,
-  LeastSignificantFirst, MAXIMUM_LEADING_ZERO_BITS, MostSignificantFirst, ReadError,
+  BitReader, BitRemainder, ByteReader, FOUR_CHARACTER_CODE_LENGTH, FieldOrder, FixedPoint, LeastSignificantFirst,
+  MAXIMUM_LEADING_ZERO_BITS, MostSignificantFirst, ReadError,
 };
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use text::{Decoding, TextFinding, decode_text, decode_undeclared};
 pub(crate) use text::{
-  UTF8_BYTE_ORDER_MARK, UTF16_BIG_ENDIAN_BYTE_ORDER_MARK, UTF16_LITTLE_ENDIAN_BYTE_ORDER_MARK, UTF16_UNIT_LENGTH,
+  NOT_DECODED_CODE, UTF8_BYTE_ORDER_MARK, UTF16_BIG_ENDIAN_BYTE_ORDER_MARK, UTF16_LITTLE_ENDIAN_BYTE_ORDER_MARK,
+  UTF16_UNIT_LENGTH,
 };
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use text::{byte_order_mark, decodes};

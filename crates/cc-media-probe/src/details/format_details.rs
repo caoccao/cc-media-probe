@@ -46,6 +46,10 @@ details_enumeration! {
   /// }
   /// ```
   FormatDetails {
+    /// Matroska (RFC 9559).
+    Matroska(crate::details::MatroskaDetails) => crate::format::MATROSKA_NAME; shared,
+    /// WebM (WebM Container Guidelines).
+    WebM(crate::details::MatroskaDetails) => crate::format::WEBM_NAME; shared,
     /// The details of the toy format of this project's tests (`docs/design/toy-format.md`), compiled only in
     /// repository builds and for fuzzing, so that no published build has it (plan section 7.2).
     #[doc(hidden)]
@@ -55,6 +59,66 @@ details_enumeration! {
 
 #[cfg(feature = "serde")]
 impl FormatDetails {
+  /// Whether the details may stand beside the other members of `report`, which a probe fills from the same bytes.
+  pub(crate) fn matches_report(&self, report: &crate::MediaReport) -> bool {
+    let matches_the_rest = match self {
+      Self::Matroska(segment) | Self::WebM(segment) => segment.matches_report(report),
+      Self::Unrecognized(_) => !Self::belong_to(report.format()),
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
+      Self::Toy(_) => true,
+    };
+    self.fits(Some(report.format())) && self.matches_streams(report.streams()) && matches_the_rest
+  }
+
+  /// The reasons that discovery has by what these details and the other parts of `report` say, and that it does not
+  /// give.
+  pub(crate) fn untold<'report>(
+    &'report self,
+    report: &'report crate::MediaReport,
+  ) -> Vec<crate::completeness::StatedReason<'report>> {
+    match self {
+      Self::Matroska(segment) | Self::WebM(segment) => segment.untold(report),
+      _ => Vec::new(),
+    }
+  }
+
+  /// What `report`, which these details stand in, lacks for a reason of discovery that it does not give.
+  pub(crate) fn lacking(&self, report: &crate::MediaReport) -> crate::completeness::Lacking {
+    match self {
+      Self::Matroska(segment) | Self::WebM(segment) => segment.lacking(report),
+      _ => crate::completeness::Lacking::default(),
+    }
+  }
+
+  /// Whether every report of `format` has details of a kind that this version knows, since a probe that names the
+  /// format gives them, whatever a limit refuses. Without them nothing would hold the rest of the report to its file
+  /// (the review of plan revision 308). Each phase that adds a kind names its formats here.
+  pub(crate) fn belong_to(format: &crate::Format) -> bool {
+    matches!(format, crate::Format::Matroska | crate::Format::WebM)
+  }
+
+  /// Each Matroska track names the corresponding stream. Observations before the inventory have none.
+  pub(crate) fn matches_streams(&self, streams: &[crate::Stream]) -> bool {
+    match self {
+      Self::Matroska(segment) | Self::WebM(segment) => {
+        segment.tracks().len() == streams.len()
+          && segment.tracks().iter().zip(streams).all(|(track, stream)| {
+            let identifiers = stream
+              .codec()
+              .raw_identifiers()
+              .iter()
+              .filter(|raw| raw.namespace() == &crate::model::CodecNamespace::MatroskaCodecIdentifier)
+              .map(crate::model::RawCodecIdentifier::value);
+            identifiers.eq(track.codec_identifier())
+              && track.stream_index() == stream.index()
+              && track.track_unique_identifier() == stream.unique_identifier()
+              && track.track_number.as_ref() == stream.native_identifier()
+          })
+      }
+      _ => true,
+    }
+  }
+
   /// Whether the details may stand beside `format`, the format of their report or of the error that observed them:
   /// a known kind only beside a format whose details it holds, so never beside no format, while a kind or a format
   /// of a newer version is not checked, as the second review of plan Phase 3, task 6, asked, which read an AVI report
@@ -62,6 +126,8 @@ impl FormatDetails {
   pub(crate) fn fits(&self, format: Option<&crate::Format>) -> bool {
     use crate::Format;
     let known = match self {
+      FormatDetails::Matroska(_) => matches!(format, Some(Format::Matroska)),
+      FormatDetails::WebM(_) => matches!(format, Some(Format::WebM)),
       #[cfg(any(fuzzing, cc_media_probe_repository))]
       FormatDetails::Toy(_) => matches!(format, Some(Format::Toy)),
       FormatDetails::Unrecognized(_) => true,
@@ -77,8 +143,8 @@ mod tests {
 
   #[test]
   fn a_newer_kind_lists_no_values() {
-    let details = FormatDetails::Unrecognized(UnrecognizedDetails::sample("matroska"));
-    assert_eq!(details.as_str(), "matroska");
+    let details = FormatDetails::Unrecognized(UnrecognizedDetails::sample("future_container"));
+    assert_eq!(details.as_str(), "future_container");
     assert_eq!(details.conflicts(), []);
     assert_eq!(details.observed_lower_bounds(), []);
     assert_eq!(details.exact_values(), []);

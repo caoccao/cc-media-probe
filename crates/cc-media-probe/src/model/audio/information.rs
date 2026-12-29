@@ -101,6 +101,28 @@ form_record! {
 }
 
 impl AudioInformation {
+  /// An entry whose kind is known before its properties have been read.
+  pub(crate) fn unstated() -> Self {
+    Self {
+      sample_rate: None,
+      sample_rate_provenance: None,
+      output_sample_rate: None,
+      output_sample_rate_provenance: None,
+      channel_count: None,
+      channel_count_provenance: None,
+      channel_layout: None,
+      channel_layout_provenance: None,
+      bit_depth: None,
+      bit_depth_provenance: None,
+      sample_format: None,
+      encoder_delay: None,
+      encoder_delay_provenance: None,
+      padding: None,
+      padding_provenance: None,
+      immersive: None,
+    }
+  }
+
   /// The sample rate, in hertz.
   #[must_use]
   pub fn sample_rate(&self) -> Option<Rational> {

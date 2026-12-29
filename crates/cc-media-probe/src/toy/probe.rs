@@ -65,11 +65,7 @@ pub(crate) async fn probe<Source: InternalSource>(
     Ok(Ok(first_element)) => first_element,
     // Bytes that rule the toy format out are the detection inventory's to judge, under the same budget.
     Ok(Err(Rejection::Unknown)) => {
-      return Err(
-        prober
-          .probe_inventory(source, path, &mut walk.budget, &mut detection)
-          .await,
-      );
+      return Box::pin(prober.probe_inventory(source, path, &mut walk.budget, &mut detection)).await;
     }
     Ok(Err(rejection)) => {
       source.release(&mut walk.budget);
@@ -98,7 +94,7 @@ pub(crate) async fn probe<Source: InternalSource>(
       let record = error_record(walk);
       Established::Observed {
         format: Format::Toy,
-        observations,
+        observations: Box::new(observations),
         usage: walk.budget.usage(),
         record,
       }

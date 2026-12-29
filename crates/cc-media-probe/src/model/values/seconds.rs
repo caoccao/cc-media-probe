@@ -58,7 +58,6 @@ impl Seconds {
 
   /// The seconds of this rational, as the serialized form gives them, or as a conversion of a stored time gives them
   /// (plan Phase 3, task 10).
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn from_rational(rational: Rational) -> Seconds {
     Seconds(rational)
   }

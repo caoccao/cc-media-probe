@@ -63,6 +63,19 @@ form_record! {
 }
 
 impl SubtitleInformation {
+  /// An entry whose kind is known before its properties have been read.
+  pub(crate) fn unstated() -> Self {
+    let (canvas_size, canvas_size_provenance) = (None, None);
+    Self {
+      subtitle_kind: None,
+      text_encoding: None,
+      canvas_size,
+      canvas_size_provenance,
+      event_count: None,
+      time_range: None,
+    }
+  }
+
   /// Whether the events are text or pictures.
   #[must_use]
   pub fn subtitle_kind(&self) -> Option<&SubtitleKind> {

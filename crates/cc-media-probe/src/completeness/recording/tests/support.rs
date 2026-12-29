@@ -137,10 +137,11 @@ pub(super) fn record_reads_back(record: &LimitRecord) {
   let _ = record;
 }
 
-/// A report of `streams` beside `completeness`, read back through the strict reader with `serde`.
+/// A report of `streams` beside `completeness`, of a format whose reports need no details of their own, read back
+/// through the strict reader with `serde`.
 pub(super) fn full_report(streams: Vec<Stream>, completeness: Completeness) -> MediaReport {
   let report = MediaReport::new(ReportContents {
-    format: Format::Matroska,
+    format: Format::Ogg,
     size: None,
     streams,
     tag_sets: Vec::new(),

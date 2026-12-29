@@ -290,7 +290,7 @@ fn what_the_other_form_lacks_is_a_reason_of_the_part_that_holds_it() {
     let beside = json!({ "part": "companions", "stream": 0, "source_identifier": "1", "reason": cause });
     // That of a track that holds both forms in the probed file, which discovery holds, as a later sample description.
     let within = json!({ "part": "discovery", "stream": 0, "reason": cause });
-    let track = report_with("matroska", &header("vobsub", &parsed(), &index_members()));
+    let track = report_with("ogg", &header("vobsub", &parsed(), &index_members()));
     for report in [
       falling_short(index_with_its_data_file(&parsed()), "cut_short", &beside),
       falling_short(track, "incomplete", &within),
@@ -367,7 +367,7 @@ fn a_header_that_the_report_could_not_keep_leaves_no_later_form_either() {
   assert!(reads_stream(&without(lost, "codec_details")));
   // As a second reason beside the limit that had cut the header, which only the report tells.
   let cut = header("dvb_subtitle", &short("work_units"), &services);
-  let mut report = report_with("matroska", &cut);
+  let mut report = report_with("ogg", &cut);
   let work = headers(0, &exhausted("work_units"));
   report["completeness"]["record"]["exhausted"] = json!(["retained_data", "work_units"]);
   report["completeness"]["record"]["first_stopped"] = json!([
@@ -380,7 +380,7 @@ fn a_header_that_the_report_could_not_keep_leaves_no_later_form_either() {
   report["streams"][0] = without(cut.clone(), "codec_details");
   read(&report).expect("the stream without its details");
   // The work units alone leave what the container states.
-  let mut kept = report_with("matroska", &cut);
+  let mut kept = report_with("ogg", &cut);
   kept["completeness"]["record"]["exhausted"] = json!(["work_units"]);
   kept["completeness"]["record"]["first_stopped"] = json!([{ "limit": "work_units", "part": "headers" }]);
   read(&kept).expect("the services beside a header that the work units cut");

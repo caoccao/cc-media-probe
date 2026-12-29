@@ -17,6 +17,8 @@
 
 //! The blocking methods of `Prober` (`api.md` sections 4.1 and 4.2), with the signatures of the functions at the
 //! crate root. Every reader and source is taken by value, and so is a mutable reference to one (C-RW-VALUE).
+//! Borrow caller inputs through their traits below the cache and window. Each blocking adapter compiles
+//! one copy of the walk. Only actual reads, seeks and length queries use dynamic dispatch.
 
 use std::fs::File;
 use std::io::{Read, Seek};
@@ -25,6 +27,11 @@ use std::path::Path;
 use super::{Prober, connect};
 use crate::source::PositionalSource;
 use crate::{Detection, Error, MediaReport};
+
+/// A blocking reader's two traits, borrowed as one object.
+trait SeekableReader: Read + Seek {}
+
+impl<Reader: Read + Seek> SeekableReader for Reader {}
 
 impl Prober {
   /// Probes the file at `path`, and opens no other file (R18). Its final component is the file-name hint unless
@@ -35,8 +42,8 @@ impl Prober {
   /// An ending of the ordered procedure of `api.md` section 5.1 without a report: `SourceFailed` for a file that
   /// cannot be opened or a source that fails, `UnknownFormat`, `FormatNotDetermined`, `UnsupportedFormat`,
   /// `FeatureDisabled` or `NoStreamInventory`. A failure leaves detection's outcome standing where
-  /// [`SourceFailed`](crate::ErrorKind::SourceFailed) says. Until plan Phase 5 adds the walk of a first format, a
-  /// format that detection identifies gives `UnsupportedFormat`.
+  /// [`SourceFailed`](crate::ErrorKind::SourceFailed) says. A recognized format without a walker gives
+  /// `UnsupportedFormat`.
   ///
   /// ```no_run
   /// # fn main() -> Result<(), cc_media_probe::Error> {
@@ -58,8 +65,8 @@ impl Prober {
   /// # Errors
   ///
   /// As [`Prober::probe_file`], with `SourceFailed` for a reader that fails.
-  pub fn probe_reader<Reader: Read + Seek>(&self, reader: Reader) -> Result<MediaReport, Error> {
-    self.run_blocking(connect::seekable(reader), None)
+  pub fn probe_reader<Reader: Read + Seek>(&self, mut reader: Reader) -> Result<MediaReport, Error> {
+    self.run_blocking(connect::seekable(&mut reader as &mut dyn SeekableReader), None)
   }
 
   /// Probes a forward-only reader, such as standard input, from where it stands, through the sliding window of
@@ -68,8 +75,8 @@ impl Prober {
   /// # Errors
   ///
   /// As [`Prober::probe_file`], with `SourceFailed` for a reader that fails.
-  pub fn probe_stream<Reader: Read>(&self, reader: Reader) -> Result<MediaReport, Error> {
-    self.run_blocking(connect::forward(reader), None)
+  pub fn probe_stream<Reader: Read>(&self, mut reader: Reader) -> Result<MediaReport, Error> {
+    self.run_blocking(connect::forward(&mut reader as &mut dyn Read), None)
   }
 
   /// Probes bytes in memory, from their position 0. The report owns copies of what it keeps.
@@ -87,8 +94,8 @@ impl Prober {
   ///
   /// As [`Prober::probe_file`], with `SourceFailed` for a source that fails, in a read or in `length()`, with an
   /// error other than `ErrorKind::Interrupted`, which keeps that error as its cause.
-  pub fn probe_source<Source: PositionalSource>(&self, source: Source) -> Result<MediaReport, Error> {
-    self.run_blocking(connect::positional(source), None)
+  pub fn probe_source<Source: PositionalSource>(&self, mut source: Source) -> Result<MediaReport, Error> {
+    self.run_blocking(connect::positional(&mut source as &mut dyn PositionalSource), None)
   }
 
   /// Detects the format of the file at `path`, whose final component is the file-name hint unless the builder
@@ -120,8 +127,8 @@ impl Prober {
   ///
   /// `SourceFailed` for a reader that fails, and nothing else.
   /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
-  pub fn detect_reader<Reader: Read + Seek>(&self, reader: Reader) -> Result<Detection, Error> {
-    self.run_blocking(connect::seekable(reader), None)
+  pub fn detect_reader<Reader: Read + Seek>(&self, mut reader: Reader) -> Result<Detection, Error> {
+    self.run_blocking(connect::seekable(&mut reader as &mut dyn SeekableReader), None)
   }
 
   /// Detects the format of a forward-only reader, from where it stands, reading only the pinned prefix. Pass
@@ -131,8 +138,8 @@ impl Prober {
   ///
   /// `SourceFailed` for a reader that fails, and nothing else.
   /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
-  pub fn detect_stream<Reader: Read>(&self, reader: Reader) -> Result<Detection, Error> {
-    self.run_blocking(connect::forward(reader), None)
+  pub fn detect_stream<Reader: Read>(&self, mut reader: Reader) -> Result<Detection, Error> {
+    self.run_blocking(connect::forward(&mut reader as &mut dyn Read), None)
   }
 
   /// Detects the format of bytes in memory.
@@ -161,8 +168,8 @@ impl Prober {
   ///
   /// `SourceFailed` for a source that fails, and nothing else.
   /// A failure leaves detection's outcome standing where [`SourceFailed`](crate::ErrorKind::SourceFailed) says.
-  pub fn detect_source<Source: PositionalSource>(&self, source: Source) -> Result<Detection, Error> {
-    self.run_blocking(connect::positional(source), None)
+  pub fn detect_source<Source: PositionalSource>(&self, mut source: Source) -> Result<Detection, Error> {
+    self.run_blocking(connect::positional(&mut source as &mut dyn PositionalSource), None)
   }
 }
 

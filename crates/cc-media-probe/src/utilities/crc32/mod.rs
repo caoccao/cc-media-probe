@@ -29,5 +29,8 @@ mod constants;
 mod parameters;
 
 pub(crate) use checksum::Crc32;
-pub(crate) use constants::{EBML_CRC, FFV1_CRC, OGG_CRC};
+pub(crate) use constants::EBML_CRC;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use constants::{FFV1_CRC, OGG_CRC};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use parameters::Crc32Parameters;

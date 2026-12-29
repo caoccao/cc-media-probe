@@ -284,7 +284,6 @@ impl Reason {
   }
 
   /// The same reason with `detail`, whose text it takes over rather than copies (plan section 7.5, "Changing owner").
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn detailed(self, detail: Option<String>) -> Reason {
     Reason { detail, ..self }
   }

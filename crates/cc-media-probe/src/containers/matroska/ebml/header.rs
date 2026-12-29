@@ -18,7 +18,9 @@
 //! The header of an element, its ID and its size (RFC 8794, sections 5 and 6, with errata 7189 and 7191, which RFC
 //! 9559, section 4.2, takes in: 0x80 is an ID).
 
+use super::constants::ROOT_ELEMENTS;
 use crate::utilities::ebml::{LONGEST_ELEMENT_IDENTIFIER, LONGEST_ELEMENT_SIZE, integer_length, value_bits};
+use crate::utilities::widen;
 
 /// Why the bytes at a position are no element that can stand there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,23 +68,68 @@ pub(crate) fn big_endian(bytes: &[u8]) -> u64 {
   })
 }
 
+/// The bytes of an Element ID with its marker, of the `number` that holds it.
+fn written(number: &[u8; LONGEST_ELEMENT_IDENTIFIER]) -> &[u8] {
+  let ahead = number.iter().take_while(|byte| **byte == 0).count();
+  number.get(ahead..).unwrap_or_default()
+}
+
+/// Whether an element that can stand at the root of a document can start with `bytes`, which end inside its header.
+pub(super) fn can_start_at_root(bytes: &[u8]) -> bool {
+  let can_be = |identifier: &u32| ElementHeader::can_start(*identifier, bytes);
+  ROOT_ELEMENTS.iter().any(can_be)
+}
+
 impl ElementHeader {
+  /// Whether `identifier`, a number, is an Element ID with its marker.
+  pub(crate) fn is_identifier(identifier: u32) -> bool {
+    let number = identifier.to_be_bytes();
+    let own = written(&number);
+    ElementHeader::read_identifier(own) == Ok((identifier, own.len()))
+  }
+
+  /// Whether an element of `identifier` can start with `bytes`, which can end inside its header, inside the ID too.
+  pub(crate) fn can_start(identifier: u32, bytes: &[u8]) -> bool {
+    let number = identifier.to_be_bytes();
+    written(&number).iter().zip(bytes).all(|(own, byte)| own == byte)
+  }
+
+  /// The ID of the element that starts with `bytes`, which can end inside its header, and the bytes that this header
+  /// takes at the least: all of them where it was read whole, and else those up to where it goes on or is damaged. No
+  /// other element starts in them. Absent where the bytes hold no whole ID.
+  pub(crate) fn begin(bytes: &[u8]) -> Option<(u32, usize)> {
+    let (identifier, length) = ElementHeader::read_identifier(bytes).ok()?;
+    let least = match ElementHeader::read(bytes) {
+      Ok(header) => header.length,
+      Err(HeaderStop::Short(least)) => least,
+      // The first byte of the size is none.
+      Err(HeaderStop::Damaged(_)) => length.saturating_add(1),
+    };
+    Some((identifier, least))
+  }
+
+  /// Where the element ends whose header starts at `position`, absent where its size is unknown or leads past the
+  /// largest offset.
+  pub(crate) fn end(&self, position: u64) -> Option<u64> {
+    position.checked_add(widen(self.length))?.checked_add(self.size?)
+  }
+
   /// The Element ID that `bytes` begin with, with its marker, and its length. It says what element starts there,
   /// whether or not the size behind it was read.
   ///
   /// # Errors
   ///
-  /// The least length that the header has where the bytes end inside the ID, or how the ID is damaged.
+  /// The length of the ID where the bytes end inside it, or how the ID is damaged. The ID alone says what ends ahead of
+  /// it, so it is asked for by itself, whether or not a size fits behind it (the review of plan revision 310).
   pub(crate) fn read_identifier(bytes: &[u8]) -> Result<(u32, usize), HeaderStop> {
     let first = bytes.first().ok_or(HeaderStop::Short(1))?;
     let identifier_length = integer_length(*first);
     if identifier_length > LONGEST_ELEMENT_IDENTIFIER {
       return Err(HeaderStop::Damaged(Damage::Identifier));
     }
-    let with_a_size = identifier_length.saturating_add(1);
     let identifier = bytes
       .get(..identifier_length)
-      .ok_or(HeaderStop::Short(with_a_size))
+      .ok_or(HeaderStop::Short(identifier_length))
       .map(big_endian)?;
     let every_bit = value_bits(identifier_length);
     let value = identifier & every_bit;

@@ -49,7 +49,6 @@ impl fmt::Display for DiagnosticCode {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl DiagnosticCode {
   /// The code `code`, a dotted name of a constants module.
   pub(crate) fn new(code: &str) -> DiagnosticCode {

@@ -1,5 +1,5 @@
 movie.mkv
-  format       Matroska
+  format       Ogg
   media type   video/matroska
   duration     00:01:30.000
   size         12345678 bytes

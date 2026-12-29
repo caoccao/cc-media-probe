@@ -1,5 +1,5 @@
 estimated.mkv
-  format       Matroska
+  format       Ogg
   media type   unknown
   duration     unknown, estimated 100:00:00.500 (constant_bit_rate_over_size)
   size         unknown
@@ -11,7 +11,7 @@ estimated.mkv
   complete     yes
 
 long.mkv
-  format       Matroska
+  format       Ogg
   media type   unknown
   duration     100:00:00.000
   size         unknown

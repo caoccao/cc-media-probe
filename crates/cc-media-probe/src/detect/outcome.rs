@@ -16,9 +16,8 @@
 */
 //! What detection gives its callers (`api.md` sections 5.1 and 8; `docs/design/detection.md` sections 5.5, 5.6 and
 //! 10): the `Detection` of `detect_*`, and the error that ends a probe at detection and the validation checks of its
-//! candidates (`procedure.rs`). No format of this build has a walker yet (plan Phase 3, task 18), so a probe that uses
-//! a candidate ends with `UnsupportedFormat` naming it, beside the candidates and the entries that wait that a
-//! report's diagnostic will list, as the maintainer chose before the task's fourth part; a detect-only entry or the
+//! candidates (`procedure.rs`). Matroska and WebM proceed to a shared walker after validation.
+//! Other validated formats end with `UnsupportedFormat` and the candidates considered. A detect-only entry or the
 //! RIFF family ends with `UnsupportedFormat` too, or with `FormatNotDetermined` beside an entry with a check that
 //! waits; an ambiguous detection whose candidates no check validated ends with `FormatNotDetermined`, or with
 //! `UnknownFormat` carrying them where every check rejected its own; too few bytes end with `FormatNotDetermined` and
@@ -116,13 +115,37 @@ fn checks_of(listed: &[Listed], budget: &mut Budget, detection: &mut Shortfalls)
   listed.iter().map(check).collect()
 }
 
+/// What a format inherits from detection, including any source failure survived during the checks.
+pub(crate) struct Selected {
+  pub(crate) format: Format,
+  pub(crate) pending: Option<crate::input::Failure>,
+  pub(crate) candidates: Vec<CandidateCheck>,
+}
+
+impl Probed {
+  /// Starts a container walk only for a candidate selected by the procedure. Carry over the checks and any
+  /// failure survived by detection so that the walk never asks a failed input for more data.
+  pub(crate) fn walker(&mut self, budget: &mut Budget, shortfalls: &mut Shortfalls) -> Option<Selected> {
+    if let Probed::Checked(Ending::Uses(named, listing), pending) = self
+      && matches!(named.format(), Format::Matroska | Format::WebM)
+    {
+      return Some(Selected {
+        format: named.format(),
+        pending: pending.take(),
+        candidates: checks_of(listing.as_slice(), budget, shortfalls),
+      });
+    }
+    None
+  }
+}
+
 /// The error that ends a probe whose detection gave `probed`, with `hints`, under `budget`, with the record of
 /// `detection`, what detection recorded, which a cause that stopped it joins. A read that failed during a check ends
 /// with the source's failure after the causes of the checks that finished, which stay first (plan Phase 3, task 13).
 pub(crate) fn probe_ending(probed: Probed, hints: &Hints, budget: &mut Budget, detection: &mut Shortfalls) -> Error {
   match probed {
     Probed::Detected(classified) => detected_ending(classified, hints, budget, detection),
-    Probed::Checked(ending) => checked_ending(&ending, budget, detection),
+    Probed::Checked(ending, _) => checked_ending(&ending, budget, detection),
     Probed::Failed(failure, procedure) => {
       if let Some(procedure) = procedure {
         checks_of(procedure.settled().as_slice(), budget, detection);

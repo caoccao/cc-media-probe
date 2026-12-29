@@ -47,7 +47,10 @@ mod ways;
 #[cfg(feature = "serde")]
 pub(crate) use agreement::{Shortfall, shortfalls};
 #[cfg(feature = "serde")]
-pub(crate) use constants::{COMPANION_LOOKUP_MESSAGE, NAME_UNAVAILABLE, SOURCE_FAILED, STORAGE_LIMITS};
+pub(crate) use constants::{
+  COMPANION_LOOKUP_MESSAGE, DAMAGED_STRUCTURE, END_NOT_OBSERVED, FURTHER_SEGMENTS, NAME_UNAVAILABLE, SOURCE_FAILED,
+  STORAGE_LIMITS, TRUNCATED_INPUT,
+};
 #[cfg(feature = "serde")]
 pub(crate) use endings::Requested;
 pub use feature::Feature;
@@ -57,8 +60,9 @@ pub use header_status::HeaderStatus;
 pub(crate) use lookup::{fell_short_for, last_request, lasting_causes, lookup_agrees, tells_of_a_request};
 #[cfg(feature = "serde")]
 pub(crate) use omissions::{
-  Finder, Stated, StatedReason, can_have_refused, headers_of_the_unrequested, lookup_off, of_the_unrequested,
-  omitted_at_least, stands_for_an_unrequested, stated_reasons_not_kept, tells_of_a_reference, unrequested_not_given,
+  Finder, Lacking, Missing, Stated, StatedReason, can_have_refused, headers_of_the_unrequested, lookup_off,
+  of_the_unrequested, omitted_at_least, stands_for_an_unrequested, stated_reasons_not_kept, stores,
+  unrequested_not_given,
 };
 #[cfg(feature = "serde")]
 pub(crate) use order::{Counted, Course, Evidence, Streams, Tries};
@@ -70,12 +74,10 @@ pub use reason::Reason;
 pub use reason_kind::ReasonKind;
 pub use record::LimitRecord;
 pub(crate) use record::Omitted;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use recording::Baseline;
 pub(crate) use recording::{Shortfalls, insufficient_reason};
 pub use statuses::{CompanionStatus, DetectionStatus, DiscoveryStatus, HeadersStatus, SectionStatus, TimingStatus};
 pub use summary::Completeness;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use summary::Statuses;
 #[cfg(feature = "serde")]
 pub(crate) use ways::Way;

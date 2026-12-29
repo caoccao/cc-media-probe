@@ -1,0 +1,180 @@
+/*
+* Copyright (c) 2026-2027. caoccao.com Sam Cao
+* All rights reserved.
+
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+
+* http://www.apache.org/licenses/LICENSE-2.0
+
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+//! What a report that is read says of its first segment beside the segment's details (JSON guide section 8). Each of
+//! these stands in two places of a report, which a probe fills from one element, so a report whose places differ is
+//! none that a probe wrote (the reviews of plan revisions 307 and 308). `timing` holds the quantities to theirs. A
+//! status, a state, a kind or a width of a newer version is not checked.
+
+use super::MatroskaDetails;
+use super::constants::STEREOSCOPIC_VIDEO;
+use super::discovery::{missed_the_end, recovered};
+use super::timing::SegmentSize;
+use crate::completeness::{
+  HeaderState, Identification, Lacking, Missing, Part, Reason, ReasonKind, SectionStatus, stores,
+};
+use crate::constants::{MATROSKA_AUDIO, MATROSKA_VIDEO, WEB_AUDIO, WEB_VIDEO};
+use crate::format::WEBM_NAME;
+use crate::model::{ExternalReference, MediaType, ReferenceKind, ReferenceRole};
+use crate::{Codec, Limit, MediaReport, StreamKind};
+
+impl MatroskaDetails {
+  /// Whether the report's own fields can stand beside these details.
+  pub(in crate::details) fn matches_report(&self, report: &MediaReport) -> bool {
+    let length = self.input_length(report);
+    let Some(size) = self.segment_size(report) else {
+      return false;
+    };
+    self.has_its_codecs(report)
+      && self.has_its_cut_entries(report)
+      && self.has_its_links(report)
+      && self.has_its_size()
+      && (length.is_none() || !missed_the_end(report))
+      // Only damage right in the segment has the probe ask the index, and it can have hidden tags.
+      && !(recovered(report) && report.completeness().tags() == &SectionStatus::Complete)
+      && self.has_room_for_its_documents(length)
+      && self.can_have(&size, report)
+      && report.creation_time() == self.created()
+      && self.has_its_media_type(report)
+      && self.can_lack_what_it_lacks(&size, report)
+  }
+
+  /// What the report lacks for a reason of discovery that it does not give, which reading counts among the reasons that
+  /// it omitted (`omitted_at_least`).
+  pub(in crate::details) fn lacking(&self, report: &MediaReport) -> Lacking {
+    let size = self.segment_size(report);
+    size.map_or_default(|size| self.lacks(&size, report))
+  }
+
+  /// Whether a reason of discovery can have been omitted where the report lacks something without one: discovery fell
+  /// short, whose first reason the record always has. One of the storage names a limit that stopped a part, whether or
+  /// not it was omitted (the review of plan revision 311).
+  fn can_lack_what_it_lacks(&self, size: &SegmentSize, report: &MediaReport) -> bool {
+    let record = report.completeness().record();
+    let lacks = self.lacks(size, report);
+    let can_be_omitted = record.omitted_reasons() > 0 && record.first_reason(&Part::Discovery).is_some();
+    let has_stopped = || record.stops().any(|(limit, _)| stores(limit));
+    let is_possible = !lacks.beyond.contains(&Missing::ByStorage) || has_stopped();
+    (can_be_omitted && is_possible) || (self.untold(report).is_empty() && lacks == Lacking::default())
+  }
+
+  /// The codec of a stream is what the `CodecID` of its track names, and a header state that follows from the codec
+  /// stands beside one alone.
+  fn has_its_codecs(&self, report: &MediaReport) -> bool {
+    let mut named = self.tracks().iter().zip(report.streams());
+    named.all(|(track, stream)| {
+      let status = stream.header_status();
+      let has_its_state = match (stream.codec().codec(), status.identification()) {
+        (None, None) => status.state() != &HeaderState::Parsed,
+        (None, Some(Identification::UnknownCodec | Identification::IdentificationOnly)) => false,
+        (codec, Some(Identification::UnknownCodec)) => codec == Some(&Codec::Unknown),
+        (codec, Some(Identification::PendingParser)) => codec.is_some_and(|codec| codec != &Codec::Unknown),
+        _ => true,
+      };
+      has_its_state && stream.codec().codec().is_some() == track.codec_identifier.is_some()
+    })
+  }
+
+  /// Each link has its external reference or is among those that the report counts as omitted.
+  fn has_its_links(&self, report: &MediaReport) -> bool {
+    let omitted = report.completeness().record().omitted_references();
+    let missing = self.links_without_references(report);
+    missing.is_some_and(|missing| missing <= omitted)
+  }
+
+  /// How many links have no external reference, which nothing owns, or nothing where another reference stands in its
+  /// place. The whole file refers to no other segment.
+  pub(super) fn links_without_references(&self, report: &MediaReport) -> Option<u64> {
+    let is_linked = |reference: &ExternalReference| reference.kind() == &ReferenceKind::LinkedSegment;
+    let has_no_role = |reference: &ExternalReference| reference.owner().is_none() && reference.role().is_none();
+    let mut references = report.external_references().iter();
+    if references.any(|reference| is_linked(reference) && has_no_role(reference)) {
+      return None;
+    }
+    let mut missing = 0_u64;
+    for (role, link) in [
+      (ReferenceRole::PreviousSegment, self.previous_segment()),
+      (ReferenceRole::NextSegment, self.next_segment()),
+    ] {
+      let is_own = |reference: &&ExternalReference| reference.role() == Some(&role);
+      let mut references = report.external_references().iter().filter(is_own);
+      match (link, references.next(), references.next()) {
+        (None, None, _) => {}
+        (Some(_), None, _) => missing = missing.saturating_add(1),
+        (Some(link), Some(reference), None)
+          if is_linked(reference)
+            && reference.owner().is_none()
+            && reference.identifier() == link.unique_identifier()
+            && reference.location() == link.filename() => {}
+        _ => return None,
+      }
+    }
+    Some(missing)
+  }
+
+  /// The type is one of the document's own, of video where a stream is video and of audio alone where the whole input
+  /// has nothing else (RFC 9559 section 27.18), so that no other kind, no other document and no declaration is left
+  /// open. What a missing type of audio needs is in `lacks`.
+  fn has_its_media_type(&self, report: &MediaReport) -> bool {
+    let has = |kind: &StreamKind| report.streams().iter().any(|stream| stream.kind() == kind);
+    let (has_video, is_audio) = (
+      has(&StreamKind::Video),
+      has(&StreamKind::Audio) && !has(&StreamKind::Unknown),
+    );
+    let is_web = self.document_type() == WEBM_NAME;
+    match report.media_type().map(MediaType::as_str) {
+      Some(own) if has_video && is_web => own == WEB_VIDEO,
+      Some(own) if has_video => own == MATROSKA_VIDEO || own == STEREOSCOPIC_VIDEO,
+      Some(own) => {
+        is_audio && own == if is_web { WEB_AUDIO } else { MATROSKA_AUDIO } && !self.can_lack_a_stream(report)
+      }
+      None => !has_video,
+    }
+  }
+
+  /// Whether the report says that the input can have a stream that it does not list, by a reason of discovery that it
+  /// gives or that something else in it states: the documents, the limits that stopped discovery, an entry behind which
+  /// the walk went no further, and what was omitted.
+  fn can_lack_a_stream(&self, report: &MediaReport) -> bool {
+    let record = report.completeness().record();
+    let mut stops = record.stops().filter(|(_, part)| **part == Part::Discovery);
+    record.omitted_declarations() > 0
+      || record.exhausted(&Limit::Streams)
+      || !self.further_segments().is_empty()
+      || stops.any(|(limit, _)| leaves_a_part_unread(limit))
+      || self.ends_in_an_entry(report).next().is_some()
+      || self.told(report).any(keeps_a_part_unread)
+  }
+}
+
+/// Whether the walk goes no further behind the limit. One of the storage can refuse a field of the segment alone.
+fn leaves_a_part_unread(limit: &Limit) -> bool {
+  !matches!(
+    limit,
+    Limit::WorkingMemory | Limit::RetainedData | Limit::Unrecognized(_)
+  )
+}
+
+/// Whether what a reason of discovery names kept the walk from a part of the input. Damage and a structure that this
+/// version does not read can each be that of the EBML header or of a field of the segment alone.
+fn keeps_a_part_unread(reason: &Reason) -> bool {
+  match reason.kind() {
+    ReasonKind::DamagedStructure | ReasonKind::UnsupportedStructure | ReasonKind::Unrecognized(_) => false,
+    ReasonKind::LimitExhausted => reason.limit().is_none_or(leaves_a_part_unread),
+    _ => true,
+  }
+}

@@ -24,18 +24,19 @@
 //! the normalized time is absent, and the details keep the stored count (`api.md` section 7, "Instants").
 
 use super::UtcTime;
-use super::constants::{
-  EARLIEST_UTC_SECOND, NANOSECONDS_PER_INTERVAL, NANOSECONDS_PER_SECOND, UTC_SECONDS_END, YEAR_1601_EPOCH,
-  YEAR_1904_EPOCH, YEAR_2001_EPOCH,
-};
+use super::constants::{EARLIEST_UTC_SECOND, NANOSECONDS_PER_SECOND, UTC_SECONDS_END, YEAR_2001_EPOCH};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::constants::{NANOSECONDS_PER_INTERVAL, YEAR_1601_EPOCH, YEAR_1904_EPOCH};
 
 /// The instant from which a format counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Epoch {
   /// 1601-01-01T00:00:00Z, of an ASF file's Creation Date (`microsoft-asf-specification` section 3.2).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Year1601,
   /// Midnight, Jan. 1, 1904, in UTC, of an ISO base media file's `creation_time` and `modification_time`
   /// (ISO/IEC 14496-12:2015, 8.2.2.3).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Year1904,
   /// 2001-01-01T00:00:00.000000000 UTC, of an EBML Date Element (RFC 8794 section 7.6).
   Year2001,
@@ -45,8 +46,10 @@ pub(crate) enum Epoch {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TimeUnit {
   /// Whole seconds.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Seconds,
   /// Intervals of 100 nanoseconds.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Intervals,
   /// Nanoseconds.
   Nanoseconds,
@@ -56,7 +59,9 @@ impl Epoch {
   /// The epoch in seconds from 1970-01-01T00:00:00Z.
   fn seconds_since_unix_epoch(self) -> i64 {
     match self {
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
       Epoch::Year1601 => YEAR_1601_EPOCH,
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
       Epoch::Year1904 => YEAR_1904_EPOCH,
       Epoch::Year2001 => YEAR_2001_EPOCH,
     }
@@ -67,7 +72,9 @@ impl TimeUnit {
   /// The nanoseconds of the unit.
   fn nanoseconds(self) -> i128 {
     match self {
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
       TimeUnit::Seconds => i128::from(NANOSECONDS_PER_SECOND),
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
       TimeUnit::Intervals => NANOSECONDS_PER_INTERVAL,
       TimeUnit::Nanoseconds => 1,
     }
@@ -117,6 +124,7 @@ mod tests {
     }
     assert_eq!(
       parts(UtcTime::after(
+        #[cfg(any(fuzzing, cc_media_probe_repository))]
         Epoch::Year1601,
         116_444_736_010_000_005,
         TimeUnit::Intervals

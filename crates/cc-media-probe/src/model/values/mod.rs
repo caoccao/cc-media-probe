@@ -25,7 +25,6 @@
 mod constants;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod declared_media_type;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod epoch;
 mod estimate;
 mod floating_point;
@@ -43,7 +42,6 @@ mod utc_time_form;
 #[cfg(feature = "serde")]
 mod value_form;
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use epoch::{Epoch, TimeUnit};
 pub use estimate::{Estimate, EstimateMethod};
 pub use floating_point::{FloatingPointValue, FloatingPointWidth};

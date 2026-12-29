@@ -16,13 +16,13 @@
 */
 
 //! The ordered procedure of `api.md` section 5.1 over the internal source that each entry point builds, as far as
-//! this build reaches it: detection, and the toy format's walk where the prober knows the toy format. Every entry
+//! this build reaches it: detection and the selected walk. Every entry
 //! point, blocking and async, ends here once it has its input (D8). The blocking entry points poll the probe once
 //! with a waker that does nothing, since no read of a blocking input waits; the async ones await it.
 //!
 //! Detection reads the input from plan Phase 3, task 18, with the hints of the prober: its format option, and its
 //! file-name hint or else the final component of the path of a file that the library opened (`api.md` section 4.3).
-//! No format of this build has a walker yet, so a probe ends at detection.
+//! An input without a supported walker ends at detection.
 
 use std::path::Path;
 
@@ -63,7 +63,7 @@ impl Prober {
 
   /// The probe of `source` by the detection inventory, the file at `path` where the library opened one, under `budget`,
   /// with `detection`, what the probe recorded of detection so far: detection, then the validation checks of its
-  /// candidates, and the error that ends it, since no format of this build has a walker yet. The source gives back its
+  /// candidates, and the walk of the selected format. The source gives back its
   /// buffers once detection and the checks read.
   pub(crate) async fn probe_inventory<Source: InternalSource>(
     &self,
@@ -71,11 +71,27 @@ impl Prober {
     path: Option<&Path>,
     budget: &mut Budget,
     detection: &mut Shortfalls,
-  ) -> Error {
+  ) -> Result<MediaReport, Error> {
+    use crate::containers::matroska::Walk;
     let hints = self.hints(path);
-    let probed = probe_detection(source, budget, &hints).await;
-    source.release(budget);
-    probe_ending(probed, &hints, budget, detection)
+    let mut probed = probe_detection(source, budget, &hints).await;
+    let mut walk = Walk::new(self);
+    if let Some(selected) = probed.walker(budget, &mut walk.shortfalls) {
+      source.end_detection();
+      walk
+        .probe(
+          source,
+          path,
+          budget,
+          selected.format,
+          selected.pending,
+          &selected.candidates,
+        )
+        .await
+    } else {
+      source.release(budget);
+      Err(probe_ending(probed, &hints, budget, detection))
+    }
   }
 
   /// The detection of `source` by the detection inventory, the file at `path` where the library opened one, under
@@ -110,8 +126,8 @@ pub(crate) trait Ending: Sized {
   ) -> Result<Self, Error>;
 }
 
-/// The probe of `source`: the toy format's, where the prober knows it, and otherwise detection, whose outcome ends the
-/// probe, since no format of this build has a walker yet.
+/// The probe of `source`: the toy format's, where the prober knows it, and otherwise the detection inventory and the
+/// selected container walk.
 impl Ending for MediaReport {
   async fn run<Source: InternalSource>(
     prober: &Prober,
@@ -124,7 +140,7 @@ impl Ending for MediaReport {
     }
     let mut budget = Budget::new(prober.limits());
     let mut detection = Shortfalls::of_detection(Requests::of(prober));
-    Err(prober.probe_inventory(source, path, &mut budget, &mut detection).await)
+    Box::pin(prober.probe_inventory(source, path, &mut budget, &mut detection)).await
   }
 }
 

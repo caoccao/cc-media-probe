@@ -73,6 +73,7 @@ pub(crate) enum Meaning<Code> {
   /// the configuration reports it: object type 0x40 by the audio object type of its `AudioSpecificConfig`, the XML
   /// subtitle sample entry `stpp` by its namespace field (the maintainer's choice at the review of plan Phase 4, task
   /// 2), and the text entries `stxt` and `sbtt` by their `mime_format` (their choice at its second review).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Configuration,
 }
 
@@ -108,6 +109,7 @@ impl<Code> Entry<Code> {
   }
 
   /// The entry of `code`, whose codec a code of `namespace` names, in a stream of any kind, identified alone.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) const fn elsewhere_identified(code: Code, namespace: CodecNamespace, source: Citation) -> Entry<Code> {
     Entry::new(
       code,
@@ -118,6 +120,7 @@ impl<Code> Entry<Code> {
 
   /// The entry of `code`, which its namespace registers for a stream of `kind`, whose codec a code of `namespace`
   /// names.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) const fn elsewhere_for(
     code: Code,
     namespace: CodecNamespace,
@@ -128,6 +131,7 @@ impl<Code> Entry<Code> {
   }
 
   /// The entry of `code`, whose codec its configuration names.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) const fn configuration(code: Code, source: Citation) -> Entry<Code> {
     Entry::new(code, Meaning::Configuration, source)
   }

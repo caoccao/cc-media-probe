@@ -28,14 +28,9 @@ Plan Phase 4, task 8, part 8b, turned both cases into tests of the H.264 details
 
 ## 3. Matroska (plan Phase 5)
 
-No test of the spike read Matroska's details. The typed part of scenario 15.10, which `api.md` keeps as an approved sketch, holds what the stub's type gave and Phase 5 adds to the shipped example, as `examples.md` section 4 says:
+Phase 5b adds the document, segment and track identity accessors of scenario 15.10 to the library. One accessor still waits for the remaining track fields.
 
-- `document_type()`, the `DocType`, always present; `writing_application()`, the `WritingApp`, optional.
-- `track(stream_index)` finds a track's details by the stream's index.
 - `flag_default()` is a stored value, `Some` with `is_stored()` true when the track entry stored the flag, `Some` with the default 1 when the entry omitted it, and `None` when the entry was cut short before the flag could be read.
-- `track_number()` and `codec_identifier()` are optional even though RFC 9559 makes `TrackNumber` and `CodecID` mandatory: EBML fixes no order among a master's children, so a cut can fall before any of them.
-
-The stub's other accessors: `document_type_version()`, `document_type_read_version()` and `timestamp_scale()`, stored values with their defaults, each absent only when the input ended before the element could be read, and `muxing_application()`.
 
 ## 4. ISO base media (plan Phase 6)
 

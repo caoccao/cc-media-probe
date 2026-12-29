@@ -71,7 +71,6 @@ impl InternalSource for Memory<'_> {
     Some(self.copy(budget, position, buffer))
   }
 
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn delivered_before(&self, position: u64) -> bool {
     position <= widen(self.bytes.len())
   }
@@ -84,7 +83,6 @@ impl InternalSource for Memory<'_> {
     Some(widen(self.bytes.len()))
   }
 
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn bytes_read(&self) -> u64 {
     self.delivered
   }

@@ -88,13 +88,6 @@ impl PartReason {
       && self.reason.same_apart_from_detail(&other.reason)
   }
 
-  /// Whether the reason says that streams may be missing from the report: one of discovery that names no stream
-  /// (`api.md` section 5.3).
-  #[cfg(feature = "serde")]
-  pub(crate) fn tells_of_missing_streams(&self) -> bool {
-    self.part == Part::Discovery && self.stream.is_none()
-  }
-
   /// Whether a companion's reason stands against the companions and names its request, as the fourth review of the
   /// third slice's first part asked, which read `companion_not_found` without a source and against the tags: every
   /// reason of a companion kind is recorded against `Part::Companions` (`api.md` section 13), against the headers of a
@@ -186,7 +179,6 @@ impl PartReason {
 
   /// The same reason with `detail`, whose text it takes over rather than copies (plan section 7.5, "Changing
   /// owner"): `None` drops the detail, as the record keeps a part's first reason (`api.md` section 5.3).
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn detailed(mut self, detail: Option<String>) -> PartReason {
     self.reason = self.reason.detailed(detail);
     self

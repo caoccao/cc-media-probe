@@ -39,7 +39,8 @@ string_enumeration! {
     Opened => OPENED_NAME,
     /// The resolver found no such source.
     NotFound => NOT_FOUND_NAME,
-    /// The resolver declined the request without opening the companion.
+    /// The built-in resolver declined before opening, or a custom resolver declined without returning a source.
+    /// Either costs one request and no opening.
     Declined => DECLINED_NAME,
     /// The built-in resolver opened the companion, then rejected it during verification.
     /// The opening counts toward the limit. The source was closed without reading any bytes.

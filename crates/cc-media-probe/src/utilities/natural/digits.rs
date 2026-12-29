@@ -18,11 +18,16 @@
 //! `DIGITS_PER_STEP` digits a step, so that each step's value fits 64 bits: 10^19 is below 2^64, so a number of n steps
 //! has at most n limbs.
 
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository, test))]
 use super::constants::{DECIMAL_RADIX, DIGITS_PER_STEP};
-use super::number::{LimbSource, Natural, split};
+use super::number::{Natural, split};
+
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository, test))]
+use super::number::LimbSource;
 
 impl Natural {
   /// The number that the canonical decimal digits `digits` spell, its limbs from `source`.
+  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository, test))]
   pub(crate) fn from_digits<Source: LimbSource>(digits: &str, source: &mut Source) -> Result<Natural, Source::Refusal> {
     let radix = u64::from(DECIMAL_RADIX);
     let mut number = Natural {

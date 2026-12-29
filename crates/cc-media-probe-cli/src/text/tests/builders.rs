@@ -63,11 +63,11 @@ pub(super) fn completeness() -> Value {
   })
 }
 
-/// A complete Matroska report without streams.
+/// A complete report without streams, of a format whose reports need no details of their own.
 pub(super) fn report() -> Value {
   json!({
     "schema_version": "1.0",
-    "format": "matroska",
+    "format": "ogg",
     "streams": [],
     "programs": [],
     "chapter_editions": [],

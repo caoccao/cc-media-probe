@@ -242,8 +242,7 @@ pub const UNKNOWN: &str = "unknown";
 /// The outcome of a container input whose bytes end while they can still begin a file of the format, detection's
 /// name for it.
 pub const INSUFFICIENT_DATA: &str = "insufficient_data";
-/// The outcome of an input that detection took for a format other than the toy format, which no walker of this build
-/// reads (`api.md` section 5.1).
+/// The outcome of an input whose detected format has no walker in this build (`api.md` section 5.1).
 pub const UNSUPPORTED_FORMAT: &str = "unsupported_format";
 /// The outcome of a walk that waited for a read, which bytes in memory never do.
 pub const PENDING: &str = "pending";

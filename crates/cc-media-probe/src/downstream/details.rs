@@ -26,7 +26,7 @@ no_exhaustive_match! {
   CodecDetails { Flac(..), Aac(..), MpegAudio(..), Ac3(..), EnhancedAc3(..), TrueHd(..), Dts(..), Ac4(..), AudioSpecificConfiguration(..), Opus(..), Vorbis(..), Alac(..), Pcm(..), Vp8(..), Vp9(..), Av1(..), ProRes(..), MotionJpeg(..), MpegVideo(..), Dv(..), Ffv1(..), H264(..), H265(..), H266(..), ThreeGppTimedText(..), WebVtt(..), VobSub(..), Pgs(..), DvbSubtitle(..), Unrecognized(..) }
   H264ParameterSetOrigin { ConfigurationRecord, Sample, ParameterSetTrack, Unrecognized(..) }
   H265ParameterSetOrigin { ConfigurationRecord, Sample, Unrecognized(..) }
-  FormatDetails { Unrecognized(..); if any(fuzzing, cc_media_probe_repository) => Toy(..) }
+  FormatDetails { Matroska(..), WebM(..), Unrecognized(..); if any(fuzzing, cc_media_probe_repository) => Toy(..) }
   ObservedValue { Count(..), Time(..), Unrecognized(..) }
 }
 
@@ -36,6 +36,10 @@ no_struct_literal! {
   ConflictingValue,
   ExactInput,
   ExactValue,
+  MatroskaDetails,
+  MatroskaTrackDetails,
+  FurtherSegment,
+  LinkedSegment,
   FlacDetails,
   AacDetails,
   MpegAudioDetails,

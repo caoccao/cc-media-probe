@@ -18,9 +18,13 @@
 //! The `CRC-32` element, the first of a master element, over everything that follows it there (RFC 8794, section
 //! 11.3.1).
 //!
-//! The walk hands over each byte that it reads, and the checksum takes in those that it covers, as the maintainer
-//! chose at plan Phase 5's first part: an element that the walk reads whole is checked without a read of its own, one
-//! of which it passed a part over is not, and a mismatch leaves the element's values standing, beside a warning.
+//! The walk hands over each byte that it reads, and the checksum takes in those that it covers. A mismatch leaves the
+//! element's values standing, beside a warning, as the maintainer chose at plan Phase 5's first part. The walk reads
+//! what it passes over in an element that it entered for the checksum alone, since the checksum decides which of two
+//! copies a report takes: the review of plan revision 308 read a corrupted `Tracks` win over an intact one behind it
+//! for a byte of padding in both. The rest of an element behind damage is read for it too, as the review of revision
+//! 309 asked, which found damage in a track to hide itself from the checksum around. What the walk passes over as a
+//! whole is not checked, such as a cluster.
 
 use super::constants::CHECKSUM_LENGTH;
 use crate::utilities::{Crc32, EBML_CRC, widen};
@@ -69,6 +73,11 @@ impl Checksum {
       self.running.update(fresh);
       self.next = self.next.saturating_add(widen(fresh.len()));
     }
+  }
+
+  /// Whether the byte at `position` is the next that it covers, so that it can still tell something.
+  pub(super) fn awaits(&self, position: u64) -> bool {
+    self.next == position
   }
 
   /// What it says of a master element that ends at `end`.

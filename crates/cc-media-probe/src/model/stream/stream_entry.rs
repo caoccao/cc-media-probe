@@ -439,8 +439,14 @@ impl Stream {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Stream {
+  /// Attach the native unique identifier and an unresolved protection when a declaration is partial.
+  pub(crate) fn with_identity(mut self, unique: Option<Identifier>, unresolved: bool) -> Self {
+    self.unique_identifier = unique;
+    self.protection = unresolved.then(Protection::unexamined);
+    self
+  }
+
   /// The stream at `index` that a declaration states, with its native identifier, kind, codec and header status,
   /// the video information that a video stream has beside its kind (`json-output.md` section 7.3), and nothing else.
   pub(crate) fn declared(
@@ -451,6 +457,8 @@ impl Stream {
     header_status: HeaderStatus,
     video: Option<VideoInformation>,
   ) -> Stream {
+    let audio = (kind == StreamKind::Audio).then(AudioInformation::unstated);
+    let subtitle = (kind == StreamKind::Subtitle).then(SubtitleInformation::unstated);
     Stream {
       index,
       native_identifier,
@@ -482,8 +490,8 @@ impl Stream {
       embedded_in: None,
       start_timecode: None,
       video,
-      audio: None,
-      subtitle: None,
+      audio,
+      subtitle,
       codec_details: None,
     }
   }

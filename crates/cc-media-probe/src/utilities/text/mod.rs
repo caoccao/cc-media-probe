@@ -44,7 +44,8 @@ mod undeclared;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use byte_order_mark::byte_order_mark;
 pub(crate) use constants::{
-  UTF8_BYTE_ORDER_MARK, UTF16_BIG_ENDIAN_BYTE_ORDER_MARK, UTF16_LITTLE_ENDIAN_BYTE_ORDER_MARK, UTF16_UNIT_LENGTH,
+  NOT_DECODED_CODE, UTF8_BYTE_ORDER_MARK, UTF16_BIG_ENDIAN_BYTE_ORDER_MARK, UTF16_LITTLE_ENDIAN_BYTE_ORDER_MARK,
+  UTF16_UNIT_LENGTH,
 };
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use decoder::decodes;

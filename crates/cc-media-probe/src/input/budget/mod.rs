@@ -24,9 +24,7 @@
 mod account;
 mod constants;
 mod growth;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod limbs;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod lists;
 mod room;
 mod segments;
@@ -34,22 +32,22 @@ mod text;
 
 pub(crate) use account::Budget;
 pub(crate) use constants::PART_REASON_CHARGE;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use constants::{
-  DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
-  REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
+  DIAGNOSTIC_CHARGE, MATROSKA_FAMILY_CHARGE, MATROSKA_TRACK_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
+  REFERENCE_CHARGE, STREAM_CHARGE, UNDECODED_TEXT_CHARGE,
 };
+pub(crate) use constants::{EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use constants::{TAG_CHARGE, TAG_SET_CHARGE};
 pub(crate) use limbs::Workspace;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use lists::Unlisted;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use room::Rooms;
 pub(crate) use room::{NoOptionalMemory, Room, Sparing};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use segments::Drain;
 pub(crate) use segments::{Cursor, Segments};
-#[cfg(all(not(windows), any(fuzzing, cc_media_probe_repository)))]
+#[cfg(not(windows))]
 pub(crate) use text::lossy_length;
 
 #[cfg(test)]

@@ -22,7 +22,6 @@ use std::fmt;
 
 use crate::constants::LARGEST_EXACT;
 use crate::form_record::form_record;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::utilities::ExactFraction;
 use crate::utilities::{greatest_common_divisor, signed_to_float, unsigned_to_float};
 
@@ -92,7 +91,6 @@ impl Rational {
 
   /// The rational of `fraction`, which is reduced, or `None` for a part beyond 2^53 - 1, whose exact value the
   /// details keep instead (R24).
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn of_fraction(fraction: &ExactFraction) -> Option<Rational> {
     let part = |part: &crate::utilities::Natural| part.to_u128().and_then(|part| u64::try_from(part).ok());
     Rational::of_reduced(

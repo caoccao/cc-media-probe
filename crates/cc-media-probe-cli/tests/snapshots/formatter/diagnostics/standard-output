@@ -1,5 +1,5 @@
 one.mkv
-  format       Matroska
+  format       Ogg
   media type   unknown
   duration     unknown
   size         unknown
@@ -13,7 +13,7 @@ one.mkv
   complete     yes
 
 three.mkv
-  format       Matroska
+  format       Ogg
   media type   unknown
   duration     unknown
   size         unknown

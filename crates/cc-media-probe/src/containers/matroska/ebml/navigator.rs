@@ -52,10 +52,11 @@ use super::checksum::{Checksum, Verdict};
 use super::constants::{CHECKSUM, CHECKSUM_LENGTH, LONGEST_HEADER, VOID};
 use super::document::{Breaches, Document};
 use super::element::{Closed, Damaged, Element, Ignored, IgnoredCause, Next, Step};
-use super::header::{Damage, ElementHeader, HeaderStop};
+use super::header::{Damage, ElementHeader, HeaderStop, can_start_at_root};
 use super::open::Open;
 use super::value::Value;
 use crate::Limit;
+use crate::containers::matroska::schema::constants::{CLUSTER, SEGMENT};
 use crate::containers::matroska::schema::{Definition, EBML_HEADER, Entry, ROOT, Standing, find};
 use crate::input::{Budget, Room};
 use crate::utilities::widen;
@@ -105,6 +106,29 @@ impl Navigator {
     self.document.version()
   }
 
+  /// Whether a checksum covers the current master. Once its first child has
+  /// been read, a later child cannot introduce one (RFC 8794 section 11.3.1).
+  pub(in crate::containers::matroska) fn checking_master(&self) -> bool {
+    self.open.last().is_some_and(|open| open.checksum.is_some())
+  }
+
+  /// Whether a checksum needs the bytes from `position` on, which the walk would pass over otherwise: one of the
+  /// elements around covers them, and none ahead of them is missing. What stands right in the `Segment` or in a cluster
+  /// is passed over whatever covers it, since that is the media (RFC 9559, section 6.2, by which a `Segment` "SHOULD
+  /// NOT" have a checksum).
+  pub(in crate::containers::matroska) fn needs(&self, position: u64) -> bool {
+    let mut checksums = self.open.iter().filter_map(|open| open.checksum.as_ref());
+    !self.is_directly_in(SEGMENT)
+      && !self.is_directly_in(CLUSTER)
+      && checksums.any(|checksum| checksum.awaits(position))
+  }
+
+  /// Whether the element with that ID is the innermost around the walk's place.
+  pub(in crate::containers::matroska) fn is_directly_in(&self, identifier: u32) -> bool {
+    let innermost = self.open.last();
+    innermost.is_some_and(|open| open.definition.identifier == identifier)
+  }
+
   /// What the documents broke, each for a warning about the whole file.
   pub(crate) fn breaches(&self) -> &Breaches {
     &self.breaches
@@ -116,7 +140,7 @@ impl Navigator {
   }
 
   /// Whether no element holds the next one.
-  fn is_at_root(&self) -> bool {
+  pub(in crate::containers::matroska) fn is_at_root(&self) -> bool {
     self.open.is_empty()
   }
 
@@ -152,6 +176,20 @@ impl Navigator {
     }
   }
 
+  /// Resume a walk that damage right in the `Segment` ended, at a checked `SeekPosition` (RFC 9559 section 6.3). The
+  /// caller has established the identifier and bounds.
+  pub(in crate::containers::matroska) fn resume_segment(
+    &mut self,
+    position: u64,
+    header: &ElementHeader,
+    bytes: &[u8],
+  ) -> Step {
+    self.position = position;
+    self.has_ended = false;
+    self.reach(position.saturating_add(widen(header.length)));
+    self.placed(header, find(header.identifier), bytes)
+  }
+
   /// Takes that the input reaches `position`, which `next` asked for or which something else tells. Where it does not,
   /// the walk ends there by `stop`.
   pub(crate) fn reach(&mut self, position: u64) {
@@ -173,9 +211,8 @@ impl Navigator {
     let bytes = bytes.get(..most).unwrap_or(bytes);
     self.reach(self.position.saturating_add(widen(bytes.len())));
     // The ID alone says what ends here, whatever follows it.
-    let entry = ElementHeader::read_identifier(bytes)
-      .ok()
-      .and_then(|(identifier, _)| find(identifier));
+    let begun = ElementHeader::begin(bytes);
+    let entry = begun.and_then(|(identifier, _)| find(identifier));
     if let Some(open) = self.open.pop_if(|open| open.ends_at(entry.as_ref())) {
       return Ok(Step::Closed(self.closed(open)));
     }
@@ -184,9 +221,13 @@ impl Navigator {
     }
     let header = match ElementHeader::read(bytes) {
       Ok(header) => header,
-      Err(HeaderStop::Short(least)) if least > most => return Ok(self.damaged(Damage::Overrun)),
+      // The first bytes can tell that nothing starts here that stands at the root, wherever the input ends.
+      Err(HeaderStop::Short(_)) if self.is_at_root() && !can_start_at_root(bytes) => {
+        return Ok(self.damaged(Damage::Root, begun));
+      }
+      Err(HeaderStop::Short(least)) if least > most => return Ok(self.damaged(Damage::Overrun, begun)),
       Err(HeaderStop::Short(least)) => return Ok(Step::Short(least)),
-      Err(HeaderStop::Damaged(damage)) => return Ok(self.damaged(damage)),
+      Err(HeaderStop::Damaged(damage)) => return Ok(self.damaged(damage, begun)),
     };
     budget.charge_work(1)?;
     Ok(self.placed(&header, entry, bytes))
@@ -201,20 +242,21 @@ impl Navigator {
       self.breaches.long_size = self.breaches.long_size.or(Some(self.position));
     }
     let data = self.position.saturating_add(widen(header.length));
+    let begun = Some((header.identifier, header.length));
     let end = match header.size.map(|size| data.checked_add(size)) {
       None => None,
       Some(Some(end)) if end <= self.bound() => Some(end),
-      Some(_) => return self.damaged(Damage::Overrun),
+      Some(_) => return self.damaged(Damage::Overrun, begun),
     };
-    self.observe(self.position, bytes.get(..header.length).unwrap_or_default());
-    let is_first = self.open.last_mut().is_some_and(Open::begin);
     let known = entry.filter(|entry| self.can_stand(entry.definition));
     if self.is_at_root() && known.is_none() && header.identifier != VOID {
-      return self.damaged(Damage::Root);
+      return self.damaged(Damage::Root, begun);
     }
     if end.is_none() && !known.is_some_and(|entry| entry.definition.can_have_unknown_size) {
-      return self.damaged(Damage::UnknownSize);
+      return self.damaged(Damage::UnknownSize, begun);
     }
+    self.observe(self.position, bytes.get(..header.length).unwrap_or_default());
+    let is_first = self.open.last_mut().is_some_and(Open::begin);
     let length = end.map(|end| end.saturating_sub(data));
     if is_first && header.identifier == CHECKSUM && length == Some(widen(CHECKSUM_LENGTH)) {
       self.position = end.unwrap_or(data);
@@ -318,10 +360,25 @@ impl Navigator {
     closed
   }
 
-  /// Passes over the rest of the innermost element of a known size, which `next` then leaves with those inside it,
-  /// whose sizes are unknown; without one, the walk is over.
-  fn damaged(&mut self, damage: Damage) -> Step {
+  /// Takes `damage` at the walk's place, past which it goes on as `leave_rest` says. `begun` is what the bytes tell of
+  /// the element that is damaged (`ElementHeader::begin`). No checksum has a byte of the rest yet, those of the damaged
+  /// header included.
+  fn damaged(&mut self, damage: Damage, begun: Option<(u32, usize)>) -> Step {
     let position = self.position;
+    let left = self.leave_rest();
+    Step::Damaged(Damaged {
+      damage,
+      position,
+      identifier: begun.map(|(identifier, _)| identifier),
+      length: begun.map_or(0, |(_, length)| length),
+      left: left.map(|(identifier, _)| identifier),
+      end: left.map(|(_, end)| end),
+    })
+  }
+
+  /// Passes over the rest of the innermost element of a known size, which `next` then leaves with those inside it,
+  /// whose sizes are unknown, and gives its ID and its end; without one, the walk is over.
+  pub(in crate::containers::matroska) fn leave_rest(&mut self) -> Option<(u32, u64)> {
     let known = self.open.iter().rposition(|open| open.end.is_some());
     let cut = self.open.get_mut(known.unwrap_or_default()..).unwrap_or_default();
     for open in cut.iter_mut() {
@@ -334,11 +391,7 @@ impl Navigator {
       Some((_, end)) => self.position = end,
       None => self.stop(),
     }
-    Step::Damaged(Damaged {
-      damage,
-      position,
-      left: left.map(|(identifier, _)| identifier),
-    })
+    left
   }
 
   /// Ends the walk where the input ended at the position that `next` named. That ends each element of unknown size (RFC

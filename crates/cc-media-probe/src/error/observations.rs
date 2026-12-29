@@ -50,6 +50,12 @@ form_record! {
 }
 
 impl Observations {
+  /// Details established before the first stream inventory.
+  pub(crate) fn with_details(mut self, details: FormatDetails) -> Self {
+    self.format_details = Some(details);
+    self
+  }
+
   /// The format's details as far as they were read.
   #[must_use]
   pub fn format_details(&self) -> Option<&FormatDetails> {
@@ -86,7 +92,12 @@ impl Observations {
       .iter()
       .flat_map(|details| crate::details::detail_owners(details.shared()))
       .any(|owner| !matches!(owner.kind(), EntityKind::Unrecognized(_)));
-    if owned {
+    if owned
+      || self
+        .format_details
+        .as_ref()
+        .is_some_and(|details| !details.matches_streams(&[]))
+    {
       return Err(super::constants::OBSERVED_OWNER_MESSAGE);
     }
     let named = self
@@ -101,10 +112,8 @@ impl Observations {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Observations {
-  /// What a probe observed before its stream inventory: its diagnostics and its source table, without format
-  /// details, which no format with a walker has before its inventory yet.
+  /// Start with the diagnostics and source table. A walker can add the format details it established.
   pub(crate) fn new(diagnostics: Vec<Diagnostic>, sources: Vec<SourceEntry>) -> Observations {
     Observations {
       format_details: None,

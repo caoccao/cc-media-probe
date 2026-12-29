@@ -53,6 +53,23 @@ form_record! {
 }
 
 impl ExactValue {
+  /// A value of the whole report beyond the range of its normalized field: a reduced fraction, or an integer without a
+  /// denominator. The caller paid for each part.
+  pub(crate) fn of_whole(
+    field: String,
+    (numerator, denominator): (String, Option<String>),
+    inputs: Vec<ExactInput>,
+  ) -> Self {
+    Self {
+      field,
+      owner: None,
+      stream: None,
+      numerator,
+      denominator,
+      inputs,
+    }
+  }
+
   /// An exact fraction belonging to a stream, computed from one stored input.
   #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn stream_fraction(index: usize, field: String, parts: (String, String), inputs: Vec<ExactInput>) -> Self {
@@ -184,7 +201,6 @@ form_record! {
 
 impl ExactInput {
   /// One named input retained for a value beyond the normalized range.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn retained(name: String, value: String) -> Self {
     Self { name, value }
   }
@@ -222,15 +238,7 @@ impl ExactValue {
       name: input.to_owned(),
       value: numerator.clone(),
     }];
-    let (field, owner, stream, denominator) = (field.to_owned(), None, None, None);
-    ExactValue {
-      field,
-      owner,
-      stream,
-      numerator,
-      denominator,
-      inputs,
-    }
+    ExactValue::of_whole(field.to_owned(), (numerator, None), inputs)
   }
 }
 

@@ -19,6 +19,7 @@
 
 use std::ops::RangeInclusive;
 
+use crate::containers::matroska::schema::constants::{EBML_HEADER, SEGMENT};
 use crate::utilities::ebml::{LONGEST_ELEMENT_IDENTIFIER, LONGEST_ELEMENT_SIZE};
 
 /// The longest header of an element: its ID and its size.
@@ -47,3 +48,6 @@ pub(crate) const CHECKSUM: u32 = 0xBF;
 pub(crate) const CHECKSUM_LENGTH: usize = 4;
 /// The Element ID of `Void` (section 11.3.2).
 pub(crate) const VOID: u32 = 0xEC;
+/// The Element IDs that can stand at the root of a document: its header, its Root Element and padding (sections 8, 11.1
+/// and 11.3.2; RFC 9559, section 5.1).
+pub(super) const ROOT_ELEMENTS: [u32; 3] = [EBML_HEADER, SEGMENT, VOID];

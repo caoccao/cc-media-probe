@@ -25,7 +25,6 @@ use std::cmp::Ordering;
 #[cfg(any(feature = "serde", test))]
 use std::convert::Infallible;
 
-#[cfg(any(fuzzing, cc_media_probe_repository, test))]
 use super::constants::LIMBS_OF_U128;
 
 /// Where the limbs of a number come from, and go back to.
@@ -91,7 +90,6 @@ impl Natural {
   }
 
   /// `value`, its limbs from `source`.
-  #[cfg(any(fuzzing, cc_media_probe_repository, test))]
   pub(crate) fn of_u128<Source: LimbSource>(value: u128, source: &mut Source) -> Result<Natural, Source::Refusal> {
     let (low, high) = split(value);
     let mut limbs = source.take(LIMBS_OF_U128)?;
@@ -128,7 +126,6 @@ impl Natural {
   }
 
   /// The number as a 128-bit integer, or `None` where it is wider.
-  #[cfg(any(fuzzing, cc_media_probe_repository, test))]
   pub(crate) fn to_u128(&self) -> Option<u128> {
     match self.limbs.as_slice() {
       [] => Some(0),

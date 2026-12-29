@@ -37,6 +37,11 @@ pub(crate) trait DetailsKind: Sized {
   /// The detail with no member read yet.
   fn unread() -> Self;
 
+  /// Checks the discriminator for detail types shared by several variants.
+  fn check_kind(&self, _kind: &str) -> Result<(), &'static str> {
+    Ok(())
+  }
+
   /// Reads `member`, one of `MEMBERS`; a member read twice is malformed.
   fn read_member<'input, Members: MapAccess<'input>>(
     &mut self,
@@ -59,6 +64,7 @@ pub(crate) fn write_details<Output: Serializer, Details: DetailsKind>(
   kind: &str,
   details: &Details,
 ) -> Result<Output::Ok, Output::Error> {
+  details.check_kind(kind).map_err(serde::ser::Error::custom)?;
   let mut map = serializer.serialize_map(None)?;
   map.serialize_entry(KIND_MEMBER, kind)?;
   details.write_members(&mut map)?;

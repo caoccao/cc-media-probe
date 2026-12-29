@@ -110,7 +110,7 @@ pub(crate) enum Probed {
   /// Detection's outcome, which names no candidate: insufficient data, a hint or nothing.
   Detected(Classified),
   /// The ending that the procedure of the candidates gave.
-  Checked(Ending),
+  Checked(Ending, Option<Failure>),
   /// A read of the source failed, with the procedure of the candidates where detection named some.
   Failed(Failure, Option<Procedure>),
 }
@@ -132,20 +132,16 @@ pub(crate) async fn probe_detection<Source: InternalSource>(
       let classified = classify(&held, hints);
       match Procedure::new(&classified, &held, hints) {
         Some(mut procedure) => {
-          let checked = match survived {
-            None => run_checks(source, budget, &mut held, &mut procedure).await,
+          let (checked, pending) = match survived {
+            None => (run_checks(source, budget, &mut held, &mut procedure).await, None),
             Some(failure) => {
-              run_checks(
-                &mut Holdings::failed(source, failure),
-                budget,
-                &mut held,
-                &mut procedure,
-              )
-              .await
+              let mut holdings = Holdings::failed(source, failure);
+              let checked = run_checks(&mut holdings, budget, &mut held, &mut procedure).await;
+              (checked, holdings.take_failure())
             }
           };
           match checked {
-            Ok(()) => Probed::Checked(procedure.ending(hints, &held)),
+            Ok(()) => Probed::Checked(procedure.ending(hints, &held), pending),
             Err(failure) => Probed::Failed(failure, Some(procedure)),
           }
         }

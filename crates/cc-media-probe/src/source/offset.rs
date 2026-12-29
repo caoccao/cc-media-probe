@@ -80,7 +80,6 @@ impl SourceOffset {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl SourceOffset {
   /// The offset `offset` of the primary input, which stands in no stream of several files: the offset of a toy
   /// element whose title the details keep undecoded, the first offset that a report's details give.

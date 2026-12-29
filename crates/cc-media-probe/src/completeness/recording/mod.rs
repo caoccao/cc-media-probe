@@ -33,14 +33,12 @@ mod charging;
 mod detection;
 mod recorded;
 mod shortfalls;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod statuses;
 mod stream_reasons;
 
 pub(crate) use detection::insufficient_reason;
 pub(crate) use recorded::{Listing, RecordedReason};
 pub(crate) use shortfalls::Shortfalls;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use statuses::Baseline;
 
 #[cfg(test)]

@@ -34,7 +34,6 @@ pub(crate) struct DetailLists {
 
 impl DetailLists {
   /// The lists of a detail that keeps `exact_values`, with no conflict and no observed lower bound.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn with_exact_values(exact_values: Vec<ExactValue>) -> DetailLists {
     let (conflicts, observed_lower_bounds) = (Some(Vec::new()), Some(Vec::new()));
     DetailLists {

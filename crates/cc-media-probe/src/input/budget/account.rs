@@ -72,7 +72,6 @@ impl Budget {
   }
 
   /// The limits of the probe.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn limits(&self) -> &Limits {
     &self.limits
   }
@@ -112,7 +111,6 @@ impl Budget {
 
   /// Charges `units` work units, or marks them exhausted and names the limit when they would not fit, so that an
   /// allowance of exactly the work present completes it.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn charge_work(&mut self, units: u64) -> Result<(), Limit> {
     let Some(total) = self
       .work_units
@@ -128,7 +126,6 @@ impl Budget {
 
   /// Charges `bytes` of retained data, which the report or an error's partial data will keep, or marks it exhausted
   /// and names the limit when they would not fit, since what they are for is then not kept.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn charge_retained(&mut self, bytes: u64) -> Result<(), Limit> {
     self.try_charge_retained(bytes).inspect_err(|limit| self.exhaust(limit))
   }
@@ -154,7 +151,6 @@ impl Budget {
   /// the allocator refuses it, every charge that `keep` made returns, since none of what it charged for is kept, and
   /// the limit is marked exhausted, since what `keep` was for falls short for it (the review of revision 243 of plan
   /// Phase 4, task 8).
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn keep_whole<Value>(
     &mut self,
     keep: impl FnOnce(&mut Budget) -> Result<Value, Limit>,

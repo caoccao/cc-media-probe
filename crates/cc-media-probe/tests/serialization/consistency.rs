@@ -235,8 +235,8 @@ fn a_protection_has_sample_descriptions_exactly_in_the_iso_family() {
     )
   };
   for (format, has, reads) in [
-    ("matroska", false, true),
-    ("matroska", true, false),
+    ("ogg", false, true),
+    ("ogg", true, false),
     ("mp4", true, true),
     ("iso_base_media", true, true),
     ("quicktime", false, false),

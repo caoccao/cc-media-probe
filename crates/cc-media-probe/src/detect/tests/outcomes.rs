@@ -99,11 +99,11 @@ fn ranks_an_ambiguous_detection_by_the_hints_then_the_inventory() {
 }
 
 #[test]
-fn ends_a_probe_at_detection() {
+fn dispatches_a_matroska_header_and_ends_the_other_probes_at_detection() {
   let matroska = Prober::new().probe_bytes(&fixture(&Format::Matroska)).unwrap_err();
   assert_eq!(
     (matroska.kind(), matroska.format()),
-    (&ErrorKind::UnsupportedFormat, Some(&Format::Matroska))
+    (&ErrorKind::NoStreamInventory, Some(&Format::Matroska))
   );
   let family = Prober::new()
     .probe_bytes(&file_type(b"isom", &[b"isom", b"avc1"]))

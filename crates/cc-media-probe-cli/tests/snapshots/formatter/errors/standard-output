@@ -1,6 +1,6 @@
 broken.mkv
   error        source_failed, read before the error
-  format       Matroska
+  format       Ogg
   media type   unknown
   duration     unknown
   size         4194304 bytes

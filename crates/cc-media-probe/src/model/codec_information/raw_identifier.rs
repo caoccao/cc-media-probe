@@ -67,17 +67,24 @@ impl RawCodecIdentifier {
     &self.value
   }
 
+  /// The spelling shared by a raw Matroska identifier and its track detail.
+  #[cfg(feature = "serde")]
+  pub(crate) fn valid_matroska(value: &str) -> bool {
+    use super::constants::{PRINTABLE_FIRST, PRINTABLE_LAST};
+    value.chars().all(|character| {
+      character == char::REPLACEMENT_CHARACTER || (PRINTABLE_FIRST..=PRINTABLE_LAST).contains(&character)
+    })
+  }
+
   /// Whether the value is in the spelling of its namespace (`json-output.md` section 7.3): a Matroska `CodecID` of
   /// printable ASCII and U+FFFD only, the one text that its decoder writes; four bytes for a four-character, sample
   /// entry, QuickTime or toy codec code; 16 bytes for a WAVE `SubFormat`; and canonical decimal of 16 bits for a WAVE format tag
   /// and of 8 bits for an MPEG-4 object type. A value of a namespace of a newer version is kept as written.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    use super::constants::{FOUR_CHARACTER_BYTES, PRINTABLE_FIRST, PRINTABLE_LAST, RAW_CODE_MESSAGE, SUBFORMAT_BYTES};
+    use super::constants::{FOUR_CHARACTER_BYTES, RAW_CODE_MESSAGE, SUBFORMAT_BYTES};
     let spelled = match self.namespace {
-      CodecNamespace::MatroskaCodecIdentifier => self.value.chars().all(|character| {
-        character == char::REPLACEMENT_CHARACTER || (PRINTABLE_FIRST..=PRINTABLE_LAST).contains(&character)
-      }),
+      CodecNamespace::MatroskaCodecIdentifier => Self::valid_matroska(&self.value),
       CodecNamespace::RiffFourCharacterCode | CodecNamespace::IsoSampleEntry | CodecNamespace::QuickTimeCode => {
         crate::form::is_bytes(&self.value, FOUR_CHARACTER_BYTES)
       }
@@ -122,7 +129,6 @@ string_enumeration! {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl RawCodecIdentifier {
   /// The identifier `value`, in the spelling of its `namespace`.
   pub(crate) fn new(namespace: CodecNamespace, value: String) -> RawCodecIdentifier {

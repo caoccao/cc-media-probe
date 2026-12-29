@@ -26,6 +26,7 @@
 use std::collections::BTreeSet;
 
 use crate::model::CodecNamespace;
+use crate::registry::LONGEST_MATROSKA_CODE;
 use crate::registry::entry::{Entry, Meaning, Support};
 use crate::registry::iso_sample_entry::ISO_SAMPLE_ENTRIES;
 use crate::registry::matroska::MATROSKA_CODEC_IDENTIFIERS;
@@ -129,6 +130,12 @@ fn no_code_has_two_meanings_inside_one_namespace_and_kind() {
     })
     .collect();
   assert_eq!(raw, [Some(StreamKind::Video), Some(StreamKind::Audio)]);
+}
+
+#[test]
+fn no_matroska_code_is_longer_than_the_lookup_takes() {
+  let mut lengths = MATROSKA_CODEC_IDENTIFIERS.iter().map(|entry| entry.code.len());
+  assert!(lengths.all(|length| length <= LONGEST_MATROSKA_CODE));
 }
 
 #[test]

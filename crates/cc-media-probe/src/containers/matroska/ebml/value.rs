@@ -74,6 +74,28 @@ fn double(bits: u64) -> FloatingPointValue {
   FloatingPointValue::from_bits(bits, FloatingPointWidth::Double)
 }
 
+/// Whether data of `length` bytes can give the element of `definition` a value, where it stands so: what its header
+/// alone tells, so that a walk holds no data that give none.
+pub(in crate::containers::matroska) fn can_hold(definition: &Definition, standing: Standing, length: u64) -> bool {
+  let longest = widen(LONGEST_NUMBER);
+  let fits_type = match definition.element_type {
+    // Sections 7.1 and 7.2.
+    ElementType::Unsigned | ElementType::Signed => length <= longest,
+    // Section 7.6.
+    ElementType::Date => length == 0 || length == longest,
+    // Section 7.3.
+    ElementType::Float => length == 0 || length == widen(SINGLE_PRECISION_LENGTH) || length == longest,
+    ElementType::Text | ElementType::UnicodeText | ElementType::Master | ElementType::Binary => true,
+  };
+  let fits_row = match definition.allowed_as(standing) {
+    Allowed::Length(expected) => length == expected,
+    Allowed::SegmentIdentifier => length == widen(SEGMENT_IDENTIFIER_LENGTH),
+    Allowed::NotEmpty => length > 0,
+    _ => true,
+  };
+  fits_type && (fits_row || (length == 0 && definition.default.is_some()))
+}
+
 /// The value that `data` give the element of `definition`, which is no master element, where it stands so. Data without
 /// a byte give the default or, without one, 0, an empty text or no bytes (section 6.1).
 ///
@@ -85,21 +107,16 @@ pub(crate) fn read_value<'data>(
   standing: Standing,
   data: &'data [u8],
 ) -> Result<Value<'data>, ValueFault> {
+  if !can_hold(definition, standing, widen(data.len())) {
+    return Err(ValueFault::Length);
+  }
   if let Some(default) = definition.default.filter(|_| data.is_empty()) {
     return Ok(default.into());
   }
   let value = match definition.element_type {
-    ElementType::Unsigned => Value::Unsigned(big_endian(number(data)?)),
-    ElementType::Signed => Value::Signed(signed(number(data)?)),
-    ElementType::Date => match data.len() {
-      0 | LONGEST_NUMBER => Value::Signed(signed(data)),
-      _ => return Err(ValueFault::Length),
-    },
-    ElementType::Float => Value::Float(match data.len() {
-      0 | LONGEST_NUMBER => double(big_endian(data)),
-      SINGLE_PRECISION_LENGTH => FloatingPointValue::from_bits(big_endian(data), FloatingPointWidth::Single),
-      _ => return Err(ValueFault::Length),
-    }),
+    ElementType::Unsigned => Value::Unsigned(big_endian(data)),
+    ElementType::Signed | ElementType::Date => Value::Signed(signed(data)),
+    ElementType::Float => Value::Float(stored_float(data).ok_or(ValueFault::Length)?),
     ElementType::Text => Value::Text(
       Some(before_null(data))
         .filter(|text| text.iter().all(|byte| PRINTABLE.contains(byte)))
@@ -111,14 +128,23 @@ pub(crate) fn read_value<'data>(
     }
     ElementType::Master | ElementType::Binary => Value::Binary(data),
   };
-  allowed(definition.allowed_as(standing), &value, data.len()).map(|()| value)
+  if allowed(definition.allowed_as(standing), &value) {
+    Ok(value)
+  } else {
+    Err(ValueFault::Range)
+  }
 }
 
-/// The data of an integer, of at most 8 bytes (sections 7.1 and 7.2).
-fn number(data: &[u8]) -> Result<&[u8], ValueFault> {
-  Some(data)
-    .filter(|data| data.len() <= LONGEST_NUMBER)
-    .ok_or(ValueFault::Length)
+/// The original bits before applying the field's range (RFC 8794 section 7.3).
+pub(in crate::containers::matroska) fn stored_float(data: &[u8]) -> Option<FloatingPointValue> {
+  match data.len() {
+    0 | LONGEST_NUMBER => Some(double(big_endian(data))),
+    SINGLE_PRECISION_LENGTH => Some(FloatingPointValue::from_bits(
+      big_endian(data),
+      FloatingPointWidth::Single,
+    )),
+    _ => None,
+  }
 }
 
 /// The value of `data`, at most 8 bytes, in two's complement, the leftmost bit the sign (section 7.1).
@@ -131,24 +157,18 @@ fn signed(data: &[u8]) -> i64 {
 }
 
 /// The text of `data`, which ends at its first null octet (section 13).
-fn before_null(data: &[u8]) -> &[u8] {
+pub(in crate::containers::matroska) fn before_null(data: &[u8]) -> &[u8] {
   data.split(|byte| *byte == NULL_OCTET).next().unwrap_or_default()
 }
 
-/// Whether the row allows `value`, read from `length` bytes. No bound holds a number that is none.
-fn allowed(allowed: Allowed, value: &Value, length: usize) -> Result<(), ValueFault> {
-  let (fits, fault) = match (allowed, value) {
-    (Allowed::Length(expected), _) => (widen(length) == expected, ValueFault::Length),
-    (Allowed::NotEmpty, _) => (length > 0, ValueFault::Length),
-    (Allowed::SegmentIdentifier, _) if length != SEGMENT_IDENTIFIER_LENGTH => (false, ValueFault::Length),
-    (Allowed::SegmentIdentifier, Value::Binary(data)) => (data.iter().any(|byte| *byte != 0), ValueFault::Range),
-    (Allowed::Integers(least, most), Value::Unsigned(value)) => ((least..=most).contains(value), ValueFault::Range),
-    (Allowed::OneOf(values), Value::Unsigned(value)) => (values.contains(value), ValueFault::Range),
-    (Allowed::Floats(least, most), Value::Float(value)) => {
-      ((least..=most).contains(&value.to_f64()), ValueFault::Range)
-    }
-    (Allowed::Positive, Value::Float(value)) => (value.to_f64() > 0.0, ValueFault::Range),
-    _ => (true, ValueFault::Range),
-  };
-  if fits { Ok(()) } else { Err(fault) }
+/// Whether the row allows `value`, whose length it allows (`can_hold`). No bound holds a number that is none.
+fn allowed(allowed: Allowed, value: &Value) -> bool {
+  match (allowed, value) {
+    (Allowed::SegmentIdentifier, Value::Binary(data)) => data.iter().any(|byte| *byte != 0),
+    (Allowed::Integers(least, most), Value::Unsigned(value)) => (least..=most).contains(value),
+    (Allowed::OneOf(values), Value::Unsigned(value)) => values.contains(value),
+    (Allowed::Floats(least, most), Value::Float(value)) => (least..=most).contains(&value.to_f64()),
+    (Allowed::Positive, Value::Float(value)) => value.to_f64().is_finite() && value.to_f64() > 0.0,
+    _ => true,
+  }
 }

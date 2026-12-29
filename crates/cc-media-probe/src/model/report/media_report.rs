@@ -314,7 +314,6 @@ impl MediaReport {
 
 /// What a walker found, from which a report is made: every list of the report that a format fills, and the facts of
 /// the whole probe. The rest of the report is absent until a format states it.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[derive(Clone, Debug)]
 pub(crate) struct ReportContents {
   /// The format.
@@ -341,8 +340,24 @@ pub(crate) struct ReportContents {
   pub(crate) format_details: Option<FormatDetails>,
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl MediaReport {
+  /// Set the fields established by a container declaration and the rate derived from it.
+  pub(crate) fn with_segment(
+    mut self,
+    media_type: Option<MediaType>,
+    duration: Option<Seconds>,
+    rate: Option<Rational>,
+    created: Option<UtcTime>,
+  ) -> Self {
+    self.media_type = media_type;
+    self.duration = duration;
+    self.duration_provenance = duration.map(|_| Provenance::Declared);
+    self.bit_rate = rate;
+    self.bit_rate_provenance = rate.map(|_| Provenance::Derived);
+    self.creation_time = created;
+    self
+  }
+
   /// The report of `contents`.
   pub(crate) fn new(contents: ReportContents) -> MediaReport {
     MediaReport {
@@ -388,13 +403,13 @@ mod tests {
   use crate::source::SourceEntry;
 
   impl MediaReport {
-    /// A complete Matroska report of a video, an audio and a subtitle stream, with every list filled.
+    /// A complete Ogg report of a video, an audio and a subtitle stream, with every list filled.
     pub(crate) fn sample() -> MediaReport {
       MediaReport {
         #[cfg(feature = "serde")]
         schema_version: crate::document::SchemaVersion::CURRENT,
-        format: Format::Matroska,
-        media_type: Some(MediaType::sample("video/matroska")),
+        format: Format::Ogg,
+        media_type: Some(MediaType::sample("video/ogg")),
         size: Some(1_048_576),
         duration: Some(Seconds::sample(5_400, 1)),
         duration_provenance: Some(Provenance::Declared),
@@ -421,7 +436,9 @@ mod tests {
         inventory_class: InventoryClass::Declared,
         usage: Usage::sample(),
         sources: vec![SourceEntry::sample()],
-        format_details: Some(FormatDetails::Unrecognized(UnrecognizedDetails::sample("matroska"))),
+        format_details: Some(FormatDetails::Unrecognized(UnrecognizedDetails::sample(
+          "future_container",
+        ))),
       }
     }
 
@@ -451,8 +468,8 @@ mod tests {
   #[test]
   fn gives_each_field() {
     let report = MediaReport::sample();
-    assert_eq!(report.format(), &Format::Matroska);
-    assert_eq!(report.media_type().map(MediaType::as_str), Some("video/matroska"));
+    assert_eq!(report.format(), &Format::Ogg);
+    assert_eq!(report.media_type().map(MediaType::as_str), Some("video/ogg"));
     assert_eq!(report.size(), Some(1_048_576));
     assert_eq!(report.duration(), Some(Seconds::sample(5_400, 1)));
     assert_eq!(report.duration_provenance(), Some(&Provenance::Declared));

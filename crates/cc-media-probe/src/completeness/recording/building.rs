@@ -21,7 +21,6 @@
 //! not hold counted.
 
 use super::Shortfalls;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::completeness::{Completeness, Statuses};
 use crate::completeness::{LimitRecord, Omitted};
 use crate::input::Budget;
@@ -30,7 +29,6 @@ impl Shortfalls {
   /// The completeness of a report of `statuses`, which keeps the list of reasons: reserved at exactly the reasons
   /// kept, which move into it with their texts, and counted with them where it cannot be reserved, beside the limit
   /// that refused it. The record counts `omitted_diagnostics`.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn completeness(
     &mut self,
     budget: &mut Budget,

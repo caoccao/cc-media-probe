@@ -51,6 +51,7 @@ mod header;
 mod lists;
 #[cfg(feature = "serde")]
 mod lowest_terms;
+pub mod matroska;
 pub mod motion_jpeg;
 pub mod mpeg_audio;
 pub mod mpeg_video;
@@ -119,6 +120,8 @@ pub use h266::{
   H266VideoParameterSetDetails,
 };
 pub(crate) use lists::DetailLists;
+pub use matroska::{FurtherSegment, LinkedSegment, MatroskaDetails, MatroskaTrackDetails};
+pub(crate) use matroska::{rate_of_bytes, seconds_of_ticks};
 pub use motion_jpeg::{MotionJpegComponent, MotionJpegDetails};
 pub use mpeg_audio::MpegAudioDetails;
 pub use mpeg_video::MpegVideoDetails;

@@ -96,8 +96,8 @@ impl Usage {
     self.companion_requests
   }
 
-  /// Companion sources opened, including aliases and sources closed immediately after opening.
-  /// The primary input never counts.
+  /// Successful built-in companion opens and sources returned by custom resolvers, including aliases and
+  /// sources closed immediately. The primary input and operations internal to a custom resolver never count.
   #[must_use]
   pub fn sources_opened(&self) -> u64 {
     self.sources_opened

@@ -184,14 +184,14 @@ fn a_partial_report_is_of_the_errors_format() {
       None => record,
     }
   };
-  assert!(reads(&partial(Some("matroska"), "matroska")));
-  assert!(reads(&partial(Some("future_format"), "matroska")));
-  // The second review's case: a source failure of an AVI file with a Matroska partial report.
-  assert!(!reads(&partial(Some("avi"), "matroska")));
-  // The third review's case: a Matroska partial report beside no format, which detection found (`api.md` section
-  // 5.1); a kind of a newer version may leave it out.
-  assert!(!reads(&partial(None, "matroska")));
-  assert!(reads(&with(partial(None, "matroska"), "kind", json!("quota_exceeded"))));
+  assert!(reads(&partial(Some("ogg"), "ogg")));
+  assert!(reads(&partial(Some("future_format"), "ogg")));
+  // The second review's case: a source failure of an AVI file with a partial report of another format.
+  assert!(!reads(&partial(Some("avi"), "ogg")));
+  // The third review's case: a partial report beside no format, which detection found (`api.md` section 5.1); a kind of
+  // a newer version may leave it out.
+  assert!(!reads(&partial(None, "ogg")));
+  assert!(reads(&with(partial(None, "ogg"), "kind", json!("quota_exceeded"))));
 }
 
 #[test]

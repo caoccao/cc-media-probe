@@ -49,14 +49,16 @@ mod window;
 
 pub(crate) use asynchronous::AsyncPositional;
 pub(crate) use blocking::{BlockingPositional, Forward, Seekable};
-#[cfg(all(not(windows), any(fuzzing, cc_media_probe_repository)))]
+#[cfg(not(windows))]
 pub(crate) use budget::lossy_length;
 pub(crate) use budget::{Budget, Cursor, NoOptionalMemory, PART_REASON_CHARGE, Room, Segments, Sparing};
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use budget::{
-  DIAGNOSTIC_CHARGE, Drain, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
-  REFERENCE_CHARGE, Rooms, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE, Unlisted, Workspace,
+  DIAGNOSTIC_CHARGE, MATROSKA_FAMILY_CHARGE, MATROSKA_TRACK_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
+  REFERENCE_CHARGE, Rooms, STREAM_CHARGE, UNDECODED_TEXT_CHARGE,
 };
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+pub(crate) use budget::{Drain, TAG_CHARGE, TAG_SET_CHARGE, Unlisted};
+pub(crate) use budget::{EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, Workspace};
 pub(crate) use cache::BlockCache;
 #[cfg(cc_media_probe_repository)]
 pub(crate) use counted::Counted;

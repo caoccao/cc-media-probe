@@ -74,7 +74,6 @@ impl FloatingPointValue {
   }
 
   /// The value of these bits at this width, as the serialized form gives them.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn from_bits(bits: u64, width: FloatingPointWidth) -> FloatingPointValue {
     FloatingPointValue { bits, width }
   }

@@ -42,6 +42,7 @@ fn takes_the_identifiers_that_the_specification_allows() {
     let identifier = bytes.iter().fold(0, |value, byte| value << 8 | u32::from(*byte));
     let header = [bytes, &[0x81]].concat();
     assert_eq!(read(&header), Ok((identifier, Some(1), header.len())), "{bytes:x?}");
+    assert!(ElementHeader::is_identifier(identifier), "{identifier:x}");
   }
   // All bits set, a shorter form, and more than 4 bytes.
   for bytes in [
@@ -64,7 +65,40 @@ fn takes_the_identifiers_that_the_specification_allows() {
       Err(HeaderStop::Damaged(Damage::Identifier)),
       "{bytes:x?}"
     );
+    let number = bytes.iter().fold(0, |value, byte| value << 8 | u32::from(*byte));
+    assert!(!ElementHeader::is_identifier(number), "{number:x}");
   }
+  // A number of one byte whose marker asks for more, and one with bytes behind the ID.
+  for number in [0x40, 0x1F43, 0xEC00_0000] {
+    assert!(!ElementHeader::is_identifier(number), "{number:x}");
+  }
+}
+
+/// What the first bytes of an element tell before the rest of its header is there.
+#[test]
+fn the_first_bytes_say_which_element_it_is_and_how_long_its_header_is() {
+  let cluster = [0x1F, 0x43, 0xB6, 0x75, 0x40, 0x02, 0xA3];
+  for (read, begun) in [
+    (0, None),
+    (3, None),
+    // A size stands behind every ID, and its first byte says how long it is.
+    (4, Some((0x1F43_B675, 5))),
+    (5, Some((0x1F43_B675, 6))),
+    (6, Some((0x1F43_B675, 6))),
+    (7, Some((0x1F43_B675, 6))),
+  ] {
+    assert_eq!(ElementHeader::begin(&cluster[..read]), begun, "{read}");
+    assert!(ElementHeader::can_start(0x1F43_B675, &cluster[..read]));
+    assert_eq!(
+      ElementHeader::can_start(0x1C53_BB6B, &cluster[..read]),
+      read < 2,
+      "{read}"
+    );
+    assert_eq!(ElementHeader::can_start(0xEC, &cluster[..read]), read == 0, "{read}");
+  }
+  // The byte that is no size belongs to the header, and what is no ID begins nothing.
+  assert_eq!(ElementHeader::begin(&[0xEC, 0x00, 0xEC]), Some((0xEC, 2)));
+  assert_eq!(ElementHeader::begin(&[0xFF, 0x81]), None);
 }
 
 #[test]
@@ -95,5 +129,7 @@ fn takes_a_size_of_every_length_and_the_unknown_one() {
     }
   }
   assert_eq!(read(&[0xEC, 0x00]), Err(HeaderStop::Damaged(Damage::Size)));
-  assert_eq!(read(&[0x1A, 0x45]), Err(HeaderStop::Short(5)));
+  // The ID is asked for by itself, since it alone ends what stands ahead of it.
+  assert_eq!(read(&[0x1A, 0x45]), Err(HeaderStop::Short(4)));
+  assert_eq!(read(&[0x1A, 0x45, 0xDF, 0xA3]), Err(HeaderStop::Short(5)));
 }

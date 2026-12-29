@@ -1,28 +1,65 @@
 {
-  "candidates": [
-    {
-      "confidence": 100,
-      "format": "matroska",
-      "state": "validated"
-    },
-    {
-      "confidence": 50,
-      "format": "mp4",
-      "state": "outranked"
-    },
-    {
-      "confidence": 50,
-      "format": "quicktime",
-      "state": "outranked"
-    }
-  ],
+  "candidates": [],
   "cause_messages": [],
   "format": "matroska",
-  "kind": "unsupported_format",
-  "message": "the format is not supported",
+  "kind": "no_stream_inventory",
+  "message": "the probe stopped before the stream inventory",
+  "observations": {
+    "diagnostics": [
+      {
+        "code": "detection.unused_candidates",
+        "message": "unused format candidates mp4 outranked, quicktime outranked",
+        "severity": "information",
+        "source_identifier": "0"
+      },
+      {
+        "code": "matroska.missing_element",
+        "message": "a required child element is missing",
+        "offset": 11637,
+        "severity": "warning",
+        "source_identifier": "0"
+      }
+    ],
+    "format_details": {
+      "conflicts": [],
+      "document_type": "matroska",
+      "document_type_read_version": {
+        "stored": false,
+        "value": "1"
+      },
+      "document_type_version": {
+        "stored": false,
+        "value": "1"
+      },
+      "exact_values": [],
+      "further_segments": [],
+      "kind": "matroska",
+      "observed_lower_bounds": [],
+      "segment_families": [],
+      "tracks": []
+    },
+    "sources": [
+      {
+        "identifier": "0",
+        "outcome": "opened",
+        "role": "primary"
+      }
+    ]
+  },
+  "offset": 11649,
+  "reason": {
+    "kind": "damaged_structure"
+  },
   "record": {
     "exhausted": [],
-    "first_reasons": [],
+    "first_reasons": [
+      {
+        "part": "discovery",
+        "reason": {
+          "kind": "damaged_structure"
+        }
+      }
+    ],
     "first_stopped": [],
     "omitted_declarations": "0",
     "omitted_diagnostics": "0",
@@ -30,12 +67,13 @@
     "omitted_references": "0"
   },
   "schema_version": "1.0",
+  "source_identifier": "0",
   "usage": {
     "companion_requests": 0,
     "decompressed_output": 0,
-    "retained_data": 0,
+    "retained_data": 401,
     "retained_payloads": 0,
     "sources_opened": 0,
-    "work_units": 0
+    "work_units": 5
   }
 }

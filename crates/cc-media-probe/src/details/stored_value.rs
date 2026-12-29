@@ -47,6 +47,11 @@ pub struct StoredValue<Value> {
 }
 
 impl<Value> StoredValue<Value> {
+  /// An explicit value or a default established by the containing structure.
+  pub(crate) fn new(value: Value, stored: bool) -> Self {
+    Self { value, stored }
+  }
+
   /// The value: stored, or the effective default.
   #[must_use]
   pub fn value(&self) -> &Value {

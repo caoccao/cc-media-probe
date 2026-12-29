@@ -214,10 +214,8 @@ pub const UTC_TIME_MESSAGE: &str = "a UTC time is not the one RFC 3339 text of a
 
 /// The first second of the years that a `UtcTime` holds, 0000-01-01T00:00:00Z, counted from 1970-01-01T00:00:00Z in
 /// days of 86,400 seconds (`api.md` section 6.1; RFC 3339 section 5.6).
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const EARLIEST_UTC_SECOND: i64 = -62_167_219_200;
 /// The second after the years that a `UtcTime` holds, 10000-01-01T00:00:00Z, counted the same way.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const UTC_SECONDS_END: i64 = 253_402_300_800;
 /// 1601-01-01T00:00:00Z, from which an ASF file's Creation Date counts 100-nanosecond intervals
 /// (`microsoft-asf-specification` section 3.2), in seconds from 1970-01-01T00:00:00Z.
@@ -229,7 +227,6 @@ pub const YEAR_1601_EPOCH: i64 = -11_644_473_600;
 pub const YEAR_1904_EPOCH: i64 = -2_082_844_800;
 /// 2001-01-01T00:00:00.000000000 UTC, from which an EBML Date Element counts nanoseconds (RFC 8794 section 7.6), in
 /// seconds from 1970-01-01T00:00:00Z.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const YEAR_2001_EPOCH: i64 = 978_307_200;
 /// The nanoseconds of a 100-nanosecond interval.
 #[cfg(any(fuzzing, cc_media_probe_repository))]

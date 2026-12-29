@@ -1,66 +1,79 @@
 {
   "async_source": {
+    "/observations/sources/0/bytes_read": 52,
     "/usage/bytes_read": 52,
-    "/usage/peak_working_memory": 65712,
+    "/usage/peak_working_memory": 69632,
     "bytes_delivered": 52,
     "read_calls": 1
   },
   "bytes": {
-    "/usage/bytes_read": 44,
-    "/usage/peak_working_memory": 176
+    "/observations/sources/0/bytes_read": 96,
+    "/usage/bytes_read": 96,
+    "/usage/peak_working_memory": 4096
   },
   "file": {
+    "/observations/sources/0/bytes_read": 52,
+    "/observations/sources/0/path": "{folder}/signature",
     "/usage/bytes_read": 52,
-    "/usage/peak_working_memory": 65712,
+    "/usage/peak_working_memory": 69632,
     "bytes_delivered": 52,
     "read_calls": 1
   },
   "futures_reader": {
+    "/observations/sources/0/bytes_read": 52,
     "/usage/bytes_read": 52,
-    "/usage/peak_working_memory": 65712,
+    "/usage/peak_working_memory": 69632,
     "bytes_delivered": 52,
     "read_calls": 1
   },
   "futures_stream": {
-    "/usage/bytes_read": 32,
-    "/usage/peak_working_memory": 65712,
-    "bytes_delivered": 32,
-    "read_calls": 12
+    "/observations/sources/0/bytes_read": 52,
+    "/usage/bytes_read": 52,
+    "/usage/peak_working_memory": 1183744,
+    "bytes_delivered": 52,
+    "read_calls": 14
   },
   "reader": {
+    "/observations/sources/0/bytes_read": 52,
     "/usage/bytes_read": 52,
-    "/usage/peak_working_memory": 65712,
+    "/usage/peak_working_memory": 69632,
     "bytes_delivered": 52,
     "read_calls": 1
   },
   "source": {
+    "/observations/sources/0/bytes_read": 52,
     "/usage/bytes_read": 52,
-    "/usage/peak_working_memory": 65712,
+    "/usage/peak_working_memory": 69632,
     "bytes_delivered": 52,
     "read_calls": 1
   },
   "stream": {
-    "/usage/bytes_read": 32,
-    "/usage/peak_working_memory": 65712,
-    "bytes_delivered": 32,
-    "read_calls": 12
+    "/observations/sources/0/bytes_read": 52,
+    "/usage/bytes_read": 52,
+    "/usage/peak_working_memory": 1183744,
+    "bytes_delivered": 52,
+    "read_calls": 14
   },
   "tokio_file": {
+    "/observations/sources/0/bytes_read": 52,
+    "/observations/sources/0/path": "{folder}/signature",
     "/usage/bytes_read": 52,
-    "/usage/peak_working_memory": 65712,
+    "/usage/peak_working_memory": 69632,
     "bytes_delivered": 52,
     "read_calls": 1
   },
   "tokio_reader": {
+    "/observations/sources/0/bytes_read": 52,
     "/usage/bytes_read": 52,
-    "/usage/peak_working_memory": 65712,
+    "/usage/peak_working_memory": 69632,
     "bytes_delivered": 52,
     "read_calls": 1
   },
   "tokio_stream": {
-    "/usage/bytes_read": 32,
-    "/usage/peak_working_memory": 65712,
-    "bytes_delivered": 32,
-    "read_calls": 12
+    "/observations/sources/0/bytes_read": 52,
+    "/usage/bytes_read": 52,
+    "/usage/peak_working_memory": 1183744,
+    "bytes_delivered": 52,
+    "read_calls": 14
   }
 }

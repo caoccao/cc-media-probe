@@ -18,6 +18,7 @@
 //! Decimal text held at exactly its length: a number that the report keeps as text, which the retained data charges
 //! at that length (plan section 7.5).
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use std::fmt::Write;
 
 /// The digits of `value` in decimal.
@@ -29,6 +30,7 @@ pub(crate) fn decimal_length(value: u64) -> usize {
 }
 
 /// `value` in decimal, held at exactly its length.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) fn decimal(value: u64) -> String {
   let mut text = String::with_capacity(decimal_length(value));
   let _ = write!(text, "{value}");

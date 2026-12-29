@@ -19,6 +19,8 @@
 //! the entry points that reach it exist in repository builds alone, so another build runs nothing.
 
 #[cfg(cc_media_probe_repository)]
+mod matroska;
+#[cfg(cc_media_probe_repository)]
 mod measured;
 
 fn main() {

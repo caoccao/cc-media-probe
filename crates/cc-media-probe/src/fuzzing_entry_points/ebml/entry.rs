@@ -19,12 +19,12 @@
 
 use super::constants::{CHECKSUM_LENGTH, CUT_SHORT, LIMITED, WALKED};
 use super::walked::{Place, Walked};
-use crate::Limits;
-use crate::containers::matroska::ebml::{Damage, Element, Navigator, Next, Step, Value, read_value};
+use crate::containers::matroska::ebml::{Damage, Element, Ignored, Navigator, Next, Step, Value, read_value};
 use crate::containers::matroska::schema::{ElementType, Standing};
 use crate::fuzzing_entry_points::constants::MISMATCH;
 use crate::fuzzing_entry_points::reached::{Parser, Reached};
 use crate::input::{Budget, NoOptionalMemory};
+use crate::{Limit, Limits};
 
 /// The EBML target's entry point: the input is the bytes of a file. It walks its elements from the first on, under the
 /// default limits, goes into every master element, reads every value and hands every byte to the checksums. Its outcome
@@ -79,13 +79,14 @@ fn walk(walked: &mut Walked, navigator: &mut Navigator, budget: &mut Budget) -> 
       continue;
     }
     walked.identifies(bytes);
-    let Ok(step) = navigator.take(budget, bytes) else {
+    let Ok(step) = take(navigator, budget, bytes) else {
       stop(walked, navigator);
       continue;
     };
     let was_read = match &step {
       Step::Closed(_) | Step::Short(_) => false,
-      Step::Damaged(damaged) => !matches!(damaged.damage, Damage::Identifier | Damage::Size),
+      // What cannot stand at the root is told by its ID or the start of it, so no size behind that is read.
+      Step::Damaged(damaged) => !matches!(damaged.damage, Damage::Identifier | Damage::Size | Damage::Root),
       _ => true,
     };
     if was_read {
@@ -118,21 +119,7 @@ fn walk(walked: &mut Walked, navigator: &mut Navigator, budget: &mut Budget) -> 
         navigator.pass(&element);
         walked.pass(&place, definition.element_type == ElementType::Master);
       }
-      Step::Ignored(ignored) => {
-        let place = Place {
-          start: ignored.position,
-          data: ignored.data,
-          end: ignored.end,
-        };
-        walked.meets(position, ignored.identifier, &place)?;
-        walked.stands(ignored.identifier, false)?;
-        if let Some(until) = ignored.end {
-          navigator.observe(ignored.data, walked.data(ignored.data, until));
-        } else {
-          walked.repeated_segment(ignored.identifier)?;
-        }
-        walked.pass(&place, false);
-      }
+      Step::Ignored(ignored) => ignore(walked, navigator, position, &ignored)?,
       Step::Checksum(data) => {
         let Some(stored) = walked.bytes(data, CHECKSUM_LENGTH).first_chunk() else {
           end = CUT_SHORT;
@@ -144,14 +131,50 @@ fn walk(walked: &mut Walked, navigator: &mut Navigator, budget: &mut Budget) -> 
       }
       Step::Closed(closed) => walked.close(&closed, navigator.version())?,
       Step::Short(_) => {
-        end = CUT_SHORT;
+        end = walked.can_go_on(bytes).map(|()| CUT_SHORT)?;
         stop(walked, navigator);
       }
-      Step::Damaged(damaged) => walked.damage(&damaged)?,
+      Step::Damaged(damaged) => {
+        walked.damage(&damaged, bytes)?;
+        if let Some(end) = damaged.end {
+          navigator.observe(damaged.position, walked.data(damaged.position, end));
+        }
+      }
     }
   }
   walked.ends(navigator.is_cut())?;
   Some(walked.outcome(end))
+}
+
+/// What the navigator makes of the header in `bytes`, given in the pieces that it asks for, as the walk of a file reads
+/// it. One that ends inside them is `Short` (the review of plan revision 310, which found an ID that ended an element
+/// only where its header came at once).
+fn take(navigator: &mut Navigator, budget: &mut Budget, bytes: &[u8]) -> Result<Step, Limit> {
+  let mut given = bytes.len().min(1);
+  loop {
+    match navigator.take(budget, bytes.get(..given).unwrap_or_default())? {
+      Step::Short(least) if given < bytes.len() => given = least.max(given.saturating_add(1)).min(bytes.len()),
+      step => return Ok(step),
+    }
+  }
+}
+
+/// Goes past the element at `position` that says nothing where it stands, whose bytes the checksums around it cover.
+fn ignore(walked: &mut Walked, navigator: &mut Navigator, position: u64, ignored: &Ignored) -> Option<()> {
+  let place = Place {
+    start: ignored.position,
+    data: ignored.data,
+    end: ignored.end,
+  };
+  walked.meets(position, ignored.identifier, &place)?;
+  walked.stands(ignored.identifier, false)?;
+  if let Some(until) = ignored.end {
+    navigator.observe(ignored.data, walked.data(ignored.data, until));
+  } else {
+    walked.repeated_segment(ignored.identifier)?;
+  }
+  walked.pass(&place, false);
+  Some(())
 }
 
 /// Ends the walk inside the elements around, which `next` then leaves.

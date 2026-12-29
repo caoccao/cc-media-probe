@@ -163,15 +163,15 @@ fn a_string_enum_and_a_typed_detail_of_a_newer_version_are_written_back_as_read(
   assert_eq!(serde_json::to_value(&kind).unwrap(), json!("hologram"));
   assert_eq!(serde_json::from_value::<Format>(json!("webm")).unwrap(), Format::WebM);
   assert!(serde_json::from_value::<Format>(json!(5)).is_err());
-  let details = r#"{"segment_uid":"00ff","kind":"matroska","date_utc":"-1","tracks":[{"number":1}]}"#;
+  let details = r#"{"segment_uid":"00ff","kind":"future_container","date_utc":"-1","tracks":[{"number":1}]}"#;
   let read_back: FormatDetails = serde_json::from_str(details).unwrap();
-  assert_eq!(read_back.as_str(), "matroska");
+  assert_eq!(read_back.as_str(), "future_container");
   assert_eq!(
     serde_json::to_string(&read_back).unwrap(),
-    r#"{"kind":"matroska","segment_uid":"00ff","date_utc":"-1","tracks":[{"number":1}]}"#
+    r#"{"kind":"future_container","segment_uid":"00ff","date_utc":"-1","tracks":[{"number":1}]}"#
   );
   assert!(serde_json::from_value::<FormatDetails>(json!({ "segment_uid": "00ff" })).is_err());
-  assert!(serde_json::from_value::<FormatDetails>(json!({ "kind": "matroska", "x": null })).is_err());
+  assert!(serde_json::from_value::<FormatDetails>(json!({ "kind": "future_container", "x": null })).is_err());
 }
 
 #[test]

@@ -33,6 +33,7 @@ fn inverse(odd: u64) -> u64 {
 
 impl Natural {
   /// The sum of the number and `other`, its limbs from `source`.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn sum<Source: LimbSource>(
     &self,
     other: &Natural,
@@ -59,6 +60,7 @@ impl Natural {
   }
 
   /// The number less `smaller`, which is not greater, its limbs from `source`.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn difference<Source: LimbSource>(
     &self,
     smaller: &Natural,

@@ -21,12 +21,10 @@
 mod code;
 mod constants;
 mod diagnostic;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod findings;
 mod severity;
 
 pub use code::DiagnosticCode;
 pub use diagnostic::Diagnostic;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use findings::{Described, Finding, Findings};
 pub use severity::Severity;

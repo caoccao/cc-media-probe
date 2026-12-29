@@ -1,25 +1,129 @@
 {
-  "candidates": [],
-  "cause_messages": [],
-  "format": "matroska",
-  "kind": "unsupported_format",
-  "message": "the format is not supported",
-  "record": {
-    "exhausted": [],
-    "first_reasons": [],
-    "first_stopped": [],
-    "omitted_declarations": "0",
-    "omitted_diagnostics": "0",
-    "omitted_reasons": "0",
-    "omitted_references": "0"
+  "attachments": [],
+  "chapter_editions": [],
+  "completeness": {
+    "attachments": "complete",
+    "chapters": "complete",
+    "companions": "not_applicable",
+    "detection": "complete",
+    "discovery": "incomplete",
+    "headers": "complete",
+    "reasons": [
+      {
+        "part": "discovery",
+        "reason": {
+          "kind": "unsupported_structure"
+        },
+        "stream": 0
+      }
+    ],
+    "record": {
+      "exhausted": [],
+      "first_reasons": [
+        {
+          "part": "discovery",
+          "reason": {
+            "kind": "unsupported_structure"
+          },
+          "stream": 0
+        }
+      ],
+      "first_stopped": [],
+      "omitted_declarations": "0",
+      "omitted_diagnostics": "0",
+      "omitted_reasons": "0",
+      "omitted_references": "0"
+    },
+    "tags": "complete",
+    "timing": "not_available_by_design"
   },
+  "diagnostics": [
+    {
+      "code": "matroska.element_version",
+      "message": "the document version does not allow this element",
+      "offset": 119,
+      "severity": "warning",
+      "source_identifier": "0"
+    }
+  ],
+  "external_references": [],
+  "format": "matroska",
+  "format_details": {
+    "conflicts": [],
+    "document_type": "matroska",
+    "document_type_read_version": {
+      "stored": true,
+      "value": "2"
+    },
+    "document_type_version": {
+      "stored": true,
+      "value": "4"
+    },
+    "exact_values": [],
+    "further_segments": [],
+    "kind": "matroska",
+    "muxing_application": "toy",
+    "observed_lower_bounds": [],
+    "segment_families": [],
+    "timestamp_scale": {
+      "stored": true,
+      "value": "1000000"
+    },
+    "tracks": [
+      {
+        "codec_identifier": "A_PCM/INT/LIT",
+        "stream_index": 0,
+        "track_number": "1",
+        "track_unique_identifier": "1"
+      }
+    ],
+    "writing_application": "toy"
+  },
+  "inventory_class": "declared",
+  "media_type": "audio/matroska",
+  "programs": [],
   "schema_version": "1.0",
+  "sources": [
+    {
+      "identifier": "0",
+      "outcome": "opened",
+      "role": "primary"
+    }
+  ],
+  "streams": [
+    {
+      "audio": {},
+      "codec": {
+        "candidates": [],
+        "codec": "pcm",
+        "has_every_candidate": true,
+        "raw_identifiers": [
+          {
+            "namespace": "matroska_codec_identifier",
+            "value": "A_PCM/INT/LIT"
+          }
+        ]
+      },
+      "disposition": {},
+      "header_status": {
+        "identification": "identification_only",
+        "state": "identified"
+      },
+      "index": 0,
+      "kind": "audio",
+      "languages": [],
+      "native_identifier": "1",
+      "titles": [],
+      "unique_identifier": "1"
+    }
+  ],
+  "tag_sets": [],
   "usage": {
     "companion_requests": 0,
     "decompressed_output": 0,
-    "retained_data": 0,
+    "retained_data": 3948,
     "retained_payloads": 0,
     "sources_opened": 0,
-    "work_units": 0
+    "work_units": 25
   }
 }

@@ -25,12 +25,18 @@
 
 use super::code::Code;
 use super::entry::{Entry, Meaning, Support};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::iso_sample_entry::ISO_SAMPLE_ENTRIES;
 use super::matroska::MATROSKA_CODEC_IDENTIFIERS;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::mpeg4_object_type::MPEG4_OBJECT_TYPES;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::quicktime::QUICKTIME_CODES;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::riff_video::RIFF_FOUR_CHARACTER_CODES;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::wave_format::WAVE_FORMAT_TAGS;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::wave_subformat::wave_format_tag;
 use crate::model::{CodecNamespace, RawCodecIdentifier};
 use crate::{Codec, StreamKind};
@@ -46,6 +52,7 @@ pub(crate) enum Found {
   /// The codec's configuration names the codec, which the parser that reads it reports, with no more support than the
   /// one given; without that parser, or when the configuration names no codec that this version knows, the fallback,
   /// `Codec::Unknown`.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Configuration(Support),
   /// Nothing that this version knows: the fallback, `Codec::Unknown`.
   Unknown,
@@ -67,20 +74,28 @@ pub(crate) struct Identity {
 /// stream and 8-bit samples in a sound one, and an entry whose codec another code names points on only in a stream of
 /// the kind registered, so `mp4v` in a sound stream names nothing.
 pub(crate) fn identify(code: &Code<'_>, kind: &StreamKind, most: Support) -> Identity {
+  #[cfg(not(any(fuzzing, cc_media_probe_repository)))]
+  let _ = kind;
   let raw_identifier = code.raw_identifier();
   let found = match code {
     Code::Matroska(_) => {
       let entries: &[Entry<&str>] = MATROSKA_CODEC_IDENTIFIERS;
       resolve(entries, &raw_identifier.value(), None)
     }
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     Code::RiffVideo(stored) => resolve(RIFF_FOUR_CHARACTER_CODES, &stored.bytes(), None),
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     Code::WaveFormatTag(tag) => resolve(WAVE_FORMAT_TAGS, tag, None),
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     Code::WaveSubformat(guid) => match wave_format_tag(guid).map(|tag| resolve(WAVE_FORMAT_TAGS, &tag, None)) {
       Some(Found::Elsewhere(..)) | None => Found::Unknown,
       Some(found) => found,
     },
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     Code::IsoSampleEntry(stored) => resolve(ISO_SAMPLE_ENTRIES, &stored.bytes(), None),
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     Code::Mpeg4ObjectType(object_type) => resolve(MPEG4_OBJECT_TYPES, object_type, None),
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     Code::QuickTime(stored) => resolve(QUICKTIME_CODES, &stored.bytes(), Some(kind)),
   };
   Identity {
@@ -94,6 +109,7 @@ fn within(found: Found, most: Support) -> Found {
   match found {
     Found::Codec(codec, support) => Found::Codec(codec, support.within(most)),
     Found::Elsewhere(namespace, support) => Found::Elsewhere(namespace, support.within(most)),
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     Found::Configuration(support) => Found::Configuration(support.within(most)),
     Found::Unknown => Found::Unknown,
   }
@@ -105,7 +121,9 @@ fn fits<Key>(meaning: &Meaning<Key>, kind: &StreamKind) -> bool {
   match meaning {
     Meaning::Codec(codec, _) => codec.kind().as_ref() == Some(kind),
     Meaning::Elsewhere(_, registered, _) => registered.as_ref().is_none_or(|registered| registered == kind),
-    Meaning::Alias(_) | Meaning::Configuration => true,
+    Meaning::Alias(_) => true,
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
+    Meaning::Configuration => true,
   }
 }
 
@@ -126,6 +144,7 @@ fn named<Key>(meaning: &Meaning<Key>) -> Option<Found> {
   match meaning {
     Meaning::Codec(codec, support) => Some(Found::Codec(codec.clone(), *support)),
     Meaning::Elsewhere(namespace, _, most) => Some(Found::Elsewhere(namespace.clone(), *most)),
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     Meaning::Configuration => Some(Found::Configuration(Support::Parsed)),
     Meaning::Alias(_) => None,
   }

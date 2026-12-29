@@ -20,8 +20,9 @@
 use std::mem::size_of;
 
 use super::constants::{
-  DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, PART_REASON_CHARGE, POSITION_CHARGE,
-  RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE, TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
+  DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, MATROSKA_FAMILY_CHARGE, MATROSKA_TRACK_CHARGE,
+  PART_REASON_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE, TAG_CHARGE,
+  TAG_SET_CHARGE, UNDECODED_TEXT_CHARGE,
 };
 use crate::Stream;
 use crate::completeness::PartReason;
@@ -37,6 +38,8 @@ fn size<Type>() -> u64 {
 fn states_each_entry_s_charge_at_least_at_its_size_and_at_a_multiple_of_64_bytes() {
   let charges = [
     (STREAM_CHARGE, size::<Stream>()),
+    (MATROSKA_FAMILY_CHARGE, size::<crate::model::Identifier>()),
+    (MATROSKA_TRACK_CHARGE, size::<crate::details::MatroskaTrackDetails>()),
     (RAW_CODEC_IDENTIFIER_CHARGE, size::<RawCodecIdentifier>()),
     (TAG_SET_CHARGE, size::<TagSet>()),
     (TAG_CHARGE, size::<Tag>()),

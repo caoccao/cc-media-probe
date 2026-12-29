@@ -60,13 +60,13 @@ pub fn entry(identifier: &str, outcome: &str, path: &Map<String, Value>) -> Valu
   entry
 }
 
-/// A complete Matroska report without streams whose usage retains `retained` bytes and whose source table is
+/// A complete Ogg report without streams whose usage retains `retained` bytes and whose source table is
 /// `sources`, each companion in it requested and opened, read strictly.
 pub fn report(retained: u64, sources: &[Value]) -> Value {
   let companions = sources.len().saturating_sub(1);
   let report = json!({
     "schema_version": "1.0",
-    "format": "matroska",
+    "format": "ogg",
     "streams": [], "programs": [], "chapter_editions": [], "tag_sets": [], "attachments": [],
     "external_references": [], "diagnostics": [],
     "completeness": {
@@ -114,7 +114,7 @@ pub fn failed(retained: u64, sources: &[Value]) -> Value {
     "source_failed",
     &partial["usage"],
     &json!({
-      "format": "matroska", "source_identifier": "0", "source_failure_kind": "unexpected_eof",
+      "format": "ogg", "source_identifier": "0", "source_failure_kind": "unexpected_eof",
       "partial_report": partial,
     }),
   )

@@ -75,7 +75,7 @@ string_enumeration! {
     Diagnostics => DIAGNOSTICS_NAME, DIAGNOSTICS_TEXT,
     /// The requests for companions.
     CompanionRequests => COMPANION_REQUESTS_NAME, COMPANION_REQUESTS_TEXT,
-    /// The sources opened.
+    /// Successful built-in companion opens and sources returned by custom resolvers.
     SourcesOpened => SOURCES_OPENED_NAME, SOURCES_OPENED_TEXT,
   }
 }

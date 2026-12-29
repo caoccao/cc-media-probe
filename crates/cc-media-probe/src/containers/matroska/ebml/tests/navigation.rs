@@ -98,9 +98,9 @@ fn tells_a_cut_from_an_end() {
   assert_eq!(walk(bytes.len()), "end");
   assert_eq!(walk(0), "end");
   assert_eq!(walk(5), "cut");
-  assert_eq!(walk(6), "short 3");
+  assert_eq!(walk(6), "short 2");
   assert_eq!(walk(12), "empty document at 0");
-  assert_eq!(walk(14), "short 5");
+  assert_eq!(walk(14), "short 4");
   assert_eq!(walk(17), "cut");
 }
 

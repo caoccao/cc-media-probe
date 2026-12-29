@@ -56,14 +56,7 @@ use super::constants::{
 };
 use super::error::ReadError;
 
-/// The order of a field's bits within the bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum BitOrder {
-  /// A field's first bit is its most significant one, and each byte gives its most significant bit first.
-  MostSignificantFirst,
-  /// A field's first bit is its least significant one, and each byte gives its least significant bit first.
-  LeastSignificantFirst,
-}
+use crate::utilities::BitOrder;
 
 /// The order of a bit reader's fields, as a type.
 pub(crate) trait FieldOrder {

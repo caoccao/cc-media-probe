@@ -44,7 +44,6 @@ pub(crate) trait InternalSource {
   /// Whether the byte just before `position` was delivered and is still known, so that a read at `position` that
   /// gave nothing found the end exactly there: the length is `position` exactly when that byte was delivered, or
   /// `position` is 0 (plan section 7.5, "The end of the input is observed").
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn delivered_before(&self, position: u64) -> bool;
 
   /// The input's length where it states one or a read observed it, which an input asks once: bytes in memory know
@@ -88,7 +87,6 @@ pub(crate) trait InternalSource {
 
   /// Ends detection: a forward-only input keeps the bytes that detection read pinned for the walk, which reads them
   /// first (plan section 8.6). Any other input has nothing to do.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn end_detection(&mut self) {}
 
   /// Gives back the source's optional memory, with its charge, and says whether it gave any: a block cache's
@@ -116,6 +114,5 @@ pub(crate) trait InternalSource {
   fn release(&mut self, _budget: &mut Budget) {}
 
   /// The bytes that the input delivered, which the source table's entry and the usage count (plan section 7.5).
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn bytes_read(&self) -> u64;
 }

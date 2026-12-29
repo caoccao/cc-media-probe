@@ -26,16 +26,13 @@
 
 use std::io;
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::Observations;
 use super::parts::ErrorParts;
 use super::{CandidateCheck, Error, ErrorKind};
 use crate::Format;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::completeness::ReasonKind;
 use crate::completeness::{LimitRecord, Part, Reason, Shortfalls};
 use crate::input::{Budget, Failure};
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::model::MediaReport;
 use crate::model::Usage;
 use crate::source::SourceIdentifier;
@@ -51,19 +48,17 @@ pub(crate) enum Established {
     record: LimitRecord,
   },
   /// The format, and what the probe observed before its stream inventory.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Observed {
     /// The format that detection found.
     format: Format,
     /// What the probe observed.
-    observations: Observations,
+    observations: Box<Observations>,
     /// The usage so far.
     usage: Usage,
     /// The record so far.
     record: LimitRecord,
   },
   /// The report built so far, once the stream inventory was reached, boxed as the error keeps it.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   Report(Box<MediaReport>),
 }
 
@@ -83,7 +78,6 @@ impl Error {
         parts.record = record;
         parts
       }
-      #[cfg(any(fuzzing, cc_media_probe_repository))]
       Established::Observed {
         format,
         observations,
@@ -92,11 +86,10 @@ impl Error {
       } => {
         let mut parts = ErrorParts::new(ErrorKind::SourceFailed, usage);
         parts.format = Some(format);
-        parts.observations = Some(observations);
+        parts.observations = Some(*observations);
         parts.record = record;
         parts
       }
-      #[cfg(any(fuzzing, cc_media_probe_repository))]
       Established::Report(report) => {
         let mut parts = ErrorParts::new(ErrorKind::SourceFailed, report.usage().clone());
         parts.format = Some(report.format().clone());
@@ -138,7 +131,6 @@ impl Error {
   /// disabled feature, which `reason` names, so that no stream can be enumerated, and `NoStreamInventory` for any
   /// other reason (R20; `api.md` section 5.1). It names the primary input and where reading stopped, so that a caller
   /// finds the stop without the diagnostics, as the review of plan Phase 3, task 6, asked (`api.md` section 10.1).
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn stopped_before_inventory(
     format: Format,
     reason: Reason,
@@ -262,7 +254,7 @@ mod tests {
     let record = LimitRecord::new(Vec::new(), Vec::new(), vec![first.clone()], Omitted::default());
     let established = Established::Observed {
       format: Format::Matroska,
-      observations: Observations::of_a_failed_companion(),
+      observations: Box::new(Observations::of_a_failed_companion()),
       usage: Usage::with_a_companion(),
       record,
     };

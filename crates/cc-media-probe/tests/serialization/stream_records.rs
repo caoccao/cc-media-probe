@@ -123,7 +123,7 @@ fn a_header_states_reason_finds_its_counter_and_is_kept_first_or_counted() {
   let truncated = json!({ "kind": "truncated_input" });
   let limited = json!({ "kind": "limit_exhausted", "limit": "bytes_read" });
   let cut_streams = report_of(
-    "matroska",
+    "ogg",
     &[&cut(stream(0, "video"), &truncated), &cut(stream(1, "audio"), &limited)],
   );
   let with_record = |kept: Value, exhausted: &[&str], omitted: &str| {
@@ -182,13 +182,14 @@ fn a_codec_candidate_names_a_description_that_its_stream_can_have() {
   let counted = |codec: Value, count: u64| with(video(codec), "protection", protection(count));
   assert!(reads(&report_of("mp4", &[&video(candidates(&[1, 2], true))])));
   assert!(reads(&report_of("mp4", &[&counted(candidates(&[1, 2], true), 2)])));
-  // The review's cases: a candidate of description 2 in a Matroska stream, and in an MP4 stream that declares one.
-  assert!(!reads(&report_of("matroska", &[&video(candidates(&[2], true))])));
+  // The review's cases: a candidate of description 2 in a format without descriptions, and in an MP4 stream that
+  // declares one.
+  assert!(!reads(&report_of("ogg", &[&video(candidates(&[2], true))])));
   assert!(!reads(&report_of("mp4", &[&counted(candidates(&[2], true), 1)])));
   // A stream of a format without sample descriptions misses no candidate, since it has none.
   let missing = cut(video(candidates(&[], false)), &json!({ "kind": "truncated_input" }));
   assert!(reads(&headers_cut(report_of("mp4", &[&missing]))));
-  assert!(!reads(&headers_cut(report_of("matroska", &[&missing]))));
+  assert!(!reads(&headers_cut(report_of("ogg", &[&missing]))));
   // A format of a newer version is not checked.
   assert!(reads(&report_of("future_format", &[&video(candidates(&[2], true))])));
 }

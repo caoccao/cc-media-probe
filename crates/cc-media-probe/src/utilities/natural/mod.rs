@@ -19,10 +19,9 @@
 //! them in repository builds and fuzzing, as the maintainer chose at that task's review, with their limbs charged to
 //! the probe's budget.
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod arithmetic;
 mod constants;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
+
 mod decimal;
 mod digits;
 mod number;
@@ -30,7 +29,7 @@ mod reduction;
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use constants::EXACT_DIGITS_BOUND_BITS;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
+
 pub(crate) use number::LimbSource;
 pub(crate) use number::Natural;
 #[cfg(any(feature = "serde", test))]

@@ -226,7 +226,6 @@ fn native_data(path: &Path) -> String {
   target_os = "solid_asp3",
   target_os = "xous"
 ))]
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) fn lossy_lengths(path: &Path) -> (usize, usize) {
   let bytes = path.as_os_str().as_bytes();
   let data = bytes.len().saturating_mul(super::constants::BYTE_DIGITS);
@@ -236,7 +235,6 @@ pub(super) fn lossy_lengths(path: &Path) -> (usize, usize) {
 /// The lengths of the display string and of the raw form's data of `path` on Windows: each unpaired surrogate
 /// read as U+FFFD, and four digits for each 16-bit unit.
 #[cfg(windows)]
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) fn lossy_lengths(path: &Path) -> (usize, usize) {
   let display = char::decode_utf16(path.as_os_str().encode_wide())
     .map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER).len_utf8())
@@ -255,7 +253,6 @@ pub(super) fn lossy_lengths(path: &Path) -> (usize, usize) {
   target_os = "solid_asp3",
   target_os = "xous"
 )))]
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) fn lossy_lengths(path: &Path) -> (usize, usize) {
   (crate::input::lossy_length(path.as_os_str().as_encoded_bytes()), 0)
 }

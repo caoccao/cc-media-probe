@@ -406,6 +406,7 @@ flowchart TD
 
 | Module | Specifications |
 |---|---|
+| `utilities/bit_order.rs` | `rfc8794` |
 | `utilities/constants.rs` | None: the constants of the utilities' own arithmetic |
 | `utilities/crc32/checksum.rs` | `rfc2083`, `rfc3533` |
 | `utilities/crc32/constants.rs` | `rfc2083`, `rfc3533`, `rfc8794`, `rfc9043` |
@@ -462,6 +463,7 @@ flowchart TD
 
 | Module | Specifications |
 |---|---|
+| `containers/matroska/constants.rs` | `rfc8794`, `rfc9559`, `webm-container-guidelines` |
 | `containers/matroska/ebml/checksum.rs` | `rfc8794` |
 | `containers/matroska/ebml/constants.rs` | `rfc8794` |
 | `containers/matroska/ebml/document.rs` | `rfc8794`, `rfc9559` |
@@ -470,6 +472,11 @@ flowchart TD
 | `containers/matroska/ebml/navigator.rs` | `rfc8794` |
 | `containers/matroska/ebml/open.rs` | `rfc8794` |
 | `containers/matroska/ebml/value.rs` | `rfc8794` |
+| `containers/matroska/information.rs` | `rfc8794`, `rfc9559` |
+| `containers/matroska/mapping.rs` | `rfc9559`, `webm-container-guidelines` |
+| `containers/matroska/notices.rs` | `rfc8794`, `rfc9559`, `webm-container-guidelines` |
+| `containers/matroska/probe.rs` | `rfc9559` |
+| `containers/matroska/reading.rs` | `rfc8794` |
 | `containers/matroska/schema/constants.rs` | `rfc8794`, `rfc9559` |
 | `containers/matroska/schema/definition.rs` | `rfc8794` |
 | `containers/matroska/schema/lookup.rs` | None: the search of the schema by an Element ID |
@@ -487,6 +494,10 @@ flowchart TD
 | `containers/matroska/schema/tables/tracks.rs` | `matroska-elements`, `rfc9559` |
 | `containers/matroska/schema/tables/video.rs` | `matroska-elements`, `rfc9559` |
 | `containers/matroska/schema/versions.rs` | `rfc8794`, `rfc9559` |
+| `containers/matroska/seek.rs` | `rfc9559` |
+| `containers/matroska/staging.rs` | `rfc8794`, `rfc9559` |
+| `containers/matroska/timing.rs` | `rfc9559` |
+| `containers/matroska/walk.rs` | `rfc8794`, `rfc9559`, `webm-container-guidelines` |
 
 ## 3. Specifications
 
@@ -595,9 +606,9 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `rfc7845` | `codecs/audio/constants.rs`, `codecs/audio/layout.rs`, `codecs/audio/opus/constants.rs`, `codecs/audio/opus/map.rs`, `codecs/audio/opus/parser.rs` |
 | `rfc7903` | `codecs/image/constants.rs` |
 | `rfc8486` | `codecs/audio/opus/constants.rs`, `codecs/audio/opus/map.rs`, `codecs/audio/opus/parser.rs` |
-| `rfc8794` | `containers/matroska/ebml/checksum.rs`, `containers/matroska/ebml/constants.rs`, `containers/matroska/ebml/document.rs`, `containers/matroska/ebml/element.rs`, `containers/matroska/ebml/header.rs`, `containers/matroska/ebml/navigator.rs`, `containers/matroska/ebml/open.rs`, `containers/matroska/ebml/value.rs`, `containers/matroska/schema/constants.rs`, `containers/matroska/schema/definition.rs`, `containers/matroska/schema/occurrence.rs`, `containers/matroska/schema/tables/document_header.rs`, `containers/matroska/schema/versions.rs`, `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/ebml_string.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `registry/code.rs`, `registry/constants.rs`, `utilities/crc32/constants.rs`, `utilities/ebml/constants.rs`, `utilities/ebml/integer.rs` |
+| `rfc8794` | `containers/matroska/constants.rs`, `containers/matroska/ebml/checksum.rs`, `containers/matroska/ebml/constants.rs`, `containers/matroska/ebml/document.rs`, `containers/matroska/ebml/element.rs`, `containers/matroska/ebml/header.rs`, `containers/matroska/ebml/navigator.rs`, `containers/matroska/ebml/open.rs`, `containers/matroska/ebml/value.rs`, `containers/matroska/information.rs`, `containers/matroska/notices.rs`, `containers/matroska/reading.rs`, `containers/matroska/schema/constants.rs`, `containers/matroska/schema/definition.rs`, `containers/matroska/schema/occurrence.rs`, `containers/matroska/schema/tables/document_header.rs`, `containers/matroska/schema/versions.rs`, `containers/matroska/staging.rs`, `containers/matroska/walk.rs`, `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/ebml_string.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `registry/code.rs`, `registry/constants.rs`, `utilities/bit_order.rs`, `utilities/crc32/constants.rs`, `utilities/ebml/constants.rs`, `utilities/ebml/integer.rs` |
 | `rfc9043` | `codecs/video/ffv1/constants.rs`, `codecs/video/ffv1/details.rs`, `codecs/video/ffv1/map.rs`, `codecs/video/ffv1/parameters.rs`, `codecs/video/ffv1/parser.rs`, `codecs/video/ffv1/range.rs`, `utilities/crc32/constants.rs` |
-| `rfc9559` | `containers/matroska/ebml/document.rs`, `containers/matroska/ebml/element.rs`, `containers/matroska/ebml/header.rs`, `containers/matroska/schema/constants.rs`, `containers/matroska/schema/tables/attachments.rs`, `containers/matroska/schema/tables/chapters.rs`, `containers/matroska/schema/tables/cluster.rs`, `containers/matroska/schema/tables/cues.rs`, `containers/matroska/schema/tables/document_header.rs`, `containers/matroska/schema/tables/information.rs`, `containers/matroska/schema/tables/segment.rs`, `containers/matroska/schema/tables/tags.rs`, `containers/matroska/schema/tables/track_parts.rs`, `containers/matroska/schema/tables/tracks.rs`, `containers/matroska/schema/tables/video.rs`, `containers/matroska/schema/versions.rs`, `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `utilities/ebml/constants.rs` |
+| `rfc9559` | `containers/matroska/constants.rs`, `containers/matroska/ebml/document.rs`, `containers/matroska/ebml/element.rs`, `containers/matroska/ebml/header.rs`, `containers/matroska/information.rs`, `containers/matroska/mapping.rs`, `containers/matroska/notices.rs`, `containers/matroska/probe.rs`, `containers/matroska/schema/constants.rs`, `containers/matroska/schema/tables/attachments.rs`, `containers/matroska/schema/tables/chapters.rs`, `containers/matroska/schema/tables/cluster.rs`, `containers/matroska/schema/tables/cues.rs`, `containers/matroska/schema/tables/document_header.rs`, `containers/matroska/schema/tables/information.rs`, `containers/matroska/schema/tables/segment.rs`, `containers/matroska/schema/tables/tags.rs`, `containers/matroska/schema/tables/track_parts.rs`, `containers/matroska/schema/tables/tracks.rs`, `containers/matroska/schema/tables/video.rs`, `containers/matroska/schema/versions.rs`, `containers/matroska/seek.rs`, `containers/matroska/staging.rs`, `containers/matroska/timing.rs`, `containers/matroska/walk.rs`, `detect/checks/ebml.rs`, `detect/constants/checks.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `utilities/ebml/constants.rs` |
 | `rfc9639` | `codecs/audio/flac/comment.rs`, `codecs/audio/flac/constants.rs`, `codecs/audio/flac/finding.rs`, `codecs/audio/flac/map.rs`, `codecs/audio/flac/parser.rs`, `codecs/audio/flac/stream_information.rs`, `codecs/audio/flac/types.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs`, `tags/vorbis_comment/fields.rs` |
 | `rfc9649` | `codecs/image/constants.rs`, `codecs/image/formats.rs` |
 | `smpte-rdd-36` | `codecs/video/prores/constants.rs`, `codecs/video/prores/map.rs`, `codecs/video/prores/parser.rs`, `codecs/video/prores/reader.rs` |
@@ -617,7 +628,7 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `w3c-webvtt` | `codecs/subtitle/constants.rs`, `codecs/subtitle/lines.rs`, `codecs/subtitle/webvtt/blocks.rs`, `codecs/subtitle/webvtt/constants.rs`, `codecs/subtitle/webvtt/map.rs`, `codecs/subtitle/webvtt/parser.rs`, `codecs/subtitle/webvtt/region.rs`, `detect/inventory.rs`, `detect/rules/text/first_line.rs` |
 | `w3c-xml-1-0` | `detect/constants/text.rs`, `detect/constants/xml.rs`, `detect/inventory.rs`, `detect/rules/text/characters.rs`, `detect/rules/text/completions.rs`, `detect/rules/text/unicode.rs`, `detect/rules/xml/characters.rs`, `detect/rules/xml/encoding.rs`, `detect/rules/xml/markup.rs`, `detect/rules/xml/prolog.rs`, `detect/rules/xml/tokens.rs`, `detect/rules/xml/usf.rs` |
 | `wavpack-5-file-format` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/magic.rs` |
-| `webm-container-guidelines` | `detect/checks/ebml.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `registry/matroska.rs` |
+| `webm-container-guidelines` | `containers/matroska/constants.rs`, `containers/matroska/mapping.rs`, `containers/matroska/notices.rs`, `containers/matroska/walk.rs`, `detect/checks/ebml.rs`, `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/ebml.rs`, `registry/matroska.rs` |
 | `webm-vp-codec-isobmff` | `codecs/video/vp_codec_configuration/constants.rs`, `codecs/video/vp_codec_configuration/map.rs`, `codecs/video/vp_codec_configuration/reader.rs`, `codecs/video/vp_codec_configuration/rules.rs`, `codecs/video/vp_codec_configuration/string.rs`, `codecs/video/vp_header.rs` |
 | `webm-vp9-bitstream-0-7` | `codecs/video/vp9/constants.rs`, `codecs/video/vp9/frame.rs`, `codecs/video/vp9/map.rs`, `codecs/video/vp9/parser.rs`, `codecs/video/vp_codec_configuration/constants.rs`, `codecs/video/vp_codec_configuration/rules.rs` |
 | `whatwg-encoding` | `utilities/text/byte_order_mark.rs`, `utilities/text/constants/marks.rs`, `utilities/text/constants/units.rs`, `utilities/text/decoder.rs`, `utilities/text/tables.rs` |

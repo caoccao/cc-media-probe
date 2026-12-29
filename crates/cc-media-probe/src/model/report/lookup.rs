@@ -204,6 +204,14 @@ pub(super) struct Lookup<'report> {
   pub(super) of_the_headers: Vec<&'report Reason>,
 }
 
+/// The reason of the companions that the entry of `source` states.
+fn of_a_source((source, reason): (SourceIdentifier, &Reason)) -> StatedReason<'_> {
+  StatedReason {
+    source: Some(source),
+    ..StatedReason::new(&Part::Companions, reason)
+  }
+}
+
 impl<'report> Lookup<'report> {
   /// That of `report` with what stands `beside` it.
   fn of(
@@ -238,9 +246,15 @@ impl<'report> Lookup<'report> {
     let report = self.report;
     let mut counted = causes_not_given(report, &self.untold(causes), lasting);
     let of_the_requests = request_reasons_not_kept(&self.sources, &report.completeness).into_iter();
-    counted.extend(of_the_requests.map(|(_, reason)| (&Part::Companions, reason)));
+    counted.extend(of_the_requests.map(of_a_source));
     let of_the_headers = header_reasons_not_kept(report).into_iter();
-    counted.extend(of_the_headers.map(|(_, reason)| (&Part::Headers, reason)));
+    counted.extend(of_the_headers.map(|(stream, reason)| StatedReason {
+      stream: Some(stream),
+      ..StatedReason::new(&Part::Headers, reason)
+    }));
+    if let Some(details) = &report.format_details {
+      counted.extend(details.untold(report));
+    }
     counted
   }
 
@@ -252,6 +266,11 @@ impl<'report> Lookup<'report> {
       counted: Counted::default(),
       lacks_streams: self.report.programs.iter().any(Program::lacks_streams),
       finder,
+      lacking: self
+        .report
+        .format_details
+        .as_ref()
+        .map_or_default(|details| details.lacking(self.report)),
     }
   }
 
@@ -415,7 +434,7 @@ impl<'report> Lookup<'report> {
       |reason| reason.source_identifier().filter(|_| reason.stream().is_none()),
       evidence.unread.map(|source| (source, &SOURCE_FAILED)).into_iter(),
     );
-    let unread = unread.into_iter().map(|(_, reason)| (&Part::Companions, reason));
+    let unread = unread.into_iter().map(of_a_source);
     let finder = if lacking > 0 { Finder::Companions } else { finder };
     let mut stated = self.stated(counted.iter().copied().chain(unread).collect(), finder);
     let record = report.completeness.record();

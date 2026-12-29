@@ -290,7 +290,6 @@ impl VideoInformation {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl VideoInformation {
   /// The information of a video stream of which nothing is stated yet, such as one whose header is not parsed: every
   /// value absent, and the frame rate's mode unknown.
@@ -327,6 +326,7 @@ impl VideoInformation {
 
   /// The information of a video stream whose codec header states its coded size alone, `size`, read from the
   /// bitstream (plan section 8.4).
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn coded(size: Size) -> VideoInformation {
     let (coded_size, coded_size_provenance) = (Some(size), Some(Provenance::Bitstream));
     VideoInformation {

@@ -27,9 +27,14 @@ pub(crate) const NULL_OCTET: u8 = 0;
 /// tilde.
 pub(crate) const PRINTABLE: RangeInclusive<u8> = 0x20..=0x7e;
 
+/// The bytes that the longest `CodecID` of the Matroska table can have.
+pub(crate) const LONGEST_MATROSKA_CODE: usize = 32;
+
 /// The bytes of a GUID as stored.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const GUID_BYTES: usize = 16;
 
 /// The bytes of a GUID as stored that follow the first field, `Data1`, in the template of `rfc2361` section 4,
 /// `{XXXXXXXX-0000-0010-8000-00AA00389B71}`: `Data2` and `Data3`, little-endian, then the eight bytes of `Data4`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const TEMPLATE_TAIL: [u8; 12] = [0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71];

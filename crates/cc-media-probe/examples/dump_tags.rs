@@ -177,7 +177,7 @@ mod tests {
   fn report(tag_set: &Value) -> Value {
     json!({
       "schema_version": "1.0",
-      "format": "matroska",
+      "format": "ogg",
       "streams": [{
         "index": 0,
         "unique_identifier": "11",

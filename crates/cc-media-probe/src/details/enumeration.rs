@@ -50,7 +50,7 @@ macro_rules! details_enumeration {
   (
     $(#[$attribute:meta])*
     $name:ident {
-      $($(#[$variant_attribute:meta])* $variant:ident $(if $condition:meta)? ($details:ty) => $kind:expr,)*
+      $($(#[$variant_attribute:meta])* $variant:ident $(if $condition:meta)? ($details:ty) => $kind:expr $(; $shared:ident)?,)*
     }
   ) => {
     $(#[$attribute])*
@@ -117,6 +117,7 @@ macro_rules! details_enumeration {
       fn whole(self) -> Result<$name, &'static str> {
         match self {
           $($(#[cfg($condition)])? $name::$variant(details) => {
+            $crate::details::DetailsKind::check_kind(&details, $kind)?;
             $crate::details::DetailsKind::whole(details).map($name::$variant)
           })*
           $name::Unrecognized(_) => Err($crate::form::KIND_MESSAGE),
@@ -194,6 +195,12 @@ macro_rules! details_enumeration {
     // alone, it is read as the enum is, and a detail of another kind is refused.
     $(
       $(#[cfg($condition)])?
+      $crate::details::enumeration::details_enumeration!(@alone $name, $variant, $details, $kind $(; $shared)?);
+    )*
+  };
+  // Two variants can share one type with a single implementation that selects the kind from its document type.
+  (@alone $name:ident, $variant:ident, $details:ty, $kind:expr; shared) => {};
+  (@alone $name:ident, $variant:ident, $details:ty, $kind:expr) => {
       #[cfg(feature = "serde")]
       impl serde::Serialize for $details {
         fn serialize<Output: serde::Serializer>(&self, serializer: Output) -> Result<Output::Ok, Output::Error> {
@@ -201,7 +208,6 @@ macro_rules! details_enumeration {
         }
       }
 
-      $(#[cfg($condition)])?
       #[cfg(feature = "serde")]
       impl<'input> $crate::form::ReadAlone<'input> for $details {
         fn read_members<Input: serde::Deserializer<'input>>(deserializer: Input) -> Result<Self, Input::Error> {
@@ -213,14 +219,12 @@ macro_rules! details_enumeration {
         }
       }
 
-      $(#[cfg($condition)])?
       #[cfg(feature = "serde")]
       impl<'input> serde::Deserialize<'input> for $details {
         fn deserialize<Input: serde::Deserializer<'input>>(deserializer: Input) -> Result<Self, Input::Error> {
           $crate::form::read_alone(deserializer)
         }
       }
-    )*
   };
 }
 

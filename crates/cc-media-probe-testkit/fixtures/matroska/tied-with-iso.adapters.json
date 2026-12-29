@@ -1,66 +1,79 @@
 {
   "async_source": {
+    "/observations/sources/0/bytes_read": 11649,
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 69640,
     "bytes_delivered": 11649,
     "read_calls": 1
   },
   "bytes": {
-    "/usage/bytes_read": 47,
-    "/usage/peak_working_memory": 184
+    "/observations/sources/0/bytes_read": 82,
+    "/usage/bytes_read": 82,
+    "/usage/peak_working_memory": 4104
   },
   "file": {
+    "/observations/sources/0/bytes_read": 11649,
+    "/observations/sources/0/path": "{folder}/tied-with-iso",
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 69640,
     "bytes_delivered": 11649,
     "read_calls": 1
   },
   "futures_reader": {
+    "/observations/sources/0/bytes_read": 11649,
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 69640,
     "bytes_delivered": 11649,
     "read_calls": 1
   },
   "futures_stream": {
+    "/observations/sources/0/bytes_read": 11649,
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 1183744,
     "bytes_delivered": 11649,
-    "read_calls": 17
+    "read_calls": 18
   },
   "reader": {
+    "/observations/sources/0/bytes_read": 11649,
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 69640,
     "bytes_delivered": 11649,
     "read_calls": 1
   },
   "source": {
+    "/observations/sources/0/bytes_read": 11649,
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 69640,
     "bytes_delivered": 11649,
     "read_calls": 1
   },
   "stream": {
+    "/observations/sources/0/bytes_read": 11649,
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 1183744,
     "bytes_delivered": 11649,
-    "read_calls": 17
+    "read_calls": 18
   },
   "tokio_file": {
+    "/observations/sources/0/bytes_read": 11649,
+    "/observations/sources/0/path": "{folder}/tied-with-iso",
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 69640,
     "bytes_delivered": 11649,
     "read_calls": 1
   },
   "tokio_reader": {
+    "/observations/sources/0/bytes_read": 11649,
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 69640,
     "bytes_delivered": 11649,
     "read_calls": 1
   },
   "tokio_stream": {
+    "/observations/sources/0/bytes_read": 11649,
     "/usage/bytes_read": 11649,
-    "/usage/peak_working_memory": 65720,
+    "/usage/peak_working_memory": 1183744,
     "bytes_delivered": 11649,
-    "read_calls": 17
+    "read_calls": 18
   }
 }

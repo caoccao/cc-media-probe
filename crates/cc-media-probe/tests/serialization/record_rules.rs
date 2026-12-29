@@ -61,7 +61,7 @@ fn a_source_failure_holds_its_kind_of_failure_and_no_other_kind_does() {
   let failure = ("source_failure_kind", json!("not_found"));
   let code = ("operating_system_error_code", json!("2"));
   let partial = ("partial_report", crate::fixtures::partial_report("1.0"));
-  let format = ("format", json!("matroska"));
+  let format = ("format", partial.1["format"].clone());
   assert!(!reads_error("source_failed", &[]));
   assert!(!reads_error("source_failed", std::slice::from_ref(&code)));
   assert!(reads_error("source_failed", std::slice::from_ref(&failure)));

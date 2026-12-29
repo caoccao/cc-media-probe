@@ -222,11 +222,11 @@ mod tests {
 
   #[test]
   fn a_typed_detail_of_a_kind_that_it_does_not_know_reads_none_and_refuses_one_handed_to_it() {
-    assert!(!FormatDetails::reads("matroska", "segment_uid"));
+    assert!(!FormatDetails::reads("future_container", "segment_uid"));
     let mut gathered = None;
     let value: MemberValue<'_, MapDeserializer<'_, std::vec::IntoIter<(KeptValue, KeptValue)>, Error>> =
       MemberValue::Kept(KeptValue::Boolean(true));
-    assert!(FormatDetails::gather("matroska", &mut gathered, "flag", value).is_err());
-    assert!(FormatDetails::finish("matroska", gathered).is_err());
+    assert!(FormatDetails::gather("future_container", &mut gathered, "flag", value).is_err());
+    assert!(FormatDetails::finish("future_container", gathered).is_err());
   }
 }

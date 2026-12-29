@@ -27,9 +27,13 @@
 //! are compiled in repository builds and fuzzing, whose callers are the values' fuzzing entry point until a format of
 //! the published build reads with them.
 
+use crate::Limit;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::Rational;
 use crate::input::Workspace;
-use crate::utilities::{EXACT_DIGITS_BOUND_BITS, FixedPoint, Natural};
-use crate::{Limit, Rational};
+use crate::utilities::Natural;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::utilities::{EXACT_DIGITS_BOUND_BITS, FixedPoint};
 
 /// A fraction: a sign, and a numerator and a denominator of any width, reduced, with a denominator of at least 1, each
 /// part of at most `MAXIMUM_EXACT_DIGITS` digits, and zero never below zero.
@@ -171,6 +175,7 @@ impl ExactFraction {
   }
 
   /// The fraction of `rational`, which is reduced already.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn of_rational(rational: Rational, workspace: &mut Workspace<'_>) -> Result<ExactFraction, Limit> {
     let numerator = u128::from(rational.numerator().unsigned_abs());
     let (numerator, denominator) = both(
@@ -188,6 +193,7 @@ impl ExactFraction {
   /// with 2^32 - 1 fraction bits refused by the working memory. A power of 2 below that check's bound is below
   /// 10^`MAXIMUM_EXACT_DIGITS`, since no power of 10 above 1 is a power of 2, so the fraction is kept without the
   /// bound being built again, as the third review asked, which found 1/2^33,219 refused where 1/2^33,218 fit.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn of_fixed_point(
     fixed: FixedPoint,
     workspace: &mut Workspace<'_>,
@@ -206,6 +212,7 @@ impl ExactFraction {
   }
 
   /// `ticks` times a tick of `length`, as a time stored in ticks is converted (field guide section 2, "Time").
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn of_ticks(
     ticks: i128,
     length: &ExactFraction,

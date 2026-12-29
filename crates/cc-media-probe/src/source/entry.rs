@@ -396,7 +396,6 @@ fn check_entry(entry: &SourceEntry) -> Result<(), &'static str> {
 #[cfg(feature = "serde")]
 crate::form::checked_form!(SourceEntry from SourceEntryForm);
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl SourceEntry {
   /// The entry of the primary input, which opened, or failed later, after delivering `bytes_read` bytes, with the
   /// path of a file that the library opened itself (`api.md` section 6.15).

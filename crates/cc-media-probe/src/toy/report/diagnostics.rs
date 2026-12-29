@@ -33,7 +33,7 @@ use crate::utilities::TextFinding;
 
 impl Described for FindingKind {
   /// The severity, the code and the message of a diagnostic of this kind.
-  fn description(self) -> (Severity, &'static str, &'static str) {
+  fn description(&self) -> (Severity, &'static str, &str) {
     match self {
       FindingKind::UnknownElement => (Severity::Information, UNKNOWN_ELEMENT_CODE, UNKNOWN_ELEMENT_MESSAGE),
       FindingKind::BadBody => (Severity::Warning, BAD_BODY_CODE, BAD_BODY_MESSAGE),

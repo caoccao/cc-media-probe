@@ -19,8 +19,7 @@
 //! ask: standard output, standard error and the exit status of each command line compared byte for byte with the
 //! snapshots of `tests/snapshots/binary/`, whose platform text the tests fill from errors that they make themselves;
 //! a standard output whose read end is closed before the tool starts; a closed standard error; and both outputs on
-//! one pipe. The binary is the published one, whose default prober knows no toy format, so its reports wait for the
-//! formats of later phases, and the tests in process of `src/` hold the toy format's.
+//! one pipe. The binary probes Matroska and WebM directly. The tests in process of `src/` also use the toy format.
 
 #[cfg(test)]
 mod command_line;
@@ -34,6 +33,8 @@ mod failures;
 mod help_and_version;
 #[cfg(test)]
 mod inputs;
+#[cfg(test)]
+mod matroska;
 #[cfg(test)]
 mod open_input;
 #[cfg(test)]

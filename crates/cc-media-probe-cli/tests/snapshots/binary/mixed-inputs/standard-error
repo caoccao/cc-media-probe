@@ -1,4 +1,5 @@
 notes.txt: error: unknown_format: the format is unknown
 missing.mkv: error: source_failed: the source could not be opened
   caused by: {{not_found}}
-movie.mkv: error: unsupported_format: the format is not supported
+movie.mkv: error: no_stream_inventory: the probe stopped before the stream inventory
+movie.mkv: warning: matroska.missing_element: a required child element is missing (byte 40)

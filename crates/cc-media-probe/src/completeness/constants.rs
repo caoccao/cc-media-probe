@@ -368,6 +368,22 @@ pub static LOOKUP_OFF: super::Reason = super::Reason::of_kind(super::ReasonKind:
 #[cfg(feature = "serde")]
 pub static NAME_UNAVAILABLE: super::Reason = super::Reason::of_kind(super::ReasonKind::CompanionNameUnavailable);
 
+/// The cause for which discovery stays open beside another segment (`api.md` sections 5.3 and 11.4).
+#[cfg(feature = "serde")]
+pub static FURTHER_SEGMENTS: super::Reason = super::Reason::of_kind(super::ReasonKind::FurtherSegmentsNotExamined);
+
+/// The cause of what damage hides (`api.md` section 11.4).
+#[cfg(feature = "serde")]
+pub static DAMAGED_STRUCTURE: super::Reason = super::Reason::of_kind(super::ReasonKind::DamagedStructure);
+
+/// The cause of an input that ends ahead of what it declares (`api.md` section 11.4).
+#[cfg(feature = "serde")]
+pub static TRUNCATED_INPUT: super::Reason = super::Reason::of_kind(super::ReasonKind::TruncatedInput);
+
+/// The cause for which a report lacks the length of its input (`api.md` section 11.4).
+#[cfg(feature = "serde")]
+pub static END_NOT_OBSERVED: super::Reason = super::Reason::of_kind(super::ReasonKind::EndOfInputNotObserved);
+
 /// The cause of what a source that failed kept from being read (`api.md` section 5.5).
 #[cfg(feature = "serde")]
 pub static SOURCE_FAILED: super::Reason = super::Reason::of_kind(super::ReasonKind::SourceFailed);

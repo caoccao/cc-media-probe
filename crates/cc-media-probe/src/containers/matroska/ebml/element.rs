@@ -18,9 +18,11 @@
 //! What the walk finds at a position: an element to read, one to pass over, the end of a master element, or damage.
 
 use super::checksum::Verdict;
+use super::constants::CHECKSUM_LENGTH;
 use super::header::Damage;
 use super::open::Seen;
 use crate::containers::matroska::schema::{Condition, Definition, Entry, Standing, children, find};
+use crate::utilities::widen;
 
 /// What comes next.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,6 +60,19 @@ pub(crate) enum Step {
   Short(usize),
   /// Damage, past which the walk went on.
   Damaged(Damaged),
+}
+
+impl Step {
+  /// How far what starts here reaches at the least, where it is an element whose header was read whole: to its end or,
+  /// without one, to its data. No other element of the parent starts ahead of that.
+  pub(in crate::containers::matroska) fn reaches(&self) -> Option<u64> {
+    match self {
+      Step::Element(element) => Some(element.end.unwrap_or(element.data)),
+      Step::Ignored(ignored) => Some(ignored.end.unwrap_or(ignored.data)),
+      Step::Checksum(data) => Some(data.saturating_add(widen(CHECKSUM_LENGTH))),
+      Step::Closed(_) | Step::Short(_) | Step::Damaged(_) => None,
+    }
+  }
 }
 
 /// An element that can stand where it does.
@@ -123,7 +138,7 @@ pub(crate) struct Closed {
   pub(crate) position: u64,
   /// Whether the walk went through all of it. What damage, a cut or a limit kept from it, nothing tells.
   pub(crate) is_whole: bool,
-  /// What its checksum says, where it has one.
+  /// What its checksum says, where it has one, of bytes that damage kept from being elements too.
   pub(crate) verdict: Option<Verdict>,
   /// Its children that were read.
   pub(super) seen: Seen,
@@ -157,6 +172,7 @@ impl Closed {
   /// The children whose presence depends on what the walk does not know here, such as a value or an element elsewhere:
   /// each with its condition and whether it was met. What reads the parent knows it, so it judges them. Of one that was
   /// not walked whole, only those that were met are known.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn conditional(
     &self,
     version: Option<u64>,
@@ -194,7 +210,14 @@ pub(crate) struct Damaged {
   pub(crate) damage: Damage,
   /// Where the element that has it starts.
   pub(crate) position: u64,
+  /// The ID of that element, absent where the bytes start none or end inside it. An element that has one holds what
+  /// follows its header, up to an end that the damage hides.
+  pub(crate) identifier: Option<u32>,
+  /// The bytes that the header of that element takes at the least (`ElementHeader::begin`), none where it has no ID.
+  pub(crate) length: usize,
   /// The ID of the master element whose rest the walk passed over, the innermost of a known size, or none where no
   /// element around the damage has one, so that the walk ended. The walk leaves it next, with those inside it.
   pub(crate) left: Option<u32>,
+  /// Where that element ends. What lies ahead of it from the damage on is still covered by the checksums around.
+  pub(crate) end: Option<u64>,
 }

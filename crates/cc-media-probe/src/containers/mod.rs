@@ -18,9 +18,6 @@
 //! The walkers of the container formats, one directory for each family (plan section 7.2). A walker reads a file's
 //! structure through the internal source of `crate::input` and maps it to the report model.
 //!
-//! Plan Phase 5 builds the first, Matroska's. Its first part gives the layer under the walk, EBML and the schema of
-//! the elements, which no published build calls until the walk of the second part does. So the family is compiled in
-//! repository builds and fuzzing, with its fuzz target as the caller, as the maintainer chose of every parser without
-//! a container at plan Phase 4, task 1.
+//! Matroska and WebM share an EBML navigator, a schema table and a first-segment walk (plan Phase 5).
 
 pub(crate) mod matroska;

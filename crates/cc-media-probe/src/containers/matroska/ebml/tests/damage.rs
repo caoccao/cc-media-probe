@@ -24,12 +24,34 @@ use super::support::{
   CLUSTER, DOCUMENT_TYPE, EBML, INFORMATION, SEGMENT, TAGS, TIMESTAMP, TITLE, bytes_of, outline, outline_passing,
 };
 use crate::Limits;
+use crate::containers::matroska::ebml::{Damage, Navigator, Step};
+use crate::input::Budget;
 
 /// An `Info` element over `broken` and a title that nothing reads after it, and `Tags` after both.
 fn segment(broken: &[u8]) -> EbmlElement {
   let title = EbmlElement::new(TITLE, "toy").build().unwrap();
   let information = EbmlElement::new(INFORMATION, [broken, &title].concat());
   EbmlElement::master(SEGMENT, [information, EbmlElement::master(TAGS, [])])
+}
+
+/// The review of plan revision 307: an element whose ID was read holds what follows its header, however its size is
+/// damaged, and one at the root says that a document starts there.
+#[test]
+fn gives_the_identifier_of_what_is_damaged_where_it_was_read() {
+  let mut budget = Budget::new(&Limits::new());
+  for (bytes, damage, identifier) in [
+    (&[0x00, 0x81][..], Damage::Identifier, None),
+    (&[0x1A, 0x45, 0xDF, 0xA3, 0x00], Damage::Size, Some(EBML)),
+    (&[0x1A, 0x45, 0xDF, 0xA3, 0xFF], Damage::UnknownSize, Some(EBML)),
+    (&[0xEC, 0xFF], Damage::UnknownSize, Some(0xEC)),
+    (&[0x15, 0x49, 0xA9, 0x66, 0x80], Damage::Root, Some(INFORMATION)),
+  ] {
+    let mut navigator = Navigator::new(0);
+    let Ok(Step::Damaged(damaged)) = navigator.take(&mut budget, bytes) else {
+      panic!("no damage in {bytes:?}");
+    };
+    assert_eq!((damaged.damage, damaged.identifier), (damage, identifier));
+  }
 }
 
 #[test]

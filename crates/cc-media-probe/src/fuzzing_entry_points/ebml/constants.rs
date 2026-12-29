@@ -29,6 +29,8 @@ pub(super) const LIMITED: &str = "limited";
 pub(super) const CHECKSUM_LENGTH: usize = 4;
 /// The Element ID of the `Segment` (RFC 9559, section 5.1).
 pub(super) const SEGMENT: u32 = 0x1853_8067;
+/// The Element ID of `Void` (RFC 8794, section 11.3.2).
+pub(super) const VOID: u32 = 0xEC;
 /// The Element ID of `DocTypeVersion` (RFC 8794, section 11.2.7).
 pub(super) const DOCUMENT_TYPE_VERSION: u32 = 0x4287;
 /// The Element ID of `DocTypeReadVersion` (RFC 8794, section 11.2.8).

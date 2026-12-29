@@ -57,7 +57,6 @@ impl Natural {
   }
 
   /// 2^`exponent`, its limbs from `source`: no limb but the highest is set, so nothing is shifted.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn power_of_two<Source: LimbSource>(
     exponent: u64,
     source: &mut Source,

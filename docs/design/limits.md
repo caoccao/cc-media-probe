@@ -54,6 +54,8 @@ A step of a `ZSTR` packet's inflate writes at most the bytes that the stream's h
 | Entry | Size on a 64-bit target | Stated charge |
 |---|---|---|
 | `Stream` | 3,304 bytes with `serde`, 3,240 without | 3,328 |
+| `MatroskaTrackDetails`, in addition to the stream | 112 | 128 |
+| `Identifier` in `segment_families`, plus 32 bytes of hexadecimal text | 24 | 64 |
 | `RawCodecIdentifier` | 48 | 64 |
 | `TagSet` | 192 | 192 |
 | `Tag` | 256 | 256 |
@@ -64,6 +66,8 @@ A step of a `ZSTR` packet's inflate writes at most the bytes that the stream's h
 | `ExactInput` | 48 | 64 |
 | `UndecodedText`, a text that the probe could not decode, since plan Phase 3, task 12, beside the locator that its format pairs it with: the toy format's `ToyUndecodedTitle`, with the offset of its element, is 104 bytes since the review of that task | 72 | 128 |
 | `ChannelPosition` in an audio layout | Over 64 and at most 128 bytes with `serde`, checked with the other entries | 128 |
+
+The Matroska and WebM walk measures the UTF-8 length of a decoded `CodecID` and charges both copies before allocating either. Each text of a report that stands in two places, such as a `TrackUID` or the filename of a linked segment, is charged and reserved for each, and the lists of references and of exact values have room for their entries alone. An exact value and its inputs are a single retention decision. If the last decimal string does not fit, the probe returns the entire charge and records the storage limit against timing or, for the input size, discovery. A field that fails to fit in a discarded copy leaves no shortfall. Of two copies of `Info` or `Tracks` one reaches the report, so the second is charged only what it needs beyond the room of the first (section 4 has where both wait). A recurring `Tracks` element repeats earlier declarations. A refused entry counts as omitted only when it extends beyond those declarations.
 
 **Strings at their length.** Every string that a report keeps is held at exactly its length, so that its capacity is its length: hexadecimal and decimal text are reserved at their lengths, a companion's location is built in place, and a title's text is decoded twice, once to measure it and once to write it, so that it is reserved at its decoded length (plan Phase 3, task 12); bytes that do not decode are kept at their own length with their undecoded text's charge. The primary input's path is charged at its strings' lengths, as before (plan section 7.5, "Paths"). Its entry is part of the report's fixed-size base, as the record is, and is not charged.
 
@@ -100,6 +104,8 @@ Every buffer of the probe is charged before it is reserved, and its real capacit
 | The room of the parameter sets that the walk of one H.264 stream's own data keeps outside its continuation values, 49,664 bytes on a 64-bit target, and none for a configuration record or for any other codec (section 8) | Size known first: five lists, each charged, then reserved once at its full length, before the stream's first byte, until the owner releases the assembler, since the mapping reads what the parser established (the reviews of plan revisions 241 and 242) | Required: one that does not fit, or that the allocator refuses, ends its stream alone, with the working memory named, not found within the budget, and leaves no charge |
 | The header assemblers of the streams that a packet reached, 216 bytes each on a 64-bit target, each with its continuation value inside | Fixed-size segments of 64 items, from a stream's first packet, where the per-stream header limit holds a byte beside the continuation value: a stream whose limit holds none ends there without one, as the review of revision 118 asked | Required: one that does not fit ends the walk, as the walk's own storage does |
 | The bytes that a stream's header assembler holds | Contiguous, both capacities charged while it grows, to twice its capacity or to the bytes wanted where they are more, never beyond the per-stream header limit less the continuation value (section 8) | Required: one that does not fit ends its stream alone, with the working memory named, partially parsed where its parser read a field (plan section 7.4, "Contention") |
+| The texts and lists of each copy of a Matroska `Info` or `Tracks`, of the one chosen so far and of the one being read | Each text at its size, a long UTF-8 field in the buffer that it was read into, and 128 bytes more for the record around a malformed one, the 2,049 of a copy that was given up having stood 156,272 bytes above the usage (the review of plan revision 308); the lists contiguous | A text that does not fit, in the buffer of its read or later, is a field that the limit refused, and so is a `SegmentFamily` for which the list of the families has no room, so that the walk goes on behind it with the families kept so far (the review of plan revision 309). The list of the tracks, whose entries hold everything of a stream, ends the walk. Both copies wait here, and reserve the retained data of one, until the report takes the copy chosen: the review of plan revision 307 measured two titles of 1 MB at 943,287 bytes above the usage |
+| The index of a Matroska segment: the entries of its `SeekHead` elements, and the top-level elements that the walk met | Two lists, contiguous | The entries are required, and so are the elements that an index has to name. One that says nothing where it stands, such as padding, is optional: the walk keeps these one by one while the list takes less than a sixteenth of the working memory, and beyond that the first of each run, so that a segment of nothing but padding leaves the rest for what the report needs (the review of plan revision 310) |
 | The stack of open lists and the cursor's skipped ranges | Contiguous, both capacities charged while one grows | Required |
 | The set of companion identifiers | Contiguous, both tables charged while one grows | Required |
 | The text of a reason that waits for the stream inventory | Size known first | Optional, after the cache's blocks: it takes them back where it does not fit, and a required buffer takes it back, the one recorded last first; a text left out marks the limit exhausted (section 3) |
@@ -140,6 +146,8 @@ Every physical read is clamped to the remaining allowance before it is issued, a
 
 - detection gives insufficient data with the limit named, and a probe ends with `FormatNotDetermined` and the limit as detection's first stopped;
 - the walk records the limit against every part that it finds, without a diagnostic, since nothing is damaged.
+
+A Matroska walk also reads what it passes over inside an element with a checksum (plan Phase 5, task 1). Those bytes count as any others, since which of two copies a report takes hangs on them.
 
 A refused read gives where reading stopped: the position that the input's read would have asked for, which the block cache aligns and the window makes at its next byte. With the first element at 100 and an allowance of 20, both readers stop at 20, inside the gap, which the error gives as its offset; the review of task 7 read 100 there.
 

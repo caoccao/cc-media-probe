@@ -29,9 +29,8 @@
 //! fourth part, which read a media data box of 16 bytes in an input of 8 end without that offset; and
 //! `UnknownFormat` where every check rejected its candidate.
 //!
-//! No format of this build has a walker yet (plan Phase 3, task 18), so a probe that uses a candidate ends with
-//! `UnsupportedFormat` naming it, as the maintainer chose on 2026-12-07, before the task's fourth part, carrying what a
-//! report's diagnostic will list once the formats' walkers come: an ambiguous detection's candidates in their rank,
+//! Matroska and WebM proceed to their walker. Other formats still end with `UnsupportedFormat` naming the
+//! validated candidate. The record of ambiguous detection lists candidates in their rank,
 //! those ahead of the one used rejected or not checkable with their causes, the one used validated and those behind it
 //! outranked, and each entry with a check that waits beside it and could rank ahead, not checkable at the confidence 50
 //! with its cause, ahead of the candidate used. An entry that waits at 50 cannot stand ahead of a validated candidate

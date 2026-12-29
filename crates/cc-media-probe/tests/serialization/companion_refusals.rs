@@ -329,6 +329,24 @@ fn the_usage_says_whether_a_request_opened_its_source() {
   }
 }
 
+/// A newer reason leaves the last request's known opening count intact (API sections 5.3 and 6.14).
+#[test]
+fn the_last_decline_spends_an_opening_only_after_a_successful_open() {
+  let final_refusal = refused("sources_opened");
+  let newer = json!({ "kind": "future_kind" });
+  let first = json!({ "part": "companions", "source_identifier": "1", "reason": newer });
+  let reasons = [first.clone(), final_refusal.clone()];
+  for (outcome, opened) in [("declined_after_open", true), ("declined", false)] {
+    let source = with(companion_source("1", outcome), "reason", newer.clone());
+    let report = cut_short(&reasons, std::slice::from_ref(&source));
+    assert_eq!(report["usage"]["sources_opened"], u64::from(opened));
+    assert_eq!(in_order::<MediaReport>(&report), opened, "{outcome}");
+    let mut error = ended_beside(&final_refusal, &first, &json!([primary_source(), source]));
+    error["record"] = report["completeness"]["record"].clone();
+    assert_eq!(in_order::<ErrorRecord>(&error), opened, "{outcome}");
+  }
+}
+
 /// The review's case: the last source that the limit allows was opened, so no request followed it, whether another
 /// limit had refused a companion before or none.
 #[test]

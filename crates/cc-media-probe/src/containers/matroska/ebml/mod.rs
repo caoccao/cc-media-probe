@@ -16,7 +16,7 @@
 */
 
 //! EBML under Matroska (RFC 8794; plan Phase 5, task 1), over bytes that the walk has read: nothing here reads the
-//! input, so the walk of plan Phase 5's second part gives each header, value and checksum its bytes, and the family's
+//! input, so the segment walk gives each header, value and checksum its bytes, and the family's
 //! fuzz target gives them from memory.
 //!
 //! - `header`: an element's header, its ID and its size.
@@ -27,7 +27,7 @@
 //! - `navigator`: the place of the walk among those, which goes on past damage as the maintainer chose.
 
 mod checksum;
-mod constants;
+pub(super) mod constants;
 mod document;
 mod element;
 mod header;
@@ -39,8 +39,11 @@ mod value;
 mod tests;
 
 pub(crate) use checksum::Verdict;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use document::Breaches;
-pub(crate) use element::{Closed, Damaged, Element, Next, Step};
+pub(crate) use element::{Closed, Damaged, Element, Ignored, IgnoredCause, Next, Step};
 pub(crate) use header::Damage;
+pub(super) use header::{ElementHeader, HeaderStop, big_endian};
 pub(crate) use navigator::Navigator;
 pub(crate) use value::{Value, read_value};
+pub(super) use value::{before_null, can_hold, stored_float};

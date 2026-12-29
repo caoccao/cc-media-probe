@@ -30,9 +30,9 @@
 //! names a part that it stopped. A format describes each kind of its findings with a code and a message of its
 //! constants module (R33).
 //!
-//! The toy format's walker is its first caller, so it is compiled in repository builds and for fuzzing alone until a
-//! format of the published build walks a file.
+//! A finding can also own the ranked list of unused detection candidates (API section 5.1).
 
+use super::constants::BEHIND_SUBJECT;
 use super::{Diagnostic, DiagnosticCode, Severity};
 use crate::Limit;
 use crate::input::{Budget, DIAGNOSTIC_CHARGE, Room, Segments};
@@ -40,9 +40,15 @@ use crate::source::SourceIdentifier;
 use crate::utilities::widen;
 
 /// A kind of finding of a format, which describes its diagnostic.
-pub(crate) trait Described: Copy {
+pub(crate) trait Described {
   /// The severity, the code and the message of a diagnostic of this kind.
-  fn description(self) -> (Severity, &'static str, &'static str);
+  fn description(&self) -> (Severity, &'static str, &str);
+
+  /// The specification's name of what the message speaks of, which stands ahead of it, where the message does not say
+  /// it itself: one message so serves each element of a format, without a text of the finding's own.
+  fn subject(&self) -> Option<&'static str> {
+    None
+  }
 }
 
 /// A diagnostic as a walk keeps it: what was found, where in the list's source, and of which stream.
@@ -89,7 +95,7 @@ impl<Kind: Described> Findings<Kind> {
     finding: Finding<Kind>,
   ) -> Result<(), Limit> {
     let within = widen(self.kept.len()) < budget.limits().diagnostics();
-    let charge = diagnostic_charge(finding.kind);
+    let charge = diagnostic_charge(&finding.kind);
     if !within {
       budget.exhaust(&Limit::Diagnostics);
     }
@@ -113,7 +119,7 @@ impl<Kind: Described> Findings<Kind> {
     let (findings, source) = (self.kept.drain(), self.source);
     let listed = budget.listed(
       findings,
-      |finding| diagnostic_charge(finding.kind),
+      |finding| diagnostic_charge(&finding.kind),
       |finding| diagnostic(&finding, source, streams),
     );
     listed.unwrap_or_else(|unlisted| {
@@ -141,21 +147,30 @@ impl<Kind> Findings<Kind> {
   }
 }
 
-/// The charge of a diagnostic of `kind`: its entry, its code and its message.
-fn diagnostic_charge<Kind: Described>(kind: Kind) -> u64 {
+/// What stands ahead of the message of `kind`: its subject, where it has one, and what parts the two.
+fn introduction<Kind: Described>(kind: &Kind) -> (&'static str, &'static str) {
+  let subject = kind.subject().map(|subject| (subject, BEHIND_SUBJECT));
+  subject.unwrap_or_default()
+}
+
+/// The charge of a diagnostic of `kind`: its entry, its code and its message, with what stands ahead of it.
+fn diagnostic_charge<Kind: Described>(kind: &Kind) -> u64 {
   let (_, code, message) = kind.description();
-  DIAGNOSTIC_CHARGE
-    .saturating_add(widen(code.len()))
-    .saturating_add(widen(message.len()))
+  let (subject, behind) = introduction(kind);
+  let texts = [code, subject, behind, message].into_iter();
+  texts.fold(DIAGNOSTIC_CHARGE, |charge, text| {
+    charge.saturating_add(widen(text.len()))
+  })
 }
 
 /// The diagnostic of `finding`, found in `source`, in an outcome that holds `streams` streams.
 fn diagnostic<Kind: Described>(finding: &Finding<Kind>, source: SourceIdentifier, streams: usize) -> Diagnostic {
   let (severity, code, message) = finding.kind.description();
+  let (subject, behind) = introduction(&finding.kind);
   Diagnostic::new(
     severity,
     DiagnosticCode::new(code),
-    message,
+    [subject, behind, message].concat(),
     source,
     finding.offset,
     finding.stream.filter(|index| *index < streams),
@@ -180,7 +195,7 @@ mod tests {
   }
 
   impl Described for Noticed {
-    fn description(self) -> (Severity, &'static str, &'static str) {
+    fn description(&self) -> (Severity, &'static str, &str) {
       match self {
         Noticed::OddByte => (Severity::Warning, "test.odd_byte", "an odd byte"),
         Noticed::ShortHeader => (Severity::Information, "test.short_header", "a short header"),
@@ -213,10 +228,39 @@ mod tests {
     (findings, budget)
   }
 
+  /// A finding of one element of a format, which its message leaves to its subject.
+  struct OfAnElement;
+
+  impl Described for OfAnElement {
+    fn description(&self) -> (Severity, &'static str, &str) {
+      (Severity::Warning, "test.odd_element", "an odd size")
+    }
+
+    fn subject(&self) -> Option<&'static str> {
+      Some("Name")
+    }
+  }
+
+  #[test]
+  fn puts_the_subject_ahead_of_the_message_and_charges_it() {
+    let mut findings = Findings::new(SourceIdentifier::primary());
+    let mut budget = Budget::new(&Limits::new());
+    let finding = Finding {
+      offset: None,
+      kind: OfAnElement,
+      stream: None,
+    };
+    findings.record(&mut budget, &mut NoOptionalMemory, finding).unwrap();
+    let diagnostics = findings.diagnostics(&mut budget, 0);
+    assert_eq!(diagnostics[0].message(), "Name: an odd size");
+    let texts = "test.odd_element".len() + "Name: an odd size".len();
+    assert_eq!(budget.usage().retained_data(), DIAGNOSTIC_CHARGE + texts as u64);
+  }
+
   #[test]
   fn charges_a_diagnostic_at_its_entry_its_code_and_its_message() {
     let charge = DIAGNOSTIC_CHARGE + 13 + 11;
-    assert_eq!(diagnostic_charge(Noticed::OddByte), charge);
+    assert_eq!(diagnostic_charge(&Noticed::OddByte), charge);
     let (findings, budget) = recorded(&Limits::new(), &[4, 9]);
     assert_eq!(findings.iter().count(), 2);
     assert_eq!(budget.usage().retained_data(), 2 * charge);

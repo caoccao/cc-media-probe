@@ -126,7 +126,6 @@ impl<Raw: RawPositional> InternalSource for BlockCache<Raw> {
     }
   }
 
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn delivered_before(&self, position: u64) -> bool {
     self.blocks.delivered_before(position)
   }
@@ -164,7 +163,6 @@ impl<Raw: RawPositional> InternalSource for BlockCache<Raw> {
     self.blocks.release(budget);
   }
 
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn bytes_read(&self) -> u64 {
     self.blocks.delivered()
   }

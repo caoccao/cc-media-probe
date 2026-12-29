@@ -114,8 +114,8 @@ mod tests {
 
   #[test]
   fn keeps_its_kind() {
-    let details = UnrecognizedDetails::<FormatDetails>::sample("matroska");
-    assert_eq!(details.kind(), "matroska");
+    let details = UnrecognizedDetails::<FormatDetails>::sample("future_container");
+    assert_eq!(details.kind(), "future_container");
     assert_eq!(details.clone(), details);
   }
 }

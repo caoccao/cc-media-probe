@@ -124,11 +124,14 @@ impl Open {
       })
   }
 
-  /// What the walk leaves at `end`. A checksum says nothing of an element that was not walked whole.
+  /// What the walk leaves at `end`. A checksum says of the bytes whether they are those that were written, so it asks
+  /// for all of them and not for elements in them: damage can be what was written (the review of plan revision 309). It
+  /// says nothing of an element that the walk left ahead of its end.
   pub(super) fn close(self, end: u64) -> Closed {
     let is_whole = !self.is_cut;
+    let is_at_its_end = is_whole || self.end == Some(end);
     let verdict = |checksum: Checksum| {
-      if is_whole {
+      if is_at_its_end {
         checksum.verdict(end)
       } else {
         Verdict::Unread

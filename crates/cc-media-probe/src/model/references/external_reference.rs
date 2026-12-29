@@ -64,6 +64,17 @@ form_record! {
 }
 
 impl ExternalReference {
+  /// A previous or next Matroska segment, never opened by the probe (RFC 9559 section 17).
+  pub(crate) fn linked(role: ReferenceRole, identifier: Option<Identifier>, location: Option<String>) -> Self {
+    Self {
+      kind: ReferenceKind::LinkedSegment,
+      identifier,
+      location,
+      role: Some(role),
+      owner: None,
+    }
+  }
+
   /// Whether an expected companion has its identity whole, the identifier and the name of a request, or neither where
   /// no name could be built (`api.md` section 6.12), as the review of plan revision 285 asked, which read a companion
   /// without a name that had an identifier, and one of an empty name without one.

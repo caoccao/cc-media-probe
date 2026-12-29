@@ -21,6 +21,24 @@
 //! - `ebml`: an element's header, the values of its data and its checksum, and the place of a walk among the
 //!   elements that it is inside, whatever the elements mean.
 //! - `schema`: what the elements are, by the element schema of Matroska and the EBML header.
+//! - `reading` and `walk`: the bounded traversal of the first segment and the search for subsequent documents.
+//! - `seek`: comparison of the index with the walk and recovery after structural damage.
+//! - `staging`: a copy of Info or Tracks while another can still take its place, with its memory.
+//! - `information`, `mapping` and `timing`: the fields of each copy and the normalized report.
+//! - `probe` and `notices`: public outcomes and diagnostics.
 
 pub(crate) mod ebml;
 pub(crate) mod schema;
+
+mod constants;
+mod information;
+mod mapping;
+mod notices;
+mod probe;
+mod reading;
+mod seek;
+mod staging;
+mod timing;
+mod walk;
+
+pub(crate) use walk::Walk;

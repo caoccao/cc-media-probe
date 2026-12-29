@@ -19,11 +19,19 @@
 //! next element starts, where the elements around it end and whether they were walked whole, and what each checksum
 //! covers.
 
-use super::constants::{CHECKSUM_LENGTH, DAMAGED, SEGMENT};
+use super::constants::{CHECKSUM_LENGTH, DAMAGED, SEGMENT, VOID};
 use super::documents::Documents;
-use crate::containers::matroska::ebml::{Closed, Damaged, Verdict};
+use crate::containers::matroska::ebml::{Closed, Damage, Damaged, Verdict};
 use crate::containers::matroska::schema::EBML_HEADER;
+use crate::utilities::ebml::LONGEST_ELEMENT_IDENTIFIER;
 use crate::utilities::{Crc32, EBML_CRC, widen};
+
+/// Whether `bytes` start with that ID, as a file stores it.
+fn names(bytes: &[u8], identifier: u32) -> bool {
+  let written = identifier.to_be_bytes();
+  let zeros = written.iter().take_while(|byte| **byte == 0).count();
+  written.get(zeros..).is_some_and(|own| bytes.starts_with(own))
+}
 
 /// Where an element stands.
 pub(super) struct Place {
@@ -101,6 +109,11 @@ impl<'input> Walked<'input> {
     (position == self.next).then(|| position <= widen(self.input.len()))
   }
 
+  /// Whether the input has every byte from `start` to where the next element starts.
+  fn has_all(&self, start: u64) -> bool {
+    widen(self.data(start, self.next).len()) == self.next.saturating_sub(start)
+  }
+
   /// Whether the input ends at `position`.
   pub(super) fn ends_at(&self, position: u64) -> bool {
     position == widen(self.input.len())
@@ -114,19 +127,27 @@ impl<'input> Walked<'input> {
   /// Holds an element with that ID, read at `position`, to the bytes: they are its ID there, it starts where the one
   /// before it ended, and it lies inside every element around it.
   pub(super) fn meets(&self, position: u64, identifier: u32, place: &Place) -> Option<()> {
-    let written = identifier.to_be_bytes();
-    let zeros = written.iter().take_while(|byte| **byte == 0).count();
-    let own = written.get(zeros..)?;
     let end = place.end.unwrap_or(place.data);
     let follows = place.start == position && position == self.next && place.start < place.data && place.data <= end;
     let mut around = self.inside.iter().filter_map(|inside| inside.end);
     let is_inside = around.all(|around| end <= around);
-    (follows && is_inside && self.bytes(position, own.len()) == own).then_some(())
+    (follows && is_inside && names(self.bytes(position, LONGEST_ELEMENT_IDENTIFIER), identifier)).then_some(())
   }
 
   /// Whether an EBML header starts with `bytes` at the root, as its ID alone says.
   fn starts_a_document(&self, bytes: &[u8]) -> bool {
     self.inside.is_empty() && bytes.starts_with(&EBML_HEADER.to_be_bytes())
+  }
+
+  /// Holds that `bytes`, which end inside a header, tell nothing yet: at the root they start as one of the elements
+  /// that can stand there does, since any other is damage from its first byte that shows it (the review of plan
+  /// revision 308).
+  pub(super) fn can_go_on(&self, bytes: &[u8]) -> Option<()> {
+    let starts = |identifier: u32| {
+      let written = identifier.to_be_bytes().into_iter().skip_while(|byte| *byte == 0);
+      names(bytes, identifier) || written.take(bytes.len()).eq(bytes.iter().copied())
+    };
+    (!self.inside.is_empty() || [EBML_HEADER, SEGMENT, VOID].into_iter().any(starts)).then_some(())
   }
 
   /// Takes what the ID says that `bytes` start with: that of an EBML header at the root ends the document before it,
@@ -250,7 +271,7 @@ impl<'input> Walked<'input> {
 
   /// Holds a master element that the walk left to what is known of it: it is the innermost, it ends here unless it was
   /// cut, the elements that it lacks are its own, and none of them is known where it was cut, and its checksum says
-  /// what a sum over the whole of its bytes says, unless a part of them was not read.
+  /// what a sum over the whole of its bytes says, those behind damage in it too, unless a part of them was not read.
   pub(super) fn close(&mut self, closed: &Closed, version: Option<u64>) -> Option<()> {
     let inside = self.inside.pop()?;
     if self.inside.is_empty() && closed.identifier == EBML_HEADER {
@@ -265,14 +286,15 @@ impl<'input> Walked<'input> {
     let is_whole = !inside.is_cut;
     let lacks_none = is_whole || closed.missing(version).next().is_none();
     let ends_here = inside.start == closed.position && (inside.is_cut || inside.end.is_none_or(|end| end == self.next));
+    let is_at_its_end = is_whole || inside.end == Some(self.next);
     let agrees = match (inside.checksum, closed.verdict) {
       (None, None) => true,
-      (Some(_), Some(Verdict::Unread)) => inside.is_cut || self.is_damaged || self.has_gap,
-      (Some(_), Some(_)) if inside.is_cut => false,
+      (Some((_, start)), Some(Verdict::Unread)) => !is_at_its_end || self.has_gap || !self.has_all(start),
       (Some((stored, start)), Some(verdict)) => {
         let mut sum = Crc32::new(&EBML_CRC);
         sum.update(self.data(start, self.next));
-        (sum.value() == u32::from_le_bytes(stored)) == (verdict == Verdict::Matches)
+        let matches = sum.value() == u32::from_le_bytes(stored);
+        is_at_its_end && self.has_all(start) && matches == (verdict == Verdict::Matches)
       }
       _ => false,
     };
@@ -280,20 +302,23 @@ impl<'input> Walked<'input> {
     (lacks_its_own && lacks_none && ends_here && agrees && is_as_known).then_some(())
   }
 
-  /// Holds the damage that the walk met to what is known: it lies at the next element, and the walk goes on after the
-  /// innermost element of a known size, or ends where none has one.
-  pub(super) fn damage(&mut self, damaged: &Damaged) -> Option<()> {
+  /// Holds the damage that the walk met to what is known: it lies at the next element, which starts with `bytes` and
+  /// whose ID it gives where they hold one, and the walk goes on after the innermost element of a known size, or ends
+  /// where none has one.
+  pub(super) fn damage(&mut self, damaged: &Damaged, bytes: &[u8]) -> Option<()> {
     self.is_damaged = true;
     let is_here = damaged.position == self.next;
     let known = self.inside.iter().rposition(|inside| inside.end.is_some());
-    if let Some(end) = known
+    let end = known
       .and_then(|known| self.inside.get(known))
-      .and_then(|inside| inside.end)
-    {
-      self.next = end;
-    }
+      .and_then(|inside| inside.end);
+    self.next = end.unwrap_or(self.next);
     self.cut(known.unwrap_or_default());
     self.is_cut = known.is_none();
-    (is_here && damaged.left.is_none() == self.is_cut).then_some(())
+    let is_named = match damaged.identifier {
+      Some(identifier) => damaged.damage != Damage::Identifier && names(bytes, identifier),
+      None => matches!(damaged.damage, Damage::Identifier | Damage::Overrun | Damage::Root),
+    };
+    (is_here && is_named && damaged.end == end && damaged.left.is_none() == self.is_cut).then_some(())
   }
 }

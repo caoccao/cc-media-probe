@@ -99,7 +99,6 @@ impl UndecodedText {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl UndecodedText {
   /// The text of the bytes `data`, which are not empty, that `encoding` does not decode.
   pub(crate) fn new(encoding: TextEncoding, data: Vec<u8>) -> UndecodedText {
@@ -112,11 +111,9 @@ mod tests {
   use super::UndecodedText;
   use crate::model::TextEncoding;
 
-  /// The text of `data` that `encoding` does not decode, built in every configuration, since `UndecodedText::new`
-  /// is compiled only where a walker keeps one.
+  /// An undecodable sample.
   fn undecoded(encoding: TextEncoding, data: &[u8]) -> UndecodedText {
-    let data = data.to_vec();
-    UndecodedText { encoding, data }
+    UndecodedText::new(encoding, data.to_vec())
   }
 
   #[test]

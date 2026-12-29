@@ -119,8 +119,8 @@ fn a_reference_of_a_sample_description_names_one_that_its_stream_can_have() {
   assert!(reads(&owned("mp4", Some(2), 2)));
   assert!(reads(&owned("iso_base_media", Some(1), 1)));
   assert!(reads(&owned("future_format", None, 2)));
-  // The review's cases: a Matroska track has no sample descriptions, and an index beyond the declared count.
-  assert!(!reads(&owned("matroska", None, 2)));
+  // The review's cases: a stream of a format without sample descriptions, and an index beyond the declared count.
+  assert!(!reads(&owned("ogg", None, 2)));
   assert!(!reads(&owned("mp4", Some(1), 2)));
 }
 
@@ -256,9 +256,9 @@ fn an_owner_of_a_newer_kind_is_no_stream() {
     report["external_references"][0]["owner"]["kind"] = json!("future_owner");
     report
   };
-  // The review's case: an owner of a newer kind with the sample description 2, in a Matroska report and beside a
-  // stream that declares one description.
-  assert!(reads(&newer("matroska", None)));
+  // The review's case: an owner of a newer kind with the sample description 2, in a report of a format without any and
+  // beside a stream that declares one description.
+  assert!(reads(&newer("ogg", None)));
   assert!(reads(&newer("mp4", Some(1))));
 }
 

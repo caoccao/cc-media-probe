@@ -31,18 +31,26 @@
 mod code;
 mod constants;
 mod entry;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod iso_sample_entry;
 mod lookup;
 mod matroska;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod mpeg4_object_type;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod quicktime;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod riff_video;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod wave_format;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod wave_subformat;
 
-pub(crate) use code::Code;
+pub(crate) use code::{Code, matroska_characters};
+pub(crate) use constants::LONGEST_MATROSKA_CODE;
 pub(crate) use entry::Support;
 pub(crate) use lookup::{Found, identify};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use wave_subformat::wave_format_tag;
 
 #[cfg(test)]

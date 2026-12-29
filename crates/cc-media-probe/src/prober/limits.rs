@@ -240,7 +240,8 @@ impl Limits {
     self.with(&Limit::CompanionRequests, value)
   }
 
-  /// The companion sources that one probe opens. 64 by default.
+  /// The companion openings allowed per probe. 64 by default. Each successful built-in open or source returned
+  /// by a custom resolver spends one opening, even if the probe immediately closes the source.
   #[must_use]
   pub fn sources_opened(&self) -> u64 {
     self.sources_opened

@@ -17,8 +17,7 @@
 
 //! Inputs through the binary (`docs/design/cli.md` sections 6 and 7): a path that does not exist among other
 //! inputs, in both modes; standard input; and standard input after inputs whose errors fill standard error's pipe.
-//! No format of this build has a walker, so a format that detection identifies ends with the error of kind
-//! `unsupported_format`.
+//! The Matroska signature reaches the first segment and ends before its track inventory.
 
 use crate::common::{Folder, Placeholder, Wiring, check, run, run_with};
 use crate::detection::matroska;

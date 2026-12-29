@@ -121,6 +121,24 @@ fn counts_the_size_of_every_element_whose_header_was_read() {
 }
 
 /// Documents after one another, each by its own header, one whose sizes are longer than it allows among them.
+/// What stands at the root and cannot is told by its first byte, so the size behind it breaks no limit of the document.
+/// The fuzz run of plan revision 311 found this model to count it, once a header came in the pieces that a walk reads.
+#[test]
+fn counts_no_size_behind_what_cannot_stand_at_the_root() {
+  let header = EbmlElement::master(
+    0x1A45_DFA3,
+    [EbmlElement::new(0x4282, "matroska"), EbmlElement::unsigned(0x42F3, 1)],
+  );
+  let header = header.build().unwrap();
+  for behind in [
+    &[0x49, 0x6B, 0x61, 0xFF, 0x3A][..],
+    &[0x1A, 0x45, 0xDF, 0xA4, 0x40, 0x00],
+    &[0x81, 0x40, 0x00],
+  ] {
+    assert_eq!(outcome(&[&header[..], behind].concat()), "damaged", "{behind:x?}");
+  }
+}
+
 #[test]
 fn walks_documents_by_their_own_headers() {
   let header = |settings: &[EbmlElement]| {

@@ -84,11 +84,11 @@ pub fn completeness() -> Value {
   })
 }
 
-/// A complete report of that version without streams.
+/// A complete report of that version without streams, of a format whose reports need no details of their own.
 pub fn report(version: &str) -> Value {
   json!({
     "schema_version": version,
-    "format": "matroska",
+    "format": "ogg",
     "streams": [],
     "programs": [],
     "chapter_editions": [],

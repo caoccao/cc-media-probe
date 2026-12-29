@@ -18,7 +18,7 @@
 //! The constants of the CRC-32 checksums.
 
 use super::parameters::Crc32Parameters;
-use crate::utilities::readers::BitOrder;
+use crate::utilities::BitOrder;
 
 /// The generator polynomial, x^32 + x^26 + x^23 + x^22 + x^16 + x^12 + x^11 + x^10 + x^8 + x^7 + x^5 + x^4 + x^2 + x + 1
 /// without its x^32 term (RFC 2083 section 3.4), the `0x04c11db7` of RFC 3533 section 6 and of the Ogg framing
@@ -40,9 +40,11 @@ pub static EBML_CRC: Crc32Parameters = Crc32Parameters::new(BitOrder::LeastSigni
 
 /// The CRC of an Ogg page (RFC 3533 section 6): the "direct algorithm, initial val and final XOR = 0" (the Ogg
 /// framing document, "page checksum"), each byte taken most significant bit first.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub static OGG_CRC: Crc32Parameters = Crc32Parameters::new(BitOrder::MostSignificantFirst, 0, 0);
 
 /// The CRC of FFV1's configuration record and slices: "the standard IEEE CRC polynomial (0x104C11DB7) with initial value 0,
 /// without pre-inversion, and without post-inversion" (RFC 9043 section 4.9.3), each byte taken most significant bit
 /// first, the parameters of the Ogg page's CRC.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub static FFV1_CRC: Crc32Parameters = Crc32Parameters::new(BitOrder::MostSignificantFirst, 0, 0);

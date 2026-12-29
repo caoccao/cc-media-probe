@@ -186,7 +186,6 @@ impl Blocks {
   }
 
   /// The bytes that the input delivered.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn delivered(&self) -> u64 {
     self.delivered
   }

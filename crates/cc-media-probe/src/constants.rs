@@ -26,7 +26,6 @@ pub const LARGEST_EXACT: u64 = 9_007_199_254_740_991;
 /// floating-point value up to the 80-bit extended format, whose least positive value, 2^-16445, has a denominator of
 /// 4951 digits, with room for the factors that a computation adds, and it bounds the time that checking a part takes.
 /// The strict reader refuses a longer part, and the exact fractions give none.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const MAXIMUM_EXACT_DIGITS: usize = 10_000;
 
 /// The counters that only companion lookup charges, the requests put to a resolver and the companion sources opened
@@ -40,3 +39,44 @@ pub const COMPANION_LIMITS: [crate::Limit; 2] = [crate::Limit::CompanionRequests
 /// check (`json-output.md` section 7.2).
 #[cfg(feature = "serde")]
 pub const SCOPED_LIMIT_MESSAGE: &str = "a limit stands against a part that it cannot stop";
+
+/// Default Matroska `TimestampScale` in nanoseconds (RFC 9559 section 5.1.2.9).
+pub(crate) const DEFAULT_TIMESTAMP_SCALE: u64 = 1_000_000;
+
+/// The names of the exact values of a segment (JSON guide sections 5.5 and 8), and of their inputs: the input's length,
+/// the bits of the stored `Duration`, the `TimestampScale` and the bytes of the `Segment`'s data.
+pub(crate) const SIZE_FIELD: &str = "size";
+pub(crate) const DURATION_FIELD: &str = "duration";
+pub(crate) const BIT_RATE_FIELD: &str = "bit_rate";
+pub(crate) const LENGTH_INPUT: &str = "length";
+pub(crate) const DURATION_INPUT: &str = "duration_bits";
+pub(crate) const SCALE_INPUT: &str = "timestamp_scale";
+pub(crate) const SEGMENT_INPUT: &str = "segment_data_size";
+
+/// The code of the diagnostic of data that follow the first segment and start no document, which count as the input's
+/// end (plan Phase 5, task 4).
+pub(crate) const TRAILING_DATA_CODE: &str = "matroska.trailing_data";
+/// The code of the diagnostic of a second `Segment` behind the same EBML header, which has no position to start from
+/// (plan Phase 5, task 4).
+pub(crate) const REPEATED_SEGMENT_CODE: &str = "matroska.repeated_segment";
+/// The code of the diagnostic of an element that the index gave behind damage right in the segment (plan Phase 5, task
+/// 13).
+pub(crate) const SEEK_RECOVERY_CODE: &str = "matroska.seek_recovery";
+/// The code of the diagnostic of an element that lacks one that it must have (plan Phase 5, task 2).
+pub(crate) const MISSING_ELEMENT_CODE: &str = "matroska.missing_element";
+/// The code of the diagnostic of an element with a value that it cannot have (plan Phase 5, task 1).
+pub(crate) const INVALID_VALUE_CODE: &str = "matroska.invalid_value";
+/// The code of the diagnostic of a normalized field whose value stands beyond the exact range (JSON guide section 5.5).
+pub(crate) const BEYOND_EXACT_RANGE_CODE: &str = "value.beyond_exact_range";
+
+/// The media types of a segment (RFC 9559 sections 27.18.1 and 27.18.2; WebM Container Guidelines).
+pub(crate) const MATROSKA_VIDEO: &str = "video/matroska";
+pub(crate) const MATROSKA_AUDIO: &str = "audio/matroska";
+pub(crate) const WEB_VIDEO: &str = "video/webm";
+pub(crate) const WEB_AUDIO: &str = "audio/webm";
+
+/// The bits of a byte, by which a count of bytes is one of bits.
+pub(crate) const BITS_PER_BYTE: u128 = 8;
+
+/// The nanoseconds of a second, by which a Matroska time is one of seconds (RFC 9559 section 11.1.2).
+pub(crate) const NANOSECONDS_PER_SECOND: u64 = 1_000_000_000;

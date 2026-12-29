@@ -534,6 +534,7 @@ src/completeness/statuses.rs
 src/completeness/summary.rs
 src/completeness/ways.rs
 src/constants.rs
+src/containers/matroska/constants.rs
 src/containers/matroska/ebml/checksum.rs
 src/containers/matroska/ebml/constants.rs
 src/containers/matroska/ebml/document.rs
@@ -553,7 +554,12 @@ src/containers/matroska/ebml/tests/settings.rs
 src/containers/matroska/ebml/tests/support.rs
 src/containers/matroska/ebml/tests/values.rs
 src/containers/matroska/ebml/value.rs
+src/containers/matroska/information.rs
+src/containers/matroska/mapping.rs
 src/containers/matroska/mod.rs
+src/containers/matroska/notices.rs
+src/containers/matroska/probe.rs
+src/containers/matroska/reading.rs
 src/containers/matroska/schema/constants.rs
 src/containers/matroska/schema/definition.rs
 src/containers/matroska/schema/lookup.rs
@@ -574,6 +580,10 @@ src/containers/matroska/schema/tables/tracks.rs
 src/containers/matroska/schema/tables/video.rs
 src/containers/matroska/schema/tests.rs
 src/containers/matroska/schema/versions.rs
+src/containers/matroska/seek.rs
+src/containers/matroska/staging.rs
+src/containers/matroska/timing.rs
+src/containers/matroska/walk.rs
 src/containers/mod.rs
 src/data_enumeration.rs
 src/details/aac/constants.rs
@@ -716,6 +726,16 @@ src/details/h266/video.rs
 src/details/header.rs
 src/details/lists.rs
 src/details/lowest_terms.rs
+src/details/matroska/constants.rs
+src/details/matroska/declarations.rs
+src/details/matroska/discovery.rs
+src/details/matroska/duration.rs
+src/details/matroska/form.rs
+src/details/matroska/mod.rs
+src/details/matroska/report.rs
+src/details/matroska/segment.rs
+src/details/matroska/timing.rs
+src/details/matroska/track.rs
 src/details/mod.rs
 src/details/motion_jpeg/component.rs
 src/details/motion_jpeg/constants.rs
@@ -1355,6 +1375,7 @@ src/utilities/ac3/mod.rs
 src/utilities/av1/constants.rs
 src/utilities/av1/mod.rs
 src/utilities/av1/size.rs
+src/utilities/bit_order.rs
 src/utilities/constants.rs
 src/utilities/crc32/checksum.rs
 src/utilities/crc32/constants.rs

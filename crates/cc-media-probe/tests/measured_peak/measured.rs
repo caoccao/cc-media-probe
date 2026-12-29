@@ -16,7 +16,7 @@
 */
 
 //! The probes of the measured peak of plan section 7.5: the budget's charges are the library's own account, so they cannot reveal
-//! an allocation that it forgot. This test binary runs toy probes under the allocation-tracking allocator
+//! an allocation that it forgot. This test binary runs Matroska and toy probes under the allocation-tracking allocator
 //! `peak_alloc`, approved at G1.3, whose counters are global, so it is a binary of its own with one sequence of
 //! probes and no test harness, whose threads would allocate beside them. For each probe the real peak of live heap
 //! memory stays within the peak working memory and the retained data that the usage gives, and within the limits
@@ -49,12 +49,12 @@ use cc_media_probe_testkit::builder::zlib_stored;
 use peak_alloc::PeakAlloc;
 
 #[global_allocator]
-static ALLOCATOR: PeakAlloc = PeakAlloc;
+pub(super) static ALLOCATOR: PeakAlloc = PeakAlloc;
 
 /// The stated fixed overhead: what a probe allocates outside the budget's account, each part bounded by a constant
 /// that no input or limit moves, the report's record and its list of reasons under construction among them, and the
 /// error's own box (`docs/design/limits.md` section 6).
-const OVERHEAD: u64 = 64 * 1_024;
+pub(super) const OVERHEAD: u64 = 64 * 1_024;
 
 /// What a probe must have done for its peak to stand for a workload.
 enum Workload {
@@ -126,15 +126,15 @@ impl Workload {
 }
 
 /// A probe's measured peak beside its usage and the limits that it ran under.
-struct Measured {
-  name: &'static str,
-  peak: u64,
-  usage: Usage,
-  limits: Limits,
+pub(super) struct Measured {
+  pub(super) name: &'static str,
+  pub(super) peak: u64,
+  pub(super) usage: Usage,
+  pub(super) limits: Limits,
 }
 
 /// The usage of a probe's outcome.
-fn usage(outcome: &Result<MediaReport, Error>) -> Usage {
+pub(super) fn usage(outcome: &Result<MediaReport, Error>) -> Usage {
   match outcome {
     Ok(report) => report.usage().clone(),
     Err(error) => error.usage().clone(),
@@ -378,6 +378,7 @@ pub fn run() {
       prober.probe_stream(Cursor::new(spread.as_slice()))
     }));
   }
+  measured.extend(super::matroska::measured());
   measured.extend(measure_compressed(&defaults, &tight));
   for probe in &measured {
     let (usage, limits, name) = (&probe.usage, &probe.limits, probe.name);

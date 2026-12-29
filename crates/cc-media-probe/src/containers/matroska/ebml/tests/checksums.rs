@@ -190,33 +190,47 @@ fn an_identifier_alone_ends_an_element_of_unknown_size() {
   assert_eq!(walked(&[0x92], &tracks), (differs(), true, "end".to_owned()));
   // Fewer bytes than the ID has say nothing yet, and neither does the ID of a child.
   let unread = || "/Cluster cut unread".to_owned();
-  assert_eq!(walked(&[0xFF], &tracks[..3]), (unread(), true, "short 5".to_owned()));
+  assert_eq!(walked(&[0xFF], &tracks[..3]), (unread(), true, "short 4".to_owned()));
+  assert_eq!(walked(&[0x91], &tracks[..3]), (unread(), true, "end".to_owned()));
   assert_eq!(walked(&[0xFF], &[0xA3]), (unread(), true, "short 2".to_owned()));
 }
 
-/// Damage inside an element leaves a gap in every sum around it.
+/// Damage inside an element takes nothing from the sums around it, its own included, whichever byte is damaged and
+/// whether a writer stored it (the review of plan revision 309).
 #[test]
-fn says_nothing_of_an_element_that_damage_cut() {
-  let broken = EbmlElement::new(TITLE, "toy").with_size(90);
-  let information = EbmlElement::master(INFORMATION, [broken]);
-  let segment = EbmlElement::master(SEGMENT, [information, EbmlElement::new(VOID, [1])]).with_checksum();
+fn says_of_the_bytes_behind_damage_whether_they_were_written() {
   let header = EbmlElement::master(EBML, [EbmlElement::new(0x4282, "webm")]).with_checksum();
-  assert_eq!(
-    outline(&[header, segment]),
-    [
-      "EBML",
-      "CRC-32",
-      "DocType",
-      "/EBML matches",
-      "Segment",
-      "CRC-32",
-      "Info",
-      "!Overrun Info",
-      "/Info cut",
-      "(Void Void)",
-      "/Segment unread",
-      "end",
-    ]
-  );
+  for (broken, damage) in [
+    (vec![0x7B, 0xA9, 0xDA, b't', b'o', b'y'], "Overrun"),
+    (vec![0x7B, 0xA9, 0xFF, b't', b'o', b'y'], "UnknownSize"),
+    (vec![0x7B, 0xA9, 0x00, b't', b'o', b'y'], "Size"),
+    (vec![0x00, 0xA9, 0x83, b't', b'o', b'y'], "Identifier"),
+  ] {
+    let information = EbmlElement::new(INFORMATION, broken).with_checksum();
+    let segment = EbmlElement::master(SEGMENT, [information, EbmlElement::new(VOID, [1])]).with_checksum();
+    let whole = bytes_of(&[header.clone(), segment]);
+    let expected = |verdict: &str| {
+      let damaged = format!("!{damage} Info");
+      let (inner, outer) = (format!("/Info cut {verdict}"), format!("/Segment {verdict}"));
+      [
+        "Segment",
+        "CRC-32",
+        "Info",
+        "CRC-32",
+        &damaged,
+        &inner,
+        "(Void Void)",
+        &outer,
+        "end",
+      ]
+      .map(str::to_owned)
+    };
+    let found = |bytes: &[u8]| outline_passing(bytes, &Limits::new(), &[])[4..].to_vec();
+    assert_eq!(found(&whole), expected("matches"));
+    let place = whole.windows(3).position(|part| part == b"toy").unwrap();
+    let mut spoiled = whole.clone();
+    spoiled[place] = b'T';
+    assert_eq!(found(&spoiled), expected("differs"));
+  }
   assert_eq!(bytes_of(&[EbmlElement::new(SIMPLE_BLOCK, [])]), [0xA3, 0x80]);
 }

@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The serialized names of `Severity` (`json-output.md` section 6.1).
+//! The serialized names of `Severity` (`json-output.md` section 6.1), and how a message is put together.
 
 /// The serialized name of `Severity::Error`.
 pub const ERROR_NAME: &str = "error";
@@ -23,3 +23,6 @@ pub const ERROR_NAME: &str = "error";
 pub const WARNING_NAME: &str = "warning";
 /// The serialized name of `Severity::Information`.
 pub const INFORMATION_NAME: &str = "information";
+
+/// What parts the subject of a message from the rest of it.
+pub(super) const BEHIND_SUBJECT: &str = ": ";

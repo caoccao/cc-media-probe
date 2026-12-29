@@ -27,7 +27,7 @@
 use std::sync::LazyLock;
 
 use super::constants::{GENERATOR_POLYNOMIAL, HIGHEST_BIT, TABLE_LENGTH};
-use crate::utilities::readers::BitOrder;
+use crate::utilities::BitOrder;
 
 /// The parameters of a CRC-32.
 #[derive(Debug)]
@@ -108,8 +108,8 @@ fn divided(register: u32, order: BitOrder) -> u32 {
 #[cfg(test)]
 mod tests {
   use super::Crc32Parameters;
+  use crate::utilities::BitOrder;
   use crate::utilities::crc32::constants::{EBML_CRC, GENERATOR_POLYNOMIAL, OGG_CRC};
-  use crate::utilities::readers::BitOrder;
 
   #[test]
   fn builds_the_tables_of_the_direct_and_the_reflected_algorithm() {

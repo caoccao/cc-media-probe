@@ -54,6 +54,11 @@ pub(crate) struct Holdings<'source, Source> {
 }
 
 impl<'source, Source> Holdings<'source, Source> {
+  /// Returns an earlier failure if no check has needed the source since.
+  pub(crate) fn take_failure(&mut self) -> Option<Failure> {
+    self.failure.take()
+  }
+
   /// What `source` holds, of which a read that needs the input gives `Unavailable`.
   pub(crate) fn new(source: &'source mut Source) -> Holdings<'source, Source> {
     Holdings { source, failure: None }
@@ -90,7 +95,6 @@ impl<Source: InternalSource> InternalSource for Holdings<'_, Source> {
     self.source.give_back_sparing(budget, from, to)
   }
 
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn delivered_before(&self, position: u64) -> bool {
     self.source.delivered_before(position)
   }
@@ -116,7 +120,6 @@ impl<Source: InternalSource> InternalSource for Holdings<'_, Source> {
     self.source.detection_reach()
   }
 
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn bytes_read(&self) -> u64 {
     self.source.bytes_read()
   }

@@ -106,7 +106,7 @@ mod tests {
   fn report(head: Value, streams: &Value, completeness: &Value) -> Value {
     let mut report = json!({
       "schema_version": "1.0",
-      "format": "matroska",
+      "format": "ogg",
       "streams": streams,
       "programs": [],
       "chapter_editions": [],
@@ -207,7 +207,7 @@ mod tests {
     titled(&mut audio_stream, "Commentary");
     let complete = report(
       json!({
-        "media_type": "video/x-matroska",
+        "media_type": "video/ogg",
         "duration": { "numerator": 21, "denominator": 2 },
         "duration_provenance": "declared",
       }),
@@ -215,8 +215,8 @@ mod tests {
       &completeness("complete", &json!([])),
     );
     let expected = "\
-Matroska
-media type: video/x-matroska
+Ogg
+media type: video/ogg
 duration: 10.5 s
 #0 video H.264, 1920x1080
 #1 audio Opus [de] \"Commentary\", 48000 Hz, 2 channels
@@ -235,7 +235,7 @@ duration: 10.5 s
     titled(&mut audio_stream, "The \"director's\" cut\nPart 2\tend");
     let complete = report(json!({}), &json!([audio_stream]), &completeness("complete", &json!([])));
     let expected = "\
-Matroska
+Ogg
 duration: unknown
 #0 audio Opus [de] \"The \\\"director's\\\" cut\\nPart 2\\tend\", 48000 Hz, channels unknown
 ";
@@ -260,7 +260,7 @@ duration: unknown
       &completeness("incomplete", &reasons),
     );
     let expected = "\
-Matroska
+Ogg
 duration: unknown
 #0 video H.264, size unknown
     headers: not found within the budget (truncated input)

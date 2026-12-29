@@ -33,6 +33,22 @@ fn main() -> Result<(), Error> {
   // The container's own facts.
   if let Some(details) = report.format_details() {
     println!("format details: {}", details.as_str());
+    if let FormatDetails::Matroska(segment) | FormatDetails::WebM(segment) = details {
+      println!("  document type: {}", segment.document_type());
+      if let Some(writer) = segment.writing_application() {
+        println!("  writing application: {writer}");
+      }
+      for stream in report.streams() {
+        if let Some(track) = segment.track(stream.index()) {
+          println!(
+            "#{}: track {:?}, codec {:?}",
+            stream.index(),
+            track.track_number(),
+            track.codec_identifier()
+          );
+        }
+      }
+    }
     if matches!(details, FormatDetails::Unrecognized(_)) {
       println!("  a kind of a newer version, whose lists this version does not read");
     } else {

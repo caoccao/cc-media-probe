@@ -66,7 +66,7 @@ fn errors_with_and_without_partial_data() {
   broken["message"] = json!("the source failed at byte 1048576");
   broken["source_failure_kind"] = json!("other");
   broken["offset"] = json!(1_048_576);
-  broken["format"] = json!("matroska");
+  broken["format"] = partial["format"].clone();
   broken["record"] = partial["completeness"]["record"].clone();
   broken["partial_report"] = partial;
   let mut early = error_record(&[]);

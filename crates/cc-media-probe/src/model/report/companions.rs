@@ -54,8 +54,8 @@ use super::MediaReport;
 use super::header_reasons::header_reasons;
 use crate::Limit;
 use crate::completeness::{
-  Cause, CompanionStatus, Evidence, NAME_UNAVAILABLE, Part, PartReason, Reason, ReasonKind, fell_short_for,
-  headers_of_the_unrequested, lookup_off, of_the_unrequested, stands_for_an_unrequested, tells_of_a_reference,
+  Cause, CompanionStatus, Evidence, NAME_UNAVAILABLE, Part, PartReason, Reason, ReasonKind, StatedReason,
+  fell_short_for, headers_of_the_unrequested, lookup_off, of_the_unrequested, stands_for_an_unrequested,
   unrequested_not_given,
 };
 use crate::model::{ExternalReference, Identifier, ReferenceKind};
@@ -220,7 +220,7 @@ pub(super) fn causes_not_given<'report>(
   report: &'report MediaReport,
   of_the_headers: &[&'report Reason],
   lasting: &'report [Reason],
-) -> Vec<(&'report Part, &'report Reason)> {
+) -> Vec<StatedReason<'report>> {
   let completeness = &report.completeness;
   let nameless = cut_short(report)
     && unrequested(report).any(|name| name.is_none())
@@ -236,10 +236,10 @@ pub(super) fn causes_not_given<'report>(
 
 /// Whether an expected companion that has a name was refused before its request, for which neither a given reason nor
 /// one of `causes` stands.
-pub(super) fn refuses_a_companion(report: &MediaReport, causes: &[(&Part, &Reason)]) -> bool {
+pub(super) fn refuses_a_companion(report: &MediaReport, causes: &[StatedReason<'_>]) -> bool {
   cut_short(report)
     && unrequested(report).any(|name| name.is_some())
-    && !causes.iter().any(|(_, cause)| cause.refuses_a_request())
+    && !causes.iter().any(|stated| stated.reason.refuses_a_request())
     && !stands_for_an_unrequested(&report.completeness, &ReasonKind::CompanionLimited)
 }
 
@@ -248,16 +248,17 @@ pub(super) fn refuses_a_companion(report: &MediaReport, causes: &[(&Part, &Reaso
 /// companion the reference can be, no reason of another part says that it lost one, and neither a reason nor one of
 /// `causes` says why a companion was not requested. Where another part fell short for another cause, its reason of the
 /// reference can have been counted instead (`another_can_have_found`).
-pub(super) fn lost_an_unrequested(report: &MediaReport, causes: &[(&Part, &Reason)]) -> bool {
+pub(super) fn lost_an_unrequested(report: &MediaReport, causes: &[StatedReason<'_>]) -> bool {
   let completeness = &report.completeness;
   let record = completeness.record();
-  let mut given = completeness.reasons().iter().chain(record.first_reasons());
+  let given = completeness.reasons().iter().chain(record.first_reasons());
+  let mut given = given.map(StatedReason::given);
   // A known kind says what it is of, whatever limit it names (the review of plan revision 294).
   let is_a_cause = |reason: &Reason| reason.is_a_companions() || reason.is_of_a_newer_kind();
   record.omitted_references() > 0
     && causes.is_empty()
     && requests(report).next().is_none()
-    && !given.any(|reason| *reason.part() != Part::Companions && tells_of_a_reference(reason))
+    && !given.any(|given| *given.part != Part::Companions && given.tells_of_a_reference())
     && !of_the_unrequested(completeness).any(is_a_cause)
 }
 

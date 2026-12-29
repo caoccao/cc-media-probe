@@ -70,6 +70,18 @@ form_record! {
 }
 
 impl Protection {
+  /// A track whose protection could not yet be established.
+  pub(crate) fn unexamined() -> Self {
+    Self {
+      declarations: Vec::new(),
+      fully_examined: false,
+      has_sample_descriptions: false,
+      sample_description_count: None,
+      sample_descriptions: Vec::new(),
+      configuration_clear: None,
+    }
+  }
+
   /// The declarations, in stored order. Empty only when `is_fully_examined()` is false.
   ///
   /// A description in the state `Declared` can have no declaration here that names its index: the retained-data

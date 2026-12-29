@@ -63,7 +63,6 @@ pub use protection::{
 pub use references::{ExternalReference, ReferenceKind, ReferenceOwner, ReferenceRole};
 #[cfg(feature = "serde")]
 pub(crate) use report::Beside;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use report::ReportContents;
 pub use report::{FileTags, InventoryClass, MediaReport, StreamTags, TagsWithKey};
 pub use stream::{
@@ -78,7 +77,8 @@ pub use text::{EncodingName, TextEncoding, UndecodedText};
 pub use unrecognized::{UnrecognizedKind, UnrecognizedValue};
 pub use usage::Usage;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use values::{Epoch, TimeUnit, stored_guid};
+pub(crate) use values::stored_guid;
+pub(crate) use values::{Epoch, TimeUnit};
 pub use values::{
   Estimate, EstimateMethod, FloatingPointValue, FloatingPointWidth, Guid, Identifier, MediaType, Provenance, Rational,
   Seconds, Size, TimeRange, UtcTime,

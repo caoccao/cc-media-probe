@@ -57,7 +57,6 @@
 //! part that it stopped, as a path that the retained data cannot hold marks the retained data.
 
 use super::charging::{free_waiting, held, listed};
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::charging::{settle, unlist};
 use super::stream_reasons::StreamReasons;
 use super::{Listing, RecordedReason};
@@ -113,7 +112,6 @@ impl Shortfalls {
   }
 
   /// The sections that the caller asked for.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn requests(&self) -> Requests {
     self.requests
   }
@@ -129,7 +127,6 @@ impl Shortfalls {
   /// is counted, and the segments that the reasons of streams that the list omits leave empty are released, as the
   /// review of plan revision 115 asked. Only the first call finds a reason waiting, so a walk that says so at every
   /// element scans the reasons once, as the second review of plan Phase 3, task 13, asked.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn reach_inventory(&mut self, budget: &mut Budget) {
     if self.reached_inventory {
       return;
@@ -153,7 +150,6 @@ impl Shortfalls {
   /// compressed packets leave unread (plan Phase 3, tasks 14 and 16). A caller records a stream's reason once, as its
   /// header state takes it, as the maintainer chose at the second review of task 14, since one that was not stored is
   /// no longer known.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn fall_short_in_stream(
     &mut self,
     budget: &mut Budget,
@@ -311,7 +307,6 @@ impl Shortfalls {
   }
 
   /// The reasons that the report's list keeps, those of streams stored apart among them.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn kept(&self) -> usize {
     let kept = self.reasons.iter().filter(|recorded| recorded.listing == Listing::Kept);
     kept.count().saturating_add(self.in_streams.kept())
@@ -321,13 +316,11 @@ impl Shortfalls {
   /// allocation and charge the list takes over rather than a copy, as the second review of plan Phase 3, task 13,
   /// asked, which read a list that copied each text that the recorder still held (plan section 7.5, "Changing
   /// owner"). A report's list is built once, at the end of the walk.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn hand_over(&mut self, list: &mut Vec<PartReason>) {
     self.in_order(|recorded| keep(list, recorded));
   }
 
   /// Visits each reason in the order recorded, those of streams stored apart at their places.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn in_order(&mut self, mut visit: impl FnMut(&mut RecordedReason)) {
     let mut in_streams = self.in_streams.iter_mut().peekable();
     for (index, recorded) in self.reasons.iter_mut().enumerate() {
@@ -361,7 +354,6 @@ impl Shortfalls {
   /// Gives up the report's list of reasons, which `limit` kept from being reserved: each reason that it kept is
   /// counted among the omitted ones, which the record then counts, and its charge returned with its text, and the
   /// limit is marked exhausted.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn omit_reasons(&mut self, budget: &mut Budget, limit: &Limit) {
     for recorded in &mut self.reasons {
       unlist(budget, recorded.listing, &mut recorded.detail);
@@ -425,13 +417,11 @@ impl Shortfalls {
   }
 
   /// Counts `count` declarations that the walk saw and did not keep.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn omit_declarations(&mut self, count: u64) {
     self.omitted_declarations = self.omitted_declarations.saturating_add(count);
   }
 
   /// Counts `count` external references that the walk found and did not keep.
-  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn omit_references(&mut self, count: u64) {
     self.omitted_references = self.omitted_references.saturating_add(count);
   }
@@ -476,7 +466,6 @@ impl Room for Shortfalls {
 
 /// Moves `recorded` into `list` where the report's list keeps it, with its text, whose allocation and charge the list
 /// takes over rather than a copy.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 fn keep(list: &mut Vec<PartReason>, recorded: &mut RecordedReason) {
   if recorded.listing == Listing::Kept {
     list.push(recorded.reason.clone().detailed(recorded.detail.take()));

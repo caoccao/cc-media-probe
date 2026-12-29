@@ -21,19 +21,23 @@
 //! more digits than an exact value's part may have. a/b ± c/d is (ad ± cb)/bd, a/b × c/d is ac/bd, and a/b ÷ c/d is
 //! ad/bc.
 
-use super::fraction::{ExactFraction, both, give_back};
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use super::fraction::give_back;
+use super::fraction::{ExactFraction, both};
 use crate::Limit;
 use crate::input::Workspace;
 use crate::utilities::Natural;
 
 impl ExactFraction {
   /// The fraction with the other sign.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn negation(self) -> ExactFraction {
     let negative = !self.negative && !self.numerator.is_zero();
     ExactFraction { negative, ..self }
   }
 
   /// The sum, or `None` where a part of it has more than `MAXIMUM_EXACT_DIGITS` digits.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn sum(
     &self,
     other: &ExactFraction,
@@ -43,6 +47,7 @@ impl ExactFraction {
   }
 
   /// The difference, or `None` where a part of it has more than `MAXIMUM_EXACT_DIGITS` digits.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn difference(
     &self,
     other: &ExactFraction,
@@ -94,6 +99,7 @@ impl ExactFraction {
   }
 
   /// The fraction plus the magnitude of `other`, taken below zero where `other_negative`, reduced.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   fn added(
     &self,
     other: &ExactFraction,

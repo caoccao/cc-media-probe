@@ -23,9 +23,9 @@
 //! API, whose [specification](https://github.com/caoccao/cc-media-probe/blob/main/docs/design/api.md) the
 //! development plan approved, its entry points, options, limits and source traits, blocking and async, and, with
 //! the `serde` feature, the serialized form of the report model and its root records, with the document that the
-//! command-line contract specifies and its writer. Detection covers the inventory of `0.1.0`, but no format has its
-//! walker yet, so a probe of a format that detection identifies ends with the error `UnsupportedFormat`, and one
-//! of bytes that match nothing with `UnknownFormat`.
+//! command-line contract specifies and its writer. Detection covers the inventory of `0.1.0`. Matroska and WebM
+//! probes report the first segment and basic track identities. A requested section that is present but still
+//! unsupported is incomplete. Other identified formats return `UnsupportedFormat`.
 //!
 //! # Quick start
 //!
@@ -209,7 +209,6 @@ mod codec;
 mod codecs;
 pub mod completeness;
 mod constants;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod containers;
 mod data_enumeration;
 pub mod details;
@@ -231,7 +230,6 @@ pub mod fuzzing_entry_points;
 mod input;
 pub mod model;
 mod prober;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod registry;
 #[cfg(cc_media_probe_repository)]
 #[doc(hidden)]

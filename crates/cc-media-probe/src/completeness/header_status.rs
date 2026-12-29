@@ -163,11 +163,11 @@ impl fmt::Display for HeaderStatus {
   }
 }
 
-#[cfg(feature = "serde")]
 impl HeaderStatus {
   /// Whether the header needed a companion that was not read: it has that companion's reason (`api.md` section 5.4).
   /// What one that names a limit of a newer version says of the header's place, only that version knows (the review of
   /// plan revision 294).
+  #[cfg(feature = "serde")]
   pub(crate) fn has_a_known_companions_reason(&self) -> bool {
     let is_one = |reason: &Reason| reason.is_a_companions() && !reason.is_newer();
     self.reason.as_ref().is_some_and(is_one)
@@ -183,7 +183,6 @@ impl HeaderStatus {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl HeaderStatus {
   /// A codec identified and its header not parsed, for the reason that `identification` gives: a final state.
   pub(crate) fn identified(identification: Identification) -> HeaderStatus {
@@ -206,6 +205,7 @@ impl HeaderStatus {
   /// A header compressed with zlib while the `zlib` feature is off, with the reason `FeatureDisabled` naming it: a
   /// state that is not final, since enabling the feature would read the header (`api.md` section 5.4). Only a build
   /// without the feature gives it.
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   #[cfg(not(feature = "zlib"))]
   pub(crate) fn compression_unavailable() -> HeaderStatus {
     HeaderStatus {

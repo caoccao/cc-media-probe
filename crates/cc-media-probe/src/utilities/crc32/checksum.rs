@@ -19,7 +19,7 @@
 //! set to zero and then its body (the Ogg framing document, "page checksum"; RFC 3533 erratum 8825).
 
 use super::parameters::Crc32Parameters;
-use crate::utilities::readers::BitOrder;
+use crate::utilities::BitOrder;
 
 /// A CRC-32 computed so far.
 #[derive(Clone, Debug)]

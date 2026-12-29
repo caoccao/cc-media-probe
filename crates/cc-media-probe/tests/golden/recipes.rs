@@ -49,7 +49,7 @@ fn report() -> Value {
   });
   let written = json!({
     "schema_version": "1.0",
-    "format": "matroska",
+    "format": "ogg",
     "streams": [
       stream(0, "video", json!({
         "frame_rate_mode": "constant",
@@ -73,11 +73,11 @@ fn report() -> Value {
   serde_json::to_value(&read).unwrap()
 }
 
-/// What a recipe of a Matroska file with an H.264 stream of 320 by 240 and a stereo Opus stream fixes, in the
-/// member `expected` that `docs/guide/test-files.md` section 3 proposes.
+/// What a recipe of a file with an H.264 stream of 320 by 240 and a stereo Opus stream fixes, in the member
+/// `expected` that `docs/guide/test-files.md` section 3 proposes.
 fn expected() -> Value {
   json!({
-    "format": "matroska",
+    "format": "ogg",
     "streams": [
       { "kind": "video", "video": { "coded_size": { "width": 320, "height": 240 } } },
       { "kind": "audio", "audio": { "channel_count": 2 } },
