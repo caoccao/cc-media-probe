@@ -154,7 +154,7 @@ fn the_usage_counts_the_companions_that_the_table_lists() {
     };
     let partial = with(report("1.0"), "completeness", completeness.clone());
     let partial = with_sources(partial, sources.clone());
-    let observed = observing(with(error_record("1.0"), "format", json!("matroska")), &sources);
+    let observed = observing(with(error_record("1.0"), "format", json!("ogg")), &sources);
     let observed = naming(with(observed, "record", completeness["record"].clone()));
     for (requests, opened) in (0..4).flat_map(|requests| (0..4).map(move |opened| (requests, opened))) {
       let expected = requests == cases.len() && (fewest..=most).contains(&opened);
@@ -278,7 +278,7 @@ fn a_decline_after_opening_keeps_its_reason_and_zero_bytes() {
 /// a newer version holds its table, only that version knows.
 #[test]
 fn an_error_without_a_table_counts_no_companion() {
-  let ran = with(error_record("1.0"), "format", json!("matroska"));
+  let ran = with(error_record("1.0"), "format", json!("ogg"));
   let newer = with(ran.clone(), "kind", json!("future_kind"));
   for (requests, opened) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
     let known = counting(ran.clone(), requests, opened);

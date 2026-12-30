@@ -27,25 +27,38 @@ export const GIT = 'git';
  * whose incremental output grows without end (the maintainer's rule of 2026-12-16, which `CLAUDE.md` states). CI
  * leaves it out through the variable below. */
 export const RELEASE = '--release';
-/** Builds the release profile wherever the scripts run, CI included: the robustness sweeps, which run optimized
- * everywhere (plan Phase 3, task 19). */
-export const ALWAYS_RELEASE = ['--profile', 'release'];
+/** Builds with optimization wherever the scripts run: the robustness sweeps, whose probes are too many for a build
+ * without it (plan Phase 3, task 19). The release profile does not optimize the repository's own crates. */
+export const OPTIMIZED = ['--profile', 'bench'];
 /** The variable, of any value, that makes the scripts' Cargo commands build the debug version, leaving `RELEASE`
  * out: CI sets it, since its runners' disks go with each job and debug builds compile several times faster (the
  * maintainer's rule of 2026-12-16). */
 export const DEBUG_BUILDS_VARIABLE = 'CC_MEDIA_PROBE_DEBUG_BUILDS';
 /** The group of the steps that build little or once: the scripts, the formatting, the lints, the structure, the
- * duplicate code, the documentation, the packages and the pure-Rust layers. */
+ * duplicate code, the documentation and the packages. */
 export const GENERAL_GROUP = 'general';
+/** The group of the steps that build the crates once more with settings of their own: as their users do, for fuzzing, and
+ * without a compiler of another language. */
+export const SEPARATE_BUILDS_GROUP = 'separate-builds';
 /** The group of the tests of every crate. */
 export const TESTS_GROUP = 'tests';
 /** The group of the lints and tests of the library without `zlib`, and of the robustness sweeps. */
 export const WITHOUT_ZLIB_GROUP = 'without-zlib';
 /** The group of the coverage run and its bar. */
 export const COVERAGE_GROUP = 'coverage';
-/** The groups of the check run's steps, each of which CI runs on a runner of its own, so that no job takes an hour
- * (the maintainer's choice on 2026-12-16). */
-export const CHECK_GROUPS = [GENERAL_GROUP, TESTS_GROUP, WITHOUT_ZLIB_GROUP, COVERAGE_GROUP] as const;
+/** The groups of the check run's steps, which CI runs on runners of their own, the first two on one, so that no job
+ * takes an hour (the maintainer's choice on 2026-12-16). */
+export const CHECK_GROUPS = [
+  GENERAL_GROUP,
+  SEPARATE_BUILDS_GROUP,
+  TESTS_GROUP,
+  WITHOUT_ZLIB_GROUP,
+  COVERAGE_GROUP,
+] as const;
+/** The groups that a run without an argument takes, as on a developer's machine: those whose tests share one build. The
+ * other groups compile everything again, with other features or instrumented, so CI alone runs them unless a command
+ * line names one (the maintainer's rule of 2026-12-30). */
+export const LOCAL_GROUPS = [GENERAL_GROUP, TESTS_GROUP] as const;
 /** The index of the first argument of a script's command line in `process.argv`, after Node.js and the script. */
 export const FIRST_ARGUMENT = 2;
 /** Runs a command of the `cc-media-probe-checks` binary. */
@@ -54,6 +67,8 @@ export const CHECKS_ARGUMENTS = ['run', '--quiet', '--locked', RELEASE, '--packa
 export const LIST_FILES_ARGUMENTS = ['ls-files', '--cached', '--others', '--exclude-standard', '-z'];
 /** Separates the file names of `git ls-files -z`. */
 export const NUL_CHARACTER = '\0';
+/** The milliseconds of a second. */
+export const MILLISECONDS = 1000;
 /** Splits text into lines. */
 export const LINE_BREAK_PATTERN = /\r?\n/u;
 /** The encoding of every text file. */

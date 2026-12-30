@@ -28,6 +28,8 @@ mod feature;
 mod header_state;
 mod header_status;
 #[cfg(feature = "serde")]
+mod lacking;
+#[cfg(feature = "serde")]
 mod lookup;
 #[cfg(feature = "serde")]
 mod omissions;
@@ -57,12 +59,13 @@ pub use feature::Feature;
 pub use header_state::{HeaderState, Identification};
 pub use header_status::HeaderStatus;
 #[cfg(feature = "serde")]
+pub(crate) use lacking::{Lacking, Missing};
+#[cfg(feature = "serde")]
 pub(crate) use lookup::{fell_short_for, last_request, lasting_causes, lookup_agrees, tells_of_a_request};
 #[cfg(feature = "serde")]
 pub(crate) use omissions::{
-  Finder, Lacking, Missing, Stated, StatedReason, can_have_refused, headers_of_the_unrequested, lookup_off,
-  of_the_unrequested, omitted_at_least, stands_for_an_unrequested, stated_reasons_not_kept, stores,
-  unrequested_not_given,
+  Finder, Stated, StatedReason, can_have_refused, headers_of_the_unrequested, lookup_off, of_the_unrequested,
+  omitted_at_least, stands_for_an_unrequested, stated_reasons_not_kept, stores, unrequested_not_given,
 };
 #[cfg(feature = "serde")]
 pub(crate) use order::{Counted, Course, Evidence, Streams, Tries};

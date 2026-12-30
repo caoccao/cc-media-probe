@@ -162,7 +162,12 @@ mod reading {
       for other in ["unsupported_structure", "truncated_input", "damaged_structure"] {
         let own = [reason("discovery", other, None)];
         assert!(!reads(&with_reasons(&report, &own, 0)), "{other}");
-        assert!(reads(&with_reasons(&report, &own, 1)), "{other}");
+        // What ends the walk is no first reason of a report that met another segment.
+        assert_eq!(
+          reads(&with_reasons(&report, &own, 1)),
+          other != "truncated_input",
+          "{other}"
+        );
       }
       // The first segment ended ahead of it, so its size and its tags are known.
       for path in ["/bit_rate", "/media_type"] {

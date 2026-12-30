@@ -75,6 +75,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
 use super::constants::{BEFORE_REQUEST_LIMITS, LOOKUP_OFF, STORAGE_LIMITS};
+use super::lacking::{Lacking, Missing};
 use super::order::Counted;
 use super::reason::Cause;
 use super::{CompanionStatus, Completeness, LimitRecord, Part, PartReason, Reason, ReasonKind};
@@ -177,33 +178,6 @@ impl Finder {
         Finder::Another => *part != Part::Companions,
       }
   }
-}
-
-/// What the typed details of a report say that discovery lacks for a reason that the completeness neither keeps nor
-/// gives first, and whose cause they leave open.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Lacking {
-  /// The streams that lack an identity, each for a reason that names it: damage or a limit of the storage.
-  pub(crate) streams: usize,
-  /// Those that store one with a value that it cannot have, each for a reason of damage which names it.
-  pub(crate) damaged: usize,
-  /// Those whose protection an unread structure left open, each for a reason of that kind which names it.
-  pub(crate) unread: usize,
-  /// What else is missing, each for a reason that names no stream.
-  pub(crate) beyond: Vec<Missing>,
-}
-
-/// What kept something from a report, as far as what is missing tells it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Missing {
-  /// Damage alone.
-  ByDamage,
-  /// A limit of the storage alone.
-  ByStorage,
-  /// Either of these.
-  ByEither,
-  /// Whatever takes a part of the input.
-  Open,
 }
 
 /// What the records that a report holds, or a status of its completeness, say fell short for a reason that the
@@ -360,7 +334,9 @@ fn shared_reasons<'report>(
   let lacks_streams = stated.lacks_streams && !is_told(&StatedReason::tells_of_missing_streams);
   let is_open = (lacks_streams || lacks(Missing::Open)) && pairs(&|_, part| *part == Part::Discovery) == 0;
   let open = is_open && !(stream_limit || damage || storage || either);
-  let needed = [stream_limit, damage, storage, either, open];
+  // A reason of the timing is none that any other part has.
+  let timing = stated.lacking.timing && pairs(&|limit, part| *part == Part::Timing && stores(limit)) == 0;
+  let needed = [stream_limit, damage, storage, either, open, timing];
   let needed = needed.into_iter().filter(|is_needed| *is_needed).count();
   of_the_companion.saturating_add(widen(needed))
 }

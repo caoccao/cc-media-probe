@@ -20539,3 +20539,182 @@ The coverage run passed 3,231 tests. Line coverage reached 98.50% for the librar
 What CI alone runs did not: the tests on other systems, the current stable and the declared Rust version, and the build of every feature combination.
 
 **Review status.** Part 5b awaits the maintainer's review of these changes. They are committed and pushed at the maintainer's request, together with revision 315.
+
+### Review of revision 316 and plan revision 317 (2026-12-29)
+
+**Gate status.** The maintainer reviewed revision 316, commit `14ab640a`. The overall plan, all gates through G4.1, part 5a and the design of part 5b stand. The approval of the implementation of part 5b is on hold for five reproducible faults, three of medium and two of low priority, all in what reading a report asks of its first segment. Three more findings are for part 5c, which G5.2 needs. No standing gate is triggered. All eight are settled in the working tree. CI of `14ab640a` passed in every job, those of macOS among them.
+
+**The common cause.** Several rules each made an account of their own of what a report leaves open. One took the least headers for the start of the segment while another had the start from the warnings. One gave an omitted diagnostic to trailing data without asking whether the walk could have come to them. Reading now looks for one account of the input that suits the whole report: the start of the segment, whether the input cut it, what became of the length, what hid a version, and what the omitted diagnostics were of. Of several it takes the one that needs the fewest omitted reasons. The new module is `details/matroska/accounts.rs`.
+
+**The findings on part 5b.**
+
+- *A cut without its reason (1).* The cut is judged by the first start that the warnings leave, not by the least headers.
+- *An omitted diagnostic for the length (2).* It can be that of trailing data only where nothing of discovery ended the walk, and that of a length beyond the exact range only beside a limit of the storage.
+- *A repeated segment on a later document (3).* The repeated segments and the later documents share no byte, 5 and 10 at the least.
+- *Trailing data beside an end that was not observed (4).* Whatever ends a walk ahead of the input's end is refused beside the warning of trailing data, in the observations of an error too.
+- *A warning beside the size in its plain form (5).* A warning of the exact range is of a quantity that the report does not have in its plain form, one for each.
+
+**Found beside them,** in the same rules. A `bit_rate` was read without the `duration` that it is computed from. An error was read with a warning of a quantity, though it ends ahead of all of them. A warning of a duration or a rate that stands in neither form was read without a limit of the storage in the timing. All three are refused now.
+
+**The findings for part 5c.**
+
+- *The next encoding (1).* **The maintainer's choice**, the recommended one: `ProtectionDeclaration::has_next_encoding()`, an optional flag, `has_next_encoding` in the serialized form. It is `true` beside an order, `false` where the encodings were read whole and none is next, and absent where neither was established. The alternatives were an enum in place of `encoding_order()`, and no declaration for the scope where there is no next encoding. An encoding that a cut left unread can have an order between two that were read, so section 6.3 of `api.md` says when the next one is established. The accessor, its form and their checks are in the code now, since the type is. No format fills them before task 8.
+- *The decompression limit (2).* Section 8 of the JSON guide and task 8 say that it leaves the protection open only where the settings are those of an encryption, as `api.md` does.
+- *The example of a flag (3).* Section 5.2 of the JSON guide has the value `"1"`.
+
+**Reproduction.** Eight new tests hold the five findings and what was found beside them. All eight failed on the sources of revision 316 and pass now. A ninth, of the serialized form, holds the next encoding.
+
+**A fault of the first draft of the tests.** The test of a refused duration passed on the old sources, since it wrote to a member whose name it had cut short, which reading refuses by itself. Corrected, it fails there as it should.
+
+**Randomized checks.** The program that moves the warnings now also takes reasons out, and its check, written without the library, has the new rules. On sources that differed from the final ones in how the account is passed and in the new flag alone, reading took none of 1.85 million changed reports that the check refuses, and refused none of about 524,000 reports and errors of a probe. It refused 0.25% of the changes that the check allows. Five of them were looked at, and each broke a rule of section 8 of the JSON guide that the check does not have, such as a bit rate that a segment walked to its end must have.
+
+**Changed output.** None. Nothing that a probe writes changed, and no golden expectation did.
+
+**Verification.** The lints of the workspace passed, and so did the 202 Matroska, 627 serialization and 73 golden tests. The groups of `node scripts/check.ts` had not run when the maintainer reviewed these changes. They ran on the sources of revision 318.
+
+**Review status.** The maintainer staged these changes and reviewed them (below).
+
+### Review of revision 317 and plan revision 318 (2026-12-29)
+
+**Gate status.** The maintainer reviewed revision 317 as staged and found eight reproducible faults, three of medium and five of low priority. The approval of the implementation of part 5b stays open. No standing gate is triggered. All eight are settled in the working tree. No choice was left to the maintainer.
+
+**The common cause.** Revision 317 held what is given to the account of the input, and held what was omitted, or what an error tells in another place, to less.
+
+- *An omitted warning (1).* Whether the storage refused a time was asked of the warnings that are kept. It is now asked of the quantities: a time that the segment stores has a duration, and a segment that was walked to its end has a rate. So the reason is needed whether the warning is there, was omitted, or never was.
+- *An omitted reason (2).* That reason is one of the timing and joins the count of the omitted ones, where nothing of discovery stands for it.
+- *An unknown next encoding (3).* Discovery needs a reason for the stream that can have kept an encoding: a cut, damage or a limit of the storage. A protection that was examined in full is not refused by itself. Section 6.3 of `api.md` settles a protection by what was read, and a next encoding that is a compression declares none, even where a cut left its order unread.
+- *A rate that no size gives (4).* A warning of a rate that stands nowhere needs a size between what the warnings reach and what follows the segment, or the input's end, whose rate is beyond the exact range. The largest 264 sizes suffice for the search, as the constant's documentation shows. A longer segment was cut, which has its reason.
+- *What ended an error (5).* Its own reason and the record of its limits are asked beside the first reason of discovery.
+- *The quantities of an error (6).* It observes none, nor any track.
+- *The room of omitted trailing data (7).* They take a byte behind everything else.
+- *The largest order (8).* It is never that of a next encoding, which lies below another one.
+
+**Found beside them.** An error that damage ended was read with the warning of a header that was cut, which only another end leaves. It is refused now.
+
+**A fault that the repository's build hides.** The search for a rate uses the divisor of 128 bits, which was compiled in the repository's builds alone, so the published library did not build with `serde`. The scratch programs, which build it as its users do, found that. The `general` group of the check script would have too.
+
+**Known and left.** Reading does not hold the bytes of a segment to all that its details hold, only to the header of its `Tracks` and to its warnings. A report whose bit rate gives fewer bytes than its texts take is read.
+
+**Reproduction.** Seven new tests and one changed one hold the eight findings. The seven failed on the staged sources, and all pass now. Two unit tests hold the search for a rate to one that computes the rate of every size.
+
+**Randomized checks.** The programs of revision 317 ran on these sources. They refused none of about 1.5 million reports and errors of a probe, and took none of 1.48 million changed ones that their checks refuse.
+
+**Changed output.** None.
+
+**Verification.** The lints of the workspace, the text checks and `cargo deny` in both workspaces passed, and so did 209 Matroska tests. The `general` group failed for two functions that were 84% alike, which revision 319 made one. The other groups were stopped with the next review and ran on its sources.
+
+**Review status.** The maintainer staged these changes and reviewed them (below).
+
+### Review of revision 318 and plan revision 319 (2026-12-29)
+
+**Gate status.** The maintainer reviewed revision 318 as staged and found eight reproducible faults, three of medium and five of low priority. The approval of the implementation of part 5b stays open. No standing gate is triggered. All eight are settled in the working tree, and no choice was left to the maintainer.
+
+- *An error without its details (1).* The observations of an error of Matroska or WebM need details of a kind that this version knows, as a report does. Every error that a probe gives with observations has them. The tests that took Matroska for any format, in the serialized form, the golden files, the command line and one of the error, name Ogg now, as those of the reports have since revision 308.
+- *Observations behind the stop (2).* An error's `offset` bounds the start of whatever it observed, and is the end of the input where that cut the probe. An error without one is refused, but for a source that failed before anything was read.
+- *A masked source failure (3).* The kind of the error and its reason are asked side by side.
+- *A size that no field states (4).* A segment that the walk did not leave at its end states its size, so it is at most 2^56 − 2.
+- *The octets of a size (5).* The field stands ahead of the data, so a larger size moves their start back. A stated end stays within the offsets.
+- *The room of what was omitted (6).* Every element that the details tell of has its bytes counted, in the header and in the segment, whether or not anything warns of it.
+- *A reason of one stream (7).* The duration and the bit rate are of the whole segment, so their reason names no stream. That of a time that no segment can have does not either.
+- *One next encoding for two (8).* No two declarations of a protection have one order, one at the most has no next encoding, and none beside one that leaves it open.
+
+**What revision 318 had left** is settled with the sixth finding: a report whose bit rate gives fewer bytes than its texts take is refused.
+
+**Older tests.** Five of them gave a report more than its file has bytes for. Their files have padding now, and one test tries every start that the padding leaves.
+
+**Reproduction.** Eight new Matroska tests hold the first seven findings and the room of the header, and one of the serialized form holds the eighth. The eight failed on the staged sources, where the ninth was not run. All nine pass now.
+
+**Randomized checks.** A new program reads real files, with an index behind damage among them, through sources that fail at every place, give few bytes at a time or tell no length, and through small limits. It refused none of 551,000 reports and 1.15 million errors, of which 505,000 were source failures and 190,000 outcomes had a recovered element. The older programs refused none of about 906,000 reports and errors, and took none of 687,000 changed ones that the check refuses.
+
+**Changed output.** None.
+
+**Verification.** The first run of the groups of `node scripts/check.ts` found two inline numbers, a test file of 501 lines and a unit test with Matroska for any format. All four groups passed on the final sources, one after another under the memory guard, with release builds and one Cargo job. The highest peak was 3,232 MiB.
+
+The workspace passed 4,184 tests with all features and the library 3,714 tests without zlib, among them 2,011 library unit tests, 73 golden tests, 628 serialization tests and 217 Matroska tests, and 188 script tests passed. The robustness sweeps ran 1,540,083 probes without a failure. `cargo deny` passes in both workspaces.
+
+The coverage run passed 3,260 tests. Line coverage reached 98.51% for the library and 97.54% for the CLI. The measured areas were containers 98.00%, codecs 98.94%, detection 99.02%, input 98.48%, registry 97.77%, tags 100.00% and utilities 98.38%. Each target of Matroska was fuzzed for three minutes, which found nothing: 449,744 runs of `ebml` and 59,584 of `probe`. The fuzz runs and the randomized checks came before those last corrections, which changed the names of two numbers and the arguments of one function in the library.
+
+What CI alone runs did not: the tests on other systems, the current stable and the declared Rust version, and the build of every feature combination.
+
+**Review status.** Part 5b awaits the maintainer's review of these changes. The maintainer staged these changes and reviewed them (below). Nothing is committed.
+
+### Review of revision 319 and plan revision 320 (2026-12-30)
+
+**Gate status.** The maintainer reviewed revisions 317 to 319 as staged and found nine reproducible faults, three of medium and six of low priority. The approval of the implementation of part 5b stays on hold for them. No standing gate is triggered. All nine are settled in the working tree, and no choice was left to the maintainer.
+
+- *An offset that bounds nothing (1).* Everything in the observations was read by the `offset` of the error, so it is at least the bytes that the details take. One stop is behind that: where the warning of a value finds no working memory, the walk ends at the start of the element whose value it kept. So that limit alone allows fewer bytes, by the longest element.
+- *An offset that is not there (2).* An error of a walk of these formats has an offset and its observations or a partial report. A source failure has one too, since the length of the input is asked before the format is known, and every later failure is that of a read. The source of a partial report failed behind everything that the report holds.
+- *An element without room (3).* Each thing that needs a warning has the bytes of its element, each warning the bytes up to whatever follows it, and the two are matched. The end of the data hangs on their start where the bit rate gives their size, so each start is tried with its own end.
+- *Trailing data that end a segment (4).* They end none of unknown size, so a segment that they follow states its size.
+- *A segment without room (5).* The reason of another segment without a place or a warning needs an omitted warning, or a limit of the storage, and five bytes behind the first segment.
+- *Another segment behind the end of the walk (6).* The first reason of discovery beside another segment is its own or one that ends no walk, in a report too.
+- *A lost identity without bytes (7).* An identity that a warning tells to be missing for its length has its bytes in the segment, and each one that is missing so has a warning of its own.
+- *A zero of single precision (8).* It takes four bytes. An element without data is a zero of double precision.
+- *A chain of encryptions (9).* The orders that two declarations name leave one free between them, and one below the least where an encoding has none next.
+
+**What else came up.** A diagnostic with any other code, such as `matroska.webm_profile`, could stand behind the offset of an error or the end of the input. None can now.
+
+**Older tests.** Seven of them asked for something that no probe gives: a version whose element ended inside the header of the segment, a number of nine bytes without room for it, a cut recorded ahead of another segment, and a warning right at the stop of a limit. One of the serialized form had two declarations of adjacent encodings.
+
+**Reproduction.** 13 new Matroska tests, one that was there and one of the serialized form hold the findings. All 15 failed on the staged sources of revision 319 and pass now.
+
+**Randomized checks.** A new program writes files without a byte to spare whose elements break rules of every kind, and reads them through limits and through sources that fail or give few bytes at a time. It found three faults in the first version of these changes, each of which refused what a probe had given: a header with other values than the versions, a number that was never read because its length says that it is none, and an `Info` without anything in it at a stop of the working memory. The older program that matches warnings on its own, without the library, knows the bytes of each element now. It took two more faults to have both agree: the end of the data that hangs on their start, and entries of which one lacks a longer identity than another. The programs refused none of about 3.5 million reports and errors on these sources. They wrote no EBML header with more than a few warnings, so they missed the second finding of the next review.
+
+**Changed output.** None.
+
+**Verification.** The lints, the text checks, 2,013 library unit tests, 73 golden tests, 628 serialization tests and 230 Matroska tests passed. Six generic tests of the serialized form had failed first, since they took Matroska for any format, and name Ogg now. The `general` group failed for three inline numbers, which revision 321 named. The other groups were stopped with the next review and ran on its sources.
+
+**Review status.** The maintainer staged these changes, but for four test files that were corrected afterwards and this entry, and reviewed them (below).
+
+### Review of revision 320 and plan revision 321 (2026-12-30)
+
+**Gate status.** The maintainer reviewed revision 320 as staged and found twelve reproducible faults, two of high, five of medium and five of low priority, with a file of 13 cases. The approval of the implementation of part 5b stays on hold. No standing gate is triggered. All twelve are settled in the working tree, and so is the case that the file has beside them. No choice was left to the maintainer.
+
+- *Six failing tests (1).* The four files were corrected right after the maintainer had staged the rest. They are in the working tree.
+- *A report of a probe that was refused (2).* Where a segment had more than 256 starts to look at, only the first one was, and it was held to all that a later one can give. Now each start is looked at unless that takes too many steps, about a million. Beyond that less is asked, never more, so a report that a probe gave reads. A test reads reports with up to 3,000 such warnings, and a scratch program one with 51,626 in an eighth of a second.
+- *A partial report behind its failure (3).* The report needs an account of its input in which everything was read ahead of the failed byte.
+- *A masked source failure (4), two elements for one (12).* The stop that leaves out an element needs the limit of the working memory, no failed source and an omitted warning, and it leaves out one element, not all of one kind.
+- *The size field (5, 6).* Whatever has to state its size has a field that fits, with or without a bit rate, and the octets of the field stand behind the elements that warnings in the header tell of.
+- *A hidden segment (7, 8).* Whether another segment stands behind the first one that nothing tells of is a part of the account, as a cut and a damaged header are. It takes its own omitted warning, its own reason and its bytes, and what ended the walk came behind it.
+- *Lost identities (9, 10).* Up to ten entries that lack an identity are given their warnings by every choice, each with its own bytes, and the entry and the `Tracks` hold these in their sizes. More of them are held to less.
+- *A warning of nothing in the header (11).* Its bytes count beside a version whose own warning was omitted.
+- *The case beside them.* A version that the probe kept was read, so it has its four bytes ahead of a limit's stop.
+
+**Reproduction.** A scratch program reads the 13 cases of the review. All 13 were wrong on revision 320, as the review says, and all come out right now. Twelve new Matroska tests hold the findings. They were not run on revision 320.
+
+**Randomized checks.** The program with files without a byte to spare writes up to 90 extensions of the document type now, and names that bring an entry to the edge of a longer size field. It found one more fault in the first version of these changes, in about one of 300,000 outcomes: where a source fails inside the last number without a value of an entry, a value that was read could take the room of that number. On the final sources the programs refused none of about 1.96 million reports and errors, and the matching of its own found none that was wrongly taken.
+
+**Changed output.** None.
+
+**Verification.** All 4,212 tests of the workspace pass with all features, and so does every step of the groups `general` and `tests`, on the final sources with revision 322. Coverage, the library without `zlib`, the robustness sweeps, fuzzing, other systems and other Rust versions were not run. CI runs them.
+
+**Review status.** Part 5b awaits the maintainer's review of these changes.
+
+### The time of the checks and plan revision 322 (2026-12-30)
+
+**The maintainer's rules.** A full check of 50 minutes and 7.5 hours of checks in one day were wrong. Coverage is measured by CI. All tests reuse one build, and no round removes what the next one needs. The searches of `lookup_courses` and `companion_omissions` run on a smaller scale.
+
+**What took the time.** The tests ran for less than a minute, and compiling them for a quarter of an hour in each of three groups.
+
+- *Optimization.* The release profile optimized fully. Each test program, example and tool then compiled the library's generic code for JSON again. The program `serialization` alone took more than two minutes at the first level of optimization, and takes 17 seconds without.
+- *Builds of the same thing.* The groups `tests`, `without-zlib` and `coverage` compiled everything once each, and so did a second set of directories that the agent kept outside the repository.
+- *A step that undid its own work.* The check of the packaged tests unpacked the package anew in each round, so Cargo compiled them again though nothing had changed.
+
+**What changed.**
+
+- The release profile of the root manifest does not optimize the repository's own crates, only those that they depend on. The published crates have no profile. The robustness sweeps took `--profile release` and take `--profile bench`, which optimizes.
+- `node scripts/check.ts` without a group runs `general` and `tests`. The new group `separate-builds` has the published builds, the fuzz workspace and the pure-Rust layers. It, `without-zlib` and `coverage` are for CI, where the job of `general` runs `separate-builds` too.
+- Each step prints how long it took.
+- Six searches of the serialized form and four Matroska tests read a fixed sample of their cases: one of 101 short courses instead of one of 4, 40 longer ones instead of 800, 18 of a newer version instead of 400, 15 held by an error instead of 200, 15 of what was established instead of 100, 4,000 of many requests instead of 20,000, and the reports of one of 23 combinations of companions, of which all are still counted. In Matroska one of 11 sets of needs, of 5 limits, of 3 places and of 3 sets of facts.
+
+| Complete local check | Before | Now |
+|---|---|---|
+| Nothing changed | about 50 min | 78 s |
+| The library changed | about 50 min | 222 s |
+| Empty build directory | not measured | 373 s, with the separate builds |
+
+**What this gives up.** The samples are smaller for good, in CI too. What the CI groups find is known after a push. No test was removed.
+
+**Verification.** `node scripts/check.ts` passed twice on the final sources, with a peak of 2,665 MiB. The steps of `separate-builds` passed in the round before they moved to their own group. The sweeps compile with their new profile and were not run. The changed workflow has not run yet.
+
+**Review status.** Awaits the maintainer's review. Nothing of revision 322 is staged or committed.

@@ -17,7 +17,7 @@
 
 // The commands of the check runner's steps.
 
-import { ALWAYS_RELEASE, RELEASE } from './constants.ts';
+import { OPTIMIZED, RELEASE } from './constants.ts';
 
 /** Runs the scripts' own tests with the built-in test runner; the test files follow. */
 export const SCRIPT_TESTS_ARGUMENTS = ['--test'];
@@ -42,7 +42,7 @@ const ROBUSTNESS_TARGET = ['--package', 'cc-media-probe', ...ROBUSTNESS_TEST];
 /** Lints the sweeps' target with every feature. */
 export const ROBUSTNESS_LINTS_ARGUMENTS = ['clippy', '--quiet', '--locked', RELEASE, '--all-features', ...ROBUSTNESS_TARGET];
 /** Runs the sweeps with every feature, once, optimized even where CI builds the debug version. */
-export const ROBUSTNESS_ARGUMENTS = ['test', '--quiet', '--locked', ...ALWAYS_RELEASE, '--all-features', ...ROBUSTNESS_TARGET];
+export const ROBUSTNESS_ARGUMENTS = ['test', '--quiet', '--locked', ...OPTIMIZED, '--all-features', ...ROBUSTNESS_TARGET];
 /** The arguments that check the code of a published build within the repository, whose marker every other step has:
  * Cargo takes the flags of a matching `target` table in place of those of `build`, where the marker is, and only one of
  * at least one flag, so the one given changes nothing, as the release profile has no debug information either. The

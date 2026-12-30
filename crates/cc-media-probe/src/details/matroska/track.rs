@@ -197,17 +197,22 @@ impl MatroskaTrackDetails {
       || self.codec_identifier.is_none()
   }
 
-  /// How many identities the entry stores with a value that they cannot have.
+  /// Whether the entry stores each identity that is a number with one that it cannot have: the `TrackNumber`, the
+  /// `TrackUID` and the `TrackType`.
   #[cfg(feature = "serde")]
-  pub(super) fn forbidden_identities(&self) -> usize {
+  pub(super) fn forbidden_numbers(&self) -> [bool; super::constants::NUMBERS] {
     let is_zero = |stored: &Option<Identifier>| stored.as_ref().is_some_and(Identifier::is_zero);
-    let forbidden = [
+    [
       is_zero(&self.track_number),
       is_zero(&self.track_unique_identifier),
       self.track_type == Some(0),
-      self.codec_identifier_data.is_some(),
-    ];
-    forbidden.into_iter().filter(|is_forbidden| *is_forbidden).count()
+    ]
+  }
+
+  /// Whether the entry stores an identity with a value that it cannot have.
+  #[cfg(feature = "serde")]
+  pub(super) fn has_a_forbidden_identity(&self) -> bool {
+    self.codec_identifier_data.is_some() || self.forbidden_numbers().contains(&true)
   }
 
   /// Whether the text of the `CodecID` is what its bytes give, where it has those, and a sound one where it has none.

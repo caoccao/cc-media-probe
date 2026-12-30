@@ -15,19 +15,19 @@
 * limitations under the License.
 */
 
-// The groups of the check run's steps that a command line selects: every group without an argument, so that a run on
-// a developer's machine checks everything, and one group where CI names it, each on a runner of its own.
+// The groups of the check run's steps that a command line selects: those that share one build without an argument, so
+// that a run on a developer's machine is fast, and one group where CI names it, each on a runner of its own.
 
-import { CHECK_GROUPS } from './constants.ts';
+import { CHECK_GROUPS, LOCAL_GROUPS } from './constants.ts';
 
 /** A group of the check run's steps. */
 export type CheckGroup = (typeof CHECK_GROUPS)[number];
 
-/** The groups that `commandArguments` select: all without an argument, the one that a single argument names, and
+/** The groups that `commandArguments` select: the local ones without an argument, the one that a single argument names, and
  * none otherwise, a name that is no group's or more than one argument. */
 export function selectedGroups(commandArguments: readonly string[]): readonly CheckGroup[] | undefined {
   if (commandArguments.length === 0) {
-    return CHECK_GROUPS;
+    return LOCAL_GROUPS;
   }
   const [name, ...rest] = commandArguments;
   const group = CHECK_GROUPS.find((candidate) => candidate === name);

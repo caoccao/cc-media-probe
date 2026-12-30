@@ -35,9 +35,11 @@ use crate::string_enumeration::string_enumeration;
 ///         ProtectionScope::SampleDescription => {
 ///             format!("{scheme} for description {:?}", declaration.sample_description_index())
 ///         }
-///         ProtectionScope::EncodingSettings => {
-///             format!("{scheme} for the settings of encoding {:?}", declaration.encoding_order())
-///         }
+///         ProtectionScope::EncodingSettings => match declaration.has_next_encoding() {
+///             Some(true) => format!("{scheme} for the settings of encoding {:?}", declaration.encoding_order()),
+///             Some(false) => format!("{scheme} for the settings of no encoding"),
+///             None => format!("{scheme} for the settings of an unknown encoding"),
+///         },
 ///         scope => format!("{scheme} for {}", scope.as_str()),
 ///     }
 /// }
@@ -47,6 +49,7 @@ pub struct ProtectionDeclaration {
   scheme: Option<ProtectionScheme>,
   scope: ProtectionScope,
   sample_description_index: Option<u64>,
+  has_next_encoding: Option<bool>,
   encoding_order: Option<u64>,
 }
 
@@ -70,26 +73,40 @@ impl ProtectionDeclaration {
     self.sample_description_index
   }
 
-  /// The `ContentEncodingOrder` of the next encoding, whose settings the declaration protects, for the scope
-  /// `EncodingSettings`; absent when the track has no next encoding. Any 64-bit number can be one (RFC 9559 section
-  /// 5.1.4.1.31.2), which the serialized form writes as `encoding_order_exact` beyond 2^53 - 1.
+  /// Whether the track has a next encoding, whose settings the declaration protects, for the scope
+  /// `EncodingSettings`; absent when the probe established neither, since the encodings were not read whole.
+  #[must_use]
+  pub fn has_next_encoding(&self) -> Option<bool> {
+    self.has_next_encoding
+  }
+
+  /// The `ContentEncodingOrder` of the next encoding, for the scope `EncodingSettings`; present exactly when
+  /// [`has_next_encoding`](Self::has_next_encoding) is `Some(true)`. Any 64-bit number but the largest can be one,
+  /// since the encoding that covers its settings has a greater order (RFC 9559 section 5.1.4.1.31.2). The serialized
+  /// form writes it as `encoding_order_exact` beyond 2^53 - 1.
   #[must_use]
   pub fn encoding_order(&self) -> Option<u64> {
     self.encoding_order
   }
 
   /// Whether the declaration holds the members of its scope (`json-output.md` section 7.3): a sample description's
-  /// index from 1 for the scope `sample_description` alone, and an encoding order for the scope `encoding_settings`
-  /// alone, while a scope of a newer version may hold either. The protection checks the index against its count.
+  /// index from 1 for the scope `sample_description` alone, and for the scope `encoding_settings` alone whether there
+  /// is a next encoding, with its order where there is one, while a scope of a newer version may hold any. The
+  /// protection checks the index against its count.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     let known = !matches!(self.scope, ProtectionScope::Unrecognized(_));
     let sample_description = matches!(self.scope, ProtectionScope::SampleDescription);
-    let fits =
-      match (sample_description, self.sample_description_index) {
-        (true, index) => index.is_some_and(|index| index >= 1),
-        (false, index) => !known || index.is_none(),
-      } && (!known || matches!(self.scope, ProtectionScope::EncodingSettings) || self.encoding_order.is_none());
+    let fits = match (sample_description, self.sample_description_index) {
+      (true, index) => index.is_some_and(|index| index >= 1),
+      (false, index) => !known || index.is_none(),
+    } && match self.scope {
+      ProtectionScope::Unrecognized(_) => true,
+      ProtectionScope::EncodingSettings => {
+        self.encoding_order.is_some() == (self.has_next_encoding == Some(true)) && self.encoding_order != Some(u64::MAX)
+      }
+      _ => self.has_next_encoding.is_none() && self.encoding_order.is_none(),
+    };
     if fits {
       Ok(())
     } else {
@@ -109,6 +126,8 @@ struct ProtectionDeclarationForm {
   #[serde(skip_serializing_if = "Option::is_none")]
   sample_description_index: Option<u64>,
   #[serde(skip_serializing_if = "Option::is_none")]
+  has_next_encoding: Option<bool>,
+  #[serde(skip_serializing_if = "Option::is_none")]
   encoding_order: Option<u64>,
   #[serde(skip_serializing_if = "Option::is_none")]
   encoding_order_exact: Option<String>,
@@ -122,6 +141,7 @@ impl serde::Serialize for ProtectionDeclaration {
       scheme: self.scheme.clone(),
       scope: self.scope.clone(),
       sample_description_index: self.sample_description_index,
+      has_next_encoding: self.has_next_encoding,
       encoding_order,
       encoding_order_exact,
     };
@@ -138,6 +158,7 @@ impl TryFrom<ProtectionDeclarationForm> for ProtectionDeclaration {
       scheme: form.scheme,
       scope: form.scope,
       sample_description_index: form.sample_description_index,
+      has_next_encoding: form.has_next_encoding,
       encoding_order: crate::form::unsigned_value(form.encoding_order, form.encoding_order_exact)?,
     };
     declaration.check_form()?;
@@ -188,6 +209,7 @@ mod tests {
         )),
         scope: ProtectionScope::SampleDescription,
         sample_description_index: Some(sample_description_index),
+        has_next_encoding: None,
         encoding_order: None,
       }
     }
@@ -201,6 +223,7 @@ mod tests {
         )),
         scope: ProtectionScope::Packets,
         sample_description_index: None,
+        has_next_encoding: None,
         encoding_order: None,
       }
     }
@@ -212,6 +235,7 @@ mod tests {
     assert_eq!(declaration.scheme().map(ProtectionScheme::value), Some("63656e63"));
     assert_eq!(declaration.scope(), &ProtectionScope::SampleDescription);
     assert_eq!(declaration.sample_description_index(), Some(1));
+    assert_eq!(declaration.has_next_encoding(), None);
     assert_eq!(declaration.encoding_order(), None);
   }
 

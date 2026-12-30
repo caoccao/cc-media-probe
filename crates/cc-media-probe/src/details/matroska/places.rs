@@ -22,11 +22,13 @@
 //! a warning can tell of hangs on the side of it that the warning is on.
 //!
 //! The review of plan revision 315 read reports in which a warning of a version and one of trailing data stood inside
-//! the segment, those of a duration and of a bit rate at two starts of it, and two elements at one offset.
+//! the segment, those of a duration and of a bit rate at two starts of it, and two elements at one offset. That of
+//! revision 319 read warnings of elements that had no room there (`rooms`), and a segment behind which nothing had room
+//! for the one that a reason told of.
 
-use std::iter;
-
-use super::constants::{BEHIND_A_SETTING, LEAST_DOCUMENT, LEAST_ELEMENT, LEAST_MASTER};
+use super::constants::{LEAST_DOCUMENT, LEAST_ELEMENT, LEAST_MASTER};
+use super::needs::Held;
+use super::rooms::{Bounds, Layout, Marks, Rooms, Search};
 use crate::constants::{
   BEYOND_EXACT_RANGE_CODE, INCOMPLETE_HEADER_CODE, INVALID_VALUE_CODE, MISSING_ELEMENT_CODE, REPEATED_SEGMENT_CODE,
   SEEK_RECOVERY_CODE, TRAILING_DATA_CODE,
@@ -34,6 +36,17 @@ use crate::constants::{
 use crate::diagnostics::Diagnostic;
 use crate::source::SourceIdentifier;
 use crate::utilities::{NOT_DECODED_CODE, widen};
+
+/// Where a probe stopped, for an error: nothing that it told of starts behind that, and it had read what it kept.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Stop {
+  pub(super) offset: u64,
+  /// Whether a read failed there, of a byte that nothing told of then.
+  pub(super) has_failed: bool,
+  /// The bytes of the longest element that the probe can have kept behind the offset. The warning of its last one found
+  /// no room then, and the walk stopped at the start of that one.
+  pub(super) last: Option<u64>,
+}
 
 /// What else tells where the first segment lies.
 #[derive(Debug, Default)]
@@ -46,41 +59,43 @@ pub(super) struct Extent {
   pub(super) bytes: Option<u64>,
   /// Whether the input holds all of them, since the probe walked them to their end.
   pub(super) has_ended: bool,
+  /// Where the probe stopped, for an error.
+  pub(super) stop: Option<Stop>,
+  /// The fewest bytes of a segment behind the first one that is known to be there and of which nothing says where.
+  pub(super) hidden: u64,
   /// The length of the input, where it is known.
   pub(super) length: Option<u64>,
-  /// Where the first and the last document behind it start.
-  pub(super) further: Option<(u64, u64)>,
+  /// Where the documents behind it start, in their order.
+  pub(super) further: Vec<u64>,
+  /// How many warnings of a length beyond the exact range there can be at the most.
+  pub(super) sizes: u64,
+  /// How many of a time or a rate beyond it.
+  pub(super) times: u64,
 }
 
 /// The offsets of the warnings of one input, each list in its order, and where the first segment's data can start
 /// beside them.
 #[derive(Debug)]
 pub(super) struct Places {
-  /// Those of values that the specification forbids, or of a length that no number has.
-  values: Vec<u64>,
-  /// Those of elements that lack one.
-  masters: Vec<u64>,
-  /// How many texts were not decoded.
-  pub(super) texts: u64,
+  bounds: Bounds,
   /// How many warnings tell of a length beyond the exact range.
   pub(super) sizes: u64,
   /// How many tell of a time or a rate beyond it.
   pub(super) times: u64,
   /// Whether one tells that the probe ended inside the EBML header.
   pub(super) has_a_cut_header: bool,
+  /// Where the last element of the first segment that a warning names ends at the least.
+  pub(super) reached: u64,
+  /// Where the segment ends at the most.
+  pub(super) end: u64,
+  /// Where what was read of it ends at the most.
+  within: u64,
+  /// How far an element that the probe kept last can reach behind that.
+  beyond: u64,
+  /// Whether nothing says that the probe came to the first segment.
+  pub(super) can_lack_the_segment: bool,
   first: u64,
   last: u64,
-}
-
-/// What the warnings can tell of beside one start of the segment's data.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Layout {
-  /// The values ahead of the segment, in its EBML header.
-  pub(super) settings: u64,
-  /// The values in its elements.
-  pub(super) values: u64,
-  /// The elements that lack one and can be entries.
-  pub(super) entries: u64,
 }
 
 /// The offsets of the warnings of `code`, in their order, or nothing where one has none in the primary input.
@@ -95,10 +110,41 @@ fn offsets(kept: &[Diagnostic], code: &str) -> Option<Vec<u64>> {
   Some(offsets)
 }
 
+/// Whether the primary input has each of the diagnostics `kept` that names a place by `end`, whatever its code, or ahead
+/// of it where a read `has_failed` there. The start of the input is that of what tells of the whole.
+fn were_reached(kept: &[Diagnostic], end: u64, has_failed: bool) -> bool {
+  let is_of_the_input = |entry: &&Diagnostic| entry.source_identifier() == SourceIdentifier::primary();
+  let mut places = kept.iter().filter(is_of_the_input).filter_map(Diagnostic::offset);
+  places.all(|place| place < end || (place == end && (!has_failed || place == 0)))
+}
+
+/// Whether the probe came to what it told of before it stopped, and ahead of the end of the `input`.
+fn is_ahead_of_the_stop(kept: &[Diagnostic], extent: &Extent, input: u64) -> bool {
+  let stopped = extent.stop.map_or(u64::MAX, |stop| stop.offset);
+  let has_failed = extent.stop.is_some_and(|stop| stop.has_failed);
+  were_reached(kept, stopped.min(input), has_failed) && end_by(&extent.further, LEAST_MASTER, stopped)
+}
+
 /// Whether so many `bytes` from the last of `offsets` on end by `end`.
 fn end_by(offsets: &[u64], bytes: u64, end: u64) -> bool {
   let reached = offsets.last().map(|offset| offset.checked_add(bytes));
   reached.is_none_or(|own| own.is_some_and(|own| own <= end))
+}
+
+/// Whether the segments behind the first one stand one behind the other and end by `end` and ahead of the `trailing` data,
+/// of which there is a byte at the least: those `repeated` behind the header of another one, and the `documents` with a
+/// header of their own (the review of plan revision 316).
+fn follow_each_other((repeated, trailing): (&[u64], &[u64]), documents: &[u64], end: u64) -> bool {
+  let is_there = trailing.len() <= 1 && end_by(trailing, 1, end);
+  let end = trailing.first().copied().unwrap_or(end).min(end);
+  let repeated = repeated.iter().map(|offset| (*offset, LEAST_MASTER));
+  let documents = documents.iter().map(|offset| (*offset, LEAST_DOCUMENT));
+  let mut segments: Vec<(u64, u64)> = repeated.chain(documents).collect();
+  segments.sort_unstable();
+  let reached = segments.into_iter().try_fold(0_u64, |reached, (offset, bytes)| {
+    offset.checked_add(bytes).filter(|_| offset >= reached)
+  });
+  is_there && reached.is_some_and(|reached| reached <= end)
 }
 
 impl Places {
@@ -122,23 +168,33 @@ impl Places {
     let mut pairs = elements.iter().zip(elements.iter().skip(1));
     let are_apart = pairs.all(|(own, next)| next.saturating_sub(*own) >= LEAST_ELEMENT);
     let input = extent.length.unwrap_or(u64::MAX);
-    let documents = trailing.first().copied().unwrap_or(input).min(input);
-    let last_document = extent.further.map(|(_, last)| last);
-    let is_in_order = trailing.len() <= 1
-      && end_by(&trailing, 1, input)
-      && end_by(&repeated, LEAST_MASTER, documents)
-      && end_by(last_document.as_slice(), LEAST_DOCUMENT, documents);
 
-    let next = extent.further.map(|(first, _)| first);
-    let behind = [repeated.first().copied(), trailing.first().copied(), next];
+    let stop = extent.stop;
+    // What stands behind the segment is told by bytes that were read.
+    let seen = stop
+      .filter(|stop| stop.has_failed)
+      .map_or(input, |stop| stop.offset.min(input));
+
+    let is_in_order = follow_each_other((&repeated, &trailing), &extent.further, seen)
+      && widen(sizes) <= extent.sizes
+      && widen(times.len()) <= extent.times;
+
+    let next = extent.further.first();
+    let behind = [repeated.first(), trailing.first(), next].map(Option::<&u64>::copied);
     let behind = behind.into_iter().flatten().min();
-    let end = behind.unwrap_or(input).min(input);
+    let end = behind.unwrap_or(input).min(input).checked_sub(extent.hidden)?;
+    let within = stop.map_or(end, |stop| stop.offset.min(end));
+    let beyond = stop.and_then(|stop| stop.last).unwrap_or(0);
+    let furthest_end = within.saturating_add(beyond).min(end);
     let inside = [&values, &masters, &texts, &recovered];
-    let are_inside = inside.iter().all(|own| end_by(own, LEAST_ELEMENT, end));
+    let furthest = inside.iter().filter_map(|own| own.last()).max();
+    let reached = furthest.map_or(0, |own| own.saturating_add(LEAST_ELEMENT));
+    let are_inside = inside.iter().all(|own| end_by(own, LEAST_ELEMENT, furthest_end));
     let are_settings = headers.iter().all(|offset| *offset == 0);
     let mut lowest = values.first().into_iter().chain(masters.first());
     let have_a_parent = lowest.all(|first| *first >= LEAST_MASTER);
-    if !(are_apart && is_in_order && are_inside && are_settings && have_a_parent) {
+    let is_ahead_of_the_stop = is_ahead_of_the_stop(kept, extent, input);
+    if !(are_apart && is_in_order && are_inside && are_settings && have_a_parent && is_ahead_of_the_stop) {
       return None;
     }
 
@@ -146,62 +202,84 @@ impl Places {
     let size = extent.bytes.unwrap_or(extent.least).max(extent.least);
     let held = if extent.has_ended { size } else { extent.least };
     let from = |offset: u64| Some(offset.saturating_add(LEAST_ELEMENT).saturating_sub(extent.bytes?));
-    let reached = inside.iter().filter_map(|own| from(*own.last()?));
-    let first = reached.chain(times.last().copied()).fold(extent.ahead, u64::max);
+    let starts = inside.iter().filter_map(|own| from(*own.last()?));
+    let first = starts.chain(times.last().copied()).fold(extent.ahead, u64::max);
     let ahead_of = |place: Option<u64>, least: u64| place.map_or(Some(u64::MAX), |place| place.checked_sub(least));
     let last = [
-      ahead_of(behind, size)?,
-      ahead_of(Some(input), held)?,
+      behind
+        .unwrap_or(u64::MAX)
+        .checked_sub(extent.hidden)?
+        .checked_sub(size)?,
+      ahead_of(Some(end), held)?,
+      ahead_of(Some(furthest_end), extent.least)?,
       ahead_of(texts.first().copied(), LEAST_MASTER)?,
       ahead_of(recovered.first().copied(), 0)?,
       ahead_of(times.first().copied(), 0)?,
     ];
-    Some(Places {
+    let can_lack_the_segment = behind.is_none()
+      && extent.hidden == 0
+      && extent.least == 0
+      && texts.is_empty()
+      && recovered.is_empty()
+      && times.is_empty();
+    // A probe that ended ahead of the segment never came to its data.
+    let has_a_cut_header = !headers.is_empty();
+    if has_a_cut_header && !can_lack_the_segment {
+      return None;
+    }
+    let first = if has_a_cut_header { u64::MAX } else { first };
+    let last = if can_lack_the_segment {
+      u64::MAX
+    } else {
+      last.into_iter().fold(u64::MAX, u64::min)
+    };
+    let marks = Marks {
       values,
       masters,
-      texts: widen(texts.len()),
+      texts,
+      recovered,
+      behind: [&repeated[..], &trailing, &extent.further].concat(),
+      end,
+      stopped: stop.map_or(u64::MAX, |stop| stop.offset),
+      has_a_last: beyond > 0,
+      bytes: extent.bytes,
+    };
+    Some(Places {
+      bounds: Bounds::of(&marks)?,
       sizes: widen(sizes),
       times: widen(times.len()),
-      has_a_cut_header: !headers.is_empty(),
-      // A probe that ended ahead of the segment never came to its data.
-      first: if headers.is_empty() { first } else { u64::MAX },
-      last: last.into_iter().fold(u64::MAX, u64::min),
+      has_a_cut_header,
+      can_lack_the_segment,
+      reached,
+      end,
+      within,
+      beyond,
+      first,
+      last,
     })
   }
 
-  /// Whether nothing says that the probe came to the first segment.
-  pub(super) fn can_lack_the_segment(&self) -> bool {
-    self.last == u64::MAX
+  /// What the warnings can tell of, by the starts of the segment's data that suit them all and that `search` can take.
+  pub(super) fn layouts(&self, search: Search<'_>) -> Vec<Layout> {
+    let (first, last) = search.starts;
+    let starts = (self.first.max(first), self.last.min(last));
+    self.bounds.layouts(Search { starts, ..search })
   }
 
-  /// What the warnings can tell of, by each start of the segment's data that suits them all: the first one, and each at
-  /// which one warning more is ahead of the segment. The others put none on another side.
-  pub(super) fn layouts(&self) -> impl Iterator<Item = Layout> {
-    let values = self.values.iter().map(|offset| offset.saturating_add(BEHIND_A_SETTING));
-    let masters = self.masters.iter().map(|offset| offset.saturating_add(LEAST_MASTER));
-    let starts = iter::once(self.first).chain(values).chain(masters);
-    starts
-      .filter(|start| (self.first..=self.last).contains(start))
-      .filter_map(|start| self.beside(start))
+  /// How many warnings and what else has a place there.
+  pub(super) fn count(&self) -> usize {
+    self.bounds.count()
   }
 
-  /// What they can tell of where the data start at `start`, or nothing where one is of no element then: a value is in
-  /// the EBML header or in an element of the segment, and what lacks an element is there too, or is the `Segment`.
-  fn beside(&self, start: u64) -> Option<Layout> {
-    let child = start.saturating_add(LEAST_MASTER);
-    let settings = self
-      .values
-      .partition_point(|offset| offset.saturating_add(BEHIND_A_SETTING) <= start);
-    let ahead = self
-      .masters
-      .partition_point(|offset| offset.saturating_add(LEAST_MASTER) <= start);
-    let has_a_place = self.values.get(settings).is_none_or(|offset| *offset >= child)
-      && self.masters.get(ahead).is_none_or(|offset| *offset >= start);
-    let entries = self.masters.partition_point(|offset| *offset < child);
-    has_a_place.then(|| Layout {
-      settings: widen(settings),
-      values: widen(self.values.len().saturating_sub(settings)),
-      entries: widen(self.masters.len().saturating_sub(entries)),
-    })
+  /// The rooms of the warnings beside `layout`, or nothing where one has too few bytes.
+  pub(super) fn rooms(&self, layout: Layout) -> Option<Rooms> {
+    self.bounds.rooms(layout)
+  }
+
+  /// Whether data that start at `start` can have what is `held`, and by where they were read.
+  pub(super) fn hold(&self, start: u64, held: Held) -> bool {
+    let ends_by = |bytes: u64, end: u64| start.checked_add(bytes).is_some_and(|own| own <= end);
+    self.can_lack_the_segment
+      || (ends_by(held.whole, self.end) && ends_by(held.read.saturating_sub(self.beyond), self.within))
   }
 }

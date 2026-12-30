@@ -19,10 +19,21 @@ rust-version = "1.100"
 license = "Apache-2.0"
 repository = "https://github.com/caoccao/cc-media-probe"
 
+# Every test and check of the repository shares this one build. The crates of the repository are not optimized, since
+# optimizing makes each test program compile the library's generic code for JSON again, which took 15 minutes where this
+# takes 2, and the crates that they depend on are, since those are built once (the maintainer's rule of 2026-12-30). A
+# published crate has no profile, so its users build it with their own. What has to run optimized takes the bench profile.
+[profile.release]
+opt-level = 0
+
+[profile.release.package."*"]
+opt-level = 3
+
 # One codegen unit for the benchmark, as the maintainer chose for the I/O spike's on 2026-11-27: with the default
 # sixteen, the partition into units decides what is inlined across them, which moved a baseline whose code was the same
 # by about 15% between builds (plan Phase 3, tasks 1 and 20).
 [profile.bench]
+opt-level = 3
 codegen-units = 1
 
 [workspace.lints.rust]

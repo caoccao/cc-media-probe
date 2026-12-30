@@ -219,11 +219,13 @@ fn another_document_has_the_reason_of_further_segments() {
   ] {
     let only = [(REASONS, Some(json!([other]))), (FIRST, Some(json!([other])))];
     assert!(!reads_with(&report, &only), "{other}");
-    // The reason that is missing can be the one that was omitted, beside no other that has to be.
+    // The reason that is missing can be the one that was omitted, beside no other that has to be, but for one that would
+    // have ended the walk ahead of the other document.
     let mut omitted = report.clone();
     *omitted.pointer_mut(REASONS).unwrap() = json!([other]);
     *omitted.pointer_mut(FIRST).unwrap() = json!([other]);
-    assert!(reads(&omitting(&omitted, 1, 1)), "{other}");
+    let is_first = other["reason"]["kind"] != "truncated_input";
+    assert_eq!(reads(&omitting(&omitted, 1, 1)), is_first, "{other}");
     assert!(!reads(&omitting(&omitted, 0, 1)), "{other}");
   }
 }
@@ -397,7 +399,9 @@ fn a_size_holds_the_documents_that_the_report_lists() {
     // The bit rate holds the first position to the segment that it gives.
     assert_eq!(changed, fits, "{index} at {position}");
   }
-  let whole = written(&document(vec![tracks("A_TEST")]));
+  // What the details tell of the track is all that this one holds.
+  let bytes = document(vec![tracks("A_TEST")]);
+  let (whole, least) = (written(&bytes), bytes.len());
   assert!(whole.get("bit_rate").is_none());
   assert!(reads_with(&whole, &[("/size", Some(json!(least)))]));
   assert!(!reads_with(&whole, &[("/size", Some(json!(least - 1)))]));

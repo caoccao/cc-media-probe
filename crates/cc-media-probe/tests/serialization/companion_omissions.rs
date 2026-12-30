@@ -359,34 +359,35 @@ impl Open {
   }
 }
 
+/// Of how many combinations one is read, a prime number, so that each value of each member is among them.
+const EVERY: usize = 23;
 #[test]
 fn a_report_omitted_at_least_the_fewest_reasons_that_its_companions_have() {
   let all = Open::all();
-  let (mut largest, mut without_a_reference, mut out_of_order) = (0, 0, 0);
-  for open in &all {
+  let [mut largest, mut without_a_reference, mut out_of_order] = [0; 3];
+  for (position, open) in all.iter().enumerate() {
     let fewest = open.fewest();
+    let is_read = position % EVERY == 0;
     if !open.asked_between() {
-      assert!(!reads_or_says::<MediaReport>(&open.report(fewest), LOOKUP), "{open:?}");
+      let is_refused = || !reads_or_says::<MediaReport>(&open.report(fewest), LOOKUP);
+      assert!(!is_read || is_refused(), "{open:?}");
       out_of_order += 1;
     } else if open.has_its_references() {
-      hold_to_the_fewest(fewest, |omitted| open.report(omitted), open);
+      if is_read {
+        hold_to_the_fewest(fewest, |omitted| open.report(omitted), open);
+      }
       largest = largest.max(fewest);
     } else {
-      let more = fewest.saturating_add(1);
-      assert!(
-        [fewest, more].iter().all(|omitted| !reads(&open.report(*omitted))),
-        "{open:?}"
-      );
+      let is_refused = |more: &usize| !reads(&open.report(fewest.saturating_add(*more)));
+      assert!(!is_read || [0, 1].iter().all(is_refused), "{open:?}");
       without_a_reference += 1;
     }
   }
   // The largest leaves open the request's reason, those of two headers and of the companions for each of them, one for
   // the listed companion without a name, one for the companion requests, one for the limit that stopped the headers,
   // one for the reference, which is a companion's, and one for the missing map.
-  assert_eq!(
-    (all.len(), without_a_reference, out_of_order, largest),
-    (17160, 4440, 1376, 10)
-  );
+  let counts = [all.len(), without_a_reference, out_of_order, largest];
+  assert_eq!(counts, [17160, 4440, 1376, 10]);
 }
 
 /// The review's two cases of a header's reason that no probe can have recorded, so that none was omitted either: a

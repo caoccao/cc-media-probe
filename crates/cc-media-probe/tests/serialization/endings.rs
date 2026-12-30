@@ -123,21 +123,21 @@ fn only_a_candidate_that_could_not_be_checked_has_a_cause() {
 fn a_disabled_feature_a_stop_before_the_inventory_and_a_source_failure_name_what_ended_them() {
   let feature = json!({ "kind": "feature_disabled", "feature": "zlib" });
   assert!(reads(&with(
-    error_of("feature_disabled", Some("matroska")),
+    error_of("feature_disabled", Some("ogg")),
     "reason",
     feature
   )));
   assert!(reads(&with(
-    error_of("no_stream_inventory", Some("matroska")),
+    error_of("no_stream_inventory", Some("ogg")),
     "reason",
     truncated()
   )));
   assert!(reads(&error_record("1.0")));
   for record in [
     // The review's cases: a disabled feature without its feature, and a source failure without its source.
-    error_of("feature_disabled", Some("matroska")),
-    with(error_of("feature_disabled", Some("matroska")), "reason", truncated()),
-    error_of("no_stream_inventory", Some("matroska")),
+    error_of("feature_disabled", Some("ogg")),
+    with(error_of("feature_disabled", Some("ogg")), "reason", truncated()),
+    error_of("no_stream_inventory", Some("ogg")),
     without(error_record("1.0"), "source_identifier"),
   ] {
     assert!(!reads(&record), "{record}");

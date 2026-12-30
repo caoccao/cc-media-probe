@@ -62,7 +62,7 @@ fn unknown() -> Value {
 /// A probe stopped before its inventory, which ran its prober.
 fn stopped_before_its_inventory() -> Value {
   let mut error = with(unknown(), "kind", json!("no_stream_inventory"));
-  error["format"] = json!("matroska");
+  error["format"] = json!("ogg");
   error["reason"] = json!({ "kind": "truncated_input" });
   error
 }
@@ -76,7 +76,7 @@ fn a_probe_that_never_ran_its_prober_counts_nothing_of_a_later_activity() {
     assert!(!reads_error(&counting(error_record("1.0"), counter)), "{counter}");
   }
   // One that ran its prober can retain payloads, and counts the companions that its observations list.
-  let detected = with(error_record("1.0"), "format", json!("matroska"));
+  let detected = with(error_record("1.0"), "format", json!("ogg"));
   for (ran, probed) in [
     (stopped_before_its_inventory(), primary_source()),
     (detected, failed_primary()),

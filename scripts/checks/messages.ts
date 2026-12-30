@@ -20,6 +20,10 @@
 /** The running Node.js is not a long-term-support release. */
 export const NOT_LONG_TERM_SUPPORT =
   'the scripts need a long-term-support release of Node.js (R34); run them with `lts/*`';
+/** Before the seconds that a step took. */
+export const DURATION_PREFIX = '    took ';
+/** The unit of a step's duration. */
+export const SECONDS_UNIT = 's';
 /** Marks the start of a step. */
 export const STEP_PREFIX = '==> ';
 /** Marks a failed step. */

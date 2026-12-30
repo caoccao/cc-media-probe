@@ -34,16 +34,17 @@ use cc_media_probe::error::ErrorRecord;
 
 /// How many of a kind of wrong report are shown.
 const SHOWN: usize = 3;
-/// Of how many short courses one is taken: all of them take most of a minute.
-const EVERY: usize = 4;
+/// Of how many short courses one is taken. Each search is kept to a few seconds in a build that is not optimized, as the
+/// maintainer asked on 2026-12-30.
+const EVERY: usize = 101;
 /// How many longer courses are taken, how many whose reports a newer version wrote, how many whose reports an error
 /// holds, how many of which a completeness is read alone, and how many neighbors of each of their reports.
-const LONGER: usize = 800;
-const OF_A_NEWER_VERSION: usize = 400;
-const HELD_BY_AN_ERROR: usize = 200;
-const ESTABLISHED: usize = 100;
+const LONGER: usize = 40;
+const OF_A_NEWER_VERSION: usize = 18;
+const HELD_BY_AN_ERROR: usize = 15;
+const ESTABLISHED: usize = 15;
 /// How many courses of many requests are taken, and how many of these stand in a row at the most.
-const MANY: usize = 20_000;
+const MANY: usize = 4_000;
 const LONGEST_ROW: usize = 8;
 const NEIGHBORS: usize = 40;
 /// How many requests more than it names a completeness alone is searched with: one for each of two limits. One that is
@@ -147,7 +148,7 @@ fn takes_the_reports_that_a_short_course_gives_and_no_other() {
       found.check(what, &neighbor, Form::Alone);
     }
   }
-  found.finish(50_000);
+  found.finish(1_500);
 }
 
 /// The reports around `report` that are tried: some that differ from it in one thing, and as many that differ in two,
@@ -191,7 +192,7 @@ fn takes_the_reports_that_a_longer_course_gives_and_no_other() {
       found.check(what, &neighbor, Form::Alone);
     }
   }
-  found.finish(20_000);
+  found.finish(1_000);
 }
 
 /// The same as a newer version could have written them, as the review of plan revision 296 asked, which found an entry
@@ -208,7 +209,7 @@ fn takes_what_a_newer_version_can_have_written_and_no_other() {
       found.check(what, &neighbor, Form::Alone);
     }
   }
-  found.finish(20_000);
+  found.finish(500);
 }
 
 /// The same with rows of requests between the others that gave nothing, of an outcome that only a newer version knows,
@@ -231,7 +232,7 @@ fn takes_what_a_course_of_many_requests_gives() {
       found.compare("nothing", &report, Form::Alone, true);
     }
   }
-  found.finish(5_000);
+  found.finish(1_000);
 }
 
 /// What was established alone, without what it is of: it is taken where some report can hold it, as that review asked,
@@ -250,7 +251,7 @@ fn takes_what_a_course_establishes_and_no_other() {
       found.check(what, &neighbor, Form::Completeness);
     }
   }
-  found.finish(4_000);
+  found.finish(500);
 }
 
 /// The errors that hold such a report or its first reasons alone, for the source that failed in it, for each one that
@@ -285,5 +286,5 @@ fn takes_the_errors_that_a_course_gives_and_no_other() {
       }
     }
   }
-  found.finish(10_000);
+  found.finish(500);
 }

@@ -19,11 +19,14 @@
 
 #![cfg(test)]
 
+mod accounts;
 mod behind;
 mod boundaries;
+mod bounds;
 mod cases;
 mod checksums;
 mod copies;
+mod elements;
 mod evidence;
 mod explained;
 mod forbidden;
@@ -37,8 +40,11 @@ mod places;
 mod profile;
 mod raw;
 mod recurring;
+mod refusals;
 mod settled;
 mod sources;
+#[cfg(feature = "serde")]
+mod spaces;
 mod stated;
 mod storage;
 mod warnings;

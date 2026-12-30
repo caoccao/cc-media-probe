@@ -41,7 +41,7 @@ fn error_record(kind: &str, members: &[(&str, Value)]) -> Value {
   );
   error["kind"] = json!(kind);
   if ["unsupported_format", "feature_disabled", "no_stream_inventory"].contains(&kind) {
-    error["format"] = json!("matroska");
+    error["format"] = json!("ogg");
   }
   for (name, value) in crate::fixtures::ending_members(kind) {
     error[name] = value;

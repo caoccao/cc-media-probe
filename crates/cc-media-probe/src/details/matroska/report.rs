@@ -21,14 +21,16 @@
 //! status, a state, a kind or a width of a newer version is not checked.
 
 use super::MatroskaDetails;
+use super::accounts::Account;
 use super::constants::STEREOSCOPIC_VIDEO;
-use super::discovery::{missed_the_end, recovered};
-use super::timing::SegmentSize;
+use super::discovery::{has_a_full_storage, recovered};
+use super::timing::Timing;
 use super::track::kind_of_codec;
 use crate::completeness::{
-  HeaderState, Identification, Lacking, Missing, Part, Reason, ReasonKind, SectionStatus, stores,
+  HeaderState, Identification, Lacking, Missing, Part, Reason, ReasonKind, SectionStatus, StatedReason,
 };
 use crate::constants::{MATROSKA_AUDIO, MATROSKA_VIDEO, WEB_AUDIO, WEB_VIDEO};
+
 use crate::format::WEBM_NAME;
 use crate::model::{ExternalReference, MediaType, ReferenceKind, ReferenceRole};
 use crate::{Codec, Limit, MediaReport, StreamKind};
@@ -36,44 +38,59 @@ use crate::{Codec, Limit, MediaReport, StreamKind};
 impl MatroskaDetails {
   /// Whether the report's own fields can stand beside these details.
   pub(in crate::details) fn matches_report(&self, report: &MediaReport) -> bool {
-    let length = self.input_length(report);
-    let Some(size) = self.segment_size(report) else {
+    let Some(timing) = self.timing(report) else {
       return false;
     };
-    self.has_its_warnings(report)
-      && self.has_its_codecs(report)
+    self.has_its_codecs(report)
       && self.has_its_kinds(report)
       && self.has_its_cut_entries(report)
       && self.has_its_links(report)
       && self.has_its_size()
-      && (length.is_none() || !missed_the_end(report))
       // Only damage right in the segment has the probe ask the index, and it can have hidden tags.
       && !(recovered(report) && report.completeness().tags() == &SectionStatus::Complete)
-      && self.has_room_for_its_documents(length)
-      && self.can_have(&size, report)
       && report.creation_time() == self.created()
-      && self.has_its_media_type(report)
-      && self.can_lack_what_it_lacks(&size, report)
+      && self.account(&timing, report).is_some()
+  }
+
+  /// The timing of the report and the account of the input that it gives.
+  fn own_account(&self, report: &MediaReport) -> Option<(Timing, Account)> {
+    let timing = self.timing(report)?;
+    let account = self.account(&timing, report)?;
+    Some((timing, account))
+  }
+
+  /// The reasons that the report states elsewhere and does not give (`untold_by`).
+  pub(in crate::details) fn untold<'report>(&self, report: &'report MediaReport) -> Vec<StatedReason<'report>> {
+    let own = self.own_account(report);
+    own.map_or_default(|(_, account)| self.untold_by(account, report))
   }
 
   /// What the report lacks for a reason of discovery that it does not give, which reading counts among the reasons that
   /// it omitted (`omitted_at_least`).
   pub(in crate::details) fn lacking(&self, report: &MediaReport) -> Lacking {
-    let size = self.segment_size(report);
-    size.map_or_default(|size| self.lacks(&size, report))
+    let own = self.own_account(report);
+    own.map_or_default(|(timing, account)| self.lacks(&timing, account, report))
   }
 
   /// Whether a reason of a part can have been omitted where the report lacks something without one: the part fell
   /// short, whose first reason the record always has. One of the storage names a limit that stopped a part, whether or
   /// not it was omitted (the review of plan revision 311).
-  fn can_lack_what_it_lacks(&self, size: &SegmentSize, report: &MediaReport) -> bool {
+  pub(super) fn can_lack_what_it_lacks(&self, timing: &Timing, account: Account, report: &MediaReport) -> bool {
     let record = report.completeness().record();
-    let lacks = self.lacks(size, report);
+    let lacks = self.lacks(timing, account, report);
     let can_be_omitted = |part: &Part| record.omitted_reasons() > 0 && record.first_reason(part).is_some();
-    let has_stopped = || record.stops().any(|(limit, _)| stores(limit));
+    let has_stopped = || has_a_full_storage(record);
+    let of_discovery = Lacking {
+      timing: false,
+      ..lacks.clone()
+    };
     let is_possible = !lacks.beyond.contains(&Missing::ByStorage) || has_stopped();
-    self.untold(report).iter().all(|reason| can_be_omitted(reason.part))
-      && (lacks == Lacking::default() || (can_be_omitted(&Part::Discovery) && is_possible))
+    self
+      .untold_by(account, report)
+      .iter()
+      .all(|reason| can_be_omitted(reason.part))
+      && (!lacks.timing || (can_be_omitted(&Part::Timing) && has_stopped()))
+      && (of_discovery == Lacking::default() || (can_be_omitted(&Part::Discovery) && is_possible))
   }
 
   /// The codec of a stream is what the `CodecID` of its track names, and a header state that follows from the codec
@@ -147,7 +164,7 @@ impl MatroskaDetails {
   /// The type is one of the document's own, of video where a stream is video and of audio alone where the whole input
   /// has nothing else (RFC 9559 section 27.18), so that no other kind, no other document and no declaration is left
   /// open. What a missing type of audio needs is in `lacks`.
-  fn has_its_media_type(&self, report: &MediaReport) -> bool {
+  pub(super) fn has_its_media_type(&self, account: Account, report: &MediaReport) -> bool {
     let has = |kind: &StreamKind| report.streams().iter().any(|stream| stream.kind() == kind);
     let (has_video, is_audio) = (
       has(&StreamKind::Video),
@@ -158,7 +175,7 @@ impl MatroskaDetails {
       Some(own) if has_video && is_web => own == WEB_VIDEO,
       Some(own) if has_video => own == MATROSKA_VIDEO || own == STEREOSCOPIC_VIDEO,
       Some(own) => {
-        is_audio && own == if is_web { WEB_AUDIO } else { MATROSKA_AUDIO } && !self.can_lack_a_stream(report)
+        is_audio && own == if is_web { WEB_AUDIO } else { MATROSKA_AUDIO } && !self.can_lack_a_stream(account, report)
       }
       None => !has_video,
     }
@@ -167,7 +184,7 @@ impl MatroskaDetails {
   /// Whether the report says that the input can have a stream that it does not list, by a reason of discovery that it
   /// gives or that something else in it states: the documents, the limits that stopped discovery, an entry behind which
   /// the walk went no further, and what was omitted.
-  fn can_lack_a_stream(&self, report: &MediaReport) -> bool {
+  fn can_lack_a_stream(&self, account: Account, report: &MediaReport) -> bool {
     let record = report.completeness().record();
     let mut stops = record.stops().filter(|(_, part)| **part == Part::Discovery);
     record.omitted_declarations() > 0
@@ -175,12 +192,12 @@ impl MatroskaDetails {
       || !self.further_segments().is_empty()
       || stops.any(|(limit, _)| leaves_a_part_unread(limit))
       || self.ends_in_an_entry(report).next().is_some()
-      || self.told(report).any(keeps_a_part_unread)
+      || self.told(account, report).any(keeps_a_part_unread)
   }
 }
 
 /// Whether the walk goes no further behind the limit. One of the storage can refuse a field of the segment alone.
-fn leaves_a_part_unread(limit: &Limit) -> bool {
+pub(super) fn leaves_a_part_unread(limit: &Limit) -> bool {
   !matches!(
     limit,
     Limit::WorkingMemory | Limit::RetainedData | Limit::Unrecognized(_)
@@ -189,7 +206,7 @@ fn leaves_a_part_unread(limit: &Limit) -> bool {
 
 /// Whether what a reason of discovery names kept the walk from a part of the input. Damage and a structure that this
 /// version does not read can each be that of the EBML header or of a field of the segment alone.
-fn keeps_a_part_unread(reason: &Reason) -> bool {
+pub(super) fn keeps_a_part_unread(reason: &Reason) -> bool {
   match reason.kind() {
     ReasonKind::DamagedStructure | ReasonKind::UnsupportedStructure | ReasonKind::Unrecognized(_) => false,
     ReasonKind::LimitExhausted => reason.limit().is_none_or(leaves_a_part_unread),

@@ -20,13 +20,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CHECK_GROUPS, COVERAGE_GROUP, TESTS_GROUP } from './constants.ts';
+import {
+  CHECK_GROUPS,
+  COVERAGE_GROUP,
+  LOCAL_GROUPS,
+  SEPARATE_BUILDS_GROUP,
+  TESTS_GROUP,
+  WITHOUT_ZLIB_GROUP,
+} from './constants.ts';
 import { selectedGroups } from './groups.ts';
 
-test('selects every group without an argument and one group by its name', () => {
-  assert.deepEqual(selectedGroups([]), CHECK_GROUPS);
-  assert.deepEqual(selectedGroups([TESTS_GROUP]), [TESTS_GROUP]);
-  assert.deepEqual(selectedGroups([COVERAGE_GROUP]), [COVERAGE_GROUP]);
+test('selects the groups that share one build without an argument', () => {
+  assert.deepEqual(selectedGroups([]), LOCAL_GROUPS);
+  const others = CHECK_GROUPS.filter((group) => !LOCAL_GROUPS.some((own) => own === group));
+  assert.deepEqual(others, [SEPARATE_BUILDS_GROUP, WITHOUT_ZLIB_GROUP, COVERAGE_GROUP]);
+});
+
+test('selects each group by its name', () => {
+  for (const group of CHECK_GROUPS) {
+    assert.deepEqual(selectedGroups([group]), [group]);
+  }
 });
 
 test('selects nothing for a name that is no group or for more than one argument', () => {

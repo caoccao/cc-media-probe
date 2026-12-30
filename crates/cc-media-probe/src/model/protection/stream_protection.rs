@@ -210,12 +210,36 @@ impl Protection {
           Some(SampleDescriptionState::Clear)
         )
       });
-    if !without && entries_rise && declarations_within && declares && clarity && unread_fits && clear_fits {
+    let fits = entries_rise && declarations_within && declares && clarity && unread_fits && clear_fits;
+    if !without && fits && has_its_next_encodings(&self.declarations) {
       Ok(())
     } else {
       Err(super::constants::PROTECTION_MESSAGE)
     }
   }
+}
+
+/// Whether each encryption of the settings of a next encoding can be of an encoding of its own whose own settings were
+/// read. The orders are unique, and a reader undoes the encodings from the highest to the lowest (RFC 9559 section
+/// 5.1.4.1.31.2), so no two of them are ahead of the same one, and the lowest alone has none behind it, which only
+/// encodings that were read whole tell (the review of plan revision 318).
+///
+/// The settings of the encoding that one of them is ahead of are unreadable, so that one declares nothing, and each
+/// declaration is of another encoding between its next one and the one that the declaration above it protects. So the
+/// orders of the next ones leave one free between any two, and one below the least where an encoding has none next (that
+/// of revision 319).
+#[cfg(feature = "serde")]
+fn has_its_next_encodings(declarations: &[ProtectionDeclaration]) -> bool {
+  let is_meant = |own: &&ProtectionDeclaration| own.scope() == &super::ProtectionScope::EncodingSettings;
+  let own = || declarations.iter().filter(is_meant);
+  let with = |flag: Option<bool>| own().filter(|own| own.has_next_encoding() == flag).count();
+  let mut orders: Vec<u64> = own().filter_map(ProtectionDeclaration::encoding_order).collect();
+  orders.sort_unstable();
+  let (last, unknown) = (with(Some(false)), with(None));
+  let mut pairs = orders.iter().zip(orders.iter().skip(1));
+  last <= 1
+    && (last == 0 || (unknown == 0 && orders.first().is_none_or(|least| *least > 0)))
+    && pairs.all(|(own, next)| next.saturating_sub(*own) > 1)
 }
 
 #[cfg(test)]

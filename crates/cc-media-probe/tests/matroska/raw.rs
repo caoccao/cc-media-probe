@@ -41,6 +41,17 @@ pub(super) fn track_with(changed: u32, data: &[u8]) -> Element {
   Element::master(0x1654_AE6B, [Element::master(0xAE, fields)])
 }
 
+/// A document of known size whose header and whose segment have padding, so that a test can give its report more than the
+/// file holds.
+#[cfg(feature = "serde")]
+pub(super) fn padded(mut elements: Vec<Element>) -> Vec<u8> {
+  let padding = || Element::new(0xEC, [0; 80]);
+  elements.push(padding());
+  let header = Element::master(0x1A45_DFA3, [Element::new(0x4282, b"matroska"), padding()]);
+  let segment = Element::master(0x1853_8067, elements);
+  [header.build().unwrap(), segment.build().unwrap()].concat()
+}
+
 /// An `Info` with the fields that it must have, and with `more`.
 pub(super) fn information_with(more: Vec<Element>) -> Element {
   let mut fields = vec![Element::new(0x4D80, b"Mux"), Element::new(0x5741, b"Write")];
@@ -249,7 +260,7 @@ fn probe_with(bytes: &[u8], limits: Limits) -> MediaReport {
 #[cfg(feature = "serde")]
 mod reading {
   use super::super::form::{reads, reads_with};
-  use super::{Element, NO_SEGMENT, document, information_element, information_with, track_with, tracks};
+  use super::{Element, NO_SEGMENT, document, information_element, information_with, padded, track_with, tracks};
   use cc_media_probe::{Limits, Prober, probe_bytes};
   use serde_json::{Value, json};
 
@@ -292,7 +303,11 @@ mod reading {
       for value in ["00", "-1", "", "18446744073709551616"] {
         assert!(!reads_with(&report, &[(&path, Some(json!(value)))]), "{member} {value}");
       }
-      // The reason of the damage is that of the missing identity, so either form reads.
+      // The reason of the damage is that of the missing identity, so either form reads, where the segment has the bytes of
+      // a number that is none.
+      assert!(!reads_with(&report, &[(&path, None)]), "{member}");
+      let bytes = padded(vec![information_element(), track_with(changed, &[0])]);
+      let report = serde_json::to_value(probe_bytes(&bytes).unwrap()).unwrap();
       assert!(reads_with(&report, &[(&path, None)]), "{member}");
     }
   }
@@ -337,7 +352,7 @@ mod reading {
   /// A warning of its own, or one of those that the report counts as omitted.
   #[test]
   fn a_forbidden_version_or_segment_has_its_warning() {
-    let bytes = document(vec![information_element(), tracks("A_TEST"), Element::new(0x4DBB, [])]);
+    let bytes = padded(vec![information_element(), tracks("A_TEST"), Element::new(0x4DBB, [])]);
     let report = serde_json::to_value(probe_bytes(&bytes).unwrap()).unwrap();
     let prober = Prober::new().with_limits(Limits::new().with_diagnostics(0));
     let omitting = serde_json::to_value(prober.probe_bytes(&bytes).unwrap()).unwrap();

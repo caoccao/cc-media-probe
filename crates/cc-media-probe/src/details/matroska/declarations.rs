@@ -28,9 +28,10 @@
 use std::collections::HashSet;
 
 use super::discovery::{names_the_storage, reasons_of_discovery, takes_a_part, tells_of_damage};
-use super::warnings::Entries;
+use super::needs::Entries;
 use super::{MatroskaDetails, MatroskaTrackDetails};
 use crate::completeness::{HeaderState, Lacking, PartReason, Reason, ReasonKind};
+use crate::model::{Protection, ProtectionScope};
 use crate::{MediaReport, Stream};
 
 /// Whether only an entry that was not read whole has the reason: neither damage, which an entry can store, nor a limit
@@ -150,9 +151,9 @@ impl MatroskaDetails {
     for (track, stream) in whole.filter(|(_, stream)| !is_open(stream) && !is_of_a_newer_state(stream)) {
       let index = stream.index();
       if track.codec_identifier.is_none() && damaged.contains(&index) {
-        entries.without_a_codec = entries.without_a_codec.saturating_add(1);
+        entries.lack_a_codec(track);
       } else if track.lacks_an_identity() && has_every_reason && !otherwise.contains(&index) {
-        entries.without_another = entries.without_another.saturating_add(1);
+        entries.lack_another(track);
       }
     }
     entries
@@ -174,6 +175,7 @@ impl MatroskaDetails {
       meant.map(|(index, _)| *index).collect()
     };
     let taken = with(&takes_a_part);
+    let cut = with(&|own| cuts_an_entry(own) || tells_of_damage(own) || names_the_storage(own));
     let damaged = with(&tells_of_damage);
     let unread: HashSet<usize> = of_headers()
       .map(|(index, _)| index)
@@ -181,18 +183,21 @@ impl MatroskaDetails {
       .collect();
     let tracks = || self.tracks().iter();
     let is_unexplained =
-      |track: &MatroskaTrackDetails| track.forbidden_identities() > 0 && !damaged.contains(&track.stream_index);
-    let without_an_identity = tracks().filter(|track| track.lacks_an_identity() && !is_unexplained(track));
+      |track: &MatroskaTrackDetails| track.has_a_forbidden_identity() && !damaged.contains(&track.stream_index);
+    // Encodings that were not read whole leave the next one open (API section 6.3), for the reason that kept them.
+    let lacks_a_part = |(track, stream): &(&MatroskaTrackDetails, &Stream)| {
+      let index = track.stream_index;
+      let lacks_an_identity = track.lacks_an_identity() && !taken.contains(&index);
+      !is_unexplained(track) && (lacks_an_identity || (has_an_unknown_encoding(stream) && !cut.contains(&index)))
+    };
     let left_open = report.streams().iter().filter(|stream| is_open(stream));
     Lacking {
-      streams: without_an_identity
-        .filter(|track| !taken.contains(&track.stream_index))
-        .count(),
+      streams: tracks().zip(report.streams()).filter(lacks_a_part).count(),
       damaged: tracks().filter(|track| is_unexplained(track)).count(),
       unread: left_open
         .filter(|stream| !unread.contains(&stream.index()) && !is_of_a_newer_state(stream))
         .count(),
-      beyond: Vec::new(),
+      ..Lacking::default()
     }
   }
 }
@@ -206,6 +211,14 @@ fn is_of_a_newer_state(stream: &Stream) -> bool {
 fn is_header_cut_by(stream: &Stream, cause: &Reason) -> bool {
   let own = stream.header_status().reason();
   is_of_a_newer_state(stream) || own.is_some_and(|own| own.is_newer() || own.same_apart_from_detail(cause))
+}
+
+/// Whether an encryption of the stream protects the settings of a next encoding of which nothing says whether it is
+/// there (the review of plan revision 317).
+fn has_an_unknown_encoding(stream: &Stream) -> bool {
+  let declarations = stream.protection().map_or_default(Protection::declarations);
+  let mut unknown = declarations.iter().filter(|own| own.has_next_encoding().is_none());
+  unknown.any(|own| own.scope() == &ProtectionScope::EncodingSettings)
 }
 
 /// Whether a part of what can declare the stream's protection was not examined.

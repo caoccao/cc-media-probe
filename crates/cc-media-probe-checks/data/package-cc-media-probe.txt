@@ -496,6 +496,7 @@ src/completeness/endings.rs
 src/completeness/feature.rs
 src/completeness/header_state.rs
 src/completeness/header_status.rs
+src/completeness/lacking.rs
 src/completeness/lookup.rs
 src/completeness/mod.rs
 src/completeness/omissions.rs
@@ -648,6 +649,7 @@ src/details/dvb_subtitle/constants.rs
 src/details/dvb_subtitle/fields.rs
 src/details/dvb_subtitle/mod.rs
 src/details/dvb_subtitle/validation.rs
+src/details/ending.rs
 src/details/enhanced_ac3/alone.rs
 src/details/enhanced_ac3/constants.rs
 src/details/enhanced_ac3/extent.rs
@@ -726,15 +728,21 @@ src/details/h266/video.rs
 src/details/header.rs
 src/details/lists.rs
 src/details/lowest_terms.rs
+src/details/matroska/accounts.rs
 src/details/matroska/constants.rs
+src/details/matroska/content.rs
 src/details/matroska/declarations.rs
 src/details/matroska/discovery.rs
 src/details/matroska/duration.rs
 src/details/matroska/forbidden.rs
 src/details/matroska/form.rs
 src/details/matroska/mod.rs
+src/details/matroska/needs.rs
+src/details/matroska/observed.rs
 src/details/matroska/places.rs
+src/details/matroska/rates.rs
 src/details/matroska/report.rs
+src/details/matroska/rooms.rs
 src/details/matroska/segment.rs
 src/details/matroska/timing.rs
 src/details/matroska/track.rs

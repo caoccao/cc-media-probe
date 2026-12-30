@@ -73,7 +73,7 @@ fn errors_with_and_without_partial_data() {
   early["kind"] = json!("no_stream_inventory");
   early["message"] = json!("the stream inventory was not reached");
   early["reason"] = json!({ "kind": "truncated_input" });
-  early["format"] = json!("matroska");
+  early["format"] = json!("ogg");
   early["record"] = omitting_diagnostics("2");
   early["observations"] = json!({
     "diagnostics": [with(diagnostic("warning", "matroska.size", "an element's size is unknown"), "offset", json!(40))],

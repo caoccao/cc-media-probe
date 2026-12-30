@@ -184,7 +184,7 @@ fn a_probe_that_failed_before_detection_found_a_format_exhausts_no_counter_of_a_
   for limit in LATER_LIMITS {
     let observed = with(failed(exhausting(limit)), "observations", observations.clone());
     assert!(reads_error(&observed), "{limit}");
-    let detected = with(failed(exhausting(limit)), "format", json!("matroska"));
+    let detected = with(failed(exhausting(limit)), "format", json!("ogg"));
     assert!(reads_error(&detected), "{limit}");
   }
 }
@@ -196,7 +196,7 @@ fn a_probe_that_never_ran_its_prober_names_detection_alone() {
   for part in ["discovery", "headers", "companions"] {
     assert!(!reads_error(&failed(failed_in(part))), "{part}");
     assert!(
-      reads_error(&with(failed(failed_in(part)), "format", json!("matroska"))),
+      reads_error(&with(failed(failed_in(part)), "format", json!("ogg"))),
       "{part}"
     );
   }
@@ -209,7 +209,7 @@ fn a_probe_that_never_ran_its_prober_names_detection_alone() {
   };
   assert!(reads_error(&paired("detection")));
   assert!(!reads_error(&paired("discovery")));
-  assert!(reads_error(&with(paired("discovery"), "format", json!("matroska"))));
+  assert!(reads_error(&with(paired("discovery"), "format", json!("ogg"))));
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn a_disabled_feature_or_a_probe_stopped_before_its_inventory_ran_its_prober() {
   ] {
     let mut error = without(without(error_record("1.0"), "source_failure_kind"), "source_identifier");
     error["kind"] = json!(kind);
-    error["format"] = json!("matroska");
+    error["format"] = json!("ogg");
     error["reason"] = reason.clone();
     let refused = json!({ "kind": "companion_limited", "limit": "companion_requests" });
     let first = [

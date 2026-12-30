@@ -253,7 +253,7 @@ mod tests {
     let first = PartReason::at_source(Part::Discovery, failed, Some(companion));
     let record = LimitRecord::new(Vec::new(), Vec::new(), vec![first.clone()], Omitted::default());
     let established = Established::Observed {
-      format: Format::Matroska,
+      format: Format::Ogg,
       observations: Box::new(Observations::of_a_failed_companion()),
       usage: Usage::with_a_companion(),
       record,

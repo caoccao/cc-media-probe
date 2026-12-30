@@ -120,13 +120,13 @@ pub fn failed(retained: u64, sources: &[Value]) -> Value {
   )
 }
 
-/// A Matroska input cut short before its stream inventory, whose observations list `sources`.
+/// An Ogg input cut short before its stream inventory, whose observations list `sources`.
 pub fn stopped(retained: u64, sources: &[Value]) -> Value {
   error(
     "no_stream_inventory",
     &usage(retained, sources.len().saturating_sub(1)),
     &json!({
-      "format": "matroska", "reason": { "kind": "truncated_input" },
+      "format": "ogg", "reason": { "kind": "truncated_input" },
       "observations": { "diagnostics": [], "sources": sources },
     }),
   )

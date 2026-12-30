@@ -69,7 +69,8 @@ fn a_version_is_warned_of_ahead_of_the_segment() {
   let bytes = timed(&[Fact::Version]);
   let report = written(&bytes);
   let (index, own) = warning(&report, "DocType");
-  let latest = header_length(&bytes) - 3;
+  // The version has a byte behind its ID and its size.
+  let latest = header_length(&bytes) - 4;
   let expected: Vec<usize> = (5..=latest).collect();
   assert!(expected.contains(&own));
   assert_eq!(places(&report, index, bytes.len()), expected);
@@ -106,12 +107,13 @@ fn a_time_and_a_rate_are_warned_of_at_one_place() {
   let (version, _) = warning(&report, "DocType");
   assert_eq!(
     places(&report, version, bytes.len()),
-    (5..=start - 8).collect::<Vec<_>>()
+    (5..=start - 9).collect::<Vec<_>>()
   );
   let (title, _) = warning(&report, "text.not_decoded");
   let (_, number) = warning(&report, "TrackNumber");
-  let elsewhere = |offset: &usize| offset.abs_diff(number) > 1;
-  let inside: Vec<usize> = (start + 5..=bytes.len() - 2).filter(elsewhere).collect();
+  // The title takes four bytes, and the number two at the least.
+  let elsewhere = |offset: &usize| offset + 4 <= number || *offset >= number + 2;
+  let inside: Vec<usize> = (start + 5..=bytes.len() - 4).filter(elsewhere).collect();
   assert_eq!(places(&report, title, bytes.len()), inside);
 }
 
@@ -133,7 +135,13 @@ fn no_two_elements_are_warned_of_at_one_place() {
 /// What the `EBML` header holds and what the segment holds are told apart by one start of the data for all warnings.
 #[test]
 fn the_warnings_have_one_layout() {
-  let bytes = with(&[Fact::Version, Fact::Number]);
+  let whole = with(&[Fact::Version, Fact::Number]);
+  // The details tell of everything ahead of the padding but the byte of the number 0, which an element without data has
+  // too. So the data start where they do, or as many bytes behind that.
+  let padding = Element::new(0xEC, [0; 20]).build().unwrap();
+  let start = header_length(&whole) + 5;
+  let starts = start..=start + padding.len() + 1;
+  let bytes = [whole, padding].concat();
   let report = written(&bytes);
   let mut warnings = report.pointer(DIAGNOSTICS).unwrap().clone();
   let [version, number] = ["DocType", "TrackNumber"].map(|name| warning(&report, name).0);
@@ -142,13 +150,13 @@ fn the_warnings_have_one_layout() {
     warnings[number]["offset"] = json!(other);
     reads_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))])
   };
-  // From a value of the header to one of the segment there are the rest of the first, two headers of five bytes each.
-  for own in 5..bytes.len() - 2 {
+  // The version has 9 bytes to the start of the data at the least, and a value of the segment 5 from it.
+  for own in (5..bytes.len() - 2).step_by(3) {
     for other in 5..bytes.len() - 2 {
-      let is_possible = other >= own + 13 && other >= 26 && own + 13 <= bytes.len();
+      let suits = |setting: usize, value: usize| starts.clone().any(|start| setting + 9 <= start && start + 5 <= value);
       assert_eq!(
         read(own, other),
-        is_possible || (own >= other + 13 && own >= 26),
+        suits(own, other) || suits(other, own),
         "{own} {other}"
       );
     }

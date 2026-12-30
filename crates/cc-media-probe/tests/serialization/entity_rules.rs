@@ -232,14 +232,14 @@ fn known_error(kind: &str, format: Option<&str>) -> Value {
 #[test]
 fn an_error_of_a_known_kind_has_a_format_exactly_when_its_kind_does() {
   for record in [
-    known_error("unsupported_format", Some("matroska")),
-    known_error("feature_disabled", Some("matroska")),
-    known_error("no_stream_inventory", Some("matroska")),
+    known_error("unsupported_format", Some("ogg")),
+    known_error("feature_disabled", Some("ogg")),
+    known_error("no_stream_inventory", Some("ogg")),
     known_error("unknown_format", None),
     known_error("format_not_determined", None),
     error_record("1.0"),
-    with(error_record("1.0"), "format", json!("matroska")),
-    known_error("future_kind", Some("matroska")),
+    with(error_record("1.0"), "format", json!("ogg")),
+    known_error("future_kind", Some("ogg")),
     known_error("future_kind", None),
     with(
       known_error("unknown_format", None),
@@ -254,8 +254,8 @@ fn an_error_of_a_known_kind_has_a_format_exactly_when_its_kind_does() {
     known_error("unsupported_format", None),
     known_error("feature_disabled", None),
     known_error("no_stream_inventory", None),
-    known_error("unknown_format", Some("matroska")),
-    known_error("format_not_determined", Some("matroska")),
+    known_error("unknown_format", Some("ogg")),
+    known_error("format_not_determined", Some("ogg")),
     with(
       known_error("format_not_determined", None),
       "hint",

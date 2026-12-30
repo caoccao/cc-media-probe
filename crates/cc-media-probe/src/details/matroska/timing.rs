@@ -20,7 +20,9 @@
 //! it follows from, so that each is computed again here (the reviews of plan revisions 307 and 308).
 
 use super::MatroskaDetails;
+use super::constants::QUANTITIES;
 use super::duration::{rate_of_bytes, seconds_of_ticks};
+use super::rates::Time;
 use crate::completeness::TimingStatus;
 use crate::constants::{
   BIT_RATE_FIELD, BITS_PER_BYTE, DURATION_FIELD, DURATION_INPUT, LENGTH_INPUT, SCALE_INPUT, SEGMENT_INPUT, SIZE_FIELD,
@@ -40,6 +42,53 @@ pub(super) enum SegmentSize {
   Missing,
   /// Nothing that a rate would follow from.
   Open,
+}
+
+impl SegmentSize {
+  /// The bytes, where they are known.
+  pub(super) fn bytes(&self) -> Option<u64> {
+    match self {
+      SegmentSize::Stated(bytes) => Some(*bytes),
+      SegmentSize::Missing | SegmentSize::Open => None,
+    }
+  }
+}
+
+/// What the timing of a report says beside its values.
+pub(super) struct Timing {
+  pub(super) size: SegmentSize,
+  /// How many of the duration and the bit rate the probe warned of at the least, each as beyond the exact range.
+  pub(super) least_warnings: u64,
+  /// How many at the most.
+  pub(super) most_warnings: u64,
+  /// How many there are where nothing but these quantities in the report tells of them.
+  pub(super) known_warnings: u64,
+  /// The time of the segment, where it has one.
+  pub(super) time: Option<Time>,
+  /// Whether the report has the duration of that time in neither form.
+  pub(super) lacks_the_duration: bool,
+}
+
+impl Timing {
+  /// One of which nothing gives a time.
+  fn without_a_time() -> Timing {
+    Timing {
+      size: SegmentSize::Open,
+      least_warnings: 0,
+      most_warnings: 0,
+      known_warnings: 0,
+      time: None,
+      lacks_the_duration: false,
+    }
+  }
+
+  /// One whose time this version cannot tell.
+  fn unknown() -> Timing {
+    Timing {
+      most_warnings: QUANTITIES,
+      ..Timing::without_a_time()
+    }
+  }
 }
 
 impl MatroskaDetails {
@@ -63,15 +112,16 @@ impl MatroskaDetails {
     })
   }
 
-  /// What the timing says of the segment's size, or nothing where it is not that of the details: the duration in
-  /// seconds is that of the stored ticks, the bit rate is that of the segment's bytes over it, and the timing is
-  /// established where the ticks give a duration.
-  pub(super) fn segment_size(&self, report: &MediaReport) -> Option<SegmentSize> {
+  /// What the timing says of the segment's size and of its warnings, or nothing where it is not that of the details:
+  /// the duration in seconds is that of the stored ticks, the bit rate is that of the segment's bytes over it, and the
+  /// timing is established where the ticks give a duration. A rate follows from the duration, so it never stands
+  /// without one that the exact range holds.
+  pub(super) fn timing(&self, report: &MediaReport) -> Option<Timing> {
     let timing = report.completeness().timing();
     let (exact_duration, exact_rate) = (self.exact(DURATION_FIELD), self.exact(BIT_RATE_FIELD));
     let has_duration = report.duration().is_some() || exact_duration.is_some();
     let has_none = !has_duration && report.bit_rate().is_none() && exact_rate.is_none();
-    let open_where = |agrees: bool| agrees.then_some(SegmentSize::Open);
+    let open_where = |agrees: bool| agrees.then(Timing::without_a_time);
     let Some(stored) = self.stored_duration() else {
       return open_where(has_none && !matches!(timing, TimingStatus::Established | TimingStatus::NotApplicable));
     };
@@ -82,7 +132,7 @@ impl MatroskaDetails {
       return gives_no_time();
     };
     if matches!(stored.width(), FloatingPointWidth::Unrecognized(_)) {
-      return Some(SegmentSize::Open);
+      return Some(Timing::unknown());
     }
     let Some(ticks) = stored.binary_parts().filter(|(ticks, _)| *ticks > 0) else {
       return gives_no_time();
@@ -94,8 +144,16 @@ impl MatroskaDetails {
     };
     let (mut budget, mut room) = (Budget::new(&Limits::new()), NoOptionalMemory);
     let workspace = &mut Workspace::new(&mut budget, &mut room);
-    let Some(seconds) = seconds_of_ticks(ticks, *scale.value(), workspace).ok().flatten() else {
-      return open_where(has_none && is_settled);
+    let seconds = match seconds_of_ticks(ticks, *scale.value(), workspace) {
+      Ok(Some(seconds)) => seconds,
+      Ok(None) => return open_where(has_none && is_settled),
+      // What the storage of this version cannot hold, that of the probe could not either.
+      Err(_) => {
+        return (has_none && is_settled).then(|| Timing {
+          lacks_the_duration: true,
+          ..Timing::unknown()
+        });
+      }
     };
     let inputs = [
       (DURATION_INPUT, stored.bits().to_string()),
@@ -113,21 +171,34 @@ impl MatroskaDetails {
       let own = [ticks, scale, (SEGMENT_INPUT, given?.value())];
       (comes_from(value, &own) && states(value, &rate, workspace)).then_some(bytes)
     };
-    if !is_settled || !is_of_the_ticks {
+    let is_beyond = Rational::of_fraction(&seconds).is_none();
+    let has_rate = report.bit_rate().is_some() || exact_rate.is_some();
+    if !is_settled || !is_of_the_ticks || (has_rate && !is_beyond && report.duration().is_none()) {
       return None;
     }
-    if let Some(exact) = exact_rate {
-      return segment(exact).map(SegmentSize::Stated);
-    }
-    if let Some(rate) = report.bit_rate() {
-      return bytes_at(rate, &seconds, workspace).map(SegmentSize::Stated);
-    }
-    // No time has a rate, and a storage limit that keeps one from the report cuts the timing short.
-    let has_a_rate = timing == &TimingStatus::Established && seconds.numerator().to_u128() != Some(0);
-    Some(if has_a_rate {
+    let size = if let Some(exact) = exact_rate {
+      SegmentSize::Stated(segment(exact)?)
+    } else if let Some(rate) = report.bit_rate() {
+      SegmentSize::Stated(bytes_at(rate, &seconds, workspace)?)
+    } else if timing == &TimingStatus::Established && Time::of(&seconds).is_some() {
       SegmentSize::Missing
     } else {
+      // No time has a rate, and a storage limit that keeps one from the report cuts the timing short.
       SegmentSize::Open
+    };
+    let time = Time::of(&seconds);
+    let can_lack_a_rate = matches!(size, SegmentSize::Open) && time.is_some();
+    let of_the_rate = u64::from(exact_rate.is_some());
+    let least_of_the_duration = is_beyond && (has_rate || exact_duration.is_some());
+    Some(Timing {
+      size,
+      least_warnings: of_the_rate.saturating_add(u64::from(least_of_the_duration)),
+      most_warnings: of_the_rate
+        .max(u64::from(can_lack_a_rate))
+        .saturating_add(u64::from(is_beyond)),
+      known_warnings: of_the_rate.saturating_add(u64::from(is_beyond)),
+      time,
+      lacks_the_duration: !has_duration,
     })
   }
 }

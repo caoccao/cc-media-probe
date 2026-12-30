@@ -15,9 +15,10 @@
 * limitations under the License.
 */
 
-// Every repository check that applies to what exists (plan section 1.2), in order, or those of the group that the
-// command line names, as CI runs each group on a runner of its own. The run stops at the first step that fails. Warnings are denied by the workspace lint table, never through RUSTFLAGS, which would drop the
-// repository marker.
+// The repository checks that apply to what exists (plan section 1.2), in order: those that share one build, or those of
+// the group that the command line names, as CI runs each group on a runner of its own. The run stops at the first step
+// that fails and says how long each one took. Warnings are denied by the workspace lint table, never through RUSTFLAGS,
+// which would drop the repository marker.
 
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -29,6 +30,8 @@ import {
   CHECKS_ARGUMENTS,
   COVERAGE_GROUP,
   GENERAL_GROUP,
+  MILLISECONDS,
+  SEPARATE_BUILDS_GROUP,
   TEST_FILE_SUFFIX,
   TESTS_GROUP,
   WITHOUT_ZLIB_GROUP,
@@ -41,6 +44,7 @@ import {
   ALL_CHECKS_PASSED,
   COVERAGE_STEP,
   DOCUMENTATION_STEP,
+  DURATION_PREFIX,
   DUPLICATES_STEP,
   FAILED_PREFIX,
   FORMATTING_STEP,
@@ -62,6 +66,7 @@ import {
   SCRIPT_STRUCTURE_STEP,
   SCRIPT_TESTS_STEP,
   SCRIPT_TYPES_STEP,
+  SECONDS_UNIT,
   SPECIFICATIONS_STEP,
   STEP_PREFIX,
   TARGETS_STEP,
@@ -228,8 +233,8 @@ const STEPS: readonly Step[] = [
     group: GENERAL_GROUP,
     run: (root) => runCommand(CARGO, LINTS_ARGUMENTS, root) && runCommand(CARGO, ROBUSTNESS_LINTS_ARGUMENTS, root),
   },
-  { description: PUBLISHED_BUILDS_STEP, group: GENERAL_GROUP, run: (root) => publishedBuilds(root) },
-  { description: FUZZ_WORKSPACE_STEP, group: GENERAL_GROUP, run: (root) => fuzzWorkspace(root) },
+  { description: PUBLISHED_BUILDS_STEP, group: SEPARATE_BUILDS_GROUP, run: (root) => publishedBuilds(root) },
+  { description: FUZZ_WORKSPACE_STEP, group: SEPARATE_BUILDS_GROUP, run: (root) => fuzzWorkspace(root) },
   {
     description: RUST_STRUCTURE_STEP,
     group: GENERAL_GROUP,
@@ -268,11 +273,11 @@ const STEPS: readonly Step[] = [
     group: GENERAL_GROUP,
     run: (root) => runCommand(CARGO, JOINT_PACKAGING_ARGUMENTS, root),
   },
-  { description: PURE_RUST_STEP, group: GENERAL_GROUP, run: (root) => verifyPureRust(root) },
+  { description: PURE_RUST_STEP, group: SEPARATE_BUILDS_GROUP, run: (root) => verifyPureRust(root) },
 ];
 
-/** Runs in `root` the steps of the groups that `commandArguments` select, every step without an argument; returns the
- * exit status: 0 when all pass, 1 when one fails or the arguments name no group. */
+/** Runs in `root` the steps of the groups that `commandArguments` select, the local ones without an argument; returns
+ * the exit status: 0 when all pass, 1 when one fails or the arguments name no group. */
 export function runChecks(root: string, commandArguments: readonly string[]): number {
   const groups = selectedGroups(commandArguments);
   if (groups === undefined) {
@@ -281,10 +286,12 @@ export function runChecks(root: string, commandArguments: readonly string[]): nu
   }
   for (const step of STEPS.filter((candidate) => groups.includes(candidate.group))) {
     console.log(`${STEP_PREFIX}${step.description}`);
+    const start = performance.now();
     if (!step.run(root)) {
       console.error(`${FAILED_PREFIX}${step.description}`);
       return 1;
     }
+    console.log(`${DURATION_PREFIX}${Math.round((performance.now() - start) / MILLISECONDS)} ${SECONDS_UNIT}`);
   }
   console.log(ALL_CHECKS_PASSED);
   return 0;

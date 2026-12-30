@@ -9,8 +9,8 @@
 # goes with its job (the maintainer's rule of 2026-12-16): CC_MEDIA_PROBE_DEBUG_BUILDS makes every Cargo command of
 # scripts/check.ts leave --release out, the robustness sweeps aside, which run optimized everywhere, and the commands
 # below name no profile. A developer's machine builds the release version alone (CLAUDE.md). No job may run an hour:
-# the checks run as four groups of the script's steps on each runner, and the feature combinations on eight runners
-# (the maintainer's choices of the same day).
+# the checks run as groups of the script's steps in four jobs on each runner, and the feature combinations on eight
+# runners (the maintainer's choices of the same day).
 #
 # Phase 1 runs the jobs that apply to an empty workspace (task 19). The others join in the phase that first gives them
 # something to check.
@@ -96,6 +96,10 @@ jobs:
           CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: deny
       - name: Run the group of the repository's checks
         run: node scripts/check.ts ${{ matrix.group }}
+      # The steps with builds of their own, which a run on a developer's machine leaves to CI.
+      - name: Run the checks of the separate builds
+        if: matrix.group == 'general'
+        run: node scripts/check.ts separate-builds
 
   stable:
     name: Tests on current stable (${{ matrix.runner }})

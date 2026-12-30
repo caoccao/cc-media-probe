@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { profiled } from './command.ts';
-import { ALWAYS_RELEASE, CARGO, DEBUG_BUILDS_VARIABLE, GIT, RELEASE } from './constants.ts';
+import { CARGO, DEBUG_BUILDS_VARIABLE, GIT, OPTIMIZED, RELEASE } from './constants.ts';
 import { ROBUSTNESS_ARGUMENTS, TESTS_ARGUMENTS } from './steps.ts';
 
 test('keeps the release profile without the variable', () => {
@@ -39,6 +39,6 @@ test('builds the debug version of a Cargo command where the variable is set, of 
 test('keeps a profile that a command names itself, and the arguments of other programs', () => {
   const environment = { [DEBUG_BUILDS_VARIABLE]: '1' };
   assert.deepEqual(profiled(CARGO, ROBUSTNESS_ARGUMENTS, environment), ROBUSTNESS_ARGUMENTS);
-  assert.ok(ALWAYS_RELEASE.every((argument) => ROBUSTNESS_ARGUMENTS.includes(argument)));
+  assert.ok(OPTIMIZED.every((argument) => ROBUSTNESS_ARGUMENTS.includes(argument)));
   assert.deepEqual(profiled(GIT, ['log', RELEASE], environment), ['log', RELEASE]);
 });

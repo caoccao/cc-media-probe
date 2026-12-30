@@ -70,17 +70,33 @@ impl FormatDetails {
     self.fits(Some(report.format())) && self.matches_streams(report.streams()) && matches_the_rest
   }
 
-  /// Whether what an error observed of these details says so, by its `diagnostics` and its `record`: each thing in them
-  /// that a probe warns of has its warning, or one that was omitted, and a time that it leaves out has its reason.
-  pub(crate) fn have_their_faults_told(
-    &self,
+  /// Whether what an error of `format` observed says so, by its `diagnostics` and its `ending`: a format whose details
+  /// belong to every report has them in every error that observed anything, of a kind that this version knows, each thing
+  /// in them that a probe warns of has its warning, or one that was omitted, and a time that they leave out has its
+  /// reason. Without them nothing would hold the diagnostics to the file (the review of plan revision 318).
+  pub(crate) fn are_observed_in(
+    details: Option<&FormatDetails>,
+    format: Option<&crate::Format>,
     diagnostics: &[crate::diagnostics::Diagnostic],
-    record: &crate::completeness::LimitRecord,
+    ending: &super::Ending<'_>,
   ) -> bool {
-    match self {
-      Self::Matroska(segment) | Self::WebM(segment) => {
-        segment.has_its_observed_warnings(diagnostics, record) && segment.have_their_time_explained(record)
+    let is_needed = format.is_some_and(Self::belong_to);
+    match details {
+      Some(own @ (Self::Matroska(segment) | Self::WebM(segment))) => {
+        own.fits(format)
+          && segment.has_its_observed_warnings(diagnostics, ending)
+          && segment.have_their_time_explained(ending.record)
       }
+      None | Some(Self::Unrecognized(_)) => !is_needed,
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
+      Some(own) => own.fits(format),
+    }
+  }
+
+  /// Whether the source of `report`, which these details stand in, can have failed at `offset`.
+  pub(crate) fn failed_at(&self, offset: u64, report: &crate::MediaReport) -> bool {
+    match self {
+      Self::Matroska(segment) | Self::WebM(segment) => segment.failed_at(offset, report),
       _ => true,
     }
   }

@@ -18,7 +18,11 @@
 //! The first segment of a Matroska or WebM document (RFC 9559 sections 5.1 and 23.2).
 
 #[cfg(feature = "serde")]
+mod accounts;
+#[cfg(feature = "serde")]
 mod constants;
+#[cfg(feature = "serde")]
+mod content;
 #[cfg(feature = "serde")]
 mod declarations;
 #[cfg(feature = "serde")]
@@ -29,9 +33,17 @@ mod forbidden;
 #[cfg(feature = "serde")]
 mod form;
 #[cfg(feature = "serde")]
+mod needs;
+#[cfg(feature = "serde")]
+mod observed;
+#[cfg(feature = "serde")]
 mod places;
 #[cfg(feature = "serde")]
+mod rates;
+#[cfg(feature = "serde")]
 mod report;
+#[cfg(feature = "serde")]
+mod rooms;
 mod segment;
 #[cfg(feature = "serde")]
 mod timing;

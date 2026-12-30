@@ -93,31 +93,106 @@ fn a_declaration_holds_the_members_of_its_scope() {
   let read = |value: Value| serde_json::from_value::<ProtectionDeclaration>(value);
   let scheme = json!({ "namespace": "iso_scheme_type", "value": "63656e63" });
   assert!(read(json!({ "scheme": scheme, "scope": "packets" })).is_ok());
-  assert!(read(json!({ "scope": "encoding_settings", "encoding_order": 0 })).is_ok());
   assert!(read(declared(1)).is_ok());
   assert!(read(json!({ "scope": "future_scope", "sample_description_index": 0, "encoding_order": 1 })).is_ok());
   for malformed in [
     json!({ "scope": "sample_description" }),
     json!({ "scope": "packets", "sample_description_index": 1 }),
     json!({ "scope": "packets", "encoding_order": 1 }),
+    json!({ "scope": "packets", "has_next_encoding": false }),
+    json!({ "scope": "packets", "has_next_encoding": true, "encoding_order": 1 }),
     json!({ "scope": "sample_description", "sample_description_index": 1, "encoding_order": 1 }),
   ] {
     assert!(read(malformed.clone()).is_err(), "{malformed}");
   }
 }
 
-/// `ContentEncodingOrder` is any unsigned integer of 8 bytes (RFC 9559 section 5.1.4.1.31.2), and a declaration that
-/// lacks it says that the track has no next encoding. So each one stands in the form, once.
+/// A track without a next encoding and one of which a cut left that open are told apart (the review of plan revision
+/// 316), and only an encoding that is there has an order.
+#[test]
+fn a_next_encoding_is_there_or_not_or_unknown() {
+  for (flag, order, is_read) in [
+    (Some(true), Some(0), true),
+    (Some(false), None, true),
+    (None, None, true),
+    (Some(true), None, false),
+    (Some(false), Some(0), false),
+    (None, Some(0), false),
+  ] {
+    let mut written = json!({ "scope": "encoding_settings" });
+    if let Some(flag) = flag {
+      written["has_next_encoding"] = json!(flag);
+    }
+    if let Some(order) = order {
+      written["encoding_order"] = json!(order);
+    }
+    let read = serde_json::from_value::<ProtectionDeclaration>(written.clone());
+    assert_eq!(read.is_ok(), is_read, "{written}");
+    if let Ok(declaration) = read {
+      assert_eq!(declaration.has_next_encoding(), flag);
+      assert_eq!(declaration.encoding_order(), order);
+      assert_eq!(serde_json::to_value(&declaration).unwrap(), written);
+    }
+  }
+}
+
+/// The orders of the encodings of a track are unique and a reader goes from the highest to the lowest, so each encoding
+/// is the next one of one other at the most, and one alone has none (the review of plan revision 318). One whose settings
+/// another one protects has no algorithm that a probe can read, so it declares nothing (that of revision 319).
+#[test]
+fn no_two_declarations_have_one_next_encoding() {
+  let next = |scheme: &str, flag: Option<bool>, order: Option<u64>| {
+    let namespace = "matroska_content_encryption_algorithm";
+    let mut own = json!({ "scope": "encoding_settings", "scheme": { "namespace": namespace, "value": scheme } });
+    if let Some(flag) = flag {
+      own["has_next_encoding"] = json!(flag);
+    }
+    if let Some(order) = order {
+      own["encoding_order"] = json!(order);
+    }
+    own
+  };
+  let read = |declarations: Value| {
+    let mut own = protection(false, None, json!([]), declarations);
+    own["fully_examined"] = json!(true);
+    serde_json::from_value::<Protection>(own).is_ok()
+  };
+  let own = |scheme| next(scheme, Some(true), Some(1));
+  assert!(read(json!([own("5")])));
+  assert!(!read(json!([own("5"), own("3")])));
+  assert!(!read(json!([own("5"), own("5")])));
+  let ahead_of = |order: u64| next("3", Some(true), Some(order));
+  for (other, is_apart) in [(0, false), (2, false), (3, true), (4, true)] {
+    assert_eq!(read(json!([own("5"), ahead_of(other)])), is_apart, "{other}");
+    assert_eq!(read(json!([ahead_of(other), own("5")])), is_apart, "{other}");
+  }
+  // The lowest one stands below what the others are ahead of.
+  let lowest = || next("5", Some(false), None);
+  assert!(read(json!([own("5"), ahead_of(3), lowest()])));
+  assert!(!read(json!([ahead_of(0), lowest()])));
+  assert!(read(json!([ahead_of(0)])));
+  assert!(!read(json!([
+    next("5", Some(false), None),
+    next("3", Some(false), None)
+  ])));
+  // Encodings that were not read whole tell neither of the lowest.
+  assert!(!read(json!([next("5", Some(false), None), next("3", None, None)])));
+  assert!(read(json!([own("5"), next("3", None, None), next("5", None, None)])));
+}
+
+/// `ContentEncodingOrder` is any unsigned integer of 8 bytes (RFC 9559 section 5.1.4.1.31.2). The next encoding has an
+/// order below that of the one which covers its settings, so all but the largest can be its own (the review of plan
+/// revision 317). Each stands in the form once.
 #[test]
 fn an_order_beyond_the_exact_range_has_its_twin() {
   let largest = (1_u64 << 53) - 1;
-  for order in [0, 1, largest, largest + 1, u64::MAX] {
+  for order in [0, 1, largest, largest + 1, u64::MAX - 1] {
     let (member, value) = if order > largest {
       ("encoding_order_exact", json!(order.to_string()))
     } else {
       ("encoding_order", json!(order))
     };
-    let written = json!({ "scope": "encoding_settings", member: value });
+    let written = json!({ "scope": "encoding_settings", "has_next_encoding": true, member: value });
     let declaration: ProtectionDeclaration = serde_json::from_value(written.clone()).unwrap();
     assert_eq!(declaration.encoding_order(), Some(order));
     assert_eq!(serde_json::to_value(&declaration).unwrap(), written);
@@ -127,10 +202,11 @@ fn an_order_beyond_the_exact_range_has_its_twin() {
     (Some(json!("9007199254740992")), None),
     (None, Some("9007199254740991")),
     (None, Some("09007199254740992")),
+    (None, Some("18446744073709551615")),
     (None, Some("18446744073709551616")),
     (Some(json!(1)), Some("9007199254740992")),
   ] {
-    let mut malformed = json!({ "scope": "encoding_settings" });
+    let mut malformed = json!({ "scope": "encoding_settings", "has_next_encoding": true });
     if let Some(number) = number {
       malformed["encoding_order"] = number;
     }

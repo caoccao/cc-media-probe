@@ -38,6 +38,8 @@ mod details_kind;
 pub mod dts;
 pub mod dv;
 pub mod dvb_subtitle;
+#[cfg(feature = "serde")]
+mod ending;
 pub mod enhanced_ac3;
 mod enumeration;
 mod exact_value;
@@ -98,6 +100,8 @@ pub(crate) use details_kind::{DetailsKind, read_once, read_value_once, write_det
 pub use dts::{DtsAsset, DtsDetails, DtsPresentation};
 pub use dv::DvDetails;
 pub use dvb_subtitle::DvbSubtitleDetails;
+#[cfg(feature = "serde")]
+pub(crate) use ending::Ending;
 pub use enhanced_ac3::{EnhancedAc3Details, EnhancedAc3Substream};
 pub(crate) use enumeration::SharedDetails;
 pub use exact_value::{ExactInput, ExactValue};

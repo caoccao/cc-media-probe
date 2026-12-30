@@ -16,9 +16,9 @@
 */
 
 //! The greatest common divisor of two unsigned integers, by Euclid's algorithm, without any operation that can panic,
-//! at the width of its arguments: `Rational::new` reduces 64-bit parts at 64 bits, and only the values' fuzzing entry
-//! point, whose plain products need 128 bits, reduces at 128, as the second review of plan Phase 3, task 10, asked,
-//! which found the published constructor slowed by remainders of 128 bits.
+//! at the width of its arguments: `Rational::new` reduces 64-bit parts at 64 bits, and only what needs 128 bits reduces
+//! at 128, the products of the values' fuzzing entry point and the bit rates that reading a report tries, as the second
+//! review of plan Phase 3, task 10, asked, which found the published constructor slowed by remainders of 128 bits.
 
 /// An unsigned integer of which Euclid's algorithm takes remainders.
 pub(crate) trait Remainder: Copy {
@@ -32,7 +32,7 @@ impl Remainder for u64 {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository, test))]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository, test))]
 impl Remainder for u128 {
   fn remainder(self, divisor: u128) -> Option<u128> {
     self.checked_rem(divisor)
