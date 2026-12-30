@@ -20816,3 +20816,15 @@ What CI alone runs did not: the tests on other systems, the current stable and t
 | P2, part 5d, task 10 | Prefer a resolved track match over a wildcard rather than relying on lookup order alone. Break ties by set and tag order. Compare eligible statistics exactly, report one conflict per stream and field, and warn for range only on the selected value. `Skip` excludes statistics rather than reading them separately. This keeps skipped tags out of both the rates and their diagnostics. |
 
 **Sources.** RFC 9559 sections 5.1.8.1.1.3 and 23.2 define wildcard targets and live replacement. The pinned tags draft, sections 3.2.2.2, 3.3, 3.4 and 4.10, defines the numbers, levels, target combinations and averages. A list of tracks gives alternatives, but another target kind restricts the scope. The tie-break for whole-track statistics is a library rule, not a change to tag lookup or a requirement of the draft.
+
+### Review of revision 326 and plan revision 327 (2026-12-30)
+
+**Review verdict, not a formal gate decision.** The review approved the overall plan, part 5b's design and implementation, source eligibility and pre-inventory observations. It accepted statistics selection in principle subject to the three findings below. Part 5c may proceed. Approvals through G4.1 and part 5a stand. G5.1 remains optional. G5.2 stays on hold for the findings and completion and verification of parts 5c and 5d. No standing gate was triggered. The formal approval records and current part are unchanged.
+
+**Scope.** This revision updates the plan, designs and guides. All three findings belong to Phase 5, part 5d, task 10. Its implementation and regression tests are still to come. No Rust code or reported output changed.
+
+| Finding | Maintainer's decision and reason |
+|---|---|
+| P1, exact representation | The pinned tags draft (sections 3.2.2.2 and 4.10) sets no digit bound on a decimal statistic. The decimal for 10^-10000 needs a denominator of 10,001 digits. Follow the FFV1 precedent: keep the original tag rather than an exact entry when either reduced part exceeds 10,000 digits. Still withhold the winning rate and provenance and warn, without fallback or a storage shortfall. |
+| P2, storage | The tags can fit when a conflict or representable exact entry does not, especially with a wildcard. Keep each supplemental record whole or not at all. Preserve the tags, selection, in-range results and diagnostic obligations. Mark tags incomplete and record a `Part::Tags` reason per affected stream and storage limit. Reading requires that reason, kept, first or counted, not just a missing diagnostic. |
+| P2, duplicate UIDs | RFC 9559 sections 5.1.8.1.1.3 to 5.1.8.1.1.6 define the targets and zero wildcards, not a tie-break for duplicates. Distinguish `Ambiguous` from `Unmatched` for all four Matroska kinds and WebM tracks. Keep the UID without a location, warn per ambiguous reference and mark tags incomplete for damage. Neither lookup nor statistics picks a duplicate. Independent matches still apply, so both tracks of UID 7 get wildcard `FPS` 24, not the specific 25. Reading checks the same match counts. |
