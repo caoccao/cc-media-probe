@@ -17,10 +17,11 @@
 
 //! FFV1 details, JSON guide section 8.10.
 
+use cc_media_probe::MediaReport;
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
-use crate::fixtures::with;
+use crate::fixtures::{report, with};
 use crate::stream_records::reads_stream;
 use crate::vp::{header, malformed, without};
 
@@ -129,10 +130,10 @@ fn a_later_version_s_fields_and_a_set_count_that_stops_the_reader() {
 #[test]
 fn a_subsampling_factor_beyond_the_exact_range_is_kept_exactly() {
   // The maintainer's choice at the review of revision 209: 2^53, beyond 2^53 - 1, stands in the details as an exact
-  // value of the field `vertical`, whose input is its log2 field (R24).
+  // value of the field `chroma_format.vertical`, whose input is its log2 field (R24).
   let beyond = with(record(), "log2_vertical_chroma_subsample", json!(53));
   let exact = json!([{
-    "field": "vertical", "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
+    "field": "chroma_format.vertical", "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
     "numerator": "9007199254740992", "inputs": [{"name": "log2_vertical_chroma_subsample", "value": "53"}]
   }]);
   let mut kept = header("ffv1", &parsed(), &beyond);
@@ -158,8 +159,8 @@ fn a_subsampling_factor_beyond_the_exact_range_belongs_to_its_stream() {
   };
   assert!(reads_stream(&with_chroma(header("ffv1", &parsed(), &record()))));
   for (field, input) in [
-    ("horizontal", "log2_horizontal_chroma_subsample"),
-    ("vertical", "log2_vertical_chroma_subsample"),
+    ("chroma_format.horizontal", "log2_horizontal_chroma_subsample"),
+    ("chroma_format.vertical", "log2_vertical_chroma_subsample"),
   ] {
     let mut kept = header("ffv1", &parsed(), &with(record(), input, json!(53)));
     kept["codec_details"]["exact_values"] = json!([{
@@ -173,6 +174,33 @@ fn a_subsampling_factor_beyond_the_exact_range_belongs_to_its_stream() {
     elsewhere["codec_details"]["exact_values"][0]["owner"]["index"] = json!(1);
     assert!(!reads_stream(&elsewhere), "{field}");
   }
+}
+
+#[test]
+fn two_quantities_of_one_stream_have_a_name_each() {
+  // The review of plan revision 322: the red and the green coordinate of one stream, 0.64 and 0.3 in double precision,
+  // both had the field `x_coordinate` and so one identity.
+  let owner = json!({"kind": "stream", "index": 0, "chapter_path": []});
+  let coordinate = |field: &str, numerator: &str, denominator: &str| {
+    json!({
+      "field": field, "owner": owner, "stream": 0, "numerator": numerator, "denominator": denominator, "inputs": []
+    })
+  };
+  let reads = |second: &str| {
+    let mut stream = header("ffv1", &parsed(), &record());
+    stream["codec_details"]["exact_values"] = json!([
+      coordinate(
+        "mastering_display.red.x_coordinate",
+        "5764607523034235",
+        "9007199254740992"
+      ),
+      coordinate(second, "5404319552844595", "18014398509481984"),
+    ]);
+    serde_json::from_value::<MediaReport>(with(report("1.0"), "streams", json!([stream])))
+  };
+  let kept = reads("mastering_display.green.x_coordinate").unwrap();
+  assert_eq!(kept.streams()[0].codec_details().unwrap().exact_values().len(), 2);
+  assert!(reads("mastering_display.red.x_coordinate").is_err());
 }
 
 #[test]
@@ -225,7 +253,7 @@ fn a_header_cut_between_its_factors_judges_the_first_alone() {
   let mut kept = cut(53);
   assert!(!reads_stream(&kept));
   kept["codec_details"]["exact_values"] = json!([{
-    "field": "horizontal", "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
+    "field": "chroma_format.horizontal", "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
     "numerator": "9007199254740992", "inputs": [{"name": "log2_horizontal_chroma_subsample", "value": "53"}]
   }]);
   round_trip(&kept);

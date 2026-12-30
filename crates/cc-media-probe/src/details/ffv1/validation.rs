@@ -108,8 +108,8 @@ pub(super) fn shape(values: &Ffv1Values) -> Shape {
 }
 
 /// Whether the exact values of the details hold each chroma subsampling factor beyond the exact range, and only those:
-/// one value of the field `horizontal` or `vertical` of the stream, 2^exponent as an integer, whose input is the
-/// details' log2 field with that exponent (R24; the maintainer's choice at the review of revision 209 of plan Phase 4,
+/// one value of the field `chroma_format.horizontal` or `chroma_format.vertical` of the stream, 2^exponent, whose input is
+/// the details' log2 field with that exponent (R24; the maintainer's choice at the review of revision 209 of plan Phase 4,
 /// task 7).
 #[cfg(feature = "serde")]
 pub(super) fn exact_factors(values: &Ffv1Values, exact: &[crate::details::ExactValue]) -> bool {

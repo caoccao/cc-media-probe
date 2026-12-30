@@ -339,7 +339,7 @@ fn a_subsampling_factor_beyond_the_exact_range_gives_no_chroma_format() {
 #[test]
 fn the_details_keep_each_subsampling_factor_beyond_the_exact_range_exactly() {
   // The maintainer's choice at the review of revision 209: R24 keeps a factor beyond 2^53 - 1 as an exact value of the
-  // field `vertical` or `horizontal`, whose input is the log2 field, up to the 10,000 digits of 2^33219; beyond them the
+  // field `chroma_format.vertical` or `chroma_format.horizontal`, whose input is the log2 field, up to the 10,000 digits of 2^33219; beyond them the
   // stored exponent alone stands.
   for (exponent, digits) in [
     (53, Some("9007199254740992")),
@@ -356,7 +356,7 @@ fn the_details_keep_each_subsampling_factor_beyond_the_exact_range_exactly() {
         let [value] = exact else { panic!("{exact:?}") };
         assert_eq!(
           (value.field(), value.numerator(), value.denominator()),
-          ("vertical", digits, None)
+          ("chroma_format.vertical", digits, None)
         );
         assert_eq!(
           value
@@ -377,7 +377,10 @@ fn the_details_keep_each_subsampling_factor_beyond_the_exact_range_exactly() {
   let [value] = details(&mapped).exact_values() else {
     panic!()
   };
-  assert_eq!((value.field(), value.numerator().len()), ("horizontal", 10_000));
+  assert_eq!(
+    (value.field(), value.numerator().len()),
+    ("chroma_format.horizontal", 10_000)
+  );
 }
 
 #[test]
@@ -403,7 +406,11 @@ fn a_factor_beyond_the_exact_range_is_judged_without_the_other() {
       .iter()
       .map(crate::details::ExactValue::field)
       .collect();
-    assert_eq!(fields, if kept { vec!["horizontal"] } else { vec![] }, "{exponent}");
+    assert_eq!(
+      fields,
+      if kept { vec!["chroma_format.horizontal"] } else { vec![] },
+      "{exponent}"
+    );
     assert_eq!(codes(&mapped), ["ffv1.subsampling_factor"], "{exponent}");
   }
 }

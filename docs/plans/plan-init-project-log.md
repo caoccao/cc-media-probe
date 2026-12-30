@@ -20717,4 +20717,70 @@ What CI alone runs did not: the tests on other systems, the current stable and t
 
 **Verification.** `node scripts/check.ts` passed twice on the final sources, with a peak of 2,665 MiB. The steps of `separate-builds` passed in the round before they moved to their own group. The sweeps compile with their new profile and were not run. The changed workflow has not run yet.
 
-**Review status.** Awaits the maintainer's review. Nothing of revision 322 is staged or committed.
+**Review status.** Committed with revisions 317 to 321 as `83dd95c7`, as the maintainer asked, and approved at the next review (below).
+
+### Review of the plan at revision 322 and plan revision 323 (2026-12-30)
+
+**Gate status.** The maintainer reviewed the plan at revision 322, on `83dd95c7`. The overall plan and the revised checks are approved. Part 5a, the design of part 5b and the approvals through G4.1 stand. The implementation of part 5b is on hold for the first finding and for CI, and G5.2 for the second and the third and for parts 5c and 5d. No standing gate is triggered. The review has five findings, and all five hold.
+
+| # | Priority, gate | Finding | Settled by |
+|---|---|---|---|
+| 1 | P2, part 5b | The JSON guide promises that reading refuses every report which no input can give, while the plan and the code look at less where that takes too long | The guide says what reading always holds, what it checks as far as its two bounds allow, and what each bound leaves out. The code stays |
+| 2 | P1, G5.2 | An error's offset has to lie behind everything in its partial report, which a probe that goes back for a codec header breaks | The rule holds for a probe that reads forward, as this version does. Part 5c narrows it in the reader, with a test that writes and reads such an error (task 7) |
+| 3 | P1, G5.2 | Two quantities of one stream, such as the x coordinates of red and green, have one name | A name leads through the members of its structure. Each value left absent has a warning of its own, also a stream's (task 6) |
+| 4 | P2, G8.1 and G10.3 | A stream that two programs hold cannot take the duration of both | A stream's duration is its own presentation interval (Phase 10, task 6) |
+| 5 | P3, G9.2 | The default of Ogg's backward scan is confirmed after the measurements that rest on it | The new gate G9.5 confirms it before them |
+
+**The maintainer's choices,** each the recommended option:
+
+- *Names (3).* The members that lead to a quantity are part of its `field`, over a separate member for the component, which would have added an accessor to three types.
+- *An error behind which the probe had read further (2).* The reason `source_failed` of the header of a stream whose entry was read whole tells it. The other options were a member of its own in every format's errors, and no check of a partial report at all.
+- *The start time of a shared stream (4).* It is absent where the programs give different offsets, and the details keep each. The other options were a start time for each member of a program, and that of the first program listed.
+
+**What went beyond the findings.**
+
+- The third one holds for more than coordinates. `coded_size`, `visible_size` and `display_size` of one stream have a `width` each, every channel an `azimuth`, and every component of a bit depth its `bits`. The tables of the reader list all of them by their full names now, and the bounds of a time range, which they lacked.
+- The names of FFV1's two chroma subsampling factors follow the rule: `chroma_format.horizontal` and `chroma_format.vertical`. No version with the old names was published.
+- The fourth one holds for every stream of a program and not only for a shared one, since the plan gave all of them the program's duration.
+- G9.5 has the next free number of its phase, though it comes first, since this log uses the numbers of the others.
+- The search for the order in which companions were requested is bounded too. Section 7.2 of the guide had said so already.
+
+**Online checks.** RFC 9559 section 6.1: the first `Info` and the first `Tracks` "either MUST be stored before the first Cluster element or SHALL both be referenced by a SeekHead element occurring before the first Cluster element". ITU-T H.222.0, 2.1.123: the program elements that have a time base "have a common time base".
+
+**What is not in the code yet.** Part 5b keeps no quantity of a track beyond the exact range, reads no block and never goes back. So the warnings of such quantities, the narrower rule of the offset and their tests are parts of tasks 6 and 7, and the plan lists the tests.
+
+**Changed output.** The names of FFV1's two factors (`CHANGELOG.md`).
+
+**Verification.** `node scripts/check.ts` passed on these sources in 215 s, with a peak of 2,596 MiB: 4,214 tests, two of them new. The new ones hold the names of the tables, and a report with the x coordinates of red and green, which reads, and which is refused where both have one name. `cargo deny` passed at the root. Coverage, the library without `zlib`, the separate builds, the robustness sweeps, fuzzing, other systems and other Rust versions were not run on these sources.
+
+**CI of revision 322.** Run 52718929694 on `83dd95c7` had 21 of its 25 jobs passed when this was written, with coverage, the separate builds and the sweeps on Linux among them. GitHub canceled three macOS jobs that never got a runner: the general checks, coverage and the tests on current stable. The library without `zlib` on Windows, with the sweeps, was still running, and passed later: 22 jobs passed, three were canceled and none failed. GitHub marks the run as failed for the canceled ones.
+
+**Review status.** Reviewed on 2026-12-30 as staged, with five findings (below).
+
+### Review of revision 323 and plan revision 324 (2026-12-30)
+
+**Gate status.** The maintainer reviewed revision 323 as it was staged. The review has five findings of priority 2 and a correction, and all of them hold. Three were reproduced with the release build. The implementation of part 5b awaits the maintainer's approval.
+
+| # | Finding | Settled by |
+|---|---|---|
+| 1 | The exact `width` and `height` of an attachment are not checked any more, since revision 323 put the names of the sizes in their place | Both names are back beside the qualified ones |
+| 2 | The tables have the bounds of a `time_range` and not those of a `declaration_range` | Both are listed |
+| 3 | From 11 entries without a `CodecID` on, reading takes a `matroska.invalid_value` for the `matroska.missing_element` that each needs | The check holds for any number of entries now, and the guide says so |
+| 4 | The reason `source_failed` of a header does not show that the probe went back, since a header that was not attempted has it too | The exception needs a header that was begun and tracks that the failure did not cut short (task 7) |
+| 5 | The warning of a stream's quantity is said to lie in the track's entry, which holds neither the tags `BPS` and `FPS` nor a chapter's times | A table gives the place and the `stream` of each warning by the element and the owner (tasks 6, 7 and 9 to 11) |
+| – | A comma too many in `limits.md` | Removed |
+
+**What went beyond the findings.**
+
+- *The tables (1, 2).* An earlier review had found fields missing too, and revision 323 the bounds of a `time_range`. So all numbers of the report model were compared with the tables, which showed one more: `target_level.value`. Matroska's `TargetTypeValue` can be any integer up to 2^64 − 1 (RFC 9559 section 5.1.8.1.1.1), and the member has no twin. A test reads the numbers from the sources of the model and fails for one that nobody classified. Those that never need an exact value are in its list without a name: a member with a twin, and one that is stored in 32 bits at the most.
+- *Many entries (3).* The same shortcut asked for one `matroska.invalid_value` of an entry that lacks two numbers or three. The least count over every choice can be had without looking at each one, so it is asked for now, and that of the `TrackUID`s, whose elements are a byte longer. What is left open beyond 10 entries is whether one choice suits both counts and the bytes together.
+- *A record that was read (4).* A header that was begun is not enough by itself. A track whose configuration record was read waits for its first block with a header parsed in part, and has the reason `source_failed` when the source fails in the entry of a later track. So the probe goes back only behind the `Tracks`, and a failure that cut an entry short rules the exception out.
+- *Other places (5).* A codec header can lie in a block, and a sum over several chapters has no element of its own. Both are in the table.
+
+**Online checks.** The errata of RFC 9559 at the RFC Editor: two are reported, on sections 5.1.4.1.24 and 22, and none touches a section that this revision rests on. In the pinned documents: RFC 9559 sections 5.1.8.1.1.1 and 5.1.8.1.1.3, whose `TagTrackUID` of 0 applies the tags to all tracks, and the tags draft, section 4.10.
+
+**What is not in the code yet.** Findings 4 and 5 are rules for parts 5c and 5d. Part 5b never goes back and keeps no owned quantity. The plan lists the tests.
+
+**Verification.** `node scripts/check.ts` passed on these sources in 209 s, with a peak of 2,655 MiB: 4,217 tests, three of them new. They hold the tables to the numbers of the model, the count of the warnings that many entries need, and the review's reports with 9 to 40 tracks, where one changed code is refused too. The cases of findings 1 and 2 joined the tests of the exact values. `cargo deny` passed in both workspaces. Coverage, the library without `zlib`, the separate builds, the robustness sweeps, fuzzing, other systems and other Rust versions were not run on these sources.
+
+**Review status.** Awaits the maintainer's review. Revisions 323 and 324 are committed together, as the maintainer asked on 2026-12-30.

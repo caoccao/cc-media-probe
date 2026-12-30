@@ -169,15 +169,21 @@ fn an_exact_rational_is_reduced_with_parts_of_at_most_10000_digits() {
 fn every_rational_and_integer_quantity_of_the_model_decides_its_denominator() {
   let beyond = "9007199254740993";
   for field in [
-    "yaw",
-    "pitch",
-    "roll",
-    "azimuth",
-    "elevation",
-    "maximum_luminance",
-    "minimum_luminance",
-    "x_coordinate",
-    "y_coordinate",
+    "projection.yaw",
+    "projection.pitch",
+    "projection.roll",
+    "channel_layout.channels.0.azimuth",
+    "channel_layout.channels.12.elevation",
+    "mastering_display.maximum_luminance",
+    "mastering_display.minimum_luminance",
+    "mastering_display.red.x_coordinate",
+    "mastering_display.green.x_coordinate",
+    "mastering_display.blue.y_coordinate",
+    "mastering_display.white_point.y_coordinate",
+    "time_range.end",
+    // The review of plan revision 323 found the two bounds of a declaration missing.
+    "declaration_range.start",
+    "declaration_range.end",
     "estimated_duration",
     "estimated_bit_rate",
   ] {
@@ -190,9 +196,20 @@ fn every_rational_and_integer_quantity_of_the_model_decides_its_denominator() {
   }
   for field in [
     "bit_depth",
-    "ambisonic_component",
-    "maximum_content",
-    "maximum_frame_average",
+    "bit_depth.common",
+    "bit_depth.components.chroma.bits",
+    "channel_layout.channels.3.ambisonic_component",
+    "content_light_level.maximum_content",
+    "content_light_level.maximum_frame_average",
+    "coded_size.width",
+    "visible_size.height",
+    "display_size.width",
+    "canvas_size.height",
+    // Those of an attachment, which the same review found missing.
+    "width",
+    "height",
+    "target_level.value",
+    "chroma_format.horizontal",
   ] {
     assert!(reads_back::<ExactValue>(&exact(field, beyond, None)), "{field}");
     // The review's case: an audio bit depth with a denominator.
@@ -200,6 +217,24 @@ fn every_rational_and_integer_quantity_of_the_model_decides_its_denominator() {
       serde_json::from_value::<ExactValue>(exact(field, beyond, Some("1"))).is_err(),
       "{field}"
     );
+  }
+}
+
+#[test]
+fn a_name_that_the_tables_do_not_list_takes_either_form() {
+  // A member alone, another structure or no index is no name of this version, so it may be one of a newer one.
+  for field in [
+    "x_coordinate",
+    "mastering_display.x_coordinate",
+    "mastering_display.red.x_coordinate.later",
+    "channel_layout.channels.first.azimuth",
+    "channel_layout.channels.01.azimuth",
+    "channel_layout.channels.#.azimuth",
+    "",
+  ] {
+    for denominator in [None, Some("3")] {
+      assert!(reads_back::<ExactValue>(&exact(field, "2", denominator)), "{field}");
+    }
   }
 }
 
@@ -341,6 +376,13 @@ fn an_exact_value_lies_beyond_the_range_of_its_normalized_field() {
     ("frame_count", "-9007199254740993", None),
     ("duration", "9007199254740991", Some("9007199254740990")),
     ("channel_count", "9007199254740991", None),
+    // The review's cases: the width of an attachment of 2 pixels and of 2/3.
+    ("width", "2", None),
+    ("width", "2", Some("3")),
+    ("height", "2", None),
+    ("declaration_range.start", "2", None),
+    ("declaration_range.end", "2", Some("3")),
+    ("target_level.value", "50", None),
   ] {
     let value = exact(field, numerator, denominator);
     assert!(serde_json::from_value::<ExactValue>(value.clone()).is_err(), "{value}");

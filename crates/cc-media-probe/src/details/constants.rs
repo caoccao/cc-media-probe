@@ -43,13 +43,24 @@ pub const EXACT_REDUCED_MESSAGE: &str = "an exact value is not reduced, or a par
 #[cfg(feature = "serde")]
 pub const EXACT_FIELD_MESSAGE: &str = "an exact value does not fit its field, or its normalized field holds it";
 
+/// What stands between the members of a field's name (`json-output.md` section 8).
+#[cfg(feature = "serde")]
+pub const MEMBER_SEPARATOR: char = '.';
+
+/// The member of a name in the tables below that stands for a channel's index.
+#[cfg(feature = "serde")]
+pub const INDEX_MEMBER: &str = "#";
+
 /// The fields that are rationals, which an exact value writes with a denominator, `1` for a whole one
 /// (`docs/guide/fields.md` section 3; `json-output.md` section 8): every rational quantity of the report model that a
-/// probe can leave absent, by its accessor's name, as the second review of the third slice's first part found the
-/// angles of a projection and of a channel position, the luminance and chromaticities of a mastering display and the
-/// estimates missing. Times, durations, rates, ratios and angles.
+/// probe can leave absent, as the second review of the third slice's first part found the angles of a projection and of
+/// a channel position, the luminance and chromaticities of a mastering display and the estimates missing. Times,
+/// durations, rates, ratios and angles.
+///
+/// Each has the field guide's name, and one inside a structure the members that lead to it, since one entity can have
+/// several coordinates, sizes or channels (the review of plan revision 322).
 #[cfg(feature = "serde")]
-pub const RATIONAL_FIELDS: [&str; 23] = [
+pub const RATIONAL_FIELDS: [&str; 33] = [
   "duration",
   "start_time",
   "bit_rate",
@@ -60,27 +71,39 @@ pub const RATIONAL_FIELDS: [&str; 23] = [
   "output_sample_rate",
   "start",
   "end",
+  "time_range.start",
+  "time_range.end",
+  "declaration_range.start",
+  "declaration_range.end",
   "playback_duration",
   "playback_position",
   "estimated_duration",
   "estimated_bit_rate",
-  "yaw",
-  "pitch",
-  "roll",
-  "azimuth",
-  "elevation",
-  "maximum_luminance",
-  "minimum_luminance",
-  "x_coordinate",
-  "y_coordinate",
+  "projection.yaw",
+  "projection.pitch",
+  "projection.roll",
+  "channel_layout.channels.#.azimuth",
+  "channel_layout.channels.#.elevation",
+  "mastering_display.maximum_luminance",
+  "mastering_display.minimum_luminance",
+  "mastering_display.red.x_coordinate",
+  "mastering_display.red.y_coordinate",
+  "mastering_display.green.x_coordinate",
+  "mastering_display.green.y_coordinate",
+  "mastering_display.blue.x_coordinate",
+  "mastering_display.blue.y_coordinate",
+  "mastering_display.white_point.x_coordinate",
+  "mastering_display.white_point.y_coordinate",
 ];
 
 /// The fields that are integers, which an exact value writes without a denominator (`docs/guide/fields.md` section 3;
-/// `json-output.md` section 8): every integer quantity of the report model that a probe can leave absent, by its
-/// accessor's name, as the second review of the third slice's first part found a bit depth and the light levels
-/// missing. Sizes in bytes or pixels, counts, depths and levels.
+/// `json-output.md` section 8): every integer quantity of the report model that a probe can leave absent, named as the
+/// rationals are, as the second review of the third slice's first part found a bit depth and the light levels missing.
+/// Sizes in bytes or pixels, counts, depths and levels. An audio stream's `bit_depth` is a number, and a video stream's
+/// a structure. The `width` and the `height` are those of an attachment, which has them without a structure around them
+/// (the review of plan revision 323).
 #[cfg(feature = "serde")]
-pub const INTEGER_FIELDS: [&str; 16] = [
+pub const INTEGER_FIELDS: [&str; 32] = [
   "size",
   "packet_count",
   "frame_count",
@@ -91,12 +114,28 @@ pub const INTEGER_FIELDS: [&str; 16] = [
   "padding",
   "width",
   "height",
+  "target_level.value",
+  "coded_size.width",
+  "coded_size.height",
+  "visible_size.width",
+  "visible_size.height",
+  "display_size.width",
+  "display_size.height",
+  "canvas_size.width",
+  "canvas_size.height",
   "bit_depth",
-  "ambisonic_component",
-  "maximum_content",
-  "maximum_frame_average",
-  "horizontal",
-  "vertical",
+  "bit_depth.common",
+  "bit_depth.components.luma.bits",
+  "bit_depth.components.chroma.bits",
+  "bit_depth.components.red.bits",
+  "bit_depth.components.green.bits",
+  "bit_depth.components.blue.bits",
+  "bit_depth.components.alpha.bits",
+  "channel_layout.channels.#.ambisonic_component",
+  "content_light_level.maximum_content",
+  "content_light_level.maximum_frame_average",
+  "chroma_format.horizontal",
+  "chroma_format.vertical",
 ];
 
 /// The message of format details of a known kind beside a format whose details they are not, such as the toy

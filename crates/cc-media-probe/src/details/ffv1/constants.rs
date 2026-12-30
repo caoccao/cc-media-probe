@@ -35,8 +35,8 @@ pub(crate) const LARGEST_EXACT_EXPONENT: u32 = 33_219;
 /// The factors of a chroma format's subsampling, the horizontal and the vertical.
 pub(crate) const FACTORS: usize = 2;
 /// The fields of the exact values of chroma subsampling factors, the members of a chroma format's subsampling (R24;
-/// `json-output.md` section 5.5).
-pub(crate) const SUBSAMPLING_FIELDS: [&str; FACTORS] = ["horizontal", "vertical"];
+/// `json-output.md` sections 5.5 and 8).
+pub(crate) const SUBSAMPLING_FIELDS: [&str; FACTORS] = ["chroma_format.horizontal", "chroma_format.vertical"];
 /// The input of each of those exact values, the details' field whose power of 2 it is.
 pub(crate) const SUBSAMPLING_INPUTS: [&str; FACTORS] =
   ["log2_horizontal_chroma_subsample", "log2_vertical_chroma_subsample"];

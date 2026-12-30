@@ -36,8 +36,8 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use super::constants::{
-  BEYOND_A_NUMBER, FOUR_OCTETS, LEAST_ELEMENT, LEAST_UNDECODED_TEXT, MASTERS_BESIDE_ENTRIES, MOST_ENTRIES, ONE_OCTET,
-  THREE_OCTETS, TWO_OCTETS,
+  BEYOND_A_NUMBER, FOUR_OCTETS, LEAST_ELEMENT, LEAST_UNDECODED_TEXT, MASTERS_BESIDE_ENTRIES, MOST_ENTRIES, NUMBERS,
+  ONE_OCTET, THREE_OCTETS, TWO_OCTETS,
 };
 use super::content::{element, entry, fields, text};
 use super::rooms::{Room, Rooms};
@@ -158,13 +158,7 @@ impl Needs {
     let [numbers, unique] =
       [ONE_OCTET, TWO_OCTETS].map(|octets| holding(values, element(octets, BEYOND_A_NUMBER), |room| room.whole));
     if self.entries.len() > MOST_ENTRIES {
-      // Too many to look at each choice: so many have to be told of by a value each at the least.
-      let mut sizes: Vec<u64> = self.entries.iter().map(|entry| entry.bytes).collect();
-      sizes.reverse();
-      let (open, _) = settle(&sizes, masters, |room| room.read);
-      let least = open.saturating_sub(spare);
-      let own = least.saturating_mul(element(ONE_OCTET, BEYOND_A_NUMBER));
-      return (least <= numbers).then_some((own, least)).into_iter().collect();
+      return self.least_growth(masters, spare, numbers, unique).into_iter().collect();
     }
     let mut states = HashMap::from([((0_u64, 0_u64, 0_u64), 0_u64)]);
     for entry in &self.entries {
@@ -188,6 +182,26 @@ impl Needs {
     }
     let growths = states.into_iter().map(|((_, told, _), growth)| (growth, told));
     growths.collect()
+  }
+
+  /// The least of these where the entries are too many to look at each choice, beside so many values with room for a number
+  /// and for a `TrackUID`, or nothing where they do not suffice. It holds whatever the choice is: no value tells of a
+  /// missing `CodecID`, and as few numbers have a value of their own as any choice leaves, those of a `TrackUID` too.
+  /// What it leaves open is whether one choice gives both (the review of plan revision 323, which read an `invalid_value`
+  /// for each of 11 missing `CodecID`s).
+  ///
+  /// A warning of an entry is the better used the more numbers the entry lacks. So the numbers without one are counted by
+  /// the entries that lack so many or more of them and have none.
+  fn least_growth(&self, masters: &[Room], spare: u64, numbers: u64, unique: u64) -> Option<(u64, u64)> {
+    let open = |lacks: &dyn Fn(&Unidentified) -> bool| {
+      let own = self.entries.iter().rev();
+      let lacking = own.filter(|entry| entry.numbers == 0 || lacks(entry));
+      let sizes: Vec<u64> = lacking.map(|entry| entry.bytes).collect();
+      settle(&sizes, masters, |room| room.read).0.saturating_sub(spare)
+    };
+    let told = sum((1..=widen(NUMBERS)).map(|least| open(&|entry| entry.numbers >= least)));
+    let suffice = open(&|_| false) == 0 && open(&|entry| entry.unique > 0) <= unique && told <= numbers;
+    suffice.then(|| (told.saturating_mul(element(ONE_OCTET, BEYOND_A_NUMBER)), told))
   }
 
   /// Every number of bytes that an element with a warning can need, each once.
@@ -398,6 +412,15 @@ mod tests {
             let own = least(needs.growths(&masters, spare, &values));
             let expected = searched(&entries, &masters, spare, &values);
             assert_eq!(own, expected, "{entries:?} {masters:?} {spare} {values:?}");
+            // What is asked of too many entries is what every choice has.
+            let [numbers, unique] = [11, 12].map(|bytes| super::holding(&values, bytes, |room| room.whole));
+            let bound = needs.least_growth(&masters, spare, numbers, unique);
+            for (growth, count) in &expected {
+              assert!(
+                bound.is_some_and(|own| own.0 <= *growth && own.1 <= *count),
+                "{entries:?} {masters:?} {spare} {values:?}"
+              );
+            }
             found[usize::from(own.is_empty())] += 1;
           }
         }
@@ -425,6 +448,44 @@ mod tests {
     assert_eq!(needs.growths(&[], all - 1, &[]), []);
     assert_eq!(needs.growths(&rooms(&[8]), all - 1, &[]), []);
     assert_eq!(needs.growths(&rooms(&[9]), all - 1, &[]), [(0, 0)]);
+  }
+
+  /// Many entries have a warning for each number that they lack too, and no value tells of a missing `CodecID`.
+  #[test]
+  fn many_entries_need_a_warning_of_each_kind() {
+    let own = |bytes, numbers, unique| Unidentified {
+      bytes,
+      numbers,
+      unique,
+      growth: 11 * numbers + unique,
+    };
+    let of = |own: &[Unidentified]| {
+      let mut entries = own.repeat(6);
+      entries.sort_unstable_by_key(|own| Reverse(own.bytes));
+      Needs {
+        entries,
+        ..Needs::default()
+      }
+    };
+    let many = |bytes: u64, count: usize| rooms(&vec![bytes; count]);
+    let codecs = of(&[own(9, 0, 0); 2]);
+    assert_eq!(codecs.growths(&[], 0, &many(40, 40)), []);
+    assert_eq!(codecs.growths(&many(9, 11), 0, &many(40, 40)), []);
+    assert_eq!(codecs.growths(&many(9, 11), 1, &[]), [(0, 0)]);
+    let numbers = of(&[own(12, 2, 0), own(9, 1, 1)]);
+    assert_eq!(numbers.growths(&[], 0, &many(12, 17)), []);
+    assert_eq!(numbers.growths(&[], 0, &many(12, 18)), [(198, 18)]);
+    // A `TrackUID` takes a byte more than the others.
+    assert_eq!(numbers.growths(&[], 0, &many(11, 18)), []);
+    // A warning of an entry tells of both of its numbers, where the entry fits.
+    assert_eq!(numbers.growths(&many(12, 6), 0, &many(12, 6)), [(66, 6)]);
+    assert_eq!(numbers.growths(&many(9, 6), 0, &many(12, 11)), []);
+    assert_eq!(numbers.growths(&many(9, 6), 0, &many(12, 12)), [(132, 12)]);
+    // One of them has no `CodecID`, which takes the warning.
+    let both = of(&[own(9, 0, 0), own(9, 3, 1)]);
+    assert_eq!(both.growths(&many(9, 6), 0, &many(12, 17)), []);
+    assert_eq!(both.growths(&many(9, 6), 0, &many(12, 18)), [(198, 18)]);
+    assert_eq!(both.growths(&many(9, 5), 0, &many(12, 40)), []);
   }
 
   fn widened(count: usize) -> u64 {

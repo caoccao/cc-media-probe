@@ -26,7 +26,7 @@ use super::explained::{FIRST, REASONS, known, reason, written};
 use super::form::{reads, reads_with};
 use super::raw::information_with;
 use super::sources::Unmeasured;
-use super::warnings::{DIAGNOSTICS, Fact, with};
+use super::warnings::{DIAGNOSTICS, Fact, omitting, with};
 use cc_media_probe::error::ErrorRecord;
 use cc_media_probe::{Limits, Prober};
 use cc_media_probe_testkit::builder::ebml::EbmlElement as Element;
@@ -71,6 +71,56 @@ fn an_error_of_these_formats_has_the_details_of_its_segment() {
     // Another format needs none, and one of its own version keeps what it does not know.
     other["format"] = json!("ogg");
     assert!(is_record(&other), "{other}");
+  }
+}
+
+/// However many entries lack an identity, each has the warning that a probe gives of it: no value tells of a missing
+/// `CodecID`, and each other number has one of its own (the review of plan revision 323).
+#[test]
+fn many_entries_have_the_warnings_of_what_they_lack() {
+  let of = |count: u8, lost: &[u32], left_out: u32| {
+    let entry = |number: u8| {
+      let fields = [
+        (0xD7, vec![number]),
+        (0x73C5, vec![number]),
+        (0x83, vec![2]),
+        (0x86, b"A_OPUS".to_vec()),
+      ];
+      let fields = fields.into_iter().filter(|(identifier, _)| *identifier != left_out);
+      let fields = fields.map(|(identifier, data)| {
+        let is_lost = lost.contains(&identifier);
+        Element::new(identifier, if is_lost { vec![1; 9] } else { data })
+      });
+      Element::master(0xAE, fields.collect::<Vec<_>>())
+    };
+    let entries: Vec<Element> = (1..=count).map(entry).collect();
+    let bytes = known(vec![information_element(), Element::master(0x1654_AE6B, entries)]);
+    let report = written(&bytes);
+    assert!(reads(&report));
+    report
+  };
+  for count in [9, 10, 11, 12, 40] {
+    let report = of(count, &[], 0x86);
+    let own = report.pointer(DIAGNOSTICS).unwrap().as_array().unwrap();
+    let missing = || own.iter().filter(|own| own["code"] == "matroska.missing_element");
+    assert_eq!(missing().count(), usize::from(count));
+    // The review's case has every code changed. One suffices.
+    for most in [1, usize::from(count)] {
+      let mut changed = report.clone();
+      let list = changed.pointer_mut(DIAGNOSTICS).unwrap().as_array_mut().unwrap();
+      let missing = list.iter_mut().filter(|own| own["code"] == "matroska.missing_element");
+      missing
+        .take(most)
+        .for_each(|own| own["code"] = json!("matroska.invalid_value"));
+      assert!(!reads(&changed), "{most} of {count}");
+    }
+    let lost = of(count, &[0x73C5, 0x83], 0);
+    let own = lost.pointer(DIAGNOSTICS).unwrap().as_array().unwrap();
+    assert_eq!(own.len(), 2 * usize::from(count));
+    let mut fewer = lost.clone();
+    fewer.pointer_mut(DIAGNOSTICS).unwrap().as_array_mut().unwrap().pop();
+    assert!(!reads(&fewer), "{count}");
+    assert!(reads(&omitting(&fewer, 1, 0)), "{count}");
   }
 }
 

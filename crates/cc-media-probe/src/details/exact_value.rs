@@ -20,6 +20,20 @@
 use crate::form_record::form_record;
 use crate::model::EntityLocation;
 
+/// Whether the `table` lists the `field`, by its name or by the members that lead to it, a channel by its index.
+#[cfg(feature = "serde")]
+fn lists(table: &[&str], field: &str) -> bool {
+  use super::constants::{INDEX_MEMBER, MEMBER_SEPARATOR};
+  let is_of = |(own, member): (&str, &str)| match own {
+    INDEX_MEMBER => crate::form::canonical::<usize>(member).is_some(),
+    own => own == member,
+  };
+  table.iter().any(|name| {
+    let (own, members) = (name.split(MEMBER_SEPARATOR), field.split(MEMBER_SEPARATOR));
+    own.clone().count() == members.clone().count() && own.zip(members).all(is_of)
+  })
+}
+
 form_record! {
   /// A quantity beyond 2^53 - 1 in magnitude, which the normalized field leaves absent with a diagnostic, kept here
   /// as decimal strings with the named inputs it was computed from (R24; plan section 8.8).
@@ -94,7 +108,8 @@ impl ExactValue {
     }
   }
 
-  /// The field's name in the field guide.
+  /// The field's name in the field guide, followed by the members that lead to the quantity where the field is a
+  /// structure, such as `mastering_display.red.x_coordinate` or `coded_size.width`.
   #[must_use]
   pub fn field(&self) -> &str {
     &self.field
@@ -171,12 +186,12 @@ impl ExactValue {
     }
     let field = self.field.as_str();
     let beyond = |digits: &str| crate::form::canonical::<u64>(digits).is_none_or(|value| value > LARGEST_EXACT);
-    let fits = if RATIONAL_FIELDS.contains(&field) {
+    let fits = if lists(&RATIONAL_FIELDS, field) {
       self
         .denominator
         .as_deref()
         .is_some_and(|denominator| beyond(magnitude) || beyond(denominator))
-    } else if INTEGER_FIELDS.contains(&field) {
+    } else if lists(&INTEGER_FIELDS, field) {
       self.denominator.is_none() && magnitude.len() == self.numerator.len() && beyond(magnitude)
     } else {
       true
@@ -267,5 +282,209 @@ mod tests {
     assert_eq!(exact.denominator(), Some("200000000"));
     assert_eq!(exact.inputs()[0].name(), "chapter_time_start");
     assert_eq!(exact.inputs()[0].value(), "18446744073709551615");
+  }
+
+  /// Every number of the report model by its file and its member, with the names by which an exact value has it. One
+  /// without a name is never absent for the exact range: it has a twin (`json-output.md` section 5.5), is stored in 32
+  /// bits at the most, such as those of a timecode, of a sample description and of an ambisonic order, is a part of a
+  /// value whose own member names it, or is a count that the report's own checks take.
+  #[cfg(feature = "serde")]
+  const MEMBERS: [(&str, &[&str]); 77] = [
+    ("attachments/attachment.rs height", &["height"]),
+    ("attachments/attachment.rs size", &["size"]),
+    ("attachments/attachment.rs width", &["width"]),
+    ("audio/ambisonics.rs order", &[]),
+    (
+      "audio/channel_layout.rs ambisonic_component",
+      &["channel_layout.channels.#.ambisonic_component"],
+    ),
+    (
+      "audio/channel_layout.rs azimuth",
+      &["channel_layout.channels.#.azimuth"],
+    ),
+    (
+      "audio/channel_layout.rs elevation",
+      &["channel_layout.channels.#.elevation"],
+    ),
+    ("audio/information.rs bit_depth", &["bit_depth"]),
+    ("audio/information.rs channel_count", &["channel_count"]),
+    ("audio/information.rs encoder_delay", &["encoder_delay"]),
+    ("audio/information.rs output_sample_rate", &["output_sample_rate"]),
+    ("audio/information.rs padding", &["padding"]),
+    ("audio/information.rs sample_rate", &["sample_rate"]),
+    ("chapters/chapter.rs end", &["end"]),
+    ("chapters/chapter.rs playback_position", &["playback_position"]),
+    ("chapters/chapter.rs start", &["start"]),
+    ("chapters/edition.rs playback_duration", &["playback_duration"]),
+    ("codec_information/candidate.rs sample_description_index", &[]),
+    ("programs/program.rs duration", &["duration"]),
+    ("protection/declaration.rs encoding_order", &[]),
+    ("protection/declaration.rs sample_description_index", &[]),
+    ("protection/sample_description.rs index", &[]),
+    ("protection/stream_protection.rs sample_description_count", &[]),
+    ("references/owner.rs sample_description_index", &[]),
+    ("report/companions.rs nameless", &[]),
+    ("report/companions.rs of_a_newer_kind", &[]),
+    ("report/companions.rs of_any", &[]),
+    ("report/media_report.rs bit_rate", &["bit_rate"]),
+    ("report/media_report.rs duration", &["duration"]),
+    ("report/media_report.rs estimated_bit_rate", &["estimated_bit_rate"]),
+    ("report/media_report.rs estimated_duration", &["estimated_duration"]),
+    ("report/media_report.rs rate", &[]),
+    ("report/media_report.rs size", &["size"]),
+    ("report/report_form.rs bit_rate", &["bit_rate"]),
+    ("report/report_form.rs duration", &["duration"]),
+    ("report/report_form.rs estimated_bit_rate", &["estimated_bit_rate"]),
+    ("report/report_form.rs estimated_duration", &["estimated_duration"]),
+    ("report/report_form.rs size", &["size"]),
+    ("stream/declaration_range.rs end", &["declaration_range.end"]),
+    ("stream/declaration_range.rs start", &["declaration_range.start"]),
+    ("stream/stream_entry.rs bit_rate", &["bit_rate"]),
+    ("stream/stream_entry.rs duration", &["duration"]),
+    ("stream/stream_entry.rs estimated_bit_rate", &["estimated_bit_rate"]),
+    ("stream/stream_entry.rs estimated_duration", &["estimated_duration"]),
+    ("stream/stream_entry.rs frame_count", &["frame_count"]),
+    ("stream/stream_entry.rs packet_count", &["packet_count"]),
+    ("stream/stream_entry.rs sample_count", &["sample_count"]),
+    ("stream/stream_entry.rs start_time", &["start_time"]),
+    ("stream/timecode.rs frame_number", &[]),
+    ("stream/timecode.rs frames", &[]),
+    ("stream/timecode.rs hours", &[]),
+    ("stream/timecode.rs nominal_frames_per_second", &[]),
+    ("stream/timecode.rs rate", &[]),
+    (
+      "subtitle/information.rs canvas_size",
+      &["canvas_size.width", "canvas_size.height"],
+    ),
+    ("subtitle/information.rs event_count", &["event_count"]),
+    (
+      "subtitle/information.rs time_range",
+      &["time_range.start", "time_range.end"],
+    ),
+    ("tags/binary_value.rs size", &[]),
+    ("tags/target.rs value", &["target_level.value"]),
+    (
+      "video/bit_depth.rs bits",
+      &[
+        "bit_depth.components.luma.bits",
+        "bit_depth.components.chroma.bits",
+        "bit_depth.components.red.bits",
+        "bit_depth.components.green.bits",
+        "bit_depth.components.blue.bits",
+        "bit_depth.components.alpha.bits",
+      ],
+    ),
+    ("video/bit_depth.rs common", &["bit_depth.common"]),
+    ("video/chroma_format.rs horizontal", &["chroma_format.horizontal"]),
+    ("video/chroma_format.rs vertical", &["chroma_format.vertical"]),
+    (
+      "video/content_light_level.rs content",
+      &["content_light_level.maximum_content"],
+    ),
+    (
+      "video/content_light_level.rs frame_average",
+      &["content_light_level.maximum_frame_average"],
+    ),
+    (
+      "video/information.rs coded_size",
+      &["coded_size.width", "coded_size.height"],
+    ),
+    ("video/information.rs display_aspect_ratio", &["display_aspect_ratio"]),
+    (
+      "video/information.rs display_size",
+      &["display_size.width", "display_size.height"],
+    ),
+    ("video/information.rs frame_rate", &["frame_rate"]),
+    ("video/information.rs pixel_aspect_ratio", &["pixel_aspect_ratio"]),
+    (
+      "video/information.rs visible_size",
+      &["visible_size.width", "visible_size.height"],
+    ),
+    (
+      "video/mastering_display.rs maximum_luminance",
+      &["mastering_display.maximum_luminance"],
+    ),
+    (
+      "video/mastering_display.rs minimum_luminance",
+      &["mastering_display.minimum_luminance"],
+    ),
+    (
+      "video/mastering_display.rs x_coordinate",
+      &[
+        "mastering_display.red.x_coordinate",
+        "mastering_display.green.x_coordinate",
+        "mastering_display.blue.x_coordinate",
+        "mastering_display.white_point.x_coordinate",
+      ],
+    ),
+    (
+      "video/mastering_display.rs y_coordinate",
+      &[
+        "mastering_display.red.y_coordinate",
+        "mastering_display.green.y_coordinate",
+        "mastering_display.blue.y_coordinate",
+        "mastering_display.white_point.y_coordinate",
+      ],
+    ),
+    ("video/projection.rs pitch", &["projection.pitch"]),
+    ("video/projection.rs roll", &["projection.roll"]),
+    ("video/projection.rs yaw", &["projection.yaw"]),
+  ];
+
+  /// The numbers of the model's sources, each with whether it is a rational.
+  #[cfg(feature = "serde")]
+  fn numbers_of(directory: &std::path::Path, ahead: &str, found: &mut std::collections::BTreeMap<String, bool>) {
+    for entry in std::fs::read_dir(directory).unwrap() {
+      let path = entry.unwrap().path();
+      let name = format!("{ahead}{}", path.file_name().unwrap().to_str().unwrap());
+      if path.is_dir() {
+        // Counters with twins, what detection needs, and the parts of the values themselves.
+        if !["usage", "detection", "values"].contains(&name.as_str()) {
+          numbers_of(&path, &format!("{name}/"), found);
+        }
+        continue;
+      }
+      for line in std::fs::read_to_string(&path).unwrap().lines() {
+        let Some((member, kind)) = line.trim().strip_suffix(',').and_then(|line| line.split_once(": ")) else {
+          continue;
+        };
+        let inner = |kind: &str, around: &str| {
+          let inner = kind.strip_prefix(around).and_then(|own| own.strip_suffix('>'));
+          inner.unwrap_or(kind).to_owned()
+        };
+        let kind = inner(&inner(kind, "Option<"), "Estimate<");
+        let is_rational = match kind.as_str() {
+          "Rational" | "Seconds" | "TimeRange" => true,
+          "u64" | "i64" | "Size" => false,
+          _ => continue,
+        };
+        let member = member.rsplit(' ').next().unwrap();
+        found.insert(format!("{name} {member}"), is_rational);
+      }
+    }
+  }
+
+  /// The review of plan revision 323 found the tables without the size of an attachment and the bounds of a
+  /// declaration, as an earlier one had found others missing. So a number that joins the model joins this list.
+  #[cfg(feature = "serde")]
+  #[test]
+  fn the_tables_list_every_number_that_the_model_can_lack() {
+    use super::super::constants::{INTEGER_FIELDS, RATIONAL_FIELDS};
+    let mut found = std::collections::BTreeMap::new();
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+      .join("src")
+      .join("model");
+    numbers_of(&directory, "", &mut found);
+    let members: Vec<&str> = found.keys().map(String::as_str).collect();
+    assert_eq!(members, MEMBERS.map(|(member, _)| member));
+    for (is_rational, table) in [(true, &RATIONAL_FIELDS[..]), (false, &INTEGER_FIELDS)] {
+      let of_the_kind = MEMBERS.iter().filter(|(member, _)| found[*member] == is_rational);
+      let mut names: Vec<&str> = of_the_kind.flat_map(|(_, names)| names.iter().copied()).collect();
+      names.sort_unstable();
+      names.dedup();
+      let mut table = table.to_vec();
+      table.sort_unstable();
+      assert_eq!(names, table);
+    }
   }
 }
