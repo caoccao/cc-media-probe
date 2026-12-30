@@ -20800,3 +20800,19 @@ What CI alone runs did not: the tests on other systems, the current stable and t
 | P2, parts 5c and 5d | Moving a `Void` around a `SimpleTag` changes its position without changing the reported tags (RFC 8794 section 11.3.2). The writer must give the exact position. Tasks 6, 7 and 9 to 11 test rejection of offsets that contradict retained evidence and acceptance of both layouts. |
 
 **AV1 input order.** The JSON guide listed the inputs in formula order. Section 8.9 now names them in the order the writer, reader and serialization cases already use: `number_of_units_in_display_tick`, `time_scale`, `number_of_ticks_per_picture_minus_one`.
+
+### Review of revision 325 and plan revision 326 (2026-12-30)
+
+**Review verdict, not a formal gate decision.** The review approved the plan and part 5b's implementation. It accepted revision 325's tag-set ownership and warning locations, and precedence before range in principle, subject to the eligibility rule below. Approvals through G4.1, part 5a and part 5b's design stand. G5.1 remains optional. G5.2 is on hold for all three findings and completion and verification of parts 5c and 5d. No standing gate was triggered. The formal approval records and current part are unchanged.
+
+**Scope and CI.** The plan, API design and guides change now. The implementation and regression tests belong to parts 5c and 5d. No Rust code or reported output changed since `6785a802`, whose CI result was accepted for the individual part under section 9.8. For revision 325 (`fd4c44da`), [run 52788345839](https://github.com/caoccao/cc-media-probe/actions/runs/52788345839) was unfinished at review, with no failures reported.
+
+**The maintainer's choices.**
+
+| Finding | Decision and reason |
+|---|---|
+| P1, part 5c, tasks 6 and 7 | Decide eligibility per component before precedence and range. Judge each FFV1 factor as soon as the intact retained prefix gives its exponent (RFC 9043 sections 4.2.8 and 4.2.9), without waiting for both. A malformed prefix keeps the evidence and codec finding but does not override container chroma. Refusing storage leaves no codec details. The shared reader must distinguish these cases as the mapper does. |
+| P1, part 5d, tasks 9 to 11 and 14 | Keep raw declarations and context in the observed format details rather than adding entity collections to observations. Chapters can precede `Tracks` (RFC 9559 section 6.6). This preserves the nanoseconds of `ChapterTimeStart` (section 20.2.1) under R19 and R20 without inventing an owner. Test both error kinds before the threshold and a partial report after it. |
+| P2, part 5d, task 10 | Prefer a resolved track match over a wildcard rather than relying on lookup order alone. Break ties by set and tag order. Compare eligible statistics exactly, report one conflict per stream and field, and warn for range only on the selected value. `Skip` excludes statistics rather than reading them separately. This keeps skipped tags out of both the rates and their diagnostics. |
+
+**Sources.** RFC 9559 sections 5.1.8.1.1.3 and 23.2 define wildcard targets and live replacement. The pinned tags draft, sections 3.2.2.2, 3.3, 3.4 and 4.10, defines the numbers, levels, target combinations and averages. A list of tracks gives alternatives, but another target kind restricts the scope. The tie-break for whole-track statistics is a library rule, not a change to tag lookup or a requirement of the draft.
