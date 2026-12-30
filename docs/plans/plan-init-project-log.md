@@ -20784,3 +20784,19 @@ What CI alone runs did not: the tests on other systems, the current stable and t
 **Verification.** `node scripts/check.ts` passed on these sources in 209 s, with a peak of 2,655 MiB: 4,217 tests, three of them new. They hold the tables to the numbers of the model, the count of the warnings that many entries need, and the review's reports with 9 to 40 tracks, where one changed code is refused too. The cases of findings 1 and 2 joined the tests of the exact values. `cargo deny` passed in both workspaces. Coverage, the library without `zlib`, the separate builds, the robustness sweeps, fuzzing, other systems and other Rust versions were not run on these sources.
 
 **Review status.** Awaits the maintainer's review. Revisions 323 and 324 are committed together, as the maintainer asked on 2026-12-30.
+
+### Review of revision 324 and plan revision 325 (2026-12-30)
+
+**Review verdict, not a formal gate decision.** The review approved the overall plan, the implementation of part 5b and revisions 323 and 324 subject to the three findings below. It accepted the five fixes from the previous review, the shared-stream timing rule and the order of G9.5. None of the findings reopens part 5b. The approvals through G4.1, part 5a and the design of part 5b stand. G5.1 remains optional. G5.2 remains on hold for these findings and for completion and verification of parts 5c and 5d. No standing gate was triggered. At the maintainer's request the formal approval records and current part are unchanged.
+
+**CI for `6785a802`.** [Run 52732461876](https://github.com/caoccao/cc-media-probe/actions/runs/52732461876) had 23 passing jobs, two canceled and none failed. Neither the macOS tests nor the macOS tests on current stable got a runner. The overall run was unsuccessful. The review accepted this result for part 5b under the individual-part exception of section 9.8, not for a release.
+
+**Scope.** The maintainer chose to update the plan, API design and guides now and leave the implementation and tests to the parts that first need them. This revision changes no Rust code or reported output.
+
+| Finding | Planned work |
+|---|---|
+| P1, part 5d | Two tag sets can have the same targets and distinct `TargetTypeValue` integers beyond the exact range (RFC 9559 section 5.1.8.1.1.1). Task 10 adds `EntityKind::TagSet` (`tag_set`), checks the index in `tag_sets` and round-trips both values. The set is an owner, not a new target. |
+| P1, part 5c | The stream reader rejects a container rate of 25 frames per second beside an exact AV1 rate. Tasks 6 and 7 apply precedence before range and retain the codec evidence. Task 10 covers `FPS`. Phase 8, task 2 checks both orders of precedence across formats before G8.1. |
+| P2, parts 5c and 5d | Moving a `Void` around a `SimpleTag` changes its position without changing the reported tags (RFC 8794 section 11.3.2). The writer must give the exact position. Tasks 6, 7 and 9 to 11 test rejection of offsets that contradict retained evidence and acceptance of both layouts. |
+
+**AV1 input order.** The JSON guide listed the inputs in formula order. Section 8.9 now names them in the order the writer, reader and serialization cases already use: `number_of_units_in_display_tick`, `time_scale`, `number_of_ticks_per_picture_minus_one`.
