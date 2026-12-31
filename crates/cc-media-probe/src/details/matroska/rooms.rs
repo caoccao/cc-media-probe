@@ -33,14 +33,17 @@ use super::constants::{
   MOST_WORK, TWO_OCTETS, VERSIONS,
 };
 use super::content::element;
-use super::needs::settle_read;
+use super::entries::Required;
+use super::matching::settle_read;
 use crate::utilities::widen;
 
 /// Where the elements stand that warnings tell of, each list in its order, and where they can end.
 #[derive(Debug, Default)]
 pub(super) struct Marks {
-  /// Values that the specification forbids, or of a length that no number has.
+  /// Values without a version warning, versions without a value warning, and elements with both.
   pub(super) values: Vec<u64>,
+  pub(super) versions: Vec<u64>,
+  pub(super) paired: Vec<u64>,
   /// Elements that lack one.
   pub(super) masters: Vec<u64>,
   /// Texts that were not decoded.
@@ -66,6 +69,9 @@ pub(super) struct Room {
   pub(super) read: u64,
   /// All of them.
   pub(super) whole: u64,
+  /// Space after a minimum Tracks header. For values and versions the
+  /// minimum `TrackEntry` header is already deducted. Texts can belong to Info.
+  pub(super) before: u64,
 }
 
 /// A warning's place and its room.
@@ -74,8 +80,22 @@ type Placed = (u64, Room);
 /// The rooms of the warnings of one layout, the smallest first.
 #[derive(Debug)]
 pub(super) struct Rooms {
+  /// Bytes after the earliest possible track child through the available input.
+  pub(super) extent: u64,
+  /// How many of those bytes precede a failure.
+  pub(super) reached: u64,
+  /// Bytes of the segment before a source failure, if one is known.
+  pub(super) read: u64,
+  /// Version warnings that can be of flags in the first segment.
+  pub(super) versions: Vec<Room>,
+  /// Versions too early for a flag. Their elements still take space.
+  pub(super) earlier: usize,
+  /// Elements with a value warning and a version warning at the same offset.
+  pub(super) paired: Vec<Room>,
   /// Those of the values in the segment.
   pub(super) values: Vec<Room>,
+  /// At most one value fits after a top-level header but before a `TrackEntry` can have a child.
+  pub(super) early: Option<Room>,
   /// Those of the elements that lack one and can be entries, or the `Info` or the `Tracks`.
   pub(super) entries: Vec<Room>,
   pub(super) texts: Vec<Room>,
@@ -87,7 +107,14 @@ pub(super) struct Rooms {
 #[derive(Debug)]
 pub(super) struct Bounds {
   end: u64,
+  stopped: u64,
   bytes: Option<u64>,
+  /// Only the last element of each kind can gain room as the segment end moves.
+  last_offsets: Vec<u64>,
+  /// The work of checking a placement, counting both warnings of each pair.
+  pub(super) count: usize,
+  versions: Vec<Placed>,
+  paired: Vec<Placed>,
   values: Vec<Placed>,
   masters: Vec<Placed>,
   texts: Vec<Placed>,
@@ -106,6 +133,8 @@ pub(super) struct Layout {
   entries: usize,
   /// Where the data end at the most.
   end: u64,
+  /// Upper bound for an element together with the entries behind it.
+  through: u64,
   is_exact: bool,
 }
 
@@ -124,6 +153,7 @@ pub(super) struct Search<'needs> {
   pub(super) missing: u64,
   /// The bytes that an element of the segment with a warning can need.
   pub(super) sizes: &'needs [u64],
+  pub(super) tails: Option<&'needs [u64]>,
   /// What it takes to look at one layout.
   pub(super) work: usize,
 }
@@ -145,7 +175,12 @@ impl Search<'_> {
       let held = left.iter().filter(|room| room.whole >= long).count();
       forbidden.saturating_add(self.missing.saturating_sub(widen(held)))
     };
-    let ways = settle_read(self.forbidden, &rooms).into_iter().map(open);
+    let needs: Vec<_> = self
+      .forbidden
+      .iter()
+      .map(|&bytes| Required { bytes, before: 0 })
+      .collect();
+    let ways = settle_read(&needs, &rooms).into_iter().map(open);
     ways.min().unwrap_or_default()
   }
 }
@@ -155,27 +190,42 @@ impl Room {
     Room {
       read: self.read.min(bytes),
       whole: self.whole.min(bytes),
+      before: self.before,
     }
   }
 }
 
-fn joined(lists: &[&[u64]]) -> Vec<u64> {
-  let mut all = lists.concat();
+fn joined<'places>(lists: impl IntoIterator<Item = &'places [u64]>) -> Vec<u64> {
+  let mut all: Vec<u64> = lists.into_iter().flatten().copied().collect();
   all.sort_unstable();
   all
 }
 
-/// The rooms from the place `first` in the list on, each up to `end` at the most, the smallest first.
-fn within(rooms: &[Placed], first: usize, end: u64) -> Vec<Room> {
+/// The rooms from `first` on, each bounded by the layout's end, the smallest first.
+fn within(rooms: &[Placed], first: usize, layout: Layout, child: u64) -> Vec<Room> {
   let rooms = rooms.get(first..).unwrap_or_default().iter();
   let mut own: Vec<Room> = rooms
-    .map(|(place, room)| room.within(end.saturating_sub(*place)))
+    .map(|(place, room)| Room {
+      before: place.saturating_sub(child),
+      ..room.within(layout.end.saturating_sub(*place))
+    })
     .collect();
   own.sort_unstable();
   own
 }
 
 impl Marks {
+  fn elements(&self) -> impl Iterator<Item = &[u64]> {
+    [&self.values, &self.versions, &self.paired, &self.masters, &self.texts]
+      .into_iter()
+      .map(Vec::as_slice)
+  }
+
+  /// Offsets inside the first document, up through its first segment.
+  pub(super) fn inside(&self) -> impl Iterator<Item = &[u64]> {
+    self.elements().chain([self.recovered.as_slice()])
+  }
+
   /// Each of `places` with its room up to the next one of `starts`.
   fn rooms(&self, places: &[u64], starts: &[u64]) -> Vec<Placed> {
     let room = |place: &u64| {
@@ -187,9 +237,15 @@ impl Marks {
       } else {
         self.stopped.saturating_sub(*place).min(whole)
       };
-      (*place, Room { read, whole })
+      (*place, Room { read, whole, before: 0 })
     };
     places.iter().map(room).collect()
+  }
+}
+
+impl Layout {
+  fn first_child(self) -> u64 {
+    self.start.saturating_add(LEAST_MASTER).saturating_add(LEAST_ELEMENT)
   }
 }
 
@@ -197,18 +253,31 @@ impl Bounds {
   /// Those of `marks`, or nothing where an element has no room.
   pub(super) fn of(marks: &Marks) -> Option<Bounds> {
     let behind = &marks.behind[..];
-    let starts = joined(&[&marks.values, &marks.masters, &marks.texts, &marks.recovered, behind]);
+    let starts = joined(marks.inside().chain([behind]));
     let values = marks.rooms(&marks.values, &starts);
+    let versions = marks.rooms(&marks.versions, &starts);
+    let paired = marks.rooms(&marks.paired, &starts);
     // A master holds what stands behind it, but the next element that lacks one starts behind an entry.
-    let around = joined(&[&marks.masters, &marks.recovered, behind]);
+    let around = joined([&marks.masters[..], &marks.recovered, behind]);
     let masters = marks.rooms(&marks.masters, &around);
     let headers = marks.rooms(&marks.masters, &starts);
     let texts = marks.rooms(&marks.texts, &starts);
     let hold = |own: &[Placed], least: u64| own.iter().all(|(_, room)| room.read >= least);
-    let have_room = hold(&values, LEAST_ELEMENT) && hold(&headers, LEAST_ELEMENT) && hold(&texts, LEAST_UNDECODED_TEXT);
+    let have_room = [&values, &versions, &paired, &headers]
+      .into_iter()
+      .all(|own| hold(own, LEAST_ELEMENT))
+      && hold(&texts, LEAST_UNDECODED_TEXT);
     have_room.then(|| Bounds {
       end: marks.end,
+      stopped: if marks.has_a_last { u64::MAX } else { marks.stopped },
       bytes: marks.bytes,
+      last_offsets: marks.elements().filter_map(|own| own.last().copied()).collect(),
+      count: marks
+        .elements()
+        .map(<[u64]>::len)
+        .fold(paired.len(), usize::saturating_add),
+      versions,
+      paired,
       settings: values.iter().take_while(|(_, room)| room.read >= LEAST_SETTING).count(),
       values,
       masters,
@@ -216,23 +285,45 @@ impl Bounds {
     })
   }
 
-  /// How many elements have a room.
-  pub(super) fn count(&self) -> usize {
-    let all = [&self.values, &self.masters, &self.texts];
-    all.iter().map(|own| own.len()).fold(0, usize::saturating_add)
-  }
-
   /// The rooms beside `layout`, or nothing where an element has too few bytes.
   pub(super) fn rooms(&self, layout: Layout) -> Option<Rooms> {
+    // A flag comes after the headers of `Tracks` and `TrackEntry`.
+    let first = layout.first_child();
+    let before = self.versions.partition_point(|(offset, _)| *offset < first);
+    let early = self
+      .values
+      .get(layout.settings)
+      .filter(|(offset, _)| *offset < first)
+      .map(|(offset, room)| room.within(layout.end.saturating_sub(*offset)));
     let rooms = Rooms {
-      values: within(&self.values, layout.settings, layout.end),
-      entries: within(&self.masters, layout.entries, layout.end),
-      texts: within(&self.texts, 0, layout.end),
+      extent: layout.through.saturating_sub(first),
+      reached: self.stopped.saturating_sub(first),
+      read: self.stopped.saturating_sub(layout.start),
+      versions: within(&self.versions, before, layout, first),
+      earlier: before,
+      paired: within(&self.paired, 0, layout, first),
+      values: within(
+        &self.values,
+        layout.settings.saturating_add(usize::from(early.is_some())),
+        layout,
+        first,
+      ),
+      early,
+      entries: within(
+        &self.masters,
+        layout.entries,
+        layout,
+        layout.start.saturating_add(LEAST_MASTER),
+      ),
+      // An Info text can start two bytes earlier than a CodecName.
+      texts: within(&self.texts, 0, layout, layout.start.saturating_add(LEAST_MASTER)),
       is_exact: layout.is_exact,
     };
     let hold = |own: &[Room], least: u64| own.first().is_none_or(|room| room.read >= least);
-    let have_room = hold(&rooms.values, LEAST_ELEMENT)
-      && hold(&rooms.entries, LEAST_ELEMENT)
+    let have_room = early.is_none_or(|room| room.read >= LEAST_ELEMENT)
+      && [&rooms.values, &rooms.entries, &rooms.versions, &rooms.paired]
+        .into_iter()
+        .all(|own| hold(own, LEAST_ELEMENT))
       && hold(&rooms.texts, LEAST_UNDECODED_TEXT);
     have_room.then_some(rooms)
   }
@@ -252,8 +343,7 @@ impl Bounds {
       let own = [LEAST_MASTER, headed];
       own.map(|bytes| place.saturating_add(bytes))
     });
-    let last = [&self.values, &self.masters, &self.texts].map(|own| own.last());
-    let by_the_end = last.into_iter().flatten().flat_map(|(place, _)| {
+    let by_the_end = self.last_offsets.iter().flat_map(|place| {
       let start = |size: &u64| Some(place.saturating_add(*size).saturating_sub(self.bytes?));
       search.sizes.iter().filter_map(start)
     });
@@ -262,6 +352,23 @@ impl Bounds {
     let first = first.max(search.behind(0));
     let own = self.values.iter().flat_map(behind).chain(masters).chain(by_the_end);
     let mut starts: Vec<u64> = own.chain(others).chain([first]).collect();
+    // Earlier warnings can also gain room for the entries which follow them.
+    if let (Some(bytes), Some(tails)) = (self.bytes, search.tails) {
+      let tracks = self
+        .values
+        .iter()
+        .chain(&self.versions)
+        .chain(&self.paired)
+        .chain(&self.masters)
+        .chain(&self.texts);
+      for (place, _) in tracks {
+        starts.extend(
+          tails
+            .iter()
+            .map(|tail| place.saturating_add(*tail).saturating_sub(bytes)),
+        );
+      }
+    }
     starts.retain(|start| (first..=last).contains(start));
     starts.sort_unstable();
     starts.dedup();
@@ -271,7 +378,13 @@ impl Bounds {
   /// The layouts of the warnings by the starts of the segment's data, in their order. Where they take too much work, only
   /// the first one is there with each number of versions that have a warning, and what the others could give is not asked:
   /// it leaves the segment the most room and the most warnings.
-  pub(super) fn layouts(&self, search: Search<'_>) -> Vec<Layout> {
+  pub(super) fn layouts(&self, mut search: Search<'_>) -> Vec<Layout> {
+    if search
+      .tails
+      .is_some_and(|tails| tails.len().saturating_mul(self.count) > MOST_WORK)
+    {
+      search.tails = None;
+    }
     let mut found: Vec<Layout> = Vec::new();
     // The largest rooms of the header's elements but the last one, as many as there are versions.
     let (mut largest, mut passed) = ([0; VERSIONS], 0);
@@ -315,20 +428,26 @@ impl Bounds {
     let header = start.saturating_sub(LEAST_MASTER.saturating_add(search.more));
     let nearest = settings.checked_sub(1).and_then(|place| self.values.get(place));
     let nearest = nearest.map(|(place, room)| room.within(header.saturating_sub(*place)));
-    let rooms = largest.map(|whole| Room { read: whole, whole });
+    let rooms = largest.map(|whole| Room {
+      read: whole,
+      whole,
+      before: 0,
+    });
     let versions = search.open(rooms.into_iter().chain(nearest).collect());
     // The others are of elements of the header that the details do not have.
     let all = widen(search.forbidden.len()).saturating_add(search.missing);
     let others = widen(settings).saturating_sub(all.saturating_sub(versions));
     let has_room = nearest.is_none_or(|room| room.whole >= LEAST_SETTING) && search.behind(others) <= start;
-    (has_a_place && has_room).then(|| Layout {
+    let end = self
+      .bytes
+      .map_or(self.end, |bytes| start.saturating_add(bytes).min(self.end));
+    (has_a_place && has_room).then_some(Layout {
       start,
       versions,
       settings,
       entries: self.masters.partition_point(|(place, _)| *place < child),
-      end: self
-        .bytes
-        .map_or(self.end, |bytes| start.saturating_add(bytes).min(self.end)),
+      end,
+      through: if search.tails.is_some() { end } else { self.end },
       is_exact: true,
     })
   }

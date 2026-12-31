@@ -33,58 +33,77 @@
 //! which one alone had its room, and one that its entry had no size field for.
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
 
 use super::constants::{
-  BEYOND_A_NUMBER, FOUR_OCTETS, LEAST_ELEMENT, LEAST_UNDECODED_TEXT, MASTERS_BESIDE_ENTRIES, MOST_ENTRIES, NUMBERS,
-  ONE_OCTET, THREE_OCTETS, TWO_OCTETS,
+  BEYOND_A_NUMBER, ENTRY_ALTERNATIVES, FOUR_OCTETS, LEAST_ELEMENT, LEAST_UNDECODED_TEXT, MASTERS_BESIDE_ENTRIES,
+  MOST_ENTRIES, NUMBERS, ONE_OCTET, THREE_OCTETS, TWO_OCTETS,
 };
-use super::content::{element, entry, fields, text};
+use super::content::{element, text};
+use super::entries::{Entries, EntryChoice, Required, TrackWarnings};
+use super::matching::{placed, settle, settle_read};
 use super::rooms::{Room, Rooms};
-use super::{LinkedSegment, MatroskaDetails, MatroskaTrackDetails};
+use super::{LinkedSegment, MatroskaDetails};
 use crate::model::UndecodedText;
 use crate::utilities::widen;
 
-/// An entry that lacks identities.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Unidentified {
-  /// The fewest bytes of the entry.
-  bytes: u64,
-  /// How many of those that are numbers it lacks, or none where values cannot tell of all.
-  numbers: u64,
-  /// How many of these are a `TrackUID`.
-  unique: u64,
-  /// The bytes that the entry has more with them, each stored with a length that no number has.
-  growth: u64,
+/// The growth of the entries with one choice of warnings. A bad numeric identity can be
+/// recognized from the header alone. A whole entry must have reached its last flag.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Growth {
+  /// One bit per entry choice, set for the individual length warnings.
+  pub(super) selected: usize,
+  reasons: usize,
+  pub(super) whole: u64,
+  pub(super) read: u64,
+  lengths: u64,
+  flags: u64,
+  versions: u64,
 }
 
-/// The entries that the probe read whole and that lack an identity which nothing but damage explains.
-#[derive(Clone, Debug, Default)]
-pub(super) struct Entries(Vec<Unidentified>);
+#[derive(Clone, Copy, Debug, Default)]
+struct Choice {
+  growth: Growth,
+  masters: u64,
+  omitted: u64,
+  wide: u64,
+  wide_flags: u64,
+}
 
-impl Entries {
-  /// Takes an entry without its `CodecID`.
-  pub(super) fn lack_a_codec(&mut self, track: &MatroskaTrackDetails) {
-    self.0.push(Unidentified {
-      bytes: entry(track),
-      ..Unidentified::default()
-    });
+impl Choice {
+  /// One missing-element warning at the entry, or one diagnostic omission.
+  fn master(mut self, available: u64) -> Self {
+    if self.masters < available {
+      self.masters = self.masters.saturating_add(1);
+    } else {
+      self.omitted = self.omitted.saturating_add(1);
+    }
+    self
   }
 
-  /// Takes one that lacks another identity.
-  pub(super) fn lack_another(&mut self, track: &MatroskaTrackDetails) {
-    let unique = u64::from(track.track_unique_identifier.is_none());
-    let others = [track.track_number.is_none(), track.track_type.is_none()];
-    let others = widen(others.into_iter().filter(|is_missing| *is_missing).count());
-    let lost = [(unique, TWO_OCTETS), (others, ONE_OCTET)];
-    let lost = sum(lost.map(|(count, octets)| count.saturating_mul(element(octets, BEYOND_A_NUMBER))));
-    let bytes = entry(track);
-    self.0.push(Unidentified {
-      bytes,
-      numbers: unique.saturating_add(others),
-      unique,
-      growth: element(ONE_OCTET, fields(track).saturating_add(lost)).saturating_sub(bytes),
-    });
+  /// In a whole entry, each missing flag needs its own length warning even when the
+  /// master already warns of a missing codec. Numeric identities can share the master.
+  fn alternatives(self, entry: &EntryChoice, available: u64) -> [Option<Self>; ENTRY_ALTERNATIVES] {
+    let mut lengths = self;
+    lengths.growth.selected = lengths.growth.selected.saturating_add(1);
+    lengths.growth.whole = lengths.growth.whole.saturating_add(entry.growth);
+    lengths.growth.lengths = lengths.growth.lengths.saturating_add(entry.numbers);
+    lengths.wide = lengths.wide.saturating_add(entry.wide);
+    let Some(cut) = entry.cut else {
+      return [Some(self.master(available)), (entry.numbers > 0).then_some(lengths)];
+    };
+    let mut interrupted = self;
+    lengths.growth.reasons = lengths.growth.reasons.saturating_add(cut.reasons);
+    let growth = &mut interrupted.growth;
+    growth.versions = growth.versions.saturating_add(u64::from(cut.newer));
+    growth.read = growth.read.saturating_add(cut.growth);
+    growth.whole = growth.whole.saturating_add(cut.growth);
+    if entry.bytes > 0 {
+      lengths = lengths.master(available);
+    }
+    lengths.growth.read = lengths.growth.read.saturating_add(entry.growth);
+    lengths.growth.flags = lengths.growth.flags.saturating_add(entry.numbers);
+    lengths.wide_flags = lengths.wide_flags.saturating_add(entry.wide);
+    [Some(interrupted), Some(lengths)]
   }
 }
 
@@ -92,16 +111,19 @@ impl Entries {
 /// details take there.
 #[derive(Debug, Default)]
 pub(super) struct Needs {
-  texts: Vec<u64>,
-  values: Vec<u64>,
+  pub(super) texts: Vec<u64>,
+  pub(super) values: Vec<u64>,
+  pub(super) warnings: TrackWarnings,
+  pub(super) payloads: Vec<u64>,
+  pub(super) entry_reasons: usize,
   /// The longest first.
-  entries: Vec<Unidentified>,
+  pub(super) entries: Vec<EntryChoice>,
   /// How many elements can lack one of theirs and have their bytes in the details.
-  masters: u64,
+  pub(super) masters: u64,
   /// The bytes of the `Info`.
-  information: u64,
+  pub(super) information: u64,
   /// Those of the entries, where the `Tracks` was met.
-  tracks: Option<u64>,
+  pub(super) tracks: Option<u64>,
 }
 
 /// What the segment holds by the details and the warnings.
@@ -117,71 +139,70 @@ fn sum(bytes: impl IntoIterator<Item = u64>) -> u64 {
   bytes.into_iter().fold(0, u64::saturating_add)
 }
 
-/// Gives each of `needs` the smallest of `rooms` that holds it by its `size`, both in their order. Says how many have
-/// none, which are as few as any other choice leaves, and which rooms are left, the largest that any other one leaves.
-pub(super) fn settle(needs: &[u64], rooms: &[Room], size: impl Fn(&Room) -> u64) -> (u64, Vec<Room>) {
-  let mut open = needs.iter().peekable();
-  let is_left = |room: &&Room| open.next_if(|bytes| **bytes <= size(room)).is_none();
-  let left = rooms.iter().filter(is_left).copied().collect();
-  (widen(open.count()), left)
-}
-
-/// Both ways to give `needs`, whose elements were read, their rooms as `settle` does. Where the last of the elements was
-/// not read to its end, its room can be too short for one that was and still hold a number without a value, so that one is
-/// left for such a number in the second way.
-pub(super) fn settle_read(needs: &[u64], rooms: &[Room]) -> Vec<(u64, Vec<Room>)> {
-  let read = |room: &Room| room.read;
-  let mut ways = vec![settle(needs, rooms, read)];
-  let (unread, others): (Vec<Room>, Vec<Room>) = rooms.iter().partition(|room| room.read < room.whole);
-  if !unread.is_empty() {
-    let (open, left) = settle(needs, &others, read);
-    ways.push((open, [left, unread].concat()));
-  }
-  ways
-}
-
 /// How many of `rooms` have so many bytes, by their `size`.
 fn holding(rooms: &[Room], bytes: u64, size: impl Fn(&Room) -> u64) -> u64 {
   widen(rooms.iter().filter(|room| size(room) >= bytes).count())
 }
 
-impl Needs {
-  /// The bytes that the entries have more by the values that tell of what they lack, and how many values those are: the
-  /// fewest bytes with each number of them, where the warnings of `masters` and `spare` omitted ones tell of the other
-  /// entries, and nothing where that never suffices. Each entry has one of these for all that it lacks, or one of
-  /// `values` for each.
-  ///
-  /// So many of the longest entries can have a warning of `masters` or an omitted one as there are of these with that
-  /// room, whichever entries they are. Hence the entries are taken in their order, with how many have one of these and how
-  /// many values, and values of a `TrackUID`, tell of the others.
-  fn growths(&self, masters: &[Room], spare: u64, values: &[Room]) -> Vec<(u64, u64)> {
-    let [numbers, unique] =
-      [ONE_OCTET, TWO_OCTETS].map(|octets| holding(values, element(octets, BEYOND_A_NUMBER), |room| room.whole));
-    if self.entries.len() > MOST_ENTRIES {
-      return self.least_growth(masters, spare, numbers, unique).into_iter().collect();
+/// Give the largest room to the largest element it can hold, leaving the shortest possible list
+/// of the smallest possible elements to explain by another kind of warning or an omission.
+fn unmatched(needs: &[u64], rooms: &[Room]) -> Vec<u64> {
+  let mut available = rooms.iter().rev().peekable();
+  let mut left = Vec::new();
+  for bytes in needs.iter().rev() {
+    if available.next_if(|room| room.read >= *bytes).is_none() {
+      left.push(*bytes);
     }
-    let mut states = HashMap::from([((0_u64, 0_u64, 0_u64), 0_u64)]);
+  }
+  left.reverse();
+  left
+}
+
+impl Needs {
+  /// Each entry has at most two explanations. Try the larger masters first, since every room
+  /// that holds one also holds a shorter entry. Keep both byte counts for the same explanation.
+  pub(super) fn growths(&self, masters: &[Room], spare: u64, values: &[Room], versions: u64) -> Vec<Growth> {
+    let sizes = [ONE_OCTET, TWO_OCTETS].map(|octets| element(octets, BEYOND_A_NUMBER));
+    let [numbers, wide] = sizes.map(|size| holding(values, size, |room| room.whole));
+    if self.entries.len() > MOST_ENTRIES {
+      if self.minimum_reasons(versions.saturating_add(spare)) > widen(self.entry_reasons) {
+        return Vec::new();
+      }
+      return self
+        .least_growth(masters, spare, numbers, wide, versions)
+        .map(|(whole, lengths)| Growth {
+          whole,
+          lengths,
+          versions: versions.min(widen(self.possible_versions())),
+          ..Growth::default()
+        })
+        .into_iter()
+        .collect();
+    }
+    let [read, read_wide] = sizes.map(|size| holding(values, size, |room| room.read));
+    let mut states = vec![Choice::default()];
     for entry in &self.entries {
-      let most = holding(masters, entry.bytes, |room| room.read).saturating_add(spare);
-      let mut next = HashMap::new();
-      for ((warned, told, of_them), growth) in states {
-        let by_one = ((warned.saturating_add(1), told, of_them), growth);
-        let (told, of_them) = (told.saturating_add(entry.numbers), of_them.saturating_add(entry.unique));
-        let by_values = ((warned, told, of_them), growth.saturating_add(entry.growth));
-        let can_be = [warned < most, entry.numbers > 0 && told <= numbers && of_them <= unique];
-        for ((state, growth), _) in [by_one, by_values]
-          .into_iter()
-          .zip(can_be)
-          .filter(|(_, can_be)| *can_be)
-        {
-          let least = next.entry(state).or_insert(growth);
-          *least = growth.min(*least);
+      let available = holding(masters, entry.bytes, |room| room.read);
+      let mut next = Vec::new();
+      for mut choice in states {
+        choice.growth.selected = choice.growth.selected.saturating_mul(ENTRY_ALTERNATIVES);
+        for chosen in choice.alternatives(entry, available).into_iter().flatten() {
+          let growth = chosen.growth;
+          let omitted = chosen.omitted.saturating_add(growth.versions.saturating_sub(versions));
+          if growth.reasons <= self.entry_reasons
+            && omitted <= spare
+            && growth.lengths <= numbers
+            && chosen.wide <= wide
+            && growth.flags <= read
+            && chosen.wide_flags <= read_wide
+          {
+            next.push(chosen);
+          }
         }
       }
       states = next;
     }
-    let growths = states.into_iter().map(|((_, told, _), growth)| (growth, told));
-    growths.collect()
+    states.into_iter().map(|state| state.growth).collect()
   }
 
   /// The least of these where the entries are too many to look at each choice, beside so many values with room for a number
@@ -192,25 +213,59 @@ impl Needs {
   ///
   /// A warning of an entry is the better used the more numbers the entry lacks. So the numbers without one are counted by
   /// the entries that lack so many or more of them and have none.
-  fn least_growth(&self, masters: &[Room], spare: u64, numbers: u64, unique: u64) -> Option<(u64, u64)> {
-    let open = |lacks: &dyn Fn(&Unidentified) -> bool| {
-      let own = self.entries.iter().rev();
-      let lacking = own.filter(|entry| entry.numbers == 0 || lacks(entry));
-      let sizes: Vec<u64> = lacking.map(|entry| entry.bytes).collect();
-      settle(&sizes, masters, |room| room.read).0.saturating_sub(spare)
+  fn least_growth(&self, masters: &[Room], spare: u64, numbers: u64, wide: u64, versions: u64) -> Option<(u64, u64)> {
+    let open = |lacks: &dyn Fn(&EntryChoice) -> bool| {
+      // A damaged entry missing CodecID can take a version instead of a master only
+      // when the cut explains it. Each such substitution consumes one version warning.
+      let mut forced = Vec::new();
+      let mut all = Vec::new();
+      let mut flags = 0_u64;
+      for entry in self.entries.iter().rev() {
+        match entry.cut {
+          Some(cut) if !cut.newer => {}
+          Some(_) if lacks(entry) => flags = flags.saturating_add(1),
+          Some(_) if entry.bytes > 0 => all.push(entry.bytes),
+          None if entry.numbers == 0 || lacks(entry) => {
+            all.push(entry.bytes);
+            forced.push(entry.bytes);
+          }
+          _ => {}
+        }
+      }
+      // Versions can cover only the flexible entries. Check the fixed ones separately.
+      let missing = |sizes: &[u64]| settle(sizes, masters, |room| room.read).0;
+      missing(&all)
+        .saturating_add(flags)
+        .saturating_sub(versions)
+        .max(missing(&forced))
+        .saturating_sub(spare)
     };
     let told = sum((1..=widen(NUMBERS)).map(|least| open(&|entry| entry.numbers >= least)));
-    let suffice = open(&|_| false) == 0 && open(&|entry| entry.unique > 0) <= unique && told <= numbers;
-    suffice.then(|| (told.saturating_mul(element(ONE_OCTET, BEYOND_A_NUMBER)), told))
+    let suffice = open(&|_| false) == 0 && open(&|entry| entry.wide > 0) <= wide && told <= numbers;
+    // Changing a cut to a whole entry also removes its empty elements from the minimum.
+    let empty = sum(self.entries.iter().filter_map(|entry| Some(entry.cut?.empty)));
+    suffice.then(|| {
+      (
+        told
+          .saturating_mul(element(ONE_OCTET, BEYOND_A_NUMBER))
+          .saturating_sub(empty),
+        told,
+      )
+    })
   }
 
   /// Every number of bytes that an element with a warning can need, each once.
   pub(super) fn sizes(&self) -> Vec<u64> {
     let entries = self.entries.iter().map(|entry| entry.bytes);
-    let own = [&self.texts[..], &self.values].concat();
+    let own = self
+      .texts
+      .iter()
+      .chain(&self.values)
+      .copied()
+      .chain(self.warnings.all().map(|warning| warning.bytes));
     let numbers = [ONE_OCTET, TWO_OCTETS].map(|octets| element(octets, BEYOND_A_NUMBER));
     let least = [LEAST_ELEMENT, LEAST_UNDECODED_TEXT];
-    let mut sizes: Vec<u64> = own.into_iter().chain(entries).chain(numbers).chain(least).collect();
+    let mut sizes: Vec<u64> = own.chain(entries).chain(numbers).chain(least).collect();
     sizes.sort_unstable();
     sizes.dedup();
     sizes
@@ -219,25 +274,142 @@ impl Needs {
   /// What it takes to look at each choice for the entries.
   pub(super) fn work(&self) -> usize {
     let entries = u32::try_from(self.entries.len().min(MOST_ENTRIES)).unwrap_or_default();
-    1_usize.checked_shl(entries).unwrap_or(usize::MAX)
+    ENTRY_ALTERNATIVES.saturating_pow(entries)
+  }
+
+  fn possible_versions(&self) -> usize {
+    self
+      .entries
+      .iter()
+      .filter(|entry| entry.cut.is_some_and(|cut| cut.newer))
+      .count()
+  }
+
+  pub(super) fn possible_reasons(&self) -> usize {
+    self
+      .entries
+      .iter()
+      .filter_map(|entry| Some(entry.cut?.reasons))
+      .fold(0, usize::saturating_add)
+  }
+
+  /// Each version warning or omission can excuse one cut. Give those cuts to
+  /// entries needing both reasons first, then to entries needing just one.
+  fn minimum_reasons(&self, cuts: u64) -> u64 {
+    let remaining = |already_counted| {
+      let costs = self.entries.iter().filter_map(|entry| entry.cut);
+      widen(costs.filter(|cut| cut.newer && cut.reasons > already_counted).count()).saturating_sub(cuts)
+    };
+    remaining(0).saturating_add(remaining(1))
+  }
+
+  /// A surviving half of a pair still belongs to the same track. Count the omissions
+  /// required by each code even when too few paired offsets remain to name every flag.
+  fn missing_by_position(&self, rooms: &Rooms) -> u64 {
+    let missing = |single: &[Required], places: &[Room]| {
+      let mut required = [single, &self.warnings.paired].concat();
+      let mut available = [places, &rooms.paired].concat();
+      required.sort_unstable();
+      available.sort_unstable();
+      placed(&required, &available).0
+    };
+    missing(&self.warnings.versions, &rooms.versions).saturating_add(missing(&self.warnings.values, &rooms.values))
   }
 
   /// What the segment holds beside these warnings, or nothing where they do not suffice with so many `omitted` ones.
-  pub(super) fn met_by(&self, rooms: &Rooms, omitted: u64) -> Option<Held> {
-    let ways = settle_read(&self.values, &rooms.values).into_iter();
-    let held = ways.filter_map(|(open, values)| self.beside(rooms, omitted.checked_sub(open)?, &values));
-    held.min_by_key(|held| held.whole)
+  pub(super) fn met_by(&self, rooms: &Rooms, omitted: u64, work: &mut usize) -> Option<Held> {
+    if self.entries.len() <= MOST_ENTRIES
+      && rooms.is_exact
+      && let Ok(result) = self.assigned(rooms, omitted, work)
+    {
+      return result;
+    }
+    // Outside either search bound, retain independent lower bounds on the placements
+    // and counts. No single assignment is required to meet all of them together.
+    // Both warnings of an invalid newer flag identify one element. Where there is no such pair,
+    // at least one warning was omitted. The other can be a single version or value warning.
+    if !self.warnings.paired.is_empty() && self.missing_by_position(rooms) > omitted {
+      return None;
+    }
+    let paired: Vec<_> = self.warnings.paired.iter().map(|need| need.bytes).collect();
+    let remaining = unmatched(&paired, &rooms.paired);
+    let extra = rooms
+      .paired
+      .len()
+      .saturating_sub(paired.len().saturating_sub(remaining.len()));
+    let (open, versions) = placed(&self.warnings.versions, &rooms.versions);
+    let omitted = omitted
+      .checked_sub(open)?
+      .checked_sub(placed(&self.warnings.paired, &rooms.paired).0)?;
+    // Reserve room for empty FlagEnabled elements when a cut is possible. If a surviving
+    // half-pair competes for the same room, try both uses of that version warning.
+    let bounded = self.entries.len() > MOST_ENTRIES;
+    let reserve = if bounded {
+      0
+    } else {
+      versions.len().min(self.possible_versions())
+    };
+    let first = if remaining.is_empty() { reserve } else { 0 };
+    // Only Info can supply a value before the first possible TrackEntry child.
+    let early = rooms
+      .early
+      .and_then(|room| self.values.partition_point(|bytes| *bytes <= room.read).checked_sub(1));
+    let others = widen(extra)
+      .saturating_add(widen(rooms.earlier))
+      .saturating_add(u64::from(rooms.early.is_some() && early.is_none()));
+    let information = self
+      .values
+      .iter()
+      .enumerate()
+      .filter_map(|(index, bytes)| (Some(index) != early).then_some(*bytes));
+    let ways = (first..=reserve).filter_map(|reserved| {
+      let single = unmatched(&remaining, versions.get(reserved..)?);
+      let used = remaining.len().saturating_sub(single.len());
+      let left = widen(versions.len().saturating_sub(used));
+      let shared = if bounded { widen(used) } else { 0 };
+      let mut values = self.warnings.values.clone();
+      let other = information.clone().chain(single);
+      values.extend(other.map(|bytes| Required { bytes, before: 0 }));
+      values.sort_unstable();
+      settle_read(&values, &rooms.values)
+        .into_iter()
+        .filter_map(|(open, values)| self.beside(rooms, omitted.checked_sub(open)?, &values, (left, shared), others))
+        .min_by_key(|held| held.whole)
+    });
+    ways.min_by_key(|held| held.whole)
   }
 
-  /// That beside the `values` of nothing that the details have.
-  fn beside(&self, rooms: &Rooms, omitted: u64, values: &[Room]) -> Option<Held> {
-    let (undecoded, texts) = settle(&self.texts, &rooms.texts, |room| room.read);
+  /// Count each surplus warning once. The bytes of a version used for an empty flag
+  /// are already included in the entry on the cut side of the choice.
+  fn beside(
+    &self,
+    rooms: &Rooms,
+    omitted: u64,
+    values: &[Room],
+    (versions, shared): (u64, u64),
+    extra: u64,
+  ) -> Option<Held> {
+    let mut required = self.warnings.texts.clone();
+    for text in &mut required {
+      text.before = text.before.saturating_add(LEAST_ELEMENT);
+    }
+    required.extend(self.texts.iter().map(|&bytes| Required { bytes, before: 0 }));
+    required.sort_unstable();
+    let (undecoded, texts) = placed(&required, &rooms.texts);
     let spare = omitted.checked_sub(undecoded)?;
-    let growths = self.growths(&rooms.entries, spare, values);
-    let masters = widen(rooms.entries.len()).saturating_sub(self.masters);
+    // Beyond the choice bound, a surviving value can free a version for a cut. Only
+    // as many versions as there are spare value warnings can change hands.
+    let possible = versions.saturating_add(shared.min(widen(values.len())));
+    let growths = self.growths(&rooms.entries, spare, values, possible);
+    let masters = widen(rooms.entries.len())
+      .saturating_sub(self.masters)
+      .saturating_add(extra);
     let texts = widen(texts.len()).saturating_mul(LEAST_UNDECODED_TEXT);
-    let held = |growth: u64, told: u64| {
-      let others = masters.saturating_add(widen(values.len()).saturating_sub(told));
+    let held = |growth: u64, told: u64, used: u64| {
+      let exchanged = used.saturating_sub(versions).min(shared);
+      let others = masters
+        .saturating_add(widen(values.len()).saturating_sub(told).saturating_sub(exchanged))
+        .saturating_add(versions.saturating_sub(used));
       let others = others.saturating_mul(LEAST_ELEMENT).saturating_add(texts);
       let entries = self.tracks.map(|entries| entries.saturating_add(growth));
       let tracks = entries.map_or(0, |entries| element(FOUR_OCTETS, entries));
@@ -249,16 +421,28 @@ impl Needs {
         of_the_details
       }
     };
-    let whole = growths.into_iter().map(|(growth, told)| held(growth, told)).min()?;
-    Some(Held {
-      whole: if rooms.is_exact { whole } else { held(0, 0) },
-      read: held(0, 0),
-    })
+    growths
+      .into_iter()
+      .map(|growth| {
+        if !rooms.is_exact {
+          let minimum = held(0, 0, 0);
+          return Held {
+            whole: minimum,
+            read: minimum,
+          };
+        }
+        Held {
+          whole: held(growth.whole, growth.lengths, growth.versions),
+          read: held(growth.read, growth.flags, growth.versions),
+        }
+      })
+      .filter(|held| held.read <= rooms.read)
+      .min_by_key(|held| held.whole)
   }
 }
 
 impl MatroskaDetails {
-  /// The bytes of each text that the details keep undecoded.
+  /// Undecoded Info texts. Each `CodecName` stays with its own entry.
   fn undecoded_texts(&self) -> impl Iterator<Item = u64> {
     let of = |octets: u64, own: Option<&UndecodedText>| own.map(|own| text(octets, None, Some(own)));
     let links = [self.previous_segment(), self.next_segment()].into_iter().flatten();
@@ -268,8 +452,7 @@ impl MatroskaDetails {
       of(TWO_OCTETS, self.undecoded_writing_application()),
     ];
     let of_the_links = links.map(LinkedSegment::undecoded_filename);
-    let of_the_tracks = self.tracks().iter().map(MatroskaTrackDetails::undecoded_codec_name);
-    let of_three_octets = of_the_links.chain(of_the_tracks).map(move |own| of(THREE_OCTETS, own));
+    let of_three_octets = of_the_links.map(move |own| of(THREE_OCTETS, own));
     of_the_segment.into_iter().chain(of_three_octets).flatten()
   }
 
@@ -277,14 +460,24 @@ impl MatroskaDetails {
   pub(super) fn needs(&self, entries: Option<Entries>) -> Needs {
     let (mut texts, mut values): (Vec<u64>, Vec<u64>) =
       (self.undecoded_texts().collect(), self.forbidden_values().collect());
+    let tracks = entries.as_ref().map(|own| own.track_bytes);
+    let Entries {
+      choices: mut entries,
+      mut warnings,
+      payloads,
+      ..
+    } = entries.unwrap_or_default();
+    warnings.versions.sort_unstable();
+    warnings.paired.sort_unstable();
     texts.sort_unstable();
     values.sort_unstable();
-    let tracks = entries.as_ref().map(|_| sum(self.tracks().iter().map(entry)));
-    let Entries(mut entries) = entries.unwrap_or_default();
     entries.sort_unstable_by_key(|own| Reverse(own.bytes));
     Needs {
+      payloads,
+      entry_reasons: 0,
       texts,
       values,
+      warnings,
       entries,
       masters: widen(self.tracks().len()).saturating_add(MASTERS_BESIDE_ENTRIES),
       information: self.information(),
@@ -297,7 +490,16 @@ impl MatroskaDetails {
 mod tests {
   use std::cmp::Reverse;
 
-  use super::{Needs, Room, Unidentified, settle};
+  use super::super::entries::Cut;
+  use super::{EntryChoice, Needs, Room, settle};
+
+  fn growths(needs: &Needs, masters: &[Room], spare: u64, values: &[Room], versions: u64) -> Vec<(u64, u64)> {
+    needs
+      .growths(masters, spare, values, versions)
+      .into_iter()
+      .map(|growth| (growth.whole, growth.lengths))
+      .collect()
+  }
 
   fn rooms(all: &[u64]) -> Vec<Room> {
     let mut all: Vec<u64> = all.to_vec();
@@ -307,6 +509,7 @@ mod tests {
       .map(|bytes| Room {
         read: bytes,
         whole: bytes,
+        before: 0,
       })
       .collect()
   }
@@ -348,7 +551,7 @@ mod tests {
   }
 
   /// The least growth over every choice of who has a warning of an entry, an omitted one, or values.
-  fn searched(entries: &[Unidentified], masters: &[Room], spare: u64, values: &[Room]) -> Vec<(u64, u64)> {
+  fn searched(entries: &[EntryChoice], masters: &[Room], spare: u64, values: &[Room]) -> Vec<(u64, u64)> {
     let mut least = std::collections::BTreeMap::new();
     for bits in 0..1_usize << entries.len() {
       let has_values = |place: &usize| bits & (1 << place) != 0;
@@ -359,7 +562,7 @@ mod tests {
       let sizes: Vec<u64> = warned.iter().map(|place| entries[*place].bytes).collect();
       let numbers = told.iter().flat_map(|place| {
         let own = entries[*place];
-        (0..own.numbers).map(move |index| if index < own.unique { 12 } else { 11 })
+        (0..own.numbers).map(move |index| if index < own.wide { 12 } else { 11 })
       });
       if fewest(&sizes, masters) as u64 <= spare && fewest(&numbers.collect::<Vec<_>>(), values) == 0 {
         let growth = told.iter().map(|place| entries[*place].growth).sum::<u64>();
@@ -391,15 +594,17 @@ mod tests {
       (20, 1, 1, 13),
       (30, 2, 0, 22),
     ];
-    let kinds = kinds.map(|(bytes, numbers, unique, growth)| Unidentified {
+    let kinds = kinds.map(|(bytes, numbers, wide, growth)| EntryChoice {
+      before: 0,
       bytes,
       numbers,
-      unique,
+      wide,
       growth,
+      cut: None,
     });
     let mut found = [0, 0];
     for chosen in 0..6_usize.pow(3) {
-      let mut entries: Vec<Unidentified> = [chosen % 6, chosen / 6 % 6, chosen / 36].map(|own| kinds[own]).to_vec();
+      let mut entries: Vec<EntryChoice> = [chosen % 6, chosen / 6 % 6, chosen / 36].map(|own| kinds[own]).to_vec();
       entries.sort_unstable_by_key(|own| Reverse(own.bytes));
       let needs = Needs {
         entries: entries.clone(),
@@ -409,12 +614,12 @@ mod tests {
         for values in [&[][..], &[11], &[12, 12], &[10, 11, 12], &[11, 11, 12, 40]] {
           let (masters, values) = (rooms(masters), rooms(values));
           for spare in 0..2 {
-            let own = least(needs.growths(&masters, spare, &values));
+            let own = least(growths(&needs, &masters, spare, &values, 0));
             let expected = searched(&entries, &masters, spare, &values);
             assert_eq!(own, expected, "{entries:?} {masters:?} {spare} {values:?}");
             // What is asked of too many entries is what every choice has.
-            let [numbers, unique] = [11, 12].map(|bytes| super::holding(&values, bytes, |room| room.whole));
-            let bound = needs.least_growth(&masters, spare, numbers, unique);
+            let [numbers, wide] = [11, 12].map(|bytes| super::holding(&values, bytes, |room| room.whole));
+            let bound = needs.least_growth(&masters, spare, numbers, wide, 0);
             for (growth, count) in &expected {
               assert!(
                 bound.is_some_and(|own| own.0 <= *growth && own.1 <= *count),
@@ -432,34 +637,38 @@ mod tests {
   /// Many entries are held to less than each choice asks for.
   #[test]
   fn many_entries_are_never_held_to_more() {
-    let entry = Unidentified {
+    let entry = EntryChoice {
+      before: 0,
       bytes: 9,
       numbers: 1,
-      unique: 1,
+      wide: 1,
       growth: 12,
+      cut: None,
     };
     let needs = Needs {
       entries: vec![entry; super::MOST_ENTRIES + 1],
       ..Needs::default()
     };
     let all = widened(needs.entries.len());
-    assert_eq!(needs.growths(&[], all, &[]), [(0, 0)]);
-    assert_eq!(needs.growths(&[], all - 1, &rooms(&[12])), [(11, 1)]);
-    assert_eq!(needs.growths(&[], all - 1, &[]), []);
-    assert_eq!(needs.growths(&rooms(&[8]), all - 1, &[]), []);
-    assert_eq!(needs.growths(&rooms(&[9]), all - 1, &[]), [(0, 0)]);
+    assert_eq!(growths(&needs, &[], all, &[], 0), [(0, 0)]);
+    assert_eq!(growths(&needs, &[], all - 1, &rooms(&[12]), 0), [(11, 1)]);
+    assert_eq!(growths(&needs, &[], all - 1, &[], 0), []);
+    assert_eq!(growths(&needs, &rooms(&[8]), all - 1, &[], 0), []);
+    assert_eq!(growths(&needs, &rooms(&[9]), all - 1, &[], 0), [(0, 0)]);
   }
 
   /// Many entries have a warning for each number that they lack too, and no value tells of a missing `CodecID`.
   #[test]
   fn many_entries_need_a_warning_of_each_kind() {
-    let own = |bytes, numbers, unique| Unidentified {
+    let own = |bytes, numbers, wide| EntryChoice {
+      before: 0,
       bytes,
       numbers,
-      unique,
-      growth: 11 * numbers + unique,
+      wide,
+      growth: 11 * numbers + wide,
+      cut: None,
     };
-    let of = |own: &[Unidentified]| {
+    let of = |own: &[EntryChoice]| {
       let mut entries = own.repeat(6);
       entries.sort_unstable_by_key(|own| Reverse(own.bytes));
       Needs {
@@ -469,23 +678,65 @@ mod tests {
     };
     let many = |bytes: u64, count: usize| rooms(&vec![bytes; count]);
     let codecs = of(&[own(9, 0, 0); 2]);
-    assert_eq!(codecs.growths(&[], 0, &many(40, 40)), []);
-    assert_eq!(codecs.growths(&many(9, 11), 0, &many(40, 40)), []);
-    assert_eq!(codecs.growths(&many(9, 11), 1, &[]), [(0, 0)]);
+    assert_eq!(growths(&codecs, &[], 0, &many(40, 40), 0), []);
+    assert_eq!(growths(&codecs, &many(9, 11), 0, &many(40, 40), 0), []);
+    assert_eq!(growths(&codecs, &many(9, 11), 1, &[], 0), [(0, 0)]);
     let numbers = of(&[own(12, 2, 0), own(9, 1, 1)]);
-    assert_eq!(numbers.growths(&[], 0, &many(12, 17)), []);
-    assert_eq!(numbers.growths(&[], 0, &many(12, 18)), [(198, 18)]);
+    assert_eq!(growths(&numbers, &[], 0, &many(12, 17), 0), []);
+    assert_eq!(growths(&numbers, &[], 0, &many(12, 18), 0), [(198, 18)]);
     // A `TrackUID` takes a byte more than the others.
-    assert_eq!(numbers.growths(&[], 0, &many(11, 18)), []);
+    assert_eq!(growths(&numbers, &[], 0, &many(11, 18), 0), []);
     // A warning of an entry tells of both of its numbers, where the entry fits.
-    assert_eq!(numbers.growths(&many(12, 6), 0, &many(12, 6)), [(66, 6)]);
-    assert_eq!(numbers.growths(&many(9, 6), 0, &many(12, 11)), []);
-    assert_eq!(numbers.growths(&many(9, 6), 0, &many(12, 12)), [(132, 12)]);
+    assert_eq!(growths(&numbers, &many(12, 6), 0, &many(12, 6), 0), [(66, 6)]);
+    assert_eq!(growths(&numbers, &many(9, 6), 0, &many(12, 11), 0), []);
+    assert_eq!(growths(&numbers, &many(9, 6), 0, &many(12, 12), 0), [(132, 12)]);
     // One of them has no `CodecID`, which takes the warning.
     let both = of(&[own(9, 0, 0), own(9, 3, 1)]);
-    assert_eq!(both.growths(&many(9, 6), 0, &many(12, 17)), []);
-    assert_eq!(both.growths(&many(9, 6), 0, &many(12, 18)), [(198, 18)]);
-    assert_eq!(both.growths(&many(9, 5), 0, &many(12, 40)), []);
+    assert_eq!(growths(&both, &many(9, 6), 0, &many(12, 17), 0), []);
+    assert_eq!(growths(&both, &many(9, 6), 0, &many(12, 18), 0), [(198, 18)]);
+    assert_eq!(growths(&both, &many(9, 5), 0, &many(12, 40), 0), []);
+  }
+
+  #[test]
+  fn an_uncertain_entry_uses_one_version_or_all_its_length_warnings() {
+    let choice = EntryChoice {
+      before: 0,
+      bytes: 0,
+      cut: Some(Cut {
+        reasons: 0,
+        newer: true,
+        empty: 4,
+        growth: 0,
+      }),
+      numbers: 2,
+      wide: 1,
+      growth: 19,
+    };
+    for count in [1, super::MOST_ENTRIES, super::MOST_ENTRIES + 1] {
+      let mut needs = Needs {
+        entries: vec![choice; count],
+        ..Needs::default()
+      };
+      let open = widened(count - 1);
+      for (versions, omitted) in [(open, 0), (0, open)] {
+        let accepts = |values: &[u64]| !growths(&needs, &[], omitted, &rooms(values), versions).is_empty();
+        assert!(accepts(&[11, 12]));
+        assert!(!accepts(&[12]));
+        assert!(!accepts(&[11, 11]));
+        assert_eq!(growths(&needs, &rooms(&[40]), omitted, &[], versions), []);
+      }
+      // An omitted warning spent on a cut cannot also explain the missing CodecID of another entry.
+      needs.entries.insert(
+        0,
+        EntryChoice {
+          bytes: 9,
+          ..EntryChoice::default()
+        },
+      );
+      assert_eq!(growths(&needs, &[], 1, &[], open), []);
+      assert_eq!(growths(&needs, &rooms(&[9]), 1, &[], open), [(0, 0)]);
+      assert_ne!(growths(&needs, &[], 1, &rooms(&[11, 12]), open), []);
+    }
   }
 
   fn widened(count: usize) -> u64 {

@@ -24,10 +24,9 @@
 pub(crate) struct Lacking {
   /// The streams that lack an identity, each for a reason that names it: damage or a limit of the storage.
   pub(crate) streams: usize,
-  /// Those that store one with a value that it cannot have, each for a reason of damage which names it.
-  pub(crate) damaged: usize,
-  /// Those whose protection an unread structure left open, each for a reason of that kind which names it.
-  pub(crate) unread: usize,
+  /// Stream-specific reasons for damage and for unread structures that leave protection open.
+  /// A stream can need both. Neither can share a reason that names a storage limit.
+  pub(crate) entry_reasons: usize,
   /// What else is missing, each for a reason that names no stream.
   pub(crate) beyond: Vec<Missing>,
   /// Whether the timing lacks a quantity, for a reason of its own which names a limit of the storage.

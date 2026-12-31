@@ -21,7 +21,7 @@ use super::checksum::Verdict;
 use super::constants::CHECKSUM_LENGTH;
 use super::header::Damage;
 use super::open::Seen;
-use crate::containers::matroska::schema::{Condition, Definition, Entry, Standing, children, find};
+use crate::containers::matroska::schema::{Condition, DefaultValue, Definition, Entry, Standing, children, find};
 use crate::utilities::widen;
 
 /// What comes next.
@@ -145,6 +145,19 @@ pub(crate) struct Closed {
 }
 
 impl Closed {
+  /// Mandatory unsigned defaults also describe earlier versions (RFC 8794 sections 11.1.19 and 15.1).
+  /// An element of an impossible length was met, not omitted.
+  pub(in crate::containers::matroska) fn unsigned_defaults(&self) -> impl Iterator<Item = (u32, u64)> {
+    children(self.identifier).filter_map(|child| {
+      let definition = child.definition;
+      let DefaultValue::Unsigned(value) = definition.default? else {
+        return None;
+      };
+      (self.is_whole && definition.is_mandatory() && self.seen.count(child.place) == 0)
+        .then_some((definition.identifier, value))
+    })
+  }
+
   /// The mandatory children that it lacks and that have no default, in a document of `version`, each of which "MUST be
   /// present" (RFC 8794, section 11.1.19), those among them that another child makes mandatory. One that was not walked
   /// whole lacks none that is known.

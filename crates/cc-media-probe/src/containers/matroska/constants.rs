@@ -20,8 +20,8 @@
 use super::schema::constants::{ATTACHMENTS, CUES, SEEK_HEAD};
 use crate::completeness::Part;
 use crate::constants::{
-  AUDIO_TRACK, BEYOND_EXACT_RANGE_CODE, INCOMPLETE_HEADER_CODE, MISSING_ELEMENT_CODE, REPEATED_SEGMENT_CODE,
-  SEEK_RECOVERY_CODE, SUBTITLE_TRACK, TRAILING_DATA_CODE, VIDEO_TRACK,
+  AUDIO_TRACK, BEYOND_EXACT_RANGE_CODE, ELEMENT_VERSION_CODE, INCOMPLETE_HEADER_CODE, MISSING_ELEMENT_CODE,
+  REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE, SUBTITLE_TRACK, TRAILING_DATA_CODE, VIDEO_TRACK,
 };
 
 /// Code for the unused candidates in detection rank (API section 5.1).
@@ -129,10 +129,8 @@ pub(super) const CHECKSUM_NOTICE: (&str, &str) = (
 /// A size exceeds `EBMLMaxSizeLength`.
 pub(super) const OVERSIZED_NOTICE: (&str, &str) = ("matroska.long_size", "a size exceeds EBMLMaxSizeLength");
 /// The document version does not allow this element.
-pub(super) const VERSION_NOTICE: (&str, &str) = (
-  "matroska.element_version",
-  "the document version does not allow this element",
-);
+pub(super) const VERSION_NOTICE: (&str, &str) =
+  (ELEMENT_VERSION_CODE, "the document version does not allow this element");
 /// The document uses an element, a codec or a track type outside the WebM profile.
 pub(super) const PROFILE_NOTICE: (&str, &str) = (
   "matroska.webm_profile",

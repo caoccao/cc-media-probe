@@ -150,10 +150,14 @@ fn the_warnings_have_one_layout() {
     warnings[number]["offset"] = json!(other);
     reads_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))])
   };
-  // The version has 9 bytes to the start of the data at the least, and a value of the segment 5 from it.
+  // The version precedes the data by at least 9 bytes. TrackNumber follows the
+  // Tracks and TrackEntry headers, which take at least 7 bytes together. Its
+  // two bytes also precede two more entries of 20 bytes each.
   for own in (5..bytes.len() - 2).step_by(3) {
     for other in 5..bytes.len() - 2 {
-      let suits = |setting: usize, value: usize| starts.clone().any(|start| setting + 9 <= start && start + 5 <= value);
+      let suits = |setting: usize, value: usize| {
+        value + 42 <= bytes.len() && starts.clone().any(|start| setting + 9 <= start && start + 7 <= value)
+      };
       assert_eq!(
         read(own, other),
         suits(own, other) || suits(other, own),

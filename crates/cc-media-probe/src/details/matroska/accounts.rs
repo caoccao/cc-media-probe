@@ -53,6 +53,10 @@ pub(super) enum Length {
 /// One way in which an input can have given a report.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Account {
+  /// The stream whose storage limit ended discovery, if any.
+  pub(super) storage_cut: Option<usize>,
+  /// Discovery reasons required by the chosen interpretation of uncertain entries.
+  pub(super) entry_reasons: usize,
   pub(super) length: Length,
   /// Whether damage hid the versions of the document type that the report lacks, rather than lengths of theirs that no
   /// number has, of each of which a warning tells.
@@ -120,7 +124,7 @@ impl MatroskaDetails {
   fn is_cut_beside(&self, warnings: &Warnings, untold: Untold, timing: &Timing, report: &MediaReport) -> Option<bool> {
     let end = warnings.places.as_ref()?.end;
     // The next element of the top level ends a segment of unknown size, or the input does.
-    let can_have_ended = self.ends_in_the_segment(report).next().is_none() && !warnings.trail;
+    let can_have_ended = !warnings.storage_cut && self.ends_in_the_segment(report).next().is_none() && !warnings.trail;
     let unknown = can_have_ended.then_some(SizeField::UNKNOWN);
     if let Some(bytes) = timing.size.bytes() {
       let ends_at = |field: SizeField| self.first_start(warnings, untold, field)?.place.checked_add(bytes);
@@ -170,6 +174,34 @@ impl MatroskaDetails {
     }
   }
 
+  /// Find the fewest additional reasons that let the inventory fit. A
+  /// larger allowance preserves each cheaper interpretation. Search by
+  /// halves because the reason count can exceed the entry choice bound.
+  fn least_reasons(
+    &self,
+    warnings: &mut Warnings,
+    untold: Untold,
+    timing: &Timing,
+    report: &MediaReport,
+    require_complete: bool,
+  ) -> Option<(usize, bool)> {
+    let mut lower = 0_usize;
+    let mut upper = warnings.needs.possible_reasons().checked_add(1)?;
+    let mut found = None;
+    while lower < upper {
+      let count = lower.midpoint(upper);
+      warnings.needs.entry_reasons = count;
+      match self.is_cut_beside(warnings, untold, timing, report) {
+        Some(is_cut) if !require_complete || !is_cut => {
+          found = Some((count, is_cut));
+          upper = count;
+        }
+        _ => lower = count.saturating_add(1),
+      }
+    }
+    found
+  }
+
   /// Every account that the warnings of `report`, whose timing this is, and its other parts leave open, where its source
   /// `failed_at` that offset, if it did.
   fn accounts(&self, timing: &Timing, report: &MediaReport, failed_at: Option<u64>) -> Vec<Account> {
@@ -184,27 +216,45 @@ impl MatroskaDetails {
     for (length, others) in self.lengths(report) {
       let trails = length == Length::Trailing && others > 0;
       for hides_a_segment in self.hidden_segments(trails || has_trailing_data(report), report) {
-        let behind = Behind {
-          trails,
-          hides_a_segment: *hides_a_segment,
-          failed_at,
-        };
-        let warnings = self.warnings(timing, behind, report);
-        // The storage alone keeps one from the details instead.
-        let others = others.saturating_add(u64::from(*hides_a_segment && is_stored));
-        for (versions, has_a_damaged_header) in &versions {
-          let untold = Untold {
-            versions: *versions,
-            others,
-          };
-          // The first start leaves the segment the most room, and what the warnings are of there suffices.
-          let is_cut = self.is_cut_beside(&warnings, untold, timing, report);
-          accounts.extend(is_cut.map(|is_cut| Account {
-            length,
-            has_a_damaged_header: *has_a_damaged_header,
-            is_cut,
+        let interruption = self.possible_storage_cut(report);
+        for storage_cut in std::iter::once(None).chain(interruption.map(Some)) {
+          if storage_cut.is_some() && (*hides_a_segment || length == Length::Trailing) {
+            continue;
+          }
+          let behind = Behind {
+            storage_cut,
+            trails,
             hides_a_segment: *hides_a_segment,
-          }));
+            failed_at,
+          };
+          let mut warnings = self.warnings(timing, behind, report);
+          // The storage alone keeps one from the details instead.
+          let others = others.saturating_add(u64::from(*hides_a_segment && is_stored));
+          for (versions, has_a_damaged_header) in &versions {
+            let untold = Untold {
+              versions: *versions,
+              others,
+            };
+            // A complete input can save a truncation reason even if its
+            // entries need more reasons than the cheapest interpretation.
+            for complete in [false, true] {
+              let Some((entry_reasons, is_cut)) = self.least_reasons(&mut warnings, untold, timing, report, complete)
+              else {
+                break;
+              };
+              accounts.push(Account {
+                storage_cut,
+                entry_reasons,
+                length,
+                has_a_damaged_header: *has_a_damaged_header,
+                is_cut,
+                hides_a_segment: *hides_a_segment,
+              });
+              if !is_cut {
+                break;
+              }
+            }
+          }
         }
       }
     }
@@ -222,20 +272,28 @@ impl MatroskaDetails {
   /// plan revisions 319 and 320).
   pub(in crate::details) fn failed_at(&self, offset: u64, report: &MediaReport) -> bool {
     let timing = self.timing(report);
-    timing.is_some_and(|timing| !self.accounts(&timing, report, Some(offset)).is_empty())
+    timing.is_some_and(|timing| {
+      self
+        .accounts(&timing, report, Some(offset))
+        .into_iter()
+        .any(|account| self.reason_count(&timing, account, report) <= report.completeness().record().omitted_reasons())
+    })
   }
 
   /// The account of `report` that needs the fewest reasons which it omitted, or nothing where no input gives it.
   pub(super) fn account(&self, timing: &Timing, report: &MediaReport) -> Option<Account> {
     let accounts = self.accounts(timing, report, None);
-    accounts.into_iter().min_by_key(|account| {
-      let account = *account;
-      let stated = Stated {
-        reasons: self.untold_by(account, report),
-        lacking: self.lacks(timing, account, report),
-        ..Stated::default()
-      };
-      omitted_at_least(report.completeness(), &stated)
-    })
+    accounts
+      .into_iter()
+      .min_by_key(|account| self.reason_count(timing, *account, report))
+  }
+
+  fn reason_count(&self, timing: &Timing, account: Account, report: &MediaReport) -> u64 {
+    let stated = Stated {
+      reasons: self.untold_by(account, report),
+      lacking: self.lacks(timing, account, report),
+      ..Stated::default()
+    };
+    omitted_at_least(report.completeness(), &stated)
   }
 }

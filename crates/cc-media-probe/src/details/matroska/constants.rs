@@ -72,8 +72,8 @@ pub(super) const SIZE_BITS: u32 = 7;
 pub(super) const BEYOND_THE_LARGEST_SIZE: u64 = 2;
 /// The fewest bytes that no unsigned integer has (RFC 8794 section 7.2).
 pub(super) const BEYOND_A_NUMBER: u64 = 9;
-/// The identities of an entry that are numbers: the `TrackNumber`, the `TrackUID` and the `TrackType` (RFC 9559 section
-/// 5.1.4.1).
+/// At most three numeric identities or three mandatory flags beside `FlagEnabled` can need individual
+/// length warnings in one choice (RFC 9559 section 5.1.4.1).
 pub(super) const NUMBERS: usize = 3;
 /// How many sizes of a segment one behind the other hold one that shares no factor with the duration but two, which
 /// gives the largest parts of a rate. The numerator of a duration is the product of numbers of 53 and of 64 bits and of
@@ -90,8 +90,10 @@ pub(super) const LEAST_UNDECODED_TEXT: u64 = 4;
 pub(super) const VERSIONS: usize = 2;
 /// The most steps for the starts of a segment that suit its warnings. Beyond that not each of them is looked at.
 pub(super) const MOST_WORK: usize = 1 << 20;
-/// The most entries that lack an identity for which each choice of their warnings is looked at.
+/// The most entries for which each choice of identity and flag warnings is examined.
 pub(super) const MOST_ENTRIES: usize = 10;
+/// An entry can account for its missing fields in at most two ways (JSON guide section 8).
+pub(super) const ENTRY_ALTERNATIVES: usize = 2;
 /// The elements around the entries that can lack one of theirs: the `Info` and the `Tracks` (RFC 9559 section 5.1).
 pub(super) const MASTERS_BESIDE_ENTRIES: u64 = 2;
 /// The fewest bytes of an EBML header, a `Segment`, an `Info` or a `Tracks`: an ID of 4 and a size of one (RFC 8794

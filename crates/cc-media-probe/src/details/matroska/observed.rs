@@ -82,10 +82,12 @@ impl MatroskaDetails {
     };
     let is_followed = hides_a_segment || self.has_another_segment(diagnostics);
     let warnings = Warnings {
+      storage_cut: false,
       places: Places::of(diagnostics, &extent),
       omitted: record.omitted_diagnostics(),
       needs: self.needs(None),
       sizes: Vec::new(),
+      tails: None,
       bytes: None,
       trail: trails(diagnostics) && !is_followed,
       has_ended: is_followed,

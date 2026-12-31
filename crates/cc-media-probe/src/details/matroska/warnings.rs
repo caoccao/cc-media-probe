@@ -27,7 +27,7 @@
 //! discovery instead, so they take what the others leave. Which warning can be of what is in `needs`.
 
 use super::MatroskaDetails;
-use super::constants::{LEAST_MASTER, LONGEST_SIZE};
+use super::constants::{LEAST_MASTER, LONGEST_SIZE, MOST_WORK};
 use super::content::largest_size;
 use super::discovery::trails;
 use super::needs::Needs;
@@ -40,6 +40,7 @@ use crate::utilities::widen;
 
 /// The diagnostics that stand beside the details, and what else of their report bears on them.
 pub(super) struct Warnings {
+  pub(super) storage_cut: bool,
   /// Where those stand that are kept, or nothing where no input has them there.
   pub(super) places: Option<Places>,
   pub(super) omitted: u64,
@@ -47,6 +48,8 @@ pub(super) struct Warnings {
   pub(super) needs: Needs,
   /// The bytes that these can need.
   pub(super) sizes: Vec<u64>,
+  /// Each possible size of a track element together with all later entries.
+  pub(super) tails: Option<Vec<u64>>,
   /// The bytes of the first segment's data, where they are known.
   pub(super) bytes: Option<u64>,
   /// Whether nothing but data that start no document stands behind the first segment. They end none of unknown size.
@@ -99,6 +102,7 @@ impl SizeField {
 /// What a report says elsewhere, or an account of it, that bears on where its warnings stand.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Behind {
+  pub(super) storage_cut: Option<usize>,
   /// Whether trailing data have an omitted warning.
   pub(super) trails: bool,
   /// Whether another segment stands nowhere in the report.
@@ -148,12 +152,14 @@ impl MatroskaDetails {
       }),
       ..self.extent(self.contents())
     };
-    let needs = self.needs(Some(self.entries_to_warn_of(report)));
+    let needs = self.needs(Some(self.entries_to_warn_of(report, behind.storage_cut)));
     let trail = behind.trails || trails(report.diagnostics());
     Warnings {
+      storage_cut: behind.storage_cut.is_some(),
       places: Places::of(report.diagnostics(), &extent),
       omitted: report.completeness().record().omitted_diagnostics(),
       sizes: needs.sizes(),
+      tails: extent.bytes.and_then(|_| needs.tails()),
       needs,
       bytes: timing.size.bytes(),
       trail: trail && !behind.hides_a_segment && !self.has_another_segment(report.diagnostics()),
@@ -190,11 +196,13 @@ impl MatroskaDetails {
       forbidden: &forbidden,
       missing: untold.versions,
       sizes: &warnings.sizes,
+      tails: warnings.tails.as_deref(),
       work: places.count().saturating_add(warnings.needs.work()),
     };
+    let mut work = MOST_WORK;
     places.layouts(search).into_iter().find_map(|layout| {
       let omitted = omitted.checked_sub(layout.versions)?;
-      let held = warnings.needs.met_by(&places.rooms(layout)?, omitted)?;
+      let held = warnings.needs.met_by(&places.rooms(layout)?, omitted, &mut work)?;
       let place = layout.start;
       let bytes = held.whole.max(places.reached.saturating_sub(place));
       let suffices = bytes <= warnings.bytes.unwrap_or(field.most) && places.hold(place, held);

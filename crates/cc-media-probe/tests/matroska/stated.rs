@@ -118,7 +118,7 @@ fn a_reason_that_two_records_tell_is_omitted_once() {
 mod reading {
   use super::super::cases::seek;
   use super::super::explained::{FIRST, REASONS, known, reason, written};
-  use super::super::form::{reads, reads_with};
+  use super::super::form::{reads, reads_with, remove_track_defaults};
   use super::*;
   use serde_json::{Value, json};
 
@@ -245,6 +245,14 @@ mod reading {
       .cloned()
       .collect();
     let mut unread = identified.clone();
+    // With a final header the entry was read whole, so its omitted flags have their defaults.
+    let complete = written(&whole);
+    unread["format_details"]["tracks"][0] = complete["format_details"]["tracks"][0].clone();
+    unread["format_details"]["tracks"][0]
+      .as_object_mut()
+      .unwrap()
+      .remove("codec_name");
+    unread["streams"][0]["disposition"] = complete["streams"][0]["disposition"].clone();
     for (kind, is_one) in [
       ("unsupported_structure", true),
       ("damaged_structure", false),
@@ -302,6 +310,7 @@ mod reading {
       left["completeness"]["reasons"] = json!(all);
       assert!(reads(&left), "{stream}");
       // The walk ended in the last entry alone, ahead of any tags and of what else the input can hold.
+      remove_track_defaults(&mut left, stream);
       left.as_object_mut().unwrap().remove("media_type");
       let mut all = own.clone();
       let whole = json!({"kind": "limit_exhausted", "limit": "retained_data"});

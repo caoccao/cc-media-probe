@@ -165,7 +165,11 @@ impl MatroskaDetails {
     let stated = stated
       .into_iter()
       .filter_map(|(is_stated, reason)| is_stated.then_some(reason));
-    stated.chain(self.ends_in_the_segment(report))
+    let interruption = account
+      .storage_cut
+      .and_then(|index| report.stream(index))
+      .and_then(|stream| stream.header_status().reason());
+    stated.chain(self.ends_in_the_segment(report)).chain(interruption)
   }
 
   /// The reasons without a stream that discovery has, those that the report gives and those that it states elsewhere.
@@ -265,7 +269,7 @@ impl MatroskaDetails {
         .filter_map(|(is_missing, by)| is_missing.then_some(by))
         .collect(),
       timing: self.lacks_a_refused_time(account, timing, report),
-      ..self.unexplained_tracks(report)
+      ..self.unexplained_tracks(report, account)
     }
   }
 }

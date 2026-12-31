@@ -72,6 +72,22 @@
     "tracks": [
       {
         "codec_identifier": "A_PCM/INT/LIT",
+        "flag_default": {
+          "stored": false,
+          "value": "1"
+        },
+        "flag_enabled": {
+          "stored": false,
+          "value": "1"
+        },
+        "flag_forced": {
+          "stored": false,
+          "value": "0"
+        },
+        "flag_lacing": {
+          "stored": false,
+          "value": "1"
+        },
         "stream_index": 0,
         "track_number": "1",
         "track_type": "2",
@@ -105,7 +121,10 @@
           }
         ]
       },
-      "disposition": {},
+      "disposition": {
+        "default": true,
+        "enabled": true
+      },
       "header_status": {
         "identification": "identification_only",
         "state": "identified"
@@ -122,7 +141,7 @@
   "usage": {
     "companion_requests": 0,
     "decompressed_output": 0,
-    "retained_data": 4012,
+    "retained_data": 4140,
     "retained_payloads": 0,
     "sources_opened": 0,
     "work_units": 25

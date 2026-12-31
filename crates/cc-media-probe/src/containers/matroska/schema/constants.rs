@@ -95,6 +95,24 @@ pub(crate) const REFERENCE_FRAME: u32 = 0xC8;
 pub(crate) const TRACKS: u32 = 0x1654_AE6B;
 /// `TrackEntry`.
 pub(crate) const TRACK_ENTRY: u32 = 0xAE;
+/// `FlagEnabled` (RFC 9559 section 5.1.4.1.4).
+pub(crate) const FLAG_ENABLED: u32 = 0xB9;
+/// `FlagDefault` (RFC 9559 section 5.1.4.1.5).
+pub(crate) const FLAG_DEFAULT: u32 = 0x88;
+/// `FlagForced` (RFC 9559 section 5.1.4.1.6).
+pub(crate) const FLAG_FORCED: u32 = 0x55AA;
+/// `FlagHearingImpaired` (RFC 9559 section 5.1.4.1.7).
+pub(crate) const FLAG_HEARING_IMPAIRED: u32 = 0x55AB;
+/// `FlagVisualImpaired` (RFC 9559 section 5.1.4.1.8).
+pub(crate) const FLAG_VISUAL_IMPAIRED: u32 = 0x55AC;
+/// `FlagTextDescriptions` (RFC 9559 section 5.1.4.1.9).
+pub(crate) const FLAG_TEXT_DESCRIPTIONS: u32 = 0x55AD;
+/// `FlagOriginal` (RFC 9559 section 5.1.4.1.10).
+pub(crate) const FLAG_ORIGINAL: u32 = 0x55AE;
+/// `FlagCommentary` (RFC 9559 section 5.1.4.1.11).
+pub(crate) const FLAG_COMMENTARY: u32 = 0x55AF;
+/// `FlagLacing` (RFC 9559 section 5.1.4.1.12).
+pub(crate) const FLAG_LACING: u32 = 0x9C;
 /// `BlockAdditionMapping`.
 pub(crate) const BLOCK_ADDITION_MAPPING: u32 = 0x41E4;
 /// `TrackTranslate`.

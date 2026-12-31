@@ -33,6 +33,15 @@ pub(super) fn reads(value: &Value) -> bool {
   serde_json::from_value::<MediaReport>(value.clone()).is_ok()
 }
 
+/// Model a cut before the entry could establish any omitted defaults.
+pub(super) fn remove_track_defaults(report: &mut Value, index: usize) {
+  let track = report["format_details"]["tracks"][index].as_object_mut().unwrap();
+  for name in ["flag_enabled", "flag_default", "flag_forced", "flag_lacing"] {
+    assert_eq!(track.remove(name).unwrap()["stored"], false);
+  }
+  report["streams"][index]["disposition"] = json!({});
+}
+
 /// Whether `value` still reads once each member at `paths` has the value beside it, or is removed.
 pub(super) fn reads_with(value: &Value, paths: &[(&str, Option<Value>)]) -> bool {
   let mut changed = value.clone();

@@ -27,10 +27,11 @@
 
 use std::collections::HashSet;
 
-use super::discovery::{names_the_storage, reasons_of_discovery, takes_a_part, tells_of_damage};
-use super::needs::Entries;
+use super::accounts::Account;
+use super::discovery::{names_the_storage, open_reasons, reasons_of_discovery, takes_a_part, tells_of_damage};
+use super::entries::Entries;
 use super::{MatroskaDetails, MatroskaTrackDetails};
-use crate::completeness::{HeaderState, Lacking, PartReason, Reason, ReasonKind};
+use crate::completeness::{DiscoveryStatus, HeaderState, Lacking, PartReason, Reason, ReasonKind};
 use crate::model::{Protection, ProtectionScope};
 use crate::{MediaReport, Stream};
 
@@ -127,11 +128,11 @@ impl MatroskaDetails {
     self.last_entries(report).map(|(_, cause)| cause)
   }
 
-  /// The entries that lack an identity for damage though the probe read them whole, since nothing leaves their
-  /// protection open. A warning tells of each: that of the entry, which misses an element, or that of the identity,
+  /// The entries that lack an identity for damage if read whole. A warning tells of each:
+  /// that of the entry, which misses an element, or that of the identity,
   /// whose length no number has. A `CodecID` can have any length, so it is always missing, and the header of its stream
   /// has the damage. Where a reason was omitted, the storage can have refused another identity.
-  pub(super) fn entries_to_warn_of(&self, report: &MediaReport) -> Entries {
+  pub(super) fn entries_to_warn_of(&self, report: &MediaReport, storage_cut: Option<usize>) -> Entries {
     let is_damage = |cause: &Reason| cause.kind() == &ReasonKind::DamagedStructure;
     let is_another = |cause: &Reason| !is_damage(cause) && cause.kind() != &ReasonKind::UnsupportedStructure;
     let of_headers = || self.told_by_headers(report).map(|told| (told.index, told.cause));
@@ -139,21 +140,58 @@ impl MatroskaDetails {
       .filter(|(_, cause)| is_damage(cause))
       .map(|(index, _)| index)
       .collect();
-    let of_discovery = reasons_of_discovery(report).filter_map(|reason| Some((reason.stream()?, reason.reason())));
-    let otherwise: HashSet<usize> = of_discovery
+    let of_discovery = || reasons_of_discovery(report).filter_map(|reason| Some((reason.stream()?, reason.reason())));
+    let damage_given: HashSet<_> = of_discovery()
+      .chain(of_headers())
+      .filter(|(_, cause)| tells_of_damage(cause))
+      .map(|(index, _)| index)
+      .collect();
+    let unread = unread_entries(report);
+    let known = !matches!(report.completeness().discovery(), DiscoveryStatus::Unrecognized(_));
+    let otherwise: HashSet<usize> = of_discovery()
       .chain(of_headers())
       .filter(|(_, cause)| is_another(cause))
       .map(|(index, _)| index)
       .collect();
     let has_every_reason = report.completeness().record().omitted_reasons() == 0;
     let mut entries = Entries::default();
-    let whole = self.tracks().iter().zip(report.streams());
-    for (track, stream) in whole.filter(|(_, stream)| !is_open(stream) && !is_of_a_newer_state(stream)) {
+    let cut: HashSet<usize> = self.cut_short(report).map(|(index, _)| index).collect();
+    let version = self.document_type_version().map(|version| *version.value());
+    for (track, stream) in self.tracks().iter().zip(report.streams()) {
       let index = stream.index();
-      if track.codec_identifier.is_none() && damaged.contains(&index) {
-        entries.lack_a_codec(track);
-      } else if track.lacks_an_identity() && has_every_reason && !otherwise.contains(&index) {
-        entries.lack_another(track);
+      let state = if cut.contains(&index) || storage_cut == Some(index) {
+        EntryState::Cut
+      } else if has_whole_entry(stream) {
+        EntryState::Whole
+      } else {
+        // A whole entry with a missing mandatory flag needs damage even when its
+        // codec was refused. A forbidden field already asks for that same reason.
+        let needs_damage = known
+          && !damage_given.contains(&index)
+          && track.has_bad_flag(true)
+          && !track.has_bad_flag(false)
+          && !track.has_a_forbidden_identity()
+          && (!track.lacks_an_identity() || otherwise.contains(&index));
+        // A cut explains open protection. If the warning evidence requires a
+        // whole entry, a refused or missing codec cannot also explain it.
+        let needs_unread = known && !unread.contains(&index) && damaged.contains(&index);
+        let reasons = usize::from(needs_damage).saturating_add(usize::from(needs_unread));
+        if reasons > 0 && has_every_reason {
+          EntryState::Cut
+        } else {
+          EntryState::Uncertain { reasons }
+        }
+      };
+      let missing_codec = track.codec_identifier.is_none() && damaged.contains(&index);
+      let bytes = entries.track_fields(track, version, state, missing_codec);
+      if state == EntryState::Whole
+        && !missing_codec
+        && track.lacks_an_identity()
+        && has_every_reason
+        && !otherwise.contains(&index)
+        && !is_of_a_newer_state(stream)
+      {
+        entries.lack_another(track, bytes);
       }
     }
     entries
@@ -165,7 +203,7 @@ impl MatroskaDetails {
   /// damage, the reason of what else they lack too. Those whose protection is not settled need a structure that this
   /// version does not read: the encodings (API section 6.3), since only an entry that was cut short leaves it open
   /// otherwise, of which the header tells. So no two of the counts have one reason.
-  pub(super) fn unexplained_tracks(&self, report: &MediaReport) -> Lacking {
+  pub(super) fn unexplained_tracks(&self, report: &MediaReport, account: Account) -> Lacking {
     let told: Vec<Told<'_>> = self.told_by_headers(report).collect();
     let of_headers = || told.iter().map(|told| (told.index, told.cause));
     let of_discovery = reasons_of_discovery(report).filter_map(|reason| Some((reason.stream()?, reason.reason())));
@@ -177,29 +215,74 @@ impl MatroskaDetails {
     let taken = with(&takes_a_part);
     let cut = with(&|own| cuts_an_entry(own) || tells_of_damage(own) || names_the_storage(own));
     let damaged = with(&tells_of_damage);
-    let unread: HashSet<usize> = of_headers()
-      .map(|(index, _)| index)
+    // A refused CodecID in a completed entry leaves the encodings to explain.
+    let unread: HashSet<usize> = told
+      .iter()
+      .filter(|own| own.is_cut || !names_the_storage(own.cause) || account.storage_cut == Some(own.index))
+      .map(|own| own.index)
       .chain(unread_entries(report))
       .collect();
-    let tracks = || self.tracks().iter();
-    let is_unexplained =
-      |track: &MatroskaTrackDetails| track.has_a_forbidden_identity() && !damaged.contains(&track.stream_index);
+    let tracks = || self.tracks().iter().zip(report.streams());
+    let is_unexplained = |track: &MatroskaTrackDetails, stream: &Stream| {
+      !damaged.contains(&track.stream_index)
+        && (track.has_a_forbidden_identity()
+          || track.has_bad_flag(has_whole_entry(stream) && account.storage_cut != Some(stream.index())))
+    };
     // Encodings that were not read whole leave the next one open (API section 6.3), for the reason that kept them.
     let lacks_a_part = |(track, stream): &(&MatroskaTrackDetails, &Stream)| {
       let index = track.stream_index;
       let lacks_an_identity = track.lacks_an_identity() && !taken.contains(&index);
-      !is_unexplained(track) && (lacks_an_identity || (has_an_unknown_encoding(stream) && !cut.contains(&index)))
+      !is_unexplained(track, stream)
+        && (lacks_an_identity || (has_an_unknown_encoding(stream) && !cut.contains(&index)))
     };
     let left_open = report.streams().iter().filter(|stream| is_open(stream));
     Lacking {
-      streams: tracks().zip(report.streams()).filter(lacks_a_part).count(),
-      damaged: tracks().filter(|track| is_unexplained(track)).count(),
-      unread: left_open
-        .filter(|stream| !unread.contains(&stream.index()) && !is_of_a_newer_state(stream))
-        .count(),
+      streams: tracks().filter(lacks_a_part).count(),
+      entry_reasons: tracks()
+        .filter(|(track, stream)| is_unexplained(track, stream))
+        .count()
+        .saturating_add(account.entry_reasons)
+        .saturating_add(
+          left_open
+            .filter(|stream| !unread.contains(&stream.index()) && !is_of_a_newer_state(stream))
+            .count(),
+        ),
       ..Lacking::default()
     }
   }
+
+  /// Only the last entry can have ended the walk. Try that explanation separately
+  /// so its global reason participates in the same omission count as the others.
+  pub(super) fn possible_storage_cut(&self, report: &MediaReport) -> Option<usize> {
+    if !self.has_ended(report)
+      && let Some(last) = report.streams().last()
+      && is_open(last)
+      && let Some(cause) = last.header_status().reason().filter(|cause| names_the_storage(cause))
+      && (report.completeness().record().omitted_reasons() > 0
+        || open_reasons(report).any(|own| own.is_newer() || own.same_apart_from_detail(cause)))
+    {
+      Some(last.index())
+    } else {
+      None
+    }
+  }
+}
+
+/// Evidence for a whole entry after accounting for any interruption by storage.
+fn has_whole_entry(stream: &Stream) -> bool {
+  let header = stream.header_status();
+  !is_open(stream)
+    || header.is_final()
+    || (header.state() == &HeaderState::NotAttempted && header.reason().is_none())
+    || header.reason().is_some_and(names_the_storage)
+}
+
+/// What the reader knows about the end of one entry. All its flags share one interpretation.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum EntryState {
+  Whole,
+  Cut,
+  Uncertain { reasons: usize },
 }
 
 /// Whether the state of the stream's header is one of a newer version, which only that version knows.

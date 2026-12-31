@@ -57,7 +57,7 @@ fn sum(elements: impl IntoIterator<Item = u64>) -> u64 {
 }
 
 /// The bytes of `number`, none for 0, which an element without data can have.
-fn number(number: u64) -> u64 {
+pub(super) fn number(number: u64) -> u64 {
   u64::from(u64::BITS.saturating_sub(number.leading_zeros()).div_ceil(u8::BITS))
 }
 
@@ -111,7 +111,8 @@ pub(super) fn fields(track: &MatroskaTrackDetails) -> u64 {
     codec.map_or(0, |length| element(ONE_OCTET, widen(length))),
     text(THREE_OCTETS, track.codec_name(), track.undecoded_codec_name()),
   ];
-  sum(fields)
+  let flags = track.flags().filter_map(|flag| flag.bytes());
+  sum(fields.into_iter().chain(flags))
 }
 
 /// The bytes of the `TrackEntry` with that.

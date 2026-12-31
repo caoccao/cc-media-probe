@@ -235,6 +235,7 @@ fn lacking(whole: &Value, needs: &[Need], omitted: u64) -> Value {
         report["completeness"]["headers"] = json!("incomplete");
         report["streams"][1]["header_status"] = json!({"state": "not_found_within_budget", "reason": cause});
         report["streams"][1]["protection"] = open_protection();
+        super::form::remove_track_defaults(&mut report, 1);
         cut_the_tags(&mut report, "retained_data");
       }
     }

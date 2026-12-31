@@ -254,6 +254,7 @@ impl Walk {
         Action::Pass
       }
       TRACK_TYPE | TRACK_NUMBER | TRACK_UNIQUE_IDENTIFIER | CODEC_IDENTIFIER | CODEC_NAME => Action::Read,
+      _ if self.current.track_flag(identifier).is_some() => Action::Read,
       CODEC_PRIVATE => {
         if let Some(track) = self.current.entries.last_mut() {
           track.private = true;
@@ -372,6 +373,11 @@ impl Walk {
         self.current.discard(budget, Some(selected));
       }
       TRACK_ENTRY => {
+        for (identifier, value) in closed.unsigned_defaults() {
+          if let Some(flag) = self.current.track_flag(identifier) {
+            *flag = Some(StoredValue::new(value, false));
+          }
+        }
         let lacks_an_identity = closed
           .missing(version)
           .any(|missing| IDENTITIES.contains(&missing.identifier));

@@ -45,21 +45,21 @@ form_record! {
   #[derive(Clone, Debug, PartialEq, Eq, Hash)]
   pub struct Disposition {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    default: Option<bool>,
+    pub(crate) default: Option<bool>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    enabled: Option<bool>,
+    pub(crate) enabled: Option<bool>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    forced: Option<bool>,
+    pub(crate) forced: Option<bool>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    hearing_impaired: Option<bool>,
+    pub(crate) hearing_impaired: Option<bool>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    visually_impaired: Option<bool>,
+    pub(crate) visually_impaired: Option<bool>,
     #[cfg_attr(feature = "serde", serde(rename = "has_text_descriptions", skip_serializing_if = "Option::is_none"))]
-    text_descriptions: Option<bool>,
+    pub(crate) text_descriptions: Option<bool>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    original_language: Option<bool>,
+    pub(crate) original_language: Option<bool>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    commentary: Option<bool>,
+    pub(crate) commentary: Option<bool>,
   }
 }
 

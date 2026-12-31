@@ -27,7 +27,11 @@ use super::ebml::constants::{DOCUMENT_TYPE_READ_VERSION, DOCUMENT_TYPE_VERSION};
 use super::ebml::{Element, Value, ValueFault, before_null, big_endian, stored_value};
 use super::notices::Notice;
 use super::schema::Definition;
-use super::schema::constants::{INFORMATION, NEXT_SEGMENT, PREVIOUS_SEGMENT, TRACK_ENTRY};
+use super::schema::constants::{
+  FLAG_COMMENTARY, FLAG_DEFAULT, FLAG_ENABLED, FLAG_FORCED, FLAG_HEARING_IMPAIRED, FLAG_LACING, FLAG_ORIGINAL,
+  FLAG_TEXT_DESCRIPTIONS, FLAG_VISUAL_IMPAIRED, INFORMATION, NEXT_SEGMENT, PREVIOUS_SEGMENT, TRACK_ENTRY,
+};
+use super::staging::Group;
 use crate::Limit;
 use crate::completeness::{Part, Reason, ReasonKind};
 use crate::details::StoredValue;
@@ -37,6 +41,24 @@ use crate::utilities::{encode_bytes, widen};
 
 pub(super) fn family_charge(family: &Identifier) -> u64 {
   MATROSKA_FAMILY_CHARGE.saturating_add(widen(family.as_str().len()))
+}
+
+impl Group {
+  pub(super) fn track_flag(&mut self, identifier: u32) -> Option<&mut Option<StoredValue<u64>>> {
+    let track = &mut self.entries.last_mut()?.details;
+    Some(match identifier {
+      FLAG_ENABLED => &mut track.flag_enabled,
+      FLAG_DEFAULT => &mut track.flag_default,
+      FLAG_FORCED => &mut track.flag_forced,
+      FLAG_HEARING_IMPAIRED => &mut track.flag_hearing_impaired,
+      FLAG_VISUAL_IMPAIRED => &mut track.flag_visual_impaired,
+      FLAG_TEXT_DESCRIPTIONS => &mut track.flag_text_descriptions,
+      FLAG_ORIGINAL => &mut track.flag_original,
+      FLAG_COMMENTARY => &mut track.flag_commentary,
+      FLAG_LACING => &mut track.flag_lacing,
+      _ => return None,
+    })
+  }
 }
 
 impl Walk {
@@ -92,6 +114,15 @@ impl Walk {
       (TRACK_TYPE, Value::Unsigned(number)) => {
         if let Some(track) = group.entries.last_mut() {
           track.details.track_type = Some(number);
+        }
+      }
+      (_, Value::Unsigned(number)) => {
+        if let Some(flag) = group.track_flag(identifier) {
+          // An empty unsigned element without a default explicitly states zero (RFC 8794 section 7.2).
+          *flag = Some(StoredValue::new(
+            number,
+            stored || element.entry.definition.default.is_none(),
+          ));
         }
       }
       _ => {}
@@ -152,6 +183,7 @@ impl Walk {
       TIMESTAMP_SCALE => self.current.invalid.scale = true,
       DURATION => self.current.invalid.duration = true,
       TRACK_NUMBER | TRACK_UNIQUE_IDENTIFIER | TRACK_TYPE | CODEC_IDENTIFIER => self.current.spoil_track(),
+      identifier if self.current.track_flag(identifier).is_some() => self.current.spoil_track(),
       _ => {}
     }
     if let Some(value) = data.and_then(|data| stored_value(definition, data))

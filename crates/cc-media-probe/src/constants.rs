@@ -72,6 +72,12 @@ pub(crate) const SUBTITLE_TRACK: u64 = 17;
 pub(crate) const BUTTONS_TRACK: u64 = 18;
 /// The `TrackType` values of complex, logo, control and metadata tracks (RFC 9559 section 5.1.4.1.3).
 pub(crate) const DATA_TRACKS: [u64; 4] = [3, 16, 32, 33];
+/// First `DocTypeVersion` with `FlagEnabled` (RFC 9559 section 5.1.4.1.4).
+pub(crate) const ENABLED_FLAG_VERSION: u8 = 2;
+/// First `DocTypeVersion` with the five optional track flags (RFC 9559 sections 5.1.4.1.7 to 5.1.4.1.11).
+pub(crate) const OPTIONAL_FLAG_VERSION: u8 = 4;
+/// An element outside its document's version (RFC 9559 section 7).
+pub(crate) const ELEMENT_VERSION_CODE: &str = "matroska.element_version";
 /// The code of the diagnostic of an EBML header inside which the probe ended, so that no default stands for what it did
 /// not state (plan Phase 5, task 1).
 pub(crate) const INCOMPLETE_HEADER_CODE: &str = "matroska.incomplete_header";

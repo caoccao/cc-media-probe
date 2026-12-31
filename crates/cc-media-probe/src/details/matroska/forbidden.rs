@@ -40,7 +40,7 @@ impl MatroskaDetails {
     forbidden.map(|version| setting(TWO_OCTETS, version).max(LEAST_SETTING))
   }
 
-  /// The bytes of each element of the first segment whose value the details hold and the specification forbids.
+  /// Only these values can stand before the first possible child of a `TrackEntry`.
   pub(super) fn forbidden_values(&self) -> impl Iterator<Item = u64> {
     let of = |octets: u64, stored: Option<&Identifier>| {
       let own = stored.filter(|identifier| identifier.is_zero());
@@ -52,18 +52,7 @@ impl MatroskaDetails {
       of_a_link(self.previous_segment()),
       of_a_link(self.next_segment()),
     ];
-    let numbers = [ONE_OCTET, TWO_OCTETS, ONE_OCTET];
-    let of_a_track = move |track: &MatroskaTrackDetails| {
-      let forbidden = track.forbidden_numbers().into_iter().zip(numbers);
-      let of_the_numbers = forbidden.map(|(is_forbidden, octets)| is_forbidden.then(|| element(octets, 0)));
-      let codec = track
-        .codec_identifier_data()
-        .map(|data| element(ONE_OCTET, widen(data.len())));
-      of_the_numbers.chain([codec])
-    };
-    let of_the_tracks = self.tracks().iter().flat_map(of_a_track);
-    let forbidden = of_the_information.into_iter().chain(of_the_tracks).flatten();
-    forbidden.chain(self.forbidden_times())
+    of_the_information.into_iter().flatten().chain(self.forbidden_times())
   }
 
   /// The bytes of the scale and of the duration, each where a segment cannot have it (RFC 9559 sections 5.1.2.9 and
@@ -104,5 +93,18 @@ impl MatroskaDetails {
       .map(PartReason::reason);
     let is_told = matches!(completeness.timing(), TimingStatus::Unrecognized(_)) || of_the_timing.any(tells_of_damage);
     (self.has_a_forbidden_time() && !is_told).then(|| StatedReason::new(&Part::Timing, &DAMAGED_STRUCTURE))
+  }
+}
+
+impl MatroskaTrackDetails {
+  /// Forbidden identities occupy their own entry even when other values are also damaged.
+  pub(super) fn forbidden_identities(&self) -> impl Iterator<Item = u64> {
+    let numbers = [ONE_OCTET, TWO_OCTETS, ONE_OCTET];
+    let forbidden = self.forbidden_numbers().into_iter().zip(numbers);
+    let of_the_numbers = forbidden.map(|(is_forbidden, octets)| is_forbidden.then(|| element(octets, 0)));
+    let codec = self
+      .codec_identifier_data()
+      .map(|data| element(ONE_OCTET, widen(data.len())));
+    of_the_numbers.chain([codec]).flatten()
   }
 }

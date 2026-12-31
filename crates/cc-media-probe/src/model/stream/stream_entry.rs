@@ -440,9 +440,10 @@ impl Stream {
 }
 
 impl Stream {
-  /// Attach the native unique identifier and an unresolved protection when a declaration is partial.
-  pub(crate) fn with_identity(mut self, unique: Option<Identifier>, unresolved: bool) -> Self {
+  /// Attach the track's unique identifier, flags and any unresolved protection.
+  pub(crate) fn with_track(mut self, unique: Option<Identifier>, disposition: Disposition, unresolved: bool) -> Self {
     self.unique_identifier = unique;
+    self.disposition = disposition;
     self.protection = unresolved.then(Protection::unexamined);
     self
   }

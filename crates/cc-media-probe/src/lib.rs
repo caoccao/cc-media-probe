@@ -24,7 +24,7 @@
 //! development plan approved, its entry points, options, limits and source traits, blocking and async, and, with
 //! the `serde` feature, the serialized form of the report model and its root records, with the document that the
 //! command-line contract specifies and its writer. Detection covers the inventory of `0.1.0`. Matroska and WebM
-//! probes report the first segment and basic track identities. A requested section that is present but still
+//! probes report the first segment, track identities and flags. A requested section that is present but still
 //! unsupported is incomplete. Other identified formats return `UnsupportedFormat`.
 //!
 //! # Quick start

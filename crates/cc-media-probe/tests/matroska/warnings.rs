@@ -279,9 +279,17 @@ fn a_warning_behind_the_next_document_tells_nothing_of_the_first() {
   let first = with(&[Fact::Number]);
   let report = written(&first.repeat(2));
   let mut warnings = report[&DIAGNOSTICS[1..]].clone();
-  warnings[0]["offset"] = json!(first.len() - 2);
+  // TrackNumber belongs to the first of three entries. Leave the other two
+  // their 20 bytes each before the next document.
+  warnings[0]["offset"] = json!(first.len() - 42);
   assert!(reads_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))]));
-  for offset in [first.len() - 1, first.len(), first.len() + 40] {
+  for offset in [
+    first.len() - 41,
+    first.len() - 2,
+    first.len() - 1,
+    first.len(),
+    first.len() + 40,
+  ] {
     warnings[0]["offset"] = json!(offset);
     assert!(
       !reads_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))]),

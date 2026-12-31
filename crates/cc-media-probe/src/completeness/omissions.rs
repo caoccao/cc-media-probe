@@ -210,8 +210,7 @@ pub(crate) fn omitted_at_least<'report>(completeness: &'report Completeness, sta
     .saturating_add(stated.reasons.len())
     .saturating_add(unnamed.len())
     .saturating_add(of_streams)
-    .saturating_add(stated.lacking.damaged)
-    .saturating_add(stated.lacking.unread);
+    .saturating_add(stated.lacking.entry_reasons);
   let alone = widen(alone).saturating_add(stated.counted.headers);
   if stated.lacking.streams >= of_discovery {
     // Each of those pairs has the reason of a stream, which no more than one of them can be.

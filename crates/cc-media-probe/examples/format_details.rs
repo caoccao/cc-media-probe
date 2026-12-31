@@ -40,8 +40,13 @@ fn main() -> Result<(), Error> {
       }
       for stream in report.streams() {
         if let Some(track) = segment.track(stream.index()) {
+          let flag = match track.flag_default() {
+            Some(flag) if flag.is_stored() => format!("{} (stored)", flag.value()),
+            Some(flag) => format!("{} (default)", flag.value()),
+            None => "unknown".to_owned(),
+          };
           println!(
-            "#{}: track {:?}, codec {:?}",
+            "#{}: track {:?}, codec {:?}, FlagDefault {flag}",
             stream.index(),
             track.track_number(),
             track.codec_identifier()

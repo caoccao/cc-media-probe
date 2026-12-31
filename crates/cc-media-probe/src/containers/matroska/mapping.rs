@@ -146,8 +146,10 @@ impl Walk {
       .map(|text| RawCodecIdentifier::new(CodecNamespace::MatroskaCodecIdentifier, text));
     let information = CodecInformation::declaration(codec, raw);
     let video = (kind == StreamKind::Video).then(VideoInformation::unstated);
-    Stream::declared(index, twin.number, kind, information, status, video).with_identity(
+    let disposition = track.details.disposition(&kind, self.web);
+    Stream::declared(index, twin.number, kind, information, status, video).with_track(
       twin.unique,
+      disposition,
       track.deferred == Deferred::ContentEncodings || track.interruption.is_some(),
     )
   }

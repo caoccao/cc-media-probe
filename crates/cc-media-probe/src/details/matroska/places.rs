@@ -30,8 +30,8 @@ use super::constants::{LEAST_DOCUMENT, LEAST_ELEMENT, LEAST_MASTER};
 use super::needs::Held;
 use super::rooms::{Bounds, Layout, Marks, Rooms, Search};
 use crate::constants::{
-  BEYOND_EXACT_RANGE_CODE, INCOMPLETE_HEADER_CODE, INVALID_VALUE_CODE, MISSING_ELEMENT_CODE, REPEATED_SEGMENT_CODE,
-  SEEK_RECOVERY_CODE, TRAILING_DATA_CODE,
+  BEYOND_EXACT_RANGE_CODE, ELEMENT_VERSION_CODE, INCOMPLETE_HEADER_CODE, INVALID_VALUE_CODE, MISSING_ELEMENT_CODE,
+  REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE, TRAILING_DATA_CODE,
 };
 use crate::diagnostics::Diagnostic;
 use crate::source::SourceIdentifier;
@@ -98,12 +98,16 @@ pub(super) struct Places {
   last: u64,
 }
 
-/// The offsets of the warnings of `code`, in their order, or nothing where one has none in the primary input.
+/// The offsets of the warnings of `code`, in their order. Value and version checks precede selection of the
+/// winning copy of Tracks, so these structural warnings never identify a stream.
 fn offsets(kept: &[Diagnostic], code: &str) -> Option<Vec<u64>> {
   let own = kept.iter().filter(|entry| entry.warns_of(code));
+  let structural = matches!(code, INVALID_VALUE_CODE | ELEMENT_VERSION_CODE);
   let place = |entry: &Diagnostic| {
     let is_of_the_input = entry.source_identifier() == SourceIdentifier::primary();
-    entry.offset().filter(|_| is_of_the_input)
+    entry
+      .offset()
+      .filter(|_| is_of_the_input && (!structural || entry.stream().is_none()))
   };
   let mut offsets = own.map(place).collect::<Option<Vec<u64>>>()?;
   offsets.sort_unstable();
@@ -147,26 +151,48 @@ fn follow_each_other((repeated, trailing): (&[u64], &[u64]), documents: &[u64], 
   is_there && reached.is_some_and(|reached| reached <= end)
 }
 
+/// Only a version and a value warning may describe the same element. Separate those pairs before
+/// checking distances so that both warnings have one room and neither can serve another element.
+fn element_marks(kept: &[Diagnostic], repeated: &[u64], trailing: &[u64]) -> Option<Marks> {
+  let versions = offsets(kept, ELEMENT_VERSION_CODE)?;
+  let values = offsets(kept, INVALID_VALUE_CODE)?;
+  let masters = offsets(kept, MISSING_ELEMENT_CODE)?;
+  let texts = offsets(kept, NOT_DECODED_CODE)?;
+  let (paired, values): (Vec<u64>, Vec<u64>) = values
+    .into_iter()
+    .partition(|place| versions.binary_search(place).is_ok());
+  let mut elements = [&values[..], &versions, &masters, &texts, repeated, trailing].concat();
+  elements.sort_unstable();
+  let apart = elements.is_sorted_by(|left, right| right.saturating_sub(*left) >= LEAST_ELEMENT);
+  if !apart || !paired.is_sorted_by(|left, right| left < right) {
+    return None;
+  }
+  let versions = versions
+    .into_iter()
+    .filter(|place| paired.binary_search(place).is_err())
+    .collect();
+  Some(Marks {
+    values,
+    paired,
+    versions,
+    masters,
+    texts,
+    recovered: offsets(kept, SEEK_RECOVERY_CODE)?,
+    ..Marks::default()
+  })
+}
+
 impl Places {
   /// Those of the warnings `kept`, or nothing where no input has them beside that `extent`.
   pub(super) fn of(kept: &[Diagnostic], extent: &Extent) -> Option<Places> {
     let of = |code: &str| offsets(kept, code);
-    let (values, masters, texts) = (
-      of(INVALID_VALUE_CODE)?,
-      of(MISSING_ELEMENT_CODE)?,
-      of(NOT_DECODED_CODE)?,
-    );
-    let (recovered, repeated) = (of(SEEK_RECOVERY_CODE)?, of(REPEATED_SEGMENT_CODE)?);
+    let repeated = of(REPEATED_SEGMENT_CODE)?;
     let (trailing, headers) = (of(TRAILING_DATA_CODE)?, of(INCOMPLETE_HEADER_CODE)?);
+    let marks = element_marks(kept, &repeated, &trailing)?;
     let mut times = of(BEYOND_EXACT_RANGE_CODE)?;
     let sizes = times.partition_point(|offset| *offset == 0);
     times.drain(..sizes);
 
-    // Each tells of an element of its own, and nothing is behind data that start no document.
-    let mut elements = [&values[..], &masters, &texts, &repeated, &trailing].concat();
-    elements.sort_unstable();
-    let mut pairs = elements.iter().zip(elements.iter().skip(1));
-    let are_apart = pairs.all(|(own, next)| next.saturating_sub(*own) >= LEAST_ELEMENT);
     let input = extent.length.unwrap_or(u64::MAX);
 
     let stop = extent.stop;
@@ -186,15 +212,14 @@ impl Places {
     let within = stop.map_or(end, |stop| stop.offset.min(end));
     let beyond = stop.and_then(|stop| stop.last).unwrap_or(0);
     let furthest_end = within.saturating_add(beyond).min(end);
-    let inside = [&values, &masters, &texts, &recovered];
-    let furthest = inside.iter().filter_map(|own| own.last()).max();
+    let furthest = marks.inside().filter_map(|own| own.last()).max();
     let reached = furthest.map_or(0, |own| own.saturating_add(LEAST_ELEMENT));
-    let are_inside = inside.iter().all(|own| end_by(own, LEAST_ELEMENT, furthest_end));
+    let are_inside = marks.inside().all(|own| end_by(own, LEAST_ELEMENT, furthest_end));
     let are_settings = headers.iter().all(|offset| *offset == 0);
-    let mut lowest = values.first().into_iter().chain(masters.first());
+    let mut lowest = marks.values.first().into_iter().chain(marks.masters.first());
     let have_a_parent = lowest.all(|first| *first >= LEAST_MASTER);
     let is_ahead_of_the_stop = is_ahead_of_the_stop(kept, extent, input);
-    if !(are_apart && is_in_order && are_inside && are_settings && have_a_parent && is_ahead_of_the_stop) {
+    if !(is_in_order && are_inside && are_settings && have_a_parent && is_ahead_of_the_stop) {
       return None;
     }
 
@@ -202,7 +227,7 @@ impl Places {
     let size = extent.bytes.unwrap_or(extent.least).max(extent.least);
     let held = if extent.has_ended { size } else { extent.least };
     let from = |offset: u64| Some(offset.saturating_add(LEAST_ELEMENT).saturating_sub(extent.bytes?));
-    let starts = inside.iter().filter_map(|own| from(*own.last()?));
+    let starts = marks.inside().filter_map(|own| from(*own.last()?));
     let first = starts.chain(times.last().copied()).fold(extent.ahead, u64::max);
     let ahead_of = |place: Option<u64>, least: u64| place.map_or(Some(u64::MAX), |place| place.checked_sub(least));
     let last = [
@@ -212,15 +237,22 @@ impl Places {
         .checked_sub(size)?,
       ahead_of(Some(end), held)?,
       ahead_of(Some(furthest_end), extent.least)?,
-      ahead_of(texts.first().copied(), LEAST_MASTER)?,
-      ahead_of(recovered.first().copied(), 0)?,
+      ahead_of(marks.texts.first().copied(), LEAST_MASTER)?,
+      ahead_of(marks.versions.first().copied(), LEAST_MASTER)?,
+      ahead_of(
+        marks.paired.first().copied(),
+        LEAST_MASTER.saturating_add(LEAST_ELEMENT),
+      )?,
+      ahead_of(marks.recovered.first().copied(), 0)?,
       ahead_of(times.first().copied(), 0)?,
     ];
     let can_lack_the_segment = behind.is_none()
       && extent.hidden == 0
       && extent.least == 0
-      && texts.is_empty()
-      && recovered.is_empty()
+      && marks.texts.is_empty()
+      && marks.versions.is_empty()
+      && marks.paired.is_empty()
+      && marks.recovered.is_empty()
       && times.is_empty();
     // A probe that ended ahead of the segment never came to its data.
     let has_a_cut_header = !headers.is_empty();
@@ -234,15 +266,12 @@ impl Places {
       last.into_iter().fold(u64::MAX, u64::min)
     };
     let marks = Marks {
-      values,
-      masters,
-      texts,
-      recovered,
       behind: [&repeated[..], &trailing, &extent.further].concat(),
       end,
       stopped: stop.map_or(u64::MAX, |stop| stop.offset),
       has_a_last: beyond > 0,
       bytes: extent.bytes,
+      ..marks
     };
     Some(Places {
       bounds: Bounds::of(&marks)?,
@@ -268,7 +297,7 @@ impl Places {
 
   /// How many warnings and what else has a place there.
   pub(super) fn count(&self) -> usize {
-    self.bounds.count()
+    self.bounds.count
   }
 
   /// The rooms of the warnings beside `layout`, or nothing where one has too few bytes.

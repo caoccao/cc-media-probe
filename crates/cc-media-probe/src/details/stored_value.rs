@@ -25,9 +25,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 #[cfg(feature = "serde")]
 use super::detail_value::DetailValue;
 
-/// The value of an element that a specification gives a default, which says whether the file stored it or the
-/// effective default applies (F1). The effective default holds only once the element's omission is established:
-/// its parent was read in full without it.
+/// An element's value and whether the file stored it or the effective default applies (F1). An omitted element
+/// takes its default only once its parent was read in full. An empty EBML element with a default establishes it
+/// immediately. An unsigned one without a default explicitly states zero.
 ///
 /// ```
 /// use cc_media_probe::details::StoredValue;

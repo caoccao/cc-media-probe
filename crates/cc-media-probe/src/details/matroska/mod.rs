@@ -20,6 +20,8 @@
 #[cfg(feature = "serde")]
 mod accounts;
 #[cfg(feature = "serde")]
+mod assignment;
+#[cfg(feature = "serde")]
 mod constants;
 #[cfg(feature = "serde")]
 mod content;
@@ -29,13 +31,20 @@ mod declarations;
 mod discovery;
 mod duration;
 #[cfg(feature = "serde")]
+mod entries;
+mod flags;
+#[cfg(feature = "serde")]
 mod forbidden;
 #[cfg(feature = "serde")]
 mod form;
 #[cfg(feature = "serde")]
+mod matching;
+#[cfg(feature = "serde")]
 mod needs;
 #[cfg(feature = "serde")]
 mod observed;
+#[cfg(feature = "serde")]
+mod order;
 #[cfg(feature = "serde")]
 mod places;
 #[cfg(feature = "serde")]

@@ -4,7 +4,7 @@
 
 **Status:** in development; nothing is published yet. The [development plan](https://github.com/caoccao/cc-media-probe/blob/main/docs/plans/plan-init-project.md) describes the scope, the design and every phase up to 1.0, and the [development log](https://github.com/caoccao/cc-media-probe/blob/main/docs/plans/plan-init-project-log.md) records the decisions and the progress.
 
-Matroska and WebM probes report the first segment and basic track identities. Check completeness before relying on an empty list. Requested work that the probe finds but cannot yet perform is marked incomplete with `UnsupportedStructure`.
+Matroska and WebM probes report the first segment, track identities and all nine track flags. Stream dispositions give the applicable Boolean values. The track details distinguish stored values from defaults. Check completeness before relying on an empty list. Requested work that the probe finds but cannot yet perform is marked incomplete with `UnsupportedStructure`.
 
 ## Stability
 

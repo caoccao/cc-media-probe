@@ -15,11 +15,12 @@
 * limitations under the License.
 */
 
-//! Track identity in a `TrackEntry` (RFC 9559 section 5.1.4.1), each field as the entry stores it. One that stores a
+//! Track identity and flags in a `TrackEntry` (RFC 9559 section 5.1.4.1). One that stores a
 //! value that it cannot have keeps it here, and the normalized stream has none for it (plan Phase 5, task 1; the review
 //! of plan revision 312).
 
 use crate::constants::{AUDIO_TRACK, BUTTONS_TRACK, DATA_TRACKS, SUBTITLE_TRACK, VIDEO_TRACK};
+use crate::details::StoredValue;
 use crate::form_record::form_record;
 use crate::model::Identifier;
 use crate::model::UndecodedText;
@@ -31,14 +32,18 @@ pub(crate) fn kind_of_codec(codec: Option<&Codec>) -> StreamKind {
 }
 
 form_record! {
-  /// Identity fields of one `TrackEntry`, in file order, as stored. Any field may be missing in a partial entry, and
-  /// one with a value that the specification forbids has a warning and stands here alone.
+  /// Identity and flags of one `TrackEntry`. An omitted mandatory flag takes its default only in a complete entry.
+  /// A forbidden value has a warning and stands here alone.
   ///
   /// ```
   /// use cc_media_probe::details::MatroskaTrackDetails;
   ///
   /// fn codec(track: &MatroskaTrackDetails) -> Option<&str> {
   ///     track.codec_identifier()
+  /// }
+  ///
+  /// fn stored_default(track: &MatroskaTrackDetails) -> Option<u64> {
+  ///     track.flag_default().filter(|flag| flag.is_stored()).map(|flag| *flag.value())
   /// }
   /// ```
   #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -74,6 +79,24 @@ form_record! {
     pub(crate) codec_name: Option<String>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) undecoded_codec_name: Option<Box<UndecodedText>>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub(crate) flag_enabled: Option<StoredValue<u64>>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub(crate) flag_default: Option<StoredValue<u64>>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub(crate) flag_forced: Option<StoredValue<u64>>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub(crate) flag_hearing_impaired: Option<StoredValue<u64>>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub(crate) flag_visual_impaired: Option<StoredValue<u64>>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub(crate) flag_text_descriptions: Option<StoredValue<u64>>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub(crate) flag_original: Option<StoredValue<u64>>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub(crate) flag_commentary: Option<StoredValue<u64>>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub(crate) flag_lacing: Option<StoredValue<u64>>,
   }
   check = MatroskaTrackDetails::check_form;
 }
@@ -235,6 +258,7 @@ impl MatroskaTrackDetails {
       .flatten();
     (super::segment::valid_text(self.codec_name(), self.undecoded_codec_name())
       && self.has_its_codec_identifier()
+      && self.has_valid_defaults()
       && numbers.all(|number| crate::form::canonical::<u64>(number.as_str()).is_some()))
     .then_some(())
     .ok_or(crate::form::KIND_MESSAGE)

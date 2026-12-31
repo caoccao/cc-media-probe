@@ -325,9 +325,12 @@ fn each_missing_identity_has_the_room_that_it_needs() {
     let own = [number, unique, last].map(|place| warning("matroska.invalid_value", place));
     reads_with(&report, &[(DIAGNOSTICS, Some(json!(own)))])
   };
-  assert!(with(other) && with(unique + 12));
-  // The number has room for a TrackUID or the one between has, but not both.
-  assert!(!with(unique + 11));
+  // The last identity follows both the 12-byte TrackUID and the next
+  // TrackEntry header. The first number has only 11 bytes available.
+  assert!(with(other) && with(unique + 14));
+  for distance in 11..14 {
+    assert!(!with(unique + distance));
+  }
 }
 
 /// An identity that is missing for its length lengthens the entry and the `Tracks`, whose size fields hold its bytes.

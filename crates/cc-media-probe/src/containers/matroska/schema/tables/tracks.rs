@@ -20,7 +20,11 @@
 //! that the schema gained since. The rows stand in the order of their Element IDs, by which the schema is searched. A
 //! data table, it counts as a constants module (R33).
 
-use crate::containers::matroska::schema::constants::{ANY, FLAG, NOT_ZERO, ONE, OPTIONAL, SOME, TRACK_ENTRY, TRACKS};
+use crate::constants::{ENABLED_FLAG_VERSION, OPTIONAL_FLAG_VERSION};
+use crate::containers::matroska::schema::constants::{
+  ANY, FLAG, FLAG_COMMENTARY, FLAG_DEFAULT, FLAG_ENABLED, FLAG_FORCED, FLAG_HEARING_IMPAIRED, FLAG_LACING,
+  FLAG_ORIGINAL, FLAG_TEXT_DESCRIPTIONS, FLAG_VISUAL_IMPAIRED, NOT_ZERO, ONE, OPTIONAL, SOME, TRACK_ENTRY, TRACKS,
+};
 use crate::containers::matroska::schema::definition::ElementType::{
   Binary, Float, Master, Signed, Text, UnicodeText, Unsigned,
 };
@@ -30,10 +34,10 @@ use crate::containers::matroska::schema::definition::{Allowed, DefaultValue, Def
 pub(crate) static TRACK_ELEMENTS: &[Definition] = &[
   element(0x83, "TrackType", TRACK_ENTRY, Unsigned, ONE).allowing(NOT_ZERO),
   element(0x86, "CodecID", TRACK_ENTRY, Text, ONE),
-  element(0x88, "FlagDefault", TRACK_ENTRY, Unsigned, ONE)
+  element(FLAG_DEFAULT, "FlagDefault", TRACK_ENTRY, Unsigned, ONE)
     .with_default(DefaultValue::Unsigned(1))
     .allowing(FLAG),
-  element(0x9C, "FlagLacing", TRACK_ENTRY, Unsigned, ONE)
+  element(FLAG_LACING, "FlagLacing", TRACK_ENTRY, Unsigned, ONE)
     .with_default(DefaultValue::Unsigned(1))
     .allowing(FLAG),
   element(0xAA, "CodecDecodeAll", TRACK_ENTRY, Unsigned, ONE)
@@ -41,10 +45,10 @@ pub(crate) static TRACK_ELEMENTS: &[Definition] = &[
     .allowing(FLAG)
     .until(0),
   element(0xAE, "TrackEntry", TRACKS, Master, SOME),
-  element(0xB9, "FlagEnabled", TRACK_ENTRY, Unsigned, ONE)
+  element(FLAG_ENABLED, "FlagEnabled", TRACK_ENTRY, Unsigned, ONE)
     .with_default(DefaultValue::Unsigned(1))
     .allowing(FLAG)
-    .since(2),
+    .since(ENABLED_FLAG_VERSION),
   element(0xC0, "TrickTrackUID", TRACK_ENTRY, Unsigned, OPTIONAL).until(0),
   element(0xC1, "TrickTrackSegmentUID", TRACK_ENTRY, Binary, OPTIONAL)
     .allowing(Allowed::Length(16))
@@ -65,24 +69,42 @@ pub(crate) static TRACK_ELEMENTS: &[Definition] = &[
   element(0x537F, "TrackOffset", TRACK_ENTRY, Signed, OPTIONAL)
     .with_default(DefaultValue::Signed(0))
     .until(0),
-  element(0x55AA, "FlagForced", TRACK_ENTRY, Unsigned, ONE)
+  element(FLAG_FORCED, "FlagForced", TRACK_ENTRY, Unsigned, ONE)
     .with_default(DefaultValue::Unsigned(0))
     .allowing(FLAG),
-  element(0x55AB, "FlagHearingImpaired", TRACK_ENTRY, Unsigned, OPTIONAL)
+  element(
+    FLAG_HEARING_IMPAIRED,
+    "FlagHearingImpaired",
+    TRACK_ENTRY,
+    Unsigned,
+    OPTIONAL,
+  )
+  .allowing(FLAG)
+  .since(OPTIONAL_FLAG_VERSION),
+  element(
+    FLAG_VISUAL_IMPAIRED,
+    "FlagVisualImpaired",
+    TRACK_ENTRY,
+    Unsigned,
+    OPTIONAL,
+  )
+  .allowing(FLAG)
+  .since(OPTIONAL_FLAG_VERSION),
+  element(
+    FLAG_TEXT_DESCRIPTIONS,
+    "FlagTextDescriptions",
+    TRACK_ENTRY,
+    Unsigned,
+    OPTIONAL,
+  )
+  .allowing(FLAG)
+  .since(OPTIONAL_FLAG_VERSION),
+  element(FLAG_ORIGINAL, "FlagOriginal", TRACK_ENTRY, Unsigned, OPTIONAL)
     .allowing(FLAG)
-    .since(4),
-  element(0x55AC, "FlagVisualImpaired", TRACK_ENTRY, Unsigned, OPTIONAL)
+    .since(OPTIONAL_FLAG_VERSION),
+  element(FLAG_COMMENTARY, "FlagCommentary", TRACK_ENTRY, Unsigned, OPTIONAL)
     .allowing(FLAG)
-    .since(4),
-  element(0x55AD, "FlagTextDescriptions", TRACK_ENTRY, Unsigned, OPTIONAL)
-    .allowing(FLAG)
-    .since(4),
-  element(0x55AE, "FlagOriginal", TRACK_ENTRY, Unsigned, OPTIONAL)
-    .allowing(FLAG)
-    .since(4),
-  element(0x55AF, "FlagCommentary", TRACK_ENTRY, Unsigned, OPTIONAL)
-    .allowing(FLAG)
-    .since(4),
+    .since(OPTIONAL_FLAG_VERSION),
   element(0x55EE, "MaxBlockAdditionID", TRACK_ENTRY, Unsigned, ONE).with_default(DefaultValue::Unsigned(0)),
   element(0x56AA, "CodecDelay", TRACK_ENTRY, Unsigned, ONE)
     .with_default(DefaultValue::Unsigned(0))

@@ -24,6 +24,7 @@ use super::MatroskaDetails;
 use super::accounts::Account;
 use super::constants::STEREOSCOPIC_VIDEO;
 use super::discovery::{has_a_full_storage, recovered};
+use super::flags::normalized;
 use super::timing::Timing;
 use super::track::kind_of_codec;
 use crate::completeness::{
@@ -42,7 +43,7 @@ impl MatroskaDetails {
       return false;
     };
     self.has_its_codecs(report)
-      && self.has_its_kinds(report)
+      && self.has_its_kinds_and_flags(report)
       && self.has_its_cut_entries(report)
       && self.has_its_links(report)
       && self.has_its_size()
@@ -112,14 +113,23 @@ impl MatroskaDetails {
 
   /// The kind of a stream is that of its track's `TrackType`, or of its codec where the track has none that it can have
   /// (the review of plan revision 312). A type or a codec that only a newer version knows can have any.
-  fn has_its_kinds(&self, report: &MediaReport) -> bool {
+  fn has_its_kinds_and_flags(&self, report: &MediaReport) -> bool {
+    let web = self.document_type() == WEBM_NAME;
     let mut streams = self.tracks().iter().zip(report.streams());
     streams.all(|(track, stream)| {
       let codec = stream.codec().codec();
       let is_open = matches!(codec, Some(Codec::Unrecognized(_))) && track.permitted_type().is_none();
       let kind = track.kind().unwrap_or_else(|| kind_of_codec(codec));
       let is_newer = matches!(stream.kind(), StreamKind::Unrecognized(_));
-      is_open || is_newer || (track.permitted_type().is_some() && kind == StreamKind::Unknown) || *stream.kind() == kind
+      let unknown_type = track.permitted_type().is_some() && kind == StreamKind::Unknown;
+      let mut expected = track.disposition(stream.kind(), web);
+      if is_newer {
+        // Applicability is open. A selection that is present must still come from a valid flag.
+        let stated = stream.disposition();
+        expected.default = stated.is_default().and_then(|_| normalized(track.flag_default()));
+        expected.forced = stated.is_forced().and_then(|_| normalized(track.flag_forced()));
+      }
+      (is_newer || is_open || unknown_type || *stream.kind() == kind) && expected == *stream.disposition()
     })
   }
 

@@ -88,7 +88,7 @@ pub(super) struct Track {
   pub(super) refused: Refusals,
   pub(super) private: bool,
   pub(super) closed: bool,
-  /// Whether it lacks an identity by the schema or stores one with a value that it cannot have. Its stream is found all
+  /// Whether it lacks an identity or stores an invalid identity or flag. Its stream is found all
   /// the same, so this is damage of the stream alone (the review of plan revision 308).
   pub(super) damaged: bool,
   pub(super) interruption: Option<Reason>,
@@ -215,6 +215,15 @@ impl Group {
       codec_identifier_data: None,
       codec_name: None,
       undecoded_codec_name: None,
+      flag_enabled: None,
+      flag_default: None,
+      flag_forced: None,
+      flag_hearing_impaired: None,
+      flag_visual_impaired: None,
+      flag_text_descriptions: None,
+      flag_original: None,
+      flag_commentary: None,
+      flag_lacing: None,
     };
     self.entries.push(Track {
       details,
@@ -251,7 +260,7 @@ impl Group {
     }
   }
 
-  /// Takes that the last entry stores an identity with a value that it cannot have.
+  /// Takes that the last entry stores an identity or flag with a value that it cannot have.
   pub(super) fn spoil_track(&mut self) {
     if let Some(track) = self.entries.last_mut() {
       track.damaged = true;

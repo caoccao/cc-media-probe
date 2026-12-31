@@ -20828,3 +20828,71 @@ What CI alone runs did not: the tests on other systems, the current stable and t
 | P1, exact representation | The pinned tags draft (sections 3.2.2.2 and 4.10) sets no digit bound on a decimal statistic. The decimal for 10^-10000 needs a denominator of 10,001 digits. Follow the FFV1 precedent: keep the original tag rather than an exact entry when either reduced part exceeds 10,000 digits. Still withhold the winning rate and provenance and warn, without fallback or a storage shortfall. |
 | P2, storage | The tags can fit when a conflict or representable exact entry does not, especially with a wildcard. Keep each supplemental record whole or not at all. Preserve the tags, selection, in-range results and diagnostic obligations. Mark tags incomplete and record a `Part::Tags` reason per affected stream and storage limit. Reading requires that reason, kept, first or counted, not just a missing diagnostic. |
 | P2, duplicate UIDs | RFC 9559 sections 5.1.8.1.1.3 to 5.1.8.1.1.6 define the targets and zero wildcards, not a tie-break for duplicates. Distinguish `Ambiguous` from `Unmatched` for all four Matroska kinds and WebM tracks. Keep the UID without a location, warn per ambiguous reference and mark tags incomplete for damage. Neither lookup nor statistics picks a duplicate. Independent matches still apply, so both tracks of UID 7 get wildcard `FPS` 24, not the specific 25. Reading checks the same match counts. |
+
+### Phase 5, part 5c, task 6: track flags and plan revision 328 (2026-12-30)
+
+**Scope and decisions.** The maintainer confirmed that part 5c may proceed and chose all nine track flags as the first slice, with review before further work. A bad flag warns and damages discovery for its stream because the declaration is damaged, not the inventory or the codec header. A flag newer than the declared version is read with the existing warning. The shared `version_notes()` API waits for the remaining track fields. G5.1 remains optional and G5.2 remains on hold. No formal gate decision changed.
+
+**Sources and behavior.** Checked RFC 9559 sections 5.1.4.1.4 to 5.1.4.1.12, 7 and 18, RFC 8794 sections 6.1, 7.2, 11.1.19 and 15.1, and the WebM Container Guidelines for `FlagForced`. Only a whole entry establishes an omission. An empty element gives its default immediately, or explicitly states zero for an optional flag. The selected copy supplies the typed integers and their stored status. Eight flags can supply dispositions. `FlagLacing` stays in the details. Matroska gives `forced` only to subtitles; WebM also gives it to audio and video for explicit values.
+
+**Output and evidence.** The JSON reader checks the same dispositions, permitted defaults, minimum bytes, damage and separate value and version warnings, including diagnostic omissions. The `format_details` example and tests take the remaining Matroska case of API scenario 15.10. The `matroska/element-tree` expectations gain the default flags and audio disposition. The fixed charge for a track detail rises from 192 to 320 bytes; the staging list's first allocation grows by 576 bytes on a 64-bit target. The byte-exact tests use the EBML builder for controlled versions, element lengths, cuts, invalid values, duplicate elements, competing copies and warning offsets. The rest of task 6 and tasks 7 and 8 remain open.
+
+**Verification.** All 253 Matroska tests and 73 golden tests passed. The local `node scripts/check.ts` groups passed with one Cargo job and the shared release build. The process-group guard measured a peak of 2,509 MiB for that run. The separate builds, coverage and the run without `zlib` remain with CI.
+
+### Review of revision 328 and plan revision 329 (2026-12-30)
+
+**Scope.** The review found seven cases where the Matroska and WebM JSON reader accepted inconsistent flag evidence. Regression tests reproduced all seven on revision 328. The walker, serialized output, public API and formal approvals are unchanged. The rest of part 5c remains open and G5.2 stays on hold.
+
+**Mandatory flags and dispositions (1 to 4).** Settled protection establishes a whole entry even beside an unfamiliar header state. A later entry or a completed segment rules out a walk interrupted by the storage limit that refused a codec identifier. When the end of the entry remains uncertain, its flags share one interpretation. In version 1, an implicit `FlagEnabled` beside a missing mandatory flag requires either an empty element with a version warning before a cut or a length fault for each missing flag in a whole entry. Those alternatives share the existing bounds for missing identities. An unfamiliar stream kind leaves only the selection rules for `default` and `forced` open.
+
+**Warning locations (5 and 6).** Checked the element IDs, defaults and versions in RFC 9559 sections 5.1.4.1.4 to 5.1.4.1.12 and the element sizes and unsigned values in RFC 8794 sections 5 to 7.2. The reader uses the same flag widths for the entry and the warning. Version warnings now bound neighboring elements. The two warnings of an invalid newer flag share one offset and each omitted warning consumes a separate omission.
+
+**Maintainer decision (7).** The maintainer confirmed that `stream` must be absent on `matroska.invalid_value` and `matroska.element_version` and that the writer stays unchanged. It issues these structural warnings before selecting a copy of `Tracks`. The reader rejects even the affected stream's index on either warning. Discovery damage retains its stream, and range warnings keep their separate ownership rules.
+
+**Regression checks.** All 262 Matroska, 630 serialization and 73 golden tests passed. The mixed-flag case checks 1,184 round trips across four document versions, eight diagnostic limits and 37 cut positions, including the complete entry.
+
+**Local verification.** `node scripts/check.ts` passed with 4,237 Rust tests and 189 script tests. The guarded process group peaked at 2,855 MiB with one Cargo job. Both Git whitespace checks passed. Coverage, separate builds and the run without `zlib` remain with CI.
+
+### Review of revision 329 and plan revision 330 (2026-12-31)
+
+**Scope.** Regression tests reproduced all seven findings against the staged JSON reader. Phase 5c, task 6 stays in progress. The writer, public API, serialized output and formal approvals are unchanged. G5.2 remains on hold.
+
+**Entry evidence (1 to 4).** Checked the track fields in RFC 9559 section 5.1.4.1 and the integer length rule in RFC 8794 section 7.2. An unfamiliar kind leaves the applicability of selection flags open. Any Boolean still has to agree with the corresponding integer. A storage interruption would end discovery for the input as well as for the stream. When all reasons are available and no matching global reason exists, a separate tags shortfall cannot turn a refused codec string into a cut.
+
+The reader checks the cost of the same interpretation for defaults, missing identities and the bytes reached before a failure. A damaged entry without a codec can require both a missing-element warning and bad flag lengths. A cut with an implicit enabled flag in version 1 needs an empty element and its version warning. In the regression case the whole entry reaches byte 86, so a failure at 81 cannot follow its eleven-byte flag at 75. A real failure inside a cut entry still reads back.
+
+**Warning placement (5 to 7).** The reader reserves the minimum bytes of preceding entries when matching track warnings. Only an information field can use the space between the earliest possible children of `Info` and `TrackEntry`. The placement test now includes the two-byte entry header. Each surplus version warning costs at least two bytes. Additional cases exercise a surviving half of a warning pair, including competition for version warnings across the ten-entry search bound.
+
+**Focused verification.** The 271 Matroska, 630 serialization and 73 golden tests passed. The new interruption test covers 222 source failures and 1,776 reports across document versions, codec presence, cut positions and diagnostic limits.
+
+**Local verification.** `node scripts/check.ts` passed with 4,246 Rust tests and 189 script tests. The verified process-group guard measured 2,851 MiB at peak with one Cargo job. Both Git whitespace checks passed. Coverage, separate builds and the run without `zlib` remain with CI.
+
+### Review of revision 330 and plan revision 331 (2026-12-31)
+
+**Scope.** Regression tests reproduced all seven findings on the staged Matroska and WebM JSON reader. Checked the identities and flags against RFC 9559 section 5.1.4.1 and the size and integer rules against RFC 8794 sections 6.2, 6.3 and 7.2. The writer, serialized form, public API and formal approvals stay the same. Phase 5c, task 6 is still in progress. G5.2 remains on hold.
+
+**One assignment (1 to 4).** The reader keeps the chosen explanation of each missing field while it assigns warning offsets. A value and version at one offset stay together. If one was omitted, the surviving warning still has to fit that flag and that entry. An iterative search can move a warning to another compatible element to free its place, without counting it twice. This prevents a malformed identity from supplying the warning of a flag at byte 123 when the source failed at 125. A whole entry requires all eleven bytes of that flag through byte 133. The tests also cover the negative duration beside a pair with one omitted warning, and both explanations of a second entry with unread encodings.
+
+A storage refusal can leave the end of an entry uncertain. When a whole entry is the only explanation, the reader charges discovery for missing damage and unread structure reasons separately. One omitted reason cannot cover both. A cut with an implicit enabled flag in version 1 needs a version warning at an empty element in the same entry.
+
+**Layout (5 to 7).** The selected identity and flag lengths contribute to the space reserved on both sides of each warning. The search includes starts that leave enough room for the following entries when the segment size is known. A padded EBML header can make such a start necessary. The first child follows both size fields at their required widths. Extra version warnings cost at least two bytes each and can require a wider size field in either parent. Tests with codec identifiers of 111 and 113 bytes require 163 and 166 segment bytes respectively. Two earlier tests now leave the second and third entries their 20 bytes each behind the first track number.
+
+**Search bounds.** The ten-entry limit on choices and the work limit of 2^20 in the JSON guide also bound the additional placement checks. Beyond the bounds the separate minimum counts and sizes still apply. The guide describes which joint checks may be skipped.
+
+**Focused verification.** The 281 Matroska, 630 serialization and 73 golden tests passed. The added boundary sample includes 630 report round trips across seven codec identifier lengths, three document versions, three inventory sizes and ten diagnostic limits. The matching test compares the number of diagnostics assigned with the maximum over every permutation in 729 three-element cases.
+
+**Local verification.** The full local `node scripts/check.ts` run passed with 4,257 Rust tests and 189 script tests. The verified process-group guard measured 2,200 MiB at peak during that run and 2,718 MiB during the focused library test build. Both Git whitespace checks passed. Coverage, separate builds and the run without `zlib` remain with CI.
+
+### Review of revision 331 and plan revision 332 (2026-12-31)
+
+**Scope.** Regression tests reproduced all seven findings on the staged JSON reader. Checked the nesting, identity and flag rules against RFC 9559 section 5.1.4.1 and the size and master rules against RFC 8794 sections 6 and 7.7. The writer, public API and serialized form stay the same. Phase 5c, task 6 remains in progress. Formal approvals are unchanged and G5.2 remains on hold.
+
+**Source failure (1).** A malformed number can announce its length before the probe reads its data. Only a final such element can extend past a forward failure. A malformed `TrackUID` in the first entry saves no bytes behind a flag at byte 88. Its four bytes and the next entry's 20 bytes put the earliest failure at 112.
+
+**Discovery (2 to 4).** The reader counts damage and unread encodings separately for a whole entry even when storage refused its `CodecID`. It considers a storage interruption of the final entry separately, so the global reason for ending discovery joins all other claims on the omitted reasons. Above ten entries with choices, each remaining version warning or diagnostic omission can explain at most one cut that needs an empty `FlagEnabled`. The remaining whole entries still require their discovery reasons. A binary search finds the least sufficient allowance without trying every count in a large inventory. The regression cases span 9, 10, 11, 12 and 24 entries.
+
+**Warning order and sizes (5 to 7).** The reader retains each undecoded `CodecName` with its entry. It uses a maximum matching to bound the number of unassigned warnings, then tries assignments in entry order within the existing work limit. A warning at the entry fixes its start. Each assigned child can delay later entries, and the fields of the same entry can occur in either order. The reader rechecks room for wider size fields after counting surplus version warnings. With codec identifiers of 107 and 109 bytes the earliest paired warnings move to 33 and 34. Two older tests now move the master with its child or leave space for the next entry's header.
+
+**Boundary sample.** The added test round-trips 1,350 reports and 225 source-failure records across three versions, five codec identifier lengths, 15 cut positions and six diagnostic limits for reports.
+
+**Verification.** All 292 Matroska, 630 serialization and 73 golden tests passed. The full local `node scripts/check.ts` run passed with 4,268 Rust tests and 189 script tests. The verified process-group memory guard measured a peak of 1,450 MiB on the passing run and 2,769 MiB across verification, with one Cargo job. Both Git whitespace checks passed. Coverage, separate builds and the run without `zlib` remain with CI.

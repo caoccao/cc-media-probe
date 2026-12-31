@@ -54,7 +54,7 @@ A step of a `ZSTR` packet's inflate writes at most the bytes that the stream's h
 | Entry | Size on a 64-bit target | Stated charge |
 |---|---|---|
 | `Stream` | 3,304 bytes with `serde`, 3,240 without | 3,328 |
-| `MatroskaTrackDetails`, in addition to the stream | 152 | 192 |
+| `MatroskaTrackDetails`, in addition to the stream | 296 | 320 |
 | `Identifier` in `segment_families`, plus 32 bytes of hexadecimal text | 24 | 64 |
 | `RawCodecIdentifier` | 48 | 64 |
 | `TagSet` | 192 | 192 |

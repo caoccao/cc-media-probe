@@ -32,7 +32,7 @@ use cc_media_probe::{Error, MediaReport, Stream};
 /// The stated charge of a stream entry.
 const STREAM_CHARGE: u64 = 3_328;
 /// One separate track detail in the segment.
-const MATROSKA_TRACK_CHARGE: u64 = 192;
+const MATROSKA_TRACK_CHARGE: u64 = 320;
 /// One family identifier in the segment.
 const MATROSKA_FAMILY_CHARGE: u64 = 64;
 /// The stated charge of a raw codec identifier.

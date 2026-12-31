@@ -97,7 +97,10 @@ fn a_text_of_a_track_that_does_not_fit_belongs_to_its_stream() {
   let limits = Limits::new().with_working_memory(30_000);
   let codec = || Element::new(0x86, b"A_TEST");
   let named = entry(1, vec![Element::new(0x25_8688, vec![b'x'; 40_000]), codec()]);
-  let unknown = entry(2, vec![Element::new(0x86, vec![b'x'; 40_000])]);
+  let unknown = entry(
+    2,
+    vec![Element::new(0x86, vec![b'x'; 40_000]), Element::unsigned(0x88, 0)],
+  );
   let last = entry(3, vec![codec()]);
   let entries = Element::master(TRACKS, [named, unknown, last]);
   let report = limited(&document(vec![information_element(), entries]), &limits);
@@ -107,6 +110,9 @@ fn a_text_of_a_track_that_does_not_fit_belongs_to_its_stream() {
   let codecs: Vec<_> = segment.tracks().iter().map(|track| track.codec_identifier()).collect();
   assert_eq!(codecs, [Some("A_TEST"), None, Some("A_TEST")]);
   assert_eq!(segment.track(0).unwrap().codec_name(), None);
+  assert_eq!(report.streams()[1].disposition().is_default(), Some(false));
+  assert_eq!(report.streams()[1].disposition().is_enabled(), Some(true));
+  assert_eq!(report.streams()[2].disposition().is_default(), Some(true));
   let status = report.streams()[1].header_status();
   assert_eq!(status.reason().unwrap().limit(), Some(&Limit::WorkingMemory));
 }
@@ -191,7 +197,7 @@ fn a_family_that_does_not_fit_hides_nothing_behind_it() {
   let all = limited(&bytes, &Limits::new());
   assert_eq!(details(&all).segment_families().len(), 100);
   // The list has room for a power of two, and none for twice as many.
-  let report = limited(&bytes, &Limits::new().with_working_memory(4_400));
+  let report = limited(&bytes, &Limits::new().with_working_memory(5_000));
   let segment = details(&report);
   assert_eq!(segment.segment_families(), &details(&all).segment_families()[..32]);
   assert_eq!(
