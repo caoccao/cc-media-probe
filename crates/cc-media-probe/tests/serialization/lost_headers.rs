@@ -64,7 +64,7 @@ fn report(streams: &[Value; 2], kept: &[Value], first: &Value, omitted: &str) ->
     .chain([first])
     .map(|holder| &holder["reason"]["limit"])
     .collect();
-  let stopping: Vec<&str> = ["retained_data", "work_units"]
+  let stopping: Vec<&str> = ["working_memory", "retained_data", "work_units"]
     .into_iter()
     .filter(|limit| named.iter().any(|name| *name == limit))
     .collect();
@@ -73,7 +73,11 @@ fn report(streams: &[Value; 2], kept: &[Value], first: &Value, omitted: &str) ->
   completeness["reasons"] = json!(kept);
   let record = &mut completeness["record"];
   record["first_reasons"] = json!([first]);
-  record["exhausted"] = json!(["retained_data", "work_units"]);
+  record["exhausted"] = if stopping.contains(&"working_memory") {
+    json!(["working_memory", "retained_data", "work_units"])
+  } else {
+    json!(["retained_data", "work_units"])
+  };
   record["first_stopped"] = stopping
     .iter()
     .map(|limit| json!({ "limit": limit, "part": "headers" }))
@@ -214,6 +218,18 @@ fn a_header_that_the_report_could_not_keep_leaves_no_field_that_it_alone_gives()
 }
 
 #[test]
+fn the_second_reason_distinguishes_kept_audio_fields_from_a_storage_refusal() {
+  let (mut streams, every) = (lost_streams(), every_reason());
+  streams[1]["audio"]["immersive"] = json!({"kinds": []});
+  for (origin, survives) in [("bitstream", false), ("declared", true)] {
+    streams[1]["audio"]["immersive_provenance"] = json!(origin);
+    assert!(reads_stream(&streams[1]));
+    assert!(reads(&report(&streams, &every[..2], &every[0], "0")));
+    assert_eq!(reads(&report(&streams, &every, &every[0], "0")), survives);
+  }
+}
+
+#[test]
 fn the_reasons_of_a_stream_stand_in_the_order_recorded_each_once() {
   let (streams, every) = (lost_streams(), every_reason());
   let [first, own, refusal] = &every;
@@ -244,15 +260,12 @@ fn the_reasons_of_a_stream_stand_in_the_order_recorded_each_once() {
   let truncated = headers(1, &json!({ "kind": "truncated_input" }));
   assert!(!reads(&report(&streams, &kept(&[first, own, &truncated]), first, "0")));
   let memory = headers(0, &exhausted("working_memory"));
-  let mut twice = report(&streams, &kept(&[first, &memory, own, refusal]), first, "0");
-  let record = &mut twice["completeness"]["record"];
-  record["exhausted"] = json!(["working_memory", "retained_data", "work_units"]);
-  record["first_stopped"] = json!([
-    { "limit": "working_memory", "part": "headers" },
-    { "limit": "retained_data", "part": "headers" },
-    { "limit": "work_units", "part": "headers" },
-  ]);
-  assert!(!reads(&twice));
+  assert!(!reads(&report(
+    &streams,
+    &kept(&[first, &memory, own, refusal]),
+    first,
+    "0"
+  )));
 }
 
 #[test]
@@ -324,4 +337,41 @@ fn a_state_or_a_reason_that_does_not_tell_is_not_compared() {
     &every[0],
     "0"
   )));
+}
+
+#[test]
+fn even_a_negative_embedded_alpha_flag_needs_a_retained_header() {
+  for status in [
+    json!({"state":"not_attempted"}),
+    crate::vp::malformed(),
+    short(&exhausted("retained_data")),
+  ] {
+    let mut video = with(stream(0, "video"), "header_status", status);
+    video["video"]["supplemental_alpha"] = json!(true);
+    assert!(reads_stream(&video));
+    for flag in [true, false] {
+      video["video"]["embedded_alpha"] = json!(flag);
+      assert!(!reads_stream(&video), "{video}");
+    }
+  }
+}
+
+#[test]
+fn the_second_headers_reason_also_excludes_embedded_alpha() {
+  let (mut streams, mut every) = (lost_streams(), every_reason());
+  streams[1] = with(stream(1, "video"), "header_status", short(&exhausted("work_units")));
+  streams[1]["video"]["supplemental_alpha"] = json!(false);
+  assert!(reads(&report(&streams, &every, &every[0], "0")));
+  streams[1]["video"]["embedded_alpha"] = json!(false);
+  assert!(reads_stream(&streams[1]));
+  for limit in ["working_memory", "retained_data"] {
+    every[2] = headers(1, &exhausted(limit));
+    let mut refused = report(&streams, &every, &every[0], "0");
+    assert!(!reads(&refused));
+    refused["streams"][1]["video"]
+      .as_object_mut()
+      .unwrap()
+      .remove("embedded_alpha");
+    assert!(reads(&refused), "{refused}");
+  }
 }

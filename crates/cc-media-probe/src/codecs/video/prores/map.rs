@@ -24,18 +24,17 @@
 //! frame of version 0 may not take, gives no field and a warning that names it; the profile is the sample entry's.
 
 use super::constants::{
-  ALPHA_CHANNEL_TYPE, ASPECT_RATIO_INFORMATION, BOTTOM_FIELD_FIRST, CHROMA_422, CHROMA_444, CHROMA_FORMAT, COLOR,
-  FIRST_VERSION, FRAME_RATE_CODE, FRAME_RATES, IMAGE_ASPECT_RATIOS, INTERLACE_MODE, LARGEST_ALPHA, MATRIX_COEFFICIENTS,
-  NO_ALPHA, PRIMARIES, PROGRESSIVE, SIZE, SQUARE_PIXELS, TOP_FIELD_FIRST, TRANSFER_CHARACTERISTICS, UNKNOWN,
+  ALPHA_CHANNEL_TYPE, ASPECT_RATIO_INFORMATION, CHROMA_FORMAT, COLOR, FRAME_RATE_CODE, FRAME_RATES,
+  IMAGE_ASPECT_RATIOS, INTERLACE_MODE, MATRIX_COEFFICIENTS, PRIMARIES, SIZE, SQUARE_PIXELS, TRANSFER_CHARACTERISTICS,
+  UNKNOWN,
 };
 use crate::codecs::video::color::codec_color;
 use crate::codecs::{CodecFinding, VideoHeader};
 use crate::details::prores::ProResValues;
-use crate::model::{ChromaFormat, FieldOrder, Rational, ScanType, Size};
+use crate::model::{Rational, Size};
 
 /// The normalized fields of a frame's header, where `kept`, and its warnings in every case.
 pub(super) fn frame(values: &ProResValues, findings: &mut Vec<CodecFinding>, kept: bool) -> VideoHeader {
-  let first_version = values.bitstream_version == Some(FIRST_VERSION);
   let size = values
     .horizontal_size
     .zip(values.vertical_size)
@@ -46,29 +45,14 @@ pub(super) fn frame(values: &ProResValues, findings: &mut Vec<CodecFinding>, kep
       }
       size
     });
-  let chroma_format = values.chroma_format.and_then(|code| {
-    let format = match code {
-      CHROMA_422 => Some(ChromaFormat::Chroma422),
-      CHROMA_444 if !first_version => Some(ChromaFormat::Chroma444),
-      _ => None,
-    };
-    if format.is_none() {
-      findings.push(CHROMA_FORMAT);
-    }
-    format
-  });
-  let scan = values.interlace_mode.and_then(|code| {
-    let scan = match code {
-      PROGRESSIVE => Some((ScanType::Progressive, None)),
-      TOP_FIELD_FIRST => Some((ScanType::Interlaced, Some(FieldOrder::TopFieldFirst))),
-      BOTTOM_FIELD_FIRST => Some((ScanType::Interlaced, Some(FieldOrder::BottomFieldFirst))),
-      _ => None,
-    };
-    if scan.is_none() {
-      findings.push(INTERLACE_MODE);
-    }
-    scan
-  });
+  let chroma_format = values.chroma();
+  if values.chroma_format.is_some() && chroma_format.is_none() {
+    findings.push(CHROMA_FORMAT);
+  }
+  let scan = values.scan();
+  if values.interlace_mode.is_some() && scan.is_none() {
+    findings.push(INTERLACE_MODE);
+  }
   let (pixel_aspect_ratio, display_aspect_ratio) = aspect(values.aspect_ratio_information, findings);
   let frame_rate = values.frame_rate_code.and_then(|code| {
     let index = usize::from(code).checked_sub(1)?;
@@ -93,13 +77,10 @@ pub(super) fn frame(values: &ProResValues, findings: &mut Vec<CodecFinding>, kep
     COLOR,
     findings,
   );
-  let embedded_alpha = values.alpha_channel_type.and_then(|code| {
-    let allowed = code <= LARGEST_ALPHA && (code == NO_ALPHA || !first_version);
-    if !allowed {
-      findings.push(ALPHA_CHANNEL_TYPE);
-    }
-    allowed.then_some(code != NO_ALPHA)
-  });
+  let embedded_alpha = values.alpha();
+  if values.alpha_channel_type.is_some() && embedded_alpha.is_none() {
+    findings.push(ALPHA_CHANNEL_TYPE);
+  }
   if !kept {
     return VideoHeader::default();
   }

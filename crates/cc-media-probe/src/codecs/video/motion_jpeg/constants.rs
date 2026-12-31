@@ -20,29 +20,11 @@
 
 use crate::codecs::CodecFinding;
 
-/// The SOF markers of the extended sequential DCT, with Huffman and with arithmetic coding (Table B.1).
-pub(super) const EXTENDED: [u8; 2] = [0xc1, 0xc9];
-/// The SOF markers of the progressive DCT (Table B.1).
-pub(super) const PROGRESSIVE: [u8; 2] = [0xc2, 0xca];
-/// The SOF markers of the lossless process (Table B.1).
-pub(super) const LOSSLESS: [u8; 2] = [0xc3, 0xcb];
-/// The SOF marker of the baseline sequential DCT (Table B.1).
-pub(super) const BASELINE: u8 = 0xc0;
-/// The sample precision of the baseline process (Table B.2).
-pub(super) const BASELINE_PRECISION: u8 = 8;
-/// The sample precisions of the extended and progressive DCT processes (Table B.2).
-pub(super) const DCT_PRECISIONS: [u8; 2] = [8, 12];
-/// The sample precisions of the lossless process and of a hierarchical image, whose frames may be lossless (Table B.2).
-pub(super) const LOSSLESS_PRECISIONS: std::ops::RangeInclusive<u8> = 2..=16;
 /// The most components of a progressive frame (Table B.2).
 pub(super) const MOST_PROGRESSIVE_COMPONENTS: u8 = 4;
-/// The sampling factors that Table B.2 allows.
-pub(super) const SAMPLING_FACTORS: std::ops::RangeInclusive<u8> = 1..=4;
 /// The largest quantization table destination of the DCT processes, baseline among them, of "up to four quantization
 /// table destinations"; the lossless process and a DHP segment allow 0 alone (Table B.2; sections B.3.2 and F.2.1.4).
 pub(super) const LARGEST_TABLE: u8 = 3;
-/// The chroma formats of the ratios of Y's sampling factors to Cb's and Cr's, horizontal and vertical.
-pub(super) const CHROMA_RATIOS: [(u8, u8); 4] = [(1, 1), (2, 1), (2, 2), (4, 1)];
 /// The OpenDML polarity of an image of a whole frame, "If the stream is not field interleaved then this value will be
 /// 0x00 and there will only be one JPEG segment" (section 7.0).
 pub(super) const WHOLE_FRAME: u8 = 0;

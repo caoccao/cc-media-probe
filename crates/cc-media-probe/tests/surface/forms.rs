@@ -51,7 +51,7 @@ fn every_type_with_a_form_reads_and_writes_it() {
     model::AmbisonicNormalization, model::Ambisonics, model::Attachment, model::AttachmentRole, model::AudioInformation,
     model::BinaryValue, model::BitDepth, model::ByteOrder, model::Candidate, model::ChannelLayout,
     model::ChannelPosition, model::Chapter, model::ChapterEdition, model::ChapterOrigin, model::ChromaFormat,
-    model::ChromaSubsampling, model::Chromaticity, model::CodecCandidate, model::CodecInformation,
+    model::AsymmetricChroma, model::ChromaSubsampling, model::Chromaticity, model::CodecCandidate, model::CodecInformation,
     model::CodecNamespace, model::ColorDescription, model::ColorRange, model::Component, model::ComponentDepth,
     model::Confidence, model::ContentLightLevel, model::DeclarationRange, model::Detection, model::DetectionOutcome,
     model::Disposition, model::DynamicRange, model::DynamicRangeMark, model::DynamicRangeTransfer, model::EncodingName,

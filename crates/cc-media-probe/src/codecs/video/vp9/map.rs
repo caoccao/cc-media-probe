@@ -31,12 +31,10 @@ use super::constants::{
 };
 use crate::Limit;
 use crate::codecs::video::color::described;
-use crate::codecs::video::constants::{EIGHT_BITS, TEN_BITS, TWELVE_BITS};
-use crate::codecs::video::vp_codec_configuration::FIRST_HIGH_DEPTH_PROFILE;
 use crate::codecs::{CodecFinding, VideoHeader};
 use crate::details::vp9::constants::{KEY_FRAME, RGB_COLOR_SPACE};
 use crate::input::Budget;
-use crate::model::{ChromaFormat, ChromaSubsampling, Profile, Size, UNSPECIFIED_CODE_POINT};
+use crate::model::{Profile, Size, UNSPECIFIED_CODE_POINT};
 
 /// The normalized fields of a frame's uncompressed header.
 pub(super) fn frame(
@@ -60,24 +58,9 @@ pub(super) fn frame(
   if forbidden {
     findings.push(COLOR_SPACE_PROFILE);
   }
-  // `subsampling_x` and `subsampling_y`, as the color configuration reads or sets them.
-  let subsampling = match (space, odd) {
-    (Some(_), Some(false)) if !red_green_blue => Some((true, true)),
-    (Some(_), Some(true)) if red_green_blue => Some((false, false)),
-    (Some(_), Some(true)) => values.subsampling_x.zip(values.subsampling_y),
-    _ => None,
-  };
-  let chroma_format = subsampling.and_then(|(horizontal, vertical)| {
-    if odd == Some(true) && horizontal && vertical {
-      findings.push(SUBSAMPLING);
-      return None;
-    }
-    Some(match (horizontal, vertical) {
-      (true, true) => ChromaFormat::Chroma420,
-      (true, false) => ChromaFormat::Chroma422,
-      (false, false) => ChromaFormat::Chroma444,
-      (false, true) => ChromaFormat::Other(ChromaSubsampling::of_factors(0, 1)),
-    })
+  let chroma_format = values.chroma(implied).unwrap_or_else(|()| {
+    findings.push(SUBSAMPLING);
+    None
   });
   let matrix = space.and_then(|space| {
     COLOR_SPACE_MATRICES
@@ -99,13 +82,6 @@ pub(super) fn frame(
   let (Some(budget), Some(profile)) = (budget, values.profile) else {
     return Ok(VideoHeader::default());
   };
-  let bit_depth = if profile < FIRST_HIGH_DEPTH_PROFILE {
-    Some(u64::from(EIGHT_BITS))
-  } else {
-    values
-      .ten_or_twelve_bit
-      .map(|twelve| u64::from(if twelve { TWELVE_BITS } else { TEN_BITS }))
-  };
   let size = values
     .frame_width_minus_one
     .zip(values.frame_height_minus_one)
@@ -114,7 +90,7 @@ pub(super) fn frame(
     profile: Some(Profile::retained(None, Some(u64::from(profile)), budget)?),
     coded_size: size,
     visible_size: size,
-    bit_depth,
+    bit_depth: values.depth(),
     chroma_format,
     color,
     ..VideoHeader::default()

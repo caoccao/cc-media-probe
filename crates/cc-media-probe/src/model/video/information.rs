@@ -59,11 +59,16 @@ form_record! {
   ///     parts.push(format!("projection {:?}", video.projection().map(|projection| projection.kind().as_str())));
   ///     parts.push(format!("alpha {:?} {:?}", video.embedded_alpha(), video.supplemental_alpha()));
   ///     parts.push(format!(
-  ///         "provenance {:?} {:?} {:?} {:?}",
+  ///         "provenance {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
   ///         video.coded_size_provenance(),
   ///         video.visible_size_provenance(),
   ///         video.pixel_aspect_ratio_provenance(),
   ///         video.display_aspect_ratio_provenance(),
+  ///         video.bit_depth_provenance(),
+  ///         video.chroma_format_provenance(),
+  ///         video.scan_type_provenance(),
+  ///         video.field_order_provenance(),
+  ///         video.rotation_provenance(),
   ///     ));
   ///     Some(parts.join(", "))
   /// }
@@ -98,11 +103,19 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     bit_depth: Option<BitDepth>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    bit_depth_provenance: Option<Provenance>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     chroma_format: Option<ChromaFormat>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    chroma_format_provenance: Option<Provenance>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     scan_type: Option<ScanType>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    scan_type_provenance: Option<Provenance>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     field_order: Option<FieldOrder>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    field_order_provenance: Option<Provenance>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     color: Option<ColorDescription>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
@@ -113,6 +126,8 @@ form_record! {
     dynamic_range: Option<DynamicRange>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     rotation: Option<Rotation>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    rotation_provenance: Option<Provenance>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     stereo_mode: Option<StereoMode>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
@@ -129,10 +144,37 @@ form_record! {
     pixel_aspect_ratio with pixel_aspect_ratio_provenance,
     display_aspect_ratio with display_aspect_ratio_provenance,
     frame_rate with frame_rate_provenance,
+    bit_depth with bit_depth_provenance,
+    chroma_format with chroma_format_provenance,
+    scan_type with scan_type_provenance,
+    field_order with field_order_provenance,
+    rotation with rotation_provenance,
   ];
+  check = VideoInformation::check_form;
 }
 
 impl VideoInformation {
+  /// Chroma alone among the five fields allows all three origins. Rotation comes from a declaration or matrix.
+  #[cfg(feature = "serde")]
+  fn check_form(&self) -> Result<(), &'static str> {
+    if matches!(self.scan_type, Some(ScanType::Progressive))
+      && matches!(
+        self.field_order,
+        Some(FieldOrder::TopFieldFirst | FieldOrder::BottomFieldFirst)
+      )
+    {
+      return Err(super::constants::PROGRESSIVE_ORDER_MESSAGE);
+    }
+    if matches!(self.rotation_provenance, Some(Provenance::Bitstream)) {
+      return Err(crate::form::ORIGIN_MESSAGE);
+    }
+    crate::form::check_direct([
+      &self.bit_depth_provenance,
+      &self.scan_type_provenance,
+      &self.field_order_provenance,
+    ])
+  }
+
   /// The size of the coded pictures, in pixels.
   #[must_use]
   pub fn coded_size(&self) -> Option<Size> {
@@ -217,10 +259,22 @@ impl VideoInformation {
     self.bit_depth.as_ref()
   }
 
+  /// Where the bit depth came from.
+  #[must_use]
+  pub fn bit_depth_provenance(&self) -> Option<&Provenance> {
+    self.bit_depth_provenance.as_ref()
+  }
+
   /// How the chroma is subsampled.
   #[must_use]
   pub fn chroma_format(&self) -> Option<&ChromaFormat> {
     self.chroma_format.as_ref()
+  }
+
+  /// Where the chroma format came from.
+  #[must_use]
+  pub fn chroma_format_provenance(&self) -> Option<&Provenance> {
+    self.chroma_format_provenance.as_ref()
   }
 
   /// How the pictures are scanned.
@@ -229,10 +283,22 @@ impl VideoInformation {
     self.scan_type.as_ref()
   }
 
+  /// Where the scan type came from.
+  #[must_use]
+  pub fn scan_type_provenance(&self) -> Option<&Provenance> {
+    self.scan_type_provenance.as_ref()
+  }
+
   /// Which field of an interlaced frame comes first.
   #[must_use]
   pub fn field_order(&self) -> Option<&FieldOrder> {
     self.field_order.as_ref()
+  }
+
+  /// Where the field order came from.
+  #[must_use]
+  pub fn field_order_provenance(&self) -> Option<&Provenance> {
+    self.field_order_provenance.as_ref()
   }
 
   /// The color description.
@@ -263,6 +329,12 @@ impl VideoInformation {
   #[must_use]
   pub fn rotation(&self) -> Option<&Rotation> {
     self.rotation.as_ref()
+  }
+
+  /// Where the rotation came from.
+  #[must_use]
+  pub fn rotation_provenance(&self) -> Option<&Provenance> {
+    self.rotation_provenance.as_ref()
   }
 
   /// How a single-track stereo video packs its views.
@@ -309,14 +381,19 @@ impl VideoInformation {
       frame_rate_mode: FrameRateMode::Unknown,
       frame_rate_provenance: None,
       bit_depth: None,
+      bit_depth_provenance: None,
       chroma_format: None,
+      chroma_format_provenance: None,
       scan_type: None,
+      scan_type_provenance: None,
       field_order: None,
+      field_order_provenance: None,
       color: None,
       mastering_display: None,
       content_light_level: None,
       dynamic_range: None,
       rotation: None,
+      rotation_provenance: None,
       stereo_mode: None,
       projection: None,
       embedded_alpha: None,
@@ -364,14 +441,19 @@ mod tests {
         frame_rate_mode: FrameRateMode::Constant,
         frame_rate_provenance: Some(Provenance::Declared),
         bit_depth: Some(BitDepth::sample(Some(8), &[(Component::Luma, 8)])),
+        bit_depth_provenance: Some(Provenance::Bitstream),
         chroma_format: Some(ChromaFormat::Chroma420),
+        chroma_format_provenance: Some(Provenance::Bitstream),
         scan_type: Some(ScanType::Interlaced),
+        scan_type_provenance: Some(Provenance::Declared),
         field_order: Some(FieldOrder::TopFieldFirst),
+        field_order_provenance: Some(Provenance::Bitstream),
         color: Some(ColorDescription::sample()),
         mastering_display: Some(MasteringDisplay::sample()),
         content_light_level: Some(ContentLightLevel::sample()),
         dynamic_range: Some(DynamicRange::sample()),
         rotation: Some(Rotation::Clockwise90),
+        rotation_provenance: Some(Provenance::Declared),
         stereo_mode: Some(StereoMode::sample(
           StereoLayout::Unrecognized(UnrecognizedValue::sample("mono")),
           "0",
@@ -400,14 +482,19 @@ mod tests {
     assert_eq!(video.frame_rate_mode(), &FrameRateMode::Constant);
     assert_eq!(video.frame_rate_provenance(), Some(&Provenance::Declared));
     assert_eq!(video.bit_depth().and_then(BitDepth::common), Some(8));
+    assert_eq!(video.bit_depth_provenance(), Some(&Provenance::Bitstream));
     assert_eq!(video.chroma_format(), Some(&ChromaFormat::Chroma420));
+    assert_eq!(video.chroma_format_provenance(), Some(&Provenance::Bitstream));
     assert_eq!(video.scan_type(), Some(&ScanType::Interlaced));
+    assert_eq!(video.scan_type_provenance(), Some(&Provenance::Declared));
     assert_eq!(video.field_order(), Some(&FieldOrder::TopFieldFirst));
+    assert_eq!(video.field_order_provenance(), Some(&Provenance::Bitstream));
     assert_eq!(video.color(), Some(&ColorDescription::sample()));
     assert_eq!(video.mastering_display(), Some(&MasteringDisplay::sample()));
     assert_eq!(video.content_light_level(), Some(&ContentLightLevel::sample()));
     assert_eq!(video.dynamic_range(), Some(&DynamicRange::sample()));
     assert_eq!(video.rotation(), Some(&Rotation::Clockwise90));
+    assert_eq!(video.rotation_provenance(), Some(&Provenance::Declared));
     assert_eq!(video.stereo_mode().map(StereoMode::code), Some("0"));
     assert_eq!(video.projection(), Some(&Projection::sample()));
     assert_eq!(video.embedded_alpha(), Some(false));

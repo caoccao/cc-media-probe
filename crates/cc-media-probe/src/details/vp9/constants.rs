@@ -40,3 +40,11 @@ pub(crate) const FIRST_HIGH_DEPTH_PROFILE: u8 = 2;
 pub(crate) const KEY_FRAME: u8 = 0;
 /// `CS_RGB`, the `color_space` of sRGB, which reads no `color_range` and implies the full swing.
 pub(crate) const RGB_COLOR_SPACE: u8 = 7;
+
+/// The bit depth of every VP8 stream (RFC 6386 section 2), of VP9's profiles 0 and 1 (VP9 section 7.2) and of AV1
+/// without `high_bitdepth` (AV1 specification, section 5.5.2).
+pub(crate) const EIGHT_BITS: u8 = 8;
+/// The bit depth of VP9 without `ten_or_twelve_bit` and of AV1 with `high_bitdepth` and without `twelve_bit`.
+pub(crate) const TEN_BITS: u8 = 10;
+/// The bit depth of VP9 with `ten_or_twelve_bit` and of AV1 with `twelve_bit`.
+pub(crate) const TWELVE_BITS: u8 = 12;

@@ -42,6 +42,8 @@ pub mod dvb_subtitle;
 mod ending;
 pub mod enhanced_ac3;
 mod enumeration;
+#[cfg(feature = "serde")]
+mod evidence;
 mod exact_value;
 pub mod ffv1;
 pub mod flac;

@@ -659,6 +659,7 @@ src/details/enhanced_ac3/substream.rs
 src/details/enhanced_ac3/validation.rs
 src/details/enhanced_ac3/values.rs
 src/details/enumeration.rs
+src/details/evidence.rs
 src/details/exact_value.rs
 src/details/ffv1/constants.rs
 src/details/ffv1/fields.rs
@@ -757,6 +758,7 @@ src/details/motion_jpeg/component.rs
 src/details/motion_jpeg/constants.rs
 src/details/motion_jpeg/fields.rs
 src/details/motion_jpeg/mod.rs
+src/details/motion_jpeg/sampling.rs
 src/details/motion_jpeg/validation.rs
 src/details/motion_jpeg/values.rs
 src/details/mpeg_audio/constants.rs
@@ -789,6 +791,7 @@ src/details/parameter_sets/stored_record.rs
 src/details/pcm/constants.rs
 src/details/pcm/fields.rs
 src/details/pcm/mod.rs
+src/details/pcm/sample.rs
 src/details/pcm/validation.rs
 src/details/pgs/fields.rs
 src/details/pgs/mod.rs

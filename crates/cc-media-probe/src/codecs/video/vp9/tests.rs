@@ -163,7 +163,12 @@ fn an_odd_profile_reads_its_subsampling() {
   );
   assert_eq!(
     mapped.video.chroma_format,
-    Some(ChromaFormat::Other(ChromaSubsampling::of_factors(0, 1)))
+    Some(ChromaFormat::Other(ChromaSubsampling::of_factors(1, 2)))
+  );
+  let stored = details(&mapped);
+  assert_eq!(
+    (stored.subsampling_x(), stored.subsampling_y()),
+    (Some(false), Some(true))
   );
   // Profiles 1 and 3 do not allow 4:2:0.
   let (_, mapped) = read::<Header>(

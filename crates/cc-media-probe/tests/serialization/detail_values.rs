@@ -210,6 +210,11 @@ fn every_rational_and_integer_quantity_of_the_model_decides_its_denominator() {
     "height",
     "target_level.value",
     "chroma_format.horizontal",
+    "chroma_format.vertical",
+    "chroma_format.blue_difference.horizontal",
+    "chroma_format.blue_difference.vertical",
+    "chroma_format.red_difference.horizontal",
+    "chroma_format.red_difference.vertical",
   ] {
     assert!(reads_back::<ExactValue>(&exact(field, beyond, None)), "{field}");
     // The review's case: an audio bit depth with a denominator.

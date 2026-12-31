@@ -73,17 +73,10 @@ pub(super) const DEFAULT_STATE_TRANSITION: [u8; STATES] = [
   0, 0, 0,
 ];
 
-/// The color spaces of `colorspace_type` 0 and 1, YCbCr and RGB (Table 8).
-pub(super) const RGB: u32 = 1;
 /// The largest `coder_type` (Table 7).
 pub(super) const LARGEST_CODER_TYPE: u32 = 2;
 /// The largest `ec` and `intra` (Tables 13 and 14).
 pub(super) const LARGEST_FLAG_VALUE: u32 = 1;
-/// The bits of a sample where `bits_per_raw_sample` is absent or 0 (section 4.2.7).
-pub(super) const DEFAULT_BITS: u32 = 8;
-/// The powers of 2 of the chroma subsamplings that the normalized chroma format names: 4:4:4, 4:2:2, 4:2:0 and 4:1:1,
-/// horizontal and vertical.
-pub(super) const SUBSAMPLINGS: [(u32, u32); 4] = [(0, 0), (1, 0), (1, 1), (2, 0)];
 
 /// A reserved `colorspace_type`.
 pub(super) const COLORSPACE_TYPE: CodecFinding = CodecFinding::Warning(

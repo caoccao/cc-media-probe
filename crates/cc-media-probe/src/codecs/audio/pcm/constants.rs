@@ -19,20 +19,12 @@
 //! 0 to 2, including LPCM flag values. ISO/IEC 23003-5 section 5.1.
 
 use crate::codecs::CodecFinding;
-use crate::details::pcm::constants::CODE_BYTES;
-pub(crate) use crate::details::pcm::constants::{FLOAT_ENTRY, INTEGER_ENTRY};
+pub(crate) use crate::details::pcm::constants::{FLOAT_ENTRY, INTEGER, INTEGER_ENTRY};
 
 /// Fixed fields, including offsets into the bounded record (plan section 7.4).
 pub(super) const CONTINUATION_SIZE: usize = 272;
 /// ISO/IEC 23003-5 section 5.1, flags, `format_flags` and `PCM_sample_size` after version zero.
 pub(super) const CONFIGURATION_REMAINDER: usize = 5;
-/// Microsoft Audio Subtype GUIDs, integer PCM.
-pub(super) const INTEGER: u16 = 1;
-/// Microsoft Audio Subtype GUIDs, IEEE floating point.
-pub(super) const FLOAT: u16 = 3;
-/// RFC 2361 Appendix A.7 and A.8.
-pub(super) const A_LAW: u16 = 6;
-pub(super) const MU_LAW: u16 = 7;
 /// QuickTime sound sample description version 1, Bytes per sample for more than eight bits.
 pub(super) const TWO_BYTES: u64 = 2;
 /// QuickTime sound sample descriptions versions 0 and 1, Number of channels.
@@ -49,36 +41,9 @@ pub(super) const FIXED_RATE: u32 = 65_536;
 pub(super) const FIXED_WORD: u32 = 0x7f00_0000;
 /// QuickTime version 0 and 1, sampleRate is 16.16.
 pub(super) const FRACTION: u32 = 16;
-/// QuickTime LPCM flag values, kAudioFormatFlagIsFloat.
-pub(super) const FLOAT_FLAG: u32 = 1;
-/// QuickTime LPCM flag values, kAudioFormatFlagIsBigEndian.
-pub(super) const BIG_FLAG: u32 = 2;
-/// QuickTime LPCM flag values, kAudioFormatFlagIsSignedInteger.
-pub(super) const SIGNED_FLAG: u32 = 4;
-/// QuickTime Sound sample descriptions, data format codes.
-pub(super) const UNSPECIFIED: [u8; CODE_BYTES] = [0; CODE_BYTES];
-pub(super) const NONE: [u8; CODE_BYTES] = *b"NONE";
-pub(super) const RAW: [u8; CODE_BYTES] = *b"raw ";
-pub(super) const TWOS: [u8; CODE_BYTES] = *b"twos";
-pub(super) const LITTLE: [u8; CODE_BYTES] = *b"sowt";
-pub(super) const INTEGER_24: [u8; CODE_BYTES] = *b"in24";
-pub(super) const INTEGER_32: [u8; CODE_BYTES] = *b"in32";
-pub(super) const FLOAT_32: [u8; CODE_BYTES] = *b"fl32";
-pub(super) const FLOAT_64: [u8; CODE_BYTES] = *b"fl64";
-pub(super) const A_LAW_CODE: [u8; CODE_BYTES] = *b"alaw";
-pub(super) const MU_LAW_CODE: [u8; CODE_BYTES] = *b"ulaw";
-pub(super) const LINEAR: [u8; CODE_BYTES] = *b"lpcm";
 /// ISO/IEC 23003-5 section 5.1, formats, supported widths and `format_flags` bit.
 pub(super) const INTEGER_WIDTHS: &[u8] = &[16, 24, 32];
 pub(super) const FLOAT_WIDTHS: &[u8] = &[32, 64];
-pub(super) const LITTLE_FLAG: u8 = 1;
-/// QuickTime sampleSize and named data formats, and the RIFF PCM signedness boundary.
-pub(super) const BYTE_BITS: u16 = 8;
-pub(super) const EIGHT: u64 = 8;
-pub(super) const SIXTEEN: u64 = 16;
-pub(super) const TWENTY_FOUR: u64 = 24;
-pub(super) const THIRTY_TWO: u64 = 32;
-pub(super) const SIXTY_FOUR: u64 = 64;
 pub(super) const MASK: CodecFinding = CodecFinding::Warning(
   "pcm.channel_mask",
   "the WAVE channel mask names more positions than channels or an undefined speaker",

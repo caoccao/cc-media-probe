@@ -28,7 +28,9 @@ use serde::ser::SerializeMap;
 use super::constants::{DECIMAL_MESSAGE, EXACT_SUFFIX};
 use super::kept::MemberValue;
 use super::numbers::{canonical, signed_members, signed_value};
-use crate::model::{BinaryValue, ChromaSubsampling, EncodingName, FloatingPointValue, Guid, IntegerValue, Seconds};
+use crate::model::{
+  AsymmetricChroma, BinaryValue, ChromaSubsampling, EncodingName, FloatingPointValue, Guid, IntegerValue, Seconds,
+};
 
 /// The value of a kind, read from and written to the members beside `kind`.
 pub(crate) trait KindValue: Sized {
@@ -50,7 +52,7 @@ pub(crate) trait KindValue: Sized {
 
 /// The values that have a form of their own, written as the one member named after the kind.
 macro_rules! plain_kind_values {
-  ($($value:ty),* $(,)?) => {
+  ($($value:ty $(=> $check:ident)?),* $(,)?) => {
     $(
       impl KindValue for $value {
         fn read<'input, Members: MapAccess<'input>>(
@@ -58,10 +60,13 @@ macro_rules! plain_kind_values {
           _name: &str,
           value: MemberValue<'_, Members>,
         ) -> Result<$value, Members::Error> {
-          value.read::<$value>()
+          let result = value.read::<$value>()?;
+          $(result.$check().map_err(Members::Error::custom)?;)?
+          Ok(result)
         }
 
         fn write<Map: SerializeMap>(&self, kind: &str, map: &mut Map) -> Result<(), Map::Error> {
+          $(self.$check().map_err(serde::ser::Error::custom)?;)?
           map.serialize_entry(kind, self)
         }
       }
@@ -76,7 +81,8 @@ plain_kind_values!(
   FloatingPointValue,
   Guid,
   Seconds,
-  ChromaSubsampling,
+  AsymmetricChroma,
+  ChromaSubsampling => check_other,
   EncodingName
 );
 

@@ -34,6 +34,21 @@ fn frame(parameters: &Parameters) -> (Assembled<Ffv1Header, ()>, crate::codecs::
 }
 
 #[test]
+fn the_exponents_of_four_four_zero_give_the_same_factors_as_vp9() {
+  let (_, mapped) = record(&Parameters {
+    log2_subsamples: (0, 1),
+    ..Parameters::record()
+  });
+  assert_eq!(
+    mapped.video.chroma_format,
+    Some(ChromaFormat::Other(ChromaSubsampling::of_factors(1, 2)))
+  );
+  let stored = details(&mapped);
+  assert_eq!(stored.log2_horizontal_chroma_subsample(), Some(0));
+  assert_eq!(stored.log2_vertical_chroma_subsample(), Some(1));
+}
+
+#[test]
 fn the_charge_is_the_size_of_the_header_state() {
   assert_eq!(
     size_of::<Ffv1Header>(),

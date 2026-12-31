@@ -39,3 +39,28 @@ pub(crate) const EXTENSIONS: std::ops::RangeInclusive<u8> = 0xf0..=0xfd;
 #[cfg(feature = "serde")]
 pub(crate) const COMPONENT_MESSAGE: &str =
   "a JPEG component specification holds its identifier, sampling factors and table selector together";
+
+/// The SOF markers of the extended sequential DCT, with Huffman and with arithmetic coding (Table B.1).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const EXTENDED: [u8; 2] = [0xc1, 0xc9];
+/// The SOF markers of the progressive DCT (Table B.1).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const PROGRESSIVE: [u8; 2] = [0xc2, 0xca];
+/// The SOF markers of the lossless process (Table B.1).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const LOSSLESS: [u8; 2] = [0xc3, 0xcb];
+/// The SOF marker of the baseline sequential DCT (Table B.1).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const BASELINE: u8 = 0xc0;
+/// The sample precision of the baseline process (Table B.2).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const BASELINE_PRECISION: u8 = 8;
+/// The sample precisions of the extended and progressive DCT processes (Table B.2).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const DCT_PRECISIONS: [u8; 2] = [8, 12];
+/// The sample precisions of the lossless process and of a hierarchical image, whose frames may be lossless (Table B.2).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const LOSSLESS_PRECISIONS: std::ops::RangeInclusive<u8> = 2..=16;
+/// The sampling factors that Table B.2 allows.
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const SAMPLING_FACTORS: std::ops::RangeInclusive<u8> = 1..=4;

@@ -47,3 +47,65 @@ fn beyond_exponents(values: &Ffv1Values) -> [Option<u32>; FACTORS] {
   ]
   .map(|exponent| exponent.filter(|&exponent| subsampled && exponent >= FIRST_BEYOND_EXPONENT))
 }
+
+/// The reason a complete set of chroma fields supplies no normalized value.
+pub(crate) enum ChromaIssue {
+  Range,
+  ColorSpace,
+  Subsampling,
+}
+
+impl Ffv1Values {
+  /// Only version 0 implies the depth before reading a stored field (RFC 9043 section 4.2).
+  pub(crate) fn depth(&self) -> Option<u64> {
+    use super::constants::DEFAULT_BITS;
+    self.colorspace_type?;
+    let bits = if self.version? == 0 {
+      0
+    } else {
+      self.bits_per_raw_sample?
+    };
+    Some(u64::from(if bits == 0 { DEFAULT_BITS } else { bits }))
+  }
+
+  /// In either defined color space the extra plane carries transparency (Table 8).
+  pub(crate) fn alpha(&self) -> Option<bool> {
+    self
+      .extra_plane
+      .filter(|_| self.colorspace_type.is_some_and(|space| space <= super::constants::RGB))
+  }
+
+  /// Reconstruct only what this prefix establishes. Each exponent can independently exceed the range
+  /// before the next field is available (RFC 9043 sections 4.2.8 and 4.2.9).
+  pub(crate) fn chroma(&self) -> Result<Option<crate::model::ChromaFormat>, ChromaIssue> {
+    use super::constants::RGB;
+    use crate::model::{ChromaFormat, ChromaSubsampling};
+    if withholds_chroma_format(self) {
+      return Err(ChromaIssue::Range);
+    }
+    let (Some(space), Some(planes), Some(horizontal), Some(vertical)) = (
+      self.colorspace_type,
+      self.chroma_planes,
+      self.log2_horizontal_chroma_subsample,
+      self.log2_vertical_chroma_subsample,
+    ) else {
+      return Ok(None);
+    };
+    if space > RGB {
+      return Err(ChromaIssue::ColorSpace);
+    }
+    if space == RGB {
+      if !planes || horizontal != 0 || vertical != 0 {
+        return Err(ChromaIssue::Subsampling);
+      }
+      return Ok(Some(ChromaFormat::Chroma444));
+    }
+    if !planes {
+      return Ok(Some(ChromaFormat::Monochrome));
+    }
+    let factor = |power| 1_u64.checked_shl(power).ok_or(ChromaIssue::Range);
+    Ok(Some(
+      ChromaSubsampling::of_factors(factor(horizontal)?, factor(vertical)?).shared(),
+    ))
+  }
+}

@@ -10,6 +10,8 @@ Nothing is published yet. The first release will be 0.1.0, once Matroska and Web
 
 ### Added
 
+- `model::ChromaFormat::Asymmetric` exposes separate Cb and Cr factors through `AsymmetricChroma`. Video bit depth, chroma format, scan type, field order and rotation, and audio sample format and immersive signaling each have a matching provenance accessor and JSON member. The reader checks both members together and rejects bitstream values from malformed or discarded headers. The writer rejects a named chroma pair passed as `Other`. The reader also checks retained codec evidence, embedded alpha, exact chroma factors and field order for progressive video.
+
 - Matroska and WebM share `details::MatroskaDetails`, with distinct `FormatDetails::Matroska` and `FormatDetails::WebM` variants and JSON kinds `matroska` and `webm`. Segment links, later document positions and per-stream track identities are available through the typed details, among them `track_type()` and, for a `CodecID` that is not printable ASCII, its bytes in `codec_identifier_data()`.
 
 - `source::SourceOutcome::DeclinedAfterOpen` (`declined_after_open` in JSON) distinguishes a companion rejected after opening from a pre-open decline. The JSON reader requires one opening, zero bytes and no alias for that entry. Both outcomes use `CompanionDeclined`. The built-in resolver is planned for Phase 14.
@@ -48,6 +50,9 @@ Nothing is published yet. The first release will be 0.1.0, once Matroska and Web
 - Thirteen examples (development plan, Phase 2, task 12), the usage scenarios of `docs/design/api.md` section 15 as programs, which `docs/design/examples.md` lists with the features that each needs. They compile; until a format is detected, every probe that they make ends with an ordinary error. The quick start, `list_streams`, renders a report to any writer, and the crate's front page shows it with links to the guides; `dump_tags` renders each tag set with its targets in the same way.
 
 ### Changed output
+
+- Chroma factors count luma sample intervals. VP9 and FFV1 both represent 4:4:0 as `Other` with factors (1, 2). Motion JPEG can report different integral factors for Cb and Cr when their roles are known. The original component values stay in the details.
+- The retained-data charge per stream rises from 3,328 to 3,520 bytes. The same limit can now accommodate fewer streams.
 
 - Matroska and WebM now report all nine `TrackEntry` flags in `MatroskaTrackDetails` and the applicable values in each stream's `disposition`. `FlagLacing` stays in the details. Flags no longer cause `UnsupportedStructure`. An invalid flag warns and marks discovery damaged for its stream. The retained-data charge per track detail rises from 192 to 320 bytes, and staging the larger entries uses more working memory.
 - The exact value of an FFV1 chroma subsampling factor has the field `chroma_format.horizontal` or `chroma_format.vertical`, where it had `horizontal` or `vertical`. A quantity inside a structure is named by the members that lead to it, so that every quantity of a stream has a name of its own in `exact_values`, `conflicts` and `observed_lower_bounds`.

@@ -104,10 +104,26 @@ details_enumeration! {
     /// task 10).
     DvbSubtitle(crate::details::DvbSubtitleDetails) => crate::codec::DVB_SUBTITLE_NAME,
   }
+  check = check_factors;
 }
 
 #[cfg(feature = "serde")]
 impl CodecDetails {
+  /// Only FFV1 can supply an oversized codec factor. Its own check verifies the shared names and exponents.
+  /// Component-specific exact factors belong in the format details (JSON guide section 8).
+  fn check_factors(&self) -> Result<(), &'static str> {
+    use super::constants::{ASYMMETRIC_FACTORS, EXACT_FIELD_MESSAGE};
+    use super::ffv1::constants::SUBSAMPLING_FIELDS;
+    for exact in self.exact_values() {
+      if ASYMMETRIC_FACTORS.contains(&exact.field())
+        || (SUBSAMPLING_FIELDS.contains(&exact.field()) && !matches!(self, Self::Ffv1(_)))
+      {
+        return Err(EXACT_FIELD_MESSAGE);
+      }
+    }
+    Ok(())
+  }
+
   /// Whether the details may stand beside `codec`, the codec of their stream: a known kind only beside the codec
   /// whose details it holds, so never beside no codec, while a kind or a codec of a newer version is not checked,
   /// as the format's details are (`json-output.md` section 8). Each phase that adds a kind names its codec here.

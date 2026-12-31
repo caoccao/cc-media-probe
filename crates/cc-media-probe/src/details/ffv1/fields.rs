@@ -92,3 +92,11 @@ impl Ffv1Details {
     super::subsampling::withholds_chroma_format(&self.kept.values)
   }
 }
+
+#[cfg(feature = "serde")]
+impl Ffv1Details {
+  /// Only intact parameters can supply normalized fields (JSON guide section 8.10).
+  pub(crate) fn parameters(&self) -> &Ffv1Values {
+    &self.kept.values
+  }
+}

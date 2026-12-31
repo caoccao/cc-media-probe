@@ -23,8 +23,7 @@
 //! maintainer's choice of 2026-12-10).
 
 use super::constants::{
-  BIT_DEPTH, CHROMA_FORMATS, CHROMA_SUBSAMPLING, FLAGS, INITIALIZATION_DATA, LEVEL, LEVEL_DIVISOR, PROFILE,
-  UNDEFINED_LEVEL,
+  BIT_DEPTH, CHROMA_SUBSAMPLING, FLAGS, INITIALIZATION_DATA, LEVEL, LEVEL_DIVISOR, PROFILE, UNDEFINED_LEVEL,
 };
 use super::rules::{VpCodec, chroma_allowed, depth_allowed, level_listed, profile_defined};
 use crate::Limit;
@@ -83,12 +82,7 @@ pub(crate) fn normalized(
     // Both 4:2:0 sitings give 4:2:0.
     VpCodec::Vp9 => (
       depth,
-      chroma.map(|chroma| {
-        CHROMA_FORMATS
-          .iter()
-          .find(|(code, _)| *code == chroma)
-          .map_or(ChromaFormat::Chroma420, |(_, format)| format.clone())
-      }),
+      chroma.map(crate::details::vp_codec_configuration::validation::sampling),
     ),
   };
   let profile = match codec {

@@ -95,3 +95,72 @@ impl Vp9Details {
     super::validation::shape(&self.kept.values, self.configuration())
   }
 }
+
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+impl Vp9Values {
+  /// VP9 `color_config()` in section 6.2.2. The two high profiles require the stored depth bit.
+  pub(crate) fn depth(&self) -> Option<u64> {
+    use super::constants::{EIGHT_BITS, FIRST_HIGH_DEPTH_PROFILE, TEN_BITS, TWELVE_BITS};
+    let bits = if self.profile? < FIRST_HIGH_DEPTH_PROFILE {
+      EIGHT_BITS
+    } else if self.ten_or_twelve_bit? {
+      TWELVE_BITS
+    } else {
+      TEN_BITS
+    };
+    Some(u64::from(bits))
+  }
+
+  /// Frame sampling after an explicit color space or the implied color of a synchronized intra-only
+  /// frame of profile 0 (sections 6.2 and 7.2). The error identifies forbidden 4:2:0 in an odd profile.
+  pub(crate) fn chroma(&self, implied: bool) -> Result<Option<crate::model::ChromaFormat>, ()> {
+    use crate::model::{ChromaFormat, ChromaSubsampling};
+    let Some(space) = self.color_space else {
+      return Ok(implied.then_some(ChromaFormat::Chroma420));
+    };
+    let rgb = space == super::constants::RGB_COLOR_SPACE;
+    match self.profile.map(|profile| profile & 1) {
+      Some(0) => Ok((!rgb).then_some(ChromaFormat::Chroma420)),
+      Some(_) if rgb => Ok(Some(ChromaFormat::Chroma444)),
+      Some(_) => match self.subsampling_x.zip(self.subsampling_y) {
+        Some((true, true)) => Err(()),
+        Some((horizontal, vertical)) => {
+          let factor = |subsampled: bool| 1_u64 << u32::from(subsampled);
+          Ok(Some(
+            ChromaSubsampling::of_factors(factor(horizontal), factor(vertical)).shared(),
+          ))
+        }
+        None => Ok(None),
+      },
+      None => Ok(None),
+    }
+  }
+}
+
+#[cfg(feature = "serde")]
+impl Vp9Details {
+  /// A frame of profile 0 can imply 4:2:0 after the sync code, which the details do not retain.
+  /// Only allow this possibility once the prefix has reached the last field before that code.
+  pub(crate) fn frame_sampling(&self) -> (Option<u64>, Option<crate::model::ChromaFormat>) {
+    use crate::details::vp_codec_configuration::validation::{sampling, vp9_chroma, vp9_depth};
+    let values = &self.kept.values;
+    let implied = values.profile == Some(0)
+      && values.intra_only == Some(true)
+      && (values.error_resilient_mode == Some(true) || values.reset_frame_context.is_some());
+    let depth = values.depth();
+    let chroma = values.chroma(implied).ok().flatten();
+    let Some(configuration) = self.configuration() else {
+      return (depth, chroma);
+    };
+    // A cut frame can establish a depth before its color configuration (field guide sections 2 and 5.2).
+    let profile = configuration.profile();
+    let configured_depth = configuration.bit_depth().filter(|&bits| vp9_depth(profile, bits));
+    let configured_chroma = configuration
+      .chroma_subsampling()
+      .filter(|&code| vp9_chroma(profile, configuration.matrix_coefficients(), code));
+    (
+      depth.or(configured_depth.map(u64::from)),
+      chroma.or_else(|| configured_chroma.map(sampling)),
+    )
+  }
+}

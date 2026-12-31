@@ -267,3 +267,70 @@ fn vp9_details_follow_the_branch_of_the_frame() {
   );
   round_trip(&header("vp9", &parsed(), &rendered));
 }
+
+#[test]
+fn a_bitstream_claim_must_agree_with_the_vp9_profile() {
+  let mut video = header("vp9", &parsed(), &vp9_key_frame());
+  video["video"]["bit_depth_provenance"] = json!("bitstream");
+  video["video"]["bit_depth"] = json!({"common":8, "components":[]});
+  round_trip(&video);
+  video["video"]["bit_depth"]["common"] = json!(16);
+  assert!(!reads_stream(&video));
+}
+
+#[test]
+fn exact_chroma_factors_cannot_come_from_a_vp9_header() {
+  use crate::stream_records::{reads, report_of};
+  let other = stream(1, "video");
+  let mut video = header("vp9", &parsed(), &vp9_key_frame());
+  assert!(reads(&report_of("ogg", &[&video, &other])));
+  for field in [
+    "chroma_format.blue_difference.horizontal",
+    "chroma_format.blue_difference.vertical",
+    "chroma_format.red_difference.horizontal",
+    "chroma_format.red_difference.vertical",
+    "chroma_format.horizontal",
+    "chroma_format.vertical",
+  ] {
+    for index in [1, 0] {
+      video["codec_details"]["exact_values"] = json!([{
+        "field":field, "owner":{"kind":"stream", "index":index, "chapter_path":[]}, "stream":index,
+        "numerator":"9007199254740992", "inputs":[]
+      }]);
+      assert!(!reads(&report_of("ogg", &[&video, &other])), "{field} {index}");
+      assert!(!reads_stream(&video), "{field} {index}");
+      assert!(serde_json::from_value::<cc_media_probe::details::CodecDetails>(video["codec_details"].clone()).is_err());
+    }
+  }
+}
+
+#[test]
+fn a_bitstream_claim_uses_a_configuration_or_the_more_specific_frame() {
+  let mut video = header("vp9", &parsed(), &json!({"configuration":configuration()}));
+  video["video"]["bit_depth"] = json!({"common":10,"components":[]});
+  video["video"]["bit_depth_provenance"] = json!("bitstream");
+  video["video"]["chroma_format"] = json!({"kind":"chroma_420"});
+  video["video"]["chroma_format_provenance"] = json!("bitstream");
+  round_trip(&video);
+  let cut = json!({
+    "profile":0, "show_existing_frame":false, "frame_type":0, "show_frame":true, "error_resilient_mode":false,
+    "configuration":configuration()
+  });
+  let mut partial = header("vp9", &truncated(), &cut);
+  partial["video"] = video["video"].clone();
+  assert!(!reads_stream(&partial));
+  partial["video"]["bit_depth"]["common"] = json!(8);
+  round_trip(&partial);
+  partial["codec_details"]
+    .as_object_mut()
+    .unwrap()
+    .remove("configuration");
+  assert!(!reads_stream(&partial));
+  let frame = with(vp9_key_frame(), "configuration", configuration());
+  video["codec_details"] = header("vp9", &parsed(), &frame)["codec_details"].take();
+  assert!(!reads_stream(&video));
+  video["video"]["bit_depth"]["common"] = json!(8);
+  round_trip(&video);
+  video["video"]["chroma_format"] = json!({"kind":"chroma_422"});
+  assert!(!reads_stream(&video));
+}

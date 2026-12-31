@@ -199,3 +199,80 @@ fn a_value_and_its_provenance_are_present_together() {
   pair_holds::<MediaReport>("report", &report("1.0"), "duration", &rate);
   pair_holds::<MediaReport>("report", &report("1.0"), "bit_rate", &rate);
 }
+
+#[test]
+fn the_origin_of_each_track_field_agrees_with_its_source_and_header() {
+  use crate::stream_records::reads_stream;
+  use crate::vp::malformed;
+
+  for (kind, member, value) in [
+    ("video", "bit_depth", json!({"common": 8, "components": []})),
+    ("video", "chroma_format", json!({"kind": "chroma_420"})),
+    ("video", "scan_type", json!("interlaced")),
+    ("video", "field_order", json!("top_field_first")),
+    ("video", "rotation", json!("clockwise_90")),
+    ("audio", "sample_format", json!({"encoding": "integer"})),
+    ("audio", "immersive", json!({"kinds": []})),
+  ] {
+    let mut record = stream(0, kind);
+    if kind == "video" {
+      pair_holds::<VideoInformation>(kind, &record[kind], member, &value);
+    } else {
+      pair_holds::<AudioInformation>(kind, &record[kind], member, &value);
+    }
+    record[kind][member] = value;
+    let provenance = format!("{member}_provenance");
+    for origin in ["declared", "bitstream", "derived", "future_origin"] {
+      record[kind][&provenance] = json!(origin);
+      let allowed = match origin {
+        "bitstream" => member != "rotation",
+        "derived" => matches!(member, "rotation" | "chroma_format"),
+        _ => true,
+      };
+      assert_eq!(reads_stream(&record), allowed, "{member} {origin}");
+      if !allowed {
+        continue;
+      }
+      let read: Stream = serde_json::from_value(record.clone()).unwrap();
+      assert_eq!(serde_json::to_value(read).unwrap(), record);
+      let cut = |limit: &str| {
+        json!({
+          "state": "partially_parsed_for_lack_of_bytes", "reason": {"kind": "limit_exhausted", "limit": limit}
+        })
+      };
+      for (status, eligible) in [
+        (malformed(), false),
+        (cut("retained_data"), false),
+        (cut("work_units"), true),
+        (json!({"state": "partially_parsed_by_design"}), true),
+        (json!({"state": "future_state"}), true),
+      ] {
+        let changed = with(record.clone(), "header_status", status);
+        assert_eq!(reads_stream(&changed), eligible || origin != "bitstream", "{changed}");
+      }
+    }
+  }
+}
+
+#[test]
+fn known_field_orders_exclude_a_progressive_scan() {
+  for origin in ["declared", "bitstream"] {
+    for order in ["top_field_first", "bottom_field_first", "future_order"] {
+      for scan in ["progressive", "interlaced", "future_scan"] {
+        let video = json!({
+          "frame_rate_mode":"constant","scan_type":scan,"scan_type_provenance":"declared",
+          "field_order":order,"field_order_provenance":origin
+        });
+        let read = serde_json::from_value::<VideoInformation>(video.clone());
+        assert_eq!(
+          read.is_ok(),
+          scan != "progressive" || order == "future_order",
+          "{video}"
+        );
+        if let Ok(kept) = read {
+          assert_eq!(serde_json::to_value(kept).unwrap(), video);
+        }
+      }
+    }
+  }
+}

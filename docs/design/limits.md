@@ -53,7 +53,7 @@ A step of a `ZSTR` packet's inflate writes at most the bytes that the stream's h
 
 | Entry | Size on a 64-bit target | Stated charge |
 |---|---|---|
-| `Stream` | 3,304 bytes with `serde`, 3,240 without | 3,328 |
+| `Stream` | 3,472 bytes with `serde` | 3,520 |
 | `MatroskaTrackDetails`, in addition to the stream | 296 | 320 |
 | `Identifier` in `segment_families`, plus 32 bytes of hexadecimal text | 24 | 64 |
 | `RawCodecIdentifier` | 48 | 64 |
@@ -69,7 +69,7 @@ A step of a `ZSTR` packet's inflate writes at most the bytes that the stream's h
 
 The Matroska and WebM walk measures the UTF-8 length of a decoded `CodecID` and charges both copies before allocating either. Each text of a report that stands in two places, such as a `TrackUID` or the filename of a linked segment, is charged and reserved for each, and the lists of references and of exact values have room for their entries alone. An exact value and its inputs are a single retention decision. If the last decimal string does not fit, the probe returns the entire charge and records the storage limit against the affected part: timing for whole-file duration and bit rate, discovery for input size. A field that fails to fit in a discarded copy leaves no shortfall. Of two copies of `Info` or `Tracks` one reaches the report, so the second is charged only what it needs beyond the room of the first (section 4 has where both wait). A recurring `Tracks` element repeats earlier declarations. A refused entry counts as omitted only when it extends beyond those declarations.
 
-**Matroska and WebM statistics (Phase 5, task 10).** Charge each stream's `Conflict` with all its sources and raw values, and each representable `ExactValue` with its inputs, separately even for one wildcard tag. Retain each record whole or return its entire charge. Refusing one leaves the tags, the selection, any in-range result and provenance, and the other retained records intact. A reduced part longer than 10,000 digits requires no exact entry and incurs no storage shortfall.
+**Matroska and WebM statistics (Phase 5, task 10).** Charge each stream's `Conflict` with all its sources and raw values, and each representable `ExactValue` with its inputs, separately even for one wildcard tag. Include the full `coefficient` and written `scale` strings in the charge, even when reduction removes thousands of trailing zeros. Retain each record whole or return its entire charge. Refusing one leaves the tags, the selection, any in-range result and provenance, and the other retained records intact. A reduced part longer than 10,000 digits requires no exact entry and incurs no storage shortfall.
 
 On refusal mark tags incomplete. Record `LimitExhausted` against `Part::Tags` once per stream and refusing limit, `RetainedData` or `WorkingMemory`, not once per field. Preserve the first reason and count every reason that the list cannot keep. A storage limit already paired with another part keeps that first stop. Conflict and range diagnostics are still issued or counted independently (`api.md` sections 5.3 and 6.9; `json-output.md` section 7.8).
 
@@ -217,7 +217,7 @@ What they show:
 - **The bytes read bind before the work units only for large elements.** The 2,000,000 elements of 8 or 9 bytes read 16 to 18 MB, within the default of 64 MiB. A seekable reader reads only the blocks that the walk needs: 82,560 of the spread file's 1,000,064 bytes. A forward-only reader reads every byte up to the last element that the walk reaches.
 - **The fixed working memory is 64 KiB to 1.1 MiB.** One cache block of 64 KiB serves a small file, and a file spread over several blocks takes up to 8, 512 KiB. The window holds its prefix, its ring and its chunk, 1,179,648 bytes, as soon as the walk reads past the prefix.
 - **The walk's own record of title elements dominates its working memory.** It keeps the position of every title element, which a later reference must name, 8 bytes each, beside the retained titles. 2,000,000 titles reach 18.3 to 19.5 MB of working memory, within its default of 32 MiB, beside the 16 MiB of retained data that the titles fill. The heap peak of 35.1 MB holds both, so it exceeds the working memory's 32 MiB, 33,554,432 bytes, and stays within the two defaults together, 48 MiB, which is what the measured peak of section 6 bounds; the review of task 7 found the two figures conflated here. The record keeps growing after the retained data stops keeping titles, so the working memory, not the retained data, bounds it.
-- **The stream entry dominates the retained data.** At 3,328 bytes, its stated charge, 4,096 streams, the default stream limit, retain 13.6 MB, 85% of the default 16 MiB. A toy stream number names at most 256 streams, so this is computed, not measured: a format whose streams also keep tags would reach the retained-data limit before the stream limit. A diagnostic costs about 210 bytes, so the default of 1,000 retains about 0.2 MB.
+- **The stream entry dominates the retained data.** At 3,520 bytes, its stated charge, 4,096 streams, the default stream limit, retain 14.4 MB, about 86% of the default 16 MiB. A toy stream number names at most 256 streams, so this is computed, not measured: a format whose streams also keep tags would reach the retained-data limit before the stream limit. A diagnostic costs about 210 bytes, so the default of 1,000 retains about 0.2 MB.
 - **The nesting depth costs little.** The stack of 64 open lists holds 1 KiB, and the crowded file's peak working memory is under 1.9 MB through every input.
 
 ## 8. The proposed defaults
@@ -227,7 +227,7 @@ What they show:
 | Bytes read | 64 MiB | 2,000,000 small elements read 18 MB; a seekable reader reads only what the walk needs | Keep |
 | Working memory | 32 MiB | Fixed costs of up to 1.1 MiB; the worst toy case at the defaults, 2,000,000 titles, 19.5 MB | Keep; G8.1 adds the header assemblers of many streams |
 | Per-stream header bytes | 1 MiB | None before task 16 | Keep as proposed, or decide at task 16 |
-| Retained data | 16 MiB | 4,096 bare streams retain 13.6 MB; the crowded file 3.5 MB | See below |
+| Retained data | 16 MiB | 4,096 bare streams retain 14.4 MB at the current charge. The crowded file retained 3.5 MB at G3.3 | See below |
 | Retained payloads | 64 MiB | None before the first format that keeps attachment data | Keep as proposed |
 | Decompressed output | 16 MiB | None before task 14 | Keep as proposed |
 | Work units | 2,000,000 | 12 to 66 ns a unit, about 80 ms for a toy probe | Keep |

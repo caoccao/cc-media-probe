@@ -51,6 +51,25 @@ pub const CHROMA_411_KIND: &str = "chroma_411";
 /// The serialized kind of `ChromaFormat::Other`, also the name of the member that holds the subsampling.
 pub const OTHER_KIND: &str = "other";
 
+/// A progressive picture has no fields to put in display order (field guide section 3.4).
+#[cfg(feature = "serde")]
+pub const PROGRESSIVE_ORDER_MESSAGE: &str = "progressive video has a field order";
+
+/// The serialized kind and member of `ChromaFormat::Asymmetric`.
+pub const ASYMMETRIC_KIND: &str = "asymmetric";
+
+/// The luma intervals per sample at half resolution (field guide section 3.4).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub const HALF_RESOLUTION: u64 = 2;
+
+/// The luma intervals per sample at quarter resolution.
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub const QUARTER_RESOLUTION: u64 = 4;
+
+/// The factors are positive and the form distinguishes named, other shared and unequal pairs.
+#[cfg(feature = "serde")]
+pub const CHROMA_MESSAGE: &str = "the subsampling factors do not describe the stated chroma format";
+
 /// The serialized name of `ScanType::Progressive`.
 pub const PROGRESSIVE_NAME: &str = "progressive";
 /// The serialized name of `ScanType::Interlaced`.

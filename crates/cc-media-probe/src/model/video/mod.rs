@@ -38,7 +38,7 @@ mod scan;
 mod stereo_mode;
 
 pub use bit_depth::{BitDepth, Component, ComponentDepth};
-pub use chroma_format::{ChromaFormat, ChromaSubsampling};
+pub use chroma_format::{AsymmetricChroma, ChromaFormat, ChromaSubsampling};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use code_points::{CodePoint, ColorComponent};
 pub use color::{ColorDescription, ColorRange};

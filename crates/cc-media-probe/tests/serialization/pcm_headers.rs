@@ -210,7 +210,7 @@ fn companded_codes_have_no_linear_sample_properties() {
     ] {
       assert!(serde_json::from_value::<SampleFormat>(with(format.clone(), name, value)).is_err());
     }
-    let audio = json!({"sample_format": format, "bit_depth": 8, "bit_depth_provenance": "declared"});
+    let audio = json!({"sample_format": format, "sample_format_provenance": "declared", "bit_depth": 8, "bit_depth_provenance": "declared"});
     assert!(serde_json::from_value::<AudioInformation>(audio).is_err());
   }
   let future = json!({"encoding": "future", "signed": false, "byte_order": "little_endian"});
@@ -237,8 +237,33 @@ fn an_exact_audio_clock_belongs_to_the_stream_and_excludes_a_normalized_rate() {
   value["index"] = json!(0);
   value["audio"] = json!({"sample_rate": {"numerator": 48000, "denominator": 1}, "sample_rate_provenance": "declared"});
   assert!(!reads_stream(&value));
+  let mut malformed = value.clone();
+  malformed["header_status"] = crate::vp::malformed();
+  assert!(reads_stream(&malformed));
+  malformed["audio"]["sample_rate_provenance"] = json!("bitstream");
+  assert!(!reads_stream(&malformed));
   value["codec_details"]["exact_values"] = json!([]);
   assert!(!reads_stream(&value));
   value["codec_details"]["audio_sample_rate"]["bits"] = json!("40e7700000000000");
   assert!(reads_stream(&value));
+}
+
+#[test]
+fn a_bitstream_claim_must_agree_with_the_wave_format() {
+  let fields = json!({
+    "format_tag":"1", "channels":2, "samples_per_second":48_000, "average_bytes_per_second":192_000,
+    "block_alignment":4, "bits_per_sample":16
+  });
+  let mut audio = codec_header("pcm", &crate::ac3::parsed(), &fields);
+  audio["audio"]["sample_format_provenance"] = json!("bitstream");
+  audio["audio"]["sample_format"] = json!({"encoding":"integer","signed":true,"byte_order":"little_endian"});
+  assert!(reads_stream(&audio));
+  audio["audio"]["sample_format"]["byte_order"] = json!("big_endian");
+  assert!(!reads_stream(&audio));
+  audio["audio"]["sample_format"]["byte_order"] = json!("future_order");
+  assert!(reads_stream(&audio));
+  audio["audio"]["sample_format"]["signed"] = json!(false);
+  assert!(!reads_stream(&audio));
+  audio["audio"]["sample_format"] = json!({"encoding":"a_law"});
+  assert!(!reads_stream(&audio));
 }

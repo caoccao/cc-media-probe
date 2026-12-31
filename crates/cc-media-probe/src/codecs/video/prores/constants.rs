@@ -41,18 +41,6 @@ pub(super) const PRIMARIES: [u8; 8] = [0, 1, 2, 5, 6, 9, 11, 12];
 pub(super) const TRANSFER_CHARACTERISTICS: [u8; 5] = [0, 1, 2, 16, 18];
 /// The `matrix_coefficients` that Table 6 defines, 0 and 2 "Unknown/unspecified" among them; the others are reserved.
 pub(super) const MATRIX_COEFFICIENTS: [u8; 5] = [0, 1, 2, 6, 9];
-/// The `bitstream_version` 0, whose frames are 4:2:2 without alpha (section 6.1.1).
-pub(super) const FIRST_VERSION: u8 = 0;
-/// `chroma_format` 2, 4:2:2 sampling (Table 1).
-pub(super) const CHROMA_422: u8 = 2;
-/// `chroma_format` 3, 4:4:4 sampling (Table 1).
-pub(super) const CHROMA_444: u8 = 3;
-/// `interlace_mode` 0, a progressive frame (Table 2).
-pub(super) const PROGRESSIVE: u8 = 0;
-/// `interlace_mode` 1, an interlaced frame whose first picture is the top field (Table 2).
-pub(super) const TOP_FIELD_FIRST: u8 = 1;
-/// `interlace_mode` 2, an interlaced frame whose second picture is the top field (Table 2).
-pub(super) const BOTTOM_FIELD_FIRST: u8 = 2;
 /// `aspect_ratio_information` 1, square pixels (Table 3).
 pub(super) const SQUARE_PIXELS: u8 = 1;
 /// The image aspect ratios of `aspect_ratio_information` 2 and 3, width over height (Table 3).
@@ -71,11 +59,6 @@ pub(super) const FRAME_RATES: [(i64, u64); 11] = [
   (120_000, 1001),
   (120, 1),
 ];
-/// `alpha_channel_type` 0, no alpha; 1 and 2, the largest defined, are 8-bit and 16-bit integral alpha (Table 7).
-pub(super) const NO_ALPHA: u8 = 0;
-/// The largest `alpha_channel_type` that Table 7 defines.
-pub(super) const LARGEST_ALPHA: u8 = 2;
-
 /// A frame whose width or height is 0, which holds no picture.
 pub(super) const SIZE: CodecFinding = CodecFinding::Warning(
   "prores.size",

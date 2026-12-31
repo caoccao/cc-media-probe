@@ -116,3 +116,23 @@ fn a_marker_reserved_for_extensions_keeps_the_fields_before_it() {
   assert!(!reads(&unsupported(), &with(image(), "frame_marker", json!(247))));
   assert!(!reads(&unsupported(), &image()));
 }
+
+#[test]
+fn the_two_planes_must_match_their_own_retained_components() {
+  let mut fields = image();
+  fields["components"][0]["horizontal_sampling_factor"] = json!(4);
+  fields["components"][2]["horizontal_sampling_factor"] = json!(2);
+  let mut video = header("motion_jpeg", &parsed(), &fields);
+  video["video"]["chroma_format"] = json!({"kind":"asymmetric", "asymmetric":{
+    "blue_difference":{"horizontal":4,"vertical":1},"red_difference":{"horizontal":2,"vertical":1}
+  }});
+  video["video"]["chroma_format_provenance"] = json!("bitstream");
+  video["video"]["bit_depth"] = json!({"common":8,"components":[]});
+  video["video"]["bit_depth_provenance"] = json!("bitstream");
+  round_trip(&video);
+  let mut changed = video.clone();
+  changed["video"]["bit_depth"]["common"] = json!(12);
+  assert!(!reads_stream(&changed));
+  video["codec_details"]["components"].as_array_mut().unwrap().swap(1, 2);
+  assert!(!reads_stream(&video));
+}

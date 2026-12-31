@@ -130,3 +130,21 @@ fn a_later_version_keeps_the_fields_through_it() {
   assert!(!reads(&unsupported(), &with(frame(), "bitstream_version", json!(2))));
   assert!(!reads(&unsupported(), &frame()));
 }
+
+#[test]
+fn the_frame_supports_a_field_order_independently_of_the_declared_scan() {
+  let mut video = header("prores", &parsed(), &with(frame(), "interlace_mode", json!(1)));
+  video["video"]["scan_type"] = json!("interlaced");
+  video["video"]["scan_type_provenance"] = json!("declared");
+  video["video"]["field_order"] = json!("top_field_first");
+  video["video"]["field_order_provenance"] = json!("bitstream");
+  video["video"]["embedded_alpha"] = json!(false);
+  round_trip(&video);
+  let mut other = video.clone();
+  other["video"]["embedded_alpha"] = json!(true);
+  assert!(!reads_stream(&other));
+  video["video"]["field_order"] = json!("bottom_field_first");
+  assert!(!reads_stream(&video));
+  video["video"]["field_order_provenance"] = json!("declared");
+  round_trip(&video);
+}

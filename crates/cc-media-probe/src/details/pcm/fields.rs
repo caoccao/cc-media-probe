@@ -139,3 +139,11 @@ impl PcmDetails {
     super::validation::shape(&self.kept.values, self.extra_format_bytes(), self.audio_sample_rate())
   }
 }
+
+#[cfg(feature = "serde")]
+impl PcmDetails {
+  /// The single format established by the retained WAVE, QuickTime or ISO prefix.
+  pub(crate) fn sample_format(&self) -> Option<crate::model::SampleFormat> {
+    self.kept.values.sample_format()
+  }
+}

@@ -33,3 +33,17 @@ pub(crate) fn any_header_given<'record>(provenances: impl IntoIterator<Item = &'
     .flatten()
     .any(|provenance| matches!(provenance, Provenance::Bitstream))
 }
+
+/// A field supplied directly by a declaration or a bitstream, with future origins kept (JSON guide section 7.1).
+pub(crate) fn check_direct<'record>(
+  origins: impl IntoIterator<Item = &'record Option<Provenance>>,
+) -> Result<(), &'static str> {
+  if origins
+    .into_iter()
+    .flatten()
+    .any(|origin| matches!(origin, Provenance::Derived))
+  {
+    return Err(super::constants::ORIGIN_MESSAGE);
+  }
+  Ok(())
+}

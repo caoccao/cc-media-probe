@@ -33,7 +33,7 @@ form_record! {
   ///     let audio = stream.audio()?;
   ///     Some(format!(
   ///         "{:?} Hz ({:?}; output {:?} {:?}), {:?} channels ({:?}), layout of {:?} ({:?}), {:?} bits ({:?}), \
-  ///          format {:?}, delay {:?} ({:?}), padding {:?} ({:?}), immersive {:?}",
+  ///          format {:?} ({:?}), delay {:?} ({:?}), padding {:?} ({:?}), immersive {:?} ({:?})",
   ///         audio.sample_rate(),
   ///         audio.sample_rate_provenance(),
   ///         audio.output_sample_rate(),
@@ -45,11 +45,13 @@ form_record! {
   ///         audio.bit_depth(),
   ///         audio.bit_depth_provenance(),
   ///         audio.sample_format().map(|format| format.encoding().as_str()),
+  ///         audio.sample_format_provenance(),
   ///         audio.encoder_delay(),
   ///         audio.encoder_delay_provenance(),
   ///         audio.padding(),
   ///         audio.padding_provenance(),
   ///         audio.immersive().map(|immersive| immersive.kinds().len()),
+  ///         audio.immersive_provenance(),
   ///     ))
   /// }
   /// ```
@@ -78,6 +80,8 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     sample_format: Option<SampleFormat>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    sample_format_provenance: Option<Provenance>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     encoder_delay: Option<u64>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     encoder_delay_provenance: Option<Provenance>,
@@ -87,6 +91,8 @@ form_record! {
     padding_provenance: Option<Provenance>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     immersive: Option<ImmersiveAudio>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    immersive_provenance: Option<Provenance>,
   }
   pairs = [
     sample_rate with sample_rate_provenance,
@@ -96,6 +102,8 @@ form_record! {
     bit_depth with bit_depth_provenance,
     encoder_delay with encoder_delay_provenance,
     padding with padding_provenance,
+    sample_format with sample_format_provenance,
+    immersive with immersive_provenance,
   ];
   check = AudioInformation::check_form;
 }
@@ -115,11 +123,13 @@ impl AudioInformation {
       bit_depth: None,
       bit_depth_provenance: None,
       sample_format: None,
+      sample_format_provenance: None,
       encoder_delay: None,
       encoder_delay_provenance: None,
       padding: None,
       padding_provenance: None,
       immersive: None,
+      immersive_provenance: None,
     }
   }
 
@@ -190,6 +200,12 @@ impl AudioInformation {
     self.sample_format.as_ref()
   }
 
+  /// Where the sample format came from.
+  #[must_use]
+  pub fn sample_format_provenance(&self) -> Option<&Provenance> {
+    self.sample_format_provenance.as_ref()
+  }
+
   /// The samples per channel that the decoder drops at the start (plan section 8.4).
   #[must_use]
   pub fn encoder_delay(&self) -> Option<u64> {
@@ -220,11 +236,18 @@ impl AudioInformation {
     self.immersive.as_ref()
   }
 
+  /// Where the immersive signaling came from.
+  #[must_use]
+  pub fn immersive_provenance(&self) -> Option<&Provenance> {
+    self.immersive_provenance.as_ref()
+  }
+
   /// Whether the layout has one position for each channel that the decoder outputs, the unassigned ones included,
   /// where both are stated (`api.md` section 6.6), as the fourth review of the third slice's first part asked, which
   /// read a two-channel stream with a layout of one position.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
+    crate::form::check_direct([&self.sample_format_provenance, &self.immersive_provenance])?;
     if self.bit_depth.is_some() && self.sample_format.as_ref().is_some_and(SampleFormat::is_companded) {
       return Err(super::constants::COMPANDED_MESSAGE);
     }
@@ -261,11 +284,13 @@ mod tests {
         bit_depth: Some(24),
         bit_depth_provenance: Some(Provenance::Declared),
         sample_format: Some(SampleFormat::sample()),
+        sample_format_provenance: Some(Provenance::Declared),
         encoder_delay: Some(312),
         encoder_delay_provenance: Some(Provenance::Bitstream),
         padding: Some(1_024),
         padding_provenance: Some(Provenance::Derived),
         immersive: Some(ImmersiveAudio::sample()),
+        immersive_provenance: Some(Provenance::Bitstream),
       }
     }
   }
@@ -284,10 +309,12 @@ mod tests {
     assert_eq!(audio.bit_depth(), Some(24));
     assert_eq!(audio.bit_depth_provenance(), Some(&Provenance::Declared));
     assert_eq!(audio.sample_format(), Some(&SampleFormat::sample()));
+    assert_eq!(audio.sample_format_provenance(), Some(&Provenance::Declared));
     assert_eq!(audio.encoder_delay(), Some(312));
     assert_eq!(audio.encoder_delay_provenance(), Some(&Provenance::Bitstream));
     assert_eq!(audio.padding(), Some(1_024));
     assert_eq!(audio.padding_provenance(), Some(&Provenance::Derived));
     assert_eq!(audio.immersive(), Some(&ImmersiveAudio::sample()));
+    assert_eq!(audio.immersive_provenance(), Some(&Provenance::Bitstream));
   }
 }

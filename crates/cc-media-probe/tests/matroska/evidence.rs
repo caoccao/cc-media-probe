@@ -228,8 +228,9 @@ fn unprocessed_segment_and_private_data_leave_their_own_part_incomplete() {
 #[test]
 fn a_copy_that_does_not_fit_costs_no_omitted_declaration() {
   let bytes = document(vec![tracks("A_TEST"), tracks("A_TEST")]);
+  let charge = probe_bytes(&bytes).unwrap().usage().retained_data();
   let report = Prober::new()
-    .with_limits(Limits::new().with_retained_data(4_000))
+    .with_limits(Limits::new().with_retained_data(charge))
     .probe_bytes(&bytes)
     .unwrap();
   assert_eq!(report.streams().len(), 1);
@@ -325,7 +326,9 @@ fn rejected_exact_values_return_their_entire_charge() {
   let bytes = document(vec![information, tracks("A_TEST")]);
   let mut previous = None;
   let mut seen = [false; 3];
-  for bound in (4_050..=5_800).step_by(7) {
+  // Include both the refusal of the first exact value and enough room for both and their diagnostics.
+  let full = probe_bytes(&bytes).unwrap().usage().retained_data();
+  for bound in (4_050..=full).step_by(7).chain([full]) {
     let report = Prober::new()
       .with_limits(Limits::new().with_retained_data(bound))
       .probe_bytes(&bytes)

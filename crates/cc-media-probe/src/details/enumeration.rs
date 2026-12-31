@@ -52,6 +52,7 @@ macro_rules! details_enumeration {
     $name:ident {
       $($(#[$variant_attribute:meta])* $variant:ident $(if $condition:meta)? ($details:ty) => $kind:expr $(; $shared:ident)?,)*
     }
+    $(check = $check:ident;)?
   ) => {
     $(#[$attribute])*
     #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -115,6 +116,7 @@ macro_rules! details_enumeration {
       /// as a required member that is missing; a catch-all is never gathered.
       #[cfg(feature = "serde")]
       fn whole(self) -> Result<$name, &'static str> {
+        $(self.$check()?;)?
         match self {
           $($(#[cfg($condition)])? $name::$variant(details) => {
             $crate::details::DetailsKind::check_kind(&details, $kind)?;

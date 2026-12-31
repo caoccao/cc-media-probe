@@ -375,8 +375,22 @@ mod tests {
       ],
     ),
     ("video/bit_depth.rs common", &["bit_depth.common"]),
-    ("video/chroma_format.rs horizontal", &["chroma_format.horizontal"]),
-    ("video/chroma_format.rs vertical", &["chroma_format.vertical"]),
+    (
+      "video/chroma_format.rs horizontal",
+      &[
+        "chroma_format.horizontal",
+        "chroma_format.blue_difference.horizontal",
+        "chroma_format.red_difference.horizontal",
+      ],
+    ),
+    (
+      "video/chroma_format.rs vertical",
+      &[
+        "chroma_format.vertical",
+        "chroma_format.blue_difference.vertical",
+        "chroma_format.red_difference.vertical",
+      ],
+    ),
     (
       "video/content_light_level.rs content",
       &["content_light_level.maximum_content"],

@@ -131,7 +131,7 @@ fn every_model_type_is_cloned_compared_hashed_and_shared() {
     model::AmbisonicChannelOrdering, model::AmbisonicNormalization, model::Ambisonics, model::Attachment,
     model::AttachmentHandling, model::AttachmentRole, model::AudioInformation, model::BinaryValue, model::BitDepth,
     model::ByteOrder, model::Candidate, model::ChannelLayout, model::ChannelPosition, model::Chapter,
-    model::ChapterEdition, model::ChapterOrigin, model::ChromaFormat, model::ChromaSubsampling, model::Chromaticity,
+    model::ChapterEdition, model::ChapterOrigin, model::ChromaFormat, model::AsymmetricChroma, model::ChromaSubsampling, model::Chromaticity,
     model::CodecCandidate, model::CodecInformation, model::CodecNamespace, model::ColorDescription, model::ColorRange,
     model::Component, model::ComponentDepth, model::ContentLightLevel, model::DeclarationRange,
     model::Detection, model::DetectionOutcome, model::Disposition, model::DynamicRange, model::DynamicRangeMark,

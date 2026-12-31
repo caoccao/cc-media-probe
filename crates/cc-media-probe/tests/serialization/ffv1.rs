@@ -144,6 +144,11 @@ fn a_subsampling_factor_beyond_the_exact_range_is_kept_exactly() {
   let mut wrong = kept.clone();
   wrong["codec_details"]["exact_values"][0]["numerator"] = json!("9007199254740994");
   assert!(!reads_stream(&wrong));
+  let mut separate = kept.clone();
+  let mut component = exact[0].clone();
+  component["field"] = json!("chroma_format.red_difference.vertical");
+  separate["codec_details"]["exact_values"] = json!([exact[0], component]);
+  assert!(!reads_stream(&separate));
   let mut within = header("ffv1", &parsed(), &record());
   within["codec_details"]["exact_values"] = exact;
   assert!(!reads_stream(&within));
@@ -155,6 +160,7 @@ fn a_subsampling_factor_beyond_the_exact_range_belongs_to_its_stream() {
   // leaves absent.
   let with_chroma = |mut stream: Value| {
     stream["video"]["chroma_format"] = json!({ "kind": "chroma_420" });
+    stream["video"]["chroma_format_provenance"] = json!("bitstream");
     stream
   };
   assert!(reads_stream(&with_chroma(header("ffv1", &parsed(), &record()))));
@@ -213,6 +219,7 @@ fn a_factor_past_ten_thousand_digits_withholds_the_chroma_format_too() {
       round_trip(&stored);
       let mut beside = stored;
       beside["video"]["chroma_format"] = json!({ "kind": "chroma_420" });
+      beside["video"]["chroma_format_provenance"] = json!("bitstream");
       assert!(!reads_stream(&beside), "{input} {exponent}");
     }
   }
@@ -229,6 +236,7 @@ fn a_factor_past_ten_thousand_digits_withholds_the_chroma_format_too() {
     };
     let mut monochrome = header("ffv1", &parsed(), &factor("chroma_planes", json!(false)));
     monochrome["video"]["chroma_format"] = json!({ "kind": "monochrome" });
+    monochrome["video"]["chroma_format_provenance"] = json!("bitstream");
     round_trip(&monochrome);
     round_trip(&header("ffv1", &parsed(), &factor("colorspace_type", json!(1))));
   }
@@ -248,6 +256,7 @@ fn a_header_cut_between_its_factors_judges_the_first_alone() {
   };
   let with_chroma = |mut stream: Value| {
     stream["video"]["chroma_format"] = json!({ "kind": "chroma_420" });
+    stream["video"]["chroma_format_provenance"] = json!("bitstream");
     stream
   };
   let mut kept = cut(53);
@@ -257,7 +266,44 @@ fn a_header_cut_between_its_factors_judges_the_first_alone() {
     "numerator": "9007199254740992", "inputs": [{"name": "log2_horizontal_chroma_subsample", "value": "53"}]
   }]);
   round_trip(&kept);
-  assert!(!reads_stream(&with_chroma(kept)));
+  assert!(!reads_stream(&with_chroma(kept.clone())));
+  for mut prefix in [kept, cut(33_220)] {
+    prefix["video"]["chroma_format"] = json!({"kind":"chroma_422"});
+    prefix["video"]["chroma_format_provenance"] = json!("derived");
+    assert!(!reads_stream(&prefix));
+    prefix["header_status"] = malformed();
+    round_trip(&prefix);
+    prefix["video"]["chroma_format_provenance"] = json!("bitstream");
+    assert!(!reads_stream(&prefix));
+    if let Some(exact) = prefix["codec_details"]["exact_values"].get_mut(0) {
+      exact["owner"]["index"] = json!(1);
+      exact["stream"] = json!(1);
+      prefix["video"]["chroma_format_provenance"] = json!("derived");
+      assert!(!reads_stream(&prefix));
+    }
+  }
   round_trip(&cut(33_220));
   assert!(!reads_stream(&with_chroma(cut(33_220))));
+}
+
+#[test]
+fn a_bitstream_claim_needs_the_subsampling_that_the_prefix_establishes() {
+  let mut complete = header("ffv1", &parsed(), &record());
+  complete["video"]["chroma_format_provenance"] = json!("bitstream");
+  complete["video"]["chroma_format"] = json!({"kind":"chroma_420"});
+  round_trip(&complete);
+  let mut cut = header(
+    "ffv1",
+    &truncated(),
+    &json!({"version":3,"micro_version":4,"coder_type":1}),
+  );
+  cut["video"] = complete["video"].clone();
+  complete["video"]["chroma_format"] = json!({"kind":"asymmetric", "asymmetric":{
+    "blue_difference":{"horizontal":4,"vertical":1},"red_difference":{"horizontal":2,"vertical":1}
+  }});
+  assert!(!reads_stream(&complete));
+  assert!(serde_json::from_value::<MediaReport>(with(report("1.0"), "streams", json!([complete]))).is_err());
+  assert!(!reads_stream(&cut));
+  cut["video"]["chroma_format_provenance"] = json!("derived");
+  round_trip(&cut);
 }

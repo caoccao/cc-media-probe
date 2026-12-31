@@ -66,3 +66,29 @@ pub(crate) fn shape(values: &VpCodecConfigurationValues) -> Shape {
 pub(super) fn check_alone(values: &VpCodecConfigurationValues) -> Result<(), &'static str> {
   shape(values).alone(super::constants::RECORD_MESSAGE)
 }
+
+/// VP Codec ISO Media File Format Binding, `VPCodecConfigurationRecord`. The two sitings of 4:2:0
+/// describe the same plane ratios.
+pub(crate) fn sampling(code: u8) -> crate::model::ChromaFormat {
+  super::constants::CHROMA_FORMATS
+    .iter()
+    .find(|(known, _)| *known == code)
+    .map_or(crate::model::ChromaFormat::Chroma420, |(_, format)| format.clone())
+}
+
+/// The VP9 profile, when defined, determines whether the depth must exceed eight bits.
+pub(crate) fn vp9_depth(profile: Option<u8>, depth: u8) -> bool {
+  use crate::details::vp9::constants::{EIGHT_BITS, FIRST_HIGH_DEPTH_PROFILE, RESERVED_PROFILE};
+  let high = profile
+    .filter(|&number| number <= RESERVED_PROFILE)
+    .map(|number| number >= FIRST_HIGH_DEPTH_PROFILE);
+  super::constants::BIT_DEPTHS.contains(&depth) && high.is_none_or(|high| high == (depth != EIGHT_BITS))
+}
+
+/// The subsampling must agree with the profile. The identity matrix requires full resolution.
+pub(crate) fn vp9_chroma(profile: Option<u8>, matrix: Option<u8>, chroma: u8) -> bool {
+  use super::constants::{CHROMA_420_COLOCATED, CHROMA_444};
+  let known = profile.filter(|&number| number <= crate::details::vp9::constants::RESERVED_PROFILE);
+  let profiled = known.is_none_or(|number| (chroma <= CHROMA_420_COLOCATED) == (number & 1 == 0));
+  chroma <= CHROMA_444 && profiled && (matrix != Some(0) || chroma == CHROMA_444)
+}

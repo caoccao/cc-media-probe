@@ -393,7 +393,7 @@ fn a_frame_rate_beyond_the_exact_range_has_its_exact_value() {
   let mut kept = header(&parsed(), &beyond);
   kept["codec_details"]["exact_values"] = exact.clone();
   round_trip(&kept);
-  // The exact value belongs to the stream, whose normalized frame rate it leaves absent.
+  // The codec rate is ineligible for normalization, while container timing still takes precedence.
   let with_rate = |mut stream: Value| {
     stream["video"]["frame_rate"] = json!({ "numerator": 30000, "denominator": 1001 });
     stream["video"]["frame_rate_provenance"] = json!("bitstream");
@@ -401,6 +401,15 @@ fn a_frame_rate_beyond_the_exact_range_has_its_exact_value() {
   };
   assert!(reads_stream(&with_rate(header(&parsed(), &sequence()))));
   assert!(!reads_stream(&with_rate(kept.clone())));
+  for origin in ["declared", "derived"] {
+    let mut timed = kept.clone();
+    timed["video"]["frame_rate"] = json!({"numerator":25,"denominator":1});
+    timed["video"]["frame_rate_provenance"] = json!(origin);
+    round_trip(&timed);
+    timed["codec_details"]["exact_values"][0]["owner"]["index"] = json!(1);
+    timed["codec_details"]["exact_values"][0]["stream"] = json!(1);
+    assert!(!reads_stream(&timed));
+  }
   let mut elsewhere = kept.clone();
   elsewhere["codec_details"]["exact_values"][0]["stream"] = json!(1);
   elsewhere["codec_details"]["exact_values"][0]["owner"]["index"] = json!(1);

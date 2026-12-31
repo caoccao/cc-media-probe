@@ -135,6 +135,8 @@ pub const HEXADECIMAL_MESSAGE: &str = "hexadecimal text is not whole bytes of lo
 
 /// The message of a value without its provenance or a provenance without its value (`json-output.md` section 7.1).
 pub const PROVENANCE_MESSAGE: &str = "a value and its provenance are not present together";
+/// The stated origin cannot supply this property (field guide sections 3.4 and 3.5).
+pub const ORIGIN_MESSAGE: &str = "the field cannot have this provenance";
 
 /// The message of a map of an enum that carries data without its kind, without the member that its kind needs, or
 /// with a member of another known kind (`json-output.md` section 6.2).

@@ -21,7 +21,7 @@
 //! its members by value and writes them back in their order.
 
 use cc_media_probe::details::ObservedValue;
-use cc_media_probe::model::{ChromaFormat, TagValue, TextEncoding};
+use cc_media_probe::model::{AsymmetricChroma, ChromaFormat, ChromaSubsampling, TagValue, TextEncoding};
 use serde_json::{Value, json};
 
 fn read(value: Value) -> Result<TagValue, serde_json::Error> {
@@ -106,7 +106,7 @@ fn a_binary_size_beyond_the_exact_range_is_its_twin() {
 
 #[test]
 fn a_known_kind_without_a_value_is_its_kind_alone() {
-  // The eighth review's case: `ChromaFormat` mixes variants without a value and one with a value.
+  // The eighth review's case: `ChromaFormat` mixes variants without a value and variants with values.
   let read_format = |value: Value| serde_json::from_value::<ChromaFormat>(value);
   let monochrome = read_format(json!({ "kind": "monochrome" })).unwrap();
   assert_eq!(monochrome, ChromaFormat::Monochrome);
@@ -119,11 +119,11 @@ fn a_known_kind_without_a_value_is_its_kind_alone() {
     read_format(json!({ "kind": "chroma_420", "chroma_420": true })).unwrap(),
     ChromaFormat::Chroma420
   );
-  let other = read_format(json!({ "kind": "other", "other": { "horizontal": 1, "vertical": 0 } })).unwrap();
+  let other = read_format(json!({ "kind": "other", "other": { "horizontal": 1, "vertical": 2 } })).unwrap();
   let ChromaFormat::Other(subsampling) = &other else {
-    panic!("a subsampling kept as written");
+    panic!("a shared pair of chroma factors");
   };
-  assert_eq!((subsampling.horizontal(), subsampling.vertical()), (1, 0));
+  assert_eq!((subsampling.horizontal(), subsampling.vertical()), (1, 2));
   for malformed in [
     json!({ "kind": "other" }),
     json!({ "kind": "monochrome", "other": { "horizontal": 1, "vertical": 1 } }),
@@ -309,5 +309,62 @@ fn a_text_encoding_and_an_observed_value_are_maps_of_their_kind() {
     json!({ "kind": "time", "count": "1" }),
   ] {
     assert!(read_observed(malformed.clone()).is_err(), "{malformed}");
+  }
+}
+
+#[test]
+fn the_chroma_kind_agrees_with_both_planes() {
+  let factors = |horizontal: u64, vertical: u64| json!({"horizontal":horizontal, "vertical":vertical});
+  let shared = |pair: &Value| serde_json::from_value::<ChromaFormat>(json!({"kind":"other","other":pair}));
+  for pair in [factors(1, 1), factors(2, 1), factors(4, 1), factors(2, 2)] {
+    assert!(serde_json::from_value::<ChromaSubsampling>(pair.clone()).is_ok());
+    assert!(shared(&pair).is_err());
+  }
+  for pair in [factors(0, 1), factors(1, 0), factors(1 << 53, 1), json!({"vertical":1})] {
+    assert!(serde_json::from_value::<ChromaSubsampling>(pair.clone()).is_err());
+    assert!(shared(&pair).is_err());
+    let planes = json!({"blue_difference":pair, "red_difference":factors(1,2)});
+    assert!(serde_json::from_value::<AsymmetricChroma>(planes).is_err());
+  }
+  assert!(shared(&factors((1 << 53) - 1, 1)).is_ok());
+  let same = json!({"blue_difference":factors(1,2), "red_difference":factors(1,2)});
+  for invalid in [
+    same,
+    json!({"blue_difference":factors(2,1)}),
+    json!({"red_difference":factors(2,1)}),
+  ] {
+    assert!(serde_json::from_value::<AsymmetricChroma>(invalid.clone()).is_err());
+    assert!(serde_json::from_value::<ChromaFormat>(json!({"kind":"asymmetric","asymmetric":invalid})).is_err());
+  }
+}
+
+#[test]
+fn asymmetric_chroma_preserves_the_component_order_and_axes() {
+  for (blue, red) in [((4, 1), (2, 1)), ((2, 1), (2, 2)), ((3, 2), (4, 1))] {
+    let pair = |(horizontal, vertical)| json!({"horizontal":horizontal, "vertical":vertical});
+    let planes = json!({"blue_difference":pair(blue), "red_difference":pair(red)});
+    let value = json!({"asymmetric":planes,"kind":"asymmetric"});
+    let format = serde_json::from_value::<ChromaFormat>(value.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&format).unwrap(), value);
+    let ChromaFormat::Asymmetric(actual) = format else {
+      panic!()
+    };
+    assert_eq!(serde_json::from_value::<AsymmetricChroma>(planes).unwrap(), actual);
+    let axes = |pair: &ChromaSubsampling| (pair.horizontal(), pair.vertical());
+    assert_eq!(axes(actual.blue_difference()), blue);
+    assert_eq!(axes(actual.red_difference()), red);
+  }
+}
+
+#[test]
+fn the_writer_checks_the_pair_cloned_from_an_asymmetric_format() {
+  let planes: AsymmetricChroma = serde_json::from_value(json!({
+    "blue_difference": {"horizontal": 4, "vertical": 1},
+    "red_difference": {"horizontal": 2, "vertical": 1}
+  }))
+  .unwrap();
+  for plane in [planes.blue_difference(), planes.red_difference()] {
+    assert!(serde_json::to_value(plane).is_ok());
+    assert!(serde_json::to_value(ChromaFormat::Other(plane.clone())).is_err());
   }
 }

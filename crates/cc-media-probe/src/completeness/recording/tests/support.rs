@@ -90,7 +90,7 @@ pub(super) fn stream(index: usize, status: HeaderStatus) -> Stream {
     index,
     None,
     StreamKind::Unknown,
-    CodecInformation::sample(),
+    CodecInformation::opus_sample(),
     status,
     None,
   )

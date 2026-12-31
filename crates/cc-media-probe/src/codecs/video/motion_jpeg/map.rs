@@ -25,16 +25,17 @@
 //! with a warning that names it.
 
 use super::constants::{
-  BASELINE, BASELINE_PRECISION, CHROMA_RATIOS, COMPONENT_COUNT, COMPONENT_IDENTIFIER, DCT_PRECISIONS, EXTENDED,
-  FIELD_POLARITY, LARGEST_POLARITY, LARGEST_TABLE, LOSSLESS, LOSSLESS_PRECISIONS, MOST_PROGRESSIVE_COMPONENTS,
-  PROGRESSIVE, QUANTIZATION_TABLE, SAMPLE_PRECISION, SAMPLES_PER_LINE, SAMPLING_FACTOR, SAMPLING_FACTORS, WHOLE_FRAME,
+  COMPONENT_COUNT, COMPONENT_IDENTIFIER, FIELD_POLARITY, LARGEST_POLARITY, LARGEST_TABLE, MOST_PROGRESSIVE_COMPONENTS,
+  QUANTIZATION_TABLE, SAMPLE_PRECISION, SAMPLES_PER_LINE, SAMPLING_FACTOR, WHOLE_FRAME,
 };
 use crate::Limit;
 use crate::codecs::jpeg::{COMPONENT_LENGTH, Components, JpegHeader};
 use crate::codecs::reading::MapHeader;
 use crate::codecs::{CodecFinding, VideoHeader};
+use crate::details::motion_jpeg::constants::SAMPLING_FACTORS;
+use crate::details::motion_jpeg::sampling::{Process, from_components, process};
 use crate::input::Budget;
-use crate::model::{ChromaFormat, ChromaSubsampling, Size};
+use crate::model::{ChromaFormat, Size};
 
 impl MapHeader for JpegHeader {
   type Output = VideoHeader;
@@ -42,17 +43,6 @@ impl MapHeader for JpegHeader {
   fn map(&self, _: bool, findings: &mut Vec<CodecFinding>, budget: Option<&mut Budget>) -> Result<VideoHeader, Limit> {
     Ok(image(self, findings, budget.is_some()))
   }
-}
-
-/// The coding process of a frame's marker, which sets the values that Table B.2 allows.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Process {
-  Baseline,
-  Extended,
-  Progressive,
-  Lossless,
-  /// The DHP segment of a hierarchical image, whose frames may take any process but the baseline's limits.
-  Hierarchical,
 }
 
 /// The normalized fields of an image's frame header, where `kept`, and its warnings in every case.
@@ -63,15 +53,11 @@ fn image(header: &JpegHeader, findings: &mut Vec<CodecFinding>, kept: bool) -> V
   };
   let process = process(marker);
   let bit_depth = values.sample_precision.and_then(|precision| {
-    let allowed = match process {
-      Process::Baseline => precision == BASELINE_PRECISION,
-      Process::Extended | Process::Progressive => DCT_PRECISIONS.contains(&precision),
-      Process::Lossless | Process::Hierarchical => LOSSLESS_PRECISIONS.contains(&precision),
-    };
-    if !allowed {
+    let depth = process.depth(precision);
+    if depth.is_none() {
       findings.push(SAMPLE_PRECISION);
     }
-    allowed.then_some(u64::from(precision))
+    depth
   });
   if values.samples_per_line == Some(0) {
     findings.push(SAMPLES_PER_LINE);
@@ -102,25 +88,10 @@ fn image(header: &JpegHeader, findings: &mut Vec<CodecFinding>, kept: bool) -> V
   }
 }
 
-/// The coding process of `marker`, a frame header's or a DHP segment's.
-fn process(marker: u8) -> Process {
-  if marker == BASELINE {
-    Process::Baseline
-  } else if EXTENDED.contains(&marker) {
-    Process::Extended
-  } else if PROGRESSIVE.contains(&marker) {
-    Process::Progressive
-  } else if LOSSLESS.contains(&marker) {
-    Process::Lossless
-  } else {
-    Process::Hierarchical
-  }
-}
-
 /// The chroma format of a frame of `count` components whose specifications read whole are `components`, with the
 /// warnings of the values that Table B.2 does not allow: none where any is not allowed or not read, where the frame
-/// holds neither one component, Y, nor three, Y, Cb and Cr, or where Cb and Cr differ or Y's factors are no multiple
-/// of theirs. The specifications are read in place, so that the mapping takes no memory that the budgets do not count
+/// holds neither one component, Y, nor three, Y, Cb and Cr, or where Y's factors are no multiple of either chroma
+/// component's. The specifications are read in place, so that the mapping takes no memory that the budgets do not count
 /// (plan section 7.5; the review of revision 206 of plan Phase 4, task 7).
 fn chroma(
   count: Option<u8>,
@@ -166,35 +137,7 @@ fn chroma(
   }
   match components {
     [_] => Some(ChromaFormat::Monochrome),
-    [luma, blue, red] if factors(blue) == factors(red) => subsampling(factors(luma), factors(blue)),
+    [luma, blue, red] => from_components(factors(luma), factors(blue), factors(red)),
     _ => None,
   }
-}
-
-/// The chroma format of Y's sampling factors beside Cb's and Cr's.
-fn subsampling((luma_horizontal, luma_vertical): (u8, u8), (horizontal, vertical): (u8, u8)) -> Option<ChromaFormat> {
-  let divides = |luma: u8, chroma: u8| luma.checked_rem(chroma) == Some(0);
-  if !divides(luma_horizontal, horizontal) || !divides(luma_vertical, vertical) {
-    return None;
-  }
-  let ratio = luma_horizontal
-    .checked_div(horizontal)
-    .zip(luma_vertical.checked_div(vertical))?;
-  let formats = [
-    ChromaFormat::Chroma444,
-    ChromaFormat::Chroma422,
-    ChromaFormat::Chroma420,
-    ChromaFormat::Chroma411,
-  ];
-  CHROMA_RATIOS
-    .iter()
-    .zip(formats)
-    .find(|&(&known, _)| known == ratio)
-    .map(|(_, format)| format)
-    .or_else(|| {
-      Some(ChromaFormat::Other(ChromaSubsampling::of_factors(
-        u64::from(ratio.0),
-        u64::from(ratio.1),
-      )))
-    })
 }

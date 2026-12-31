@@ -19,10 +19,12 @@
 //! specification's section 7.2: the values that a `vpcC` box's fields may take for its codec and profile, which its
 //! mapping and its codecs string both check.
 
-use super::constants::{
-  BIT_DEPTHS, CHROMA_420_COLOCATED, CHROMA_444, FIRST_HIGH_DEPTH_PROFILE, LARGEST_VP9_PROFILE, LEVELS, VP8_PROFILE,
-};
+use super::constants::{LARGEST_VP9_PROFILE, LEVELS, VP8_PROFILE};
 use crate::codecs::video::constants::{EIGHT_BITS, IDENTITY_MATRIX};
+use crate::details::vp_codec_configuration::{
+  constants::CHROMA_420_COLOCATED,
+  validation::{vp9_chroma, vp9_depth},
+};
 
 /// The codec whose sample entry, `vp08` or `vp09`, holds the box.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,22 +51,17 @@ pub(super) fn level_listed(level: u8) -> bool {
 /// Whether `depth` is one that the binding allows, and the codec and the profile, where it is defined, allow: VP8
 /// and VP9's profiles 0 and 1 take 8 bits, profiles 2 and 3 take 10 or 12.
 pub(super) fn depth_allowed(codec: VpCodec, profile: Option<u8>, depth: u8) -> bool {
-  let high = match (codec, profile) {
-    (VpCodec::Vp8, _) => Some(false),
-    (VpCodec::Vp9, Some(profile)) if profile <= LARGEST_VP9_PROFILE => Some(profile >= FIRST_HIGH_DEPTH_PROFILE),
-    (VpCodec::Vp9, _) => None,
-  };
-  BIT_DEPTHS.contains(&depth) && high.is_none_or(|high| high == (depth != EIGHT_BITS))
+  match codec {
+    VpCodec::Vp8 => depth == EIGHT_BITS,
+    VpCodec::Vp9 => vp9_depth(profile, depth),
+  }
 }
 
 /// Whether `chroma` is one that the binding lists, and the codec, the profile, where it is defined, and the matrix
 /// allow: VP8 and VP9's even profiles take 4:2:0, its odd ones 4:2:2 or 4:4:4, and an identity matrix takes 4:4:4.
 pub(super) fn chroma_allowed(codec: VpCodec, profile: Option<u8>, matrix: Option<u8>, chroma: u8) -> bool {
-  let subsampled = chroma <= CHROMA_420_COLOCATED;
-  let profiled = match (codec, profile) {
-    (VpCodec::Vp8, _) => subsampled,
-    (VpCodec::Vp9, Some(profile)) if profile <= LARGEST_VP9_PROFILE => subsampled == (profile & 1 == 0),
-    (VpCodec::Vp9, _) => true,
-  };
-  chroma <= CHROMA_444 && profiled && (matrix != Some(IDENTITY_MATRIX) || chroma == CHROMA_444)
+  match codec {
+    VpCodec::Vp8 => chroma <= CHROMA_420_COLOCATED && matrix != Some(IDENTITY_MATRIX),
+    VpCodec::Vp9 => vp9_chroma(profile, matrix, chroma),
+  }
 }

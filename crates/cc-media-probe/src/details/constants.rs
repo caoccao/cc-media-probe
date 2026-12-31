@@ -103,7 +103,7 @@ pub const RATIONAL_FIELDS: [&str; 33] = [
 /// a structure. The `width` and the `height` are those of an attachment, which has them without a structure around them
 /// (the review of plan revision 323).
 #[cfg(feature = "serde")]
-pub const INTEGER_FIELDS: [&str; 32] = [
+pub const INTEGER_FIELDS: [&str; 36] = [
   "size",
   "packet_count",
   "frame_count",
@@ -136,6 +136,19 @@ pub const INTEGER_FIELDS: [&str; 32] = [
   "content_light_level.maximum_frame_average",
   "chroma_format.horizontal",
   "chroma_format.vertical",
+  ASYMMETRIC_FACTORS[0],
+  ASYMMETRIC_FACTORS[1],
+  ASYMMETRIC_FACTORS[2],
+  ASYMMETRIC_FACTORS[3],
+];
+
+/// Component-specific factors of an unequal pair. FFV1 always uses the shared fields (JSON guide section 8).
+#[cfg(feature = "serde")]
+pub(super) const ASYMMETRIC_FACTORS: [&str; 4] = [
+  "chroma_format.blue_difference.horizontal",
+  "chroma_format.blue_difference.vertical",
+  "chroma_format.red_difference.horizontal",
+  "chroma_format.red_difference.vertical",
 ];
 
 /// The message of format details of a known kind beside a format whose details they are not, such as the toy

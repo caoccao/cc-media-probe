@@ -19,7 +19,6 @@
 //! lengths of a `vpcC` box, the values that its fields may take, its codecs string and its findings.
 
 use crate::codecs::CodecFinding;
-use crate::model::ChromaFormat;
 
 /// The bytes of a `vpcC` box before `codecInitializationData`: the full box's version and flags, then the record's
 /// fields through `codecInitializationDataSize`.
@@ -30,19 +29,6 @@ pub(super) const LEVELS: &[u8] = &[0, 10, 11, 20, 21, 30, 31, 40, 41, 50, 51, 52
 pub(super) const UNDEFINED_LEVEL: u8 = 0;
 /// The divisor of a `level` that gives the level's major number, its remainder the minor one.
 pub(super) const LEVEL_DIVISOR: u8 = 10;
-/// The `bitDepth` values that the binding allows.
-pub(super) const BIT_DEPTHS: &[u8] = &[8, 10, 12];
-/// The `chromaSubsampling` of 4:2:0 with chroma "colocated with luma (0,0)"; 0 is 4:2:0 with vertical chroma.
-pub(super) const CHROMA_420_COLOCATED: u8 = 1;
-/// The `chromaSubsampling` of 4:2:2.
-pub(super) const CHROMA_422: u8 = 2;
-/// The `chromaSubsampling` of 4:4:4, which a `matrixCoefficients` of 0 requires.
-pub(super) const CHROMA_444: u8 = 3;
-/// The chroma formats of the `chromaSubsampling` values that do not give 4:2:0.
-pub(super) const CHROMA_FORMATS: &[(u8, ChromaFormat)] = &[
-  (CHROMA_422, ChromaFormat::Chroma422),
-  (CHROMA_444, ChromaFormat::Chroma444),
-];
 /// The sample entry code of VP8, the first element of its codecs string.
 pub(crate) const VP8_ENTRY: &str = "vp08";
 /// The sample entry code of VP9.
@@ -51,8 +37,6 @@ pub(crate) const VP9_ENTRY: &str = "vp09";
 pub(crate) const VP8_PROFILE: u8 = 0;
 /// The largest VP9 profile (VP9 section 7.2).
 pub(crate) const LARGEST_VP9_PROFILE: u8 = 3;
-/// The first VP9 profile of 10 or 12 bits.
-pub(crate) const FIRST_HIGH_DEPTH_PROFILE: u8 = 2;
 
 /// Flags of the full box that are not 0.
 pub(super) const FLAGS: CodecFinding = CodecFinding::Warning(

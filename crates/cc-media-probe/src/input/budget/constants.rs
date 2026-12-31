@@ -49,8 +49,8 @@ pub const MINIMUM_CAPACITY: usize = 4;
 /// The items of one segment of a list in segments.
 pub const SEGMENT_LENGTH: usize = 64;
 
-/// The stated charge of a stream entry, `Stream`, 3,304 bytes on a 64-bit target with `serde`, 3,240 without.
-pub const STREAM_CHARGE: u64 = 3_328;
+/// The stated charge of a stream entry, `Stream`, 3,472 bytes on a 64-bit target with `serde`, rounded up.
+pub const STREAM_CHARGE: u64 = 3_520;
 /// One Matroska `SegmentFamily` list entry, an `Identifier` of 24 bytes on a 64-bit target.
 pub const MATROSKA_FAMILY_CHARGE: u64 = 64;
 /// The stated charge of a Matroska track detail, 296 bytes on a 64-bit target.

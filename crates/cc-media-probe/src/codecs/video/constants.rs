@@ -19,13 +19,8 @@
 
 use crate::codecs::CodecFinding;
 
-/// The bit depth of every VP8 stream (RFC 6386 section 2), of VP9's profiles 0 and 1 (VP9 section 7.2) and of AV1
-/// without `high_bitdepth` (AV1 specification, section 5.5.2).
-pub(super) const EIGHT_BITS: u8 = 8;
-/// The bit depth of VP9 without `ten_or_twelve_bit` and of AV1 with `high_bitdepth` and without `twelve_bit`.
-pub(super) const TEN_BITS: u8 = 10;
-/// The bit depth of VP9 with `ten_or_twelve_bit` and of AV1 with `twelve_bit`.
-pub(super) const TWELVE_BITS: u8 = 12;
+pub(super) use crate::details::vp9::constants::{EIGHT_BITS, TEN_BITS, TWELVE_BITS};
+
 /// The first value that a field of the VP and AV1 codecs strings, "double-digit decimals", cannot express (VP Codec
 /// ISO Media File Format Binding v1.0, "Codecs Parameter String"; `aom-av1-isobmff` 5).
 pub(super) const TWO_DIGIT_LIMIT: u8 = 100;

@@ -23,20 +23,70 @@
 
 use super::Stream;
 use crate::Limit;
-use crate::completeness::{HeaderState, Reason};
+use crate::completeness::{HeaderState, Identification, Reason};
+use crate::details::CodecDetails;
 use crate::form::HeaderGiven;
-use crate::model::{MasteringDisplay, VideoInformation};
+use crate::model::{MasteringDisplay, Provenance, VideoInformation};
 
 impl Stream {
   /// Whether the stream holds what only its codec header gives: codec details, or a normalized field of the
-  /// provenance `bitstream`. A field without a provenance does not tell.
+  /// provenance `bitstream`, or the embedded alpha flag (field guide section 3.4).
   pub(crate) fn holds_its_header(&self) -> bool {
-    self.codec_details().is_some()
-      || self.header_given()
+    self.codec_details().is_some() || self.has_bitstream_fields()
+  }
+
+  /// A malformed prefix can keep its details even though none of its normalized fields survived.
+  fn has_bitstream_fields(&self) -> bool {
+    self.header_given()
       || self.codec().header_given()
       || self.video().is_some_and(video_given)
       || self.audio().is_some_and(HeaderGiven::header_given)
       || self.subtitle().is_some_and(HeaderGiven::header_given)
+  }
+
+  /// Only intact syntax can supply a normalized bitstream value (API section 5.4). A future state or
+  /// identification leaves eligibility open. A storage refusal also rules out the details.
+  pub(super) fn header_fields_fit(&self) -> bool {
+    let status = self.header_status();
+    let eligible = matches!(
+      status.state(),
+      HeaderState::Parsed | HeaderState::PartiallyParsedByDesign | HeaderState::PartiallyParsedForLackOfBytes
+    );
+    let newer = matches!(status.state(), HeaderState::Unrecognized(_))
+      || matches!(status.identification(), Some(Identification::Unrecognized(_)));
+    if !eligible && !newer && self.has_bitstream_fields() {
+      return false;
+    }
+    self
+      .codec_details()
+      .is_none_or(|details| self.exact_fields_fit(details, eligible) && (!eligible || details.fields_fit(self)))
+  }
+
+  /// Exact codec evidence retains its owner even when another source wins. A selected oversized FFV1 factor
+  /// withholds the whole format, including where its exponent alone was kept (JSON guide sections 8 and 8.10).
+  fn exact_fields_fit(&self, details: &CodecDetails, eligible: bool) -> bool {
+    let chroma = self.video().and_then(VideoInformation::chroma_format_provenance);
+    let excludes_chroma = chroma.is_some() && (eligible || matches!(chroma, Some(Provenance::Bitstream)));
+    if excludes_chroma && details.withholds_chroma_format() {
+      return false;
+    }
+    details.exact_values().iter().all(|exact| {
+      let conflicts = match exact.field() {
+        crate::details::pcm::constants::RATE_FIELD => self
+          .audio()
+          .and_then(|audio| audio.sample_rate_provenance())
+          .is_some_and(|origin| eligible || matches!(origin, Provenance::Bitstream)),
+        crate::details::av1::constants::FRAME_RATE_FIELD => {
+          matches!(
+            self.video().and_then(VideoInformation::frame_rate_provenance),
+            Some(Provenance::Bitstream)
+          )
+        }
+        field if crate::details::ffv1::constants::SUBSAMPLING_FIELDS.contains(&field) => excludes_chroma,
+        _ => return true,
+      };
+      !conflicts && exact.stream() == Some(self.index())
+    })
   }
 
   /// Whether the header's own state says that the report could not keep what the header gave: one read as far as this
@@ -49,9 +99,11 @@ impl Stream {
   }
 }
 
-/// Whether a codec header gave one of the video's fields, those of its color and its mastering display among them.
+/// Embedded alpha comes only from the header, even when false. Supplemental alpha comes from the container
+/// (field guide section 3.4). The other fields carry their origin.
 fn video_given(video: &VideoInformation) -> bool {
-  video.header_given()
+  video.embedded_alpha().is_some()
+    || video.header_given()
     || video.color().is_some_and(HeaderGiven::header_given)
     || video.mastering_display().is_some_and(mastering_given)
     || video.content_light_level().is_some_and(HeaderGiven::header_given)

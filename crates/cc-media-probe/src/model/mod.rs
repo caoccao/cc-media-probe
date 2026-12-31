@@ -84,9 +84,9 @@ pub use values::{
   Seconds, Size, TimeRange, UtcTime,
 };
 pub use video::{
-  BitDepth, ChromaFormat, ChromaSubsampling, Chromaticity, ColorDescription, ColorRange, Component, ComponentDepth,
-  ContentLightLevel, DynamicRange, DynamicRangeMark, DynamicRangeTransfer, FieldOrder, FrameRateMode, MasteringDisplay,
-  Projection, ProjectionKind, Rotation, ScanType, StereoLayout, StereoMode, VideoInformation,
+  AsymmetricChroma, BitDepth, ChromaFormat, ChromaSubsampling, Chromaticity, ColorDescription, ColorRange, Component,
+  ComponentDepth, ContentLightLevel, DynamicRange, DynamicRangeMark, DynamicRangeTransfer, FieldOrder, FrameRateMode,
+  MasteringDisplay, Projection, ProjectionKind, Rotation, ScanType, StereoLayout, StereoMode, VideoInformation,
 };
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use video::{COLOR_CODE_POINTS, CodePoint, ColorComponent, UNSPECIFIED_CODE_POINT};

@@ -29,7 +29,7 @@ no_exhaustive_match! {
   AttachmentRole { CoverArt, Other, Unrecognized(..) }
   ByteOrder { LittleEndian, BigEndian, Unrecognized(..) }
   ChapterOrigin { MatroskaEdition, QuickTimeChapterTrack, Unrecognized(..) }
-  ChromaFormat { Monochrome, Chroma420, Chroma422, Chroma444, Chroma411, Other(..), Unrecognized(..) }
+  ChromaFormat { Monochrome, Chroma420, Chroma422, Chroma444, Chroma411, Other(..), Asymmetric(..), Unrecognized(..) }
   CodecNamespace { MatroskaCodecIdentifier, RiffFourCharacterCode, WaveFormatTag, WaveSubformat, IsoSampleEntry,
     Mpeg4ObjectType, QuickTimeCode, Unrecognized(..); if any(fuzzing, cc_media_probe_repository) => ToyCodecCode }
   ColorRange { Limited, Full, Unrecognized(..) }
@@ -88,6 +88,7 @@ no_struct_literal! {
   ChannelPosition,
   Chapter,
   ChapterEdition,
+  AsymmetricChroma,
   ChromaSubsampling,
   Chromaticity,
   CodecCandidate,

@@ -147,7 +147,7 @@ fn a_field_or_lines_from_dnl_give_no_size_and_no_roles_give_no_format() {
 }
 
 #[test]
-fn monochrome_other_subsampling_and_mismatched_chroma() {
+fn monochrome_other_subsampling_and_nonintegral_chroma() {
   let mut one = IMAGE[..FRAME].to_vec();
   one.extend([
     0xff, 0xc0, 0x00, 0x0b, 0x08, 0x01, 0xe0, 0x02, 0x80, 0x01, 0x01, 0x11, 0x00, 0xff, 0xd9,
@@ -169,6 +169,34 @@ fn monochrome_other_subsampling_and_mismatched_chroma() {
     mapped.video.chroma_format,
     Some(ChromaFormat::Other(ChromaSubsampling::of_factors(3, 1)))
   );
+}
+
+#[test]
+fn each_plane_uses_its_own_sampling_factors() {
+  for (blue, red, expected_blue, expected_red) in [
+    (0x11, 0x21, (4, 2), (2, 2)),
+    (0x22, 0x21, (2, 1), (2, 2)),
+    (0x21, 0x12, (2, 2), (4, 1)),
+  ] {
+    let (_, mapped) = edited(|image| {
+      image[FRAME + 11] = 0x42;
+      image[FRAME + 14] = blue;
+      image[FRAME + 17] = red;
+    });
+    let Some(ChromaFormat::Asymmetric(planes)) = &mapped.video.chroma_format else {
+      panic!("expected unequal factors");
+    };
+    let pair = |plane: &ChromaSubsampling| (plane.horizontal(), plane.vertical());
+    assert_eq!(pair(planes.blue_difference()), expected_blue);
+    assert_eq!(pair(planes.red_difference()), expected_red);
+    assert_eq!(codes(&mapped), Vec::<&str>::new());
+    let components = details(&mapped).components();
+    assert_eq!(components.len(), 3);
+    for (component, stored) in components.iter().zip([0x42, blue, red]) {
+      assert_eq!(component.horizontal_sampling_factor(), Some(stored >> 4));
+      assert_eq!(component.vertical_sampling_factor(), Some(stored & 0x0f));
+    }
+  }
 }
 
 #[test]

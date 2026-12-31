@@ -20,20 +20,18 @@
 
 use super::super::layout::{count, laid_out, rate};
 use super::PcmHeader;
-use super::constants::{
-  A_LAW, A_LAW_CODE, BIG_FLAG, BYTE_BITS, CLOCK, EIGHT, FLAGS, FLOAT, FLOAT_32, FLOAT_64, FLOAT_ENTRY, FLOAT_FLAG,
-  FLOAT_WIDTHS, FRACTION, INTEGER, INTEGER_24, INTEGER_32, INTEGER_ENTRY, INTEGER_WIDTHS, LINEAR, LITTLE, LITTLE_FLAG,
-  MASK, MU_LAW, MU_LAW_CODE, NONE, PRECISION, RANGE, RAW, SIGNED_FLAG, SIXTEEN, SIXTY_FOUR, THIRTY_TWO, TWENTY_FOUR,
-  TWOS, UNSPECIFIED, WIDTH,
-};
+use super::constants::{CLOCK, FLAGS, FLOAT_WIDTHS, FRACTION, INTEGER_WIDTHS, MASK, PRECISION, RANGE, WIDTH};
 use crate::codecs::reading::MapHeader;
 use crate::codecs::{AudioHeader, CodecFinding};
 use crate::details::pcm::{
   PcmValues,
-  constants::{CODE_BYTES, EXTENSIBLE, SECOND},
+  constants::{
+    A_LAW_CODE, CODE_BYTES, EIGHT, FLOAT, FLOAT_ENTRY, INTEGER, INTEGER_ENTRY, LITTLE_FLAG, MU_LAW_CODE, SECOND,
+    SIXTEEN,
+  },
 };
 use crate::input::Budget;
-use crate::model::{ByteOrder, ChannelLayout, FloatingPointValue, FloatingPointWidth, SampleEncoding, SampleFormat};
+use crate::model::{ChannelLayout, FloatingPointValue, FloatingPointWidth};
 use crate::utilities::FixedPoint;
 use crate::{Limit, Rational};
 
@@ -42,10 +40,13 @@ impl MapHeader for PcmHeader {
 
   fn map(&self, _: bool, findings: &mut Vec<CodecFinding>, budget: Option<&mut Budget>) -> Result<AudioHeader, Limit> {
     let values = &self.values;
-    if let Some(tag) = values.format_tag {
-      return wave(values, tag, findings, budget);
+    if values.format_tag.is_some() {
+      return wave(values, findings, budget);
     }
-    let mut mapped = AudioHeader::default();
+    let mut mapped = AudioHeader {
+      sample_format: values.sample_format(),
+      ..AudioHeader::default()
+    };
     if let Some(code) = values.data_format {
       if values.configuration_version.is_some() {
         configuration(&mut mapped, values, code, findings);
@@ -57,34 +58,14 @@ impl MapHeader for PcmHeader {
   }
 }
 
-fn integer(signed: Option<bool>, order: Option<ByteOrder>) -> SampleFormat {
-  SampleFormat::of(SampleEncoding::Integer, signed, order)
-}
-
-fn floating(order: Option<ByteOrder>) -> SampleFormat {
-  SampleFormat::of(SampleEncoding::FloatingPoint, None, order)
-}
-
-fn companded(first: bool) -> SampleFormat {
-  SampleFormat::of(
-    if first {
-      SampleEncoding::ALaw
-    } else {
-      SampleEncoding::MuLaw
-    },
-    None,
-    None,
-  )
-}
-
 /// WAVEFORMATEXTENSIBLE, Members. Only linear PCM and float interpret Samples as valid bits.
 fn wave(
   values: &PcmValues,
-  outer: u16,
   findings: &mut Vec<CodecFinding>,
   budget: Option<&mut Budget>,
 ) -> Result<AudioHeader, Limit> {
   let mut mapped = AudioHeader {
+    sample_format: values.sample_format(),
     channel_count: count(values.channels, findings),
     sample_rate: rate(values.samples_per_second, findings),
     bit_rate: values
@@ -106,39 +87,22 @@ fn wave(
       findings.push(MASK);
     }
   }
-  let tag = if outer == EXTENSIBLE {
-    values.subformat.as_ref().and_then(crate::registry::wave_format_tag)
-  } else {
-    Some(outer)
-  };
-  match tag {
-    Some(INTEGER | FLOAT) => {
-      let width = values
-        .bits_per_sample
-        .filter(|&bits| bits > 0 && (outer != EXTENSIBLE || bits.is_multiple_of(BYTE_BITS)));
-      if width != values.bits_per_sample {
-        findings.push(WIDTH);
-      }
-      let valid = values
-        .samples
-        .filter(|&bits| bits > 0 && width.is_some_and(|size| bits <= size));
-      if valid != values.samples {
-        findings.push(PRECISION);
-      }
-      mapped.bit_depth = valid.or(width).map(u64::from);
-      if let Some((channels, bits)) = mapped.channel_count.zip(width) {
-        let sample_bytes = u64::from(bits).div_ceil(EIGHT);
-        check_frame(values, channels.saturating_mul(sample_bytes), &mut mapped, findings);
-      }
-      let order = Some(ByteOrder::LittleEndian);
-      mapped.sample_format = Some(if tag == Some(FLOAT) {
-        floating(order)
-      } else {
-        integer(width.map(|bits| u64::from(bits) > EIGHT), order)
-      });
+  if matches!(values.wave_tag(), Some(INTEGER | FLOAT)) {
+    let width = values.wave_width();
+    if width != values.bits_per_sample {
+      findings.push(WIDTH);
     }
-    Some(A_LAW | MU_LAW) => mapped.sample_format = Some(companded(tag == Some(A_LAW))),
-    _ => {}
+    let valid = values
+      .samples
+      .filter(|&bits| bits > 0 && width.is_some_and(|size| bits <= size));
+    if valid != values.samples {
+      findings.push(PRECISION);
+    }
+    mapped.bit_depth = valid.or(width).map(u64::from);
+    if let Some((channels, bits)) = mapped.channel_count.zip(width) {
+      let sample_bytes = u64::from(bits).div_ceil(EIGHT);
+      check_frame(values, channels.saturating_mul(sample_bytes), &mut mapped, findings);
+    }
   }
   Ok(mapped)
 }
@@ -174,19 +138,11 @@ fn configuration(
   {
     findings.push(FLAGS);
   }
-  let order = values.format_flags.map(|flags| {
-    if flags & LITTLE_FLAG == 0 {
-      ByteOrder::BigEndian
-    } else {
-      ByteOrder::LittleEndian
-    }
-  });
-  let (format, widths) = match code {
-    INTEGER_ENTRY => (integer(Some(true), order), INTEGER_WIDTHS),
-    FLOAT_ENTRY => (floating(order), FLOAT_WIDTHS),
+  let widths = match code {
+    INTEGER_ENTRY => INTEGER_WIDTHS,
+    FLOAT_ENTRY => FLOAT_WIDTHS,
     _ => return,
   };
-  mapped.sample_format = Some(format);
   if let Some(size) = values.pcm_sample_size {
     if widths.contains(&size) {
       mapped.bit_depth = Some(u64::from(size));
@@ -215,7 +171,6 @@ fn description(mapped: &mut AudioHeader, header: &PcmHeader, code: [u8; CODE_BYT
     if values.sound_version == Some(1) {
       check_placeholders(values, None, findings);
     }
-    mapped.sample_format = Some(companded(code == A_LAW_CODE));
     return;
   }
   if values.sound_version == Some(SECOND) {
@@ -223,38 +178,14 @@ fn description(mapped: &mut AudioHeader, header: &PcmHeader, code: [u8; CODE_BYT
       .constant_bits_per_channel
       .filter(|&bits| bits != 0)
       .map(u64::from);
-    if code == LINEAR {
-      mapped.sample_format = values.format_specific_flags.map(|flags| {
-        let order = Some(if flags & BIG_FLAG == 0 {
-          ByteOrder::LittleEndian
-        } else {
-          ByteOrder::BigEndian
-        });
-        if flags & FLOAT_FLAG != 0 {
-          floating(order)
-        } else {
-          integer(Some(flags & SIGNED_FLAG != 0), order)
-        }
-      });
-    }
     return;
   }
   let size = values.sample_size.map(u64::from);
-  let named = match code {
-    RAW => Some((EIGHT, integer(Some(false), None))),
-    TWOS => Some((SIXTEEN, integer(Some(true), Some(ByteOrder::BigEndian)))),
-    LITTLE => Some((SIXTEEN, integer(Some(true), Some(ByteOrder::LittleEndian)))),
-    INTEGER_24 => Some((TWENTY_FOUR, integer(None, None))),
-    INTEGER_32 => Some((THIRTY_TWO, integer(None, None))),
-    FLOAT_32 => Some((THIRTY_TWO, floating(None))),
-    FLOAT_64 => Some((SIXTY_FOUR, floating(None))),
-    _ => None,
-  };
   if values.sound_version == Some(1) {
-    check_placeholders(values, named.as_ref().map(|(depth, _)| *depth), findings);
-    if let Some((depth, format)) = named {
-      mapped.sample_format = Some(format);
-      mapped.bit_depth = Some(depth);
+    let named = values.named_format().map(|(depth, _)| depth);
+    check_placeholders(values, named, findings);
+    if named.is_some() {
+      mapped.bit_depth = named;
       return;
     }
   }
@@ -262,15 +193,6 @@ fn description(mapped: &mut AudioHeader, header: &PcmHeader, code: [u8; CODE_BYT
   if values.sound_version == Some(0) && mapped.bit_depth != size {
     findings.push(WIDTH);
   }
-  mapped.sample_format = match code {
-    NONE | UNSPECIFIED => mapped.bit_depth.map(|depth| {
-      integer(
-        Some(depth == SIXTEEN),
-        (depth == SIXTEEN).then_some(ByteOrder::BigEndian),
-      )
-    }),
-    _ => named.map(|(_, format)| format),
-  };
 }
 
 /// QuickTime sound sample description version 1, Sample size and Bytes per sample. The two

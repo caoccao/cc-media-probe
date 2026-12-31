@@ -85,3 +85,45 @@ impl ProResDetails {
     super::validation::shape(&self.kept.values)
   }
 }
+
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+impl ProResValues {
+  /// Chroma formats allowed by this bitstream version (SMPTE RDD 36 section 6.1.1 and Table 1).
+  pub(crate) fn chroma(&self) -> Option<crate::model::ChromaFormat> {
+    use super::constants::{CHROMA_422, CHROMA_444, FIRST_VERSION};
+    use crate::model::ChromaFormat;
+    match self.chroma_format? {
+      CHROMA_422 => Some(ChromaFormat::Chroma422),
+      CHROMA_444 if self.bitstream_version != Some(FIRST_VERSION) => Some(ChromaFormat::Chroma444),
+      _ => None,
+    }
+  }
+
+  /// Display order follows `interlace_mode` (Table 2).
+  pub(crate) fn scan(&self) -> Option<(crate::model::ScanType, Option<crate::model::FieldOrder>)> {
+    use super::constants::{BOTTOM_FIELD_FIRST, PROGRESSIVE, TOP_FIELD_FIRST};
+    use crate::model::{FieldOrder, ScanType};
+    match self.interlace_mode? {
+      PROGRESSIVE => Some((ScanType::Progressive, None)),
+      TOP_FIELD_FIRST => Some((ScanType::Interlaced, Some(FieldOrder::TopFieldFirst))),
+      BOTTOM_FIELD_FIRST => Some((ScanType::Interlaced, Some(FieldOrder::BottomFieldFirst))),
+      _ => None,
+    }
+  }
+
+  /// Only the second bitstream version can signal a nonzero `alpha_channel_type` (Table 7).
+  pub(crate) fn alpha(&self) -> Option<bool> {
+    use super::constants::{FIRST_VERSION, LARGEST_ALPHA, NO_ALPHA};
+    let code = self.alpha_channel_type?;
+    let allowed = code <= LARGEST_ALPHA && (code == NO_ALPHA || self.bitstream_version != Some(FIRST_VERSION));
+    allowed.then_some(code != NO_ALPHA)
+  }
+}
+
+#[cfg(feature = "serde")]
+impl ProResDetails {
+  /// The values available to the shared frame mapping.
+  pub(crate) fn frame(&self) -> &ProResValues {
+    &self.kept.values
+  }
+}

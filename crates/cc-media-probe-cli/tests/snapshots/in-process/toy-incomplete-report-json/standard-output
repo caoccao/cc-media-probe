@@ -143,7 +143,7 @@
         "usage": {
           "bytes_read": 1048661,
           "peak_working_memory": 1200672,
-          "retained_data": 4803,
+          "retained_data": 4995,
           "retained_payloads": 0,
           "decompressed_output": 0,
           "work_units": 13,

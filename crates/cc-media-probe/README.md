@@ -6,6 +6,8 @@
 
 Matroska and WebM probes report the first segment, track identities and all nine track flags. Stream dispositions give the applicable Boolean values. The track details distinguish stored values from defaults. Check completeness before relying on an empty list. Requested work that the probe finds but cannot yet perform is marked incomplete with `UnsupportedStructure`.
 
+The shared video and audio model pairs fields such as chroma format and sample format with their provenance. Chroma factors count luma sample intervals and can differ between Cb and Cr. Matroska and WebM track mapping for these fields is still in progress.
+
 ## Stability
 
 **Stability.** Before 1.0, a minor release (0.2.0, 0.3.0, …) may change the Rust API, and the changelog lists every such change; a patch release only fixes. From 1.0, both crates follow Semantic Versioning. The JSON output keeps schema version 1 through every 0.x release: a newer release only adds to it, and older readers keep reading it. What a probe reports can improve in a minor release and be fixed in any release, and the changelog lists every such change under "Changed output". The command-line tool's text output is for people; programs read `--json`.
