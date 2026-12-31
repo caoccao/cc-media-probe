@@ -46,6 +46,6 @@ pub(crate) const MICRO_VERSION_PLACE: usize = 2;
 pub(crate) const MOST_TABLE_SETS: usize = 8;
 
 /// The RGB value of `colorspace_type` (RFC 9043 Table 8).
-pub(super) const RGB: u32 = 1;
+pub(crate) const RGB: u32 = 1;
 /// The bits of a sample where `bits_per_raw_sample` is absent by design or 0 (section 4.2.7).
 pub(super) const DEFAULT_BITS: u32 = 8;

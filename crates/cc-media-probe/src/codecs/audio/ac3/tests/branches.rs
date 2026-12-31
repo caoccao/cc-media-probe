@@ -19,7 +19,7 @@
 //! E-AC-3 specific box (annex F section F.6.1), from packed fields.
 
 use super::super::{Ac3Header, Format};
-use super::support::speakers;
+use super::support::{codes, speakers};
 use crate::codecs::Assembled;
 use crate::codecs::reading::read;
 use crate::details::CodecDetails;
@@ -267,4 +267,65 @@ fn the_dual_mono_mode_counts_two_channels_without_positions() {
     (mapped.audio.channel_count, mapped.audio.channel_layout),
     (Some(2), None)
   );
+}
+
+#[test]
+fn the_box_stops_at_the_first_unsupported_entry_in_any_position() {
+  // ETSI TS 102 366 F.6.1. Each entry starts with fscod and bsid, followed here by
+  // zero bits through the reserved bit in place of chan_loc (no dependent substreams).
+  for versions in [&[16, 16][..], &[16, 17], &[17, 16], &[16, 17, 16], &[16, 16, 31]] {
+    let last = u32::try_from(versions.len() - 1).unwrap();
+    let mut fields = vec![(13, 768), (3, last)];
+    for &version in versions {
+      fields.extend([(2, 0), (5, version), (17, 0)]);
+    }
+    let bytes = pack(&fields, 0);
+    let Some(index) = versions.iter().position(|&version| version > 16) else {
+      let (ending, mapped) = read::<Ac3Header>(Format::EnhancedBox, &bytes);
+      assert!(matches!(ending, Assembled::Parsed(_)));
+      assert_eq!(codes(&mapped), [""; 0]);
+      continue;
+    };
+    for packet in [&bytes[..], &bytes[..3 + 3 * index]] {
+      let (ending, mapped) = read::<Ac3Header>(Format::EnhancedBox, packet);
+      assert_eq!(ending, Assembled::UnsupportedVersion, "{versions:?}");
+      assert_eq!(codes(&mapped), ["codec.configuration_version_unsupported"]);
+      assert_eq!((mapped.audio.sample_rate, mapped.audio.channel_count), (None, None));
+      let CodecDetails::EnhancedAc3(details) = mapped.details else {
+        panic!()
+      };
+      let entries = details.substreams();
+      assert_eq!(entries.len(), index + 1);
+      assert!(
+        entries[..index]
+          .iter()
+          .all(|entry| entry.dependent_substreams() == Some(0))
+      );
+      assert_eq!(entries[index].sample_rate_code(), Some(0));
+      assert_eq!(
+        entries[index].bit_stream_identification().map(u32::from),
+        Some(versions[index])
+      );
+      assert_eq!(entries[index].first_reserved(), None);
+    }
+  }
+}
+
+#[test]
+fn the_unsupported_box_keeps_warnings_from_before_the_version_stop() {
+  // A set reserved bit in the first entry. The second has a reserved fscod, a
+  // newer bsid and a set bit beyond the stop, where no more fields are read.
+  let bytes = [0x18, 0x01, 0x21, 0x0f, 0x00, 0xe3];
+  let (ending, mapped) = read::<Ac3Header>(Format::EnhancedBox, &bytes);
+  assert_eq!(ending, Assembled::UnsupportedVersion);
+  assert_eq!(
+    codes(&mapped),
+    [
+      "codec.configuration_version_unsupported",
+      "enhanced_ac3.reserved",
+      "enhanced_ac3.sample_rate_code",
+      "enhanced_ac3.independent_sample_rate_code",
+    ]
+  );
+  assert_eq!((mapped.audio.sample_rate, mapped.audio.channel_count), (None, None));
 }

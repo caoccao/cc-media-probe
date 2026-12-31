@@ -27,7 +27,7 @@ use crate::details::enhanced_ac3::constants::{
   INDEPENDENT_SUBSTREAMS_BITS,
 };
 use crate::details::enhanced_ac3::{EnhancedAc3SubstreamValues, EnhancedAc3Values};
-use crate::utilities::ac3::constants::{AC3_BSID_BITS, AC3_RATE_BITS, LARGEST_AC3_BSID, LARGEST_ENHANCED_BSID};
+use crate::utilities::ac3::constants::{AC3_BSID_BITS, AC3_RATE_BITS, LARGEST_AC3_BSID};
 
 /// The AC-3 specific box (section F.4.1). A `bsid` above 10 names a bit stream that this version does not read. The
 /// reserved bits that end it are kept, since they must be 0 (section F.4.2.8).
@@ -53,8 +53,8 @@ pub(super) fn ac3(
 
 /// The E-AC-3 specific box (section F.6.1): an entry for each independent substream, whose reserved bits that must be 0
 /// are kept (sections F.6.2.6 and F.6.2.11), while the reserved bit in place of `chan_loc`, of which the annex states
-/// no value, and the reserved bytes that may end the box (section F.6.2.14) are passed over. A first entry of a `bsid`
-/// above 16 names a version that this version does not read.
+/// no value, and the reserved bytes that may end the box (section F.6.2.14) are passed over. Each entry has its own
+/// `bsid`. Stop at the first one above 16, retaining the preceding entries and the new version (section F.6.2.5).
 pub(super) fn enhanced(
   bits: &mut Bits<'_>,
   values: &mut EnhancedAc3Values,
@@ -63,11 +63,10 @@ pub(super) fn enhanced(
   values.data_rate = Some(bits.read(DATA_RATE_BITS)?); // data_rate
   let last: u8 = bits.read(INDEPENDENT_SUBSTREAMS_BITS)?; // num_ind_sub
   values.independent_substreams = Some(last);
-  for (index, entry) in entries.iter_mut().take(usize::from(last).saturating_add(1)).enumerate() {
+  for entry in entries.iter_mut().take(usize::from(last).saturating_add(1)) {
     entry.sample_rate_code = Some(bits.read(AC3_RATE_BITS)?); // fscod
-    let bsid: u8 = bits.read(AC3_BSID_BITS)?; // bsid
-    entry.bit_stream_identification = Some(bsid);
-    if index == 0 && u32::from(bsid) > LARGEST_ENHANCED_BSID {
+    entry.bit_stream_identification = Some(bits.read(AC3_BSID_BITS)?); // bsid
+    if entry.newer() {
       return Err(Stop::Version);
     }
     entry.first_reserved = Some(bits.read(ENTRY_RESERVED_BITS)?); // reserved

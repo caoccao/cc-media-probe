@@ -132,6 +132,12 @@ impl Av1CodecConfigurationDetails {
     self.values.presentation_delay_reserved
   }
 
+  /// The version and profile of the record keep their meaning even if a later sequence header is cut.
+  #[cfg(feature = "serde")]
+  pub(in crate::details) fn understood(&self) -> bool {
+    super::validation::configuration_shape(&self.values).understood()
+  }
+
   /// The record of `values`, which the parser read.
   #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
   pub(crate) fn new(values: Av1CodecConfigurationValues) -> Self {

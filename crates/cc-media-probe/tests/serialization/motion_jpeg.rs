@@ -136,3 +136,32 @@ fn the_two_planes_must_match_their_own_retained_components() {
   video["codec_details"]["components"].as_array_mut().unwrap().swap(1, 2);
   assert!(!reads_stream(&video));
 }
+
+#[test]
+fn the_frame_limits_component_depths_even_without_a_color_model() {
+  let mut fields = without(image(), "field_polarity");
+  let mut stream = header("motion_jpeg", &parsed(), &fields);
+  stream["video"]["bit_depth_provenance"] = json!("bitstream");
+  let depths = json!([
+    {"component":"red","bits":8}, {"component":"green","bits":8}, {"component":"blue","bits":8}
+  ]);
+  stream["video"]["bit_depth"] = json!({"components":depths});
+  round_trip(&stream);
+  for count in [2, 1] {
+    fields["component_count"] = json!(count);
+    fields["components"].as_array_mut().unwrap().truncate(count);
+    stream["codec_details"] = header("motion_jpeg", &parsed(), &fields)["codec_details"].take();
+    stream["video"]["bit_depth"]["components"] = depths.clone();
+    assert!(!reads_stream(&stream));
+    stream["video"]["bit_depth"]["components"]
+      .as_array_mut()
+      .unwrap()
+      .truncate(count);
+    round_trip(&stream);
+  }
+  stream["video"]["bit_depth"]["components"][0]["component"] = json!("future_component");
+  round_trip(&stream);
+  stream["video"]["bit_depth_provenance"] = json!("declared");
+  stream["video"]["bit_depth"]["components"] = depths;
+  round_trip(&stream);
+}

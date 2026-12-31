@@ -21,32 +21,11 @@
 //! E.10 and E.11; the maintainer's choices at plan Phase 4, task 5, parts 5b and 5d).
 
 use crate::Limit;
+use crate::details::channels::Kinds;
 use crate::input::Budget;
 use crate::model::{ImmersiveAudio, ImmersiveKind};
 
-/// The kinds of immersive audio shown.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Kinds {
-  /// Loudspeaker feeds with top speakers.
-  pub(super) height: bool,
-  /// Intermediate spatial format audio.
-  pub(super) format: bool,
-  /// Dynamic objects.
-  pub(super) objects: bool,
-}
-
 impl Kinds {
-  /// The kinds shown, in their channels' order.
-  fn shown(self) -> impl Iterator<Item = ImmersiveKind> {
-    [
-      (self.height, ImmersiveKind::HeightChannels),
-      (self.format, ImmersiveKind::IntermediateSpatialFormat),
-      (self.objects, ImmersiveKind::Objects),
-    ]
-    .into_iter()
-    .filter_map(|(shown, kind)| shown.then_some(kind))
-  }
-
   /// The immersive signaling of the kinds shown, charged to retained data: none where none is shown, unless the
   /// header states the signaling itself, as AC-4's `immersive_audio_indicator` does, which may show no kind.
   pub(super) fn keep(self, stated: bool, budget: &mut Budget) -> Result<Option<ImmersiveAudio>, Limit> {

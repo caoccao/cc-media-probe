@@ -181,3 +181,7 @@ pub(crate) const DOWNMIX_OBJECTS_BITS: u32 = 4;
 /// The bits of a substream that `n_add_emdf_substreams` counts: `substream_emdf_version` and `substream_key_id` (TS
 /// 103 190-2 section E.10.1).
 pub(crate) const EMDF_SUBSTREAM_BITS: u32 = 15;
+
+/// The groups of TS 103 190-2's table A.27 that hold top speakers: 4, 5, 7 and 8, the pairs of the top front, top
+/// back and top side, and 9 to 11, the top front, top back and top centers.
+pub(crate) const TOP_GROUPS: u32 = 0b1111_1011_0000;

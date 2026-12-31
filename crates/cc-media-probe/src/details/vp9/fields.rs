@@ -111,6 +111,26 @@ impl Vp9Values {
     Some(u64::from(bits))
   }
 
+  /// Section 7.2.2 forbids `CS_RGB` when `profile_low_bit` is zero. Keep the raw value
+  /// for diagnostics without deriving a color model from it.
+  pub(crate) fn forbidden_rgb(&self) -> bool {
+    self.color_space == Some(super::constants::RGB_COLOR_SPACE) && self.profile.is_some_and(|profile| profile & 1 == 0)
+  }
+
+  /// Map the VP9 color space to H.273 only when it selects a specific matrix (field guide 5.2).
+  /// The sync code implies BT.601 for profile 0 intra-only frames (VP9 sections 6.2 and 7.2.2).
+  pub(crate) fn matrix(&self, implied: bool) -> Option<u8> {
+    use super::constants::{COLOR_SPACE_MATRICES, IMPLIED_COLOR_SPACE};
+    if self.forbidden_rgb() {
+      return None;
+    }
+    let space = self.color_space.or(implied.then_some(IMPLIED_COLOR_SPACE))?;
+    COLOR_SPACE_MATRICES
+      .iter()
+      .find(|(known, _)| *known == space)
+      .map(|&(_, matrix)| matrix)
+  }
+
   /// Frame sampling after an explicit color space or the implied color of a synchronized intra-only
   /// frame of profile 0 (sections 6.2 and 7.2). The error identifies forbidden 4:2:0 in an odd profile.
   pub(crate) fn chroma(&self, implied: bool) -> Result<Option<crate::model::ChromaFormat>, ()> {
@@ -137,20 +157,43 @@ impl Vp9Values {
   }
 }
 
+/// The evidence from one possible position of a cut in the uncompressed header.
+#[cfg(feature = "serde")]
+pub(in crate::details) struct Sampling {
+  pub(in crate::details) depth: Option<u64>,
+  pub(in crate::details) chroma: Option<crate::model::ChromaFormat>,
+  pub(in crate::details) matrix: Option<u8>,
+}
+
 #[cfg(feature = "serde")]
 impl Vp9Details {
-  /// A frame of profile 0 can imply 4:2:0 after the sync code, which the details do not retain.
-  /// Only allow this possibility once the prefix has reached the last field before that code.
-  pub(crate) fn frame_sampling(&self) -> (Option<u64>, Option<crate::model::ChromaFormat>) {
+  /// A profile 0 intra-only frame implies 4:2:0 after `frame_sync_code` (section 6.2).
+  /// The code is not retained. Until `refresh_frame_flags` proves we passed it, a cut
+  /// after the preceding field permits both the configured and the implied sampling.
+  pub(in crate::details) fn possible_sampling(&self) -> impl Iterator<Item = Sampling> {
+    let values = &self.kept.values;
+    let implied: &[bool] = if values.profile != Some(0) || values.intra_only != Some(true) {
+      &[false]
+    } else if values.refresh_frame_flags.is_some() {
+      &[true]
+    } else if values.error_resilient_mode == Some(true) || values.reset_frame_context.is_some() {
+      &[false, true]
+    } else {
+      &[false]
+    };
+    implied.iter().map(|&implied| self.frame_sampling(implied))
+  }
+
+  fn frame_sampling(&self, implied: bool) -> Sampling {
     use crate::details::vp_codec_configuration::validation::{sampling, vp9_chroma, vp9_depth};
     let values = &self.kept.values;
-    let implied = values.profile == Some(0)
-      && values.intra_only == Some(true)
-      && (values.error_resilient_mode == Some(true) || values.reset_frame_context.is_some());
-    let depth = values.depth();
-    let chroma = values.chroma(implied).ok().flatten();
-    let Some(configuration) = self.configuration() else {
-      return (depth, chroma);
+    let mut fields = Sampling {
+      depth: values.depth(),
+      chroma: values.chroma(implied).ok().flatten(),
+      matrix: values.matrix(implied),
+    };
+    let Some(configuration) = self.configuration().filter(|record| record.understood()) else {
+      return fields;
     };
     // A cut frame can establish a depth before its color configuration (field guide sections 2 and 5.2).
     let profile = configuration.profile();
@@ -158,9 +201,13 @@ impl Vp9Details {
     let configured_chroma = configuration
       .chroma_subsampling()
       .filter(|&code| vp9_chroma(profile, configuration.matrix_coefficients(), code));
-    (
-      depth.or(configured_depth.map(u64::from)),
-      chroma.or_else(|| configured_chroma.map(sampling)),
-    )
+    fields.depth = fields.depth.or(configured_depth.map(u64::from));
+    fields.chroma = fields.chroma.or_else(|| configured_chroma.map(sampling));
+    fields.matrix = fields.matrix.or_else(|| {
+      configuration
+        .matrix_coefficients()
+        .filter(|&code| code != crate::model::UNSPECIFIED_CODE_POINT)
+    });
+    fields
   }
 }

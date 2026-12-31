@@ -49,14 +49,7 @@ pub(super) fn shape(values: &DtsValues, presentations: &[DtsPresentationValues],
   if configuration_fields(values).iter().any(|&(_, present)| present) {
     return if frame { Shape::Invalid } else { configuration(values) };
   }
-  match (core(values), substream(values, presentations, assets)) {
-    (Shape::Invalid, _) | (_, Shape::Invalid) => Shape::Invalid,
-    (Shape::Future { stopped }, Shape::Empty) => Shape::Future { stopped },
-    (Shape::Future { .. }, _) => Shape::Future { stopped: false },
-    (core, Shape::Empty) => core,
-    (Shape::Empty | Shape::Complete, substream) => substream,
-    _ => Shape::Invalid,
-  }
+  core(values).followed_by(substream(values, presentations, assets))
 }
 
 /// Whether each field fits its width.

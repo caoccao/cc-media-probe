@@ -165,6 +165,21 @@ impl VideoInformation {
     {
       return Err(super::constants::PROGRESSIVE_ORDER_MESSAGE);
     }
+    if matches!(self.bit_depth_provenance, Some(Provenance::Bitstream))
+      && let Some(depth) = self.bit_depth()
+    {
+      let monochrome = matches!(self.chroma_format_provenance, Some(Provenance::Bitstream))
+        && matches!(self.chroma_format, Some(ChromaFormat::Monochrome));
+      for entry in depth.components() {
+        match entry.component() {
+          super::Component::Alpha if self.embedded_alpha == Some(false) => {
+            return Err(super::constants::ALPHA_DEPTH_MESSAGE);
+          }
+          super::Component::Chroma if monochrome => return Err(super::constants::MONOCHROME_DEPTH_MESSAGE),
+          _ => {}
+        }
+      }
+    }
     if matches!(self.rotation_provenance, Some(Provenance::Bitstream)) {
       return Err(crate::form::ORIGIN_MESSAGE);
     }

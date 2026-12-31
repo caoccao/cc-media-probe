@@ -158,3 +158,11 @@ impl crate::details::DetailValue for VpCodecConfigurationDetails {
     Some(form)
   }
 }
+
+#[cfg(feature = "serde")]
+impl VpCodecConfigurationDetails {
+  /// Only a supported vpcC layout can supply evidence against a normalized field.
+  pub(crate) fn understood(&self) -> bool {
+    self.version() == Some(super::constants::SUPPORTED_VERSION)
+  }
+}

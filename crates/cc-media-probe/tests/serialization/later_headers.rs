@@ -124,7 +124,7 @@ fn header(kind: &str, status: &Value, members: &Value) -> Value {
 }
 
 /// A report of that format of `stream`, its headers cut short where the stream's state has a reason.
-fn report_with(format: &str, stream: &Value) -> Value {
+pub(super) fn report_with(format: &str, stream: &Value) -> Value {
   let mut report = report_of(format, &[stream]);
   if let Some(reason) = stream["header_status"].get("reason") {
     let reasons = json!([headers(0, reason)]);
@@ -384,4 +384,113 @@ fn a_header_that_the_report_could_not_keep_leaves_no_later_form_either() {
   kept["completeness"]["record"]["exhausted"] = json!(["work_units"]);
   kept["completeness"]["record"]["first_stopped"] = json!([{ "limit": "work_units", "part": "headers" }]);
   read(&kept).expect("the services beside a header that the work units cut");
+}
+
+#[test]
+fn a_new_header_can_supply_known_fields_after_its_own_members_are_ignored() {
+  let integer = json!({"sample_format": {"encoding": "integer"}, "sample_format_provenance": "bitstream"});
+  let objects = json!({"immersive": {"kinds": ["objects"]}, "immersive_provenance": "bitstream"});
+  let sampling = json!({
+    "frame_rate_mode": "constant", "bit_depth": {"common": 12, "components": []}, "bit_depth_provenance": "bitstream"
+  });
+  for (kind, section, fields) in [
+    ("pcm", "audio", &integer),
+    ("ac4", "audio", &objects),
+    ("truehd", "audio", &objects),
+    ("ffv1", "video", &sampling),
+    ("vp8", "video", &sampling),
+    ("vp9", "video", &sampling),
+    ("motion_jpeg", "video", &sampling),
+    ("prores", "video", &sampling),
+  ] {
+    let extra = match kind {
+      "pcm" => json!({"quantization_word_length": 0, "audio_sampling_frequency": 0, "disc_channel_count_minus_one": 1}),
+      "ac4" => json!({"sync_frame_bitstream_version": 2}),
+      _ => json!({"later_form": 1}),
+    };
+    let written = |members: &Value, state: &Value| with(header(kind, state, members), section, fields.clone());
+    let stream = written(&extra, &parsed());
+    let report = report_with("mpeg_program_stream", &stream);
+    let read = serde_json::from_value::<MediaReport>(report).unwrap_or_else(|error| panic!("{kind}: {error}"));
+    let again = serde_json::to_value(read).unwrap();
+    assert_eq!(
+      again,
+      report_with("mpeg_program_stream", &written(&json!({}), &parsed()))
+    );
+    serde_json::from_value::<MediaReport>(again).unwrap();
+    assert!(!reads_stream(&written(&extra, &malformed())));
+  }
+}
+
+#[test]
+fn a_new_version_does_not_have_to_supply_fields_like_the_old_version() {
+  for (kind, extra) in [
+    ("pcm", json!({"sound_version": 3, "data_format": "6c70636d"})),
+    ("flac", json!({"configuration_version": 1})),
+    ("ac4", json!({"dsi_version": 2})),
+  ] {
+    let mut later = header(kind, &parsed(), &extra);
+    later["audio"] = json!({"sample_format": {"encoding": "integer"}, "sample_format_provenance": "bitstream"});
+    assert!(reads_stream(&later), "{kind}");
+  }
+  let mut later = header("ffv1", &parsed(), &json!({"version": 4}));
+  later["video"]["bit_depth"] = json!({"common": 12, "components": []});
+  later["video"]["bit_depth_provenance"] = json!("bitstream");
+  assert!(reads_stream(&later));
+}
+
+#[test]
+fn a_known_prefix_still_constrains_audio_beside_an_unfamiliar_member() {
+  let signal = json!({"immersive": {"kinds": ["objects"]}, "immersive_provenance": "bitstream"});
+  let format = json!({"sample_format": {"encoding": "a_law"}, "sample_format_provenance": "bitstream"});
+  for (kind, prefix) in [
+    ("flac", json!({"minimum_block_size":4096})),
+    ("opus", json!({"version":1})),
+    ("vorbis", json!({"version":0})),
+    ("alac", json!({"frame_length":4096})),
+    ("pcm", json!({"sound_version":2, "data_format":"6c70636d"})),
+  ] {
+    let extra = with(prefix, "future_member", json!(1));
+    let stream = header(kind, &truncated(), &extra);
+    assert!(reads_stream(&stream), "{kind}");
+    for claim in [&signal, &format] {
+      assert!(
+        !reads_stream(&with(stream.clone(), "audio", claim.clone())),
+        "{kind} {claim}"
+      );
+    }
+  }
+}
+
+#[test]
+fn a_skipped_presentation_can_add_kinds_only_once_and_in_order() {
+  let mut stream = crate::ac4::two_presentations();
+  let details = &mut stream["codec_details"];
+  details["presentations"][0]["immersive"] = json!(true);
+  details["presentations"][0]["channel_groups"] = json!(87);
+  details["presentations"][1] = json!({"version":2, "size":18});
+  details["substream_groups"].as_array_mut().unwrap().pop();
+  details["substreams"].as_array_mut().unwrap().pop();
+  stream["audio"]["immersive_provenance"] = json!("bitstream");
+  for kinds in [
+    json!(["height_channels", "objects"]),
+    json!([
+      "height_channels",
+      "future_kind",
+      "intermediate_spatial_format",
+      "objects"
+    ]),
+  ] {
+    stream["audio"]["immersive"]["kinds"] = kinds;
+    crate::ac3::round_trip(&stream);
+  }
+  for wrong in [
+    json!(["height_channels"]),
+    json!(["objects", "height_channels"]),
+    json!(["height_channels", "height_channels", "objects"]),
+    json!(["height_channels", "objects", "intermediate_spatial_format"]),
+  ] {
+    stream["audio"]["immersive"]["kinds"] = wrong;
+    assert!(!reads_stream(&stream), "{stream}");
+  }
 }

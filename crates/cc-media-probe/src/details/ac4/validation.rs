@@ -173,7 +173,7 @@ fn header(values: &Ac4Values, part_one: bool) -> Shape {
 }
 
 /// The records that a presentation of `layout` holds between its fields: its substream groups, or its substreams.
-fn records(presentation: &Ac4PresentationValues, layout: Layout) -> (usize, usize) {
+pub(super) fn records(presentation: &Ac4PresentationValues, layout: Layout) -> (usize, usize) {
   let Some(configuration) = presentation
     .configuration
     .filter(|&configuration| configuration != EMDF_CONFIGURATION)

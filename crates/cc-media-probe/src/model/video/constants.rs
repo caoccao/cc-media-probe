@@ -55,6 +55,14 @@ pub const OTHER_KIND: &str = "other";
 #[cfg(feature = "serde")]
 pub const PROGRESSIVE_ORDER_MESSAGE: &str = "progressive video has a field order";
 
+/// A bitstream depth for alpha implies an embedded plane (field guide section 3.4).
+#[cfg(feature = "serde")]
+pub const ALPHA_DEPTH_MESSAGE: &str = "the bitstream gives an alpha depth without embedded alpha";
+
+/// A monochrome bitstream has no chroma plane (field guide section 3.4).
+#[cfg(feature = "serde")]
+pub const MONOCHROME_DEPTH_MESSAGE: &str = "the bitstream gives a chroma depth for monochrome video";
+
 /// The serialized kind and member of `ChromaFormat::Asymmetric`.
 pub const ASYMMETRIC_KIND: &str = "asymmetric";
 
@@ -121,9 +129,13 @@ pub const MESH_NAME: &str = "mesh";
 #[cfg(feature = "serde")]
 pub const BIT_DEPTH_MESSAGE: &str = "a component's precision differs from the common precision";
 
+/// Each named component has one precision (field guide section 3.4).
+#[cfg(feature = "serde")]
+pub const COMPONENT_DEPTH_MESSAGE: &str = "conflicting precisions for the same component";
+
 /// The code point "Unspecified" of each table of ITU-T H.273 (07/2024), Tables 2 to 4: "Image characteristics are
 /// unknown or are determined by the application".
-#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const UNSPECIFIED_CODE_POINT: u8 = 2;
 /// The code points of `ColourPrimaries` that ITU-T H.273 (07/2024), Table 2, reserves "for future use by ITU-T |
 /// ISO/IEC".
@@ -133,7 +145,7 @@ pub const RESERVED_PRIMARIES: [std::ops::RangeInclusive<u8>; 4] = [0..=0, 3..=3,
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const RESERVED_TRANSFER_CHARACTERISTICS: [std::ops::RangeInclusive<u8>; 3] = [0..=0, 3..=3, 19..=255];
 /// The code points of `MatrixCoefficients` that ITU-T H.273 (07/2024), Table 4, reserves; 0 is the identity matrix.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const RESERVED_MATRIX_COEFFICIENTS: [std::ops::RangeInclusive<u8>; 2] = [3..=3, 18..=255];
 /// The `TransferCharacteristics` of SMPTE ST 2084, the perceptual quantizer (ITU-T H.273 (07/2024), Table 3; F6).
 #[cfg(any(fuzzing, cc_media_probe_repository))]

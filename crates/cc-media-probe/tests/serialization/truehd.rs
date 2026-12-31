@@ -158,3 +158,53 @@ fn the_sixteen_channel_fields_follow_their_presentation_and_branch() {
     &without(lfe, "sixteen_channel_assignment"),
   ));
 }
+
+#[test]
+fn a_known_truehd_header_cannot_supply_a_sample_format() {
+  let mut stream = codec_header("truehd", &parsed(), &major());
+  stream["audio"] = json!({"sample_format": {"encoding":"a_law"}, "sample_format_provenance": "bitstream"});
+  assert!(!reads_stream(&stream));
+  stream["audio"]["sample_format_provenance"] = json!("declared");
+  round_trip(&stream);
+}
+
+#[test]
+fn immersive_audio_requires_a_carried_presentation_and_the_kinds_that_it_shows() {
+  let mut stream = codec_header("truehd", &parsed(), &major());
+  stream["audio"] = json!({"immersive": {"kinds": ["objects"]}, "immersive_provenance": "bitstream"});
+  assert!(!reads_stream(&stream));
+  stream["audio"]["immersive_provenance"] = json!("declared");
+  round_trip(&stream);
+  let mut stream = codec_header("truehd", &parsed(), &sixteen_channel());
+  stream["audio"] = json!({"immersive": {"kinds": ["height_channels","objects"]}, "immersive_provenance": "bitstream"});
+  // A signal for substream 3 needs at least four substreams.
+  assert!(!reads_stream(&stream));
+  stream["codec_details"]["substream_count"] = json!(4);
+  round_trip(&stream);
+  for kinds in [
+    json!([]),
+    json!(["height_channels"]),
+    json!(["objects", "height_channels"]),
+  ] {
+    stream["audio"]["immersive"]["kinds"] = kinds;
+    assert!(!reads_stream(&stream));
+  }
+  stream["audio"]["immersive"]["kinds"] = json!(["height_channels", "objects", "future_kind"]);
+  round_trip(&stream);
+  stream["codec_details"]["sixteen_channel_count_minus_one"] = json!(14);
+  assert!(!reads_stream(&stream));
+}
+
+#[test]
+fn a_truehd_presentation_of_dynamic_objects_can_have_only_the_low_frequency_channel() {
+  let mut fields = with(major(), "substream_information", json!(252));
+  fields["substream_count"] = json!(4);
+  fields["sixteen_channel_count_minus_one"] = json!(1);
+  fields["dynamic_objects_only"] = json!(true);
+  fields["low_frequency_effects_present"] = json!(true);
+  let mut stream = codec_header("truehd", &parsed(), &fields);
+  stream["audio"] = json!({"immersive": {"kinds": ["objects"]}, "immersive_provenance": "bitstream"});
+  round_trip(&stream);
+  stream["codec_details"]["sixteen_channel_count_minus_one"] = json!(0);
+  assert!(!reads_stream(&stream));
+}

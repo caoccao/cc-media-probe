@@ -21,14 +21,13 @@
 //! rate, and the immersive signaling of a 16-channel presentation (the maintainer's choices at plan Phase 4, task 5,
 //! part 5b).
 
-use super::super::immersive::Kinds;
 use super::super::layout::{count, rate};
 use super::constants::{
   COPIED_PRESENTATION, COPIES, EIGHT_CHANNEL_CARRIAGE_MASK, EIGHT_CHANNEL_CARRIAGE_SHIFT, EIGHT_CHANNEL_COPY,
   EIGHT_CHANNEL_LAST_SUBSTREAM, MULTICHANNEL_TYPE, PEAK_DATA_RATE_DIVISOR, PERMITTED_CARRIAGES, RATE, RESERVED,
   RESTART, RESTRICTED_SUBSTREAMS, SAMPLE_RATES, SIX_CHANNEL_CARRIAGE_MASK, SIX_CHANNEL_CARRIAGE_SHIFT,
-  SIX_CHANNEL_COPY, SIX_CHANNEL_LAST_SUBSTREAM, SIX_CHANNELS, SIXTEEN_CHANNEL_COUNT_RESERVED,
-  SIXTEEN_CHANNEL_SUBSTREAMS, SUBSTREAM_INFORMATION, SUBSTREAM_RESERVED, TWO_CHANNEL_COUNTS,
+  SIX_CHANNEL_COPY, SIX_CHANNEL_LAST_SUBSTREAM, SIX_CHANNELS, SIXTEEN_CHANNEL_COUNT_RESERVED, SUBSTREAM_INFORMATION,
+  SUBSTREAM_RESERVED, TWO_CHANNEL_COUNTS,
 };
 use super::immersive::immersive;
 use super::layout::{eight_channel, six_channel_count};
@@ -39,15 +38,6 @@ use crate::codecs::{AudioHeader, CodecFinding};
 use crate::details::truehd::TrueHdValues;
 use crate::details::truehd::constants::SIXTEEN_CHANNEL_PRESENTATION;
 use crate::input::Budget;
-
-/// Which presentations `substream_info` places in the stream's substreams.
-struct Carriage {
-  /// The codes of bits 3 and 2 and of bits 6 to 4, the 6- and 8-channel presentations' substreams (tables 14 and 15),
-  /// where the 2-, 6- and 8-channel presentations are carried in substreams that the stream has (tables 14 to 16).
-  presentations: Option<Codes>,
-  /// The 16-channel presentation, carried in substream 3 at least (table 13).
-  sixteen_channel: bool,
-}
 
 /// The codes of `substream_info` for the 6- and 8-channel presentations.
 #[derive(Clone, Copy)]
@@ -99,7 +89,7 @@ impl MapHeader for TrueHdHeader {
     let holds = if configuration {
       values.peak_data_rate.is_some()
     } else {
-      carriage.presentations.is_some_and(|codes| {
+      carriage.is_some_and(|codes| {
         copies(
           codes,
           values.six_channel_presentation_assignment.map(six_channel_count),
@@ -120,11 +110,7 @@ impl MapHeader for TrueHdHeader {
       }
     }
     audio.bit_rate = bit_rate(values, hertz);
-    let kinds = if carriage.sixteen_channel {
-      immersive(values, self.observed.without_extra_meaning, findings)
-    } else {
-      Kinds::default()
-    };
+    let kinds = immersive(values, self.observed.without_extra_meaning, findings);
     audio.immersive = budget.map(|budget| kinds.keep(false, budget)).transpose()?.flatten();
     Ok(audio)
   }
@@ -153,16 +139,13 @@ impl TrueHdHeader {
 /// 8-channel codes that tables 14 and 15 define, the 6-channel presentation that an 8-channel copy names, the codes
 /// that table 16 permits beside `extended_substream_info` in a stream of more than three substreams, and for a
 /// 16-channel presentation, substream 3. A warning for any that does not hold; `dmlp` has no `substream_info`.
-fn carriage(values: &TrueHdValues, findings: &mut Vec<CodecFinding>) -> Carriage {
+fn carriage(values: &TrueHdValues, findings: &mut Vec<CodecFinding>) -> Option<Codes> {
   let (Some(information), Some(substreams), Some(extended)) = (
     values.substream_information,
     values.substream_count,
     values.extended_substream_information,
   ) else {
-    return Carriage {
-      presentations: None,
-      sixteen_channel: false,
-    };
+    return None;
   };
   let six = information.checked_shr(SIX_CHANNEL_CARRIAGE_SHIFT).unwrap_or_default() & SIX_CHANNEL_CARRIAGE_MASK;
   let eight = information
@@ -179,14 +162,11 @@ fn carriage(values: &TrueHdValues, findings: &mut Vec<CodecFinding>) -> Carriage
     && COPIES.iter().all(|&(copy, of)| eight != copy || six == of)
     && permitted;
   let marked = information & SIXTEEN_CHANNEL_PRESENTATION != 0;
-  let sixteen_channel = marked && substreams >= SIXTEEN_CHANNEL_SUBSTREAMS;
+  let sixteen_channel = values.carries_sixteen_channels();
   if !presentations || marked != sixteen_channel {
     findings.push(SUBSTREAM_INFORMATION);
   }
-  Carriage {
-    presentations: presentations.then_some(Codes { six, eight }),
-    sixteen_channel,
-  }
+  presentations.then_some(Codes { six, eight })
 }
 
 /// Whether the copies that `codes` name have channels that the presentation they copy can have (section 4.2.9, tables

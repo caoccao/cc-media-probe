@@ -92,9 +92,14 @@ macro_rules! header_details {
         }
       )*)?
 
-      #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+      #[cfg(any(fuzzing, cc_media_probe_repository))]
       pub(crate) fn fits_status(&self, status: &$crate::completeness::HeaderStatus) -> bool {
-        self.shape().fits(status)
+        self.retained_shape().fits(status)
+      }
+
+      #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+      pub(in crate::details) fn retained_shape(&self) -> $crate::details::Shape {
+        self.shape()
       }
     }
 

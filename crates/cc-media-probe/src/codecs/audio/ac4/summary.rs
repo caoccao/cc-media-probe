@@ -22,19 +22,19 @@
 //! of, the reserved values of every record read, whole or in part, once the call stops (the review of plan Phase 4,
 //! task 5, part 5d); and the records begun, which the details' builder reserves room for.
 
-use super::super::immersive::Kinds;
 use super::constants::{
   BASE_RATES, DEPRECATED_TOP_SIDE_GROUP, LATEST_PRESENTATION_CHANNEL_MODE, LATEST_PRESENTATION_VERSION, MULTIPLIERS,
   OBSERVED_CHANNEL_MODE, OBSERVED_COMPATIBILITY, OBSERVED_CONFIGURATION, OBSERVED_LANGUAGE_TAG, OBSERVED_MULTIPLIER,
   OBSERVED_RESERVED, PART_ONE_CHANNEL_GROUPS, RESERVED_COMPATIBILITY, RESERVED_CONFIGURATIONS,
-  RESERVED_LANGUAGE_LENGTHS, TOP_GROUPS, TOP_SIDE_GROUP,
+  RESERVED_LANGUAGE_LENGTHS, TOP_SIDE_GROUP,
 };
 use super::sink::{Kind, Observation, Sink, Text};
 use crate::codecs::reading::Stop;
-use crate::details::ac4::constants::{EMDF_CONFIGURATION, SINGLE_CONFIGURATION};
+use crate::details::ac4::constants::SINGLE_CONFIGURATION;
 use crate::details::ac4::{
   Ac4PresentationValues, Ac4SubstreamGroupValues, Ac4SubstreamValues, Ac4TargetValues, Ac4Values,
 };
+use crate::details::channels::Kinds;
 
 /// A value on which records agree: the first record's, and whether a later record gave another value or none.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -115,8 +115,7 @@ struct Current {
   mode: Option<u8>,
   substreams: usize,
   /// Whether a substream holds intermediate spatial format objects, or dynamic objects.
-  format: bool,
-  objects: bool,
+  kinds: Kinds,
 }
 
 /// The sink of the parser, which keeps the header's fields and the summary, each record's fields kept only until it
@@ -187,7 +186,7 @@ impl<'kept> Summarizing<'kept> {
     let known = presentation
       .version
       .is_some_and(|version| version <= LATEST_PRESENTATION_VERSION);
-    if (known && presentation.configuration == Some(EMDF_CONFIGURATION)) || presentation.enabled == Some(false) {
+    if !presentation.selectable(known) {
       return;
     }
     let rate = self.rate().filter(|_| known);
@@ -196,17 +195,10 @@ impl<'kept> Summarizing<'kept> {
       .version
       .zip(presentation.decoder_compatibility)
       .filter(|_| known);
-    let immersive = presentation.immersive == Some(true);
     self.summary.rate.join(rate);
     self.summary.groups.join(groups);
     self.summary.codec.join(codec);
-    if immersive {
-      let kinds = &mut self.summary.kinds;
-      kinds.height |= groups.is_some_and(|groups| groups & TOP_GROUPS != 0);
-      kinds.format |= self.current.format;
-      kinds.objects |= self.current.objects;
-      self.summary.immersive = true;
-    }
+    self.summary.immersive |= presentation.contribute(self.current.kinds, &mut self.summary.kinds);
   }
 
   /// Notes the reserved values of the presentation and the substream read last, whole or in part, where a call stops:
@@ -311,8 +303,7 @@ impl Sink for Summarizing<'_> {
         current.multiplier.join(substream.sampling_frequency_multiplier);
         current.mode = substream.channel_mode;
         current.substreams = current.substreams.saturating_add(1);
-        current.format |= substream.intermediate_spatial_format_objects == Some(true);
-        current.objects |= substream.dynamic_objects == Some(true);
+        substream.add_objects(&mut current.kinds);
         self.check_substream();
       }
       Kind::Group | Kind::Target => {}

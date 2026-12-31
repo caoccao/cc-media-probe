@@ -84,13 +84,10 @@ pub(super) fn members(substream: &EnhancedAc3SubstreamValues) -> Members {
 
 /// The kind of `substream`, by the members that only a syncframe or only an entry of the box holds.
 pub(super) fn kind(substream: &EnhancedAc3SubstreamValues) -> Kind {
-  let future = substream
-    .bit_stream_identification
-    .is_some_and(|bsid| u32::from(bsid) > LARGEST_ENHANCED_BSID);
   let Members { syncframe, entry } = members(substream);
   match (syncframe, entry) {
     (true, true) => Kind::Invalid,
-    _ if future => Kind::Future,
+    _ if substream.newer() => Kind::Future,
     (true, false) => Kind::Syncframe,
     (false, true) => Kind::Entry,
     (false, false) if substream.sample_rate_code.is_some() => Kind::Entry,
@@ -135,13 +132,12 @@ fn fits_widths(substream: &EnhancedAc3SubstreamValues) -> bool {
     && Shape::fits_width(substream.second_reserved, DEPENDENT_RESERVED_BITS)
 }
 
-/// The fields of an entry of the box in their order, each with its width, after `carry` bits that the entry before
-/// left, and the bits that this entry leaves to the next: the reserved bit in place of `chan_loc`, which is not kept,
-/// where `num_dep_sub` is 0 (section F.6.1). Each entry takes whole bytes.
-pub(super) fn entry_fields(entry: &EnhancedAc3SubstreamValues, carry: u32) -> ([(u32, bool); ENTRY_FIELDS], u32) {
+/// The fields of one byte-aligned box entry (section F.6.1). With no dependents the reserved
+/// bit in place of `chan_loc` shares the last byte with `num_dep_sub` and is not retained.
+fn entry_fields(entry: &EnhancedAc3SubstreamValues) -> [(u32, bool); ENTRY_FIELDS] {
   let locations = entry.dependent_substreams.is_some_and(|count| count > 0) || entry.channel_locations.is_some();
-  let fields = [
-    (AC3_RATE_BITS.saturating_add(carry), entry.sample_rate_code.is_some()),
+  [
+    (AC3_RATE_BITS, entry.sample_rate_code.is_some()),
     (AC3_BSID_BITS, entry.bit_stream_identification.is_some()),
     (ENTRY_RESERVED_BITS, entry.first_reserved.is_some()),
     (1, entry.associated_service.is_some()),
@@ -154,8 +150,7 @@ pub(super) fn entry_fields(entry: &EnhancedAc3SubstreamValues, carry: u32) -> ([
       if locations { CHANNEL_LOCATIONS_BITS } else { 0 },
       entry.channel_locations.is_some(),
     ),
-  ];
-  (fields, u32::from(!locations))
+  ]
 }
 
 /// Whether `entry` holds `chan_loc` without a dependent substream, which only `num_dep_sub` above 0 gives (section
@@ -165,12 +160,11 @@ pub(super) fn stray_locations(entry: &EnhancedAc3SubstreamValues) -> bool {
 }
 
 /// An entry of the box alone: its fields in order, from the byte where it begins.
-#[cfg(feature = "serde")]
-fn entry(entry: &EnhancedAc3SubstreamValues) -> Shape {
+pub(super) fn entry(entry: &EnhancedAc3SubstreamValues) -> Shape {
   if stray_locations(entry) {
     return Shape::Invalid;
   }
-  Shape::bit_sequence(0, &entry_fields(entry, 0).0)
+  Shape::bit_sequence(0, &entry_fields(entry))
 }
 
 /// A syncframe's header (sections 4.3 and E.1.2.2): the fields before `bsid` together with it, in AC-3's syntax or in

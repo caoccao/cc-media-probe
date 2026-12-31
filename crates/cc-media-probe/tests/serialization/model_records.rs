@@ -138,3 +138,61 @@ fn every_component_shares_the_common_precision() {
     &json!({ "components": [{ "component": "luma", "bits": 8 }, { "component": "chroma", "bits": 9 }] })
   ));
 }
+
+fn later_video_headers() -> [Value; 3] {
+  [
+    ("ffv1", json!({"version":4})),
+    ("vp8", json!({"configuration":{"version":2}})),
+    ("vp9", json!({"configuration":{"version":2}})),
+  ]
+  .map(|(codec, details)| crate::vp::header(codec, &crate::ac3::parsed(), &details))
+}
+
+#[test]
+fn monochrome_excludes_chroma_depth_only_when_both_are_bitstream_claims() {
+  use cc_media_probe::model::VideoInformation;
+  for mut stream in later_video_headers() {
+    stream["video"]["chroma_format"] = json!({"kind":"monochrome"});
+    stream["video"]["bit_depth"] = json!({"components":[{"component":"chroma","bits":8}]});
+    for sampling in ["declared", "derived", "future_origin", "bitstream"] {
+      for depth in ["declared", "future_origin", "bitstream"] {
+        stream["video"]["chroma_format_provenance"] = json!(sampling);
+        stream["video"]["bit_depth_provenance"] = json!(depth);
+        let holds = depth != "bitstream" || sampling != "bitstream";
+        assert_eq!(reads::<VideoInformation>(&stream["video"]), holds, "{stream}");
+        assert_eq!(reads::<cc_media_probe::Stream>(&stream), holds, "{stream}");
+      }
+    }
+    for name in ["luma", "future_component"] {
+      stream["video"]["bit_depth"]["components"][0]["component"] = json!(name);
+      crate::ac3::round_trip(&stream);
+    }
+    stream["video"]["bit_depth"]["components"][0]["component"] = json!("chroma");
+    stream["video"]["chroma_format"]["kind"] = json!("future_sampling");
+    crate::ac3::round_trip(&stream);
+  }
+}
+
+#[test]
+fn one_known_component_cannot_have_two_precisions() {
+  for name in ["luma", "chroma", "red", "green", "blue", "alpha", "future_component"] {
+    let repeated = |last: u64| {
+      json!({"components":[
+        {"component":name, "bits":8}, {"component":"other_component","bits":10}, {"component":name, "bits":last}
+      ]})
+    };
+    assert!(reads::<BitDepth>(&repeated(8)));
+    assert_eq!(reads::<BitDepth>(&repeated(12)), name == "future_component", "{name}");
+  }
+}
+
+#[test]
+fn a_new_header_cannot_supply_contradictory_luma_depths() {
+  for mut stream in later_video_headers() {
+    stream["video"]["bit_depth"] = json!({"components":[{"component":"luma","bits":8},{"component":"luma","bits":12}]});
+    stream["video"]["bit_depth_provenance"] = json!("bitstream");
+    assert!(!reads::<cc_media_probe::Stream>(&stream));
+    stream["video"]["bit_depth"]["components"][1]["component"] = json!("chroma");
+    crate::ac3::round_trip(&stream);
+  }
+}

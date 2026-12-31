@@ -140,6 +140,8 @@ mod lost_headers;
 #[cfg(test)]
 mod missing_streams;
 #[cfg(test)]
+mod mixed_headers;
+#[cfg(test)]
 mod model_checks;
 #[cfg(test)]
 mod model_records;

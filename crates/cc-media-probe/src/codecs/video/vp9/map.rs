@@ -25,10 +25,7 @@
 //! come from it, with a warning.
 
 use super::Vp9Frame;
-use super::constants::{
-  COLOR_SPACE, COLOR_SPACE_MATRICES, COLOR_SPACE_PROFILE, IMPLIED_COLOR_SPACE, RESERVED, RESERVED_COLOR_SPACE,
-  SUBSAMPLING,
-};
+use super::constants::{COLOR_SPACE, COLOR_SPACE_PROFILE, RESERVED, RESERVED_COLOR_SPACE, SUBSAMPLING};
 use crate::Limit;
 use crate::codecs::video::color::described;
 use crate::codecs::{CodecFinding, VideoHeader};
@@ -48,13 +45,12 @@ pub(super) fn frame(
   }
   // An intra-only frame of profile 0 holds no color configuration and implies `CS_BT_601` once past its sync code.
   let implied = values.profile == Some(0) && values.frame_type != Some(KEY_FRAME) && frame.synchronized;
-  let space = values.color_space.or(implied.then_some(IMPLIED_COLOR_SPACE));
+  let space = values.color_space;
   if space == Some(RESERVED_COLOR_SPACE) {
     findings.push(COLOR_SPACE);
   }
-  let odd = values.profile.map(|profile| profile & 1 == 1);
   let red_green_blue = space == Some(RGB_COLOR_SPACE);
-  let forbidden = red_green_blue && odd == Some(false);
+  let forbidden = values.forbidden_rgb();
   if forbidden {
     findings.push(COLOR_SPACE_PROFILE);
   }
@@ -62,12 +58,7 @@ pub(super) fn frame(
     findings.push(SUBSAMPLING);
     None
   });
-  let matrix = space.and_then(|space| {
-    COLOR_SPACE_MATRICES
-      .iter()
-      .find(|(known, _)| *known == space)
-      .map(|&(_, matrix)| matrix)
-  });
+  let matrix = values.matrix(implied);
   let range = if red_green_blue { Some(true) } else { values.color_range };
   let color = (!forbidden)
     .then(|| {

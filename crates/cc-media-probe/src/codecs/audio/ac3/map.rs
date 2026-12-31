@@ -45,9 +45,29 @@ impl MapHeader for Ac3Header {
     findings: &mut Vec<CodecFinding>,
     budget: Option<&mut Budget>,
   ) -> Result<AudioHeader, Limit> {
+    let (mut audio, positions) = self.interpret(complete, findings);
+    audio.channel_layout = positions
+      .zip(budget)
+      .map(|(positions, budget)| positions.keep(budget))
+      .transpose()?;
+    Ok(audio)
+  }
+
+  fn map_version(&self, findings: &mut Vec<CodecFinding>) {
+    if self.configured() {
+      // The completed entries and the fscod before the unsupported bsid still have
+      // their own diagnostics (F.6.1). Only the findings survive the version stop.
+      self.interpret(false, findings);
+    }
+  }
+}
+
+impl Ac3Header {
+  /// Validate the prefix before charging storage for its channel layout.
+  fn interpret(&self, complete: bool, findings: &mut Vec<CodecFinding>) -> (AudioHeader, Option<Positions>) {
     let substreams = self.filled();
     let Some(first) = substreams.first() else {
-      return Ok(AudioHeader::default());
+      return (AudioHeader::default(), None);
     };
     let mut audio = AudioHeader {
       codec: first.bit_stream_identification.map(|_| self.identity()),
@@ -82,16 +102,11 @@ impl MapHeader for Ac3Header {
     let muted = self.family() == Family::Enhanced && undecoded(first);
     if let Some((count, positions)) = positions.filter(|_| !muted) {
       audio.channel_count = Some(count);
-      audio.channel_layout = positions
-        .zip(budget)
-        .map(|(positions, budget)| positions.keep(budget))
-        .transpose()?;
+      return (audio, positions);
     }
-    Ok(audio)
+    (audio, None)
   }
-}
 
-impl Ac3Header {
   /// The nominal rate of the AC-3 specific box's `bit_rate_code` (table F.4.1), which no source gives `bsid` 9 and 10.
   fn nominal_rate(&self, first: &EnhancedAc3SubstreamValues, findings: &mut Vec<CodecFinding>) -> Option<u64> {
     let code = self.bit_rate_code?;

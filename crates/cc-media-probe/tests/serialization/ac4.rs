@@ -443,3 +443,47 @@ fn ac4_details_hold_a_presentation_read_whole_to_the_indicators_that_its_bytes_l
     assert_eq!(reads(&parsed(), &details), ends, "{size}");
   }
 }
+
+#[test]
+fn only_selectable_immersive_presentations_supply_their_kinds() {
+  let mut stream = codec_header("ac4", &parsed(), &specific_box());
+  stream["audio"] = json!({"immersive": {"kinds": []}, "immersive_provenance": "bitstream"});
+  assert!(!reads_stream(&stream));
+  stream["codec_details"]["presentations"][0]["immersive"] = json!(true);
+  round_trip(&stream);
+  stream["audio"]["immersive"]["kinds"] = json!(["height_channels"]);
+  assert!(!reads_stream(&stream));
+  stream["codec_details"]["presentations"][0]["channel_groups"] = json!(87);
+  round_trip(&stream);
+  stream["codec_details"]["presentations"][0]["filtered"] = json!(true);
+  stream["codec_details"]["presentations"][0]["enabled"] = json!(false);
+  stream["codec_details"]["presentations"][0]["size"] = json!(30);
+  round_trip(&with(stream.clone(), "audio", json!({})));
+  assert!(!reads_stream(&stream));
+}
+
+pub(super) fn two_presentations() -> Value {
+  let mut fields = specific_box();
+  fields["presentation_count"] = json!(2);
+  fields["presentations"] = json!([presentation(), with(presentation(), "immersive", json!(true))]);
+  fields["substream_groups"] = json!([with(group(), "channel_coded", json!(false)), group()]);
+  fields["substreams"] = json!([{
+    "sampling_frequency_multiplier": 0, "advanced_joint_object_coding": false, "bed_objects": false,
+    "dynamic_objects": true, "intermediate_spatial_format_objects": false
+  }, substream()]);
+  codec_header("ac4", &parsed(), &fields)
+}
+
+#[test]
+fn objects_belong_to_the_presentation_that_holds_their_substreams() {
+  let mut stream = two_presentations();
+  stream["audio"] = json!({"immersive": {"kinds": []}, "immersive_provenance":"bitstream"});
+  round_trip(&stream);
+  stream["audio"]["immersive"]["kinds"] = json!(["objects"]);
+  assert!(!reads_stream(&stream));
+  stream["codec_details"]["presentations"][0]["immersive"] = json!(true);
+  round_trip(&stream);
+  stream["header_status"] = truncated();
+  stream["codec_details"]["presentation_count"] = json!(3);
+  assert!(!reads_stream(&stream));
+}

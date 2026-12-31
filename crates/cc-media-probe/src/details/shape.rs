@@ -68,6 +68,16 @@ impl Shape {
     value.is_none_or(|value| value.into().checked_shr(width).unwrap_or_default() == 0)
   }
 
+  /// Only a recognized layout can disprove a normalized claim. With no known member, a
+  /// new form of an existing codec looks empty even after reading it back (JSON section 9).
+  #[cfg(feature = "serde")]
+  pub(super) fn understood(self) -> bool {
+    !matches!(
+      self,
+      Self::Empty | Self::Optional { empty: true } | Self::Future { .. } | Self::FuturePrefix
+    )
+  }
+
   pub(crate) fn fits(self, status: &HeaderStatus) -> bool {
     if self == Self::Invalid {
       return false;
@@ -103,21 +113,15 @@ impl Shape {
     }
   }
 
-  /// The shape of a configuration record's fields, `Empty` where the details hold none, beside those of a header that
-  /// follows it, a VP8 or VP9 frame beside its `vpcC` box or an AV1 sequence header after its configuration record:
-  /// either alone, or the header's after a record read whole, which a newer reader may have done with a record of a
-  /// newer version, whatever members this version knows of it (`json-output.md` section 9). A header after a newer
-  /// record keeps the completeness that it has alone, as an E-AC-3 record after a newer one does: whole, it reads as the
-  /// newer version does, and cut, or stopped at a later version of its own, as it does alone (the review of revision
-  /// 200 of plan Phase 4, task 6, part 6a).
-  pub(crate) fn beside_configuration(configuration: Self, header: Self) -> Self {
-    match (configuration, header) {
+  /// Combine successive records of one header (JSON guide section 9). Only a whole record can
+  /// precede another. A newer writer may have read an unfamiliar version whole. Its presence
+  /// never hides a cut or malformed record that follows it.
+  pub(crate) fn followed_by(self, next: Self) -> Self {
+    match (self, next) {
       (Self::Invalid, _) | (_, Self::Invalid) => Self::Invalid,
-      (configuration, Self::Empty) => configuration,
+      (previous, Self::Empty) => previous,
       (Self::Future { .. }, Self::Complete) => Self::Future { stopped: false },
-      // A header cut, malformed or of a later version keeps that completeness after any record read whole (the review
-      // of revision 202 of plan Phase 4, task 6, part 6b).
-      (Self::Empty | Self::Complete | Self::Future { .. }, header) => header,
+      (Self::Empty | Self::Complete | Self::Future { .. }, record) => record,
       _ => Self::Invalid,
     }
   }

@@ -94,9 +94,6 @@ pub(super) const PART_ONE_CHANNEL_GROUPS: [u32; 11] = [
   0b1_0111,
   0b101_0111,
 ];
-/// The groups of TS 103 190-2's table A.27 that hold top speakers: 4, 5, 7 and 8, the pairs of the top front, top
-/// back and top side, and 9 to 11, the top front, top back and top centers.
-pub(super) const TOP_GROUPS: u32 = 0b1111_1011_0000;
 /// Group 8 of table A.27, reserved, which a decoder reads as group 7 (note 3).
 pub(super) const DEPRECATED_TOP_SIDE_GROUP: u32 = 0b1_0000_0000;
 /// Group 7 of table A.27, the top side pair.

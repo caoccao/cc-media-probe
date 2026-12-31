@@ -290,7 +290,7 @@ mod tests {
         padding: Some(1_024),
         padding_provenance: Some(Provenance::Derived),
         immersive: Some(ImmersiveAudio::sample()),
-        immersive_provenance: Some(Provenance::Bitstream),
+        immersive_provenance: Some(Provenance::Declared),
       }
     }
   }
@@ -315,6 +315,6 @@ mod tests {
     assert_eq!(audio.padding(), Some(1_024));
     assert_eq!(audio.padding_provenance(), Some(&Provenance::Derived));
     assert_eq!(audio.immersive(), Some(&ImmersiveAudio::sample()));
-    assert_eq!(audio.immersive_provenance(), Some(&Provenance::Bitstream));
+    assert_eq!(audio.immersive_provenance(), Some(&Provenance::Declared));
   }
 }

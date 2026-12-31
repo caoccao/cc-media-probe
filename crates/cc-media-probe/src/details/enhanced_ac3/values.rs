@@ -97,6 +97,14 @@ form_record! {
 }
 
 impl EnhancedAc3SubstreamValues {
+  /// A `bsid` above 16 names a layout this reader does not know (ETSI TS 102 366 E.1.3.1 and F.6.2.5).
+  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  pub(crate) fn newer(&self) -> bool {
+    self
+      .bit_stream_identification
+      .is_some_and(|bsid| u32::from(bsid) > crate::utilities::ac3::constants::LARGEST_ENHANCED_BSID)
+  }
+
   /// Whether the record follows the rules of its own members, alone as inside its details (`json-output.md` sections
   /// 2 and 8.4): each field fits the width of its syntax element, and they make a syncframe's header or an entry of the
   /// box, in order.

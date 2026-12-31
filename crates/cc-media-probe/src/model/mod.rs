@@ -83,10 +83,12 @@ pub use values::{
   Estimate, EstimateMethod, FloatingPointValue, FloatingPointWidth, Guid, Identifier, MediaType, Provenance, Rational,
   Seconds, Size, TimeRange, UtcTime,
 };
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) use video::UNSPECIFIED_CODE_POINT;
 pub use video::{
   AsymmetricChroma, BitDepth, ChromaFormat, ChromaSubsampling, Chromaticity, ColorDescription, ColorRange, Component,
   ComponentDepth, ContentLightLevel, DynamicRange, DynamicRangeMark, DynamicRangeTransfer, FieldOrder, FrameRateMode,
   MasteringDisplay, Projection, ProjectionKind, Rotation, ScanType, StereoLayout, StereoMode, VideoInformation,
 };
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use video::{COLOR_CODE_POINTS, CodePoint, ColorComponent, UNSPECIFIED_CODE_POINT};
+pub(crate) use video::{COLOR_CODE_POINTS, CodePoint, ColorComponent};

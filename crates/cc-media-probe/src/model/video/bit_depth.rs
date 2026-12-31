@@ -60,19 +60,36 @@ impl BitDepth {
     &self.components
   }
 
-  /// Whether every component has the common precision where one is stated, since the common precision is the one
-  /// that all present components share (field guide section 3.4), as the fourth review of the third slice's first
-  /// part asked, which read a common precision of 8 beside a luma of 10 bits.
+  /// Every depth shares the common precision, when present. Otherwise keep one precision per known
+  /// component, independent of order and of the number of unfamiliar names (JSON guide section 7.4).
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    let shared = self
-      .common
-      .is_none_or(|common| self.components.iter().all(|component| component.bits == common));
-    if shared {
-      Ok(())
-    } else {
-      Err(super::constants::BIT_DEPTH_MESSAGE)
+    let (mut luma, mut chroma, mut alpha) = (None, None, None);
+    let (mut red, mut green, mut blue) = (None, None, None);
+    for entry in &self.components {
+      if let Some(common) = self.common {
+        if entry.bits != common {
+          return Err(super::constants::BIT_DEPTH_MESSAGE);
+        }
+        continue;
+      }
+      let precision = match entry.component {
+        Component::Luma => &mut luma,
+        Component::Chroma => &mut chroma,
+        Component::Alpha => &mut alpha,
+        Component::Red => &mut red,
+        Component::Green => &mut green,
+        Component::Blue => &mut blue,
+        Component::Unrecognized(_) => continue,
+      };
+      if precision
+        .replace(entry.bits)
+        .is_some_and(|earlier| earlier != entry.bits)
+      {
+        return Err(super::constants::COMPONENT_DEPTH_MESSAGE);
+      }
     }
+    Ok(())
   }
 }
 

@@ -25,6 +25,8 @@ pub(crate) mod constants;
 mod fields;
 mod group;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod immersive;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod least;
 mod presentation;
 mod substream;

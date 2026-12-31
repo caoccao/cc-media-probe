@@ -40,7 +40,7 @@ pub(super) fn shape(values: &Vp8Values, configuration: Option<&VpCodecConfigurat
     return Shape::Invalid;
   }
   let configuration = VpCodecConfigurationDetails::values_of(configuration);
-  Shape::beside_configuration(configuration.map_or(Shape::Empty, box_shape), frame(values))
+  configuration.map_or(Shape::Empty, box_shape).followed_by(frame(values))
 }
 
 /// The shape of the frame's fields.

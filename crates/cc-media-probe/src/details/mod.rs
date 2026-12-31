@@ -28,6 +28,8 @@ pub mod ac4;
 pub mod alac;
 pub mod audio_specific_configuration;
 pub mod av1;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) mod channels;
 mod codec_details;
 mod conflict;
 mod constants;

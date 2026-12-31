@@ -44,14 +44,14 @@ pub(crate) fn without(mut value: Value, field: &str) -> Value {
   value
 }
 
-fn key_frame() -> Value {
+pub(super) fn key_frame() -> Value {
   json!({
     "frame_type": 0, "version": 0, "show_frame": true, "first_partition_size": 4, "width": 176,
     "horizontal_scale": 0, "height": 144, "vertical_scale": 0
   })
 }
 
-fn configuration() -> Value {
+pub(super) fn configuration() -> Value {
   json!({
     "version": 1, "flags": 0, "profile": 2, "level": 10, "bit_depth": 10, "chroma_subsampling": 1,
     "video_full_range_flag": true, "color_primaries": 9, "transfer_characteristics": 16, "matrix_coefficients": 9,
@@ -59,7 +59,7 @@ fn configuration() -> Value {
   })
 }
 
-fn vp9_key_frame() -> Value {
+pub(super) fn vp9_key_frame() -> Value {
   json!({
     "profile": 0, "show_existing_frame": false, "frame_type": 0, "show_frame": true, "error_resilient_mode": false,
     "color_space": 2, "color_range": false, "frame_width_minus_one": 351, "frame_height_minus_one": 287,
@@ -333,4 +333,105 @@ fn a_bitstream_claim_uses_a_configuration_or_the_more_specific_frame() {
   round_trip(&video);
   video["video"]["chroma_format"] = json!({"kind":"chroma_422"});
   assert!(!reads_stream(&video));
+}
+
+#[test]
+fn a_newer_configuration_leaves_the_known_frame_authoritative() {
+  let later = json!({"version": 2});
+  for (codec, frame) in [("vp8", key_frame()), ("vp9", vp9_key_frame())] {
+    let member = with(frame, "configuration", later.clone());
+    let mut video = header(codec, &parsed(), &member);
+    video["video"]["bit_depth_provenance"] = json!("bitstream");
+    video["video"]["bit_depth"] = json!({"common": 8, "components":[]});
+    round_trip(&video);
+    video["video"]["bit_depth"]["common"] = json!(12);
+    assert!(!reads_stream(&video));
+    video["codec_details"] = header(codec, &parsed(), &json!({"configuration":later}))["codec_details"].take();
+    round_trip(&video);
+  }
+  let cut = json!({
+    "profile":0, "show_existing_frame":false, "frame_type":0, "show_frame":true, "error_resilient_mode":false,
+    "configuration":later
+  });
+  let mut partial = header("vp9", &truncated(), &cut);
+  partial["video"]["chroma_format"] = json!({"kind":"chroma_422"});
+  partial["video"]["chroma_format_provenance"] = json!("bitstream");
+  round_trip(&partial);
+  partial["video"]["bit_depth"] = json!({"common": 12, "components":[]});
+  partial["video"]["bit_depth_provenance"] = json!("bitstream");
+  assert!(!reads_stream(&partial));
+}
+
+#[test]
+fn a_newer_configuration_can_add_scan_information_beside_a_known_frame() {
+  for (codec, frame) in [("vp8", key_frame()), ("vp9", vp9_key_frame())] {
+    let mut stream = header(codec, &parsed(), &frame);
+    stream["video"]["scan_type"] = json!("progressive");
+    stream["video"]["scan_type_provenance"] = json!("bitstream");
+    assert!(!reads_stream(&stream));
+    for fields in [json!({}), frame] {
+      let members = with(fields, "configuration", json!({"version": 2}));
+      stream["codec_details"] = header(codec, &parsed(), &members)["codec_details"].take();
+      round_trip(&stream);
+    }
+  }
+}
+
+#[test]
+fn a_newer_layout_cannot_reconcile_an_alpha_depth_with_an_absent_embedded_plane() {
+  for (codec, fields) in [
+    ("vp8", json!({"configuration":{"version":2}})),
+    ("vp9", json!({"configuration":{"version":2}})),
+    ("ffv1", json!({"version":4})),
+  ] {
+    let mut stream = header(codec, &parsed(), &fields);
+    stream["video"]["bit_depth_provenance"] = json!("bitstream");
+    stream["video"]["bit_depth"] = json!({"components":[{"component":"alpha","bits":8}]});
+    stream["video"]["supplemental_alpha"] = json!(true);
+    round_trip(&stream);
+    stream["video"]["embedded_alpha"] = json!(true);
+    round_trip(&stream);
+    stream["video"]["embedded_alpha"] = json!(false);
+    assert!(!reads_stream(&stream), "{codec}");
+    stream["video"] = without(stream["video"].take(), "supplemental_alpha");
+    assert!(!reads_stream(&stream), "{codec}");
+    assert!(serde_json::from_value::<cc_media_probe::model::VideoInformation>(stream["video"].clone()).is_err());
+    stream["video"]["bit_depth_provenance"] = json!("declared");
+    round_trip(&stream);
+  }
+}
+
+#[test]
+fn recognized_video_and_subtitle_headers_cannot_supply_audio_fields() {
+  use crate::stream_records::codec_header;
+  let subtitles = json!({"style_blocks":[], "regions":[]});
+  for (codec, known, later) in [
+    (
+      "vp9",
+      json!({"configuration":configuration()}),
+      json!({"configuration":{"version":2}}),
+    ),
+    ("vp8", key_frame(), json!({})),
+    (
+      "webvtt",
+      with(subtitles.clone(), "signature_text", json!("sample")),
+      subtitles,
+    ),
+  ] {
+    let mut stream = codec_header(codec, &parsed(), &known);
+    round_trip(&stream);
+    for (field, claim) in [
+      ("sample_format", json!({"encoding":"integer"})),
+      ("immersive", json!({"kinds":["objects"]})),
+    ] {
+      let origin = format!("{field}_provenance");
+      stream["audio"] = json!({field:claim, &origin:"declared"});
+      round_trip(&stream);
+      stream["audio"][&origin] = json!("bitstream");
+      assert!(!reads_stream(&stream), "{codec} {field}");
+      let mut future = codec_header(codec, &parsed(), &later);
+      future["audio"] = stream["audio"].clone();
+      round_trip(&future);
+    }
+  }
 }

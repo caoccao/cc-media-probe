@@ -171,7 +171,7 @@ flowchart TD
 | `codecs/audio/flac/stream_information.rs` | `rfc9639` |
 | `codecs/audio/flac/types.rs` | `rfc9639`, `xiph-flac-in-isobmff` |
 | `codecs/audio/immersive.rs` | `dolby-truehd-bitstream`, `etsi-ts-103190-2` |
-| `codecs/audio/layout.rs` | `dolby-truehd-bitstream`, `etsi-ts-102114`, `etsi-ts-102366`, `rfc7845`, `xiph-vorbis-specification` |
+| `codecs/audio/layout.rs` | `dolby-truehd-bitstream`, `etsi-ts-102366`, `rfc7845`, `xiph-vorbis-specification` |
 | `codecs/audio/mpeg_audio/constants.rs` | `iso-iec-11172-3.md`, `iso-iec-13818-3.md`, `mp4ra-oti`, `rfc6381` |
 | `codecs/audio/mpeg_audio/details.rs` | None: building typed details from completed fields |
 | `codecs/audio/mpeg_audio/map.rs` | `iso-iec-11172-3.md`, `iso-iec-13818-3.md` |
@@ -524,7 +524,7 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `etsi-en-300421` | `detect/constants/containers.rs`, `detect/inventory.rs`, `detect/rules/streams.rs` |
 | `etsi-en-300743` | `codecs/subtitle/dvb_subtitle/constants.rs`, `codecs/subtitle/dvb_subtitle/map.rs`, `codecs/subtitle/dvb_subtitle/parser.rs` |
 | `etsi-ts-102005` | `codecs/audio/aac/constants.rs`, `codecs/audio/aac/map.rs` |
-| `etsi-ts-102114` | `codecs/audio/dts/asset.rs`, `codecs/audio/dts/boxes.rs`, `codecs/audio/dts/constants.rs`, `codecs/audio/dts/core.rs`, `codecs/audio/dts/extent.rs`, `codecs/audio/dts/layout.rs`, `codecs/audio/dts/map.rs`, `codecs/audio/dts/parser.rs`, `codecs/audio/dts/profile.rs`, `codecs/audio/dts/substream.rs`, `codecs/audio/dts/walk.rs`, `codecs/audio/due.rs`, `codecs/audio/layout.rs`, `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/dts.rs`, `utilities/dts/constants.rs` |
+| `etsi-ts-102114` | `codecs/audio/dts/asset.rs`, `codecs/audio/dts/boxes.rs`, `codecs/audio/dts/constants.rs`, `codecs/audio/dts/core.rs`, `codecs/audio/dts/extent.rs`, `codecs/audio/dts/layout.rs`, `codecs/audio/dts/map.rs`, `codecs/audio/dts/parser.rs`, `codecs/audio/dts/profile.rs`, `codecs/audio/dts/substream.rs`, `codecs/audio/dts/walk.rs`, `codecs/audio/due.rs`, `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/dts.rs`, `utilities/dts/constants.rs` |
 | `etsi-ts-102114-v1-2-1` | `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/dts.rs`, `utilities/dts/constants.rs` |
 | `etsi-ts-102366` | `codecs/audio/ac3/boxes.rs`, `codecs/audio/ac3/constants.rs`, `codecs/audio/ac3/enhanced.rs`, `codecs/audio/ac3/layout.rs`, `codecs/audio/ac3/map.rs`, `codecs/audio/ac3/parser.rs`, `codecs/audio/ac3/syntax.rs`, `codecs/audio/layout.rs`, `detect/constants/audio.rs`, `detect/inventory.rs`, `detect/rules/ac3.rs`, `detect/rules/truehd.rs`, `utilities/ac3/constants.rs`, `utilities/ac3/frame.rs` |
 | `etsi-ts-103190-1` | `codecs/audio/ac4/constants.rs`, `codecs/audio/ac4/group.rs`, `codecs/audio/ac4/map.rs`, `codecs/audio/ac4/most.rs`, `codecs/audio/ac4/parser.rs`, `codecs/audio/ac4/presentation.rs`, `codecs/audio/ac4/reach.rs`, `codecs/audio/ac4/sink.rs`, `codecs/audio/ac4/summary.rs`, `codecs/audio/ac4/syntax.rs`, `codecs/audio/due.rs` |

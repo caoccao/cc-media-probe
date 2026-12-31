@@ -51,10 +51,9 @@ pub(super) fn shape(
   if record.is_some_and(|record| record.version == Some(RECORD_VERSION)) && values.obu_has_size_field == Some(false) {
     return Shape::Invalid;
   }
-  Shape::beside_configuration(
-    record.map_or(Shape::Empty, configuration_shape),
-    sequence(values, points),
-  )
+  record
+    .map_or(Shape::Empty, configuration_shape)
+    .followed_by(sequence(values, points))
 }
 
 /// Whether each stored quantity of the sequence header fits its syntax element.
@@ -263,7 +262,7 @@ fn stops(values: &Av1Values, points: &[Av1OperatingPointValues], reads: usize) -
 
 /// The shape of a configuration record's fields: a record is kept once its marker is read, which the reader keeps set
 /// alone, since a record whose marker is 0 is malformed at its first bit.
-fn configuration_shape(values: &Av1CodecConfigurationValues) -> Shape {
+pub(super) fn configuration_shape(values: &Av1CodecConfigurationValues) -> Shape {
   let narrow = [
     (values.version, RECORD_VERSION_BITS),
     (values.sequence_profile, PROFILE_BITS),

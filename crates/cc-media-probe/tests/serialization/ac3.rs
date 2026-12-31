@@ -124,7 +124,7 @@ fn ac3_details_follow_the_syncframe_or_the_specific_box() {
   assert!(!reads_stream(&codec_header("ac3", &unsupported(), &syncframe())));
 }
 
-fn independent() -> Value {
+pub(super) fn independent() -> Value {
   json!({
     "stream_type": 0, "substream_identifier": "0", "frame_size": 15, "sample_rate_code": 0, "block_count_code": 3,
     "audio_coding_mode": 7, "low_frequency_effects": true, "bit_stream_identification": 16,

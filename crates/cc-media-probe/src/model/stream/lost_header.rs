@@ -22,11 +22,12 @@
 //! Phase 4, task 8, read such a stream with its codec details.
 
 use super::Stream;
-use crate::Limit;
 use crate::completeness::{HeaderState, Identification, Reason};
 use crate::details::CodecDetails;
+use crate::details::channels::Kinds;
 use crate::form::HeaderGiven;
 use crate::model::{MasteringDisplay, Provenance, VideoInformation};
+use crate::{Codec, Limit};
 
 impl Stream {
   /// Whether the stream holds what only its codec header gives: codec details, or a normalized field of the
@@ -57,9 +58,24 @@ impl Stream {
     if !eligible && !newer && self.has_bitstream_fields() {
       return false;
     }
+    // The order of known immersive kinds belongs to the normalized signal, even if the
+    // header version or state is unfamiliar (JSON guide section 7.5).
+    if (matches!(self.codec().codec(), Some(Codec::Ac4 | Codec::TrueHd))
+      || matches!(
+        self.codec_details(),
+        Some(CodecDetails::Ac4(_) | CodecDetails::TrueHd(_))
+      ))
+      && let Some(audio) = self.audio()
+      && matches!(audio.immersive_provenance(), Some(Provenance::Bitstream))
+      && let Some(claim) = audio.immersive()
+      && !Kinds::claimed(claim).agrees(claim)
+    {
+      return false;
+    }
     self
       .codec_details()
-      .is_none_or(|details| self.exact_fields_fit(details, eligible) && (!eligible || details.fields_fit(self)))
+      .is_none_or(|details| self.exact_fields_fit(details, eligible))
+      && self.codec_fields_fit(eligible)
   }
 
   /// Exact codec evidence retains its owner even when another source wins. A selected oversized FFV1 factor

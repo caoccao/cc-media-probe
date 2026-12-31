@@ -174,37 +174,45 @@ impl CodecDetails {
   /// newer version is not checked. Each phase that adds a kind names its rule here.
   pub(crate) fn fits_status(&self, status: &crate::completeness::HeaderStatus) -> bool {
     match self {
-      CodecDetails::Flac(flac) => flac.fits_status(status),
-      CodecDetails::Aac(value) => value.fits_status(status),
-      CodecDetails::MpegAudio(value) => value.fits_status(status),
-      CodecDetails::Ac3(value) => value.fits_status(status),
-      CodecDetails::EnhancedAc3(value) => value.fits_status(status),
-      CodecDetails::TrueHd(value) => value.fits_status(status),
-      CodecDetails::Dts(value) => value.fits_status(status),
-      CodecDetails::Ac4(value) => value.fits_status(status),
-      CodecDetails::AudioSpecificConfiguration(value) => value.fits_status(status),
-      CodecDetails::Opus(opus) => opus.fits_status(status),
-      CodecDetails::Vorbis(vorbis) => vorbis.fits_status(status),
-      CodecDetails::Alac(alac) => alac.fits_status(status),
-      CodecDetails::Pcm(pcm) => pcm.fits_status(status),
-      CodecDetails::Vp8(value) => value.fits_status(status),
-      CodecDetails::Vp9(value) => value.fits_status(status),
-      CodecDetails::Av1(value) => value.fits_status(status),
-      CodecDetails::ProRes(value) => value.fits_status(status),
-      CodecDetails::MotionJpeg(value) => value.fits_status(status),
-      CodecDetails::MpegVideo(value) => value.fits_status(status),
-      CodecDetails::Dv(value) => value.fits_status(status),
-      CodecDetails::Ffv1(value) => value.fits_status(status),
-      CodecDetails::H264(value) => value.fits_status(status),
-      CodecDetails::H265(value) => value.fits_status(status),
-      CodecDetails::H266(value) => value.fits_status(status),
-      CodecDetails::ThreeGppTimedText(value) => value.fits_status(status),
-      CodecDetails::WebVtt(value) => value.fits_status(status),
-      CodecDetails::VobSub(value) => value.fits_status(status),
-      CodecDetails::Pgs(value) => value.fits_status(status),
-      CodecDetails::DvbSubtitle(value) => value.fits_status(status),
-      CodecDetails::Unrecognized(_) => true,
+      Self::Flac(flac) => flac.fits_status(status),
+      _ => self.retained_shape().is_none_or(|shape| shape.fits(status)),
     }
+  }
+
+  /// Use the same layout for header status and normalized evidence, even when the stream and codec
+  /// disagree on media kind. FLAC has its own status rules. An unfamiliar kind has no known layout.
+  pub(super) fn retained_shape(&self) -> Option<super::Shape> {
+    Some(match self {
+      Self::Flac(_) | Self::Unrecognized(_) => return None,
+      Self::Aac(value) => value.retained_shape(),
+      Self::MpegAudio(value) => value.retained_shape(),
+      Self::Ac3(value) => value.retained_shape(),
+      Self::EnhancedAc3(value) => value.retained_shape(),
+      Self::TrueHd(value) => value.retained_shape(),
+      Self::Dts(value) => value.retained_shape(),
+      Self::Ac4(value) => value.retained_shape(),
+      Self::AudioSpecificConfiguration(value) => value.retained_shape(),
+      Self::Opus(value) => value.retained_shape(),
+      Self::Vorbis(value) => value.retained_shape(),
+      Self::Alac(value) => value.retained_shape(),
+      Self::Pcm(value) => value.retained_shape(),
+      Self::Vp8(value) => value.retained_shape(),
+      Self::Vp9(value) => value.retained_shape(),
+      Self::Av1(value) => value.retained_shape(),
+      Self::ProRes(value) => value.retained_shape(),
+      Self::MotionJpeg(value) => value.retained_shape(),
+      Self::MpegVideo(value) => value.retained_shape(),
+      Self::Dv(value) => value.retained_shape(),
+      Self::Ffv1(value) => value.retained_shape(),
+      Self::H264(value) => value.retained_shape(),
+      Self::H265(value) => value.retained_shape(),
+      Self::H266(value) => value.retained_shape(),
+      Self::ThreeGppTimedText(value) => value.retained_shape(),
+      Self::WebVtt(value) => value.retained_shape(),
+      Self::VobSub(value) => value.retained_shape(),
+      Self::Pgs(value) => value.retained_shape(),
+      Self::DvbSubtitle(value) => value.retained_shape(),
+    })
   }
 
   /// Whether a reader of the form takes the details beside a header of `status`: where a header of that status gives

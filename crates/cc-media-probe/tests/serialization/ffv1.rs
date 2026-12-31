@@ -307,3 +307,32 @@ fn a_bitstream_claim_needs_the_subsampling_that_the_prefix_establishes() {
   cut["video"]["chroma_format_provenance"] = json!("derived");
   round_trip(&cut);
 }
+
+#[test]
+fn a_bitstream_depth_names_only_components_of_the_retained_color_space_and_planes() {
+  let mut stream = header("ffv1", &parsed(), &record());
+  stream["video"]["embedded_alpha"] = json!(false);
+  stream["video"]["bit_depth_provenance"] = json!("bitstream");
+  stream["video"]["bit_depth"] = json!({"components": [{"component": "alpha", "bits": 8}]});
+  assert!(!reads_stream(&stream));
+  stream["video"]["bit_depth_provenance"] = json!("declared");
+  round_trip(&stream);
+  stream["video"]["bit_depth_provenance"] = json!("bitstream");
+  stream["video"] = without(stream["video"].take(), "embedded_alpha");
+  for (space, chroma, alpha, expected) in [
+    (0, true, false, &["luma", "chroma"][..]),
+    (0, false, true, &["luma", "alpha"][..]),
+    (1, true, true, &["red", "green", "blue", "alpha"][..]),
+  ] {
+    stream["codec_details"]["colorspace_type"] = json!(space);
+    stream["codec_details"]["chroma_planes"] = json!(chroma);
+    stream["codec_details"]["extra_plane"] = json!(alpha);
+    stream["codec_details"]["log2_horizontal_chroma_subsample"] = json!(0);
+    stream["codec_details"]["log2_vertical_chroma_subsample"] = json!(0);
+    for name in ["luma", "chroma", "red", "green", "blue", "alpha", "future_component"] {
+      stream["video"]["bit_depth"]["components"][0]["component"] = json!(name);
+      let stands = expected.contains(&name) || name == "future_component";
+      assert_eq!(reads_stream(&stream), stands, "{name} {space} {chroma} {alpha}");
+    }
+  }
+}

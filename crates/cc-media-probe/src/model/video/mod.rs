@@ -17,13 +17,12 @@
 
 //! What a video stream says about its pictures (`api.md` section 6.5).
 //!
-//! Plan Phase 3, task 10, adds the rules of ITU-T H.273's code points, compiled in repository builds and fuzzing, whose
-//! caller is the values' fuzzing entry point until a format of the published build reads a color description, as the
-//! maintainer chose that day.
+//! The JSON reader and the probe share the ITU-T H.273 matrix code points. Repository builds and
+//! fuzzing also use the primaries and transfer characteristics (plan Phase 3, task 10).
 
 mod bit_depth;
 mod chroma_format;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod code_points;
 mod color;
 mod constants;
@@ -43,7 +42,9 @@ pub use chroma_format::{AsymmetricChroma, ChromaFormat, ChromaSubsampling};
 pub(crate) use code_points::{CodePoint, ColorComponent};
 pub use color::{ColorDescription, ColorRange};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use constants::{COLOR_CODE_POINTS, UNSPECIFIED_CODE_POINT};
+pub(crate) use constants::COLOR_CODE_POINTS;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) use constants::UNSPECIFIED_CODE_POINT;
 pub use content_light_level::ContentLightLevel;
 pub use dynamic_range::{DynamicRange, DynamicRangeMark, DynamicRangeTransfer};
 pub use frame_rate_mode::FrameRateMode;

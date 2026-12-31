@@ -141,24 +141,10 @@ pub(super) const RESTRICTED_SUBSTREAMS: u8 = 4;
 /// The 8-channel and 6-channel codes that table 16 permits for each `extended_substream_info`.
 pub(super) const PERMITTED_CARRIAGES: [(&[u8], &[u8]); 4] =
   [(&[4, 5, 6, 7], &[1, 2, 3]), (&[4], &[2, 3]), (&[6], &[2]), (&[7], &[3])];
-/// The substreams that a 16-channel presentation needs, since it is carried in substream 3 at least (table 13).
-pub(super) const SIXTEEN_CHANNEL_SUBSTREAMS: u8 = 4;
 /// The bits of `substream_info` that are reserved and set to 0 (section 4.2.9).
 pub(super) const SUBSTREAM_RESERVED: u8 = 0x03;
 /// The bit of `16ch_channel_count` that is set to 0, since the presentation has at most 16 channels (section 4.4.3).
 pub(super) const SIXTEEN_CHANNEL_COUNT_RESERVED: u8 = 0x10;
-/// The values of `16ch_content_description` that table 17 defines.
-pub(super) const CONTENT_DESCRIPTIONS: &[u8] = &[1, 2, 3, 5, 6, 7];
-/// The bits of `16ch_channel_assignment` of a top pair: Tfl/Tfr, Tsl/Tsr and Tbl/Tbr (table 18).
-pub(super) const TOP_PAIRS: u16 = 0x00E0;
-/// The bits of `16ch_channel_assignment` of LFE channels: LFE and LFE2 (table 18).
-pub(super) const LOW_FREQUENCY_EFFECTS_FEEDS: u16 = 0x0204;
-/// The channels of each bit of `16ch_channel_assignment`, from bit 0 (table 18).
-pub(super) const SIXTEEN_CHANNEL_COUNTS: [u64; 10] = [2, 1, 1, 2, 2, 2, 2, 2, 2, 1];
-/// The channels of each `16ch_intermediate_spatial_format` that table 19 defines.
-pub(super) const INTERMEDIATE_SPATIAL_FORMATS: [(u8, u64); 3] = [(2, 10), (3, 14), (4, 15)];
-/// The most channels that the 16-channel presentation has (section 4.4.3).
-pub(super) const SIXTEEN_CHANNELS: u64 = 16;
 
 /// A reserved `audio_sampling_frequency` gives no sample rate (table 3).
 pub(super) const RATE: CodecFinding = CodecFinding::Warning(
