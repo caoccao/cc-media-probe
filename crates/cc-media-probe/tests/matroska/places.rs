@@ -110,10 +110,9 @@ fn a_time_and_a_rate_are_warned_of_at_one_place() {
     (5..=start - 9).collect::<Vec<_>>()
   );
   let (title, _) = warning(&report, "text.not_decoded");
-  let (_, number) = warning(&report, "TrackNumber");
-  // The title takes four bytes, and the number two at the least.
-  let elsewhere = |offset: &usize| offset + 4 <= number || *offset >= number + 2;
-  let inside: Vec<usize> = (start + 5..=bytes.len() - 4).filter(elsewhere).collect();
+  // Info must precede Tracks. The title can follow any subset of
+  // MuxingApp (6), WritingApp (8) and Duration (11), all intact.
+  let inside = [0, 6, 8, 11, 14, 17, 19, 25].map(|before| start + 5 + before);
   assert_eq!(places(&report, title, bytes.len()), inside);
 }
 
@@ -152,11 +151,22 @@ fn the_warnings_have_one_layout() {
   };
   // The version precedes the data by at least 9 bytes. TrackNumber follows the
   // Tracks and TrackEntry headers, which take at least 7 bytes together. Its
-  // two bytes also precede two more entries of 20 bytes each.
+  // two bytes also precede two more entries of 20 bytes each. The 19
+  // bytes of Info (header, MuxingApp and WritingApp) have to fit entirely
+  // before Tracks or entirely after the third entry.
+  let information = information_with(vec![]).build().unwrap().len();
   for own in (5..bytes.len() - 2).step_by(3) {
     for other in 5..bytes.len() - 2 {
       let suits = |setting: usize, value: usize| {
-        value + 42 <= bytes.len() && starts.clone().any(|start| setting + 9 <= start && start + 7 <= value)
+        // TrackUID (4), TrackType (3) and CodecID (8) must share
+        // the two gaps on either side of the empty TrackNumber.
+        let first = (setting + 9).max(*starts.start());
+        first <= *starts.end()
+          && [0, 3, 4, 7, 8, 11, 12, 15].iter().any(|before| {
+            let after = 15 - before;
+            let fits = |left, right| first + left + 7 + before <= value && value + 42 + after + right <= bytes.len();
+            fits(information, 0) || fits(0, information)
+          })
       };
       assert_eq!(
         read(own, other),

@@ -27,7 +27,7 @@ use cc_media_probe_testkit::builder::ebml::EbmlElement as Element;
 const INVALID: &str = "matroska.invalid_value";
 const VERSION: &str = "matroska.element_version";
 
-fn entry(kind: u64, flags: Vec<Element>) -> Element {
+pub(super) fn entry(kind: u64, flags: Vec<Element>) -> Element {
   let mut fields = vec![
     Element::unsigned(0xD7, 1),
     Element::unsigned(0x73C5, 1),
@@ -38,7 +38,7 @@ fn entry(kind: u64, flags: Vec<Element>) -> Element {
   Element::master(0xAE, fields)
 }
 
-fn sample(name: &str, version: u64, kind: u64, flags: Vec<Element>) -> Vec<u8> {
+pub(super) fn sample(name: &str, version: u64, kind: u64, flags: Vec<Element>) -> Vec<u8> {
   let header = Element::master(
     0x1A45_DFA3,
     [Element::new(0x4282, name), Element::unsigned(0x4287, version)],

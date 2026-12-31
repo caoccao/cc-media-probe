@@ -20,8 +20,9 @@
 
 use super::Walk;
 use super::constants::{
-  CODEC_IDENTIFIER, DATE, DURATION, NEXT_FILENAME, PREVIOUS_FILENAME, SEEK_IDENTIFIER, SEEK_POSITION, SEGMENT_FAMILY,
-  SEGMENT_IDENTIFIER, TIMESTAMP_SCALE, TRACK_NUMBER, TRACK_TYPE, TRACK_UNIQUE_IDENTIFIER,
+  CODEC_IDENTIFIER, CODEC_NAME, CODEC_PRIVATE, DATE, DURATION, IDENTITIES, NEXT_FILENAME, PREVIOUS_FILENAME,
+  SEEK_IDENTIFIER, SEEK_POSITION, SEGMENT_FAMILY, SEGMENT_IDENTIFIER, TIMESTAMP_SCALE, TRACK_NUMBER, TRACK_TYPE,
+  TRACK_UNIQUE_IDENTIFIER,
 };
 use super::ebml::constants::{DOCUMENT_TYPE_READ_VERSION, DOCUMENT_TYPE_VERSION};
 use super::ebml::{Element, Value, ValueFault, before_null, big_endian, stored_value};
@@ -41,6 +42,17 @@ use crate::utilities::{encode_bytes, widen};
 
 pub(super) fn family_charge(family: &Identifier) -> u64 {
   MATROSKA_FAMILY_CHARGE.saturating_add(widen(family.as_str().len()))
+}
+
+impl Definition {
+  /// The walker and the report reader use the same boundary between
+  /// implemented track fields and fields left for a later task.
+  pub(crate) fn defers_track_field(&self, is_flag: bool) -> bool {
+    self.parent == TRACK_ENTRY
+      && !is_flag
+      && !IDENTITIES.contains(&self.identifier)
+      && !matches!(self.identifier, CODEC_NAME | CODEC_PRIVATE)
+  }
 }
 
 impl Group {

@@ -54,7 +54,7 @@ pub(crate) use budget::lossy_length;
 pub(crate) use budget::{Budget, Cursor, NoOptionalMemory, PART_REASON_CHARGE, Room, Segments, Sparing};
 pub(crate) use budget::{
   DIAGNOSTIC_CHARGE, MATROSKA_FAMILY_CHARGE, MATROSKA_TRACK_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
-  REFERENCE_CHARGE, Rooms, STREAM_CHARGE, UNDECODED_TEXT_CHARGE,
+  REFERENCE_CHARGE, Rooms, STREAM_CHARGE, UNDECODED_TEXT_CHARGE, VERSION_NOTE_CHARGE, bytes_of,
 };
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use budget::{Drain, TAG_CHARGE, TAG_SET_CHARGE, Unlisted};

@@ -135,11 +135,14 @@ impl DetailsKind for MatroskaDetails {
       && self.tracks.is_some()
       && self.segment_families.is_some()
       && self.further_segments.is_some();
-    let ordered = self
-      .tracks()
-      .iter()
-      .enumerate()
-      .all(|(index, track)| track.stream_index() == index);
+    let mut prior = 0_u64;
+    let ordered = self.tracks().iter().enumerate().all(|(index, track)| {
+      let Some(end) = track.notes_end(Some(prior)) else {
+        return false;
+      };
+      prior = end;
+      track.stream_index() == index && track.notes_fit(&self)
+    });
     let mut previous = 0;
     for segment in self.further_segments() {
       let position = segment.position();

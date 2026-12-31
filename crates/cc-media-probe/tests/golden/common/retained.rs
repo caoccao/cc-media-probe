@@ -33,6 +33,8 @@ use cc_media_probe::{Error, MediaReport, Stream};
 const STREAM_CHARGE: u64 = 3_520;
 /// One separate track detail in the segment.
 const MATROSKA_TRACK_CHARGE: u64 = 320;
+/// One version decision for a track element.
+const MATROSKA_VERSION_NOTE_CHARGE: u64 = 64;
 /// One family identifier in the segment.
 const MATROSKA_FAMILY_CHARGE: u64 = 64;
 /// The stated charge of a raw codec identifier.
@@ -148,6 +150,7 @@ fn segment_data(segment: &cc_media_probe::details::MatroskaDetails) -> u64 {
   let tracks = segment.tracks().iter().map(|track| {
     sum([
       MATROSKA_TRACK_CHARGE,
+      sum(track.version_notes().iter().map(|_| MATROSKA_VERSION_NOTE_CHARGE)),
       track.track_number().map_or(0, |number| length(&number.to_string())),
       track
         .track_unique_identifier()

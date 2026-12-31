@@ -205,6 +205,7 @@ fn a_surviving_half_keeps_its_position_beside_an_unrelated_value() {
     report["diagnostics"].as_array_mut().unwrap().remove(index);
     assert!(reads(&report));
     report["diagnostics"][1]["offset"] = json!(32);
+    report["format_details"]["tracks"][1]["version_notes"][0]["position"]["offset"] = json!(32);
     if index == 1 {
       report["diagnostics"][0]["offset"] = json!(44);
     }
@@ -230,10 +231,16 @@ fn both_interpretations_start_behind_the_preceding_entry() {
       // Move the master along with its child. Its earliest start follows
       // the first entry, two bytes ahead of the first possible child.
       report["diagnostics"][1]["offset"] = json!(50);
+      // The old child at 95 leaves only 22 bytes for Info after Tracks.
+      assert!(!reads(&report));
+      report["diagnostics"][0]["offset"] = json!(52);
     }
     assert!(reads(&report), "{report}");
     for offset in [32, 51, 52] {
       report["diagnostics"][0]["offset"] = json!(offset);
+      if cut {
+        report["format_details"]["tracks"][1]["version_notes"][0]["position"]["offset"] = json!(offset);
+      }
       assert_eq!(reads(&report), offset == 52, "{report}");
     }
   }
@@ -247,8 +254,15 @@ fn a_malformed_identity_moves_the_first_possible_child_of_the_next_entry() {
   report["diagnostics"][0]["offset"] = json!(32);
   for offset in [48, 59, 60] {
     report["diagnostics"][1]["offset"] = json!(offset);
+    report["format_details"]["tracks"][1]["version_notes"][0]["position"]["offset"] = json!(offset);
     assert_eq!(reads(&report), offset == 60, "{report}");
   }
+}
+
+fn reads_with_first_note_at(report: &Value, offset: usize) -> bool {
+  let position = "/format_details/tracks/0/version_notes/0/position/offset";
+  let place = ("/diagnostics/0/offset", Some(json!(offset)));
+  reads_with(report, &[place, (position, Some(json!(offset)))])
 }
 
 #[test]
@@ -258,8 +272,10 @@ fn an_early_entry_leaves_room_for_the_last_entry() {
   let bytes = document(3, vec![first, last], vec![]);
   let report = written(&bytes);
   for remaining in [4, 23, 24] {
-    let place = ("/diagnostics/0/offset", Some(json!(bytes.len() - remaining)));
-    assert_eq!(reads_with(&report, &[place]), remaining == 24);
+    assert_eq!(
+      reads_with_first_note_at(&report, bytes.len() - remaining),
+      remaining == 24
+    );
   }
 }
 
@@ -291,8 +307,11 @@ fn an_empty_enabled_flag_can_widen_either_parent() {
     assert!(reads_with(&report, &[rate(size)]));
     assert!(!reads_with(&report, &[rate(size - 1)]), "{length}");
     for offset in 32..=earliest {
-      let place = ("/diagnostics/0/offset", Some(json!(offset)));
-      assert_eq!(reads_with(&report, &[place]), offset == earliest, "{length} {offset}");
+      assert_eq!(
+        reads_with_first_note_at(&report, offset),
+        offset == earliest,
+        "{length} {offset}"
+      );
     }
   }
 }
@@ -304,8 +323,11 @@ fn a_flag_follows_both_size_fields_at_their_required_widths() {
     let entry = track(1, vec![Element::unsigned(0x55AF, 1), identifier]);
     let report = written(&document(3, vec![entry], vec![]));
     for offset in 32..=earliest {
-      let place = ("/diagnostics/0/offset", Some(json!(offset)));
-      assert_eq!(reads_with(&report, &[place]), offset == earliest, "{length} {offset}");
+      assert_eq!(
+        reads_with_first_note_at(&report, offset),
+        offset == earliest,
+        "{length} {offset}"
+      );
     }
   }
 }
@@ -357,6 +379,9 @@ fn a_warning_for_the_second_entry_follows_the_first() {
     assert!(reads(&report));
     for position in [32, earliest - 1, earliest] {
       let mut changed = report.clone();
+      if version == 3 {
+        changed["format_details"]["tracks"][1]["version_notes"][0]["position"]["offset"] = json!(position);
+      }
       for warning in changed["diagnostics"].as_array_mut().unwrap() {
         warning["offset"] = json!(position);
       }
@@ -406,7 +431,12 @@ fn a_version_warning_of_an_empty_enabled_flag_costs_two_bytes() {
 #[test]
 fn a_warning_before_the_first_track_child_cannot_explain_its_number() {
   let entry = track(0, vec![codec(), Element::unsigned(0x88, 2)]);
-  let report = written(&document(4, vec![entry], vec![]));
+  let mut report = written(&document(4, vec![entry], vec![]));
+  // Moving just the number would split Tracks around Info. Put the
+  // second warning immediately after that two-byte zero instead.
+  assert!(!reads_with(&report, &[("/diagnostics/0/offset", Some(json!(32)))]));
+  report["diagnostics"][0]["offset"] = json!(32);
+  report["diagnostics"][1]["offset"] = json!(34);
   for offset in 30..=32 {
     assert_eq!(
       reads_with(&report, &[("/diagnostics/0/offset", Some(json!(offset)))]),

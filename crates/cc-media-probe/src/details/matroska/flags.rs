@@ -106,6 +106,7 @@ impl MatroskaTrackDetails {
 /// What a flag can establish in a serialized entry (RFC 9559 sections 5.1.4.1.4 to 5.1.4.1.12).
 #[cfg(feature = "serde")]
 pub(super) struct Flag<'track> {
+  pub(super) identifier: u32,
   pub(super) octets: u64,
   pub(super) default: Option<u64>,
   pub(super) field: Option<&'track StoredValue<u64>>,
@@ -125,24 +126,28 @@ impl Flag<'_> {
 #[cfg(feature = "serde")]
 impl MatroskaTrackDetails {
   pub(super) fn flags(&self) -> impl Iterator<Item = Flag<'_>> {
-    use super::constants::{ONE_OCTET, TWO_OCTETS};
     use crate::constants::{ENABLED_FLAG_VERSION, OPTIONAL_FLAG_VERSION};
+    use crate::containers::matroska::schema::constants::{
+      FLAG_COMMENTARY, FLAG_DEFAULT, FLAG_ENABLED, FLAG_FORCED, FLAG_HEARING_IMPAIRED, FLAG_LACING, FLAG_ORIGINAL,
+      FLAG_TEXT_DESCRIPTIONS, FLAG_VISUAL_IMPAIRED,
+    };
 
-    let optional = |field| (TWO_OCTETS, None, field, OPTIONAL_FLAG_VERSION);
+    let optional = |identifier, field| (identifier, None, field, OPTIONAL_FLAG_VERSION);
     [
-      (ONE_OCTET, Some(1), self.flag_enabled(), ENABLED_FLAG_VERSION),
-      (ONE_OCTET, Some(1), self.flag_default(), 1),
-      (TWO_OCTETS, Some(0), self.flag_forced(), 1),
-      (ONE_OCTET, Some(1), self.flag_lacing(), 1),
-      optional(self.flag_hearing_impaired()),
-      optional(self.flag_visual_impaired()),
-      optional(self.flag_text_descriptions()),
-      optional(self.flag_original()),
-      optional(self.flag_commentary()),
+      (FLAG_ENABLED, Some(1), self.flag_enabled(), ENABLED_FLAG_VERSION),
+      (FLAG_DEFAULT, Some(1), self.flag_default(), 1),
+      (FLAG_FORCED, Some(0), self.flag_forced(), 1),
+      (FLAG_LACING, Some(1), self.flag_lacing(), 1),
+      optional(FLAG_HEARING_IMPAIRED, self.flag_hearing_impaired()),
+      optional(FLAG_VISUAL_IMPAIRED, self.flag_visual_impaired()),
+      optional(FLAG_TEXT_DESCRIPTIONS, self.flag_text_descriptions()),
+      optional(FLAG_ORIGINAL, self.flag_original()),
+      optional(FLAG_COMMENTARY, self.flag_commentary()),
     ]
     .into_iter()
-    .map(|(octets, default, field, since)| Flag {
-      octets,
+    .map(|(identifier, default, field, since)| Flag {
+      identifier,
+      octets: super::content::number(u64::from(identifier)),
       default,
       field,
       since,
@@ -158,11 +163,13 @@ impl MatroskaTrackDetails {
   }
 
   /// A whole entry can lack a mandatory flag only if its length ruled out any integer.
-  pub(super) fn has_bad_flag(&self, whole: bool) -> bool {
+  /// A noted flag can still be awaiting its body only where the walk stopped.
+  pub(super) fn has_bad_flag(&self, whole: bool, unfinished: Option<u32>) -> bool {
     self.flags().any(|flag| {
-      flag
-        .field
-        .map_or(whole && flag.default.is_some(), |field| *field.value() > 1)
+      flag.field.map_or_else(
+        || (whole && flag.default.is_some()) || (unfinished != Some(flag.identifier) && self.has_note(flag.identifier)),
+        |field| *field.value() > 1,
+      )
     })
   }
 }

@@ -135,6 +135,7 @@ fn the_entry_precedes_its_own_children() {
   report["diagnostics"][1]["offset"] = json!(60);
   for offset in [32, 62] {
     report["diagnostics"][0]["offset"] = json!(offset);
+    report["format_details"]["tracks"][0]["version_notes"][0]["position"]["offset"] = json!(offset);
     assert_eq!(reads(&report), offset == 62, "{report}");
   }
 }
@@ -165,7 +166,16 @@ fn an_extra_version_moves_the_earliest_paired_warning() {
     );
     let mut report = written(&document(1, vec![entry], vec![]));
     assert!(reads(&report));
+    // The test moves the second flag ahead of the first one.
+    report["format_details"]["tracks"][0]["version_notes"]
+      .as_array_mut()
+      .unwrap()
+      .swap(0, 1);
+    // Leave the long CodecID intact after both flags.
+    report["format_details"]["tracks"][0]["version_notes"][1]["position"]["offset"] = json!(earliest + 4);
+    report["diagnostics"][0]["offset"] = json!(earliest + 4);
     for offset in [earliest - 1, earliest] {
+      report["format_details"]["tracks"][0]["version_notes"][0]["position"]["offset"] = json!(offset);
       for index in [1, 2] {
         report["diagnostics"][index]["offset"] = json!(offset);
       }
@@ -236,6 +246,238 @@ fn warning_order_round_trips_at_cuts_and_diagnostic_limits() {
           let prober = Prober::new().with_limits(Limits::new().with_diagnostics(kept));
           super::cases::details(&prober.probe_bytes(input).unwrap());
         }
+      }
+    }
+  }
+}
+
+#[test]
+fn separated_version_decisions_round_trip_across_storage_and_read_limits() {
+  let overlay = || Element::new(0x6FAB, []);
+  for version in [1, 3, 4] {
+    for length in [1, 99, 126, 150] {
+      let first = track(
+        1,
+        vec![overlay(), codec(), padding(length), Element::unsigned(0x55AF, 2)],
+      );
+      let last = track(
+        2,
+        vec![
+          Element::master(0x41E4, []),
+          Element::new(0x55AB, [0; 9]),
+          codec(),
+          encodings(),
+          Element::new(0xB9, []),
+          overlay(),
+        ],
+      );
+      let bytes = document(version, vec![first, last], vec![]);
+      for end in (bytes.len() - 38..=bytes.len()).step_by(2) {
+        assert!(is_record(&failure(&bytes[..end])));
+      }
+      for retained in [3_930, 3_994, 4_510, 7_260, 7_650, 8_050, 8_500, 10_000] {
+        for working in [4_000, 6_000, 10_000, 50_000] {
+          let limits = Limits::new().with_retained_data(retained).with_working_memory(working);
+          let report = Prober::new().with_limits(limits).probe_bytes(&bytes).unwrap();
+          super::cases::details(&report);
+        }
+      }
+    }
+  }
+}
+
+#[test]
+fn distant_children_also_widen_their_shared_video_and_color_headers() {
+  let overlay = Element::new(0x6FAB, []);
+  let entry = track(1, vec![codec(), overlay.clone(), padding(160), overlay]);
+  let mut report = written(&document(1, vec![entry], vec![]));
+  for (identifiers, bound, first) in [([0x53B8, 0x53C0], 3, 37), ([0x55B1, 0x55B2], 4, 41)] {
+    for offset in [first - 1, first] {
+      for (index, identifier) in identifiers.into_iter().enumerate() {
+        let note = &mut report["format_details"]["tracks"][0]["version_notes"][index];
+        note["element_identifier"] = json!(identifier.to_string());
+        note["version_bound"] = json!(bound);
+        note["discarded"] = json!(false);
+        let place = json!(if index == 0 { offset } else { 191 });
+        note["position"]["offset"] = place.clone();
+        report["diagnostics"][index]["offset"] = place;
+      }
+      assert_eq!(reads(&report), offset == first, "{report}");
+    }
+  }
+}
+
+fn overlay() -> Element {
+  Element::new(0x6FAB, [])
+}
+
+fn move_first(report: &mut Value, offset: u64) {
+  report["format_details"]["tracks"][0]["version_notes"][0]["position"]["offset"] = json!(offset);
+  report["diagnostics"][0]["offset"] = json!(offset);
+}
+
+#[test]
+fn a_warning_between_notes_is_of_the_selected_entry() {
+  let entry = track(1, vec![codec(), overlay(), Element::new(0xAA, []), overlay()]);
+  let mut report = written(&document(4, vec![entry], vec![]));
+  assert!(reads(&report));
+  report["format_details"]["tracks"][0]["version_notes"]
+    .as_array_mut()
+    .unwrap()
+    .remove(1);
+  assert!(!reads(&report));
+  assert!(!reads(&omitting(&report, 1, 0)));
+}
+
+fn without_commentary(report: &Value) -> bool {
+  reads_with(
+    report,
+    &[
+      ("/format_details/tracks/0/flag_commentary", None),
+      ("/streams/0/disposition/commentary", None),
+    ],
+  )
+}
+
+#[test]
+fn the_next_ordinary_field_proves_an_earlier_noted_flag_was_passed() {
+  for next in [Element::unsigned(0x88, 2), Element::new(0x25_8688, [0xff])] {
+    let entry = track(1, vec![codec(), Element::unsigned(0x55AF, 1), next, padding(1)]);
+    let bytes = document(3, vec![entry], vec![]);
+    let value = written(&bytes[..bytes.len() - 1]);
+    assert!(!without_commentary(&value));
+    assert!(!without_commentary(&omitting(&value, 1, 0)));
+  }
+}
+
+#[test]
+fn a_length_warning_already_proves_damage_before_the_payload_ends() {
+  let entry = track(1, vec![codec(), Element::new(0x55AF, [0; 9])]);
+  let bytes = document(3, vec![entry], vec![]);
+  for missing in 1..=9 {
+    let mut report = written(&bytes[..bytes.len() - missing]);
+    assert!(reads(&report));
+    assert_eq!(report["diagnostics"][1]["code"], "matroska.invalid_value");
+    let reasons = report["completeness"]["reasons"].as_array_mut().unwrap();
+    reasons.retain(|entry| entry["reason"]["kind"] != "damaged_structure");
+    assert!(!reads(&report), "{report}");
+    assert!(reads(&omitting(&report, 0, 1)));
+  }
+}
+
+#[test]
+fn the_last_note_and_the_defaults_use_the_same_entry_interpretation() {
+  let entry = track(1, vec![encodings(), Element::unsigned(0x55AF, 1)]);
+  let bytes = document(3, vec![entry], vec![]);
+  assert_eq!(bytes.len(), 79);
+  let report = written(&bytes);
+  assert!(!without_commentary(&report));
+  assert!(!without_commentary(&omitting(&report, 1, 0)));
+}
+
+#[test]
+fn ordinary_warnings_and_notes_widen_their_common_parents() {
+  for ordinary in [Element::unsigned(0x88, 2), Element::new(0x25_8688, [0xff])] {
+    let entry = track(1, vec![codec(), overlay(), padding(160), ordinary]);
+    let mut report = written(&document(4, vec![entry], vec![]));
+    assert!(reads(&report));
+    report["diagnostics"][1]["offset"] = json!(191);
+    for offset in 32..=34 {
+      move_first(&mut report, offset);
+      assert_eq!(reads(&report), offset == 34, "{report}");
+    }
+  }
+}
+
+#[test]
+fn information_must_fit_on_one_side_of_the_tracks() {
+  let entry = track(1, vec![codec(), overlay()]);
+  let bytes = document(4, vec![entry], vec![]);
+  assert_eq!(bytes.len(), 83);
+  let mut report = written(&bytes);
+  assert!(reads(&report));
+  // Info occupies 30 bytes. Tracks first leaves bytes 32..53 for
+  // children. With Info first the earliest child is at byte 62.
+  for offset in [32, 50, 51, 56, 61, 62, 80] {
+    move_first(&mut report, offset);
+    let fits = offset <= 50 || offset >= 62;
+    assert_eq!(reads(&report), fits, "{offset}");
+    let mut silent = omitting(&report, 1, 0);
+    silent["diagnostics"] = json!([]);
+    assert_eq!(reads(&silent), fits, "{offset}");
+  }
+}
+
+#[test]
+fn singleton_descendants_cannot_have_two_read_decisions() {
+  let entry = track(1, vec![codec(), overlay(), overlay(), padding(2)]);
+  let mut report = written(&document(1, vec![entry], vec![]));
+  assert!(reads(&report));
+  for (index, identifier) in [0x53B8, 0x53C0].into_iter().enumerate() {
+    let note = &mut report["format_details"]["tracks"][0]["version_notes"][index];
+    note["element_identifier"] = json!(identifier.to_string());
+    note["version_bound"] = json!(3);
+    note["discarded"] = json!(false);
+  }
+  assert!(reads(&report));
+  let track = &mut report["format_details"]["tracks"][0];
+  track["version_notes"][1]["element_identifier"] = json!(0x53B8.to_string());
+  let duplicate = track.clone();
+  assert!(!reads(&report));
+  assert!(serde_json::from_value::<cc_media_probe::details::MatroskaTrackDetails>(duplicate).is_err());
+}
+
+#[test]
+fn the_storage_refusal_for_a_gap_belongs_to_the_affected_stream() {
+  let notes = || vec![overlay(), overlay(), overlay()];
+  let mut report = refused(vec![
+    track(1, [notes(), vec![long_codec()]].concat()),
+    track(2, [notes(), vec![codec()]].concat()),
+  ]);
+  for index in 0..2 {
+    report["format_details"]["tracks"][index]["version_notes"]
+      .as_array_mut()
+      .unwrap()
+      .remove(1);
+    assert_eq!(reads(&report), index == 0);
+  }
+  report["completeness"]["record"]["omitted_reasons"] = json!("1");
+  assert!(reads(&report));
+}
+
+#[test]
+fn a_singleton_can_recur_in_separate_repeatable_parents() {
+  let mapping = Element::master(0x41E4, []);
+  let entry = track(
+    1,
+    vec![codec(), mapping.clone(), mapping.clone(), mapping.clone(), mapping],
+  );
+  let mut report = written(&document(3, vec![entry], vec![]));
+  for index in [1, 3] {
+    // Each BlockAdditionMapping may have one BlockAddIDType.
+    report["format_details"]["tracks"][0]["version_notes"][index]["element_identifier"] = json!(0x41E7.to_string());
+  }
+  assert!(reads(&report));
+}
+
+#[test]
+fn the_first_and_last_child_set_both_size_widths_in_either_order() {
+  for first_is_note in [true, false] {
+    let flag = Element::unsigned(0x88, 2);
+    let entry = track(1, vec![codec(), overlay(), padding(150), flag]);
+    let original = written(&document(4, vec![entry], vec![]));
+    for (span, earliest) in [(124, 32), (125, 33), (126, 33), (127, 34)] {
+      for offset in 32..=34 {
+        let mut report = original.clone();
+        let other = offset + span - 3;
+        let (note, warning) = if first_is_note {
+          (offset, other)
+        } else {
+          (other, offset)
+        };
+        move_first(&mut report, note);
+        report["diagnostics"][1]["offset"] = json!(warning);
+        assert_eq!(reads(&report), offset >= earliest, "{first_is_note} {span} {offset}");
       }
     }
   }

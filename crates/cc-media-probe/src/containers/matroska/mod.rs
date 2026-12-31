@@ -25,6 +25,7 @@
 //! - `seek`: comparison of the index with the walk and recovery after structural damage.
 //! - `staging`: a copy of Info or Tracks while another can still take its place, with its memory.
 //! - `information`, `mapping` and `timing`: the fields of each copy and the normalized report.
+//! - `version_notes`: per-occurrence version decisions for the selected tracks.
 //! - `probe` and `notices`: public outcomes and diagnostics.
 
 pub(crate) mod ebml;
@@ -39,6 +40,7 @@ mod reading;
 mod seek;
 mod staging;
 mod timing;
+mod version_notes;
 mod walk;
 
 pub(crate) use walk::Walk;

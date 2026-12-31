@@ -30,6 +30,7 @@ use super::entries::{EntryChoice, Required};
 use super::matching::{Code, Demand, Matching, Place};
 use super::needs::{Growth, Held, Needs};
 use super::order::{Order, search};
+use super::placement::Placement;
 use super::rooms::{Room, Rooms};
 use crate::utilities::widen;
 
@@ -51,6 +52,7 @@ impl Position {
     };
     Demand {
       entry: self.entry,
+      retained: false,
       code,
       bytes,
       read,
@@ -115,6 +117,7 @@ impl Selected {
 #[derive(Debug, Default)]
 struct Inventory {
   positions: BTreeMap<u64, Position>,
+  placement: Placement,
   demands: Vec<Demand>,
   available: u64,
   /// Minimum end of Tracks relative to the first possible entry.
@@ -153,7 +156,8 @@ impl Inventory {
       }
     }
     let (mut original, mut before) = (0_u64, 0_u64);
-    for &minimum in &needs.payloads {
+    for (&minimum, footprint) in needs.payloads.iter().zip(&needs.warnings.footprints) {
+      let span = footprint.span;
       let choice = selected.get(&original).copied();
       let payload = minimum.saturating_add(choice.map_or(0, Selected::extra));
       let bytes = element(ONE_OCTET, payload);
@@ -172,20 +176,39 @@ impl Inventory {
         entry: Some(header.saturating_add(before)),
         after,
         following_read: after.saturating_sub(own.unread),
-        header: bytes.saturating_sub(payload).saturating_sub(LEAST_ELEMENT),
+        header: u64::from(size_octets(payload.max(span)).unwrap_or(LONGEST_SIZE)).saturating_sub(1),
       };
       if let Some(choice) = choice {
         choice.require(position, &mut own.demands);
       }
+      let paid = choice.is_some_and(|own| !own.lengths && own.entry.cut.is_some_and(|cut| cut.missing_note));
+      own.placement.add(
+        header.saturating_add(before),
+        payload,
+        footprint,
+        paid,
+        choice.is_some_and(|own| !own.lengths && own.entry.cut.is_some()),
+      );
       own.positions.insert(original, position);
       original = original.saturating_add(element(ONE_OCTET, minimum));
       before = before.saturating_add(bytes);
     }
     let warnings = &needs.warnings;
+    for (index, note) in warnings.noted.iter().enumerate() {
+      let need = note.required;
+      if let Some(position) = own.positions.get(&need.before) {
+        let mut demand = position.demand(Code::Noted(index), need.bytes, need.bytes);
+        demand.before = demand.before.saturating_add(note.parents);
+        demand.retained = need.retained;
+        own.demands.push(demand);
+      }
+    }
     let mut add = |code: Code, list: &[Required]| {
       for need in list {
         if let Some(position) = own.positions.get(&need.before) {
-          own.demands.push(position.demand(code, need.bytes, need.bytes));
+          let mut demand = position.demand(code, need.bytes, need.bytes);
+          demand.retained = need.retained;
+          own.demands.push(demand);
         }
       }
     };
@@ -219,9 +242,9 @@ impl Surplus {
         let before = place.room.before;
         self.first_version = Some(self.first_version.map_or(before, |first| first.min(before)));
       }
-      Code::Value => self.other = self.other.saturating_add(LEAST_ELEMENT),
+      Code::Value | Code::Early => self.other = self.other.saturating_add(LEAST_ELEMENT),
       Code::Text => self.other = self.other.saturating_add(LEAST_UNDECODED_TEXT),
-      Code::Master => {}
+      Code::Master | Code::Noted(_) => {}
     }
   }
 
@@ -291,7 +314,7 @@ impl Rooms {
   fn places(&self) -> Vec<Place> {
     let mut places = Vec::new();
     let mut add = |code: Code, rooms: &[Room]| {
-      let earlier = if matches!(code, Code::Master | Code::Text) {
+      let earlier = if matches!(code, Code::Master | Code::Text | Code::Early) {
         LEAST_ELEMENT
       } else {
         0
@@ -310,8 +333,12 @@ impl Rooms {
         added.sort_unstable_by_key(|place| place.room.before);
       }
     };
+    for (index, room) in self.noted.iter().enumerate() {
+      add(Code::Noted(index), std::slice::from_ref(room));
+    }
     add(Code::Both, &self.paired);
     add(Code::Version, &self.versions);
+    add(Code::Early, self.early.as_slice());
     add(Code::Value, &self.values);
     add(Code::Text, &self.texts);
     add(Code::Master, &self.entries);
@@ -380,12 +407,8 @@ impl Needs {
   /// Charge the common work bound for matching each viable interpretation. On exhaustion
   /// use the independent bounds, never a failure based on an incomplete search.
   pub(super) fn assigned(&self, rooms: &Rooms, omitted: u64, work: &mut usize) -> Result<Option<Held>, ()> {
-    let early = rooms
-      .early
-      .and_then(|room| self.values.partition_point(|bytes| *bytes <= room.read).checked_sub(1));
     let other = widen(rooms.entries.len())
       .saturating_sub(self.masters)
-      .saturating_add(u64::from(rooms.early.is_some() && early.is_none()))
       .saturating_mul(LEAST_ELEMENT);
     let places = rooms.places();
     let initial = Surplus {
@@ -398,12 +421,11 @@ impl Needs {
     for growth in self.growths(&rooms.entries, omitted, &rooms.values, widen(rooms.versions.len())) {
       *work = work.checked_sub(self.payloads.len()).ok_or(())?;
       let mut inventory = Inventory::of(self, growth);
-      for (index, &bytes) in self.values.iter().enumerate() {
-        if Some(index) != early {
-          inventory
-            .demands
-            .push(Position::default().demand(Code::Value, bytes, bytes));
-        }
+      inventory.placement.select(growth);
+      for &bytes in &self.values {
+        inventory
+          .demands
+          .push(Position::default().demand(Code::Value, bytes, bytes));
       }
       let demands = &inventory.demands;
       let Some(minimum) = initial.minimum(demands, &places, omitted, work)? else {
@@ -413,19 +435,35 @@ impl Needs {
       if lower.read > rooms.read || best.is_some_and(|own| own.whole <= lower.whole) {
         continue;
       }
-      search(demands, &places, inventory.end, omitted, work, |order, used| {
-        let mut extra = initial;
-        for (&place, &taken) in places.iter().zip(used) {
-          if !taken {
-            extra.add(place);
+      search(
+        demands,
+        &places,
+        inventory.end,
+        self.payloads.len().saturating_add(self.information_fields.len()),
+        omitted,
+        work,
+        |order, used, chosen, work| {
+          let Some(minimum) = inventory
+            .placement
+            .assigned(self, rooms, demands, &places, (chosen, used), work)
+          else {
+            return false;
+          };
+          let mut extra = initial;
+          for (&place, &taken) in places.iter().zip(used) {
+            if !taken {
+              extra.add(place);
+            }
           }
-        }
-        let held = extra.held(self, growth, &inventory, order);
-        if held.read <= rooms.read && best.is_none_or(|own| held.whole < own.whole) {
-          best = Some(held);
-        }
-        held.whole == lower.whole
-      })?;
+          let mut held = extra.held(self, growth, &inventory, order);
+          held.whole = held.whole.max(minimum);
+          held.read = held.read.max(minimum.saturating_sub(inventory.unread));
+          if held.read <= rooms.read && best.is_none_or(|own| held.whole < own.whole) {
+            best = Some(held);
+          }
+          held.whole == lower.whole
+        },
+      )?;
     }
     Ok(best)
   }

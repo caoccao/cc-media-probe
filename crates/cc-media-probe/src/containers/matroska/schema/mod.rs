@@ -26,7 +26,7 @@
 //! - `lookup`: the search by an Element ID, and the children of a master element.
 //! - `versions`: how an element stands in a document of a version.
 
-pub(super) mod constants;
+pub(crate) mod constants;
 mod definition;
 mod lookup;
 mod occurrence;

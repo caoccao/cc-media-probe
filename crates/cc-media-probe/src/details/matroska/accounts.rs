@@ -35,7 +35,7 @@ use super::report::{keeps_a_part_unread, leaves_a_part_unread};
 use super::timing::Timing;
 use super::warnings::{Behind, SizeField, Start, Untold, Warnings};
 use crate::MediaReport;
-use crate::completeness::{LimitRecord, Part, Reason, ReasonKind, Stated, omitted_at_least};
+use crate::completeness::{LimitRecord, Part, Reason, ReasonKind, Stated, omitted_at_least, stores};
 
 /// What became of the length of the input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,6 +57,8 @@ pub(super) struct Account {
   pub(super) storage_cut: Option<usize>,
   /// Discovery reasons required by the chosen interpretation of uncertain entries.
   pub(super) entry_reasons: usize,
+  /// Stream reasons that can also explain a storage limit's first stop.
+  pub(super) missing_streams: usize,
   pub(super) length: Length,
   /// Whether damage hid the versions of the document type that the report lacks, rather than lengths of theirs that no
   /// number has, of each of which a warning tells.
@@ -227,31 +229,53 @@ impl MatroskaDetails {
             hides_a_segment: *hides_a_segment,
             failed_at,
           };
-          let mut warnings = self.warnings(timing, behind, report);
-          // The storage alone keeps one from the details instead.
-          let others = others.saturating_add(u64::from(*hides_a_segment && is_stored));
-          for (versions, has_a_damaged_header) in &versions {
-            let untold = Untold {
-              versions: *versions,
-              others,
-            };
-            // A complete input can save a truncation reason even if its
-            // entries need more reasons than the cheapest interpretation.
-            for complete in [false, true] {
-              let Some((entry_reasons, is_cut)) = self.least_reasons(&mut warnings, untold, timing, report, complete)
-              else {
-                break;
+          for mut warnings in self.warnings(timing, behind, report) {
+            // The storage alone keeps one from the details instead.
+            let others = others.saturating_add(u64::from(*hides_a_segment && is_stored));
+            for (versions, has_a_damaged_header) in &versions {
+              let untold = Untold {
+                versions: *versions,
+                others,
               };
-              accounts.push(Account {
-                storage_cut,
-                entry_reasons,
-                length,
-                has_a_damaged_header: *has_a_damaged_header,
-                is_cut,
-                hides_a_segment: *hides_a_segment,
-              });
-              if !is_cut {
-                break;
+              // A conditional note loss may explain a storage stop that
+              // otherwise has no reason. Try each possible overlap. The
+              // account pays for each reserved stream even if unused.
+              let stops = report
+                .completeness()
+                .record()
+                .stops()
+                .filter(|(limit, part)| **part == Part::Discovery && stores(limit))
+                .count();
+              let maximum = if warnings.needs.warnings.could_omit {
+                stops
+                  .saturating_sub(warnings.needs.warnings.missing_streams)
+                  .min(warnings.needs.payloads.len())
+              } else {
+                0
+              };
+              for shared in 0..=maximum {
+                warnings.needs.shared = shared;
+                // A complete input can save a truncation reason even if its
+                // entries need more reasons than the cheapest interpretation.
+                for complete in [false, true] {
+                  let Some((entry_reasons, is_cut)) =
+                    self.least_reasons(&mut warnings, untold, timing, report, complete)
+                  else {
+                    break;
+                  };
+                  accounts.push(Account {
+                    storage_cut,
+                    entry_reasons: entry_reasons.saturating_add(warnings.needs.warnings.missing_reasons),
+                    missing_streams: warnings.needs.warnings.missing_streams.saturating_add(shared),
+                    length,
+                    has_a_damaged_header: *has_a_damaged_header,
+                    is_cut,
+                    hides_a_segment: *hides_a_segment,
+                  });
+                  if !is_cut {
+                    break;
+                  }
+                }
               }
             }
           }

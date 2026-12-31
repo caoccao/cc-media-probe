@@ -20,8 +20,8 @@
 use super::schema::constants::{ATTACHMENTS, CUES, SEEK_HEAD};
 use crate::completeness::Part;
 use crate::constants::{
-  AUDIO_TRACK, BEYOND_EXACT_RANGE_CODE, ELEMENT_VERSION_CODE, INCOMPLETE_HEADER_CODE, MISSING_ELEMENT_CODE,
-  REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE, SUBTITLE_TRACK, TRAILING_DATA_CODE, VIDEO_TRACK,
+  AUDIO_TRACK, BEYOND_EXACT_RANGE_CODE, DAMAGED_STRUCTURE_CODE, ELEMENT_VERSION_CODE, INCOMPLETE_HEADER_CODE,
+  MISSING_ELEMENT_CODE, REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE, SUBTITLE_TRACK, TRAILING_DATA_CODE, VIDEO_TRACK,
 };
 
 /// Code for the unused candidates in detection rank (API section 5.1).
@@ -114,7 +114,7 @@ pub(super) const STORAGE_LIMITS: usize = 2;
 
 /// An element breaks the structural rules of its parent.
 pub(super) const DAMAGE_NOTICE: (&str, &str) = (
-  "matroska.damaged_structure",
+  DAMAGED_STRUCTURE_CODE,
   "an element breaks the structural rules of its parent",
 );
 /// A required child element is missing.

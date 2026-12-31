@@ -15,10 +15,11 @@
 * limitations under the License.
 */
 
-//! Track identity and flags in a `TrackEntry` (RFC 9559 section 5.1.4.1). One that stores a
+//! Track identity, flags and element versions in a `TrackEntry` (RFC 9559 section 5.1.4.1). One that stores a
 //! value that it cannot have keeps it here, and the normalized stream has none for it (plan Phase 5, task 1; the review
 //! of plan revision 312).
 
+use super::ElementVersionNote;
 use crate::constants::{AUDIO_TRACK, BUTTONS_TRACK, DATA_TRACKS, SUBTITLE_TRACK, VIDEO_TRACK};
 use crate::details::StoredValue;
 use crate::form_record::form_record;
@@ -32,7 +33,7 @@ pub(crate) fn kind_of_codec(codec: Option<&Codec>) -> StreamKind {
 }
 
 form_record! {
-  /// Identity and flags of one `TrackEntry`. An omitted mandatory flag takes its default only in a complete entry.
+  /// Identity, flags and version notes of one `TrackEntry`. An omitted mandatory flag takes its default only in a complete entry.
   /// A forbidden value has a warning and stands here alone.
   ///
   /// ```
@@ -97,11 +98,27 @@ form_record! {
     pub(crate) flag_commentary: Option<StoredValue<u64>>,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) flag_lacing: Option<StoredValue<u64>>,
+    pub(crate) version_notes: Vec<ElementVersionNote>,
   }
   check = MatroskaTrackDetails::check_form;
 }
 
 impl MatroskaTrackDetails {
+  /// Version decisions for elements visited in this entry, in file order. A storage
+  /// limit can prevent retention independently of the corresponding diagnostics.
+  ///
+  /// ```
+  /// use cc_media_probe::details::MatroskaTrackDetails;
+  ///
+  /// fn discarded(track: &MatroskaTrackDetails) -> usize {
+  ///     track.version_notes().iter().filter(|note| note.is_discarded()).count()
+  /// }
+  /// ```
+  #[must_use]
+  pub fn version_notes(&self) -> &[ElementVersionNote] {
+    &self.version_notes
+  }
+
   /// The zero-based stream index of the report.
   #[must_use]
   pub fn stream_index(&self) -> usize {
@@ -259,6 +276,7 @@ impl MatroskaTrackDetails {
     (super::segment::valid_text(self.codec_name(), self.undecoded_codec_name())
       && self.has_its_codec_identifier()
       && self.has_valid_defaults()
+      && self.notes_end(None).is_some()
       && numbers.all(|number| crate::form::canonical::<u64>(number.as_str()).is_some()))
     .then_some(())
     .ok_or(crate::form::KIND_MESSAGE)

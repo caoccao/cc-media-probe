@@ -95,7 +95,7 @@ pub(super) fn duration(value: &FloatingPointValue) -> u64 {
 }
 
 /// The bytes of what the details have of a `TrackEntry`.
-pub(super) fn fields(track: &MatroskaTrackDetails) -> u64 {
+pub(super) fn field_sizes(track: &MatroskaTrackDetails) -> impl Iterator<Item = u64> {
   let unique = track
     .track_unique_identifier()
     .map(|own| own.as_str().parse().unwrap_or(0));
@@ -112,7 +112,11 @@ pub(super) fn fields(track: &MatroskaTrackDetails) -> u64 {
     text(THREE_OCTETS, track.codec_name(), track.undecoded_codec_name()),
   ];
   let flags = track.flags().filter_map(|flag| flag.bytes());
-  sum(fields.into_iter().chain(flags))
+  fields.into_iter().chain(flags).filter(|bytes| *bytes > 0)
+}
+
+pub(super) fn fields(track: &MatroskaTrackDetails) -> u64 {
+  sum(field_sizes(track))
 }
 
 /// The bytes of the `TrackEntry` with that.
@@ -137,7 +141,7 @@ impl MatroskaDetails {
   }
 
   /// The bytes of each element of the `Info` that the details have something of.
-  fn elements_of_the_information(&self) -> impl Iterator<Item = u64> {
+  pub(super) fn elements_of_the_information(&self) -> impl Iterator<Item = u64> {
     let stored = [
       setting(THREE_OCTETS, self.timestamp_scale()),
       self.stored_duration().map_or(0, duration),

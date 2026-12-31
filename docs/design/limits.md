@@ -54,7 +54,8 @@ A step of a `ZSTR` packet's inflate writes at most the bytes that the stream's h
 | Entry | Size on a 64-bit target | Stated charge |
 |---|---|---|
 | `Stream` | 3,472 bytes with `serde` | 3,520 |
-| `MatroskaTrackDetails`, in addition to the stream | 296 | 320 |
+| `MatroskaTrackDetails`, in addition to the stream | 320 | 320 |
+| `ElementVersionNote`, including the primary source position | 40 | 64 |
 | `Identifier` in `segment_families`, plus 32 bytes of hexadecimal text | 24 | 64 |
 | `RawCodecIdentifier` | 48 | 64 |
 | `TagSet` | 192 | 192 |
@@ -68,6 +69,8 @@ A step of a `ZSTR` packet's inflate writes at most the bytes that the stream's h
 | `ChannelPosition` in an audio layout | Over 64 and at most 128 bytes with `serde`, checked with the other entries | 128 |
 
 The Matroska and WebM walk measures the UTF-8 length of a decoded `CodecID` and charges both copies before allocating either. Each text of a report that stands in two places, such as a `TrackUID` or the filename of a linked segment, is charged and reserved for each, and the lists of references and of exact values have room for their entries alone. An exact value and its inputs are a single retention decision. If the last decimal string does not fit, the probe returns the entire charge and records the storage limit against the affected part: timing for whole-file duration and bit rate, discovery for input size. A field that fails to fit in a discarded copy leaves no shortfall. Of two copies of `Info` or `Tracks` one reaches the report, so the second is charged only what it needs beyond the room of the first (section 4 has where both wait). A recurring `Tracks` element repeats earlier declarations. A refused entry counts as omitted only when it extends beyond those declarations.
+
+Each track's version notes grow in working memory. The walk reserves 64 bytes of retained data per note and limits list growth to the capacity those charges cover. Both buffers count during growth. A failure to grow the list returns the new reservation and leaves earlier notes intact. Only the selected copy contributes its notes and any storage refusal to the report. Discovery names the affected stream and limit once. Diagnostic retention is independent of note retention. If the diagnostic buffer cannot grow, the probe releases the diagnostic reservation and tries to retain the note before returning the working-memory failure. When note storage itself fails, a single discovery reason for the stream and limit can also account for the limit’s first stop.
 
 **Matroska and WebM statistics (Phase 5, task 10).** Charge each stream's `Conflict` with all its sources and raw values, and each representable `ExactValue` with its inputs, separately even for one wildcard tag. Include the full `coefficient` and written `scale` strings in the charge, even when reduction removes thousands of trailing zeros. Retain each record whole or return its entire charge. Refusing one leaves the tags, the selection, any in-range result and provenance, and the other retained records intact. A reduced part longer than 10,000 digits requires no exact entry and incurs no storage shortfall.
 

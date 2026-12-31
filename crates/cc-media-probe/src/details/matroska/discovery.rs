@@ -269,7 +269,8 @@ impl MatroskaDetails {
         .filter_map(|(is_missing, by)| is_missing.then_some(by))
         .collect(),
       timing: self.lacks_a_refused_time(account, timing, report),
-      ..self.unexplained_tracks(report, account)
+      streams: account.missing_streams,
+      entry_reasons: account.entry_reasons,
     }
   }
 }

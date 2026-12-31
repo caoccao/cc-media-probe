@@ -81,6 +81,8 @@ pub(crate) const ELEMENT_VERSION_CODE: &str = "matroska.element_version";
 /// The code of the diagnostic of an EBML header inside which the probe ended, so that no default stands for what it did
 /// not state (plan Phase 5, task 1).
 pub(crate) const INCOMPLETE_HEADER_CODE: &str = "matroska.incomplete_header";
+/// An element breaks its parent's structural rules (plan Phase 5, task 2).
+pub(crate) const DAMAGED_STRUCTURE_CODE: &str = "matroska.damaged_structure";
 /// The code of the diagnostic of an element that lacks one that it must have (plan Phase 5, task 2).
 pub(crate) const MISSING_ELEMENT_CODE: &str = "matroska.missing_element";
 /// The code of the diagnostic of an element with a value that it cannot have (plan Phase 5, task 1).

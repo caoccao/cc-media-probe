@@ -19,8 +19,8 @@
 //! RFC 8794 sections 6.2, 9 and 11.1.17).
 
 use super::constants::{
-  CODEC_IDENTIFIER, CODEC_NAME, CODEC_PRIVATE, IDENTITIES, NEXT_FILENAME, PARTS, PREVIOUS_FILENAME, SEGMENT_FAMILY,
-  SEGMENT_FILENAME, SEGMENT_IDENTIFIER, TRACK_NUMBER, TRACK_TYPE, TRACK_UNIQUE_IDENTIFIER,
+  CODEC_PRIVATE, IDENTITIES, NEXT_FILENAME, PARTS, PREVIOUS_FILENAME, SEGMENT_FAMILY, SEGMENT_FILENAME,
+  SEGMENT_IDENTIFIER,
 };
 use super::ebml::{Closed, Element, Ignored, IgnoredCause, Navigator, Verdict};
 use super::notices::Notice;
@@ -197,8 +197,18 @@ impl Walk {
         identifier,
       )?;
     }
+    // The header establishes the deferral even when the version warning
+    // itself ends the walk before we can pass the element's data.
+    let deferred = definition.defers_track_field(self.current.track_flag(identifier).is_some());
+    if deferred && let Some(track) = self.current.entries.last_mut() {
+      if identifier == CONTENT_ENCODINGS {
+        track.deferred = Deferred::ContentEncodings;
+      } else if track.deferred == Deferred::None {
+        track.deferred = Deferred::Fields;
+      }
+    }
     if element.standing == Standing::Newer {
-      self.warn(budget, room, element.position, Notice::Version)?;
+      self.version_warning(budget, room, identifier, element.position, element.standing)?;
     }
     let action = match identifier {
       SEGMENT => {
@@ -253,24 +263,14 @@ impl Walk {
         self.current.unsupported = true;
         Action::Pass
       }
-      TRACK_TYPE | TRACK_NUMBER | TRACK_UNIQUE_IDENTIFIER | CODEC_IDENTIFIER | CODEC_NAME => Action::Read,
-      _ if self.current.track_flag(identifier).is_some() => Action::Read,
+      _ if deferred => Action::Pass,
       CODEC_PRIVATE => {
         if let Some(track) = self.current.entries.last_mut() {
           track.private = true;
         }
         Action::Pass
       }
-      _ if definition.parent == TRACK_ENTRY => {
-        if let Some(track) = self.current.entries.last_mut() {
-          if identifier == CONTENT_ENCODINGS {
-            track.deferred = Deferred::ContentEncodings;
-          } else if track.deferred == Deferred::None {
-            track.deferred = Deferred::Fields;
-          }
-        }
-        Action::Pass
-      }
+      _ if definition.parent == TRACK_ENTRY => Action::Read,
       _ if definition.element_type != ElementType::Master
         && matches!(
           definition.parent,
@@ -320,7 +320,7 @@ impl Walk {
         ignored.identifier,
       ),
       IgnoredCause::Void | IgnoredCause::Recurring | IgnoredCause::Unknown => Ok(()),
-      IgnoredCause::Obsolete => self.warn(budget, room, position, Notice::Version),
+      IgnoredCause::Obsolete => self.version_warning(budget, room, ignored.identifier, position, Standing::Obsolete),
       _ => self.warn(budget, room, position, Notice::Damage),
     }
   }

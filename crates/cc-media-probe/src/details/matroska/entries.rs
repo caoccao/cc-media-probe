@@ -21,7 +21,7 @@
 
 use super::MatroskaTrackDetails;
 use super::constants::{BEYOND_A_NUMBER, LEAST_ELEMENT, ONE_OCTET, THREE_OCTETS, TWO_OCTETS};
-use super::content::{element, fields, text};
+use super::content::{element, field_sizes, fields, text};
 use super::declarations::EntryState;
 use crate::utilities::widen;
 
@@ -49,6 +49,7 @@ impl TrackWarnings {
       .chain(&self.versions)
       .chain(&self.paired)
       .chain(&self.texts)
+      .chain(self.noted.iter().map(|note| &note.required))
   }
 }
 
@@ -58,6 +59,8 @@ pub(super) struct Cut {
   pub(super) reasons: usize,
   /// Only an empty `FlagEnabled` in version 1 needs a version warning.
   pub(super) newer: bool,
+  /// Only the cut needs a storage refusal for this empty flag.
+  pub(super) missing_note: bool,
   /// Additional bytes for empty elements when the whole entry would be shorter.
   pub(super) growth: u64,
   /// Bytes of empty elements which a whole entry can drop.
@@ -69,10 +72,54 @@ pub(super) struct Cut {
 pub(super) struct Required {
   pub(super) bytes: u64,
   pub(super) before: u64,
+  /// Only a retained field is already counted in the list of stored sizes.
+  pub(super) retained: bool,
+}
+
+/// What can still be outstanding after the last flag's header.
+/// The probe can stop at the diagnostic or while reading the value.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Pending {
+  pub(super) identifier: u32,
+  pub(super) invalid: bool,
+  pub(super) beyond_header: u64,
+}
+
+/// An occurrence located independently of its diagnostics. Even when the
+/// diagnostic was omitted the element still occupies this particular place.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Noted {
+  pub(super) required: Required,
+  /// Intervening enclosing headers that have no note of their own.
+  pub(super) parents: u64,
+  pub(super) offset: u64,
+  pub(super) invalid: Option<bool>,
+  /// The header alone establishes this many more declared bytes.
+  pub(super) unread: u64,
+  pub(super) identifier: u32,
+}
+
+/// Space and storage evidence shared by both endings of one entry.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Footprint {
+  pub(super) span: u64,
+  pub(super) fields: Vec<u64>,
+  /// Empty, unversioned defaults required only on the cut alternative.
+  pub(super) on_cut: Vec<u64>,
+  /// A refusal was retained or has already been counted for the stream.
+  pub(super) refused: bool,
 }
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct TrackWarnings {
+  pub(super) noted: Vec<Noted>,
+  pub(super) footprints: Vec<Footprint>,
+  pub(super) could_omit: bool,
+  /// Streams missing an identity or a note for a cause that storage can explain.
+  pub(super) missing_streams: usize,
+  /// Damage and unsupported structures need reasons separate from storage.
+  pub(super) missing_reasons: usize,
+  pub(super) impossible: bool,
   pub(super) texts: Vec<Required>,
   pub(super) versions: Vec<Required>,
   pub(super) values: Vec<Required>,
@@ -89,9 +136,10 @@ pub(super) struct Entries {
 }
 
 impl Entries {
-  fn require(&mut self, bytes: u64, newer: bool, invalid: bool) {
+  fn require(&mut self, bytes: u64, newer: bool, invalid: bool, retained: bool) {
     let own = Required {
       bytes,
+      retained,
       before: self.track_bytes,
     };
     match (newer, invalid) {
@@ -102,6 +150,80 @@ impl Entries {
     }
   }
 
+  /// Only a stored flag already contributes its bytes to the track. A note
+  /// distinguishes an empty element from an implicit default. An unread flag
+  /// in a cut entry needs only its header in the input. Its length
+  /// warning can still establish a larger declared size.
+  fn note_fields(&mut self, track: &MatroskaTrackDetails, unfinished: Option<Pending>, refused: bool) -> u64 {
+    let mut extra = 0_u64;
+    let mut enclosing = super::note_form::Enclosing::of(track);
+    let first = self.warnings.noted.len();
+    let mut previous_end = 0_u64;
+    for note in track.version_notes() {
+      let identifier = note.element_identifier();
+      let flag = track.flags().find(|flag| flag.identifier == identifier);
+      let stored = flag.as_ref().and_then(super::flags::Flag::bytes);
+      let pending = unfinished.filter(|own| own.identifier == identifier);
+      let invalid = match flag {
+        Some(flag) => flag.field.map(|field| *field.value() > 1).or_else(|| {
+          if pending.is_some_and(|own| !own.invalid) {
+            None
+          } else {
+            Some(true)
+          }
+        }),
+        None => Some(false),
+      };
+      let mut bytes = stored.unwrap_or_else(|| {
+        let data = if pending.is_none() && invalid == Some(true) {
+          BEYOND_A_NUMBER
+        } else {
+          0
+        };
+        element(super::content::number(u64::from(identifier)), data)
+      });
+      let Some(parents) = enclosing.headers(note, &mut bytes) else {
+        self.warnings.impossible = true;
+        break;
+      };
+      if stored.is_none() {
+        extra = extra.saturating_add(bytes);
+      }
+      let offset = note.position().offset();
+      self.warnings.impossible |= previous_end.saturating_add(parents) > offset;
+      previous_end = offset.saturating_add(bytes);
+      extra = extra.saturating_add(parents);
+      self.warnings.noted.push(Noted {
+        required: Required {
+          bytes,
+          retained: stored.is_some(),
+          before: self.track_bytes,
+        },
+        parents,
+        offset,
+        invalid,
+        unread: pending.map_or(0, |own| {
+          if own.invalid {
+            BEYOND_A_NUMBER
+          } else {
+            own.beyond_header
+          }
+        }),
+        identifier,
+      });
+    }
+    let span = self.warnings.noted.get(first).map_or(0, |note| {
+      previous_end.saturating_sub(note.offset).saturating_add(note.parents)
+    });
+    self.warnings.footprints.push(Footprint {
+      span,
+      fields: field_sizes(track).collect(),
+      on_cut: Vec::new(),
+      refused,
+    });
+    extra
+  }
+
   /// A default in a cut entry came from an empty element. A mandatory flag missing from a whole
   /// entry has an impossible integer length (RFC 8794 sections 6.1 and 7.2).
   pub(super) fn track_fields(
@@ -110,26 +232,42 @@ impl Entries {
     version: Option<u64>,
     state: EntryState,
     missing_codec: bool,
+    unfinished: Option<Pending>,
+    refused: bool,
   ) -> u64 {
     let mut missing = EntryChoice::default();
     if let Some(name) = track.undecoded_codec_name() {
       self.warnings.texts.push(Required {
+        retained: true,
         bytes: text(THREE_OCTETS, None, Some(name)),
         before: self.track_bytes,
       });
     }
     for bytes in track.forbidden_identities() {
-      self.require(bytes, false, true);
+      self.require(bytes, false, true, true);
     }
     let (mut empty, mut long) = (0_u64, 0_u64);
+    let stored = fields(track).saturating_add(self.note_fields(track, unfinished, refused));
     let mut empty_is_newer = false;
     for flag in track.flags() {
+      if track.has_note(flag.identifier) {
+        continue;
+      }
       let newer = version.is_some_and(|own| own > 0 && own < u64::from(flag.since));
       if let Some(field) = flag.field {
         if let Some(bytes) = flag.bytes() {
-          self.require(bytes, newer, *field.value() > 1);
+          self.require(bytes, newer, *field.value() > 1, true);
         } else {
-          empty = empty.saturating_add(element(flag.octets, 0));
+          let bytes = element(flag.octets, 0);
+          empty = empty.saturating_add(bytes);
+          // A newer default already has its own warning demand.
+          if !newer && let Some(footprint) = self.warnings.footprints.last_mut() {
+            match state {
+              EntryState::Cut => footprint.fields.push(bytes),
+              EntryState::Uncertain { .. } => footprint.on_cut.push(bytes),
+              EntryState::Whole => {}
+            }
+          }
           empty_is_newer |= newer;
         }
       } else if flag.default.is_some() {
@@ -138,11 +276,10 @@ impl Entries {
         missing.numbers = missing.numbers.saturating_add(1);
         missing.wide = missing.wide.saturating_add(u64::from(flag.octets == TWO_OCTETS));
         if state == EntryState::Whole {
-          self.require(bytes, newer, true);
+          self.require(bytes, newer, true, false);
         }
       }
     }
-    let stored = fields(track);
     let whole = element(ONE_OCTET, stored.saturating_add(long));
     let cut = element(ONE_OCTET, stored.saturating_add(empty));
     let extra = match state {
@@ -157,18 +294,20 @@ impl Entries {
         long
       }
       EntryState::Cut => {
-        self.require(LEAST_ELEMENT, empty_is_newer, false);
+        self.require(LEAST_ELEMENT, empty_is_newer, false, false);
         empty
       }
       EntryState::Uncertain { reasons } => {
         // With neither a warning nor extra bytes, one interpretation already gives the minimum.
-        if (missing_codec || long > 0 || reasons > 0) && (empty_is_newer || cut > whole) {
+        if (missing_codec || long > 0 || reasons > 0 || (empty_is_newer && !refused)) && (empty_is_newer || cut > whole)
+        {
           missing.before = self.track_bytes;
           missing.bytes = if missing_codec { whole } else { 0 };
           missing.growth = whole.saturating_sub(cut);
           missing.cut = Some(Cut {
             reasons,
             newer: empty_is_newer,
+            missing_note: empty_is_newer && !refused,
             growth: cut.saturating_sub(whole),
             empty,
           });

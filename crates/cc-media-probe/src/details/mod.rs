@@ -128,7 +128,7 @@ pub use h266::{
   H266VideoParameterSetDetails,
 };
 pub(crate) use lists::DetailLists;
-pub use matroska::{FurtherSegment, LinkedSegment, MatroskaDetails, MatroskaTrackDetails};
+pub use matroska::{ElementVersionNote, FurtherSegment, LinkedSegment, MatroskaDetails, MatroskaTrackDetails};
 pub(crate) use matroska::{kind_of_codec, rate_of_bytes, seconds_of_ticks};
 pub use motion_jpeg::{MotionJpegComponent, MotionJpegDetails};
 pub use mpeg_audio::MpegAudioDetails;

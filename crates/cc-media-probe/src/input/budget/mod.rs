@@ -34,11 +34,12 @@ pub(crate) use account::Budget;
 pub(crate) use constants::PART_REASON_CHARGE;
 pub(crate) use constants::{
   DIAGNOSTIC_CHARGE, MATROSKA_FAMILY_CHARGE, MATROSKA_TRACK_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE,
-  REFERENCE_CHARGE, STREAM_CHARGE, UNDECODED_TEXT_CHARGE,
+  REFERENCE_CHARGE, STREAM_CHARGE, UNDECODED_TEXT_CHARGE, VERSION_NOTE_CHARGE,
 };
 pub(crate) use constants::{EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use constants::{TAG_CHARGE, TAG_SET_CHARGE};
+pub(crate) use growth::bytes_of;
 pub(crate) use limbs::Workspace;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use lists::Unlisted;

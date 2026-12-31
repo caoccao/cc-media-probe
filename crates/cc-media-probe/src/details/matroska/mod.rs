@@ -38,13 +38,21 @@ mod forbidden;
 #[cfg(feature = "serde")]
 mod form;
 #[cfg(feature = "serde")]
+mod masters;
+#[cfg(feature = "serde")]
 mod matching;
 #[cfg(feature = "serde")]
 mod needs;
 #[cfg(feature = "serde")]
+mod note_form;
+#[cfg(feature = "serde")]
 mod observed;
 #[cfg(feature = "serde")]
 mod order;
+#[cfg(feature = "serde")]
+mod packing;
+#[cfg(feature = "serde")]
+mod placement;
 #[cfg(feature = "serde")]
 mod places;
 #[cfg(feature = "serde")]
@@ -57,6 +65,7 @@ mod segment;
 #[cfg(feature = "serde")]
 mod timing;
 mod track;
+mod version_note;
 #[cfg(feature = "serde")]
 mod warnings;
 
@@ -64,3 +73,4 @@ pub(crate) use duration::{rate_of_bytes, seconds_of_ticks};
 pub use segment::{FurtherSegment, LinkedSegment, MatroskaDetails};
 pub use track::MatroskaTrackDetails;
 pub(crate) use track::kind_of_codec;
+pub use version_note::ElementVersionNote;

@@ -22,7 +22,8 @@
 /// keeps nor gives first, and whose cause they leave open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Lacking {
-  /// The streams that lack an identity, each for a reason that names it: damage or a limit of the storage.
+  /// Streams missing an identity or a version note. Each needs its own
+  /// reason, which can also name a storage limit that first stopped discovery.
   pub(crate) streams: usize,
   /// Stream-specific reasons for damage and for unread structures that leave protection open.
   /// A stream can need both. Neither can share a reason that names a storage limit.

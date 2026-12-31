@@ -139,6 +139,20 @@ fn copies() -> Vec<Measured> {
   let limits = Limits::new().with_working_memory(4_000_000).with_diagnostics(0);
   let single = |report: &MediaReport| report.streams().len() == 1;
   measured.push(probe("malformed names", &limits, children, single).0);
+  // A large discarded list contributes only to the peak. A selected one
+  // also has to pay for its spare capacity after the report takes it over.
+  let noted = || {
+    let entry = Element::master(0xAE, vec![Element::new(0x6FAB, []); 10_000]);
+    Element::master(TRACKS, [entry])
+  };
+  for (first, last, expected) in [(noted(), one(), 0), (one(), noted(), 10_000)] {
+    let copies = vec![first, last.with_checksum()];
+    let selected = |report: &MediaReport| {
+      let track = details(report).and_then(|segment| segment.track(0));
+      track.is_some_and(|track| track.version_notes().len() == expected)
+    };
+    measured.push(probe("track version notes", &limits, copies, selected).0);
+  }
   measured
 }
 

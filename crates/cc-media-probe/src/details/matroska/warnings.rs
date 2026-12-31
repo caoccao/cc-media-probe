@@ -134,7 +134,12 @@ impl MatroskaDetails {
   /// The warnings of `report`, whose timing this is, with what stands `behind` its first segment. Trailing data take a byte
   /// behind everything else whether or not their warning is there (the review of plan revision 317), and a segment its
   /// header (that of plan revision 319).
-  pub(super) fn warnings(&self, timing: &Timing, behind: Behind, report: &MediaReport) -> Warnings {
+  pub(super) fn warnings(
+    &self,
+    timing: &Timing,
+    behind: Behind,
+    report: &MediaReport,
+  ) -> impl Iterator<Item = Warnings> {
     let has_ended = behind.trails || behind.hides_a_segment || self.has_ended(report);
     let length = self.input_length(report);
     let extent = Extent {
@@ -152,20 +157,29 @@ impl MatroskaDetails {
       }),
       ..self.extent(self.contents())
     };
-    let needs = self.needs(Some(self.entries_to_warn_of(report, behind.storage_cut)));
-    let trail = behind.trails || trails(report.diagnostics());
-    Warnings {
-      storage_cut: behind.storage_cut.is_some(),
-      places: Places::of(report.diagnostics(), &extent),
-      omitted: report.completeness().record().omitted_diagnostics(),
-      sizes: needs.sizes(),
-      tails: extent.bytes.and_then(|_| needs.tails()),
-      needs,
-      bytes: timing.size.bytes(),
-      trail: trail && !behind.hides_a_segment && !self.has_another_segment(report.diagnostics()),
-      has_ended,
-      times: timing.least_warnings,
-    }
+    self
+      .entries_to_warn_of(report, behind.storage_cut, behind.failed_at)
+      .map(move |entries| {
+        let needs = self.needs(Some(entries));
+        let mut omitted = report.completeness().record().omitted_diagnostics();
+        let trail = behind.trails || trails(report.diagnostics());
+        Warnings {
+          storage_cut: behind.storage_cut.is_some(),
+          places: if needs.warnings.impossible {
+            None
+          } else {
+            Places::of(report.diagnostics(), &extent, &needs.warnings.noted, &mut omitted)
+          },
+          omitted,
+          sizes: needs.sizes(),
+          tails: extent.bytes.and_then(|_| needs.tails()),
+          needs,
+          bytes: timing.size.bytes(),
+          trail: trail && !behind.hides_a_segment && !self.has_another_segment(report.diagnostics()),
+          has_ended,
+          times: timing.least_warnings,
+        }
+      })
   }
 
   /// Where the first segment's data can start at the least where the `warnings` suffice for everything in the details
@@ -200,9 +214,14 @@ impl MatroskaDetails {
       work: places.count().saturating_add(warnings.needs.work()),
     };
     let mut work = MOST_WORK;
-    places.layouts(search).into_iter().find_map(|layout| {
+    let mut notes = None;
+    places.layouts(search).find_map(|layout| {
       let omitted = omitted.checked_sub(layout.versions)?;
-      let held = warnings.needs.met_by(&places.rooms(layout)?, omitted, &mut work)?;
+      let rooms = places.rooms(layout)?;
+      let minimum = warnings.needs.note_minimum(&rooms, &mut notes, &mut work)?;
+      let mut held = warnings.needs.met_by(&rooms, omitted, &mut work)?;
+      held.whole = held.whole.max(minimum);
+      held.read = held.read.max(minimum);
       let place = layout.start;
       let bytes = held.whole.max(places.reached.saturating_sub(place));
       let suffices = bytes <= warnings.bytes.unwrap_or(field.most) && places.hold(place, held);

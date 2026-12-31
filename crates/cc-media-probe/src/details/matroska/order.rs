@@ -84,9 +84,9 @@ impl Order {
 impl Place {
   /// Masters and texts can start immediately after a top-level header. For
   /// all other rooms the two bytes of a minimum entry header are implicit.
-  fn position(self) -> u64 {
+  pub(super) fn position(self) -> u64 {
     match self.code {
-      Code::Master | Code::Text => self.room.before,
+      Code::Master | Code::Text | Code::Early => self.room.before,
       _ => self.room.before.saturating_add(LEAST_ELEMENT),
     }
   }
@@ -108,11 +108,13 @@ pub(super) fn search(
   demands: &[Demand],
   places: &[Place],
   end: u64,
+  fields_and_entries: usize,
   omitted: u64,
   work: &mut usize,
-  mut accept: impl FnMut(Order, &[bool]) -> bool,
+  mut accept: impl FnMut(Order, &[bool], &[Option<usize>], &mut usize) -> bool,
 ) -> Result<(), ()> {
   let mut used = vec![false; places.len()];
+  let mut chosen = vec![None; demands.len()];
   let mut stack = vec![Step {
     order: Order::default(),
     spare: omitted,
@@ -142,12 +144,16 @@ pub(super) fn search(
           missing = missing.saturating_sub(place.code.count());
           taken = Some(index);
         }
+        if taken.is_none() && matches!(need.code, Code::Noted(_)) {
+          continue;
+        }
         let Some(spare) = step.spare.checked_sub(missing) else {
           continue;
         };
         if let Some(index) = taken {
           *used.get_mut(index).ok_or(())? = true;
         }
+        *chosen.get_mut(stack.len()).ok_or(())? = taken;
         stack.push(next);
         stack.push(Step {
           order,
@@ -158,8 +164,12 @@ pub(super) fn search(
         continue 'steps;
       }
     } else {
-      *work = work.checked_sub(places.len()).ok_or(())?;
-      if accept(step.order, &used) {
+      let cost = places
+        .len()
+        .saturating_add(demands.len())
+        .saturating_add(fields_and_entries);
+      *work = work.checked_sub(cost).ok_or(())?;
+      if accept(step.order, &used, &chosen, work) {
         return Ok(());
       }
     }

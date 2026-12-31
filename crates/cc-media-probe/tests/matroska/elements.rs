@@ -376,15 +376,27 @@ fn a_warning_of_nothing_in_the_details_takes_bytes_of_its_own() {
     ("matroska.missing_element", 2),
     ("text.not_decoded", 4),
   ] {
-    let with = |count: usize| {
-      let own = (1..=count).map(|place| warning(code, (end - place * each) as u64));
+    let with = |count: usize, masters: &[usize]| {
+      let extra = (1..=count).map(|place| end - place * each);
+      let own = masters
+        .iter()
+        .copied()
+        .chain(extra)
+        .map(|place| warning(code, place as u64));
       reads_with(&report, &[(DIAGNOSTICS, Some(json!(own.collect::<Vec<_>>())))])
     };
-    // The padding has 11 bytes. The Info, the Tracks and the entry can each lack an element.
-    let spare = if code == "matroska.missing_element" { 3 } else { 0 };
-    let most = 11 / each + spare;
-    assert!(with(most), "{code}");
-    assert!(!with(most + 1), "{code}");
+    // The padding has 11 bytes. A warning attributed to an existing
+    // master must leave its fields intact, even when it is unassigned.
+    let most = 11 / each;
+    let mut masters = Vec::new();
+    if code == "matroska.missing_element" {
+      let information = header_length(&bytes) + 5;
+      let inventory = information + information_with(vec![second()]).build().unwrap().len();
+      masters.extend([information, inventory, inventory + 5]);
+      assert!(!with(most + masters.len(), &[]));
+    }
+    assert!(with(most, &masters), "{code}");
+    assert!(!with(most + 1, &masters), "{code}");
   }
 }
 

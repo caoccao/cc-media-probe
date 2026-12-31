@@ -61,7 +61,7 @@ pub(super) struct Refusals {
 }
 
 impl Refusals {
-  fn add(&mut self, limit: Limit) {
+  pub(super) fn add(&mut self, limit: Limit) {
     let is_known = self.limits.iter().flatten().any(|known| *known == limit);
     if let Some(free) = self.limits.iter_mut().find(|known| known.is_none() && !is_known) {
       *free = Some(limit);
@@ -143,11 +143,11 @@ pub(super) struct Group {
   undecoded_writing: Option<Box<UndecodedText>>,
 
   /// The retained data that the report would charge for this copy.
-  charged: u64,
+  pub(super) charged: u64,
   /// The part of it that the copy which this one can replace reserved.
-  shared: u64,
-  /// The working memory of its texts.
-  held: u64,
+  pub(super) shared: u64,
+  /// The working memory of its texts and version notes.
+  pub(super) held: u64,
 }
 
 impl Group {
@@ -159,7 +159,7 @@ impl Group {
     }
   }
 
-  fn charge(&mut self, budget: &mut Budget, amount: u64) -> Result<(), Limit> {
+  pub(super) fn charge(&mut self, budget: &mut Budget, amount: u64) -> Result<(), Limit> {
     let total = self.charged.saturating_add(amount);
     budget.try_charge_retained(total.saturating_sub(self.charged.max(self.shared)))?;
     self.charged = total;
@@ -224,6 +224,7 @@ impl Group {
       flag_original: None,
       flag_commentary: None,
       flag_lacing: None,
+      version_notes: Vec::new(),
     };
     self.entries.push(Track {
       details,
@@ -298,7 +299,7 @@ impl Group {
     omitted
   }
 
-  /// Gives the working memory of the texts back, which the report holds from now on.
+  /// Gives the working memory of the texts and version notes back, which the report holds from now on.
   pub(super) fn hand_over(&mut self, budget: &mut Budget) {
     budget.release_memory(std::mem::take(&mut self.held));
   }

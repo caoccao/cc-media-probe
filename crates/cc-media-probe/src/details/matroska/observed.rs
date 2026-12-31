@@ -81,10 +81,11 @@ impl MatroskaDetails {
       ..self.extent(self.information())
     };
     let is_followed = hides_a_segment || self.has_another_segment(diagnostics);
+    let mut omitted = record.omitted_diagnostics();
     let warnings = Warnings {
       storage_cut: false,
-      places: Places::of(diagnostics, &extent),
-      omitted: record.omitted_diagnostics(),
+      places: Places::of(diagnostics, &extent, &[], &mut omitted),
+      omitted,
       needs: self.needs(None),
       sizes: Vec::new(),
       tails: None,

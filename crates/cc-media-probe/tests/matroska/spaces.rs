@@ -91,20 +91,31 @@ fn a_partial_report_ends_ahead_of_the_failure() {
   }
   let record = failure(&first);
   let stop = first.len();
-  let with = |code: &str, offset: usize| {
-    let mut record = record.clone();
+  let with_warning = |original: &Value, code: &str, offset: usize| {
+    let mut record = original.clone();
     let list = record.pointer_mut("/partial_report/diagnostics").unwrap();
     let list = list.as_array_mut().unwrap();
     list.retain(|own| own["code"] != code);
     list.push(warning(code, offset as u64));
     is_record(&record)
   };
+  let with = |code, offset| with_warning(&record, code, offset);
   assert!(is_record(&record));
   assert!(with("text.not_decoded", stop - 4));
   for offset in stop - 3..=stop {
     assert!(!with("text.not_decoded", offset), "{offset}");
   }
-  assert!(with("matroska.damaged_structure", stop - 1) && !with("matroska.damaged_structure", stop));
+  // The unpadded input ends with the last byte of a retained field.
+  let damage = "matroska.damaged_structure";
+  assert!(!with(damage, stop - 1));
+  let padded = known(vec![
+    information_with(vec![second(), Element::new(0x7BA9, [0xFF])]),
+    tracks("A_TEST"),
+    padding(0),
+  ]);
+  let record = failure(&padded);
+  assert!(with_warning(&record, damage, padded.len() - 1));
+  assert!(!with_warning(&record, damage, padded.len()));
 }
 
 /// The working memory ends a walk behind its last element alone where that one's warning was omitted, and never where the

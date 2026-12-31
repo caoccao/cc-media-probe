@@ -34,6 +34,7 @@ no_struct_literal! {
   in [cc_media_probe::details];
   Conflict,
   ConflictingValue,
+  ElementVersionNote,
   ExactInput,
   ExactValue,
   MatroskaDetails,

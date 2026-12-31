@@ -4,7 +4,7 @@
 
 **Status:** in development; nothing is published yet. The [development plan](https://github.com/caoccao/cc-media-probe/blob/main/docs/plans/plan-init-project.md) describes the scope, the design and every phase up to 1.0, and the [development log](https://github.com/caoccao/cc-media-probe/blob/main/docs/plans/plan-init-project-log.md) records the decisions and the progress.
 
-Matroska and WebM probes report the first segment, track identities and all nine track flags. Stream dispositions give the applicable Boolean values. The track details distinguish stored values from defaults. Check completeness before relying on an empty list. Requested work that the probe finds but cannot yet perform is marked incomplete with `UnsupportedStructure`.
+Matroska and WebM probes report the first segment, track identities and all nine track flags. Stream dispositions give the applicable Boolean values. The track details distinguish stored values from defaults. `version_notes()` identifies track elements outside their supported document versions, with the position and the decision to read or discard each one. Check completeness before relying on an empty list. Requested work that the probe finds but cannot yet perform is marked incomplete with `UnsupportedStructure`.
 
 The shared video and audio model pairs fields such as chroma format and sample format with their provenance. Chroma factors count luma sample intervals and can differ between Cb and Cr. Matroska and WebM track mapping for these fields is still in progress.
 

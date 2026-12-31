@@ -75,6 +75,10 @@ pub(super) fn settle_read(needs: &[Required], rooms: &[Room]) -> Vec<(u64, Vec<R
 /// Codes at one element. A pair has a single offset and earns two diagnostics.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Code {
+  /// Index in the ordered list of version notes, independent of omissions.
+  Noted(usize),
+  /// An invalid value too early to belong to a track.
+  Early,
   Both,
   Version,
   Value,
@@ -94,6 +98,7 @@ pub(super) struct Demand {
   /// Minimum start of the owning entry, or none for an Info field.
   pub(super) entry: Option<u64>,
   pub(super) code: Code,
+  pub(super) retained: bool,
   pub(super) bytes: u64,
   pub(super) read: u64,
   pub(super) before: u64,
@@ -112,8 +117,9 @@ pub(super) struct Place {
 
 impl Place {
   pub(super) fn fits(self, need: Demand) -> bool {
-    let compatible =
-      self.code == need.code || (need.code == Code::Both && matches!(self.code, Code::Value | Code::Version));
+    let compatible = self.code == need.code
+      || (self.code == Code::Early && need.entry.is_none() && need.code == Code::Value)
+      || (need.code == Code::Both && matches!(self.code, Code::Value | Code::Version));
     compatible
       && self.room.read >= need.read
       && self.room.whole >= need.bytes
@@ -195,6 +201,7 @@ mod tests {
       let [first, second, third] = codes(elements);
       let need = |code, bytes, before, after| Demand {
         entry: None,
+        retained: true,
         code,
         bytes,
         read: bytes,

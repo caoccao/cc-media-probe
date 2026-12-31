@@ -27,11 +27,12 @@
 //! for the one that a reason told of.
 
 use super::constants::{LEAST_DOCUMENT, LEAST_ELEMENT, LEAST_MASTER};
+use super::entries::Noted;
 use super::needs::Held;
-use super::rooms::{Bounds, Layout, Marks, Rooms, Search};
+use super::rooms::{Bounds, Layout, Marks, Placed, Room, Rooms, Search};
 use crate::constants::{
-  BEYOND_EXACT_RANGE_CODE, ELEMENT_VERSION_CODE, INCOMPLETE_HEADER_CODE, INVALID_VALUE_CODE, MISSING_ELEMENT_CODE,
-  REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE, TRAILING_DATA_CODE,
+  BEYOND_EXACT_RANGE_CODE, DAMAGED_STRUCTURE_CODE, ELEMENT_VERSION_CODE, INCOMPLETE_HEADER_CODE, INVALID_VALUE_CODE,
+  MISSING_ELEMENT_CODE, REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE, TRAILING_DATA_CODE,
 };
 use crate::diagnostics::Diagnostic;
 use crate::source::SourceIdentifier;
@@ -153,16 +154,80 @@ fn follow_each_other((repeated, trailing): (&[u64], &[u64]), documents: &[u64], 
 
 /// Only a version and a value warning may describe the same element. Separate those pairs before
 /// checking distances so that both warnings have one room and neither can serve another element.
-fn element_marks(kept: &[Diagnostic], repeated: &[u64], trailing: &[u64]) -> Option<Marks> {
-  let versions = offsets(kept, ELEMENT_VERSION_CODE)?;
-  let values = offsets(kept, INVALID_VALUE_CODE)?;
+fn element_marks(
+  kept: &[Diagnostic],
+  repeated: &[u64],
+  trailing: &[u64],
+  occurrences: &[Noted],
+  omitted: &mut u64,
+) -> Option<Marks> {
+  let mut versions = offsets(kept, ELEMENT_VERSION_CODE)?;
+  let mut values = offsets(kept, INVALID_VALUE_CODE)?;
+  let mut noted = Vec::with_capacity(occurrences.len());
+  for note in occurrences {
+    let place = note.offset;
+    let version = versions.binary_search(&place).is_ok();
+    let value = values.binary_search(&place).is_ok();
+    if value && note.invalid == Some(false) {
+      return None;
+    }
+    let missing = u64::from(!version).saturating_add(u64::from(note.invalid == Some(true) && !value));
+    *omitted = omitted.checked_sub(missing)?;
+    noted.push(place);
+  }
+  // These occurrences have their own places even when their diagnostics
+  // were omitted. Neither a warning nor an omission can serve twice.
+  for list in [&mut versions, &mut values] {
+    if !list.is_sorted_by(|left, right| left < right) {
+      return None;
+    }
+    list.retain(|place| noted.binary_search(place).is_err());
+  }
+  // Damage may identify a master already warned of or just a single bad
+  // byte. In either case it bounds the preceding element. A noted flag
+  // cannot itself be a duplicate skipped before a version decision.
+  let damage = offsets(kept, DAMAGED_STRUCTURE_CODE)?;
   let masters = offsets(kept, MISSING_ELEMENT_CODE)?;
+  let recovered = offsets(kept, SEEK_RECOVERY_CODE)?;
   let texts = offsets(kept, NOT_DECODED_CODE)?;
+  if noted
+    .iter()
+    .chain(&values)
+    .chain(&texts)
+    .any(|place| damage.binary_search(place).is_ok())
+  {
+    return None;
+  }
   let (paired, values): (Vec<u64>, Vec<u64>) = values
     .into_iter()
     .partition(|place| versions.binary_search(place).is_ok());
-  let mut elements = [&values[..], &versions, &masters, &texts, repeated, trailing].concat();
+  let mut elements = [&values[..], &versions, &masters, &texts, &noted, repeated, trailing].concat();
   elements.sort_unstable();
+  // A recovered top-level master can itself lack a child, but
+  // no other element can start inside its ID and size field.
+  let mut previous_end = 0;
+  for &place in &recovered {
+    let end = place.checked_add(LEAST_MASTER)?;
+    let next_damage = damage.partition_point(|offset| *offset <= place);
+    if place < previous_end || damage.get(next_damage).is_some_and(|offset| *offset < end) {
+      return None;
+    }
+    previous_end = end;
+    let first = elements.partition_point(|offset| *offset < place);
+    if elements
+      .get(first)
+      .is_some_and(|offset| *offset == place && masters.binary_search(offset).is_err())
+    {
+      return None;
+    }
+    let next = elements.partition_point(|offset| *offset <= place);
+    if elements
+      .get(next)
+      .is_some_and(|offset| offset.saturating_sub(place) < LEAST_MASTER)
+    {
+      return None;
+    }
+  }
   let apart = elements.is_sorted_by(|left, right| right.saturating_sub(*left) >= LEAST_ELEMENT);
   if !apart || !paired.is_sorted_by(|left, right| left < right) {
     return None;
@@ -172,23 +237,63 @@ fn element_marks(kept: &[Diagnostic], repeated: &[u64], trailing: &[u64]) -> Opt
     .filter(|place| paired.binary_search(place).is_err())
     .collect();
   Some(Marks {
+    noted,
+    damage,
     values,
-    paired,
     versions,
+    paired,
     masters,
     texts,
-    recovered: offsets(kept, SEEK_RECOVERY_CODE)?,
+    recovered,
     ..Marks::default()
   })
 }
 
+impl Marks {
+  /// Each of `places` with its room up to the next one of `starts`.
+  pub(super) fn rooms(&self, places: &[u64], starts: &[u64]) -> Vec<Placed> {
+    let room = |place: &u64| {
+      let next = starts.get(starts.partition_point(|start| start <= place)).copied();
+      let whole = next.unwrap_or(self.end).min(self.end).saturating_sub(*place);
+      let is_the_last = self.has_a_last && *place == self.stopped;
+      let read = if is_the_last {
+        whole
+      } else {
+        self.stopped.saturating_sub(*place).min(whole)
+      };
+      (*place, Room { read, whole, before: 0 })
+    };
+    places.iter().map(room).collect()
+  }
+}
+
+impl Marks {
+  pub(super) fn elements(&self) -> impl Iterator<Item = &[u64]> {
+    [
+      &self.values,
+      &self.versions,
+      &self.paired,
+      &self.masters,
+      &self.texts,
+      &self.noted,
+    ]
+    .into_iter()
+    .map(Vec::as_slice)
+  }
+
+  /// Offsets inside the first document, up through its first segment.
+  pub(super) fn inside(&self) -> impl Iterator<Item = &[u64]> {
+    self.elements().chain([self.recovered.as_slice()])
+  }
+}
+
 impl Places {
   /// Those of the warnings `kept`, or nothing where no input has them beside that `extent`.
-  pub(super) fn of(kept: &[Diagnostic], extent: &Extent) -> Option<Places> {
+  pub(super) fn of(kept: &[Diagnostic], extent: &Extent, notes: &[Noted], omitted: &mut u64) -> Option<Places> {
     let of = |code: &str| offsets(kept, code);
     let repeated = of(REPEATED_SEGMENT_CODE)?;
     let (trailing, headers) = (of(TRAILING_DATA_CODE)?, of(INCOMPLETE_HEADER_CODE)?);
-    let marks = element_marks(kept, &repeated, &trailing)?;
+    let marks = element_marks(kept, &repeated, &trailing, notes, omitted)?;
     let mut times = of(BEYOND_EXACT_RANGE_CODE)?;
     let sizes = times.partition_point(|offset| *offset == 0);
     times.drain(..sizes);
@@ -239,6 +344,7 @@ impl Places {
       ahead_of(Some(furthest_end), extent.least)?,
       ahead_of(marks.texts.first().copied(), LEAST_MASTER)?,
       ahead_of(marks.versions.first().copied(), LEAST_MASTER)?,
+      ahead_of(marks.noted.first().copied(), LEAST_MASTER.saturating_add(LEAST_ELEMENT))?,
       ahead_of(
         marks.paired.first().copied(),
         LEAST_MASTER.saturating_add(LEAST_ELEMENT),
@@ -250,6 +356,7 @@ impl Places {
       && extent.hidden == 0
       && extent.least == 0
       && marks.texts.is_empty()
+      && marks.noted.is_empty()
       && marks.versions.is_empty()
       && marks.paired.is_empty()
       && marks.recovered.is_empty()
@@ -289,7 +396,7 @@ impl Places {
   }
 
   /// What the warnings can tell of, by the starts of the segment's data that suit them all and that `search` can take.
-  pub(super) fn layouts(&self, search: Search<'_>) -> Vec<Layout> {
+  pub(super) fn layouts(&self, search: Search<'_>) -> impl Iterator<Item = Layout> {
     let (first, last) = search.starts;
     let starts = (self.first.max(first), self.last.min(last));
     self.bounds.layouts(Search { starts, ..search })

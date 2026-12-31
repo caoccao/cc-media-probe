@@ -584,6 +584,7 @@ src/containers/matroska/schema/versions.rs
 src/containers/matroska/seek.rs
 src/containers/matroska/staging.rs
 src/containers/matroska/timing.rs
+src/containers/matroska/version_notes.rs
 src/containers/matroska/walk.rs
 src/containers/mod.rs
 src/data_enumeration.rs
@@ -742,11 +743,15 @@ src/details/matroska/entries.rs
 src/details/matroska/flags.rs
 src/details/matroska/forbidden.rs
 src/details/matroska/form.rs
+src/details/matroska/masters.rs
 src/details/matroska/matching.rs
 src/details/matroska/mod.rs
 src/details/matroska/needs.rs
+src/details/matroska/note_form.rs
 src/details/matroska/observed.rs
 src/details/matroska/order.rs
+src/details/matroska/packing.rs
+src/details/matroska/placement.rs
 src/details/matroska/places.rs
 src/details/matroska/rates.rs
 src/details/matroska/report.rs
@@ -754,6 +759,7 @@ src/details/matroska/rooms.rs
 src/details/matroska/segment.rs
 src/details/matroska/timing.rs
 src/details/matroska/track.rs
+src/details/matroska/version_note.rs
 src/details/matroska/warnings.rs
 src/details/mod.rs
 src/details/motion_jpeg/component.rs

@@ -22,7 +22,7 @@ use std::mem::size_of;
 use super::constants::{
   DIAGNOSTIC_CHARGE, EXACT_INPUT_CHARGE, EXACT_VALUE_CHARGE, MATROSKA_FAMILY_CHARGE, MATROSKA_TRACK_CHARGE,
   PART_REASON_CHARGE, POSITION_CHARGE, RAW_CODEC_IDENTIFIER_CHARGE, REFERENCE_CHARGE, STREAM_CHARGE,
-  UNDECODED_TEXT_CHARGE,
+  UNDECODED_TEXT_CHARGE, VERSION_NOTE_CHARGE,
 };
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::constants::{TAG_CHARGE, TAG_SET_CHARGE};
@@ -44,6 +44,7 @@ fn states_each_entry_s_charge_at_least_at_its_size_and_at_a_multiple_of_64_bytes
     (STREAM_CHARGE, size::<Stream>()),
     (MATROSKA_FAMILY_CHARGE, size::<crate::model::Identifier>()),
     (MATROSKA_TRACK_CHARGE, size::<crate::details::MatroskaTrackDetails>()),
+    (VERSION_NOTE_CHARGE, size::<crate::details::ElementVersionNote>()),
     (RAW_CODEC_IDENTIFIER_CHARGE, size::<RawCodecIdentifier>()),
     #[cfg(any(fuzzing, cc_media_probe_repository))]
     (TAG_SET_CHARGE, size::<TagSet>()),
