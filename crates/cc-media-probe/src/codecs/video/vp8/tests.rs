@@ -307,13 +307,27 @@ fn reserved_values_warn_and_give_no_field() {
     Some(3)
   );
   assert_eq!(codec_string(&established(Format::ConfigurationBox, &bytes)), None);
-  // An identity matrix needs 4:4:4, which VP8 cannot be.
-  let mut identity = CONFIGURATION;
-  identity[9] = 0;
-  assert_eq!(
-    codes(&read::<Header>(Format::ConfigurationBox, &identity).1),
-    ["vp_codec_configuration.chroma_subsampling"]
-  );
+}
+
+#[test]
+fn identity_stays_in_the_vp8_record_and_the_other_color_fields_survive() {
+  for sampling in [0x80, 0x82, 0x86] {
+    let mut identity = CONFIGURATION;
+    identity[6] = sampling;
+    identity[9] = 0;
+    let (_, mapped) = read::<Header>(Format::ConfigurationBox, &identity);
+    assert_eq!(codes(&mapped), ["vp_codec_configuration.chroma_subsampling"]);
+    assert_eq!(frame(&mapped).configuration().unwrap().matrix_coefficients(), Some(0));
+    assert_eq!(mapped.video.chroma_format, Some(ChromaFormat::Chroma420));
+    let color = mapped.video.color.as_ref().unwrap();
+    assert_eq!(color.matrix_coefficients(), None);
+    assert_eq!(
+      (color.primaries(), color.transfer_characteristics()),
+      (Some(1), Some(1))
+    );
+    assert_eq!(color.range(), Some(&ColorRange::Limited));
+    assert_eq!(codec_string(&established(Format::ConfigurationBox, &identity)), None);
+  }
 }
 
 #[test]

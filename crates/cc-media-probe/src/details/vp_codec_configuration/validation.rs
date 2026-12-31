@@ -76,6 +76,11 @@ pub(crate) fn sampling(code: u8) -> crate::model::ChromaFormat {
     .map_or(crate::model::ChromaFormat::Chroma420, |(_, format)| format.clone())
 }
 
+/// The identity matrix requires 4:4:4 in the VP binding. VP8 always uses 4:2:0 (RFC 6386 section 2).
+pub(crate) fn vp8_matrix(code: u8) -> bool {
+  code != 0
+}
+
 /// The VP9 profile, when defined, determines whether the depth must exceed eight bits.
 pub(crate) fn vp9_depth(profile: Option<u8>, depth: u8) -> bool {
   use crate::details::vp9::constants::{EIGHT_BITS, FIRST_HIGH_DEPTH_PROFILE, RESERVED_PROFILE};

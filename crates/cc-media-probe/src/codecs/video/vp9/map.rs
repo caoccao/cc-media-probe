@@ -29,7 +29,7 @@ use super::constants::{COLOR_SPACE, COLOR_SPACE_PROFILE, RESERVED, RESERVED_COLO
 use crate::Limit;
 use crate::codecs::video::color::described;
 use crate::codecs::{CodecFinding, VideoHeader};
-use crate::details::vp9::constants::{KEY_FRAME, RGB_COLOR_SPACE};
+use crate::details::vp9::constants::KEY_FRAME;
 use crate::input::Budget;
 use crate::model::{Profile, Size, UNSPECIFIED_CODE_POINT};
 
@@ -49,9 +49,7 @@ pub(super) fn frame(
   if space == Some(RESERVED_COLOR_SPACE) {
     findings.push(COLOR_SPACE);
   }
-  let red_green_blue = space == Some(RGB_COLOR_SPACE);
-  let forbidden = values.forbidden_rgb();
-  if forbidden {
+  if values.forbidden_rgb() {
     findings.push(COLOR_SPACE_PROFILE);
   }
   let chroma_format = values.chroma(implied).unwrap_or_else(|()| {
@@ -59,17 +57,12 @@ pub(super) fn frame(
     None
   });
   let matrix = values.matrix(implied);
-  let range = if red_green_blue { Some(true) } else { values.color_range };
-  let color = (!forbidden)
-    .then(|| {
-      let code_points = [
-        UNSPECIFIED_CODE_POINT,
-        UNSPECIFIED_CODE_POINT,
-        matrix.unwrap_or(UNSPECIFIED_CODE_POINT),
-      ];
-      described(code_points, range, findings)
-    })
-    .flatten();
+  let code_points = [
+    UNSPECIFIED_CODE_POINT,
+    UNSPECIFIED_CODE_POINT,
+    matrix.unwrap_or(UNSPECIFIED_CODE_POINT),
+  ];
+  let color = described(code_points, values.full_range(), findings);
   let (Some(budget), Some(profile)) = (budget, values.profile) else {
     return Ok(VideoHeader::default());
   };

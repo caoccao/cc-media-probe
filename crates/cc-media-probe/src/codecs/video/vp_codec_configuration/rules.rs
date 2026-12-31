@@ -20,10 +20,10 @@
 //! mapping and its codecs string both check.
 
 use super::constants::{LARGEST_VP9_PROFILE, LEVELS, VP8_PROFILE};
-use crate::codecs::video::constants::{EIGHT_BITS, IDENTITY_MATRIX};
+use crate::codecs::video::constants::EIGHT_BITS;
 use crate::details::vp_codec_configuration::{
   constants::CHROMA_420_COLOCATED,
-  validation::{vp9_chroma, vp9_depth},
+  validation::{vp8_matrix, vp9_chroma, vp9_depth},
 };
 
 /// The codec whose sample entry, `vp08` or `vp09`, holds the box.
@@ -61,7 +61,7 @@ pub(super) fn depth_allowed(codec: VpCodec, profile: Option<u8>, depth: u8) -> b
 /// allow: VP8 and VP9's even profiles take 4:2:0, its odd ones 4:2:2 or 4:4:4, and an identity matrix takes 4:4:4.
 pub(super) fn chroma_allowed(codec: VpCodec, profile: Option<u8>, matrix: Option<u8>, chroma: u8) -> bool {
   match codec {
-    VpCodec::Vp8 => chroma <= CHROMA_420_COLOCATED && matrix != Some(IDENTITY_MATRIX),
+    VpCodec::Vp8 => chroma <= CHROMA_420_COLOCATED && matrix.is_none_or(vp8_matrix),
     VpCodec::Vp9 => vp9_chroma(profile, matrix, chroma),
   }
 }

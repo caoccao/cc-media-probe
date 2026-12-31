@@ -180,13 +180,22 @@ fn a_recognized_identity_matrix_establishes_rgb_until_the_frame_states_its_color
 }
 
 /// Exercise the same evidence alone and nested under a newer minor schema version.
-fn check(stream: &Value, accepted: bool) {
-  let report = with(report_with("ogg", stream), "schema_version", json!("1.1"));
-  assert_eq!((reads_stream(stream), reads(&report)), (accepted, accepted), "{stream}");
+pub(super) fn check(stream: &Value, accepted: bool) {
+  let reports = ["ogg", "mp4"].map(|format| with(report_with(format, stream), "schema_version", json!("1.1")));
+  assert_eq!(
+    (reads_stream(stream), reports.each_ref().map(reads)),
+    (accepted, [accepted; 2]),
+    "{stream}"
+  );
   if accepted {
     let read = serde_json::from_value::<cc_media_probe::Stream>(stream.clone()).unwrap();
     let written = serde_json::to_value(read).unwrap();
     assert_eq!(written, *stream);
+    assert!(reads_stream(&written));
+    for report in reports {
+      let nested = serde_json::from_value::<cc_media_probe::MediaReport>(report).unwrap();
+      assert!(reads(&serde_json::to_value(nested).unwrap()));
+    }
   }
 }
 
@@ -237,7 +246,11 @@ fn a_later_core_does_not_finish_a_dts_extension_or_repair_its_size() {
   check(&codec_header("dts", &parsed(), &cut), false);
   check(&codec_header("dts", &parsed(), &short), false);
   check(&codec_header("dts", &truncated(), &short), false);
-  check(&codec_header("dts", &malformed(), &short), true);
+  for status in crate::header_evidence::with_newer_statuses(malformed()) {
+    check(&codec_header("dts", &status, &short), true);
+    check(&immersive("dts", &status, &short), false);
+    check(&immersive("dts", &status, &cut), status != malformed());
+  }
   check(&immersive("dts", &truncated(), &cut), true);
   check(&immersive("dts", &parsed(), &later(crate::dts::master())), true);
 }
@@ -272,7 +285,7 @@ fn known_ac4_kinds_keep_their_order_even_with_an_unfamiliar_configuration() {
   }
 }
 
-fn components(stream: &mut Value, names: &[&str], bits: u8) {
+pub(super) fn components(stream: &mut Value, names: &[&str], bits: u8) {
   let depths: Vec<_> = names
     .iter()
     .map(|name| json!({"component": name, "bits":bits}))
@@ -356,7 +369,7 @@ fn vp9_depths_must_fit_one_color_model_even_without_a_known_matrix() {
   }
 }
 
-fn matrix(stream: &mut Value, code: u8, origin: &str) {
+pub(super) fn matrix(stream: &mut Value, code: u8, origin: &str) {
   stream["video"]["color"] = json!({"matrix_coefficients":code,"matrix_coefficients_provenance":origin});
 }
 
@@ -441,23 +454,33 @@ fn vp9_depths_still_fit_one_model_when_no_header_member_is_recognized() {
 }
 
 #[test]
-fn a_jpeg_application_marker_identifies_the_model_before_the_count() {
-  let prefix = json!({"frame_marker":192,"sample_precision":8,"components":[]});
-  let mut unknown = header("motion_jpeg", &truncated(), &prefix);
-  components(&mut unknown, &["red"], 8);
-  check(&unknown, true);
-  for (marker, value) in [("field_polarity", 0), ("interchange_format_version", 258)] {
-    let mut stream = unknown.clone();
-    stream["codec_details"][marker] = json!(value);
-    check(&stream, false);
-    components(&mut stream, &["luma", "chroma"], 8);
-    check(&stream, true);
-    stream["codec_details"]["number_of_lines"] = json!(480);
-    stream["codec_details"]["samples_per_line"] = json!(640);
-    stream["codec_details"]["component_count"] = json!(1);
-    components(&mut stream, &["chroma"], 8);
-    check(&stream, false);
-    components(&mut stream, &["luma"], 8);
-    check(&stream, true);
+fn vp9_identity_requires_full_sampling_even_when_the_configuration_is_newer() {
+  for status in crate::header_evidence::with_newer_statuses(parsed()) {
+    for fields in [json!({"configuration":{"version":2}}), json!({})] {
+      let mut stream = header("vp9", &status, &fields);
+      matrix(&mut stream, 0, "bitstream");
+      stream["video"]["chroma_format_provenance"] = json!("bitstream");
+      for (sampling, possible) in [
+        ("chroma_420", false),
+        ("chroma_422", false),
+        ("chroma_444", true),
+        ("future", true),
+      ] {
+        stream["video"]["chroma_format"] = json!({"kind":sampling});
+        check(&stream, possible);
+        let mut depth = stream.clone();
+        components(&mut depth, &["luma"], 8);
+        check(&depth, false);
+        components(&mut depth, &["red"], 8);
+        check(&depth, possible);
+        depth["video"]["chroma_format_provenance"] = json!("declared");
+        check(&depth, true);
+        components(&mut depth, &["luma"], 8);
+        check(&depth, false);
+        matrix(&mut depth, 0, "declared");
+        depth["video"]["chroma_format_provenance"] = json!("bitstream");
+        check(&depth, true);
+      }
+    }
   }
 }

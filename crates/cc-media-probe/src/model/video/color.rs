@@ -76,9 +76,21 @@ form_record! {
     matrix_coefficients with matrix_coefficients_provenance,
     range with range_provenance,
   ];
+  check = ColorDescription::check_form;
 }
 
 impl ColorDescription {
+  /// H.273 Tables 2 to 4 assign code 2 to unspecified values. The raw header
+  /// retains that code, while the normalized description omits the component.
+  #[cfg(feature = "serde")]
+  fn check_form(&self) -> Result<(), &'static str> {
+    let codes = [self.primaries, self.transfer_characteristics, self.matrix_coefficients];
+    if codes.contains(&Some(super::constants::UNSPECIFIED_CODE_POINT)) {
+      return Err(super::constants::UNSPECIFIED_COLOR_MESSAGE);
+    }
+    Ok(())
+  }
+
   /// The color primaries, an ITU-T H.273 code point.
   #[must_use]
   pub fn primaries(&self) -> Option<u8> {

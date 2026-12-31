@@ -117,6 +117,16 @@ impl Vp9Values {
     self.color_space == Some(super::constants::RGB_COLOR_SPACE) && self.profile.is_some_and(|profile| profile & 1 == 0)
   }
 
+  /// Section 6.2.2 gives sRGB full range without a `color_range` bit. Forbidden
+  /// RGB signaling supplies no color information (field guide section 5.2).
+  pub(crate) fn full_range(&self) -> Option<bool> {
+    if self.color_space == Some(super::constants::RGB_COLOR_SPACE) {
+      (!self.forbidden_rgb()).then_some(true)
+    } else {
+      self.color_range
+    }
+  }
+
   /// Map the VP9 color space to H.273 only when it selects a specific matrix (field guide 5.2).
   /// The sync code implies BT.601 for profile 0 intra-only frames (VP9 sections 6.2 and 7.2.2).
   pub(crate) fn matrix(&self, implied: bool) -> Option<u8> {
@@ -134,7 +144,7 @@ impl Vp9Values {
   /// Frame sampling after an explicit color space or the implied color of a synchronized intra-only
   /// frame of profile 0 (sections 6.2 and 7.2). The error identifies forbidden 4:2:0 in an odd profile.
   pub(crate) fn chroma(&self, implied: bool) -> Result<Option<crate::model::ChromaFormat>, ()> {
-    use crate::model::{ChromaFormat, ChromaSubsampling};
+    use crate::model::ChromaFormat;
     let Some(space) = self.color_space else {
       return Ok(implied.then_some(ChromaFormat::Chroma420));
     };
@@ -142,18 +152,22 @@ impl Vp9Values {
     match self.profile.map(|profile| profile & 1) {
       Some(0) => Ok((!rgb).then_some(ChromaFormat::Chroma420)),
       Some(_) if rgb => Ok(Some(ChromaFormat::Chroma444)),
-      Some(_) => match self.subsampling_x.zip(self.subsampling_y) {
-        Some((true, true)) => Err(()),
-        Some((horizontal, vertical)) => {
-          let factor = |subsampled: bool| 1_u64 << u32::from(subsampled);
-          Ok(Some(
-            ChromaSubsampling::of_factors(factor(horizontal), factor(vertical)).shared(),
-          ))
-        }
-        None => Ok(None),
-      },
+      Some(_) => self
+        .subsampling_x
+        .zip(self.subsampling_y)
+        .map(Self::explicit_sampling)
+        .transpose(),
       None => Ok(None),
     }
+  }
+
+  /// Section 7.2.2 forbids setting both explicit sampling bits in profiles 1 and 3.
+  fn explicit_sampling((horizontal, vertical): (bool, bool)) -> Result<crate::model::ChromaFormat, ()> {
+    if horizontal && vertical {
+      return Err(());
+    }
+    let factor = |subsampled: bool| 1_u64 << u32::from(subsampled);
+    Ok(crate::model::ChromaSubsampling::of_factors(factor(horizontal), factor(vertical)).shared())
   }
 }
 
@@ -167,6 +181,44 @@ pub(in crate::details) struct Sampling {
 
 #[cfg(feature = "serde")]
 impl Vp9Details {
+  /// In profiles 1 and 3, at least one sampling bit must be clear (section 7.2.2).
+  /// This also covers a cut before `color_space`, since the sRGB branch implies
+  /// two clear bits. A forbidden pair supplies no format and leaves just the
+  /// profile constraint. A lone horizontal bit still constrains the configuration.
+  pub(in crate::details) fn permits_sampling(&self, claim: &crate::model::ChromaFormat) -> bool {
+    if self.profile().is_none_or(|profile| profile & 1 == 0)
+      || matches!(claim, crate::model::ChromaFormat::Unrecognized(_))
+    {
+      return true;
+    }
+    // A valid complete pair or sRGB already supplies the frame's own format.
+    let first = self.subsampling_x().filter(|_| self.subsampling_y().is_none());
+    [false, true].into_iter().any(|horizontal| {
+      first.is_none_or(|bit| bit == horizontal)
+        && [false, true]
+          .into_iter()
+          .any(|vertical| Vp9Values::explicit_sampling((horizontal, vertical)).as_ref() == Ok(claim))
+    })
+  }
+
+  /// Section 7.2.2 leaves the BT.2020 luminance mode to external signaling.
+  /// A reserved H.273 code is kept as stated and identifies no specific matrix.
+  pub(in crate::details) fn permits_matrix(&self, code: u8) -> bool {
+    self.color_space() != Some(super::constants::BT_2020_COLOR_SPACE)
+      || super::constants::BT_2020_MATRICES.contains(&code)
+      || !crate::model::ColorDescription::defined_matrix(code)
+  }
+
+  /// Only a missing frame range leaves the choice to the VP codec configuration box.
+  pub(in crate::details) fn full_range(&self) -> Option<bool> {
+    self.kept.values.full_range().or_else(|| {
+      self
+        .configuration()
+        .filter(|record| record.understood())
+        .and_then(VpCodecConfigurationDetails::video_full_range_flag)
+    })
+  }
+
   /// A profile 0 intra-only frame implies 4:2:0 after `frame_sync_code` (section 6.2).
   /// The code is not retained. Until `refresh_frame_flags` proves we passed it, a cut
   /// after the preceding field permits both the configured and the implied sampling.
@@ -197,12 +249,20 @@ impl Vp9Details {
     };
     // A cut frame can establish a depth before its color configuration (field guide sections 2 and 5.2).
     let profile = configuration.profile();
-    let configured_depth = configuration.bit_depth().filter(|&bits| vp9_depth(profile, bits));
-    let configured_chroma = configuration
-      .chroma_subsampling()
-      .filter(|&code| vp9_chroma(profile, configuration.matrix_coefficients(), code));
+    // Before ten_or_twelve_bit arrives, the configured value must still be a
+    // possible precision of the retained frame profile (VP9 section 6.2.2).
+    let configured_depth = configuration
+      .bit_depth()
+      .filter(|&bits| vp9_depth(profile, bits) && vp9_depth(values.profile, bits));
     fields.depth = fields.depth.or(configured_depth.map(u64::from));
-    fields.chroma = fields.chroma.or_else(|| configured_chroma.map(sampling));
+    // Establish the source before comparing even an unfamiliar normalized value.
+    fields.chroma = fields.chroma.or_else(|| {
+      configuration
+        .chroma_subsampling()
+        .filter(|&code| vp9_chroma(profile, configuration.matrix_coefficients(), code))
+        .map(sampling)
+        .filter(|format| self.permits_sampling(format))
+    });
     fields.matrix = fields.matrix.or_else(|| {
       configuration
         .matrix_coefficients()

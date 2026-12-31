@@ -122,6 +122,8 @@ mod h265_record;
 #[cfg(test)]
 mod h266;
 #[cfg(test)]
+mod header_evidence;
+#[cfg(test)]
 mod identities;
 #[cfg(test)]
 mod integer_widths;
@@ -147,6 +149,8 @@ mod model_checks;
 mod model_records;
 #[cfg(test)]
 mod motion_jpeg;
+#[cfg(test)]
+mod motion_jpeg_depths;
 #[cfg(test)]
 mod mpeg_audio;
 #[cfg(test)]
@@ -199,5 +203,7 @@ mod truehd;
 mod version_first;
 #[cfg(test)]
 mod vp;
+#[cfg(test)]
+mod vp_configuration;
 #[cfg(test)]
 mod wire_values;

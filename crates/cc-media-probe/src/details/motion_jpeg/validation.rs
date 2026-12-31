@@ -46,6 +46,9 @@ pub(super) fn shape(values: &MotionJpegValues, components: &[MotionJpegComponent
   if frame == Shape::Invalid || components.len() > count {
     return Shape::Invalid;
   }
+  if values.interchange_format_version.is_some() && values.field_polarity.is_some() {
+    return Shape::Invalid;
+  }
   match values.frame_marker {
     Some(marker) if marker == EXTENSION || EXTENSIONS.contains(&marker) => {
       return Shape::Future {
@@ -54,9 +57,6 @@ pub(super) fn shape(values: &MotionJpegValues, components: &[MotionJpegComponent
     }
     Some(marker) if marker != HIERARCHICAL_PROGRESSION && !FRAME_MARKERS.contains(&marker) => return Shape::Invalid,
     _ => {}
-  }
-  if values.interchange_format_version.is_some() && values.field_polarity.is_some() {
-    return Shape::Invalid;
   }
   let segments = values.interchange_format_version.is_some() || values.field_polarity.is_some();
   match frame {

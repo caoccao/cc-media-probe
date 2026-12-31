@@ -46,6 +46,9 @@ pub(crate) const EXTENDED: [u8; 2] = [0xc1, 0xc9];
 /// The SOF markers of the progressive DCT (Table B.1).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const PROGRESSIVE: [u8; 2] = [0xc2, 0xca];
+/// The largest Nf for a progressive DCT frame (ITU-T T.81 Table B.2).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(super) const MOST_PROGRESSIVE_COMPONENTS: u8 = 4;
 /// The SOF markers of the lossless process (Table B.1).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const LOSSLESS: [u8; 2] = [0xc3, 0xcb];
@@ -64,3 +67,9 @@ pub(crate) const LOSSLESS_PRECISIONS: std::ops::RangeInclusive<u8> = 2..=16;
 /// The sampling factors that Table B.2 allows.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const SAMPLING_FACTORS: std::ops::RangeInclusive<u8> = 1..=4;
+/// The precision of every JFIF component, regardless of the coding process (ITU-T T.871 section 6.1).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const JFIF_PRECISION: u8 = 8;
+/// The ordered Y, Cb and Cr components of a color image (ITU-T T.871 sections 6.2 and 10.1).
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) const COLOR_COMPONENTS: u8 = 3;

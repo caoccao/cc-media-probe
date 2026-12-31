@@ -31,6 +31,7 @@ use crate::codecs::video::color::described;
 use crate::codecs::video::constants::EIGHT_BITS;
 use crate::codecs::{CodecFinding, VideoHeader};
 use crate::details::vp_codec_configuration::VpCodecConfigurationValues;
+use crate::details::vp_codec_configuration::validation::vp8_matrix;
 use crate::input::Budget;
 use crate::model::{ChromaFormat, Level, Profile, UNSPECIFIED_CODE_POINT};
 
@@ -71,7 +72,8 @@ pub(crate) fn normalized(
   let code_points = [
     stated(values.color_primaries),
     stated(values.transfer_characteristics),
-    stated(matrix),
+    // Keep the original matrix for the chroma warning above. VP8's fixed sampling wins.
+    stated(matrix.filter(|&code| codec != VpCodec::Vp8 || vp8_matrix(code))),
   ];
   let color = described(code_points, values.video_full_range_flag, findings);
   let Some(budget) = budget else {

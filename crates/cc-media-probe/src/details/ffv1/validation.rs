@@ -110,7 +110,7 @@ pub(super) fn shape(values: &Ffv1Values) -> Shape {
 /// Whether the exact values of the details hold each chroma subsampling factor beyond the exact range, and only those:
 /// one value of the field `chroma_format.horizontal` or `chroma_format.vertical` of the stream, 2^exponent, whose input is
 /// the details' log2 field with that exponent (R24; the maintainer's choice at the review of revision 209 of plan Phase 4,
-/// task 7).
+/// task 7). Both axes belong to one stream. Its index is checked by the enclosing stream.
 #[cfg(feature = "serde")]
 pub(super) fn exact_factors(values: &Ffv1Values, exact: &[crate::details::ExactValue]) -> bool {
   use super::constants::{SUBSAMPLING_FIELDS, SUBSAMPLING_INPUTS};
@@ -118,6 +118,7 @@ pub(super) fn exact_factors(values: &Ffv1Values, exact: &[crate::details::ExactV
   use crate::utilities::Natural;
 
   let beyond = super::subsampling::beyond_factors(values);
+  let mut owner = None;
   SUBSAMPLING_FIELDS
     .iter()
     .zip(SUBSAMPLING_INPUTS)
@@ -127,7 +128,7 @@ pub(super) fn exact_factors(values: &Ffv1Values, exact: &[crate::details::ExactV
       match (exponent, kept.next(), kept.next()) {
         (None, None, _) => true,
         (Some(exponent), Some(value), None) => {
-          value.stream().is_some()
+          value.stream().is_some_and(|stream| *owner.get_or_insert(stream) == stream)
             && value.denominator().is_none()
             && Natural::matches_shifted(value.numerator(), 1, u64::from(exponent))
             && matches!(value.inputs(), [input] if input.name() == name && canonical::<u32>(input.value()) == Some(exponent))

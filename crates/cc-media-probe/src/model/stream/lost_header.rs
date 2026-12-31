@@ -38,26 +38,30 @@ impl Stream {
 
   /// A malformed prefix can keep its details even though none of its normalized fields survived.
   fn has_bitstream_fields(&self) -> bool {
-    self.header_given()
-      || self.codec().header_given()
-      || self.video().is_some_and(video_given)
+    self.header_given() || self.codec().header_given() || self.has_media_bitstream_fields()
+  }
+
+  /// Only the kind-specific records depend on the stream's classification. A damaged
+  /// declaration can still identify a codec and preserve its own header fields.
+  fn has_media_bitstream_fields(&self) -> bool {
+    self.video().is_some_and(video_given)
       || self.audio().is_some_and(HeaderGiven::header_given)
       || self.subtitle().is_some_and(HeaderGiven::header_given)
   }
 
-  /// Only intact syntax can supply a normalized bitstream value (API section 5.4). A future state or
-  /// identification leaves eligibility open. A storage refusal also rules out the details.
+  /// Only intact syntax can supply a normalized bitstream value (API section 5.4). With a newer
+  /// status, any such claim requires an eligible header for all precedence checks (JSON section 8).
+  /// Without a claim, exact evidence alone leaves eligibility open.
   pub(super) fn header_fields_fit(&self) -> bool {
     let status = self.header_status();
-    let eligible = matches!(
-      status.state(),
-      HeaderState::Parsed | HeaderState::PartiallyParsedByDesign | HeaderState::PartiallyParsedForLackOfBytes
-    );
     let newer = matches!(status.state(), HeaderState::Unrecognized(_))
       || matches!(status.identification(), Some(Identification::Unrecognized(_)));
-    if !eligible && !newer && self.has_bitstream_fields() {
-      return false;
-    }
+    let eligible = match status.state() {
+      HeaderState::Parsed | HeaderState::PartiallyParsedByDesign | HeaderState::PartiallyParsedForLackOfBytes => true,
+      _ if !self.has_bitstream_fields() => false,
+      _ if newer && !self.codec_details().is_some_and(CodecDetails::proves_malformed) => true,
+      _ => return false,
+    };
     // The order of known immersive kinds belongs to the normalized signal, even if the
     // header version or state is unfamiliar (JSON guide section 7.5).
     if (matches!(self.codec().codec(), Some(Codec::Ac4 | Codec::TrueHd))
@@ -75,23 +79,21 @@ impl Stream {
     self
       .codec_details()
       .is_none_or(|details| self.exact_fields_fit(details, eligible))
-      && self.codec_fields_fit(eligible)
+      && (!self.has_media_bitstream_fields() || self.codec_fields_fit(status.is_parsed() || newer))
   }
 
   /// Exact codec evidence retains its owner even when another source wins. A selected oversized FFV1 factor
   /// withholds the whole format, including where its exponent alone was kept (JSON guide sections 8 and 8.10).
   fn exact_fields_fit(&self, details: &CodecDetails, eligible: bool) -> bool {
-    let chroma = self.video().and_then(VideoInformation::chroma_format_provenance);
-    let excludes_chroma = chroma.is_some() && (eligible || matches!(chroma, Some(Provenance::Bitstream)));
+    let excludes_chroma = eligible && self.video().and_then(VideoInformation::chroma_format).is_some();
     if excludes_chroma && details.withholds_chroma_format() {
       return false;
     }
     details.exact_values().iter().all(|exact| {
       let conflicts = match exact.field() {
-        crate::details::pcm::constants::RATE_FIELD => self
-          .audio()
-          .and_then(|audio| audio.sample_rate_provenance())
-          .is_some_and(|origin| eligible || matches!(origin, Provenance::Bitstream)),
+        crate::details::pcm::constants::RATE_FIELD => {
+          eligible && self.audio().is_some_and(|audio| audio.sample_rate().is_some())
+        }
         crate::details::av1::constants::FRAME_RATE_FIELD => {
           matches!(
             self.video().and_then(VideoInformation::frame_rate_provenance),

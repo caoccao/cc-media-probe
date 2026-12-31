@@ -146,6 +146,19 @@ impl ExactValue {
     &self.inputs
   }
 
+  /// Use the same paths, including channel indices, when checking the source.
+  /// The form check has already verified the denominator for every known field.
+  #[cfg(feature = "serde")]
+  pub(super) fn has_known_field(&self) -> bool {
+    use super::constants::{INTEGER_FIELDS, RATIONAL_FIELDS};
+    let fields: &[&str] = if self.denominator.is_some() {
+      &RATIONAL_FIELDS
+    } else {
+      &INTEGER_FIELDS
+    };
+    lists(fields, self.field())
+  }
+
   /// Whether the parts are canonical decimal strings (`json-output.md` section 8): the numerator with a minus sign for
   /// a negative value, and a denominator of at least 1, since a computed rational has no machine width; a denominator
   /// exactly for a rational field and none for an integer field, while a field of a newer version takes either; and a

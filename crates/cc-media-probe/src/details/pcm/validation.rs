@@ -30,20 +30,14 @@ pub(super) fn shape(values: &PcmValues, extra: Option<&[u8]>, rate: Option<&Floa
   {
     return Shape::Invalid;
   }
-  let wave = wave(values, extra);
-  let sound = sound(values, rate);
-  let configuration = configuration(values);
-  if let Shape::Future { stopped } = sound {
-    return Shape::Future {
-      stopped: stopped && wave == Shape::Empty && configuration == Shape::Empty,
-    };
-  }
-  if let Shape::Future { stopped } = configuration {
-    return Shape::Future {
-      stopped: stopped && wave == Shape::Empty && sound == Shape::Empty,
-    };
-  }
-  match (wave, sound, configuration, values.data_format) {
+  // A new version can change its own layout only. Fields of either other
+  // representation still rule it out, even if they do not form a valid prefix.
+  match (
+    wave(values, extra),
+    sound(values, rate),
+    configuration(values),
+    values.data_format,
+  ) {
     (Shape::Empty, Shape::Empty, Shape::Empty, Some(_)) => Shape::Invalid,
     (shape, Shape::Empty, Shape::Empty, None)
     | (Shape::Empty, shape, Shape::Empty, Some(_))
@@ -61,7 +55,7 @@ fn configuration(values: &PcmValues) -> Shape {
   ];
   if values.configuration_version.is_some_and(|version| version != 0) {
     return Shape::Future {
-      stopped: values.data_format.is_some() && fields == [true, false, false, false],
+      stopped: fields == [true, false, false, false],
     };
   }
   if values.configuration_version.is_some() && !matches!(values.data_format, Some(INTEGER_ENTRY | FLOAT_ENTRY)) {
@@ -106,8 +100,7 @@ fn sound(values: &PcmValues, rate: Option<&FloatingPointValue>) -> Shape {
   ];
   if values.sound_version.is_some_and(|version| version > SECOND) {
     return Shape::Future {
-      stopped: values.data_format.is_some()
-        && common == [true, false, false]
+      stopped: common == [true, false, false]
         && !old.contains(&true)
         && !packets.contains(&true)
         && !new.contains(&true),

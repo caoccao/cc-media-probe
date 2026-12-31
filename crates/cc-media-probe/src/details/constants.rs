@@ -43,6 +43,10 @@ pub const EXACT_REDUCED_MESSAGE: &str = "an exact value is not reduced, or a par
 #[cfg(feature = "serde")]
 pub const EXACT_FIELD_MESSAGE: &str = "an exact value does not fit its field, or its normalized field holds it";
 
+/// The message of a field that has two exact values in one record (`json-output.md` section 8).
+#[cfg(feature = "serde")]
+pub const EXACT_TWICE_MESSAGE: &str = "a record gives two values beyond the exact range of one field";
+
 /// What stands between the members of a field's name (`json-output.md` section 8).
 #[cfg(feature = "serde")]
 pub const MEMBER_SEPARATOR: char = '.';
@@ -136,15 +140,6 @@ pub const INTEGER_FIELDS: [&str; 36] = [
   "content_light_level.maximum_frame_average",
   "chroma_format.horizontal",
   "chroma_format.vertical",
-  ASYMMETRIC_FACTORS[0],
-  ASYMMETRIC_FACTORS[1],
-  ASYMMETRIC_FACTORS[2],
-  ASYMMETRIC_FACTORS[3],
-];
-
-/// Component-specific factors of an unequal pair. FFV1 always uses the shared fields (JSON guide section 8).
-#[cfg(feature = "serde")]
-pub(super) const ASYMMETRIC_FACTORS: [&str; 4] = [
   "chroma_format.blue_difference.horizontal",
   "chroma_format.blue_difference.vertical",
   "chroma_format.red_difference.horizontal",

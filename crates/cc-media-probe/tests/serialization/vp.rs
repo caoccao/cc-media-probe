@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::{stream, with};
+use crate::mixed_headers::check;
 use crate::stream_records::reads_stream;
 
 /// A video stream of `codec` whose header has `status` and whose details have `members`.
@@ -65,6 +66,63 @@ pub(super) fn vp9_key_frame() -> Value {
     "color_space": 2, "color_range": false, "frame_width_minus_one": 351, "frame_height_minus_one": 287,
     "render_and_frame_size_different": false
   })
+}
+
+#[test]
+fn bitstream_primaries_and_transfer_need_their_own_configuration_fields() {
+  let mut record = configuration();
+  record["profile"] = json!(0);
+  record["bit_depth"] = json!(8);
+  for (codec, frame) in [("vp9", vp9_key_frame()), ("vp8", key_frame())] {
+    for (field, stored, code) in [
+      ("primaries", "color_primaries", 9),
+      ("transfer_characteristics", "transfer_characteristics", 16),
+    ] {
+      let origin = format!("{field}_provenance");
+      for state in crate::header_evidence::with_newer_statuses(parsed()) {
+        let mut stream = header(codec, &state, &frame);
+        stream["video"]["color"] = json!({field:code, (&origin):"bitstream"});
+        check(&stream, false);
+        stream["codec_details"]["configuration"] = json!({"version":2});
+        check(&stream, true);
+        stream["codec_details"]["configuration"] = record.clone();
+        check(&stream, true);
+        stream["video"]["color"][field] = json!(1);
+        check(&stream, false);
+        stream["codec_details"]["configuration"][stored] = json!(2);
+        check(&stream, false);
+        stream["video"]["color"][&origin] = json!("declared");
+        check(&stream, true);
+        stream["video"]["color"][&origin] = json!("bitstream");
+        stream["codec_details"]["configuration"][stored] = json!(255);
+        stream["video"]["color"][field] = json!(255);
+        check(&stream, true);
+        let mut boxed = header(codec, &state, &json!({"configuration":record}));
+        boxed["video"]["color"] = json!({field:code, (&origin):"bitstream"});
+        check(&boxed, true);
+        boxed["video"]["color"][field] = json!(1);
+        check(&boxed, false);
+      }
+    }
+  }
+}
+
+#[test]
+fn a_cut_configuration_can_supply_primaries_before_transfer() {
+  let prefix = without(
+    without(configuration(), "initialization_data_size"),
+    "matrix_coefficients",
+  );
+  let mut stream = header("vp9", &truncated(), &json!({"configuration":prefix}));
+  stream["video"]["color"] = json!({
+    "primaries":9, "primaries_provenance":"bitstream",
+    "transfer_characteristics":16, "transfer_characteristics_provenance":"bitstream"
+  });
+  check(&stream, true);
+  stream["codec_details"]["configuration"] = without(prefix, "transfer_characteristics");
+  check(&stream, false);
+  stream["video"]["color"]["transfer_characteristics_provenance"] = json!("declared");
+  check(&stream, true);
 }
 
 #[test]

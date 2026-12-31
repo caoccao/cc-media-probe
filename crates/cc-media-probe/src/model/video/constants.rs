@@ -133,6 +133,10 @@ pub const BIT_DEPTH_MESSAGE: &str = "a component's precision differs from the co
 #[cfg(feature = "serde")]
 pub const COMPONENT_DEPTH_MESSAGE: &str = "conflicting precisions for the same component";
 
+/// An unspecified H.273 component has no normalized value (field guide section 3.4).
+#[cfg(feature = "serde")]
+pub const UNSPECIFIED_COLOR_MESSAGE: &str = "an unspecified color component must be absent";
+
 /// The code point "Unspecified" of each table of ITU-T H.273 (07/2024), Tables 2 to 4: "Image characteristics are
 /// unknown or are determined by the application".
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]

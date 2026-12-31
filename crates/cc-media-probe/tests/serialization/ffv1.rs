@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::{report, with};
+use crate::mixed_headers::check;
 use crate::stream_records::reads_stream;
 use crate::vp::{header, malformed, without};
 
@@ -116,14 +117,43 @@ fn a_later_version_s_fields_and_a_set_count_that_stops_the_reader() {
   // A record's set count of 0 or past 8 ends it malformed at the count, as the reader stops there.
   for count in [0, 9] {
     let counted = with(record(), "quantization_table_set_count", json!(count));
-    let stopped = without(
-      without(without(counted.clone(), "error_correction"), "intra"),
-      "crc_parity",
-    );
+    let stopped = through_count(counted.clone());
     round_trip(&header("ffv1", &malformed(), &stopped));
     assert!(!reads(&parsed(), &counted), "{count}");
     assert!(!reads(&malformed(), &counted), "{count}");
     assert!(!reads(&truncated(), &stopped), "{count}");
+  }
+}
+
+fn through_count(fields: Value) -> Value {
+  without(without(without(fields, "error_correction"), "intra"), "crc_parity")
+}
+
+#[test]
+fn malformed_syntax_excludes_all_bitstream_fields_even_under_a_newer_status() {
+  for status in crate::header_evidence::with_newer_statuses(malformed()) {
+    for count in [0, 9] {
+      let fields = through_count(with(record(), "quantization_table_set_count", json!(count)));
+      let mut stream = header("ffv1", &status, &fields);
+      stream["video"]["bit_depth"] = json!({"common":8, "components":[]});
+      stream["video"]["bit_depth_provenance"] = json!("declared");
+      check(&stream, true);
+      stream["video"]["bit_depth_provenance"] = json!("bitstream");
+      check(&stream, false);
+      let mut intact = stream.clone();
+      intact["codec_details"]["quantization_table_set_count"] = json!(1);
+      check(&intact, status != malformed());
+      stream["video"]["bit_depth_provenance"] = json!("declared");
+      stream["bit_rate"] = json!({"numerator":48000, "denominator":1});
+      stream["bit_rate_provenance"] = json!("bitstream");
+      check(&stream, false);
+      stream["bit_rate_provenance"] = json!("declared");
+      stream["codec"]["level"] = json!({"code":"10","name":"1"});
+      stream["codec"]["level_provenance"] = json!("bitstream");
+      check(&stream, false);
+      stream["codec"]["level_provenance"] = json!("declared");
+      check(&stream, true);
+    }
   }
 }
 
@@ -182,31 +212,86 @@ fn a_subsampling_factor_beyond_the_exact_range_belongs_to_its_stream() {
   }
 }
 
+fn check_details(stream: &Value, accepted: bool) {
+  use cc_media_probe::details::{CodecDetails, Ffv1Details};
+  let details = &stream["codec_details"];
+  let generic = serde_json::from_value::<CodecDetails>(details.clone());
+  let specific = serde_json::from_value::<Ffv1Details>(details.clone());
+  assert_eq!((generic.is_ok(), specific.is_ok()), (accepted, accepted), "{details}");
+  if accepted {
+    let written = serde_json::to_value(generic.unwrap()).unwrap();
+    assert_eq!(&written, details);
+    assert_eq!(
+      serde_json::from_value::<Ffv1Details>(written).unwrap(),
+      specific.unwrap()
+    );
+  }
+}
+
+#[test]
+fn both_ffv1_factors_belong_to_one_stream_even_in_standalone_details() {
+  let mut fields = record();
+  let mut exact = Vec::new();
+  for axis in ["horizontal", "vertical"] {
+    let input = format!("log2_{axis}_chroma_subsample");
+    fields[&input] = json!(53);
+    exact.push(json!({
+      "field":format!("chroma_format.{axis}"), "owner":{"kind":"stream", "index":0, "chapter_path":[]}, "stream":0,
+      "numerator":"9007199254740992", "inputs":[{"name":input, "value":"53"}]
+    }));
+  }
+  for reverse in [false, true] {
+    let mut stream = header("ffv1", &parsed(), &fields);
+    if reverse {
+      exact.reverse();
+    }
+    stream["codec_details"]["exact_values"] = json!(exact);
+    check_details(&stream, true);
+    check(&stream, true);
+    for index in [0, 1] {
+      let factor = &mut stream["codec_details"]["exact_values"][index];
+      factor["owner"]["index"] = json!(1);
+      factor["stream"] = json!(1);
+      check_details(&stream, index == 1);
+      check(&stream, false);
+    }
+    stream["index"] = json!(1);
+    assert!(reads_stream(&stream));
+  }
+}
+
 #[test]
 fn two_quantities_of_one_stream_have_a_name_each() {
-  // The review of plan revision 322: the red and the green coordinate of one stream, 0.64 and 0.3 in double precision,
-  // both had the field `x_coordinate` and so one identity.
+  // FFV1 cannot supply the mastering display coordinates of revision 322. Use a newer
+  // writer's fields to exercise the detail list's identity check independently of the source.
   let owner = json!({"kind": "stream", "index": 0, "chapter_path": []});
   let coordinate = |field: &str, numerator: &str, denominator: &str| {
     json!({
       "field": field, "owner": owner, "stream": 0, "numerator": numerator, "denominator": denominator, "inputs": []
     })
   };
-  let reads = |second: &str| {
+  let reads = |display: &str, second: &str, accepted: bool| {
     let mut stream = header("ffv1", &parsed(), &record());
     stream["codec_details"]["exact_values"] = json!([
       coordinate(
-        "mastering_display.red.x_coordinate",
+        &format!("{display}.red.x_coordinate"),
         "5764607523034235",
         "9007199254740992"
       ),
-      coordinate(second, "5404319552844595", "18014398509481984"),
+      coordinate(
+        &format!("{display}.{second}.x_coordinate"),
+        "5404319552844595",
+        "18014398509481984"
+      ),
     ]);
+    check_details(&stream, accepted);
+    check(&stream, accepted);
     serde_json::from_value::<MediaReport>(with(report("1.0"), "streams", json!([stream])))
   };
-  let kept = reads("mastering_display.green.x_coordinate").unwrap();
+  assert!(reads("mastering_display", "green", false).is_err());
+  let kept = reads("future_display", "green", true).unwrap();
   assert_eq!(kept.streams()[0].codec_details().unwrap().exact_values().len(), 2);
-  assert!(reads("mastering_display.red.x_coordinate").is_err());
+  assert!(reads("future_display", "red", false).is_err());
 }
 
 #[test]
@@ -239,6 +324,28 @@ fn a_factor_past_ten_thousand_digits_withholds_the_chroma_format_too() {
     monochrome["video"]["chroma_format_provenance"] = json!("bitstream");
     round_trip(&monochrome);
     round_trip(&header("ffv1", &parsed(), &factor("colorspace_type", json!(1))));
+  }
+}
+
+#[test]
+fn one_eligible_header_supplies_the_depth_and_withholds_oversized_chroma() {
+  let fields = with(frame(), "log2_horizontal_chroma_subsample", json!(33_220));
+  for status in crate::header_evidence::with_newer_statuses(parsed()) {
+    let mut stream = header("ffv1", &status, &fields);
+    stream["video"]["bit_depth"] = json!({"common":10, "components":[]});
+    stream["video"]["bit_depth_provenance"] = json!("bitstream");
+    check(&stream, true);
+    stream["video"]["chroma_format"] = json!({"kind":"chroma_422"});
+    stream["video"]["chroma_format_provenance"] = json!("derived");
+    check(&stream, false);
+    stream["video"]["bit_depth_provenance"] = json!("declared");
+    check(&stream, status != parsed());
+    stream["video"]["embedded_alpha"] = json!(true);
+    check(&stream, false);
+    stream["video"] = without(stream["video"].take(), "embedded_alpha");
+    stream["codec"]["level"] = json!({"code":"10","name":"1"});
+    stream["codec"]["level_provenance"] = json!("bitstream");
+    check(&stream, false);
   }
 }
 
@@ -284,6 +391,26 @@ fn a_header_cut_between_its_factors_judges_the_first_alone() {
   }
   round_trip(&cut(33_220));
   assert!(!reads_stream(&with_chroma(cut(33_220))));
+}
+
+#[test]
+fn an_unfamiliar_chroma_value_still_needs_a_source() {
+  let early = json!({"version":3,"micro_version":4,"coder_type":1});
+  let vp9 = json!({
+    "profile":0,"show_existing_frame":false,"frame_type":0,"show_frame":true,"error_resilient_mode":false
+  });
+  for (codec, prefix, whole) in [("ffv1", early, record()), ("vp9", vp9, crate::vp::vp9_key_frame())] {
+    for (fields, status, supplied) in [(prefix, truncated(), false), (whole, parsed(), true)] {
+      for state in crate::header_evidence::with_newer_statuses(status) {
+        let mut stream = header(codec, &state, &fields);
+        stream["video"]["chroma_format"] = json!({"kind":"future_sampling"});
+        stream["video"]["chroma_format_provenance"] = json!("bitstream");
+        check(&stream, supplied);
+        stream["video"]["chroma_format_provenance"] = json!("declared");
+        check(&stream, true);
+      }
+    }
+  }
 }
 
 #[test]

@@ -48,9 +48,12 @@ pub(crate) const RGB_COLOR_SPACE: u8 = 7;
 pub(super) const COLOR_SPACE_MATRICES: &[(u8, u8)] = &[(1, 6), (2, 1), (3, 6), (4, 7), (7, 0)];
 /// `CS_BT_601`, which an intra-only frame of profile 0 implies without a color configuration.
 pub(super) const IMPLIED_COLOR_SPACE: u8 = 1;
-/// `CS_BT_2020` establishes a non-RGB model but leaves the matrix open (section 7.2.2).
+/// `CS_BT_2020` leaves the choice of luminance mode open (section 7.2.2).
 #[cfg(feature = "serde")]
 pub(in crate::details) const BT_2020_COLOR_SPACE: u8 = 5;
+/// The nonconstant and constant luminance matrices of BT.2020 (ITU-T H.273 Table 4).
+#[cfg(feature = "serde")]
+pub(super) const BT_2020_MATRICES: [u8; 2] = [9, 10];
 
 /// The bit depth of every VP8 stream (RFC 6386 section 2), of VP9's profiles 0 and 1 (VP9 section 7.2) and of AV1
 /// without `high_bitdepth` (AV1 specification, section 5.5.2).

@@ -22,6 +22,8 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::with;
+use crate::header_evidence::with_newer_statuses;
+use crate::mixed_headers::{check, components};
 use crate::stream_records::reads_stream;
 use crate::vp::{header, malformed, without};
 
@@ -32,7 +34,7 @@ fn component(identifier: &str, horizontal: u8, vertical: u8, selector: u8) -> Va
   })
 }
 
-fn image() -> Value {
+pub(super) fn image() -> Value {
   json!({
     "field_polarity": 0, "frame_marker": 192, "sample_precision": 8, "number_of_lines": 480, "samples_per_line": 640,
     "component_count": 3,
@@ -118,14 +120,304 @@ fn a_marker_reserved_for_extensions_keeps_the_fields_before_it() {
 }
 
 #[test]
+fn a_jpeg_application_marker_identifies_the_model_before_the_count() {
+  let prefix = json!({"frame_marker":192,"sample_precision":8,"components":[]});
+  let mut unknown = header("motion_jpeg", &truncated(), &prefix);
+  components(&mut unknown, &["red"], 8);
+  check(&unknown, true);
+  for (marker, value) in [("field_polarity", 0), ("interchange_format_version", 258)] {
+    let mut stream = unknown.clone();
+    stream["codec_details"][marker] = json!(value);
+    check(&stream, false);
+    components(&mut stream, &["luma", "chroma"], 8);
+    check(&stream, true);
+    stream["codec_details"]["number_of_lines"] = json!(480);
+    stream["codec_details"]["samples_per_line"] = json!(640);
+    stream["codec_details"]["component_count"] = json!(1);
+    components(&mut stream, &["chroma"], 8);
+    check(&stream, false);
+    components(&mut stream, &["luma"], 8);
+    check(&stream, true);
+  }
+}
+
+#[test]
+fn a_newer_frame_keeps_the_color_model_from_the_application_marker() {
+  for status in with_newer_statuses(parsed()) {
+    let fields = json!({"frame_marker":247,"sample_precision":8,"components":[]});
+    let mut stream = header("motion_jpeg", &status, &fields);
+    components(&mut stream, &["red"], 8);
+    check(&stream, true);
+    for (marker, value) in [("field_polarity", 0), ("interchange_format_version", 258)] {
+      let mut marked = stream.clone();
+      marked["codec_details"][marker] = json!(value);
+      check(&marked, false);
+      let mut earlier = marked.clone();
+      earlier["codec_details"] = without(earlier["codec_details"].take(), "sample_precision");
+      check(&earlier, false);
+      components(&mut earlier, &["luma"], 12);
+      check(&earlier, marker == "field_polarity");
+      marked["video"]["bit_depth_provenance"] = json!("declared");
+      check(&marked, true);
+      components(&mut marked, &["luma"], 12);
+      check(&marked, false);
+      for name in ["luma", "chroma", "future_component"] {
+        components(&mut marked, &[name], 8);
+        check(&marked, true);
+      }
+      marked["codec_details"]["number_of_lines"] = json!(480);
+      marked["codec_details"]["samples_per_line"] = json!(640);
+      marked["codec_details"]["component_count"] = json!(1);
+      components(&mut marked, &["chroma"], 8);
+      check(&marked, false);
+      components(&mut marked, &["luma"], 8);
+      check(&marked, true);
+    }
+  }
+}
+
+#[test]
+fn a_newer_frame_cannot_have_two_initial_application_markers() {
+  let fields = with(image(), "frame_marker", json!(247));
+  for status in with_newer_statuses(parsed()) {
+    check(&header("motion_jpeg", &status, &fields), true);
+    let both = with(fields.clone(), "interchange_format_version", json!(258));
+    check(&header("motion_jpeg", &status, &both), false);
+  }
+}
+
+#[test]
+fn a_newer_frame_keeps_the_component_count_before_any_factors_arrive() {
+  for status in with_newer_statuses(parsed()) {
+    let mut fields = with(without(image(), "field_polarity"), "frame_marker", json!(247));
+    fields["components"] = json!([]);
+    for (marker, value) in [("interchange_format_version", 258), ("field_polarity", 0)] {
+      for count in [1, 3] {
+        let mut stream = header("motion_jpeg", &status, &fields);
+        stream["codec_details"][marker] = json!(value);
+        stream["codec_details"]["component_count"] = json!(count);
+        for kind in ["chroma_420", "monochrome", "future_sampling"] {
+          stream["video"]["chroma_format"] = json!({"kind":kind});
+          stream["video"]["chroma_format_provenance"] = json!("bitstream");
+          check(
+            &stream,
+            kind == "future_sampling" || (kind == "monochrome") == (count == 1),
+          );
+          stream["video"]["chroma_format_provenance"] = json!("declared");
+          check(&stream, true);
+        }
+      }
+    }
+  }
+}
+
+fn asymmetric(blue: (u8, u8), red: (u8, u8)) -> Value {
+  json!({"kind":"asymmetric", "asymmetric":{
+    "blue_difference":{"horizontal":blue.0,"vertical":blue.1},
+    "red_difference":{"horizontal":red.0,"vertical":red.1}
+  }})
+}
+
+#[test]
+fn an_unread_luma_grid_must_fit_both_chroma_planes() {
+  let mut fields = with(without(image(), "field_polarity"), "frame_marker", json!(247));
+  fields["components"] = json!([]);
+  for status in with_newer_statuses(truncated()) {
+    for (marker, value) in [("interchange_format_version", 258), ("field_polarity", 0)] {
+      let mut stream = header("motion_jpeg", &status, &fields);
+      stream["codec_details"][marker] = json!(value);
+      for (claim, fits) in [
+        (json!({"kind":"other","other":{"horizontal":5,"vertical":1}}), false),
+        (json!({"kind":"other","other":{"horizontal":3,"vertical":4}}), true),
+        (asymmetric((2, 1), (3, 1)), false),
+        (asymmetric((1, 3), (1, 2)), false),
+        (asymmetric((4, 1), (2, 3)), true),
+        (asymmetric((1, 3), (2, 1)), true),
+      ] {
+        stream["video"]["chroma_format"] = claim;
+        stream["video"]["chroma_format_provenance"] = json!("bitstream");
+        check(&stream, fits);
+        let mut earlier = stream.clone();
+        earlier["codec_details"] = without(earlier["codec_details"].take(), "component_count");
+        check(&earlier, fits);
+        stream["video"]["chroma_format_provenance"] = json!("declared");
+        check(&stream, true);
+      }
+    }
+  }
+}
+
+#[test]
+fn known_color_components_leave_no_plane_for_embedded_alpha() {
+  for (marker, value) in [("interchange_format_version", 258), ("field_polarity", 0)] {
+    for (count, kind) in [(1, "monochrome"), (3, "chroma_422")] {
+      let mut fields = with(without(image(), "field_polarity"), "frame_marker", json!(247));
+      fields[marker] = json!(value);
+      fields["component_count"] = json!(count);
+      for kept in [count, 0] {
+        fields["components"].as_array_mut().unwrap().truncate(kept);
+        for status in with_newer_statuses(if kept == count { parsed() } else { truncated() }) {
+          let mut stream = header("motion_jpeg", &status, &fields);
+          stream["video"]["chroma_format"] = json!({"kind":kind});
+          stream["video"]["chroma_format_provenance"] = json!("bitstream");
+          stream["video"]["supplemental_alpha"] = json!(true);
+          check(&stream, true);
+          let mut depth = stream.clone();
+          components(&mut depth, &["alpha"], 8);
+          check(&depth, false);
+          depth["video"]["bit_depth_provenance"] = json!("declared");
+          check(&depth, true);
+          stream["video"]["embedded_alpha"] = json!(true);
+          check(&stream, false);
+          stream["video"]["embedded_alpha"] = json!(false);
+          check(&stream, true);
+        }
+      }
+    }
+  }
+}
+
+#[test]
+fn bitstream_sampling_accounts_for_the_planes_before_the_count_arrives() {
+  for (marker, value) in [("interchange_format_version", 258), ("field_polarity", 0)] {
+    for status in with_newer_statuses(truncated()) {
+      for kind in ["monochrome", "chroma_422"] {
+        let fields = json!({marker:value, "frame_marker":247,"sample_precision":8,"components":[]});
+        let mut stream = header("motion_jpeg", &status, &fields);
+        stream["video"]["chroma_format"] = json!({"kind":kind});
+        stream["video"]["chroma_format_provenance"] = json!("bitstream");
+        stream["video"]["supplemental_alpha"] = json!(true);
+        check(&stream, true);
+        let mut signaled = stream.clone();
+        signaled["video"]["embedded_alpha"] = json!(true);
+        check(&signaled, false);
+        signaled["video"]["chroma_format_provenance"] = json!("declared");
+        // JFIF alone already assigns every possible plane, even with no bitstream sampling.
+        check(&signaled, marker == "field_polarity");
+        components(&mut stream, &["alpha"], 8);
+        check(&stream, false);
+        stream["video"]["chroma_format"] = json!({"kind":"future_sampling"});
+        check(&stream, marker == "field_polarity");
+      }
+    }
+  }
+}
+
+#[test]
+fn a_jpeg_frame_has_one_precision_even_before_the_precision_byte() {
+  for (marker, value) in [("interchange_format_version", 258), ("field_polarity", 0)] {
+    let fields = json!({marker:value,"frame_marker":247,"components":[]});
+    for status in with_newer_statuses(truncated()) {
+      let mut stream = header("motion_jpeg", &status, &fields);
+      stream["video"]["chroma_format"] = json!({"kind":"chroma_422"});
+      stream["video"]["chroma_format_provenance"] = json!("bitstream");
+      for depth in [8, 12] {
+        components(&mut stream, &["luma", "chroma"], depth);
+        check(&stream, marker == "field_polarity" || depth == 8);
+      }
+      stream["video"]["bit_depth"]["components"][0]["bits"] = json!(8);
+      check(&stream, false);
+      stream["video"]["bit_depth_provenance"] = json!("declared");
+      check(&stream, true);
+      stream["video"]["bit_depth_provenance"] = json!("bitstream");
+      stream["video"]["bit_depth"] = json!({"common":256,"components":[]});
+      check(&stream, false);
+    }
+  }
+}
+
+#[test]
+fn implied_motion_jpeg_counts_limit_depths_even_before_precision() {
+  for precision in [false, true] {
+    let mut fields = json!({"interchange_format_version":258,"frame_marker":247,"components":[]});
+    if precision {
+      fields["sample_precision"] = json!(8);
+    }
+    let mut stream = header("motion_jpeg", &truncated(), &fields);
+    stream["video"]["chroma_format_provenance"] = json!("bitstream");
+    stream["video"]["chroma_format"] = json!({"kind":"monochrome"});
+    components(&mut stream, &["luma"], 8);
+    check(&stream, true);
+    components(&mut stream, &["luma", "future_component"], 8);
+    check(&stream, false);
+    stream["video"]["chroma_format"] = json!({"kind":"chroma_422"});
+    check(&stream, true);
+    components(
+      &mut stream,
+      &["luma", "chroma", "future_component", "another_component"],
+      8,
+    );
+    check(&stream, false);
+    stream["video"]["bit_depth_provenance"] = json!("declared");
+    check(&stream, true);
+  }
+}
+
+#[test]
+fn each_retained_jpeg_component_constrains_the_bitstream_sampling() {
+  let mut fields = with(without(image(), "field_polarity"), "frame_marker", json!(247));
+  fields["interchange_format_version"] = json!(258);
+  for kept in [2, 1, 3] {
+    for status in with_newer_statuses(if kept == 3 { parsed() } else { truncated() }) {
+      let mut stream = header("motion_jpeg", &status, &fields);
+      stream["codec_details"]["components"]
+        .as_array_mut()
+        .unwrap()
+        .truncate(kept);
+      for (format, allowed) in [
+        (json!({"kind":"chroma_444"}), kept == 1),
+        (json!({"kind":"chroma_422"}), true),
+        (json!({"kind":"chroma_420"}), false),
+        (json!({"kind":"chroma_411"}), false),
+        (asymmetric((2, 1), (1, 1)), kept < 3),
+        (asymmetric((1, 1), (2, 1)), kept == 1),
+        (asymmetric((2, 1), (4, 1)), false),
+      ] {
+        stream["video"]["chroma_format"] = format;
+        stream["video"]["chroma_format_provenance"] = json!("bitstream");
+        check(&stream, allowed);
+      }
+      stream["codec_details"]["frame_marker"] = json!(192);
+      stream["video"]["chroma_format"] = json!({"kind":"chroma_422"});
+      check(&stream, kept == 3);
+    }
+  }
+}
+
+#[test]
+fn a_newer_frame_must_admit_the_claimed_vertical_ratios() {
+  let mut fields = with(image(), "frame_marker", json!(247));
+  fields["components"] = json!([component("1", 1, 2, 0), component("2", 1, 1, 1)]);
+  let mut stream = header("motion_jpeg", &parsed(), &fields);
+  stream["video"]["chroma_format_provenance"] = json!("bitstream");
+  stream["video"]["chroma_format"] = json!({"kind":"other","other":{"horizontal":1,"vertical":2}});
+  check(&stream, true);
+  for (name, value) in [
+    ("identifier", json!("1")),
+    ("vertical_sampling_factor", json!(0)),
+    ("vertical_sampling_factor", json!(2)),
+    ("vertical_sampling_factor", json!(3)),
+  ] {
+    let mut wrong = stream.clone();
+    wrong["codec_details"]["components"][1][name] = value;
+    check(&wrong, false);
+  }
+  stream["codec_details"]["components"][0]["vertical_sampling_factor"] = json!(0);
+  check(&stream, false);
+  stream["codec_details"]["components"]
+    .as_array_mut()
+    .unwrap()
+    .push(component("3", 1, 1, 1));
+  check(&stream, false);
+}
+
+#[test]
 fn the_two_planes_must_match_their_own_retained_components() {
   let mut fields = image();
   fields["components"][0]["horizontal_sampling_factor"] = json!(4);
   fields["components"][2]["horizontal_sampling_factor"] = json!(2);
   let mut video = header("motion_jpeg", &parsed(), &fields);
-  video["video"]["chroma_format"] = json!({"kind":"asymmetric", "asymmetric":{
-    "blue_difference":{"horizontal":4,"vertical":1},"red_difference":{"horizontal":2,"vertical":1}
-  }});
+  video["video"]["chroma_format"] = asymmetric((4, 1), (2, 1));
   video["video"]["chroma_format_provenance"] = json!("bitstream");
   video["video"]["bit_depth"] = json!({"common":8,"components":[]});
   video["video"]["bit_depth_provenance"] = json!("bitstream");
@@ -135,33 +427,4 @@ fn the_two_planes_must_match_their_own_retained_components() {
   assert!(!reads_stream(&changed));
   video["codec_details"]["components"].as_array_mut().unwrap().swap(1, 2);
   assert!(!reads_stream(&video));
-}
-
-#[test]
-fn the_frame_limits_component_depths_even_without_a_color_model() {
-  let mut fields = without(image(), "field_polarity");
-  let mut stream = header("motion_jpeg", &parsed(), &fields);
-  stream["video"]["bit_depth_provenance"] = json!("bitstream");
-  let depths = json!([
-    {"component":"red","bits":8}, {"component":"green","bits":8}, {"component":"blue","bits":8}
-  ]);
-  stream["video"]["bit_depth"] = json!({"components":depths});
-  round_trip(&stream);
-  for count in [2, 1] {
-    fields["component_count"] = json!(count);
-    fields["components"].as_array_mut().unwrap().truncate(count);
-    stream["codec_details"] = header("motion_jpeg", &parsed(), &fields)["codec_details"].take();
-    stream["video"]["bit_depth"]["components"] = depths.clone();
-    assert!(!reads_stream(&stream));
-    stream["video"]["bit_depth"]["components"]
-      .as_array_mut()
-      .unwrap()
-      .truncate(count);
-    round_trip(&stream);
-  }
-  stream["video"]["bit_depth"]["components"][0]["component"] = json!("future_component");
-  round_trip(&stream);
-  stream["video"]["bit_depth_provenance"] = json!("declared");
-  stream["video"]["bit_depth"]["components"] = depths;
-  round_trip(&stream);
 }

@@ -15,13 +15,11 @@
 * limitations under the License.
 */
 
-//! ITU-T T.81, sections B.2.2 and B.3.2, and OpenDML section 7.0: the values of a JPEG frame header that the mapping of
-//! a Motion JPEG image gives meaning to, and its findings.
+//! Motion JPEG values and findings from ITU-T T.81 sections B.2.2 and B.3.2,
+//! ITU-T T.871 sections 6.1 and 10.1 and OpenDML section 7.0.
 
 use crate::codecs::CodecFinding;
 
-/// The most components of a progressive frame (Table B.2).
-pub(super) const MOST_PROGRESSIVE_COMPONENTS: u8 = 4;
 /// The largest quantization table destination of the DCT processes, baseline among them, of "up to four quantization
 /// table destinations"; the lossless process and a DHP segment allow 0 alone (Table B.2; sections B.3.2 and F.2.1.4).
 pub(super) const LARGEST_TABLE: u8 = 3;
@@ -31,10 +29,18 @@ pub(super) const WHOLE_FRAME: u8 = 0;
 /// The largest OpenDML polarity, 0x02 for the second field (section 7.0).
 pub(super) const LARGEST_POLARITY: u8 = 2;
 
+const SAMPLE_PRECISION_CODE: &str = "motion_jpeg.sample_precision";
+const COMPONENT_COUNT_CODE: &str = "motion_jpeg.component_count";
+
 /// A sample precision that the frame's coding process does not allow (Table B.2).
 pub(super) const SAMPLE_PRECISION: CodecFinding = CodecFinding::Warning(
-  "motion_jpeg.sample_precision",
+  SAMPLE_PRECISION_CODE,
   "the JPEG frame's sample precision P is not one that its coding process allows, so it gives no bit depth",
+);
+/// A precision other than eight in a JFIF image (T.871 section 6.1).
+pub(super) const JFIF_SAMPLE_PRECISION: CodecFinding = CodecFinding::Warning(
+  SAMPLE_PRECISION_CODE,
+  "JFIF requires eight bits per component, so the frame's sample precision P gives no bit depth",
 );
 /// A frame of 0 samples per line, which Table B.2 does not allow.
 pub(super) const SAMPLES_PER_LINE: CodecFinding = CodecFinding::Warning(
@@ -43,8 +49,13 @@ pub(super) const SAMPLES_PER_LINE: CodecFinding = CodecFinding::Warning(
 );
 /// A frame of no component, or a progressive frame of more than 4 (Table B.2).
 pub(super) const COMPONENT_COUNT: CodecFinding = CodecFinding::Warning(
-  "motion_jpeg.component_count",
+  COMPONENT_COUNT_CODE,
   "the JPEG frame's component count Nf is not one that its coding process allows, so it gives no chroma format",
+);
+/// A JFIF frame with a count other than one or three (T.871 section 10.1).
+pub(super) const JFIF_COMPONENT_COUNT: CodecFinding = CodecFinding::Warning(
+  COMPONENT_COUNT_CODE,
+  "JFIF requires one or three components, so the frame's component count Nf gives no chroma format",
 );
 /// A sampling factor outside 1 to 4 (Table B.2).
 pub(super) const SAMPLING_FACTOR: CodecFinding = CodecFinding::Warning(

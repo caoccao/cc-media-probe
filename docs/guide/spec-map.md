@@ -334,7 +334,7 @@ flowchart TD
 | `codecs/video/h266/unit.rs` | `itu-t-h-266` |
 | `codecs/video/h266/usability.rs` | `itu-t-h-266`, `itu-t-h-274` |
 | `codecs/video/h266/walk.rs` | `itu-t-h-266` |
-| `codecs/video/motion_jpeg/constants.rs` | `itu-t-t-81`, `opendml-avi-1-02` |
+| `codecs/video/motion_jpeg/constants.rs` | `itu-t-t-81`, `itu-t-t-871`, `opendml-avi-1-02` |
 | `codecs/video/motion_jpeg/details.rs` | `itu-t-t-81` |
 | `codecs/video/motion_jpeg/map.rs` | `itu-t-t-81`, `itu-t-t-871`, `opendml-avi-1-02` |
 | `codecs/video/mpeg_video/constants.rs` | `iso-iec-11172-2.md`, `itu-t-h-262`, `nthu-cs6570-compression` |
@@ -558,7 +558,7 @@ Each specification that a module follows, with those modules, the inverse of sec
 | `itu-t-h-273` | `codecs/video/color.rs`, `codecs/video/constants.rs`, `codecs/video/h264/normalized.rs`, `codecs/video/mpeg_video/map.rs`, `codecs/video/parameter_sets/normalized.rs`, `codecs/video/prores/map.rs` |
 | `itu-t-h-274` | `codecs/video/h266/constants/findings.rs`, `codecs/video/h266/normalized.rs`, `codecs/video/h266/usability.rs`, `codecs/video/parameter_sets/constants.rs`, `codecs/video/parameter_sets/message.rs`, `codecs/video/parameter_sets/normalized.rs` |
 | `itu-t-t-81` | `codecs/image/constants.rs`, `codecs/image/parser.rs`, `codecs/jpeg/constants.rs`, `codecs/jpeg/header.rs`, `codecs/jpeg/reader.rs`, `codecs/video/motion_jpeg/constants.rs`, `codecs/video/motion_jpeg/details.rs`, `codecs/video/motion_jpeg/map.rs` |
-| `itu-t-t-871` | `codecs/jpeg/constants.rs`, `codecs/jpeg/reader.rs`, `codecs/video/motion_jpeg/map.rs` |
+| `itu-t-t-871` | `codecs/jpeg/constants.rs`, `codecs/jpeg/reader.rs`, `codecs/video/motion_jpeg/constants.rs`, `codecs/video/motion_jpeg/map.rs` |
 | `jpo-jp-5339002` | `detect/constants/segments.rs`, `detect/inventory.rs`, `detect/rules/segments.rs` |
 | `kotus-ssa-v4-plus` | `detect/constants/text.rs`, `detect/inventory.rs`, `detect/rules/text/first_line.rs` |
 | `loc-aac-adif` | `detect/inventory.rs` |

@@ -392,7 +392,10 @@ fn a_frame_rate_beyond_the_exact_range_has_its_exact_value() {
   }]);
   let mut kept = header(&parsed(), &beyond);
   kept["codec_details"]["exact_values"] = exact.clone();
-  round_trip(&kept);
+  crate::mixed_headers::check(&kept, true);
+  let mut unrelated = crate::vp::header("vp9", &parsed(), &crate::vp::vp9_key_frame());
+  unrelated["codec_details"]["exact_values"] = exact.clone();
+  crate::mixed_headers::check(&unrelated, false);
   // The codec rate is ineligible for normalization, while container timing still takes precedence.
   let with_rate = |mut stream: Value| {
     stream["video"]["frame_rate"] = json!({ "numerator": 30000, "denominator": 1001 });

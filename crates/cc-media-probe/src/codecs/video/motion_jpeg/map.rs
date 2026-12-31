@@ -21,12 +21,12 @@
 //! the image's size stays in the details. The precision is the bit depth, and the sampling factors give the chroma
 //! format where the components' roles are established: by the JFIF segment, whose one component is Y and whose three
 //! are Y, Cb and Cr (ITU-T T.871 section 6.2), or by the OpenDML segment, whose images "will use YCbCr encoding"
-//! (OpenDML section 7.0). A value that the frame's coding process does not allow gives no field that it would give,
-//! with a warning that names it.
+//! (OpenDML section 7.0). JFIF limits the count and precision as well (ITU-T T.871 sections 6.1 and 10.1).
+//! A forbidden value gives a warning and no normalized value for that field.
 
 use super::constants::{
-  COMPONENT_COUNT, COMPONENT_IDENTIFIER, FIELD_POLARITY, LARGEST_POLARITY, LARGEST_TABLE, MOST_PROGRESSIVE_COMPONENTS,
-  QUANTIZATION_TABLE, SAMPLE_PRECISION, SAMPLES_PER_LINE, SAMPLING_FACTOR, WHOLE_FRAME,
+  COMPONENT_COUNT, COMPONENT_IDENTIFIER, FIELD_POLARITY, LARGEST_POLARITY, LARGEST_TABLE, QUANTIZATION_TABLE,
+  SAMPLE_PRECISION, SAMPLES_PER_LINE, SAMPLING_FACTOR, WHOLE_FRAME,
 };
 use crate::Limit;
 use crate::codecs::jpeg::{COMPONENT_LENGTH, Components, JpegHeader};
@@ -52,10 +52,15 @@ fn image(header: &JpegHeader, findings: &mut Vec<CodecFinding>, kept: bool) -> V
     return VideoHeader::default();
   };
   let process = process(marker);
+  let jfif = values.interchange_format_version.is_some();
   let bit_depth = values.sample_precision.and_then(|precision| {
-    let depth = process.depth(precision);
+    let depth = process.depth(precision, jfif);
     if depth.is_none() {
-      findings.push(SAMPLE_PRECISION);
+      findings.push(if jfif {
+        super::constants::JFIF_SAMPLE_PRECISION
+      } else {
+        SAMPLE_PRECISION
+      });
     }
     depth
   });
@@ -74,8 +79,14 @@ fn image(header: &JpegHeader, findings: &mut Vec<CodecFinding>, kept: bool) -> V
     .zip(values.number_of_lines)
     .filter(|&(width, height)| whole && width != 0 && height != 0)
     .and_then(|(width, height)| Size::new(u64::from(width), u64::from(height)));
-  let chroma_format = chroma(values.component_count, header.components.read(), process, findings)
-    .filter(|_| values.interchange_format_version.is_some() || values.field_polarity.is_some());
+  let chroma_format = chroma(
+    values.component_count,
+    header.components.read(),
+    process,
+    jfif,
+    findings,
+  )
+  .filter(|_| jfif || values.field_polarity.is_some());
   if !kept {
     return VideoHeader::default();
   }
@@ -97,12 +108,17 @@ fn chroma(
   count: Option<u8>,
   components: &[[u8; COMPONENT_LENGTH]],
   process: Process,
+  jfif: bool,
   findings: &mut Vec<CodecFinding>,
 ) -> Option<ChromaFormat> {
   let count = count?;
   let mut allowed = true;
-  if count == 0 || (process == Process::Progressive && count > MOST_PROGRESSIVE_COMPONENTS) {
-    findings.push(COMPONENT_COUNT);
+  if !process.permits_count(count, jfif) {
+    findings.push(if jfif {
+      super::constants::JFIF_COMPONENT_COUNT
+    } else {
+      COMPONENT_COUNT
+    });
     allowed = false;
   }
   let factors = |&[_, factors, _]: &[u8; COMPONENT_LENGTH]| Components::factors(factors);
@@ -139,5 +155,43 @@ fn chroma(
     [_] => Some(ChromaFormat::Monochrome),
     [luma, blue, red] => from_components(factors(luma), factors(blue), factors(red)),
     _ => None,
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use crate::codecs::reading::read;
+  use crate::codecs::video::motion_jpeg::{Format, MotionJpegHeader};
+  use crate::details::CodecDetails;
+
+  #[test]
+  fn jfif_limits_a_progressive_frame_even_when_the_process_allows_more() {
+    // T.871 section 10.1, JFIF 1.02 followed by SOF2 with one to four components.
+    for (precision, count, warning) in [
+      (8, 1, None),
+      (8, 3, None),
+      (12, 3, Some("motion_jpeg.sample_precision")),
+      (8, 2, Some("motion_jpeg.component_count")),
+      (8, 4, Some("motion_jpeg.component_count")),
+    ] {
+      let mut image = vec![0xff, 0xd8, 0xff, 0xe0, 0, 16];
+      image.extend(b"JFIF\0");
+      image.extend([1, 2, 0, 0, 1, 0, 1, 0, 0]);
+      image.extend([0xff, 0xc2, 0, 8 + count * 3, precision, 0, 16, 0, 16, count]);
+      for identifier in 1..=count {
+        image.extend([identifier, 0x11, 0]);
+      }
+      image.extend([0xff, 0xd9]);
+      let (_, mapped) = read::<MotionJpegHeader>(Format::Image, &image);
+      let CodecDetails::MotionJpeg(header) = &mapped.details else {
+        panic!("expected Motion JPEG");
+      };
+      assert_eq!(header.sample_precision(), Some(precision));
+      assert_eq!(header.component_count(), Some(count));
+      assert_eq!(mapped.video.bit_depth, (precision == 8).then_some(8));
+      assert_eq!(mapped.video.chroma_format.is_some(), matches!(count, 1 | 3));
+      let codes = mapped.findings.iter().map(|finding| finding.description().1);
+      assert!(codes.eq(warning));
+    }
   }
 }

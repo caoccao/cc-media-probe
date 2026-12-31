@@ -85,10 +85,6 @@ pub const UNOPENED_COMPANION_MESSAGE: &str =
 #[cfg(feature = "serde")]
 pub const EXACT_BESIDE_FIELD_MESSAGE: &str = "a report's field stands beside its value beyond the exact range";
 
-/// The message of a field that has two exact values in one record (`json-output.md` section 8).
-#[cfg(feature = "serde")]
-pub const EXACT_TWICE_MESSAGE: &str = "a record gives two values beyond the exact range of one field";
-
 /// The field guide's name of `MediaReport::size()` (`docs/guide/fields.md` section 3).
 #[cfg(feature = "serde")]
 pub const SIZE_FIELD: &str = "size";

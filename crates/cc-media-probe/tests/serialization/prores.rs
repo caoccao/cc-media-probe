@@ -132,6 +132,27 @@ fn a_later_version_keeps_the_fields_through_it() {
 }
 
 #[test]
+fn unfamiliar_scan_and_order_each_need_a_source() {
+  for (fields, scan, order) in [
+    (through(6), false, false),
+    (through(7), true, false),
+    (with(through(7), "interlace_mode", json!(1)), true, true),
+  ] {
+    for state in crate::header_evidence::with_newer_statuses(truncated()) {
+      for (field, supplied) in [("scan_type", scan), ("field_order", order)] {
+        let mut stream = header("prores", &state, &fields);
+        let origin = format!("{field}_provenance");
+        stream["video"][field] = json!("future_value");
+        stream["video"][&origin] = json!("bitstream");
+        crate::mixed_headers::check(&stream, supplied);
+        stream["video"][&origin] = json!("declared");
+        crate::mixed_headers::check(&stream, true);
+      }
+    }
+  }
+}
+
+#[test]
 fn the_frame_supports_a_field_order_independently_of_the_declared_scan() {
   let mut video = header("prores", &parsed(), &with(frame(), "interlace_mode", json!(1)));
   video["video"]["scan_type"] = json!("interlaced");

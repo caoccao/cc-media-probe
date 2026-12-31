@@ -28,8 +28,7 @@ use super::constants::{
 };
 use super::flac_details::{FlacDetails, KeptDetails};
 use super::values::FlacValues;
-use crate::completeness::{HeaderState, HeaderStatus, Identification};
-use crate::details::{DetailLists, DetailsKind, read_value_once, write_value};
+use crate::details::{DetailLists, DetailsKind, Shape, read_value_once, write_value};
 use crate::form::Member;
 
 impl DetailsKind for FlacDetails {
@@ -135,28 +134,27 @@ impl DetailsKind for FlacDetails {
 }
 
 impl FlacDetails {
-  /// Whether the details may stand beside a header of `status`, as a FLAC header gives them, as the second review of
-  /// plan Phase 4, task 1, asked and the maintainer chose on 2026-12-10: the identification `unsupported_version` with
-  /// a configuration of another version and no other field, since a reader without support for that version "shall
-  /// not read the fields after this" (`xiph-flac-in-isobmff` 3.3.2); a parsed header's streaminfo read whole, since the
-  /// last block comes after it; a header partially parsed for lack of bytes with a field read; a malformed header with
-  /// the fields read before what broke the syntax; and every other known state, in which the parser read no field,
-  /// with none. A state or an identification of a newer version is not checked, and neither is what a parser gives
-  /// beside another version, which a newer writer that reads that version reports, as the maintainer chose at the
-  /// review of revision 163 of that task.
-  pub(crate) fn fits_status(&self, status: &HeaderStatus) -> bool {
+  /// STREAMINFO ends with the MD5 checksum (RFC 9639 section 8.2). A later configuration
+  /// version has an independent layout. Only that version alone can signal a stop at the
+  /// unsupported version (FLAC in ISO base media file format section 3.3.2).
+  pub(in crate::details) fn retained_shape(&self) -> Shape {
     let values = &self.kept.values;
-    let other_version = values.configuration_version.is_some_and(|version| version != 0);
-    let read = *values != FlacValues::default();
-    match (status.state(), status.identification()) {
-      (HeaderState::Identified, Some(Identification::UnsupportedVersion)) => values.another_version_alone(),
-      (HeaderState::Identified, Some(Identification::Unrecognized(_)))
-      | (HeaderState::Unrecognized(_) | HeaderState::Malformed, _) => true,
-      (HeaderState::Parsed | HeaderState::PartiallyParsedByDesign, _) if other_version => true,
-      (HeaderState::Parsed, _) => values.md5_checksum.is_some(),
-      (HeaderState::PartiallyParsedForLackOfBytes, _) => read,
-      _ => !read,
+    if values.configuration_version.is_some_and(|version| version != 0) {
+      Shape::Future {
+        stopped: values.another_version_alone(),
+      }
+    } else if values.md5_checksum.is_some() {
+      Shape::Complete
+    } else if *values == FlacValues::default() {
+      Shape::Empty
+    } else {
+      Shape::Prefix
     }
+  }
+
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
+  pub(crate) fn fits_status(&self, status: &crate::completeness::HeaderStatus) -> bool {
+    self.retained_shape().fits(status)
   }
 }
 

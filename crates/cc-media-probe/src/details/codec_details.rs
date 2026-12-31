@@ -104,20 +104,26 @@ details_enumeration! {
     /// task 10).
     DvbSubtitle(crate::details::DvbSubtitleDetails) => crate::codec::DVB_SUBTITLE_NAME,
   }
-  check = check_factors;
+  check = check_exact_fields;
 }
 
 #[cfg(feature = "serde")]
 impl CodecDetails {
-  /// Only FFV1 can supply an oversized codec factor. Its own check verifies the shared names and exponents.
-  /// Component-specific exact factors belong in the format details (JSON guide section 8).
-  fn check_factors(&self) -> Result<(), &'static str> {
-    use super::constants::{ASYMMETRIC_FACTORS, EXACT_FIELD_MESSAGE};
+  /// Only the layouts below can exceed the exact range for a field this reader
+  /// knows. Each checks its own inputs and value before the stream checks precedence.
+  fn check_exact_fields(&self) -> Result<(), &'static str> {
+    use super::constants::EXACT_FIELD_MESSAGE;
     use super::ffv1::constants::SUBSAMPLING_FIELDS;
     for exact in self.exact_values() {
-      if ASYMMETRIC_FACTORS.contains(&exact.field())
-        || (SUBSAMPLING_FIELDS.contains(&exact.field()) && !matches!(self, Self::Ffv1(_)))
-      {
+      let permitted = match exact.field() {
+        super::pcm::constants::RATE_FIELD => {
+          matches!(self, Self::Pcm(header) if header.sound_version() == Some(super::pcm::constants::SECOND))
+        }
+        super::av1::constants::FRAME_RATE_FIELD => matches!(self, Self::Av1(_)),
+        field if SUBSAMPLING_FIELDS.contains(&field) => matches!(self, Self::Ffv1(_)),
+        _ => !exact.has_known_field(),
+      };
+      if !permitted {
         return Err(EXACT_FIELD_MESSAGE);
       }
     }
@@ -173,45 +179,49 @@ impl CodecDetails {
   /// review of plan Phase 4, task 1, asked, which read FLAC's streaminfo beside an unsupported version; a kind of a
   /// newer version is not checked. Each phase that adds a kind names its rule here.
   pub(crate) fn fits_status(&self, status: &crate::completeness::HeaderStatus) -> bool {
-    match self {
-      Self::Flac(flac) => flac.fits_status(status),
-      _ => self.retained_shape().is_none_or(|shape| shape.fits(status)),
-    }
+    self.retained_layout().is_none_or(|(_, shape)| shape.fits(status))
   }
 
-  /// Use the same layout for header status and normalized evidence, even when the stream and codec
-  /// disagree on media kind. FLAC has its own status rules. An unfamiliar kind has no known layout.
-  pub(super) fn retained_shape(&self) -> Option<super::Shape> {
+  /// A prefix can prove damage even when the writer's status is unfamiliar.
+  pub(crate) fn proves_malformed(&self) -> bool {
+    matches!(self.retained_layout(), Some((_, super::Shape::Malformed)))
+  }
+
+  /// The media kind belongs to the layout, even when the codec name is unfamiliar or the
+  /// container classifies the stream differently. Use the same shape for status and evidence.
+  pub(super) fn retained_layout(&self) -> Option<(crate::StreamKind, super::Shape)> {
+    use crate::StreamKind::{Audio, Subtitle, Video};
     Some(match self {
-      Self::Flac(_) | Self::Unrecognized(_) => return None,
-      Self::Aac(value) => value.retained_shape(),
-      Self::MpegAudio(value) => value.retained_shape(),
-      Self::Ac3(value) => value.retained_shape(),
-      Self::EnhancedAc3(value) => value.retained_shape(),
-      Self::TrueHd(value) => value.retained_shape(),
-      Self::Dts(value) => value.retained_shape(),
-      Self::Ac4(value) => value.retained_shape(),
-      Self::AudioSpecificConfiguration(value) => value.retained_shape(),
-      Self::Opus(value) => value.retained_shape(),
-      Self::Vorbis(value) => value.retained_shape(),
-      Self::Alac(value) => value.retained_shape(),
-      Self::Pcm(value) => value.retained_shape(),
-      Self::Vp8(value) => value.retained_shape(),
-      Self::Vp9(value) => value.retained_shape(),
-      Self::Av1(value) => value.retained_shape(),
-      Self::ProRes(value) => value.retained_shape(),
-      Self::MotionJpeg(value) => value.retained_shape(),
-      Self::MpegVideo(value) => value.retained_shape(),
-      Self::Dv(value) => value.retained_shape(),
-      Self::Ffv1(value) => value.retained_shape(),
-      Self::H264(value) => value.retained_shape(),
-      Self::H265(value) => value.retained_shape(),
-      Self::H266(value) => value.retained_shape(),
-      Self::ThreeGppTimedText(value) => value.retained_shape(),
-      Self::WebVtt(value) => value.retained_shape(),
-      Self::VobSub(value) => value.retained_shape(),
-      Self::Pgs(value) => value.retained_shape(),
-      Self::DvbSubtitle(value) => value.retained_shape(),
+      Self::Unrecognized(_) => return None,
+      Self::Flac(value) => (Audio, value.retained_shape()),
+      Self::Aac(value) => (Audio, value.retained_shape()),
+      Self::MpegAudio(value) => (Audio, value.retained_shape()),
+      Self::Ac3(value) => (Audio, value.retained_shape()),
+      Self::EnhancedAc3(value) => (Audio, value.retained_shape()),
+      Self::TrueHd(value) => (Audio, value.retained_shape()),
+      Self::Dts(value) => (Audio, value.retained_shape()),
+      Self::Ac4(value) => (Audio, value.retained_shape()),
+      Self::AudioSpecificConfiguration(value) => (Audio, value.retained_shape()),
+      Self::Opus(value) => (Audio, value.retained_shape()),
+      Self::Vorbis(value) => (Audio, value.retained_shape()),
+      Self::Alac(value) => (Audio, value.retained_shape()),
+      Self::Pcm(value) => (Audio, value.retained_shape()),
+      Self::Vp8(value) => (Video, value.retained_shape()),
+      Self::Vp9(value) => (Video, value.retained_shape()),
+      Self::Av1(value) => (Video, value.retained_shape()),
+      Self::ProRes(value) => (Video, value.retained_shape()),
+      Self::MotionJpeg(value) => (Video, value.retained_shape()),
+      Self::MpegVideo(value) => (Video, value.retained_shape()),
+      Self::Dv(value) => (Video, value.retained_shape()),
+      Self::Ffv1(value) => (Video, value.retained_shape()),
+      Self::H264(value) => (Video, value.retained_shape()),
+      Self::H265(value) => (Video, value.retained_shape()),
+      Self::H266(value) => (Video, value.retained_shape()),
+      Self::ThreeGppTimedText(value) => (Subtitle, value.retained_shape()),
+      Self::WebVtt(value) => (Subtitle, value.retained_shape()),
+      Self::VobSub(value) => (Subtitle, value.retained_shape()),
+      Self::Pgs(value) => (Subtitle, value.retained_shape()),
+      Self::DvbSubtitle(value) => (Subtitle, value.retained_shape()),
     })
   }
 
