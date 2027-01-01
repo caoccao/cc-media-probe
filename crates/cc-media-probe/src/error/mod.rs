@@ -25,6 +25,8 @@ mod activities;
 mod candidate_check;
 #[cfg(feature = "serde")]
 mod candidates;
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+mod consistency;
 mod constants;
 #[cfg(feature = "serde")]
 mod detection_stops;

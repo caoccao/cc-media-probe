@@ -19,7 +19,7 @@
 
 pub(crate) mod constants;
 mod fields;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod sample;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod validation;

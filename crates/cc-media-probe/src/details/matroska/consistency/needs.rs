@@ -16,7 +16,7 @@
 */
 
 //! What the details of a report that is read, or of an error's observations, hold or lack that a probe warns of in the
-//! first segment, and which of the warnings that are kept can be of it (JSON guide section 8). Each warning stands at
+//! first segment, and which of the warnings that are kept can be of it (consistency check). Each warning stands at
 //! the start of its element, so it has the bytes up to the next one that something is known of, and is of nothing that
 //! takes more. What no warning has room for needs one that was omitted.
 //!
@@ -42,7 +42,7 @@ use super::content::{element, text};
 use super::entries::{Entries, EntryChoice, Required, TrackWarnings};
 use super::matching::{placed, settle, settle_read};
 use super::rooms::{Room, Rooms};
-use super::{LinkedSegment, MatroskaDetails};
+use crate::details::{LinkedSegment, MatroskaDetails};
 use crate::model::UndecodedText;
 use crate::utilities::widen;
 

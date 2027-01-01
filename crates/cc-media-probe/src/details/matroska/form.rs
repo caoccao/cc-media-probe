@@ -19,14 +19,22 @@
 
 use super::MatroskaDetails;
 use super::constants::{
-  DATE_UTC_MEMBER, DOCUMENT_TYPE_MEMBER, DOCUMENT_TYPE_READ_VERSION_MEMBER, DOCUMENT_TYPE_VERSION_MEMBER,
-  FURTHER_SEGMENTS_MEMBER, MUXING_APPLICATION_MEMBER, NEXT_SEGMENT_MEMBER, PREVIOUS_SEGMENT_MEMBER,
-  SEGMENT_FAMILIES_MEMBER, SEGMENT_UNIQUE_IDENTIFIER_MEMBER, STORED_DURATION_MEMBER, TIMESTAMP_SCALE_MEMBER,
-  TITLE_MEMBER, TRACKS_MEMBER, UNDECODED_MUXING_APPLICATION_MEMBER, UNDECODED_TITLE_MEMBER,
+  DATE_UTC_MEMBER, DOCUMENT_TYPE_MEMBER, DOCUMENT_TYPE_MESSAGE, DOCUMENT_TYPE_READ_VERSION_MEMBER,
+  DOCUMENT_TYPE_VERSION_MEMBER, FURTHER_SEGMENTS_MEMBER, FURTHER_SEGMENTS_MESSAGE, IDENTIFIER_MESSAGE,
+  MUXING_APPLICATION_MEMBER, NEXT_SEGMENT_MEMBER, NOTE_ORDER_MESSAGE, PREVIOUS_SEGMENT_MEMBER, SEGMENT_FAMILIES_MEMBER,
+  SEGMENT_UNIQUE_IDENTIFIER_MEMBER, STORED_DURATION_MEMBER, TEXT_MESSAGE, TIMESTAMP_SCALE_MEMBER, TITLE_MEMBER,
+  TRACK_ORDER_MESSAGE, TRACKS_MEMBER, UNDECODED_MUXING_APPLICATION_MEMBER, UNDECODED_TITLE_MEMBER,
   UNDECODED_WRITING_APPLICATION_MEMBER, WRITING_APPLICATION_MEMBER,
 };
+use super::segment::{valid_identifier, valid_text};
 use crate::details::{DetailLists, DetailsKind, FormatDetails, read_once, read_value_once, write_value};
 use crate::form::{KIND_MESSAGE, ReadAlone};
+
+/// The message of the first of `rules` that does not hold.
+pub(super) fn first_fault<const COUNT: usize>(rules: [(bool, &'static str); COUNT]) -> Result<(), &'static str> {
+  let broken = rules.into_iter().find(|(holds, _)| !holds);
+  broken.map_or(Ok(()), |(_, message)| Err(message))
+}
 
 impl DetailsKind for MatroskaDetails {
   const MEMBERS: &'static [&'static str] = &[
@@ -55,7 +63,9 @@ impl DetailsKind for MatroskaDetails {
   }
 
   fn check_kind(&self, kind: &str) -> Result<(), &'static str> {
-    (self.document_type() == kind).then_some(()).ok_or(KIND_MESSAGE)
+    (self.document_type() == kind)
+      .then_some(())
+      .ok_or(DOCUMENT_TYPE_MESSAGE)
   }
 
   fn read_member<'input, Members: serde::de::MapAccess<'input>>(
@@ -105,56 +115,39 @@ impl DetailsKind for MatroskaDetails {
   }
 
   fn whole(self) -> Result<Self, &'static str> {
-    if ![
+    let texts = [
       (self.title(), self.undecoded_title()),
       (self.muxing_application(), self.undecoded_muxing_application()),
       (self.writing_application(), self.undecoded_writing_application()),
-    ]
-    .into_iter()
-    .all(|(text, raw)| super::segment::valid_text(text, raw))
-      || !self
-        .segment_unique_identifier()
-        .is_none_or(super::segment::valid_identifier)
-      || !self
-        .segment_families()
-        .iter()
-        .all(|identifier| crate::form::is_bytes(identifier.as_str(), super::constants::IDENTIFIER_BYTES))
-    {
-      return Err(KIND_MESSAGE);
-    }
-    for (field, default) in [
-      (self.document_type_version(), 1),
-      (self.document_type_read_version(), 1),
-      (self.timestamp_scale(), crate::constants::DEFAULT_TIMESTAMP_SCALE),
-    ] {
-      if field.is_some_and(|field| !field.is_stored() && *field.value() != default) {
-        return Err(KIND_MESSAGE);
-      }
-    }
-    let complete = self.lists.is_whole()
+    ];
+    let mut identifiers = self
+      .segment_unique_identifier()
+      .into_iter()
+      .chain(self.segment_families());
+    let has_its_lists = self.lists.is_whole()
       && self.tracks.is_some()
       && self.segment_families.is_some()
       && self.further_segments.is_some();
-    let mut prior = 0_u64;
-    let ordered = self.tracks().iter().enumerate().all(|(index, track)| {
-      let Some(end) = track.notes_end(Some(prior)) else {
-        return false;
-      };
-      prior = end;
-      track.stream_index() == index && track.notes_fit(&self)
-    });
-    let mut previous = 0;
-    for segment in self.further_segments() {
-      let position = segment.position();
-      if position.source_identifier().value() != 0
-        || position.logical_offset().is_some()
-        || position.offset() <= previous
-      {
-        return Err(KIND_MESSAGE);
-      }
-      previous = position.offset();
-    }
-    (complete && ordered).then_some(self).ok_or(KIND_MESSAGE)
+    let further = self.further_segments();
+    let notes = self.tracks().iter().try_fold(0, |prior, track| track.last_note(prior));
+    first_fault([
+      (has_its_lists, KIND_MESSAGE),
+      (texts.into_iter().all(|(text, raw)| valid_text(text, raw)), TEXT_MESSAGE),
+      (identifiers.all(valid_identifier), IDENTIFIER_MESSAGE),
+      (
+        further.is_sorted_by(|first, last| first.position().offset() < last.position().offset()),
+        FURTHER_SEGMENTS_MESSAGE,
+      ),
+      // A stream that is embedded in another needs no entry, so an index can be left out.
+      (
+        self
+          .tracks()
+          .is_sorted_by(|first, last| first.stream_index() < last.stream_index()),
+        TRACK_ORDER_MESSAGE,
+      ),
+      (notes.is_some(), NOTE_ORDER_MESSAGE),
+    ])?;
+    Ok(self)
   }
 
   fn write_members<Map: serde::ser::SerializeMap>(&self, map: &mut Map) -> Result<(), Map::Error> {

@@ -15,13 +15,13 @@
 * limitations under the License.
 */
 
-//! What a report read from JSON has to give a reason of discovery for, and what the reasons that it omitted can stand
-//! for (JSON guide section 8; API section 5.3).
+//! What a report that a probe gives has a reason of discovery for, and what the reasons that it omitted can stand for
+//! (`consistency-check.md` section 6; API section 5.3).
 
 #![cfg(feature = "serde")]
 
 use super::cases::{document, header, information_element, tracks};
-use super::form::{reads, reads_with};
+use super::form::{gives, gives_with};
 use cc_media_probe::{Limits, Prober, probe_bytes};
 use cc_media_probe_testkit::builder::ebml::EbmlElement as Element;
 use serde_json::{Value, json};
@@ -95,14 +95,14 @@ fn a_reason_omitted_for_another_part_explains_nothing_of_discovery() {
     &json!([reason("headers", "unsupported_structure", Some(0))])
   );
   let report = omitting(&report, 0, 1);
-  assert!(reads(&report));
+  assert!(gives(&report));
   for lost in losses() {
-    assert!(!reads_with(&report, &lost), "{lost:?}");
+    assert!(!gives_with(&report, &lost), "{lost:?}");
   }
   // One omitted reason more is of discovery only where that fell short.
   let more = omitting(&report, 0, 2);
   for lost in losses() {
-    assert!(!reads_with(&more, &lost), "{lost:?}");
+    assert!(!gives_with(&more, &lost), "{lost:?}");
   }
 }
 
@@ -129,7 +129,7 @@ fn each_stream_that_lacks_an_identity_has_a_reason_of_its_own() {
     (0, 3, true),
   ] {
     assert_eq!(
-      reads(&omitting(&report, kept, omitted)),
+      gives(&omitting(&report, kept, omitted)),
       is_told,
       "{kept} and {omitted}"
     );
@@ -137,9 +137,9 @@ fn each_stream_that_lacks_an_identity_has_a_reason_of_its_own() {
   // What the other streams lack leaves none for the audio type. The bit rate has none at all: the tags are complete, so
   // the probe walked the segment to its end.
   let [_, no_type, no_rate] = losses();
-  assert!(!reads_with(&omitting(&report, 1, 2), &no_type));
-  assert!(reads_with(&omitting(&report, 1, 3), &no_type));
-  assert!(!reads_with(&omitting(&report, 1, 3), &no_rate));
+  assert!(!gives_with(&omitting(&report, 1, 2), &no_type));
+  assert!(gives_with(&omitting(&report, 1, 3), &no_type));
+  assert!(!gives_with(&omitting(&report, 1, 3), &no_rate));
 }
 
 #[test]
@@ -157,14 +157,14 @@ fn a_reason_that_hides_nothing_explains_nothing() {
     &json!([reason("discovery", "unsupported_structure", None)])
   );
   for lost in losses() {
-    assert!(!reads_with(&report, &lost), "{lost:?}");
+    assert!(!gives_with(&report, &lost), "{lost:?}");
   }
   // A second document hides the audio type, and never the size of the first segment, which ended ahead of it.
   let first = known(vec![information_element(), tracks("A_TEST")]);
   let report = written(&first.repeat(2));
   assert!(report.get("media_type").is_none());
-  assert!(!reads_with(&report, &losses()[2]));
-  assert!(!reads_with(&omitting(&report, 1, 1), &losses()[2]));
+  assert!(!gives_with(&report, &losses()[2]));
+  assert!(!gives_with(&omitting(&report, 1, 1), &losses()[2]));
   // The end of an input that was not observed is never the whole cause.
   let limits = Limits::new().with_bytes_read(first.len() as u64);
   let report = Prober::new()
@@ -173,7 +173,7 @@ fn a_reason_that_hides_nothing_explains_nothing() {
     .unwrap();
   let report = serde_json::to_value(report).unwrap();
   let alone = json!([reason("discovery", "end_of_input_not_observed", None)]);
-  assert!(!reads_with(
+  assert!(!gives_with(
     &report,
     &[
       (REASONS, Some(alone.clone())),
@@ -200,9 +200,9 @@ fn a_version_is_missing_for_a_length_that_no_number_has_or_for_damage() {
   }
   for member in ["document_type_version", "document_type_read_version"] {
     let path = format!("/format_details/{member}");
-    assert!(!reads_with(&written(&whole), &[(path.as_str(), None)]), "{member}");
+    assert!(!gives_with(&written(&whole), &[(path.as_str(), None)]), "{member}");
   }
-  assert!(!reads_with(&written(&invalid), &[("/diagnostics", Some(json!([])))]));
+  assert!(!gives_with(&written(&invalid), &[("/diagnostics", Some(json!([])))]));
 }
 
 #[test]
@@ -218,15 +218,15 @@ fn another_document_has_the_reason_of_further_segments() {
     reason("discovery", "damaged_structure", None),
   ] {
     let only = [(REASONS, Some(json!([other]))), (FIRST, Some(json!([other])))];
-    assert!(!reads_with(&report, &only), "{other}");
+    assert!(!gives_with(&report, &only), "{other}");
     // The reason that is missing can be the one that was omitted, beside no other that has to be, but for one that would
     // have ended the walk ahead of the other document.
     let mut omitted = report.clone();
     *omitted.pointer_mut(REASONS).unwrap() = json!([other]);
     *omitted.pointer_mut(FIRST).unwrap() = json!([other]);
     let is_first = other["reason"]["kind"] != "truncated_input";
-    assert_eq!(reads(&omitting(&omitted, 1, 1)), is_first, "{other}");
-    assert!(!reads(&omitting(&omitted, 0, 1)), "{other}");
+    assert_eq!(gives(&omitting(&omitted, 1, 1)), is_first, "{other}");
+    assert!(!gives(&omitting(&omitted, 0, 1)), "{other}");
   }
 }
 
@@ -245,10 +245,10 @@ fn what_ended_the_walk_is_a_reason_of_discovery() {
   for list in [REASONS, FIRST] {
     changed.pointer_mut(list).unwrap()[0] = own.clone();
   }
-  assert!(!reads(&changed));
+  assert!(!gives(&changed));
   let kept = changed.pointer(REASONS).unwrap().as_array().unwrap().len();
   // That it took the audio type and the bit rate is of the same one reason that was omitted.
-  assert!(reads(&omitting(&changed, kept, 1)));
+  assert!(gives(&omitting(&changed, kept, 1)));
   // Nothing ends a walk in a segment that another document follows.
   let further = reason("discovery", "further_segments_not_examined", None);
   let both = |list: &str| {
@@ -256,7 +256,7 @@ fn what_ended_the_walk_is_a_reason_of_discovery() {
     reasons.insert(1, further.clone());
     Some(Value::Array(reasons))
   };
-  assert!(!reads_with(&report, &[(REASONS, both(REASONS))]));
+  assert!(!gives_with(&report, &[(REASONS, both(REASONS))]));
 }
 
 #[test]
@@ -280,7 +280,7 @@ fn a_bit_rate_fits_ahead_of_the_next_document() {
       .unwrap();
     let lowest = |part: &str| json!(rate[part].as_u64().unwrap() / divisor);
     let reduced = json!({"numerator": lowest("numerator"), "denominator": lowest("denominator")});
-    reads_with(&report, &[("/bit_rate", Some(reduced))])
+    gives_with(&report, &[("/bit_rate", Some(reduced))])
   };
   assert!(with(most));
   for impossible in [0, 1, 4, most + 1, bytes.len() as u64, 1_000_000] {
@@ -302,23 +302,23 @@ fn a_known_size_is_beside_an_end_that_was_observed() {
     Some(&reason("discovery", "end_of_input_not_observed", None))
   );
   for size in [bytes.len(), bytes.len() + 100] {
-    assert!(!reads_with(&report, &[("/size", Some(json!(size)))]));
+    assert!(!gives_with(&report, &[("/size", Some(json!(size)))]));
   }
   let exact = json!({
     "field": "size", "numerator": "9007199254740993", "inputs": [{"name": "length", "value": "9007199254740993"}],
   });
-  assert!(!reads_with(
+  assert!(!gives_with(
     &report,
     &[("/format_details/exact_values", Some(json!([exact])))]
   ));
   // Without a size, a report says why, or that other data follow the segment.
   let whole = written(&bytes);
-  assert!(!reads_with(&whole, &[("/size", None)]));
+  assert!(!gives_with(&whole, &[("/size", None)]));
   let trailing = [&bytes[..], &[0]].concat();
   let report = serde_json::to_value(cc_media_probe::probe_stream(trailing.as_slice()).unwrap()).unwrap();
   assert!(report.get("size").is_none());
-  assert!(reads(&report));
-  assert!(!reads_with(&report, &[("/diagnostics", Some(json!([])))]));
+  assert!(gives(&report));
+  assert!(!gives_with(&report, &[("/diagnostics", Some(json!([])))]));
 }
 
 /// A length beyond the exact range of a JSON number.
@@ -373,7 +373,7 @@ fn a_size_that_the_storage_had_no_room_for_is_told_by_its_warning() {
     }
     refused += 1;
     let report = serde_json::to_value(&report).unwrap();
-    assert!(!reads_with(&report, &[("/diagnostics", Some(json!([])))]));
+    assert!(!gives_with(&report, &[("/diagnostics", Some(json!([])))]));
   }
   assert!(refused > 0);
 }
@@ -395,7 +395,7 @@ fn a_size_holds_the_documents_that_the_report_lists() {
     (1, 3 * length - 9, false),
   ] {
     let path = place(index);
-    let changed = reads_with(&report, &[(path.as_str(), Some(json!(position)))]);
+    let changed = gives_with(&report, &[(path.as_str(), Some(json!(position)))]);
     // The bit rate holds the first position to the segment that it gives.
     assert_eq!(changed, fits, "{index} at {position}");
   }
@@ -403,6 +403,6 @@ fn a_size_holds_the_documents_that_the_report_lists() {
   let bytes = document(vec![tracks("A_TEST")]);
   let (whole, least) = (written(&bytes), bytes.len());
   assert!(whole.get("bit_rate").is_none());
-  assert!(reads_with(&whole, &[("/size", Some(json!(least)))]));
-  assert!(!reads_with(&whole, &[("/size", Some(json!(least - 1)))]));
+  assert!(gives_with(&whole, &[("/size", Some(json!(least)))]));
+  assert!(!gives_with(&whole, &[("/size", Some(json!(least - 1)))]));
 }

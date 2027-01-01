@@ -133,7 +133,7 @@ impl Av1CodecConfigurationDetails {
   }
 
   /// The version and profile of the record keep their meaning even if a later sequence header is cut.
-  #[cfg(feature = "serde")]
+  #[cfg(all(feature = "serde", cc_media_probe_repository))]
   pub(in crate::details) fn understood(&self) -> bool {
     super::validation::configuration_shape(&self.values).understood()
   }

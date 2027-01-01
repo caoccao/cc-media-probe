@@ -70,6 +70,27 @@ pub const KIND_INFORMATION_MESSAGE: &str = "a stream's video, audio or subtitle 
 pub const LOST_HEADER_MESSAGE: &str = "a stream holds what its codec header gave beside a header state that says that \
                                        the report could not keep it";
 
+/// The message of a stream with a value of the provenance `bitstream`, or an embedded alpha flag, whose codec header can
+/// give none: its state says that nothing was read of it or that it is malformed, or its details show the damage
+/// (`json-output.md` section 8).
+#[cfg(feature = "serde")]
+pub const BITSTREAM_STATE_MESSAGE: &str = "a stream holds a value of the bitstream beside a codec header that is \
+                                           malformed or was not read";
+
+/// The message of an exact value in codec details that names another stream, or none (`json-output.md` section 8).
+#[cfg(feature = "serde")]
+pub const EXACT_STREAM_MESSAGE: &str = "an exact value of codec details is not of the stream that holds them";
+
+/// The message of a stream that holds a field beside codec details which put the value of their header beyond the exact
+/// range, so that the field is absent (`json-output.md` section 8).
+#[cfg(feature = "serde")]
+pub const EXACT_BESIDE_FIELD_MESSAGE: &str = "a stream's field stands beside its value beyond the exact range";
+
+/// The message of the immersive kinds of an AC-4 or TrueHD header that are repeated or out of their order
+/// (`json-output.md` section 7.5).
+#[cfg(feature = "serde")]
+pub const IMMERSIVE_ORDER_MESSAGE: &str = "the immersive kinds of a stream's bitstream are repeated or out of order";
+
 /// The message of a stream whose header state is final while a description that its codec needs is missing, or is
 /// protected beside no protection (`api.md` sections 6.3 and 6.4).
 #[cfg(feature = "serde")]

@@ -108,6 +108,8 @@ mod ffv1;
 #[cfg(test)]
 mod fixtures;
 #[cfg(test)]
+mod given;
+#[cfg(test)]
 mod h264;
 #[cfg(test)]
 mod h264_activation;
@@ -131,6 +133,8 @@ mod integer_widths;
 mod later_formats;
 #[cfg(test)]
 mod later_headers;
+#[cfg(test)]
+mod later_values;
 #[cfg(test)]
 mod limit_scopes;
 #[cfg(test)]

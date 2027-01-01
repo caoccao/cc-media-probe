@@ -110,7 +110,7 @@ fn a_replaced_copy_keeps_its_diagnostics_but_only_the_selected_track_has_notes()
     2
   );
   #[cfg(feature = "serde")]
-  assert!(super::form::reads(&serde_json::to_value(report).unwrap()));
+  assert!(super::form::gives(&serde_json::to_value(report).unwrap()));
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn diagnostic_and_note_retention_are_independent() {
       if budget < cost { cost - 64 } else { cost }
     );
     #[cfg(feature = "serde")]
-    assert!(super::form::reads(&serde_json::to_value(report).unwrap()));
+    assert!(super::form::gives(&serde_json::to_value(report).unwrap()));
   }
 }
 
@@ -147,7 +147,7 @@ fn an_unavailable_diagnostic_buffer_does_not_prevent_a_note() {
       assert_eq!(details(&report).tracks()[0].version_notes().len(), 1);
       #[cfg(feature = "serde")]
       assert!(
-        super::form::reads(&serde_json::to_value(&report).unwrap()),
+        super::form::gives(&serde_json::to_value(&report).unwrap()),
         "{report:?}"
       );
     }
@@ -156,7 +156,8 @@ fn an_unavailable_diagnostic_buffer_does_not_prevent_a_note() {
 
 #[cfg(feature = "serde")]
 mod reading {
-  use super::super::form::{reads, reads_with};
+  use super::super::form::{gives, gives_with, reads_with};
+  use super::super::given::{Verdict, verdict};
   use super::super::warnings::omitting;
   use super::*;
   use cc_media_probe::details::{FormatDetails, MatroskaTrackDetails};
@@ -165,7 +166,7 @@ mod reading {
   fn written(version: u64, fields: Vec<Element>) -> Value {
     let report = probe_bytes(&sample("matroska", version, 17, fields)).unwrap();
     let value = serde_json::to_value(report).unwrap();
-    assert!(reads(&value), "{value}");
+    assert!(gives(&value), "{value}");
     value
   }
 
@@ -176,7 +177,7 @@ mod reading {
       let limits = Limits::new().with_retained_data(limit);
       let report = Prober::new().with_limits(limits).probe_bytes(&bytes).unwrap();
       let value = serde_json::to_value(report).unwrap();
-      assert!(reads(&value), "{limit} {value}");
+      assert!(gives(&value), "{limit} {value}");
       if matches!(limit, 3_931 | 3_994) {
         assert_eq!(value["completeness"]["record"]["omitted_reasons"], "2");
         assert!(!reads_with(
@@ -195,7 +196,7 @@ mod reading {
     let track = &mut value["format_details"]["tracks"][0];
     assert_eq!(track["version_notes"].as_array().unwrap().len(), 2);
     assert!(track.get("flag_hearing_impaired").is_none());
-    assert!(reads(&value));
+    assert!(gives(&value));
     assert!(
       value["format_details"]["tracks"][0]
         .as_object_mut()
@@ -210,8 +211,8 @@ mod reading {
         .remove("commentary")
         .is_some()
     );
-    assert!(!reads(&value));
-    assert!(!reads(&omitting(&value, 1, 0)));
+    assert!(!gives(&value));
+    assert!(!gives(&omitting(&value, 1, 0)));
   }
 
   #[test]
@@ -224,11 +225,11 @@ mod reading {
     );
     let cut = probe_bytes(&bytes[..bytes.len() - 1]).unwrap();
     let mut report = serde_json::to_value(cut).unwrap();
-    assert!(reads(&report));
+    assert!(gives(&report));
     let diagnostics = report["diagnostics"].as_array_mut().unwrap();
     assert_eq!(diagnostics.remove(1)["code"], "matroska.invalid_value");
-    assert!(!reads(&report));
-    assert!(reads(&omitting(&report, 1, 0)));
+    assert!(!gives(&report));
+    assert!(gives(&omitting(&report, 1, 0)));
   }
 
   fn move_note(value: &mut Value, index: usize, offset: u64) {
@@ -243,10 +244,10 @@ mod reading {
     move_note(&mut report, 1, 191);
     for first in 32..=35 {
       move_note(&mut report, 0, first);
-      assert_eq!(reads(&report), first >= 34, "{first}");
+      assert_eq!(gives(&report), first >= 34, "{first}");
       let mut silent = omitting(&report, 2, 0);
       silent["diagnostics"] = json!([]);
-      assert_eq!(reads(&silent), first >= 34, "{first}");
+      assert_eq!(gives(&silent), first >= 34, "{first}");
     }
   }
 
@@ -258,9 +259,9 @@ mod reading {
       note["element_identifier"] = json!(identifier.to_string());
       note["version_bound"] = json!(bound);
       move_note(&mut report, 0, first);
-      assert!(reads(&report), "{report}");
+      assert!(gives(&report), "{report}");
       move_note(&mut report, 0, first - 1);
-      assert!(!reads(&report));
+      assert!(!gives(&report));
     }
   }
 
@@ -273,10 +274,10 @@ mod reading {
         json!(identifier.to_string());
       move_note(&mut value, index, 34 + 3 * index as u64);
     }
-    assert!(reads(&value));
+    assert!(gives(&value));
     // Switching the last child to a different master needs another header.
     value["format_details"]["tracks"][0]["version_notes"][2]["element_identifier"] = json!(0x55D1.to_string());
-    assert!(!reads(&value));
+    assert!(!gives(&value));
   }
 
   #[test]
@@ -285,11 +286,11 @@ mod reading {
     let mut damaged = written(3, [vec![Element::unsigned(0x88, 2)], fields.clone()].concat());
     let reasons = damaged["completeness"]["reasons"].as_array_mut().unwrap();
     reasons.retain(|entry| entry["reason"]["kind"] != "unsupported_structure");
-    assert!(!reads(&damaged));
-    assert!(reads(&omitting(&damaged, 0, 1)));
+    assert!(!gives(&damaged));
+    assert!(gives(&omitting(&damaged, 0, 1)));
     let report = written(3, fields);
     assert_eq!(report["completeness"]["discovery"], "incomplete");
-    assert!(!reads_with(
+    assert!(!gives_with(
       &report,
       &[
         ("/completeness/discovery", Some(json!("complete"))),
@@ -312,26 +313,24 @@ mod reading {
     );
     let decoded: ElementVersionNote = serde_json::from_value(note.clone()).unwrap();
     assert_eq!(&serde_json::to_value(decoded).unwrap(), note);
-    for (path, other) in [
-      ("/element_identifier", json!("021935")),
-      ("/element_identifier", json!("0")),
-      ("/element_identifier", json!(21935)),
-      ("/element_identifier", json!(0x4287.to_string())),
-      ("/version_bound", json!(3)),
-      ("/discarded", json!(true)),
-      ("/position/source_identifier", json!("1")),
-      ("/position/offset", json!(0)),
-      (
-        "/position",
-        json!({"source_identifier":"0","offset":40,"logical_offset":4}),
-      ),
+    let nowhere = json!({"source_identifier":"0","offset":40,"logical_offset":4});
+    for (path, other, own) in [
+      ("/element_identifier", json!("021935"), Verdict::Malformed),
+      ("/element_identifier", json!("0"), Verdict::Malformed),
+      ("/element_identifier", json!(21935), Verdict::Malformed),
+      ("/position/source_identifier", json!("1"), Verdict::Malformed),
+      ("/position/offset", json!(0), Verdict::Malformed),
+      ("/position", nowhere, Verdict::Malformed),
+      ("/element_identifier", json!(0x4287.to_string()), Verdict::Later),
+      ("/version_bound", json!(3), Verdict::Later),
+      ("/discarded", json!(true), Verdict::Later),
     ] {
       let mut bad = note.clone();
       *bad.pointer_mut(path).unwrap() = other;
-      assert!(
-        serde_json::from_value::<ElementVersionNote>(bad.clone()).is_err(),
-        "{bad}"
-      );
+      assert_eq!(verdict::<ElementVersionNote>(&bad), own, "{bad}");
+      let mut track = report["format_details"]["tracks"][0].clone();
+      track["version_notes"][0] = bad;
+      assert_eq!(verdict::<MatroskaTrackDetails>(&track), own, "{track}");
     }
     let mut large = note.clone();
     large["position"] = json!({"source_identifier":"0","offset_exact":"9007199254740992"});
@@ -347,10 +346,7 @@ mod reading {
     note["version_bound"] = json!(3);
     for version in 1..=4 {
       segment["document_type_version"]["value"] = json!(version.to_string());
-      assert_eq!(
-        serde_json::from_value::<FormatDetails>(segment.clone()).is_ok(),
-        version == 1
-      );
+      assert_eq!(crate::given::is_given::<FormatDetails>(&segment), version == 1);
     }
     let note = &mut segment["tracks"][0]["version_notes"][0];
     note["element_identifier"] = json!(0x53B9.to_string());
@@ -358,10 +354,7 @@ mod reading {
     note["discarded"] = json!(true);
     for version in 1..=4 {
       segment["document_type_version"]["value"] = json!(version.to_string());
-      assert_eq!(
-        serde_json::from_value::<FormatDetails>(segment.clone()).is_ok(),
-        version > 2
-      );
+      assert_eq!(crate::given::is_given::<FormatDetails>(&segment), version > 2);
     }
   }
 
@@ -376,13 +369,13 @@ mod reading {
     for invalid in [json!([notes[1], notes[0]]), json!([notes[0], notes[0]])] {
       let mut bad = track.clone();
       bad["version_notes"] = invalid;
-      assert!(serde_json::from_value::<MatroskaTrackDetails>(bad).is_err());
+      assert!(!crate::given::is_read::<MatroskaTrackDetails>(&bad));
     }
     assert!(!reads_with(
       &report,
       &[("/format_details/tracks/0/version_notes", None)]
     ));
-    assert!(!reads_with(
+    assert!(!gives_with(
       &report,
       &[("/format_details/tracks/0/version_notes", Some(json!([])))]
     ));
@@ -391,25 +384,25 @@ mod reading {
       "/diagnostics/0/offset",
       "/format_details/tracks/0/version_notes/0/position/offset",
     ] {
-      assert!(!reads_with(&report, &[(path, Some(json!(offset)))]));
+      assert!(!gives_with(&report, &[(path, Some(json!(offset)))]));
     }
     let mut changed = report;
     changed["diagnostics"] = json!([]);
-    assert!(!reads(&omitting(&changed, 1, 0)));
-    assert!(reads(&omitting(&changed, 2, 0)));
+    assert!(!gives(&omitting(&changed, 1, 0)));
+    assert!(gives(&omitting(&changed, 2, 0)));
   }
 
   #[test]
   fn a_known_occurrence_still_takes_its_bytes_without_a_warning() {
     let mut report = written(3, vec![Element::unsigned(0x55AF, 2)]);
     report["diagnostics"] = json!([]);
-    assert!(!reads(&omitting(&report, 1, 0)));
+    assert!(!gives(&omitting(&report, 1, 0)));
     let report = omitting(&report, 2, 0);
-    assert!(reads(&report));
+    assert!(gives(&report));
     let end = report["size"].as_u64().unwrap();
     let place = "/format_details/tracks/0/version_notes/0/position/offset";
-    assert!(!reads_with(&report, &[(place, Some(json!(end - 3)))]));
-    assert!(!reads_with(&report, &[(place, Some(json!(25)))]));
+    assert!(!gives_with(&report, &[(place, Some(json!(end - 3)))]));
+    assert!(!gives_with(&report, &[(place, Some(json!(25)))]));
   }
 
   #[test]
@@ -423,7 +416,7 @@ mod reading {
         .unwrap();
       assert_eq!(details(&report).tracks()[0].version_notes().len(), 128);
       assert_eq!(report.completeness().record().omitted_diagnostics(), 128 - limit);
-      assert!(reads(&serde_json::to_value(report).unwrap()));
+      assert!(gives(&serde_json::to_value(report).unwrap()));
     }
   }
 }
@@ -442,7 +435,7 @@ fn refused_growth_keeps_the_prefix_and_the_warning_budget_is_independent() {
     let track = &details(&report).tracks()[0];
     let count = track.version_notes().len();
     #[cfg(feature = "serde")]
-    assert!(super::form::reads(&serde_json::to_value(&report).unwrap()));
+    assert!(super::form::gives(&serde_json::to_value(&report).unwrap()));
     assert_eq!(report.completeness().record().omitted_diagnostics(), 128);
     if count < 128 {
       saw_refusal = true;
@@ -480,7 +473,7 @@ fn source_cuts_never_invent_a_value_for_a_noted_element() {
       assert_eq!(track.version_notes().len(), usize::from(end >= start + 3));
       assert!(track.flag_commentary().is_none());
       #[cfg(feature = "serde")]
-      assert!(super::form::reads(&serde_json::to_value(report).unwrap()));
+      assert!(super::form::gives(&serde_json::to_value(report).unwrap()));
     }
   }
 }

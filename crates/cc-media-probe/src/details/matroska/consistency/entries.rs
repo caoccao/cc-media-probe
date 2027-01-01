@@ -15,14 +15,14 @@
 * limitations under the License.
 */
 
-//! Evidence for each `TrackEntry` in stream order (RFC 9559 section 5.1.4.1, JSON guide section 8).
+//! Evidence for each `TrackEntry` in stream order (RFC 9559 section 5.1.4.1, consistency check).
 //! The same end of an entry establishes both its defaults and its missing identities. If a damaged
 //! entry may have ended early, retain both costs until the available warnings and bytes are known.
 
-use super::MatroskaTrackDetails;
 use super::constants::{BEYOND_A_NUMBER, LEAST_ELEMENT, ONE_OCTET, THREE_OCTETS, TWO_OCTETS};
 use super::content::{element, field_sizes, fields, text};
 use super::declarations::EntryState;
+use crate::details::MatroskaTrackDetails;
 use crate::utilities::widen;
 
 /// An ordinary whole entry needs one warning of the master or individual warnings of bad lengths.
@@ -162,7 +162,7 @@ impl Entries {
     for note in track.version_notes() {
       let identifier = note.element_identifier();
       let flag = track.flags().find(|flag| flag.identifier == identifier);
-      let stored = flag.as_ref().and_then(super::flags::Flag::bytes);
+      let stored = flag.as_ref().and_then(super::track_flags::Flag::bytes);
       let pending = unfinished.filter(|own| own.identifier == identifier);
       let invalid = match flag {
         Some(flag) => flag.field.map(|field| *field.value() > 1).or_else(|| {

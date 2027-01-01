@@ -31,16 +31,19 @@
 //! bytes, which none copies, as the third review of plan Phase 3, task 4, asked. Each result's text reads back
 //! through the library's strict reader before it is kept (`common::round_trip`).
 
+use std::fmt::Debug;
 use std::fs;
 use std::io::Cursor;
 use std::path::Path;
 
 use cc_media_probe::fuzzing_entry_points::prober;
-use cc_media_probe::repository_entry_points::{SourceCounter, with_source_counter};
+use cc_media_probe::repository_entry_points::{Consistent, SourceCounter, with_source_counter};
 use cc_media_probe::{Error, Limits, MediaReport, Prober};
 use cc_media_probe_testkit::fixture::Fixture;
 use cc_media_probe_testkit::readers::{CountingReader, Counts, FaultingReader};
 use futures_lite::future::block_on;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::common::conditions::{Conditions, Naming};
@@ -70,14 +73,26 @@ pub struct Probed {
 /// A reader of the fixture's bytes, which it borrows, that delivers in the case's pieces and counts its reads.
 type Reader<'bytes> = CountingReader<FaultingReader<Cursor<&'bytes [u8]>>>;
 
+/// The JSON value of `record`, which reads back as itself and passes the check that this version gives it for some input
+/// (`docs/design/consistency-check.md`).
+fn given<Record>(record: &Record) -> Result<Value, String>
+where
+  Record: Serialize + DeserializeOwned + Consistent + PartialEq + Debug,
+{
+  let value = read_back(record)?;
+  let checked = record.check_consistency();
+  checked.map_err(|message| format!("{message}: {value}"))?;
+  Ok(value)
+}
+
 /// The record of a probe's result of fixture `name` in the JSON form, once its retained data is what its public
 /// accessors give (plan section 9.4) and its text reads back through the library's strict reader as the record that
 /// it is, or a failure that names the fixture.
 fn record(name: &str, result: Result<MediaReport, Error>) -> Value {
   retained::check(&result).unwrap_or_else(|message| panic!("{name}: {message}"));
   let read = match result {
-    Ok(report) => read_back(&report),
-    Err(error) => read_back(&error.to_record()),
+    Ok(report) => given(&report),
+    Err(error) => given(&error.to_record()),
   };
   read.unwrap_or_else(|message| panic!("{name}: {message}"))
 }

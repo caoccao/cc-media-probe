@@ -21260,3 +21260,114 @@ A storage refusal can leave the end of an entry uncertain. When a whole entry is
 **Additional round trips.** A temporary sampler checked 12,000 reports and error records from 3,000 inputs with different field orders, competing copies, damaged elements, truncations and diagnostic, retained-data and working-memory limits. All passed. Removed the sampler and timing instrumentation.
 
 **Verification.** All local `node scripts/check.ts` groups passed with one Cargo job. The verified process-group memory guard measured a peak of 2,790 MiB. All 4,475 Rust tests and 189 script tests passed, including 379 Matroska tests, 731 serialization tests, 73 golden tests and 22 public surface tests. The change adds eight integration tests and three unit tests. Both Git whitespace checks passed and the staged revision 357 diff remained unchanged. Coverage, separate builds and testing without `zlib` remain with CI.
+
+### Review of the plan at revision 358 and plan revision 359 (2027-01-01)
+
+**Review.** The maintainer reviewed the whole plan at revision 358 (`203f7c44`) and approved it: its phases, their order and its scope. Every approval through G4.1, those of parts 5a and 5b and the design of part 5d stand. Of part 5c, the probe and the API of the track flags, the seven provenance pairs, the chroma mappings and the version notes are approved. The checks of the JSON reader waited for findings 1 and 2. G5.2 is on hold for findings 1 to 3 and the rest of parts 5c and 5d. G8.1 was on hold for finding 1, while the release plan itself is approved. No standing gate was triggered. The review found all 25 CI jobs green on that commit and read about 1.2 million results back equal.
+
+**Findings.** One of priority 1, two of priority 2, one of priority 3:
+
+1. *Old readers refuse better reports* (G8.1). The reader checked reports against what this version's parsers find, although `stability.md` lets a later release fill and correct values that every older reader of the major has to take.
+2. *The layout search costs more than it gives* (G5.2). The code of the Matroska details had grown from 4,261 to 8,340 lines since revision 327, and that of the walk by 202.
+3. *Version notes exist for tracks alone* (part 5d), and a list cannot be added after `0.1.0` unless an empty one was true of every older report.
+4. *Wording.* The status line listed the version notes as still to come, the review boundary of task 6 had passed, and a report refused for a missing warning got a message about the kind of its details.
+
+**Checked before the change.** All four reports of finding 1 were refused by the library of `203f7c44` and their controls accepted: object audio of an E-AC-3 header, the matrix of a VP8 frame and the rotation of an H.265 stream with the provenance `bitstream`, and a `FlagCommentary` without its note and warning. The line counts and the CI result agree with the review. The read of 0.9 s in finding 2 was not reproduced: about 110,000 reads of random two-track files, with padding up to 1 MiB and tight limits of the diagnostics and the retained data, took 11 ms at most. The search itself was known to be costly from the reviews of revisions 355 and 357.
+
+**Decisions.** The maintainer chose, each as recommended:
+
+- *Move both out of the reader*, the checks that depend on this version's parsers and the layout search, over moving the first alone with one work limit for the search, and over changing the policy through GS.4. The published reader then takes some reports that no probe could have written.
+- *One list of version notes for the segment*, for chapters, tags and attachments, over no notes outside tracks and over leaving it open until part 5d. Clusters and cues stay out, since a document of version 1 could need a note for each `SimpleBlock`.
+- *Delete `target/debug`, `target/pure-rust` and `target/published`*, 1.3 GB of build output that the local check does not use.
+
+**What changed.** The reader keeps the form, the value pairs, the ranges, the references and the completeness. The rest is the consistency check, `Consistent` of `repository_entry_points`, which only repository builds have ([`consistency-check.md`](../design/consistency-check.md)):
+
+- *The sources of a field.* `bitstream` for `rotation`, and `derived` for five other fields, are no longer refused.
+- *The header behind a bitstream value.* `details/evidence.rs` is the check's alone. Eligibility stays with the reader: a malformed header, or one that was not read, gives no bitstream value in any version.
+- *The codec of an exact value.* The table of which codec keeps which moved. An exact value beside its normalized field is still refused.
+- *Matroska and WebM.* 21 modules moved into `details/matroska/consistency/`, their rules unchanged, and two that the form had shared joined them. A note keeps its form and its order in the reader, without the schema table.
+
+Three rules of the reader were wider than they had to be and were found on the way. It required one track entry for each stream, which a stream embedded in another would break (Phase 7, task 7, has such streams for DV). It now asks each entry to name a stream, in order, and to agree with it. `MatroskaDetails::track()` finds an entry by its `stream_index` for the same reason. And the refusals of a report without its details, of details of another kind, of entries that disagree with their streams and of an error that names no place have a message each.
+
+**What holds the probe now.** The golden tests, the robustness sweeps and the Matroska tests run the check on every result that they read back, so the probe is held to all that the reader held it to before. Every refusal that the tests of both targets asserted is still asserted, through the check where its rule moved. `later_values.rs` and `later_versions.rs` hold reports that the reader takes and the check refuses: the four of the review, and a scan type of a VP8 frame, an exact value of another codec, another version bound, a duration that the file does not state, a disposition from another source and an embedded stream.
+
+**Published builds.** 126 items that only the moved checks used would have been dead code in a published build. Each has the gate of its remaining users now. The library was type-checked against the dependencies already built, without a second build, in five more configurations: published with every feature and with `zlib` alone, its own unit tests without the marker, the marker without `serde`, and a fuzz build. CI's group `separate-builds` has still to confirm them.
+
+**Sources.** No specification was needed: the change moves rules and adds none.
+
+**Additional round trips.** A temporary program probed random Matroska files on eight cores for 20 seconds, with damaged, repeated and reordered elements, cuts, flipped bits and limits of the diagnostics, the retained data, the working memory, the work units and the bytes read. All 118,372 reports and 26,228 error records read back equal and passed the consistency check. The slowest read took 6 ms. A report of 501 tracks, each with a version note, took 12 ms to read and 48 ms to check. These are local observations.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 216 seconds. The verified process-group memory guard measured a peak of 2,852 MiB. All 4,487 Rust tests and 189 script tests passed, including 386 Matroska tests, 736 serialization tests and 73 golden tests. Twelve of them are new. Coverage, separate builds, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 359 and plan revision 360 (2027-01-01)
+
+**Review.** The maintainer reviewed revision 359 as staged and found it good to commit: the code fixes the four findings of the review before, and no bug was found in it. One finding of priority 2 had to be fixed before part 5d starts, and five of priority 3 were left. G5.2 stays on hold for the rest of parts 5c and 5d, and G8.1 for the findings below until they are reviewed. No standing gate was triggered.
+
+**Findings.**
+
+1. *The JSON guide still promises strict checks* (P2, G5.2, part 5d, and G8.1). Sections 7.8, 8 and 10 had reading compare rates, conflicts, exact values, warnings and reasons with the tags, and a chroma format with the track's `Colour`. Section 9 says that no reader does so, and part 5d would have built those rules into the reader again.
+2. *Defaults still come from this version's table* (P3, G8.1). Reading refused a flag with `"stored": false` beside any value but the default that this version knows.
+3. *A track can lose its details entry unnoticed* (P3, G8.1). Revision 359 asked for no entry at all, to allow embedded streams.
+4. *Tests do not show which layer refuses* (P3). `gives` and `is_given` were false where either refused.
+5. *References to text that has moved* (P3), in `consistency-check.md`, the plan, `api.md` and the guide's row of `bit_depth`.
+6. *Misleading messages* (P3). A wrong default and version notes out of order still gave the message of an enum without its kind.
+
+**Checked before the change.** All six were confirmed. For finding 4 each call of the two helpers was counted with the layer that refused: the reader refused at least one record in 23 serialization tests and 30 Matroska tests, as the review says. 48 assertions had such records alone and 20 had both kinds. The plan decides finding 2 (section 8.8): a rule that rests on a schema table belongs to the check. So there was no question for the maintainer.
+
+**What changed.**
+
+- *Finding 1.* The guide keeps the form of the entries, the kinds and locations of tag targets against the entities beside them, and the names and inputs of exact values. What a probe has to take from the tags and from `Colour`, and what it warns of, is section 7 of `consistency-check.md`. Tasks 1, 6 to 10 and the tests of parts 5c and 5d say which of the two a rule is for.
+- *Finding 2.* All defaults left the reader, those of both document versions and of `timestamp_scale` among them, which are of the same kind. The check takes each from the schema table itself, where the reader had a second copy of the values.
+- *Finding 3.* Each stream without `embedded_in` needs its entry. An embedded one needs none, and the reader does not refuse one that has an entry, since nothing would be gained by it.
+- *Finding 4.* `gives` and `is_given` fail a test where the reader refuses. Where it does, the test says so with `reads` or `is_read`, or with a `Verdict` in a table of cases. The combined helper of the Matroska tests was called `reads` and is called `gives` now.
+- *Finding 6.* Each rule of the Matroska details has a message, and so have codec details whose fields and exact values do not belong together.
+
+**Found on the way.**
+
+- Seven assertions had never tested their own rule, since the changed record broke another rule of form first: three kept the diagnostics limit exhausted with no diagnostic omitted, one had first reasons out of their order, one left a provenance without its rate, one left the stream limit without what it stopped, and one wrote a rate that was not reduced. Each record now breaks its own rule alone, and the check refuses it.
+- The guide asks each exact value of codec details to be of their stream, and the reader held only four fields to it. It holds every field to it now, one that only a later version knows too.
+- The changelog still described the strict reader of the version notes.
+
+**Sources.** No specification was needed: the change moves rules and adds none.
+
+**Published builds.** The library was type-checked against the dependencies already built in six more configurations, without an error or dead code: published with every feature, with `zlib` alone and with `serde` alone, a fuzz build, the marker without `serde`, and the library's own unit tests without the marker. CI's group `separate-builds` has still to confirm them.
+
+**Additional round trips.** A temporary program probed random Matroska and WebM files on eight cores for 20 seconds, with damaged, repeated and reordered elements, cuts, flipped bits and limits of the diagnostics, the retained data, the streams, the work units and the bytes read. All 131,979 reports and 68,044 error records read back equal and passed the consistency check. The slowest read took 7 ms. These are local observations.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 218 seconds. The verified process-group memory guard measured a peak of 2,886 MiB. All 4,490 Rust tests and 189 script tests passed, including 388 Matroska tests, 737 serialization tests and 73 golden tests. Three of them are new. Coverage, separate builds, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 360 and plan revision 361 (2027-01-01)
+
+**Review.** The maintainer reviewed revision 360 as staged and found it good to commit: it fixes the six findings of the review before, and no bug was found in the library's code. Four findings of priority 3 were left, the first to be fixed before task 7 starts. G5.2 stays on hold for the rest of parts 5c and 5d, and G8.1 for the findings below until they are reviewed. No standing gate was triggered.
+
+**Findings.**
+
+1. *The plan still gives rules of the check to the reader* (P3, G5.2 and G8.1), in Phase 5, task 7, "Combining sources", in task 8 and in the tests. Section 8.8 overrides them, but an implementer reads the task first.
+2. *The defaults of an error are not tested* (P3). Without the call in `error/consistency.rs` all Matroska tests still passed.
+3. *A misleading message* (P3). An exact value of another stream, and a `bitstream` value beside a header that was not attempted, both gave "codec details hold fields that no header of the stream's header state gives".
+4. *Test comments cite the old section* (P3). The rules of about 14 Matroska test modules are in section 6 of `consistency-check.md`, and two helpers still said "reads".
+
+**Checked before the change.** All four were confirmed. None left a choice open, so there was no question for the maintainer.
+
+**What changed.**
+
+- *Finding 1.* The three places name the consistency check. Task 7 leaves the reader the eligibility of the header and the listed exclusions. Four sentences more did not say which of the two they meant and do now: the exact rate of AV1 in task 7, an error's offset and a second value of one name in the tests, and the rotation in Phase 6, task 3.
+- *Finding 2.* A test holds another default in what an error observed and in its partial report. The reader takes each, and the check refuses it with the message of the default.
+- *Finding 3.* The rules of what a stream holds of its header have a message each: a value of the bitstream beside a header that is malformed or was not read, an exact value of another stream, a field beside its value beyond the exact range, and immersive kinds that are repeated or out of order. The last two gave the same wrong message and were not in the review. What the reader takes and refuses did not change.
+- *Finding 4.* 20 Matroska and five serialization test modules name the check and its section, and the comments of six source files of the check speak of it, not of reading.
+
+**Found on the way.** Since finding 2 was a call that no test covers, the other calls were measured too: 36 parts of the check were switched off one at a time, and both test targets run for each. Four more could go without a failing test.
+
+- *That a segment which the probe walked to its end cut no section short* has a test now.
+- *The defaults of a track that is read alone*, and *the bound of its notes*, have one each.
+- *The companions of an error* can have none. That call counts the reasons that the details of the partial report need together with those that the error gives for a companion. No format has both, and in every record that was tried the partial report's own check had refused it already. The call stays for the first format that has both, and section 2 of `consistency-check.md` says that its phase adds the test.
+
+Each new test was run with its part switched off and fails then.
+
+**Sources.** No specification was needed: the change moves no rule and adds none.
+
+**Published builds.** The library was type-checked against the dependencies already built in six more configurations, without an error or dead code: published with every feature, with `zlib` alone, with `serde` alone and with none, a fuzz build, and the marker without `serde`. CI's group `separate-builds` has still to confirm them.
+
+**Not repeated.** The random round trips of revision 360, since the probe and what the reader takes did not change.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 182 seconds. The verified process-group memory guard measured a peak of 2,878 MiB. All 4,493 Rust tests and 189 script tests passed, including 390 Matroska tests, 738 serialization tests and 73 golden tests. Three of them are new. Coverage, separate builds, testing without `zlib` and the robustness sweeps remain with CI.

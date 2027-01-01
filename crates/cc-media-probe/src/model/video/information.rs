@@ -154,7 +154,7 @@ form_record! {
 }
 
 impl VideoInformation {
-  /// Chroma alone among the five fields allows all three origins. Rotation comes from a declaration or matrix.
+  /// The scan type with the field order, and the depths with the planes, as every version has them.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     if matches!(self.scan_type, Some(ScanType::Progressive))
@@ -180,14 +180,7 @@ impl VideoInformation {
         }
       }
     }
-    if matches!(self.rotation_provenance, Some(Provenance::Bitstream)) {
-      return Err(crate::form::ORIGIN_MESSAGE);
-    }
-    crate::form::check_direct([
-      &self.bit_depth_provenance,
-      &self.scan_type_provenance,
-      &self.field_order_provenance,
-    ])
+    Ok(())
   }
 
   /// The size of the coded pictures, in pixels.

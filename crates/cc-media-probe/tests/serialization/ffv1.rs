@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::{report, with};
+use crate::given::{Verdict, gives, gives_stream, verdict};
 use crate::mixed_headers::check;
 use crate::stream_records::reads_stream;
 use crate::vp::{header, malformed, without};
@@ -139,18 +140,19 @@ fn malformed_syntax_excludes_all_bitstream_fields_even_under_a_newer_status() {
       stream["video"]["bit_depth_provenance"] = json!("declared");
       check(&stream, true);
       stream["video"]["bit_depth_provenance"] = json!("bitstream");
-      check(&stream, false);
+      check(&stream, Verdict::Malformed);
       let mut intact = stream.clone();
       intact["codec_details"]["quantization_table_set_count"] = json!(1);
-      check(&intact, status != malformed());
+      let is_malformed = status == malformed();
+      check(&intact, Verdict::given_unless(is_malformed));
       stream["video"]["bit_depth_provenance"] = json!("declared");
       stream["bit_rate"] = json!({"numerator":48000, "denominator":1});
       stream["bit_rate_provenance"] = json!("bitstream");
-      check(&stream, false);
+      check(&stream, Verdict::Malformed);
       stream["bit_rate_provenance"] = json!("declared");
       stream["codec"]["level"] = json!({"code":"10","name":"1"});
       stream["codec"]["level_provenance"] = json!("bitstream");
-      check(&stream, false);
+      check(&stream, Verdict::Malformed);
       stream["codec"]["level_provenance"] = json!("declared");
       check(&stream, true);
     }
@@ -178,7 +180,7 @@ fn a_subsampling_factor_beyond_the_exact_range_is_kept_exactly() {
   let mut component = exact[0].clone();
   component["field"] = json!("chroma_format.red_difference.vertical");
   separate["codec_details"]["exact_values"] = json!([exact[0], component]);
-  assert!(!reads_stream(&separate));
+  assert!(!gives_stream(&separate));
   let mut within = header("ffv1", &parsed(), &record());
   within["codec_details"]["exact_values"] = exact;
   assert!(!reads_stream(&within));
@@ -212,13 +214,14 @@ fn a_subsampling_factor_beyond_the_exact_range_belongs_to_its_stream() {
   }
 }
 
-fn check_details(stream: &Value, accepted: bool) {
+fn check_details(stream: &Value, expected: impl Into<Verdict>) {
   use cc_media_probe::details::{CodecDetails, Ffv1Details};
   let details = &stream["codec_details"];
-  let generic = serde_json::from_value::<CodecDetails>(details.clone());
-  let specific = serde_json::from_value::<Ffv1Details>(details.clone());
-  assert_eq!((generic.is_ok(), specific.is_ok()), (accepted, accepted), "{details}");
-  if accepted {
+  let expected = expected.into();
+  assert_eq!(verdict::<CodecDetails>(details), expected, "{details}");
+  if expected == Verdict::Given {
+    let generic = serde_json::from_value::<CodecDetails>(details.clone());
+    let specific = serde_json::from_value::<Ffv1Details>(details.clone());
     let written = serde_json::to_value(generic.unwrap()).unwrap();
     assert_eq!(&written, details);
     assert_eq!(
@@ -252,8 +255,10 @@ fn both_ffv1_factors_belong_to_one_stream_even_in_standalone_details() {
       let factor = &mut stream["codec_details"]["exact_values"][index];
       factor["owner"]["index"] = json!(1);
       factor["stream"] = json!(1);
-      check_details(&stream, index == 1);
-      check(&stream, false);
+      // Both of another stream stand alone, and never in this one.
+      let alone = if index == 1 { Verdict::Given } else { Verdict::Malformed };
+      check_details(&stream, alone);
+      check(&stream, Verdict::Malformed);
     }
     stream["index"] = json!(1);
     assert!(reads_stream(&stream));
@@ -270,7 +275,7 @@ fn two_quantities_of_one_stream_have_a_name_each() {
       "field": field, "owner": owner, "stream": 0, "numerator": numerator, "denominator": denominator, "inputs": []
     })
   };
-  let reads = |display: &str, second: &str, accepted: bool| {
+  let reads = |display: &str, second: &str, expected: Verdict| {
     let mut stream = header("ffv1", &parsed(), &record());
     stream["codec_details"]["exact_values"] = json!([
       coordinate(
@@ -284,14 +289,15 @@ fn two_quantities_of_one_stream_have_a_name_each() {
         "18014398509481984"
       ),
     ]);
-    check_details(&stream, accepted);
-    check(&stream, accepted);
+    check_details(&stream, expected);
+    check(&stream, expected);
     serde_json::from_value::<MediaReport>(with(report("1.0"), "streams", json!([stream])))
   };
-  assert!(reads("mastering_display", "green", false).is_err());
-  let kept = reads("future_display", "green", true).unwrap();
+  // The reader takes them, since a later version can keep them, while this version has no such source.
+  assert!(reads("mastering_display", "green", Verdict::Later).is_ok());
+  let kept = reads("future_display", "green", Verdict::Given).unwrap();
   assert_eq!(kept.streams()[0].codec_details().unwrap().exact_values().len(), 2);
-  assert!(reads("future_display", "red", false).is_err());
+  assert!(reads("future_display", "red", Verdict::Malformed).is_err());
 }
 
 #[test]
@@ -337,15 +343,16 @@ fn one_eligible_header_supplies_the_depth_and_withholds_oversized_chroma() {
     check(&stream, true);
     stream["video"]["chroma_format"] = json!({"kind":"chroma_422"});
     stream["video"]["chroma_format_provenance"] = json!("derived");
-    check(&stream, false);
+    check(&stream, Verdict::Malformed);
     stream["video"]["bit_depth_provenance"] = json!("declared");
-    check(&stream, status != parsed());
+    let is_eligible = status == parsed();
+    check(&stream, Verdict::given_unless(is_eligible));
     stream["video"]["embedded_alpha"] = json!(true);
-    check(&stream, false);
+    check(&stream, Verdict::Malformed);
     stream["video"] = without(stream["video"].take(), "embedded_alpha");
     stream["codec"]["level"] = json!({"code":"10","name":"1"});
     stream["codec"]["level_provenance"] = json!("bitstream");
-    check(&stream, false);
+    check(&stream, Verdict::Malformed);
   }
 }
 
@@ -428,9 +435,9 @@ fn a_bitstream_claim_needs_the_subsampling_that_the_prefix_establishes() {
   complete["video"]["chroma_format"] = json!({"kind":"asymmetric", "asymmetric":{
     "blue_difference":{"horizontal":4,"vertical":1},"red_difference":{"horizontal":2,"vertical":1}
   }});
-  assert!(!reads_stream(&complete));
-  assert!(serde_json::from_value::<MediaReport>(with(report("1.0"), "streams", json!([complete]))).is_err());
-  assert!(!reads_stream(&cut));
+  assert!(!gives_stream(&complete));
+  assert!(!gives(&with(report("1.0"), "streams", json!([complete]))));
+  assert!(!gives_stream(&cut));
   cut["video"]["chroma_format_provenance"] = json!("derived");
   round_trip(&cut);
 }
@@ -459,7 +466,7 @@ fn a_bitstream_depth_names_only_components_of_the_retained_color_space_and_plane
     for name in ["luma", "chroma", "red", "green", "blue", "alpha", "future_component"] {
       stream["video"]["bit_depth"]["components"][0]["component"] = json!(name);
       let stands = expected.contains(&name) || name == "future_component";
-      assert_eq!(reads_stream(&stream), stands, "{name} {space} {chroma} {alpha}");
+      assert_eq!(gives_stream(&stream), stands, "{name} {space} {chroma} {alpha}");
     }
   }
 }

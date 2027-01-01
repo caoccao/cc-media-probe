@@ -15,16 +15,17 @@
 * limitations under the License.
 */
 
-//! The fewest reasons that a report must have omitted where its details lack something (JSON guide sections 7.2 and 8):
-//! for each combination of what can be missing, the count that a search over every reason finds, which reading takes,
-//! and one less, which it refuses.
+//! The fewest reasons that a report must have omitted where its details lack something (`consistency-check.md` section 6; JSON
+//! guide section 7.2): for each combination of what can be missing, the count that a search over every reason finds,
+//! which the check takes, and one less, which it refuses.
 
 #![cfg(feature = "serde")]
 
 use super::cases::information_element;
-use super::form::reads;
+use super::form::gives;
+use super::given::{Verdict, verdict};
 use super::raw::padded;
-use cc_media_probe::probe_bytes;
+use cc_media_probe::{MediaReport, probe_bytes};
 use cc_media_probe_testkit::builder::ebml::EbmlElement as Element;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -316,8 +317,21 @@ fn a_report_omitted_as_many_reasons_as_its_details_need() {
       continue;
     }
     let least = fewest(&needs);
-    assert!(reads(&lacking(&whole, &needs, least)), "{needs:?} beside {least}");
-    assert!(least == 0 || !reads(&lacking(&whole, &needs, least - 1)), "{needs:?}");
+    assert!(gives(&lacking(&whole, &needs, least)), "{needs:?} beside {least}");
+    if let Some(fewer) = least.checked_sub(1) {
+      // The reader counts a reason of discovery for each limit that stopped it, and the check counts all the others.
+      let limits = needs.iter().filter(|need| matches!(need, Need::Limit(_))).count();
+      let own = if fewer < limits as u64 {
+        Verdict::Malformed
+      } else {
+        Verdict::Later
+      };
+      assert_eq!(
+        verdict::<MediaReport>(&lacking(&whole, &needs, fewer)),
+        own,
+        "{needs:?}"
+      );
+    }
     held += 1;
   }
   assert_eq!(held, 928);

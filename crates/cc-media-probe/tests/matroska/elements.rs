@@ -16,17 +16,20 @@
 */
 
 //! The bytes of the elements that a report or an error tells of: ahead of the place where the probe stopped, between a
-//! warning and what follows it, and in the segment (JSON guide section 8; the review of plan revision 319).
+//! warning and what follows it, and in the segment (`consistency-check.md` section 6; the review of plan
+//! revision 319).
 
 #![cfg(feature = "serde")]
 
 use super::bounds::{failed, is_record, warning};
 use super::cases::{information_element, tracks};
 use super::explained::{FIRST, REASONS, known, reason, written};
-use super::form::{reads, reads_with};
+use super::form::{gives, gives_with};
+use super::given::is_read;
 use super::raw::{information_with, track_with};
 use super::sources::Unmeasured;
 use super::warnings::{DIAGNOSTICS, Fact, header_length, omitting, with};
+use cc_media_probe::error::ErrorRecord;
 use cc_media_probe::{Limits, Prober};
 use cc_media_probe_testkit::builder::ebml::EbmlElement as Element;
 use serde_json::{Value, json};
@@ -129,9 +132,9 @@ fn an_error_of_a_walk_names_its_place() {
   assert!(is_record(&record));
   let bare = changed(&record, "observations", None);
   for own in [&record, &bare] {
-    assert!(!is_record(&changed(own, "offset", None)));
+    assert!(!is_read::<ErrorRecord>(&changed(own, "offset", None)));
   }
-  assert!(!is_record(&bare));
+  assert!(!is_read::<ErrorRecord>(&bare));
   // Another format has neither so far.
   let other = changed(&changed(&bare, "offset", None), "format", Some(json!("ogg")));
   assert!(is_record(&other));
@@ -150,7 +153,7 @@ fn a_source_failed_behind_what_its_error_holds() {
     assert!(is_record(&record));
     let stop = record["offset"].as_u64().unwrap();
     assert_eq!(stop, bytes.len() as u64);
-    assert!(!is_record(&changed(&record, "offset", None)));
+    assert!(!is_read::<ErrorRecord>(&changed(&record, "offset", None)));
     for offset in [0, 29, stop - 1] {
       assert!(!is_record(&changed(&record, "offset", Some(json!(offset)))), "{offset}");
     }
@@ -216,11 +219,11 @@ fn a_warning_has_the_bytes_of_its_element_behind_it() {
     let report = written(&bytes);
     let own = report.pointer(DIAGNOSTICS).unwrap().as_array().unwrap();
     assert!(own.len() == 1 && own[0]["code"] == code, "{own:?}");
-    let read = |offset: usize| reads_with(&report, &[("/diagnostics/0/offset", Some(json!(offset)))]);
+    let given = |offset: usize| gives_with(&report, &[("/diagnostics/0/offset", Some(json!(offset)))]);
     let latest = bytes.len() - least;
-    assert!(read(latest) && read(latest - 1), "{own:?}");
+    assert!(given(latest) && given(latest - 1), "{own:?}");
     for offset in latest + 1..bytes.len() + 2 {
-      assert!(!read(offset), "{own:?} {offset}");
+      assert!(!given(offset), "{own:?} {offset}");
     }
   }
 }
@@ -237,8 +240,8 @@ fn a_version_without_a_number_ends_ahead_of_the_segment() {
     .position(|own| own["code"] == "matroska.invalid_value")
     .unwrap();
   let path = format!("/diagnostics/{index}/offset");
-  let read = |offset: usize| reads_with(&report, &[(&path, Some(json!(offset)))]);
-  assert_eq!((5..start).filter(|offset| read(*offset)).max(), Some(start - 17));
+  let given = |offset: usize| gives_with(&report, &[(&path, Some(json!(offset)))]);
+  assert_eq!((5..start).filter(|offset| given(*offset)).max(), Some(start - 17));
 }
 
 /// Data that start no document end no segment of unknown size, so the field ahead of the segment states its size.
@@ -257,7 +260,7 @@ fn trailing_data_end_no_segment_of_unknown_size() {
       Vec::new()
     };
     let size = end + usize::from(trails);
-    reads_with(
+    gives_with(
       &report,
       &[
         (DIAGNOSTICS, Some(json!(own))),
@@ -284,7 +287,7 @@ fn an_omitted_segment_has_room_behind_the_first_one() {
   let with = |size: usize, omitted: u64, trailing: bool| {
     let trailing = trailing.then(|| warning("matroska.trailing_data", size as u64 - 1));
     let own: Vec<Value> = trailing.into_iter().collect();
-    reads_with(
+    gives_with(
       &omitting(&report, omitted, 0),
       &[(DIAGNOSTICS, Some(json!(own))), ("/size", Some(json!(size)))],
     )
@@ -350,7 +353,7 @@ fn an_identity_without_a_number_has_its_bytes_in_the_segment() {
     let own = usize::try_from(own).unwrap();
     let with = |fewer: usize| {
       let size = ("/size", Some(json!(bytes.len() - fewer)));
-      [reads_with(&report, &[rate(own - fewer)]), reads_with(&report, &[size])]
+      [gives_with(&report, &[rate(own - fewer)]), gives_with(&report, &[size])]
     };
     assert_eq!(with(0), [true; 2]);
     for fewer in 1..=least {
@@ -360,8 +363,8 @@ fn an_identity_without_a_number_has_its_bytes_in_the_segment() {
     assert_eq!(warnings.len(), identifiers.len());
     let mut less = report.clone();
     less.pointer_mut(DIAGNOSTICS).unwrap().as_array_mut().unwrap().pop();
-    assert!(!reads(&less));
-    assert!(reads(&omitting(&less, 1, 0)));
+    assert!(!gives(&less));
+    assert!(gives(&omitting(&less, 1, 0)));
   }
 }
 
@@ -383,7 +386,7 @@ fn a_warning_of_nothing_in_the_details_takes_bytes_of_its_own() {
         .copied()
         .chain(extra)
         .map(|place| warning(code, place as u64));
-      reads_with(&report, &[(DIAGNOSTICS, Some(json!(own.collect::<Vec<_>>())))])
+      gives_with(&report, &[(DIAGNOSTICS, Some(json!(own.collect::<Vec<_>>())))])
     };
     // The padding has 11 bytes. A warning attributed to an existing
     // master must leave its fields intact, even when it is unassigned.
@@ -414,7 +417,7 @@ fn a_zero_of_single_precision_has_its_bytes() {
     ]);
     let report = written(&bytes);
     assert_eq!(report["format_details"]["stored_duration"]["width"], width);
-    let size = |fewer: usize| reads_with(&report, &[("/size", Some(json!(bytes.len() - fewer)))]);
+    let size = |fewer: usize| gives_with(&report, &[("/size", Some(json!(bytes.len() - fewer)))]);
     assert!(size(0) && size(least), "{width}");
     assert!(!size(least + 1), "{width}");
   }
@@ -429,8 +432,8 @@ fn a_report_met_another_segment_ahead_of_what_ended_its_walk() {
   let report = written(&bytes);
   let reasons = report.pointer(REASONS).unwrap().as_array().unwrap().clone();
   assert_eq!(reasons.len(), 2);
-  assert!(reads(&report));
+  assert!(gives(&report));
   let swapped = json!([reasons[1], reasons[0]]);
   let first = json!([reasons[1]]);
-  assert!(!reads_with(&report, &[(REASONS, Some(swapped)), (FIRST, Some(first))]));
+  assert!(!gives_with(&report, &[(REASONS, Some(swapped)), (FIRST, Some(first))]));
 }

@@ -15,7 +15,8 @@
 * limitations under the License.
 */
 
-//! VP codec configuration fields that can supply normalized values beside a frame (JSON guide section 8.8).
+//! VP codec configuration fields that can supply normalized values beside a frame (`consistency-check.md`
+//! section 4).
 
 use serde_json::{Value, json};
 

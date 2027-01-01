@@ -70,7 +70,7 @@ impl Shape {
 
   /// Only a recognized layout can disprove a normalized claim. With no known member, a
   /// new form of an existing codec looks empty even after reading it back (JSON section 9).
-  #[cfg(feature = "serde")]
+  #[cfg(all(feature = "serde", cc_media_probe_repository))]
   pub(super) fn understood(self) -> bool {
     !matches!(
       self,

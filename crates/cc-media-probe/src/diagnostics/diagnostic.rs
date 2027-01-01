@@ -97,7 +97,7 @@ impl Diagnostic {
   }
 
   /// Whether it is the warning of that `code`. One of a severity that only a newer version knows can be it.
-  #[cfg(feature = "serde")]
+  #[cfg(all(feature = "serde", cc_media_probe_repository))]
   pub(crate) fn warns_of(&self, code: &str) -> bool {
     matches!(self.severity, Severity::Warning | Severity::Unrecognized(_)) && self.code.as_str() == code
   }

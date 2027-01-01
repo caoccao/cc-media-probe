@@ -150,9 +150,11 @@ macro_rules! header_details {
       }
 
       fn whole(self) -> Result<Self, &'static str> {
-        (self.kept.lists.is_whole() $($(&& self.kept.$list.is_some())*)?
-          && self.shape() != $crate::details::Shape::Invalid)
-          .then_some(self).ok_or($crate::form::KIND_MESSAGE)
+        if !(self.kept.lists.is_whole() $($(&& self.kept.$list.is_some())*)?) {
+          return Err($crate::form::KIND_MESSAGE);
+        }
+        (self.shape() != $crate::details::Shape::Invalid)
+          .then_some(self).ok_or($crate::details::constants::DETAILS_FIELDS_MESSAGE)
       }
 
       fn write_members<Map: serde::ser::SerializeMap>(&self, map: &mut Map) -> Result<(), Map::Error> {

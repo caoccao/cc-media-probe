@@ -54,26 +54,26 @@ pub(crate) const CODE_BITS: u32 = 4;
 pub(crate) const ALPHA_CHANNEL_TYPE_BITS: u32 = 4;
 
 /// The `bitstream_version` 0, whose frames are 4:2:2 without alpha (section 6.1.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const FIRST_VERSION: u8 = 0;
 /// `chroma_format` 2, 4:2:2 sampling (Table 1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const CHROMA_422: u8 = 2;
 /// `chroma_format` 3, 4:4:4 sampling (Table 1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const CHROMA_444: u8 = 3;
 /// `interlace_mode` 0, a progressive frame (Table 2).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const PROGRESSIVE: u8 = 0;
 /// `interlace_mode` 1, an interlaced frame whose first picture is the top field (Table 2).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const TOP_FIELD_FIRST: u8 = 1;
 /// `interlace_mode` 2, an interlaced frame whose second picture is the top field (Table 2).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const BOTTOM_FIELD_FIRST: u8 = 2;
 /// `alpha_channel_type` 0, no alpha; 1 and 2, the largest defined, are 8-bit and 16-bit integral alpha (Table 7).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const NO_ALPHA: u8 = 0;
 /// The largest `alpha_channel_type` that Table 7 defines.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const LARGEST_ALPHA: u8 = 2;

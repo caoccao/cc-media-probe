@@ -20,6 +20,8 @@
 //! of plan revision 312).
 
 use super::ElementVersionNote;
+#[cfg(feature = "serde")]
+use super::constants::{CODEC_IDENTIFIER_MESSAGE, NOTE_ORDER_MESSAGE, TEXT_MESSAGE};
 use crate::constants::{AUDIO_TRACK, BUTTONS_TRACK, DATA_TRACKS, SUBTITLE_TRACK, VIDEO_TRACK};
 use crate::details::StoredValue;
 use crate::form_record::form_record;
@@ -228,33 +230,6 @@ impl MatroskaTrackDetails {
       && is_own(self.track_unique_identifier.as_ref(), stream.unique_identifier())
   }
 
-  /// Whether the entry gives no value of an identity, each of which it must have (RFC 9559 section 5.1.4.1).
-  #[cfg(feature = "serde")]
-  pub(super) fn lacks_an_identity(&self) -> bool {
-    self.track_number.is_none()
-      || self.track_unique_identifier.is_none()
-      || self.track_type.is_none()
-      || self.codec_identifier.is_none()
-  }
-
-  /// Whether the entry stores each identity that is a number with one that it cannot have: the `TrackNumber`, the
-  /// `TrackUID` and the `TrackType`.
-  #[cfg(feature = "serde")]
-  pub(super) fn forbidden_numbers(&self) -> [bool; super::constants::NUMBERS] {
-    let is_zero = |stored: &Option<Identifier>| stored.as_ref().is_some_and(Identifier::is_zero);
-    [
-      is_zero(&self.track_number),
-      is_zero(&self.track_unique_identifier),
-      self.track_type == Some(0),
-    ]
-  }
-
-  /// Whether the entry stores an identity with a value that it cannot have.
-  #[cfg(feature = "serde")]
-  pub(super) fn has_a_forbidden_identity(&self) -> bool {
-    self.codec_identifier_data.is_some() || self.forbidden_numbers().contains(&true)
-  }
-
   /// Whether the text of the `CodecID` is what its bytes give, where it has those, and a sound one where it has none.
   #[cfg(feature = "serde")]
   fn has_its_codec_identifier(&self) -> bool {
@@ -268,17 +243,32 @@ impl MatroskaTrackDetails {
     }
   }
 
+  /// The place of the last version note behind `prior`, which is `prior` itself without one, or nothing where the notes
+  /// are not in increasing order behind it (JSON guide section 8).
+  #[cfg(feature = "serde")]
+  pub(super) fn last_note(&self, prior: u64) -> Option<u64> {
+    self.version_notes().iter().try_fold(prior, |before, note| {
+      let place = note.position().offset();
+      (place > before).then_some(place)
+    })
+  }
+
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     let mut numbers = [&self.track_number, &self.track_unique_identifier]
       .into_iter()
       .flatten();
-    (super::segment::valid_text(self.codec_name(), self.undecoded_codec_name())
-      && self.has_its_codec_identifier()
-      && self.has_valid_defaults()
-      && self.notes_end(None).is_some()
-      && numbers.all(|number| crate::form::canonical::<u64>(number.as_str()).is_some()))
-    .then_some(())
-    .ok_or(crate::form::KIND_MESSAGE)
+    super::form::first_fault([
+      (
+        super::segment::valid_text(self.codec_name(), self.undecoded_codec_name()),
+        TEXT_MESSAGE,
+      ),
+      (self.has_its_codec_identifier(), CODEC_IDENTIFIER_MESSAGE),
+      (self.last_note(0).is_some(), NOTE_ORDER_MESSAGE),
+      (
+        numbers.all(|number| crate::form::canonical::<u64>(number.as_str()).is_some()),
+        crate::form::DECIMAL_MESSAGE,
+      ),
+    ])
   }
 }

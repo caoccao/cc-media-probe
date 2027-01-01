@@ -22,10 +22,12 @@
 //!
 //! Plan Phase 3, task 6, adds both entry points with the I/O layer: `with_toy_format`, which adds the toy format to
 //! a prober's detection, and `with_source_counter`, which counts the reads of every source that the library opens
-//! itself.
+//! itself. Plan revision 359 adds `Consistent`, which checks that a probe of this version gives a record.
 
 mod prober;
 mod source_counter;
 
+#[cfg(feature = "serde")]
+pub use crate::consistency::Consistent;
 pub use prober::{with_source_counter, with_toy_format};
 pub use source_counter::{SourceCounter, SourceCounts};

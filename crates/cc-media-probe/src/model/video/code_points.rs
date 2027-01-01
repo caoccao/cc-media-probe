@@ -24,16 +24,13 @@
 //! code point, reserved or unspecified among them, classifies a dynamic range. The maintainer chose these rules at plan
 //! Phase 3, task 10.
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::DynamicRangeTransfer;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::constants::{
   HYBRID_LOG_GAMMA_TRANSFER, PERCEPTUAL_QUANTIZER_TRANSFER, RESERVED_PRIMARIES, RESERVED_TRANSFER_CHARACTERISTICS,
 };
 use super::constants::{RESERVED_MATRIX_COEFFICIENTS, UNSPECIFIED_CODE_POINT};
 
 /// A component of a color description that an ITU-T H.273 code point gives.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ColorComponent {
   /// `ColourPrimaries`, Table 2.
@@ -55,7 +52,6 @@ pub(crate) enum CodePoint {
   Defined,
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl ColorComponent {
   /// What the component's table says of `value`.
   pub(crate) fn code_point(self, value: u8) -> CodePoint {
@@ -80,7 +76,7 @@ impl CodePoint {
   }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 impl super::ColorDescription {
   /// Only assigned matrix coefficients establish the component model (H.273, Table 4).
   pub(crate) fn defined_matrix(value: u8) -> bool {
@@ -88,7 +84,6 @@ impl super::ColorDescription {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl DynamicRangeTransfer {
   /// The dynamic range that the `TransferCharacteristics` `value` classifies, if any.
   pub(crate) fn of_transfer_characteristics(value: u8) -> Option<DynamicRangeTransfer> {
@@ -100,7 +95,6 @@ impl DynamicRangeTransfer {
   }
 }
 
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 #[cfg(test)]
 mod tests {
   use super::{CodePoint, ColorComponent};

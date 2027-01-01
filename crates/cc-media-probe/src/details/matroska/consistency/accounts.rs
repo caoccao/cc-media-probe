@@ -15,17 +15,16 @@
 * limitations under the License.
 */
 
-//! The accounts that a report which is read can give of its input (JSON guide section 8). Some of what it says leaves
+//! The accounts that a report which is read can give of its input (consistency check). Some of what it says leaves
 //! open what happened: where the data of the first segment start, why the length of the input is missing, what hid a
-//! version of the document type, and what an omitted diagnostic was of. Each of these bears on others. So reading looks
-//! for one account that suits the whole report, and asks for the reasons that this one needs.
+//! version of the document type, and what an omitted diagnostic was of. Each of these bears on others. So the check
+//! looks for one account that suits the whole report, and asks for the reasons that this one needs.
 //!
 //! The review of plan revision 316 read reports whose rules each had an account of their own: a segment that its
 //! warnings placed so that the input cut it, without that reason, and an omitted diagnostic for the data behind a
 //! segment whose end the walk never reached. That of revision 319 read a segment whose size no field could state, which
 //! only an element behind it can end, beside data that start none.
 
-use super::MatroskaDetails;
 use super::content::size_octets;
 use super::discovery::{
   has_a_full_storage, is_beyond_the_exact_range, missed_the_end, open_reasons, tells_of_further_segments, trails,
@@ -36,6 +35,7 @@ use super::timing::Timing;
 use super::warnings::{Behind, SizeField, Start, Untold, Warnings};
 use crate::MediaReport;
 use crate::completeness::{LimitRecord, Part, Reason, ReasonKind, Stated, omitted_at_least, stores};
+use crate::details::MatroskaDetails;
 
 /// What became of the length of the input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

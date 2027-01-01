@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 
-//! What a report that is read says of a `TrackEntry` that the probe did not read whole (API section 11.4; JSON guide
-//! section 8). The header of its stream has the cause, since nothing of a codec is told by an entry cut short, and
+//! What a report that is read says of a `TrackEntry` that the probe did not read whole (consistency check; API
+//! section 11.4). The header of its stream has the cause, since nothing of a codec is told by an entry cut short, and
 //! discovery has it for the stream. What the probe did not read can declare a protection, so nothing says that there is
 //! none (RFC 9559 section 5.1.4.1.31). The review of plan revision 310 read reports whose streams had none proven all
 //! the same. That holds while no encoding is read: plan Phase 5, task 8, narrows it to what the cut left open.
@@ -30,8 +30,8 @@ use std::collections::HashSet;
 use super::discovery::{names_the_storage, open_reasons, reasons_of_discovery, takes_a_part, tells_of_damage};
 use super::entries::{Entries, Pending};
 use super::note_form::Occurrences;
-use super::{MatroskaDetails, MatroskaTrackDetails};
 use crate::completeness::{DiscoveryStatus, HeaderState, PartReason, Reason, ReasonKind};
+use crate::details::{MatroskaDetails, MatroskaTrackDetails};
 use crate::model::{Protection, ProtectionScope};
 use crate::{MediaReport, Stream};
 
@@ -371,7 +371,7 @@ fn has_whole_entry(stream: &Stream) -> bool {
     || header.reason().is_some_and(names_the_storage)
 }
 
-/// What the reader knows about the end of one entry. All its flags share one interpretation.
+/// What the check knows about the end of one entry. All its flags share one interpretation.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum EntryState {
   Whole,

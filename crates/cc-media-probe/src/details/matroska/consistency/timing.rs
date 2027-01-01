@@ -15,19 +15,19 @@
 * limitations under the License.
 */
 
-//! What a report that is read says of its size, its duration and its bit rate (JSON guide sections 5.5 and 8): the last
+//! What a report says of its size, its duration and its bit rate (consistency check): the last
 //! two follow from the stored duration, the scale and the bytes of the `Segment`'s data, and an exact value names what
 //! it follows from, so that each is computed again here (the reviews of plan revisions 307 and 308).
 
-use super::MatroskaDetails;
 use super::constants::QUANTITIES;
-use super::duration::{rate_of_bytes, seconds_of_ticks};
 use super::rates::Time;
 use crate::completeness::TimingStatus;
 use crate::constants::{
   BIT_RATE_FIELD, BITS_PER_BYTE, DURATION_FIELD, DURATION_INPUT, LENGTH_INPUT, SCALE_INPUT, SEGMENT_INPUT, SIZE_FIELD,
 };
+use crate::details::MatroskaDetails;
 use crate::details::{ExactInput, ExactValue, SharedDetails};
+use crate::details::{rate_of_bytes, seconds_of_ticks};
 use crate::form::canonical;
 use crate::input::{Budget, NoOptionalMemory, Workspace};
 use crate::model::FloatingPointWidth;

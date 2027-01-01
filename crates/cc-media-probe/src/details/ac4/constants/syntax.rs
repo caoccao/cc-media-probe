@@ -184,4 +184,5 @@ pub(crate) const EMDF_SUBSTREAM_BITS: u32 = 15;
 
 /// The groups of TS 103 190-2's table A.27 that hold top speakers: 4, 5, 7 and 8, the pairs of the top front, top
 /// back and top side, and 9 to 11, the top front, top back and top centers.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const TOP_GROUPS: u32 = 0b1111_1011_0000;

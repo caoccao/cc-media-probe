@@ -244,7 +244,7 @@ fn the_first_occurrence_and_the_chosen_copy_alone_supply_the_flags() {
 
 #[cfg(feature = "serde")]
 mod reading {
-  use super::super::form::{reads, reads_with};
+  use super::super::form::{gives, gives_with, reads_with};
   use super::super::warnings::omitting;
   use super::*;
   use cc_media_probe::{Limits, Prober};
@@ -284,7 +284,7 @@ mod reading {
       report["streams"][0]["header_status"]["reason"]["limit"],
       "working_memory"
     );
-    assert!(!reads_with(&report, &[("/format_details/tracks/0/flag_lacing", None)]));
+    assert!(!gives_with(&report, &[("/format_details/tracks/0/flag_lacing", None)]));
   }
 
   #[test]
@@ -298,10 +298,10 @@ mod reading {
       .as_object_mut()
       .unwrap()
       .remove("flag_lacing");
-    assert!(!reads(&changed));
-    assert!(reads(&omitting(&changed, 1, 0)));
+    assert!(!gives(&changed));
+    assert!(gives(&omitting(&changed, 1, 0)));
     for fields in [vec![Element::new(0x9C, [0; 9])], vec![Element::new(0xB9, [])]] {
-      assert!(reads(&with_encodings(fields, false)));
+      assert!(gives(&with_encodings(fields, false)));
     }
   }
 
@@ -312,7 +312,7 @@ mod reading {
     report["streams"][0]["kind"] = json!("future_kind");
     for member in ["commentary", "enabled"] {
       let path = format!("/streams/0/disposition/{member}");
-      assert!(!reads_with(&report, &[(&path, Some(json!(false)))]));
+      assert!(!gives_with(&report, &[(&path, Some(json!(false)))]));
     }
   }
 
@@ -320,7 +320,7 @@ mod reading {
   fn a_new_header_state_does_not_unsettle_protection() {
     let mut report = written(4, vec![Element::new(0xEC, [0; 24])]);
     report["streams"][0]["header_status"]["state"] = json!("future_state");
-    assert!(!reads_with(
+    assert!(!gives_with(
       &report,
       &[
         ("/format_details/tracks/0/flag_enabled", None),
@@ -335,7 +335,7 @@ mod reading {
       let report = written(3, vec![flag]);
       let place = report["diagnostics"][0]["offset"].as_u64().unwrap();
       for shift in 1..size {
-        assert!(!reads_with(
+        assert!(!gives_with(
           &report,
           &[("/diagnostics/0/offset", Some(json!(place + shift)))]
         ));
@@ -355,7 +355,7 @@ mod reading {
       let report = written(3, flags);
       let place = report["diagnostics"][0]["offset"].as_u64().unwrap();
       for distance in 0..4 {
-        assert!(!reads_with(
+        assert!(!gives_with(
           &report,
           &[("/diagnostics/1/offset", Some(json!(place + distance)))]
         ));
@@ -370,12 +370,12 @@ mod reading {
       assert_eq!(report["diagnostics"][0]["code"], VERSION);
       assert_eq!(report["diagnostics"][1]["code"], INVALID);
       assert_eq!(report["diagnostics"][0]["offset"], report["diagnostics"][1]["offset"]);
-      assert!(!reads_with(&report, &[("/diagnostics/0/offset", Some(json!(34)))]));
+      assert!(!gives_with(&report, &[("/diagnostics/0/offset", Some(json!(34)))]));
       for left_out in 0..2 {
         let mut changed = report.clone();
         changed["diagnostics"].as_array_mut().unwrap().remove(left_out);
-        assert!(!reads(&changed));
-        assert!(reads(&omitting(&changed, 1, 0)));
+        assert!(!gives(&changed));
+        assert!(gives(&omitting(&changed, 1, 0)));
       }
     }
   }
@@ -385,7 +385,7 @@ mod reading {
     let first = entry(17, vec![Element::unsigned(0x55AF, 2)]);
     let tracks = Element::master(0x1654_AE6B, [first, entry(2, vec![])]);
     let report = serde_json::to_value(probe_bytes(&document(vec![information_element(), tracks])).unwrap()).unwrap();
-    assert!(reads(&report));
+    assert!(gives(&report));
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
     for (stream, indices) in [(0, vec![0, 1]), (1, vec![0]), (1, vec![1]), (1, vec![0, 1])] {
       let mut changed = report.clone();
@@ -393,7 +393,7 @@ mod reading {
         assert!(changed["diagnostics"][index].get("stream").is_none());
         changed["diagnostics"][index]["stream"] = json!(stream);
       }
-      assert!(!reads(&changed));
+      assert!(!gives(&changed));
     }
   }
 
@@ -429,12 +429,12 @@ mod reading {
       if kept == 2 {
         assert_eq!(written["diagnostics"][0]["code"], VERSION);
         assert_eq!(written["diagnostics"][1]["code"], INVALID);
-        assert!(!reads_with(&written, &[("/diagnostics/0/offset", Some(json!(0)))]));
+        assert!(!gives_with(&written, &[("/diagnostics/0/offset", Some(json!(0)))]));
         written["diagnostics"].as_array_mut().unwrap().remove(0);
       } else {
-        written["completeness"]["record"]["omitted_diagnostics"] = json!((1 - kept).to_string());
+        written = omitting(&written, 1 - kept, 0);
       }
-      assert!(!reads(&written));
+      assert!(!gives(&written));
     }
   }
 
@@ -447,25 +447,29 @@ mod reading {
       ("flag_enabled", Some(json!({"value":"0","stored":false}))),
       ("flag_hearing_impaired", Some(json!({"value":"1","stored":false}))),
       ("flag_lacing", None),
-      ("flag_commentary", Some(json!({"value":1,"stored":true}))),
     ] {
       let path = format!("/format_details/tracks/0/{member}");
-      assert!(!reads_with(&report, &[(&path, replacement)]), "{member}");
+      assert!(!gives_with(&report, &[(&path, replacement)]), "{member}");
     }
+    let number = Some(json!({"value":1,"stored":true}));
+    assert!(!reads_with(
+      &report,
+      &[("/format_details/tracks/0/flag_commentary", number)]
+    ));
     for member in ["enabled", "forced", "hearing_impaired", "default"] {
       let path = format!("/streams/0/disposition/{member}");
-      assert!(!reads_with(&report, &[(&path, None)]), "{member}");
+      assert!(!gives_with(&report, &[(&path, None)]), "{member}");
     }
     let report = serde_json::to_value(probe_bytes(&damaged()).unwrap()).unwrap();
     assert_eq!(
       report["format_details"]["tracks"][0]["flag_commentary"]["value"],
       json!(u64::MAX.to_string())
     );
-    assert!(!reads_with(
+    assert!(!gives_with(
       &report,
       &[("/streams/0/disposition/default", Some(json!(true)))]
     ));
-    assert!(!reads_with(
+    assert!(!gives_with(
       &report,
       &[
         ("/completeness/discovery", Some(json!("complete"))),
@@ -481,15 +485,15 @@ mod reading {
     for kept in 0..=4 {
       let prober = Prober::new().with_limits(Limits::new().with_diagnostics(kept));
       let mut report = serde_json::to_value(prober.probe_bytes(&bytes).unwrap()).unwrap();
-      assert!(reads(&report));
+      assert!(gives(&report));
       let omitted = &mut report["completeness"]["record"]["omitted_diagnostics"];
       assert_eq!(*omitted, json!((4 - kept).to_string()));
       if kept == 4 {
         report["diagnostics"].as_array_mut().unwrap().pop();
       } else {
-        *omitted = json!((3 - kept).to_string());
+        report = omitting(&report, 3 - kept, 0);
       }
-      assert!(!reads(&report));
+      assert!(!gives(&report));
     }
   }
 }

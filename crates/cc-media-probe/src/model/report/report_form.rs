@@ -131,13 +131,7 @@ fn check_report(report: &MediaReport) -> Result<(), &'static str> {
   if !crate::source::lookup_counted(&report.sources, &report.usage) {
     return Err(crate::source::LOOKUP_COUNTERS_MESSAGE);
   }
-  let is_described = match &report.format_details {
-    Some(details) => details.matches_report(report),
-    None => !FormatDetails::belong_to(&report.format),
-  };
-  if !is_described {
-    return Err(crate::details::DETAILS_FORMAT_MESSAGE);
-  }
+  FormatDetails::check_report(report.format_details.as_ref(), report)?;
   super::exact_fields::check_exact_fields(report)?;
   super::references::check_references(report)?;
   super::skipped::check_skipped(report)?;

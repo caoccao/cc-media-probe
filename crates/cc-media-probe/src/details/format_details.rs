@@ -59,65 +59,34 @@ details_enumeration! {
 
 #[cfg(feature = "serde")]
 impl FormatDetails {
-  /// Whether the details may stand beside the other members of `report`, which a probe fills from the same bytes.
-  pub(crate) fn matches_report(&self, report: &crate::MediaReport) -> bool {
-    let matches_the_rest = match self {
-      Self::Matroska(segment) | Self::WebM(segment) => segment.matches_report(report),
-      Self::Unrecognized(_) => !Self::belong_to(report.format()),
-      #[cfg(any(fuzzing, cc_media_probe_repository))]
-      Self::Toy(_) => true,
+  /// Checks that `report` has the `details` that its format needs, of a kind of that format, and that what they say of
+  /// a stream is what the stream says (`json-output.md` sections 8 and 10).
+  pub(crate) fn check_report(details: Option<&Self>, report: &crate::MediaReport) -> Result<(), &'static str> {
+    use super::constants::{DETAILS_ENTRIES_MESSAGE, DETAILS_STREAMS_MESSAGE};
+    Self::check_observed(details, Some(report.format()))?;
+    let Some(own) = details else {
+      return Ok(());
     };
-    self.fits(Some(report.format())) && self.matches_streams(report.streams()) && matches_the_rest
+    if !own.names_streams(report.streams()) {
+      Err(DETAILS_STREAMS_MESSAGE)
+    } else if !own.has_every_entry(report.streams()) {
+      Err(DETAILS_ENTRIES_MESSAGE)
+    } else {
+      Ok(())
+    }
   }
 
-  /// Whether what an error of `format` observed says so, by its `diagnostics` and its `ending`: a format whose details
-  /// belong to every report has them in every error that observed anything, of a kind that this version knows, each thing
-  /// in them that a probe warns of has its warning, or one that was omitted, and a time that they leave out has its
-  /// reason. Without them nothing would hold the diagnostics to the file (the review of plan revision 318).
-  pub(crate) fn are_observed_in(
-    details: Option<&FormatDetails>,
-    format: Option<&crate::Format>,
-    diagnostics: &[crate::diagnostics::Diagnostic],
-    ending: &super::Ending<'_>,
-  ) -> bool {
+  /// Checks that an error of `format` can have observed these `details`: a format whose details belong to every report
+  /// has them in every error that observed anything, of a kind that this version knows (the review of plan revision 318).
+  pub(crate) fn check_observed(details: Option<&Self>, format: Option<&crate::Format>) -> Result<(), &'static str> {
+    use super::constants::{DETAILS_FORMAT_MESSAGE, DETAILS_MISSING_MESSAGE};
     let is_needed = format.is_some_and(Self::belong_to);
     match details {
-      Some(own @ (Self::Matroska(segment) | Self::WebM(segment))) => {
-        own.fits(format)
-          && segment.has_its_observed_warnings(diagnostics, ending)
-          && segment.have_their_time_explained(ending.record)
+      None if is_needed => Err(DETAILS_MISSING_MESSAGE),
+      Some(own) if !own.fits(format) || (is_needed && matches!(own, Self::Unrecognized(_))) => {
+        Err(DETAILS_FORMAT_MESSAGE)
       }
-      None | Some(Self::Unrecognized(_)) => !is_needed,
-      #[cfg(any(fuzzing, cc_media_probe_repository))]
-      Some(own) => own.fits(format),
-    }
-  }
-
-  /// Whether the source of `report`, which these details stand in, can have failed at `offset`.
-  pub(crate) fn failed_at(&self, offset: u64, report: &crate::MediaReport) -> bool {
-    match self {
-      Self::Matroska(segment) | Self::WebM(segment) => segment.failed_at(offset, report),
-      _ => true,
-    }
-  }
-
-  /// The reasons that discovery has by what these details and the other parts of `report` say, and that it does not
-  /// give.
-  pub(crate) fn untold<'report>(
-    &'report self,
-    report: &'report crate::MediaReport,
-  ) -> Vec<crate::completeness::StatedReason<'report>> {
-    match self {
-      Self::Matroska(segment) | Self::WebM(segment) => segment.untold(report),
-      _ => Vec::new(),
-    }
-  }
-
-  /// What `report`, which these details stand in, lacks for a reason of discovery that it does not give.
-  pub(crate) fn lacking(&self, report: &crate::MediaReport) -> crate::completeness::Lacking {
-    match self {
-      Self::Matroska(segment) | Self::WebM(segment) => segment.lacking(report),
-      _ => crate::completeness::Lacking::default(),
+      _ => Ok(()),
     }
   }
 
@@ -128,25 +97,35 @@ impl FormatDetails {
     matches!(format, crate::Format::Matroska | crate::Format::WebM)
   }
 
-  /// Each Matroska track names the corresponding stream. Observations before the inventory have none.
-  pub(crate) fn matches_streams(&self, streams: &[crate::Stream]) -> bool {
-    match self {
-      Self::Matroska(segment) | Self::WebM(segment) => {
-        segment.tracks().len() == streams.len()
-          && segment.tracks().iter().zip(streams).all(|(track, stream)| {
-            let identifiers = stream
-              .codec()
-              .raw_identifiers()
-              .iter()
-              .filter(|raw| raw.namespace() == &crate::model::CodecNamespace::MatroskaCodecIdentifier)
-              .map(crate::model::RawCodecIdentifier::value);
-            identifiers.eq(track.codec_identifier())
-              && track.stream_index() == stream.index()
-              && track.identifies(stream)
-          })
-      }
-      _ => true,
-    }
+  /// Whether the details have an entry for each of `streams` that the container declares. One that is embedded in
+  /// another was found inside that stream, so it needs none (the reviews of plan revisions 358 and 359). The entries are
+  /// in the order of the streams.
+  fn has_every_entry(&self, streams: &[crate::Stream]) -> bool {
+    let (Self::Matroska(segment) | Self::WebM(segment)) = self else {
+      return true;
+    };
+    let mut entries = segment
+      .tracks()
+      .iter()
+      .map(crate::details::MatroskaTrackDetails::stream_index);
+    let mut declared = streams.iter().filter(|stream| stream.embedded_in().is_none());
+    declared.all(|stream| entries.any(|index| index == stream.index()))
+  }
+
+  /// Whether each entry of the details that is of a stream names one of `streams`, and gives it the identifiers and the
+  /// codec identifier that the stream has.
+  pub(crate) fn names_streams(&self, streams: &[crate::Stream]) -> bool {
+    use crate::model::{CodecNamespace, RawCodecIdentifier};
+    let (Self::Matroska(segment) | Self::WebM(segment)) = self else {
+      return true;
+    };
+    segment.tracks().iter().all(|track| {
+      streams.get(track.stream_index()).is_some_and(|stream| {
+        let raw = stream.codec().raw_identifiers().iter();
+        let own = raw.filter(|raw| raw.namespace() == &CodecNamespace::MatroskaCodecIdentifier);
+        own.map(RawCodecIdentifier::value).eq(track.codec_identifier()) && track.identifies(stream)
+      })
+    })
   }
 
   /// Whether the details may stand beside `format`, the format of their report or of the error that observed them:

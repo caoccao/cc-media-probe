@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::with;
+use crate::given::gives_stream;
 use crate::stream_records::reads_stream;
 use crate::vp::{header, malformed, without};
 
@@ -163,9 +164,9 @@ fn the_frame_supports_a_field_order_independently_of_the_declared_scan() {
   round_trip(&video);
   let mut other = video.clone();
   other["video"]["embedded_alpha"] = json!(true);
-  assert!(!reads_stream(&other));
+  assert!(!gives_stream(&other));
   video["video"]["field_order"] = json!("bottom_field_first");
-  assert!(!reads_stream(&video));
+  assert!(!gives_stream(&video));
   video["video"]["field_order_provenance"] = json!("declared");
   round_trip(&video);
 }

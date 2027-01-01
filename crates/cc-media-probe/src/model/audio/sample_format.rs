@@ -75,7 +75,7 @@ impl SampleFormat {
   }
 
   /// The fields of a sample representation (field guide section 5.7).
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn of(encoding: SampleEncoding, signed: Option<bool>, byte_order: Option<ByteOrder>) -> Self {
     let signed = signed.filter(|_| encoding == SampleEncoding::Integer);
     let byte_order = byte_order.filter(|_| matches!(encoding, SampleEncoding::Integer | SampleEncoding::FloatingPoint));

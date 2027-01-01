@@ -208,6 +208,8 @@ mod codec;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod codecs;
 pub mod completeness;
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+mod consistency;
 mod constants;
 mod containers;
 mod data_enumeration;

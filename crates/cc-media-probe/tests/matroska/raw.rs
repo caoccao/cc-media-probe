@@ -259,7 +259,7 @@ fn probe_with(bytes: &[u8], limits: Limits) -> MediaReport {
 
 #[cfg(feature = "serde")]
 mod reading {
-  use super::super::form::{reads, reads_with};
+  use super::super::form::{gives_with, reads, reads_with};
   use super::{Element, NO_SEGMENT, document, information_element, information_with, padded, track_with, tracks};
   use cc_media_probe::{Limits, Prober, probe_bytes};
   use serde_json::{Value, json};
@@ -270,7 +270,7 @@ mod reading {
 
   /// `report` without its diagnostics, which it does not count as omitted.
   fn silent(report: &Value) -> bool {
-    reads_with(report, &[("/diagnostics", Some(json!([])))])
+    gives_with(report, &[("/diagnostics", Some(json!([])))])
   }
 
   /// `report` without the reasons that name `kind`.
@@ -303,12 +303,12 @@ mod reading {
       for value in ["00", "-1", "", "18446744073709551616"] {
         assert!(!reads_with(&report, &[(&path, Some(json!(value)))]), "{member} {value}");
       }
-      // The reason of the damage is that of the missing identity, so either form reads, where the segment has the bytes of
+      // The reason of the damage is that of the missing identity, so a probe gives either form, where the segment has the bytes of
       // a number that is none.
-      assert!(!reads_with(&report, &[(&path, None)]), "{member}");
+      assert!(!gives_with(&report, &[(&path, None)]), "{member}");
       let bytes = padded(vec![information_element(), track_with(changed, &[0])]);
       let report = serde_json::to_value(probe_bytes(&bytes).unwrap()).unwrap();
-      assert!(reads_with(&report, &[(&path, None)]), "{member}");
+      assert!(gives_with(&report, &[(&path, None)]), "{member}");
     }
   }
 
@@ -318,7 +318,7 @@ mod reading {
     for (stored, other) in [(1, "audio"), (2, "video"), (17, "data"), (0, "video")] {
       let report = written(vec![information_element(), track_with(0x83, &[stored])]);
       assert!(!reads_with(&report, &[(kind, Some(json!(other)))]), "{stored}");
-      assert!(!reads_with(
+      assert!(!gives_with(
         &report,
         &[("/format_details/tracks/0/track_type", Some(json!("18")))]
       ));
@@ -342,7 +342,7 @@ mod reading {
       json!({"value": "0", "stored": true}),
       json!({"value": "0", "stored": false}),
     ] {
-      assert!(!reads_with(
+      assert!(!gives_with(
         &report,
         &[("/format_details/timestamp_scale", Some(stored))]
       ));
@@ -365,8 +365,8 @@ mod reading {
     ] {
       let path = format!("/format_details/{member}");
       let forbidden = [(path.as_str(), Some(value))];
-      assert!(!reads_with(&report, &forbidden), "{member}");
-      assert!(reads_with(&omitting, &forbidden), "{member}");
+      assert!(!gives_with(&report, &forbidden), "{member}");
+      assert!(gives_with(&omitting, &forbidden), "{member}");
     }
   }
 
@@ -392,7 +392,7 @@ mod reading {
       );
     }
     // Any other byte outside printable ASCII gives the same text.
-    assert!(reads_with(&report, &[(data, Some(json!("415f4f500a53")))]));
+    assert!(gives_with(&report, &[(data, Some(json!("415f4f500a53")))]));
     let sound = written(vec![information_element(), track_with(0x86, b"A_OPUS")]);
     assert!(!reads_with(&sound, &[(data, Some(json!("415f4f505553")))]));
   }

@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! Matching warning offsets to distinct elements in the first segment (JSON guide section 8).
+//! Matching warning offsets to distinct elements in the first segment (consistency check).
 //! The EBML header and the bounds for large inventories use the ordered matches below.
 
 use std::collections::{BTreeMap, VecDeque};

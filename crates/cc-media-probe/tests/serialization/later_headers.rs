@@ -28,6 +28,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, truncated, unsupported};
 use crate::fixtures::{primary_source, stream, with, without};
+use crate::given::gives_stream;
 use crate::stream_records::{headers, reads_stream, report_of};
 use crate::vp::malformed;
 
@@ -452,10 +453,10 @@ fn a_known_prefix_still_constrains_audio_beside_an_unfamiliar_member() {
   ] {
     let extra = with(prefix, "future_member", json!(1));
     let stream = header(kind, &truncated(), &extra);
-    assert!(reads_stream(&stream), "{kind}");
+    assert!(gives_stream(&stream), "{kind}");
     for claim in [&signal, &format] {
       assert!(
-        !reads_stream(&with(stream.clone(), "audio", claim.clone())),
+        !gives_stream(&with(stream.clone(), "audio", claim.clone())),
         "{kind} {claim}"
       );
     }
@@ -484,8 +485,10 @@ fn a_skipped_presentation_can_add_kinds_only_once_and_in_order() {
     stream["audio"]["immersive"]["kinds"] = kinds;
     crate::ac3::round_trip(&stream);
   }
+  // The known presentation signals objects too.
+  stream["audio"]["immersive"]["kinds"] = json!(["height_channels"]);
+  assert!(!gives_stream(&stream), "{stream}");
   for wrong in [
-    json!(["height_channels"]),
     json!(["objects", "height_channels"]),
     json!(["height_channels", "height_channels", "objects"]),
     json!(["height_channels", "objects", "intermediate_spatial_format"]),

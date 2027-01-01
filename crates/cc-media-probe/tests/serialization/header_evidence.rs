@@ -16,11 +16,12 @@
 */
 
 //! A new header state alone leaves eligibility open. The recognized layout still determines which
-//! bitstream fields the header can supply (JSON guide sections 7.1 and 9).
+//! bitstream fields the header can supply (JSON guide section 9; `consistency-check.md` sections 4 and 5).
 
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, truncated};
+use crate::given::{Verdict, gives_a};
 use crate::mixed_headers::{check, components};
 use crate::stream_records::codec_header;
 use crate::vp::{configuration, header, key_frame, vp9_key_frame, without};
@@ -192,11 +193,12 @@ fn unspecified_color_codes_are_only_raw_evidence() {
   for field in ["matrix_coefficients", "primaries", "transfer_characteristics"] {
     let mut stream = header("vp9", &parsed(), &json!({"configuration":{"version":2}}));
     for provenance in ["bitstream", "declared", "future_origin"] {
-      for (code, accepted) in [(1, true), (255, true), (2, false)] {
+      for (code, own) in [(1, Verdict::Given), (255, Verdict::Given), (2, Verdict::Malformed)] {
         let color = json!({field:code, (format!("{field}_provenance")):provenance});
         stream["video"]["color"] = color.clone();
-        check(&stream, accepted);
-        assert_eq!(serde_json::from_value::<ColorDescription>(color).is_ok(), accepted);
+        check(&stream, own);
+        let is_read = serde_json::from_value::<ColorDescription>(color).is_ok();
+        assert_eq!(is_read, own == Verdict::Given);
       }
     }
     stream["video"] = without(stream["video"].take(), "color");
@@ -228,8 +230,9 @@ fn reject_exact(mut stream: Value, field: &str, rational: bool) {
       .is_ok()
   );
   check(&stream, false);
-  let details = stream["codec_details"].clone();
-  assert!(serde_json::from_value::<cc_media_probe::details::CodecDetails>(details).is_err());
+  assert!(!gives_a::<cc_media_probe::details::CodecDetails>(
+    &stream["codec_details"]
+  ));
   stream["codec_details"]["exact_values"][0]["field"] = json!("future_quantity");
   check(&stream, true);
 }

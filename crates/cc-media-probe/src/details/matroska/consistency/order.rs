@@ -16,7 +16,7 @@
 */
 
 //! Order of warning locations in a single Tracks inventory (RFC 9559 section 5.1.4.1,
-//! JSON guide section 8). `TrackEntry` elements are disjoint. Within an entry, the
+//! consistency check). `TrackEntry` elements are disjoint. Within an entry, the
 //! master comes first but the order of its fields is free.
 
 use super::constants::LEAST_ELEMENT;

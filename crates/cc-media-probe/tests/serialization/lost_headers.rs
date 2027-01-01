@@ -22,10 +22,11 @@
 //! reasons that name a stream follow its state, and a stream whose header the report could not keep holds nothing that
 //! the header alone gives.
 
+use cc_media_probe::Stream;
 use serde_json::{Value, json};
 
 use crate::fixtures::{stream, with};
-use crate::stream_records::{headers, reads, reads_stream, report_of};
+use crate::stream_records::{codec_header, headers, reads, reads_stream, report_of};
 
 /// A reason that names that limit.
 fn exhausted(limit: &str) -> Value {
@@ -353,6 +354,59 @@ fn even_a_negative_embedded_alpha_flag_needs_a_retained_header() {
       video["video"]["embedded_alpha"] = json!(flag);
       assert!(!reads_stream(&video), "{video}");
     }
+  }
+}
+
+/// A refusal names the broken rule, and the header state only where it is at fault (the review of plan revision 360).
+#[test]
+fn each_fault_of_what_a_header_gives_has_a_message_of_its_own() {
+  let parsed = json!({"state":"parsed"});
+  let unread = json!({"state":"not_attempted"});
+  let exact = |index: usize| {
+    json!({"exact_values": [{
+      "field":"sample_rate", "owner":{"kind":"stream", "index":index, "chapter_path":[]}, "stream":index,
+      "numerator":"9007199254740993", "denominator":"1", "inputs":[]
+    }]})
+  };
+  let mut deep = with(stream(0, "video"), "header_status", unread.clone());
+  deep["video"]["bit_depth"] = json!({"common":8, "components":[]});
+  deep["video"]["bit_depth_provenance"] = json!("bitstream");
+  let mut transparent = with(stream(0, "video"), "header_status", crate::vp::malformed());
+  transparent["video"]["embedded_alpha"] = json!(true);
+  let mut sampled = codec_header("vorbis", &parsed, &exact(0));
+  assert!(reads_stream(&sampled));
+  sampled["audio"]["sample_rate"] = json!({"numerator":48_000, "denominator":1});
+  sampled["audio"]["sample_rate_provenance"] = json!("declared");
+  let mut immersive = codec_header("truehd", &parsed, &json!({}));
+  immersive["audio"]["immersive"] = json!({"kinds":["objects", "height_channels"]});
+  immersive["audio"]["immersive_provenance"] = json!("bitstream");
+  let given_nothing = "a stream holds a value of the bitstream beside a codec header that is malformed or was not read";
+  for (refused, message) in [
+    (deep, given_nothing),
+    (transparent, given_nothing),
+    (
+      codec_header("vorbis", &parsed, &exact(1)),
+      "an exact value of codec details is not of the stream that holds them",
+    ),
+    (
+      sampled,
+      "a stream's field stands beside its value beyond the exact range",
+    ),
+    (
+      immersive,
+      "the immersive kinds of a stream's bitstream are repeated or out of order",
+    ),
+    (
+      crate::vp::header("vp8", &unread, &crate::vp::key_frame()),
+      "codec details hold fields that no header of the stream's header state gives",
+    ),
+    (
+      codec_header("vorbis", &short(&exhausted("retained_data")), &json!({})),
+      "a stream holds what its codec header gave beside a header state that says that the report could not keep it",
+    ),
+  ] {
+    let error = serde_json::from_value::<Stream>(refused.clone()).expect_err(message);
+    assert_eq!(error.to_string(), message, "{refused}");
   }
 }
 

@@ -20,8 +20,9 @@
 
 #[cfg(feature = "serde")]
 mod companions;
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+mod consistency;
 mod constants;
-#[cfg(feature = "serde")]
 #[cfg(feature = "serde")]
 mod every_way;
 #[cfg(feature = "serde")]

@@ -45,20 +45,25 @@ pub(crate) const RGB_COLOR_SPACE: u8 = 7;
 /// choice at plan Phase 4, task 6: `CS_BT_601` and `CS_SMPTE_170` give 6, `CS_BT_709` 1, `CS_SMPTE_240` 7 and `CS_RGB`
 /// the identity matrix 0. `CS_UNKNOWN`, `CS_RESERVED` and `CS_BT_2020`, whose constant or nonconstant luminance VP9
 /// leaves open, give none.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const COLOR_SPACE_MATRICES: &[(u8, u8)] = &[(1, 6), (2, 1), (3, 6), (4, 7), (7, 0)];
 /// `CS_BT_601`, which an intra-only frame of profile 0 implies without a color configuration.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const IMPLIED_COLOR_SPACE: u8 = 1;
 /// `CS_BT_2020` leaves the choice of luminance mode open (section 7.2.2).
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 pub(in crate::details) const BT_2020_COLOR_SPACE: u8 = 5;
 /// The nonconstant and constant luminance matrices of BT.2020 (ITU-T H.273 Table 4).
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 pub(super) const BT_2020_MATRICES: [u8; 2] = [9, 10];
 
 /// The bit depth of every VP8 stream (RFC 6386 section 2), of VP9's profiles 0 and 1 (VP9 section 7.2) and of AV1
 /// without `high_bitdepth` (AV1 specification, section 5.5.2).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const EIGHT_BITS: u8 = 8;
 /// The bit depth of VP9 without `ten_or_twelve_bit` and of AV1 with `high_bitdepth` and without `twelve_bit`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const TEN_BITS: u8 = 10;
 /// The bit depth of VP9 with `ten_or_twelve_bit` and of AV1 with `twelve_bit`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const TWELVE_BITS: u8 = 12;

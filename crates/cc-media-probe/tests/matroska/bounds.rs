@@ -15,15 +15,15 @@
 * limitations under the License.
 */
 
-//! What bounds a report and an error that are read: the bytes that their details take, the size that the field of a
-//! segment can state, and the place where an error stopped, for the reasons that it has (JSON guide section 8; the
-//! review of plan revision 318).
+//! What bounds a report and an error that a probe gives: the bytes that their details take, the size that the field of a
+//! segment can state, and the place where an error stopped, for the reasons that it has
+//! (`consistency-check.md` section 6; the review of plan revision 318).
 
 #![cfg(feature = "serde")]
 
 use super::cases::{document, information_element, tracks};
 use super::explained::{FIRST, REASONS, known, reason, written};
-use super::form::{reads, reads_with};
+use super::form::{gives, gives_with};
 use super::raw::information_with;
 use super::sources::Unmeasured;
 use super::warnings::{DIAGNOSTICS, Fact, omitting, with};
@@ -42,7 +42,7 @@ pub(super) fn warning(code: &str, offset: u64) -> Value {
 }
 
 pub(super) fn is_record(value: &Value) -> bool {
-  serde_json::from_value::<ErrorRecord>(value.clone()).is_ok()
+  crate::given::is_given::<ErrorRecord>(value)
 }
 
 /// `record` with one more of its observed warnings.
@@ -67,7 +67,7 @@ fn an_error_of_these_formats_has_the_details_of_its_segment() {
     let observations = other["observations"].as_object_mut().unwrap();
     observations.remove("format_details");
     observations.extend(own.map(|own| ("format_details".to_owned(), own)));
-    assert!(!is_record(&other));
+    assert!(!crate::given::is_read::<ErrorRecord>(&other));
     // Another format needs none, and one of its own version keeps what it does not know.
     other["format"] = json!("ogg");
     assert!(is_record(&other), "{other}");
@@ -96,7 +96,7 @@ fn many_entries_have_the_warnings_of_what_they_lack() {
     let entries: Vec<Element> = (1..=count).map(entry).collect();
     let bytes = known(vec![information_element(), Element::master(0x1654_AE6B, entries)]);
     let report = written(&bytes);
-    assert!(reads(&report));
+    assert!(gives(&report));
     report
   };
   for count in [9, 10, 11, 12, 40] {
@@ -112,15 +112,15 @@ fn many_entries_have_the_warnings_of_what_they_lack() {
       missing
         .take(most)
         .for_each(|own| own["code"] = json!("matroska.invalid_value"));
-      assert!(!reads(&changed), "{most} of {count}");
+      assert!(!gives(&changed), "{most} of {count}");
     }
     let lost = of(count, &[0x73C5, 0x83], 0);
     let own = lost.pointer(DIAGNOSTICS).unwrap().as_array().unwrap();
     assert_eq!(own.len(), 2 * usize::from(count));
     let mut fewer = lost.clone();
     fewer.pointer_mut(DIAGNOSTICS).unwrap().as_array_mut().unwrap().pop();
-    assert!(!reads(&fewer), "{count}");
-    assert!(reads(&omitting(&fewer, 1, 0)), "{count}");
+    assert!(!gives(&fewer), "{count}");
+    assert!(gives(&omitting(&fewer, 1, 0)), "{count}");
   }
 }
 
@@ -158,7 +158,7 @@ fn an_error_observes_nothing_behind_its_stop() {
     assert!(!is_record(&further));
     let mut nowhere = record.clone();
     nowhere.as_object_mut().unwrap().remove("offset");
-    assert!(!is_record(&nowhere));
+    assert!(!crate::given::is_read::<ErrorRecord>(&nowhere));
   }
 }
 
@@ -211,7 +211,7 @@ fn a_segment_that_was_not_walked_states_a_size_that_its_field_can_hold() {
     }
     let with = |numerator: u64, denominator: u64| {
       let rate = json!({"numerator": numerator, "denominator": denominator});
-      reads_with(&report, &[("/bit_rate", Some(rate))])
+      gives_with(&report, &[("/bit_rate", Some(rate))])
     };
     assert!(!with(1 << 49, 1), "{units}");
     // Eight bytes fewer.
@@ -240,7 +240,7 @@ fn a_missing_rate_needs_a_size_field_that_its_headers_leave_room_for() {
     bytes.extend(Element::master(0x1853_8067, elements).build().unwrap());
     bytes.truncate(bytes.len() - 20);
     let mut report = written(&bytes);
-    assert!(reads(&report));
+    assert!(gives(&report));
     let limited = json!({"part": "timing", "reason": {"kind": "limit_exhausted", "limit": "retained_data"}});
     for name in ["bit_rate", "bit_rate_provenance"] {
       report.as_object_mut().unwrap().remove(name);
@@ -257,11 +257,11 @@ fn a_missing_rate_needs_a_size_field_that_its_headers_leave_room_for() {
     let record = &mut report["completeness"]["record"];
     record["exhausted"] = json!(["retained_data"]);
     record["first_stopped"] = json!([{"limit": "retained_data", "part": "timing"}]);
-    assert!(reads(&report), "{padding}");
+    assert!(gives(&report), "{padding}");
     let more = if padding >= 2 { padding } else { 0 };
     let start = (LEAST_START + more) as u64;
     let own = json!([warning("value.beyond_exact_range", start)]);
-    assert_eq!(reads_with(&report, &[(DIAGNOSTICS, Some(own))]), more >= 7, "{padding}");
+    assert_eq!(gives_with(&report, &[(DIAGNOSTICS, Some(own))]), more >= 7, "{padding}");
   }
 }
 
@@ -284,7 +284,7 @@ fn a_segment_holds_what_its_details_tell() {
     let own = report["bit_rate"]["numerator"].as_u64().unwrap() / 8;
     let of_bytes = |report: &Value, bytes: u64| {
       let rate = json!({"numerator": bytes * 8, "denominator": 1});
-      reads_with(report, &[("/bit_rate", Some(rate))])
+      gives_with(report, &[("/bit_rate", Some(rate))])
     };
     assert!(of_bytes(&report, own));
     for fewer in [1, 2, own - 5] {
@@ -310,8 +310,8 @@ fn a_segment_holds_what_its_details_tell() {
 fn an_input_holds_the_header_that_its_versions_take() {
   let bytes = with(&[Fact::Version, Fact::LongVersion]);
   let report = written(&bytes);
-  assert!(reads(&report));
-  let size = |length: usize| reads_with(&report, &[("/size", Some(json!(length)))]);
+  assert!(gives(&report));
+  let size = |length: usize| gives_with(&report, &[("/size", Some(json!(length)))]);
   assert!(size(bytes.len()));
   assert!(!size(bytes.len() - 1));
 }
@@ -336,7 +336,7 @@ fn a_reason_of_one_stream_explains_no_missing_time() {
     for path in [REASONS, FIRST] {
       *report.pointer_mut(path).unwrap() = json!([own]);
     }
-    reads(&report)
+    gives(&report)
   };
   assert!(given(None));
   assert!(!given(Some(0)));

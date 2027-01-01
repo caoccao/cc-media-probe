@@ -15,10 +15,10 @@
 * limitations under the License.
 */
 
-//! Where the warnings of a report that is read, or of an error's observations, stand (JSON guide section 8). Each tells
+//! Where the warnings of a report that is read, or of an error's observations, stand (consistency check). Each tells
 //! of an element at its offset, so all of them have to fit into one input: the EBML header, the first segment, and what
 //! follows it. Nothing in a report says where the data of that segment start, but each warning bounds it, as do the
-//! length of the input and the bytes that give the bit rate. So reading looks for a start that suits them all, and what
+//! length of the input and the bytes that give the bit rate. So the check looks for a start that suits them all, and what
 //! a warning can tell of hangs on the side of it that the warning is on.
 //!
 //! The review of plan revision 315 read reports in which a warning of a version and one of trailing data stood inside

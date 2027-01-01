@@ -148,7 +148,7 @@ impl ExactValue {
 
   /// Use the same paths, including channel indices, when checking the source.
   /// The form check has already verified the denominator for every known field.
-  #[cfg(feature = "serde")]
+  #[cfg(all(feature = "serde", cc_media_probe_repository))]
   pub(super) fn has_known_field(&self) -> bool {
     use super::constants::{INTEGER_FIELDS, RATIONAL_FIELDS};
     let fields: &[&str] = if self.denominator.is_some() {

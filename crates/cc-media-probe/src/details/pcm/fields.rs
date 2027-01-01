@@ -140,7 +140,7 @@ impl PcmDetails {
   }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 impl PcmDetails {
   /// The single format established by the retained WAVE, QuickTime or ISO prefix.
   pub(crate) fn sample_format(&self) -> Option<crate::model::SampleFormat> {

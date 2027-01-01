@@ -86,7 +86,7 @@ impl ProResDetails {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl ProResValues {
   /// Chroma formats allowed by this bitstream version (SMPTE RDD 36 section 6.1.1 and Table 1).
   pub(crate) fn chroma(&self) -> Option<crate::model::ChromaFormat> {
@@ -120,7 +120,7 @@ impl ProResValues {
   }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 impl ProResDetails {
   /// The values available to the shared frame mapping.
   pub(crate) fn frame(&self) -> &ProResValues {

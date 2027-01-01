@@ -21,12 +21,13 @@
 //! what it belongs to. The review of plan revision 313 read an error whose observations had a scale of 0 without the
 //! reason of the timing.
 
-use super::constants::{IDENTIFIER_BYTES, LEAST_SETTING, ONE_OCTET, THREE_OCTETS, TWO_OCTETS};
+use super::super::constants::IDENTIFIER_BYTES;
+use super::constants::{LEAST_SETTING, ONE_OCTET, THREE_OCTETS, TWO_OCTETS};
 use super::content::{duration, element, setting};
 use super::discovery::tells_of_damage;
-use super::{LinkedSegment, MatroskaDetails, MatroskaTrackDetails};
 use crate::MediaReport;
 use crate::completeness::{DAMAGED_STRUCTURE, LimitRecord, Part, PartReason, StatedReason, TimingStatus};
+use crate::details::{LinkedSegment, MatroskaDetails, MatroskaTrackDetails};
 use crate::model::{FloatingPointWidth, Identifier};
 use crate::utilities::widen;
 

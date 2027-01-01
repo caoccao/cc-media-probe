@@ -56,6 +56,8 @@ pub(crate) const FLAG: Allowed = Allowed::Integers(0, 1);
 pub(crate) const EBML_HEADER: u32 = 0x1A45_DFA3;
 /// `ChapterSegmentEditionUID` (RFC 9559, section 5.1.7.1.4.7), beside which another element is mandatory.
 pub(crate) const CHAPTER_SEGMENT_EDITION: u32 = 0x6EBC;
+/// `TimestampScale` (RFC 9559, section 5.1.2.9).
+pub(crate) const TIMESTAMP_SCALE: u32 = 0x002A_D7B1;
 /// `PrevUUID` (RFC 9559, section 5.1.2.3), which makes the `Segment` a part of a Linked Segment.
 pub(crate) const PREVIOUS_SEGMENT: u32 = 0x003C_B923;
 /// `NextUUID` (RFC 9559, section 5.1.2.5), which does so too.

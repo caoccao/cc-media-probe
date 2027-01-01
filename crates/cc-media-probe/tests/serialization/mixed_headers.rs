@@ -15,13 +15,15 @@
 * limitations under the License.
 */
 
-//! Evidence spanning records of different versions (JSON guide sections 7 and 9). The last record
-//! determines whether the header was cut. Each version still governs the fields of its own record.
+//! Evidence spanning records of different versions (JSON guide section 9; `consistency-check.md` section 4, "Newer
+//! layouts"). The last record determines whether the header was cut. Each version still governs the fields of its own
+//! record.
 
 use serde_json::{Value, json};
 
 use crate::ac3::{dependent, independent, parsed, round_trip, truncated, unsupported};
 use crate::fixtures::with;
+use crate::given::{Verdict, gives_stream, verdict};
 use crate::later_headers::report_with;
 use crate::stream_records::{codec_header, reads, reads_stream};
 use crate::vp::{configuration, header, key_frame, malformed, vp9_key_frame, without};
@@ -51,7 +53,7 @@ fn a_cut_does_not_hide_the_version_of_a_previous_substream() {
   round_trip(&immersive("enhanced_ac3", &parsed(), &entries(json!([first, whole]))));
   let known = entries(json!([whole, cut]));
   round_trip(&codec_header("enhanced_ac3", &truncated(), &known));
-  assert!(!reads_stream(&immersive("enhanced_ac3", &truncated(), &known)));
+  assert!(!gives_stream(&immersive("enhanced_ac3", &truncated(), &known)));
   let cut_frame = without(without(dependent(0), "dialogue_normalization"), "channel_map");
   let program = json!({"substreams":[{"bit_stream_identification":17}, cut_frame]});
   round_trip(&immersive("enhanced_ac3", &truncated(), &program));
@@ -84,7 +86,7 @@ fn a_newer_configuration_still_supplies_fields_when_the_frame_is_cut() {
     let known = with(cut.clone(), "configuration", configuration());
     let later = with(cut, "configuration", json!({"version":2}));
     round_trip(&codec_header(codec, &truncated(), &known));
-    assert!(!reads_stream(&immersive(codec, &truncated(), &known)));
+    assert!(!gives_stream(&immersive(codec, &truncated(), &known)));
     round_trip(&immersive(codec, &truncated(), &later));
     assert!(!reads_stream(&immersive(codec, &parsed(), &later)));
     assert!(!reads_stream(&immersive(codec, &malformed(), &later)));
@@ -122,13 +124,13 @@ fn a_later_configuration_can_add_an_alpha_plane_with_the_same_precision_as_the_f
     let mut stream = header(codec, &state, &frame);
     stream["video"]["bit_depth_provenance"] = json!("bitstream");
     stream["video"]["bit_depth"] = json!({"components":[{"component":"alpha","bits":8}]});
-    assert!(!reads_stream(&stream));
+    assert!(!gives_stream(&stream));
     stream["codec_details"]["configuration"] = json!({"version":2});
     round_trip(&stream);
     stream["video"]["embedded_alpha"] = json!(true);
     round_trip(&stream);
     stream["video"]["bit_depth"]["components"][0]["bits"] = json!(12);
-    assert!(!reads_stream(&stream));
+    assert!(!gives_stream(&stream));
     stream["video"]["bit_depth"]["components"][0]["bits"] = json!(8);
     stream["video"]["embedded_alpha"] = json!(false);
     assert!(!reads_stream(&stream));
@@ -160,7 +162,7 @@ fn a_recognized_identity_matrix_establishes_rgb_until_the_frame_states_its_color
     for name in ["red", "green", "blue", "luma", "chroma", "future_component"] {
       stream["video"]["bit_depth"] = json!({"components":[{"component":name, "bits":8}]});
       let compatible = name == "future_component" || rgb == matches!(name, "red" | "green" | "blue");
-      assert_eq!(reads_stream(&stream), compatible, "{name} {fields}");
+      assert_eq!(gives_stream(&stream), compatible, "{name} {fields}");
     }
   }
   for (matrix, permits_red) in [(1, false), (2, true), (3, true), (9, false), (255, true)] {
@@ -168,7 +170,7 @@ fn a_recognized_identity_matrix_establishes_rgb_until_the_frame_states_its_color
     let mut stream = header("vp9", &parsed(), &json!({"configuration":configured}));
     stream["video"]["bit_depth_provenance"] = json!("bitstream");
     stream["video"]["bit_depth"] = json!({"components":[{"component":"red", "bits":8}]});
-    assert_eq!(reads_stream(&stream), permits_red, "{matrix}");
+    assert_eq!(gives_stream(&stream), permits_red, "{matrix}");
     stream["video"]["bit_depth"]["components"][0]["component"] = json!("luma");
     round_trip(&stream);
   }
@@ -179,15 +181,20 @@ fn a_recognized_identity_matrix_establishes_rgb_until_the_frame_states_its_color
   round_trip(&stream);
 }
 
-/// Exercise the same evidence alone and nested under a newer minor schema version.
-pub(super) fn check(stream: &Value, accepted: bool) {
+/// Exercise the same evidence alone and nested under a newer minor schema version. Of a record that the reader takes, a
+/// flag says whether a probe of this version gives it.
+pub(super) fn check(stream: &Value, expected: impl Into<Verdict>) {
+  let expected = expected.into();
   let reports = ["ogg", "mp4"].map(|format| with(report_with(format, stream), "schema_version", json!("1.1")));
   assert_eq!(
-    (reads_stream(stream), reports.each_ref().map(reads)),
-    (accepted, [accepted; 2]),
+    (
+      verdict::<cc_media_probe::Stream>(stream),
+      reports.each_ref().map(verdict::<cc_media_probe::MediaReport>)
+    ),
+    (expected, [expected; 2]),
     "{stream}"
   );
-  if accepted {
+  if expected == Verdict::Given {
     let read = serde_json::from_value::<cc_media_probe::Stream>(stream.clone()).unwrap();
     let written = serde_json::to_value(read).unwrap();
     assert_eq!(written, *stream);
@@ -212,27 +219,27 @@ fn each_independent_substream_has_its_own_layout() {
     longer.as_array_mut().unwrap().push(cut.clone());
     let details = entries(2, longer);
     check(&immersive("enhanced_ac3", &truncated(), &details), true);
-    check(&immersive("enhanced_ac3", &parsed(), &details), false);
+    check(&immersive("enhanced_ac3", &parsed(), &details), Verdict::Malformed);
   }
   let short = entries(2, json!([whole, later]));
   check(&codec_header("enhanced_ac3", &unsupported(), &short), true);
-  check(&immersive("enhanced_ac3", &parsed(), &short), false);
+  check(&immersive("enhanced_ac3", &parsed(), &short), Verdict::Malformed);
   let broken = entries(1, json!([cut, later]));
-  check(&codec_header("enhanced_ac3", &truncated(), &broken), false);
+  check(&codec_header("enhanced_ac3", &truncated(), &broken), Verdict::Malformed);
 }
 
 #[test]
 fn a_newer_syncframe_still_occupies_its_position_in_program_zero() {
   let later = json!({"bit_stream_identification":17});
-  for (list, accepted) in [
-    (json!([later, dependent(0)]), true),
-    (json!([later, independent()]), false),
-    (json!([later, dependent(7)]), false),
-    (json!([independent(), later, dependent(1)]), true),
-    (json!([independent(), later, dependent(0)]), false),
+  for (list, own) in [
+    (json!([later, dependent(0)]), Verdict::Given),
+    (json!([later, independent()]), Verdict::Malformed),
+    (json!([later, dependent(7)]), Verdict::Malformed),
+    (json!([independent(), later, dependent(1)]), Verdict::Given),
+    (json!([independent(), later, dependent(0)]), Verdict::Malformed),
   ] {
     let fields = json!({"substreams":list});
-    check(&immersive("enhanced_ac3", &parsed(), &fields), accepted);
+    check(&immersive("enhanced_ac3", &parsed(), &fields), own);
   }
 }
 
@@ -243,13 +250,15 @@ fn a_later_core_does_not_finish_a_dts_extension_or_repair_its_size() {
   cut["extension_substream_index"] = json!("0");
   cut["long_header_size"] = json!(false);
   let short = with(cut.clone(), "extension_header_size_minus_one", json!(1));
-  check(&codec_header("dts", &parsed(), &cut), false);
-  check(&codec_header("dts", &parsed(), &short), false);
-  check(&codec_header("dts", &truncated(), &short), false);
+  check(&codec_header("dts", &parsed(), &cut), Verdict::Malformed);
+  check(&codec_header("dts", &parsed(), &short), Verdict::Malformed);
+  check(&codec_header("dts", &truncated(), &short), Verdict::Malformed);
   for status in crate::header_evidence::with_newer_statuses(malformed()) {
     check(&codec_header("dts", &status, &short), true);
-    check(&immersive("dts", &status, &short), false);
-    check(&immersive("dts", &status, &cut), status != malformed());
+    check(&immersive("dts", &status, &short), Verdict::Malformed);
+    let is_malformed = status == malformed();
+    let own = Verdict::given_unless(is_malformed);
+    check(&immersive("dts", &status, &cut), own);
   }
   check(&immersive("dts", &truncated(), &cut), true);
   check(&immersive("dts", &parsed(), &later(crate::dts::master())), true);
@@ -259,9 +268,9 @@ fn a_later_core_does_not_finish_a_dts_extension_or_repair_its_size() {
 fn known_ac4_kinds_keep_their_order_even_with_an_unfamiliar_configuration() {
   let fields = json!({"dsi_version":2, "presentations":[], "substream_groups":[], "substreams":[], "targets":[]});
   let mut stream = immersive("ac4", &parsed(), &fields);
-  for (kinds, accepted) in [
-    (json!(["objects", "objects"]), false),
-    (json!(["objects", "height_channels"]), false),
+  for (kinds, own) in [
+    (json!(["objects", "objects"]), Verdict::Malformed),
+    (json!(["objects", "height_channels"]), Verdict::Malformed),
     (
       json!([
         "future",
@@ -270,18 +279,18 @@ fn known_ac4_kinds_keep_their_order_even_with_an_unfamiliar_configuration() {
         "intermediate_spatial_format",
         "objects"
       ]),
-      true,
+      Verdict::Given,
     ),
-    (json!([]), true),
+    (json!([]), Verdict::Given),
   ] {
     stream["audio"]["immersive"]["kinds"] = kinds;
-    check(&stream, accepted);
+    check(&stream, own);
     let mut renamed = stream.clone();
     renamed["codec"]["codec"] = json!("later_codec");
-    check(&renamed, accepted);
+    check(&renamed, own);
     let mut empty = immersive("truehd", &parsed(), &json!({}));
     empty["audio"] = stream["audio"].clone();
-    check(&empty, accepted);
+    check(&empty, own);
   }
 }
 

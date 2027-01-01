@@ -15,15 +15,16 @@
 * limitations under the License.
 */
 
-//! The component limits of ITU-T T.81 Table B.2 and T.871 sections 6.1, 6.2 and 10.1 in JSON guide section 7.4.
+//! The component limits of ITU-T T.81 Table B.2 and T.871 sections 6.1, 6.2 and 10.1 for the
+//! depths of a bitstream (`consistency-check.md` section 4).
 
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
+use crate::given::gives_stream;
 use crate::header_evidence::with_newer_statuses;
 use crate::mixed_headers::{check, components};
 use crate::motion_jpeg::image;
-use crate::stream_records::reads_stream;
 use crate::vp::{header, without};
 
 #[test]
@@ -158,7 +159,7 @@ fn the_frame_limits_component_depths_even_without_a_color_model() {
     fields["components"].as_array_mut().unwrap().truncate(count);
     stream["codec_details"] = header("motion_jpeg", &parsed(), &fields)["codec_details"].take();
     stream["video"]["bit_depth"]["components"] = depths.clone();
-    assert!(!reads_stream(&stream));
+    assert!(!gives_stream(&stream));
     stream["video"]["bit_depth"]["components"]
       .as_array_mut()
       .unwrap()

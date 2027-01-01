@@ -22,9 +22,12 @@
 //! Phase 4, task 8, read such a stream with its codec details.
 
 use super::Stream;
+use super::constants::{
+  BITSTREAM_STATE_MESSAGE, EXACT_BESIDE_FIELD_MESSAGE, EXACT_STREAM_MESSAGE, IMMERSIVE_ORDER_MESSAGE,
+};
 use crate::completeness::{HeaderState, Identification, Reason};
-use crate::details::CodecDetails;
 use crate::details::channels::Kinds;
+use crate::details::{CodecDetails, ExactValue};
 use crate::form::HeaderGiven;
 use crate::model::{MasteringDisplay, Provenance, VideoInformation};
 use crate::{Codec, Limit};
@@ -51,16 +54,16 @@ impl Stream {
 
   /// Only intact syntax can supply a normalized bitstream value (API section 5.4). With a newer
   /// status, any such claim requires an eligible header for all precedence checks (JSON section 8).
-  /// Without a claim, exact evidence alone leaves eligibility open.
-  pub(super) fn header_fields_fit(&self) -> bool {
+  /// Without a claim, exact evidence alone leaves eligibility open. Each rule has a message of its own (the review of plan
+  /// revision 360).
+  pub(super) fn check_header_fields(&self) -> Result<(), &'static str> {
     let status = self.header_status();
-    let newer = matches!(status.state(), HeaderState::Unrecognized(_))
-      || matches!(status.identification(), Some(Identification::Unrecognized(_)));
+    let newer = self.is_of_a_newer_state();
     let eligible = match status.state() {
       HeaderState::Parsed | HeaderState::PartiallyParsedByDesign | HeaderState::PartiallyParsedForLackOfBytes => true,
       _ if !self.has_bitstream_fields() => false,
       _ if newer && !self.codec_details().is_some_and(CodecDetails::proves_malformed) => true,
-      _ => return false,
+      _ => return Err(BITSTREAM_STATE_MESSAGE),
     };
     // The order of known immersive kinds belongs to the normalized signal, even if the
     // header version or state is unfamiliar (JSON guide section 7.5).
@@ -74,37 +77,64 @@ impl Stream {
       && let Some(claim) = audio.immersive()
       && !Kinds::claimed(claim).agrees(claim)
     {
-      return false;
+      return Err(IMMERSIVE_ORDER_MESSAGE);
     }
     self
       .codec_details()
-      .is_none_or(|details| self.exact_fields_fit(details, eligible))
-      && (!self.has_media_bitstream_fields() || self.codec_fields_fit(status.is_parsed() || newer))
+      .map_or(Ok(()), |details| self.check_exact_values(details, eligible))
   }
 
-  /// Exact codec evidence retains its owner even when another source wins. A selected oversized FFV1 factor
-  /// withholds the whole format, including where its exponent alone was kept (JSON guide sections 8 and 8.10).
-  fn exact_fields_fit(&self, details: &CodecDetails, eligible: bool) -> bool {
-    let excludes_chroma = eligible && self.video().and_then(VideoInformation::chroma_format).is_some();
-    if excludes_chroma && details.withholds_chroma_format() {
-      return false;
+  /// Whether the header state, or what it identifies, is of a newer version.
+  fn is_of_a_newer_state(&self) -> bool {
+    let status = self.header_status();
+    matches!(status.state(), HeaderState::Unrecognized(_))
+      || matches!(status.identification(), Some(Identification::Unrecognized(_)))
+  }
+
+  /// Checks that this version takes each value of the stream from the source that the stream names: an origin that the
+  /// field has here, a codec that gives the exact value, and a retained header that gives the normalized one. A later
+  /// version can read a value from a source that this one does not, so the reader asks none of it (JSON guide section 9).
+  #[cfg(cc_media_probe_repository)]
+  pub(crate) fn check_consistency(&self) -> Result<(), &'static str> {
+    self.video().map_or(Ok(()), VideoInformation::check_origins)?;
+    self
+      .audio()
+      .map_or(Ok(()), crate::model::AudioInformation::check_origins)?;
+    self.codec_details().map_or(Ok(()), CodecDetails::check_exact_fields)?;
+    let may_be_parsed = self.header_status().is_parsed() || self.is_of_a_newer_state();
+    if !self.has_media_bitstream_fields() || self.codec_fields_fit(may_be_parsed) {
+      Ok(())
+    } else {
+      Err(crate::consistency::EVIDENCE_MESSAGE)
     }
-    details.exact_values().iter().all(|exact| {
-      let conflicts = match exact.field() {
-        crate::details::pcm::constants::RATE_FIELD => {
-          eligible && self.audio().is_some_and(|audio| audio.sample_rate().is_some())
-        }
-        crate::details::av1::constants::FRAME_RATE_FIELD => {
-          matches!(
-            self.video().and_then(VideoInformation::frame_rate_provenance),
-            Some(Provenance::Bitstream)
-          )
-        }
-        field if crate::details::ffv1::constants::SUBSAMPLING_FIELDS.contains(&field) => excludes_chroma,
-        _ => return true,
-      };
-      !conflicts && exact.stream() == Some(self.index())
-    })
+  }
+
+  /// Exact codec evidence is always of the stream whose header it comes from, whatever its field, even when another
+  /// source wins. A selected oversized FFV1 factor withholds the whole format, including where its exponent alone was
+  /// kept (JSON guide sections 8 and 8.10).
+  fn check_exact_values(&self, details: &CodecDetails, eligible: bool) -> Result<(), &'static str> {
+    let values = details.exact_values();
+    if values.iter().any(|exact| exact.stream() != Some(self.index())) {
+      return Err(EXACT_STREAM_MESSAGE);
+    }
+    let excludes_chroma = eligible && self.video().and_then(VideoInformation::chroma_format).is_some();
+    let conflicts = |exact: &ExactValue| match exact.field() {
+      crate::details::pcm::constants::RATE_FIELD => {
+        eligible && self.audio().is_some_and(|audio| audio.sample_rate().is_some())
+      }
+      crate::details::av1::constants::FRAME_RATE_FIELD => {
+        matches!(
+          self.video().and_then(VideoInformation::frame_rate_provenance),
+          Some(Provenance::Bitstream)
+        )
+      }
+      field if crate::details::ffv1::constants::SUBSAMPLING_FIELDS.contains(&field) => excludes_chroma,
+      _ => false,
+    };
+    if (excludes_chroma && details.withholds_chroma_format()) || values.iter().any(conflicts) {
+      return Err(EXACT_BESIDE_FIELD_MESSAGE);
+    }
+    Ok(())
   }
 
   /// Whether the header's own state says that the report could not keep what the header gave: one read as far as this

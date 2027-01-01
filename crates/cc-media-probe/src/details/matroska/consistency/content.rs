@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The fewest bytes that what the details hold takes in its file (JSON guide section 8): each element that stores a part
+//! The fewest bytes that what the details hold takes in its file (consistency check): each element that stores a part
 //! of them has an ID, a size and its data, and stands in the EBML header or in the first segment (RFC 8794 sections 5
 //! and 6; RFC 9559 sections 5.1.2 and 5.1.4). So the header is at least as long as what it told, and the data of the
 //! segment are, whatever stands between, whichever size fields a writer chose and whether or not a probe warned of an
@@ -25,12 +25,13 @@
 //! and that of plan revision 319 an error that told of an `Info` though it had stopped at the start of the input. That of
 //! plan revision 320 read one that left out two elements for the one that a stop can leave out.
 
+use super::super::constants::IDENTIFIER_BYTES;
 use super::constants::{
-  BEYOND_A_NUMBER, BEYOND_THE_LARGEST_SIZE, FOUR_OCTETS, IDENTIFIER_BYTES, LEAST_MASTER, LEAST_SETTING, LONGEST_SIZE,
-  ONE_OCTET, SIZE_BITS, THREE_OCTETS, TWO_OCTETS,
+  BEYOND_A_NUMBER, BEYOND_THE_LARGEST_SIZE, FOUR_OCTETS, LEAST_MASTER, LEAST_SETTING, LONGEST_SIZE, ONE_OCTET,
+  SIZE_BITS, THREE_OCTETS, TWO_OCTETS,
 };
-use super::{LinkedSegment, MatroskaDetails, MatroskaTrackDetails};
 use crate::details::StoredValue;
+use crate::details::{LinkedSegment, MatroskaDetails, MatroskaTrackDetails};
 use crate::model::{FloatingPointValue, FloatingPointWidth, UndecodedText};
 use crate::utilities::widen;
 

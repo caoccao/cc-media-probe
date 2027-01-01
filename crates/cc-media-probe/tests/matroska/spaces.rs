@@ -16,13 +16,14 @@
 */
 
 //! What one start of the first segment has to leave room for at once: the headers with their size fields, everything
-//! that the segment holds, and what stands behind it (JSON guide section 8; the review of plan revision 320).
+//! that the segment holds, and what stands behind it (`consistency-check.md` section 6; the review of plan revision
+//! 320).
 
 use super::bounds::{failed, is_record, warning};
 use super::cases::{information_element, tracks};
 use super::elements::{changed, padding, rate, second};
 use super::explained::{FIRST, REASONS, known, reason, written};
-use super::form::{reads, reads_with};
+use super::form::{gives, gives_with};
 use super::raw::{information_with, track_with};
 use super::sources::Unmeasured;
 use super::warnings::{DIAGNOSTICS, header_length, omitting};
@@ -60,10 +61,10 @@ fn a_header_with_many_warnings_reads() {
     let report = Prober::new().with_limits(limits).probe_bytes(&bytes).unwrap();
     assert_eq!(report.diagnostics().len() as u64, count);
     let report = serde_json::to_value(report).unwrap();
-    assert!(reads(&report), "{count}");
+    assert!(gives(&report), "{count}");
     // The header needs the bytes of each of them.
     let size = ("/size", Some(json!(bytes.len() / 2)));
-    assert!(!reads_with(&report, &[size]) || count == 1, "{count}");
+    assert!(!gives_with(&report, &[size]) || count == 1, "{count}");
   }
 }
 
@@ -194,12 +195,12 @@ fn a_segment_without_a_rate_has_a_size_field_for_its_bytes() {
     );
     let ends_at = |end: usize| {
       let own = json!([warning("matroska.trailing_data", end as u64)]);
-      reads_with(&report, &[(DIAGNOSTICS, Some(own)), ("/size", Some(json!(end + 1)))])
+      gives_with(&report, &[(DIAGNOSTICS, Some(own)), ("/size", Some(json!(end + 1)))])
     };
     assert!(ends_at(start + bytes), "{bytes}");
     assert!(!ends_at(start + bytes - 1), "{bytes}");
     // Without them the end of the input ends a segment of unknown size.
-    let without = |end: usize| reads_with(&report, &[(DIAGNOSTICS, Some(json!([]))), ("/size", Some(json!(end)))]);
+    let without = |end: usize| gives_with(&report, &[(DIAGNOSTICS, Some(json!([]))), ("/size", Some(json!(end)))]);
     assert!(
       without(LEAST_START + bytes) && !without(LEAST_START + bytes - 1),
       "{bytes}"
@@ -220,7 +221,7 @@ fn the_size_field_of_a_missing_rate_stands_behind_the_header() {
     let mut bytes = document_with(header, elements);
     bytes.truncate(bytes.len() - 20);
     let mut report = written(&bytes);
-    assert!(reads(&report));
+    assert!(gives(&report));
     for name in ["bit_rate", "bit_rate_provenance"] {
       report.as_object_mut().unwrap().remove(name);
     }
@@ -233,13 +234,13 @@ fn the_size_field_of_a_missing_rate_stands_behind_the_header() {
     let record = &mut report["completeness"]["record"];
     record["exhausted"] = json!(["retained_data"]);
     record["first_stopped"] = json!([{"limit": "retained_data", "part": "timing"}]);
-    assert!(reads(&report), "{between}");
+    assert!(gives(&report), "{between}");
     let start = header_length(&bytes) + 5;
     let mut own = report.pointer(DIAGNOSTICS).unwrap().as_array().unwrap().clone();
     own.push(warning("value.beyond_exact_range", start as u64));
     let has_room = between >= 7;
     assert_eq!(
-      reads_with(&report, &[(DIAGNOSTICS, Some(json!(own)))]),
+      gives_with(&report, &[(DIAGNOSTICS, Some(json!(own)))]),
       has_room,
       "{between}"
     );
@@ -264,7 +265,7 @@ fn a_segment_that_nothing_tells_of_needs_what_it_has() {
   let with = |more: usize, diagnostics: u64, reasons: u64| {
     let end = LEAST_START + least + more;
     let trailing = json!([warning("matroska.trailing_data", end as u64)]);
-    reads_with(
+    gives_with(
       &omitting(&report, diagnostics, reasons),
       &[
         (DIAGNOSTICS, Some(trailing)),
@@ -293,7 +294,7 @@ fn a_segment_without_a_place_was_met_ahead_of_the_end() {
   assert_eq!(reasons[1], reason("discovery", "truncated_input", None));
   let omitted = omitting(&report, 1, 0);
   let with = |own: [&Value; 2]| {
-    reads_with(
+    gives_with(
       &omitted,
       &[
         (DIAGNOSTICS, Some(json!([]))),
@@ -331,10 +332,10 @@ fn each_missing_identity_has_the_room_that_it_needs() {
   let [number, unique, other] = places[..] else {
     panic!("{places:?}");
   };
-  assert!(reads(&report));
+  assert!(gives(&report));
   let with = |last: u64| {
     let own = [number, unique, last].map(|place| warning("matroska.invalid_value", place));
-    reads_with(&report, &[(DIAGNOSTICS, Some(json!(own)))])
+    gives_with(&report, &[(DIAGNOSTICS, Some(json!(own)))])
   };
   // The last identity follows both the 12-byte TrackUID and the next
   // TrackEntry header. The first number has only 11 bytes available.
@@ -356,8 +357,8 @@ fn a_missing_identity_widens_the_size_fields_around_it() {
     let report = written(&bytes);
     let own = report["bit_rate"]["numerator"].as_u64().unwrap() / 8;
     let own = usize::try_from(own).unwrap();
-    assert!(reads_with(&report, &[rate(own)]), "{codec}");
-    assert!(!reads_with(&report, &[rate(own - 1)]), "{codec}");
+    assert!(gives_with(&report, &[rate(own)]), "{codec}");
+    assert!(!gives_with(&report, &[rate(own - 1)]), "{codec}");
   }
 }
 
@@ -377,7 +378,7 @@ fn a_warning_beside_an_omitted_version_has_bytes_of_its_own() {
     let report = omitting(&written(&bytes), 1, 0);
     let start = header_length(&bytes);
     let own = json!([warning("matroska.invalid_value", start as u64 - 3)]);
-    assert_eq!(reads_with(&report, &[(DIAGNOSTICS, Some(own))]), more >= 3, "{more}");
+    assert_eq!(gives_with(&report, &[(DIAGNOSTICS, Some(own))]), more >= 3, "{more}");
   }
 }
 
@@ -425,7 +426,7 @@ fn a_number_without_a_value_reaches_behind_the_failure() {
     let error = Prober::new().probe_source(Failing { bytes: &bytes, at });
     let record = match error {
       Ok(report) => {
-        assert!(reads(&serde_json::to_value(report).unwrap()), "{at}");
+        assert!(gives(&serde_json::to_value(report).unwrap()), "{at}");
         continue;
       }
       Err(error) => serde_json::to_value(error.to_record()).unwrap(),

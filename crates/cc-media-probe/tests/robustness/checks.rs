@@ -31,6 +31,7 @@
 use std::fmt::Debug;
 
 use cc_media_probe::model::Usage;
+use cc_media_probe::repository_entry_points::Consistent;
 use cc_media_probe::{Limit, Limits, MediaReport};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -91,8 +92,11 @@ pub fn check(probed: &Probed, limits: &Limits) -> Result<(), String> {
   }
   within_peak(probed.peak, usage, limits)?;
   match &probed.outcome {
-    Ok(report) => read_back(report),
-    Err(error) => read_back(&error.to_record()),
+    Ok(report) => read_back(report).and_then(|()| report.check_consistency().map_err(str::to_owned)),
+    Err(error) => {
+      let record = error.to_record();
+      read_back(&record).and_then(|()| record.check_consistency().map_err(str::to_owned))
+    }
   }
 }
 

@@ -247,7 +247,6 @@ impl AudioInformation {
   /// read a two-channel stream with a layout of one position.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    crate::form::check_direct([&self.sample_format_provenance, &self.immersive_provenance])?;
     if self.bit_depth.is_some() && self.sample_format.as_ref().is_some_and(SampleFormat::is_companded) {
       return Err(super::constants::COMPANDED_MESSAGE);
     }

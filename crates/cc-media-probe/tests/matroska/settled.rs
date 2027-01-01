@@ -15,14 +15,14 @@
 * limitations under the License.
 */
 
-//! What an omitted reason settles in a report read from JSON, which is no more than one that is given, and where the
-//! documents that a report lists can lie (JSON guide sections 7.2 and 8).
+//! What an omitted reason settles in a report that a probe gives, which is no more than one that is given, and where the
+//! documents that a report lists can lie (`consistency-check.md` section 6; JSON guide section 7.2).
 
 #![cfg(feature = "serde")]
 
-use super::cases::{information_element, tracks};
+use super::cases::{document, information_element, tracks};
 use super::explained::{FIRST, REASONS, known, reason, written};
-use super::form::{reads, reads_with};
+use super::form::{gives, gives_with};
 use cc_media_probe_testkit::builder::ebml::EbmlElement as Element;
 use serde_json::{Value, json};
 
@@ -41,7 +41,7 @@ fn an_omitted_reason_settles_no_more_than_one_that_is_given() {
       ("/completeness/record/omitted_reasons", Some(json!("1"))),
     ];
     paths.extend(changes);
-    reads_with(&whole, &paths)
+    gives_with(&whole, &paths)
   };
   assert!(own(vec![]));
   // An end that was not observed, and a limit that ended the walk, leave the streams open.
@@ -68,9 +68,15 @@ fn an_omitted_reason_settles_no_more_than_one_that_is_given() {
       "/completeness/record/exhausted",
       Some(json!(["retained_data", "streams"])),
     ),
+    (
+      "/completeness/record/first_stopped",
+      Some(json!([{"limit": "streams", "part": "discovery"}])),
+    ),
     ("/completeness/record/omitted_declarations", Some(json!("1"))),
   ];
-  assert!(!own(streams));
+  assert!(!own(streams.clone()));
+  let open = [&streams[..], &[("/media_type", None)]].concat();
+  assert!(own(open));
 }
 
 /// Damage hides a version of the document type and the storage refuses a reference, so one reason is not both.
@@ -93,7 +99,7 @@ fn damage_and_a_refusal_are_two_omitted_reasons() {
     record["first_stopped"] = json!([{"limit": "retained_data", "part": "discovery"}]);
     record["omitted_reasons"] = json!(omitted);
     record["omitted_references"] = json!(references);
-    reads(&changed)
+    gives(&changed)
   };
   for references in ["0", "1"] {
     assert!(own("1", true, references), "{references}");
@@ -124,7 +130,7 @@ fn a_bit_rate_beyond_the_input_tells_of_a_cut() {
     let record = &mut changed["completeness"]["record"];
     record["omitted_reasons"] = json!(omitted);
     record["exhausted"] = json!(["retained_data"]);
-    reads(&changed)
+    gives(&changed)
   };
   assert!(!damaged("0"));
   assert!(damaged("1"));
@@ -148,7 +154,7 @@ fn a_link_that_was_not_kept_has_a_limit_of_discovery() {
   let with = |section: &'static str, status: &str, own: Vec<Value>, omitted: u64| {
     let first = own[..1].to_vec();
     let exhausted = json!([{"limit": "retained_data", "part": own[0]["part"]}]);
-    reads_with(
+    gives_with(
       &whole,
       &[
         ("/external_references", Some(json!([]))),
@@ -203,7 +209,7 @@ fn no_document_lies_past_the_largest_offset() {
         position.insert("offset_exact".to_owned(), json!(place.to_string()));
       }
     }
-    reads(&changed)
+    gives(&changed)
   };
   let next = first.len() as u64;
   assert!(with([next, 2 * next], u64::MAX));
@@ -215,5 +221,28 @@ fn no_document_lies_past_the_largest_offset() {
     [u64::MAX - 12, u64::MAX - 5],
   ] {
     assert!(!with(places, u64::MAX), "{places:?}");
+  }
+}
+
+/// A second document is met only behind the whole first segment, so nothing cut a section of that one short, whatever
+/// ended the walk later (the review of plan revision 360).
+#[test]
+fn a_segment_that_was_walked_to_its_end_has_no_section_cut_short() {
+  let first = known(vec![information_element(), tracks("A_TEST")]);
+  let second = document(vec![information_element(), tracks("A_TEST")]);
+  let report = written(&[first, second].concat());
+  let further = reason("discovery", "further_segments_not_examined", None);
+  assert_eq!(report.pointer(REASONS), Some(&json!([further])));
+  let cut = |part: &str| reason(part, "truncated_input", None);
+  let behind = json!([further, cut("discovery")]);
+  assert!(gives_with(&report, &[(REASONS, Some(behind))]));
+  for section in ["tags", "chapters", "attachments"] {
+    let status = format!("/completeness/{section}");
+    let paths = [
+      (status.as_str(), Some(json!("incomplete"))),
+      (REASONS, Some(json!([further, cut("discovery"), cut(section)]))),
+      (FIRST, Some(json!([further, cut(section)]))),
+    ];
+    assert!(!gives_with(&report, &paths), "{section}");
   }
 }

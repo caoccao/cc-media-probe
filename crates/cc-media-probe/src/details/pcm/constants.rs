@@ -50,63 +50,63 @@ pub(crate) const SECOND: u16 = 2;
 pub(crate) const FLAGS: u32 = 0xff_ffff;
 
 /// Microsoft Audio Subtype GUIDs, integer PCM.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const INTEGER: u16 = 1;
 /// Microsoft Audio Subtype GUIDs, IEEE floating point.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FLOAT: u16 = 3;
 /// RFC 2361 Appendix A.7 and A.8.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const A_LAW: u16 = 6;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const MU_LAW: u16 = 7;
 /// QuickTime LPCM flag values, kAudioFormatFlagIsFloat.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FLOAT_FLAG: u32 = 1;
 /// QuickTime LPCM flag values, kAudioFormatFlagIsBigEndian.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const BIG_FLAG: u32 = 2;
 /// QuickTime LPCM flag values, kAudioFormatFlagIsSignedInteger.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const SIGNED_FLAG: u32 = 4;
 /// QuickTime Sound sample descriptions, data format codes.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const UNSPECIFIED: [u8; CODE_BYTES] = [0; CODE_BYTES];
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const NONE: [u8; CODE_BYTES] = *b"NONE";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const RAW: [u8; CODE_BYTES] = *b"raw ";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const TWOS: [u8; CODE_BYTES] = *b"twos";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const LITTLE: [u8; CODE_BYTES] = *b"sowt";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const INTEGER_24: [u8; CODE_BYTES] = *b"in24";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const INTEGER_32: [u8; CODE_BYTES] = *b"in32";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FLOAT_32: [u8; CODE_BYTES] = *b"fl32";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FLOAT_64: [u8; CODE_BYTES] = *b"fl64";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const A_LAW_CODE: [u8; CODE_BYTES] = *b"alaw";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const MU_LAW_CODE: [u8; CODE_BYTES] = *b"ulaw";
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const LINEAR: [u8; CODE_BYTES] = *b"lpcm";
 /// ISO/IEC 23003-5 section 5.1, little-endian bit of `format_flags`.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const LITTLE_FLAG: u8 = 1;
 /// QuickTime sampleSize and named data formats, and the RIFF PCM signedness boundary.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const BYTE_BITS: u16 = 8;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const EIGHT: u64 = 8;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const SIXTEEN: u64 = 16;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const TWENTY_FOUR: u64 = 24;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const THIRTY_TWO: u64 = 32;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const SIXTY_FOUR: u64 = 64;

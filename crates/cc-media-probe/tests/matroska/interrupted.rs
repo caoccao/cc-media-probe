@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 
-//! What a report says of a `TrackEntry` that the walk did not read whole (API section 11.4; JSON guide sections 7.3 and
-//! 8): its damage beside what ended the walk later, and a protection that nothing settled.
+//! What a report says of a `TrackEntry` that the walk did not read whole (API section 11.4; `consistency-check.md` section 6):
+//! its damage beside what ended the walk later, and a protection that nothing settled.
 
 use super::boundaries::everywhere;
 use super::cases::{details, document, information_element};
@@ -93,7 +93,7 @@ fn what_ends_the_walk_behind_the_damage_of_a_track_leaves_its_reason() {
 #[cfg(feature = "serde")]
 mod reading {
   use super::super::cases::{header, tracks};
-  use super::super::form::{reads, reads_with};
+  use super::super::form::{gives, gives_with};
   use super::*;
   use serde_json::{Value, json};
 
@@ -103,15 +103,15 @@ mod reading {
     serde_json::to_value(probe_bytes(bytes).unwrap()).unwrap()
   }
 
-  /// Whether `report` still reads without a protection, and with one that was examined in full.
+  /// Whether a probe still gives `report` without a protection, and with one that was examined in full.
   fn can_be_settled(report: &Value) -> bool {
-    assert!(reads(report));
+    assert!(gives(report));
     let settled = json!({
       "declarations": [{"scope": "packets", "scheme": {"namespace": "matroska_content_encryption_algorithm", "value": "5"}}],
       "fully_examined": true, "has_sample_descriptions": false, "sample_descriptions": [], "configuration_clear": true,
     });
-    let without = reads_with(report, &[(PROTECTION, None)]);
-    let with = reads_with(report, &[(PROTECTION, Some(settled))]);
+    let without = gives_with(report, &[(PROTECTION, None)]);
+    let with = gives_with(report, &[(PROTECTION, Some(settled))]);
     assert!(!with || without);
     without
   }
@@ -176,7 +176,7 @@ mod reading {
       let tracks = Element::master(TRACKS, [Element::master(0xAE, entry)]);
       let report = written(&document(vec![information_element(), tracks]));
       assert_eq!(report.pointer(PROTECTION), None);
-      assert!(reads(&report));
+      assert!(gives(&report));
     }
   }
 
@@ -187,7 +187,7 @@ mod reading {
     let open = json!({
       "declarations": [], "fully_examined": false, "has_sample_descriptions": false, "sample_descriptions": [],
     });
-    assert!(!reads_with(&report, &[(PROTECTION, Some(open.clone()))]));
+    assert!(!gives_with(&report, &[(PROTECTION, Some(open.clone()))]));
     // Encodings, which this version does not read, leave it open.
     let mut entry = fields(b"A_TEST");
     entry.push(Element::master(0x6D80, []));
@@ -205,7 +205,7 @@ mod reading {
       completeness["record"]["first_reasons"] = json!([own]);
       completeness["record"]["omitted_reasons"] = json!(omitted);
       completeness["record"]["exhausted"] = json!(["retained_data"]);
-      reads(&changed)
+      gives(&changed)
     };
     assert!(lists(own, "0"));
     assert!(!lists(&other, "0"));
@@ -229,7 +229,7 @@ mod reading {
       discovery["reason"]["kind"] = json!(other);
       let changed = json!([discovery, own("headers")]);
       let lists = [(reasons, Some(changed.clone())), (first, Some(changed))];
-      assert!(!reads_with(&report, &lists), "{other}");
+      assert!(!gives_with(&report, &lists), "{other}");
     }
   }
 
@@ -260,7 +260,7 @@ mod reading {
         ("/completeness/reasons", Some(json!(left))),
         ("/completeness/record/first_reasons", Some(json!(first))),
       ];
-      assert!(!reads_with(&report, &lists), "{reason}");
+      assert!(!gives_with(&report, &lists), "{reason}");
     }
   }
 }

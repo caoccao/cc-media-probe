@@ -18,6 +18,10 @@
 //! Segment information and links (RFC 9559 sections 5.1.2 and 23.2, RFC 8794 section 9).
 
 use super::MatroskaTrackDetails;
+#[cfg(feature = "serde")]
+use super::constants::{FURTHER_SEGMENTS_MESSAGE, IDENTIFIER_MESSAGE, LINK_MESSAGE, TEXT_MESSAGE};
+#[cfg(feature = "serde")]
+use super::form::first_fault;
 use crate::details::{Conflict, DetailLists, ExactValue, ObservedBound, SharedDetails, StoredValue};
 use crate::form_record::form_record;
 use crate::model::{Epoch, FloatingPointValue, Identifier, TimeUnit, UndecodedText, UtcTime};
@@ -79,11 +83,14 @@ impl LinkedSegment {
 
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    (self.is_stated()
-      && valid_text(self.filename(), self.undecoded_filename())
-      && self.unique_identifier.as_ref().is_none_or(valid_identifier))
-    .then_some(())
-    .ok_or(crate::form::KIND_MESSAGE)
+    first_fault([
+      (self.is_stated(), LINK_MESSAGE),
+      (valid_text(self.filename(), self.undecoded_filename()), TEXT_MESSAGE),
+      (
+        self.unique_identifier.as_ref().is_none_or(valid_identifier),
+        IDENTIFIER_MESSAGE,
+      ),
+    ])
   }
 
   /// `PrevUUID` or `NextUUID`, in hexadecimal, as stored. One without a bit set names no segment (RFC 9559 section
@@ -126,7 +133,7 @@ impl FurtherSegment {
     let position = self.position();
     (position.source_identifier().value() == 0 && position.logical_offset().is_none() && position.offset() > 0)
       .then_some(())
-      .ok_or(crate::form::KIND_MESSAGE)
+      .ok_or(FURTHER_SEGMENTS_MESSAGE)
   }
 
   /// The start of the independent EBML header, in the primary input.
@@ -332,7 +339,7 @@ impl MatroskaDetails {
   /// The entry for this stream index, when present.
   #[must_use]
   pub fn track(&self, stream_index: usize) -> Option<&MatroskaTrackDetails> {
-    self.tracks().get(stream_index)
+    self.tracks().iter().find(|track| track.stream_index() == stream_index)
   }
 }
 

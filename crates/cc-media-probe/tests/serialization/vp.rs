@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::{stream, with};
+use crate::given::gives_stream;
 use crate::mixed_headers::check;
 use crate::stream_records::reads_stream;
 
@@ -333,15 +334,17 @@ fn a_bitstream_claim_must_agree_with_the_vp9_profile() {
   video["video"]["bit_depth"] = json!({"common":8, "components":[]});
   round_trip(&video);
   video["video"]["bit_depth"]["common"] = json!(16);
-  assert!(!reads_stream(&video));
+  assert!(!gives_stream(&video));
 }
 
 #[test]
 fn exact_chroma_factors_cannot_come_from_a_vp9_header() {
-  use crate::stream_records::{reads, report_of};
+  use crate::given::{Verdict, gives, gives_a, verdict};
+  use crate::stream_records::report_of;
+  use cc_media_probe::{MediaReport, Stream, details::CodecDetails};
   let other = stream(1, "video");
   let mut video = header("vp9", &parsed(), &vp9_key_frame());
-  assert!(reads(&report_of("ogg", &[&video, &other])));
+  assert!(gives(&report_of("ogg", &[&video, &other])));
   for field in [
     "chroma_format.blue_difference.horizontal",
     "chroma_format.blue_difference.vertical",
@@ -355,9 +358,11 @@ fn exact_chroma_factors_cannot_come_from_a_vp9_header() {
         "field":field, "owner":{"kind":"stream", "index":index, "chapter_path":[]}, "stream":index,
         "numerator":"9007199254740992", "inputs":[]
       }]);
-      assert!(!reads(&report_of("ogg", &[&video, &other])), "{field} {index}");
-      assert!(!reads_stream(&video), "{field} {index}");
-      assert!(serde_json::from_value::<cc_media_probe::details::CodecDetails>(video["codec_details"].clone()).is_err());
+      let own = if index == 0 { Verdict::Later } else { Verdict::Malformed };
+      let report = report_of("ogg", &[&video, &other]);
+      assert_eq!(verdict::<MediaReport>(&report), own, "{field} {index}");
+      assert_eq!(verdict::<Stream>(&video), own, "{field} {index}");
+      assert!(!gives_a::<CodecDetails>(&video["codec_details"]));
     }
   }
 }
@@ -376,21 +381,21 @@ fn a_bitstream_claim_uses_a_configuration_or_the_more_specific_frame() {
   });
   let mut partial = header("vp9", &truncated(), &cut);
   partial["video"] = video["video"].clone();
-  assert!(!reads_stream(&partial));
+  assert!(!gives_stream(&partial));
   partial["video"]["bit_depth"]["common"] = json!(8);
   round_trip(&partial);
   partial["codec_details"]
     .as_object_mut()
     .unwrap()
     .remove("configuration");
-  assert!(!reads_stream(&partial));
+  assert!(!gives_stream(&partial));
   let frame = with(vp9_key_frame(), "configuration", configuration());
   video["codec_details"] = header("vp9", &parsed(), &frame)["codec_details"].take();
-  assert!(!reads_stream(&video));
+  assert!(!gives_stream(&video));
   video["video"]["bit_depth"]["common"] = json!(8);
   round_trip(&video);
   video["video"]["chroma_format"] = json!({"kind":"chroma_422"});
-  assert!(!reads_stream(&video));
+  assert!(!gives_stream(&video));
 }
 
 #[test]
@@ -403,7 +408,7 @@ fn a_newer_configuration_leaves_the_known_frame_authoritative() {
     video["video"]["bit_depth"] = json!({"common": 8, "components":[]});
     round_trip(&video);
     video["video"]["bit_depth"]["common"] = json!(12);
-    assert!(!reads_stream(&video));
+    assert!(!gives_stream(&video));
     video["codec_details"] = header(codec, &parsed(), &json!({"configuration":later}))["codec_details"].take();
     round_trip(&video);
   }
@@ -417,7 +422,7 @@ fn a_newer_configuration_leaves_the_known_frame_authoritative() {
   round_trip(&partial);
   partial["video"]["bit_depth"] = json!({"common": 12, "components":[]});
   partial["video"]["bit_depth_provenance"] = json!("bitstream");
-  assert!(!reads_stream(&partial));
+  assert!(!gives_stream(&partial));
 }
 
 #[test]
@@ -426,7 +431,7 @@ fn a_newer_configuration_can_add_scan_information_beside_a_known_frame() {
     let mut stream = header(codec, &parsed(), &frame);
     stream["video"]["scan_type"] = json!("progressive");
     stream["video"]["scan_type_provenance"] = json!("bitstream");
-    assert!(!reads_stream(&stream));
+    assert!(!gives_stream(&stream));
     for fields in [json!({}), frame] {
       let members = with(fields, "configuration", json!({"version": 2}));
       stream["codec_details"] = header(codec, &parsed(), &members)["codec_details"].take();
@@ -486,7 +491,7 @@ fn recognized_video_and_subtitle_headers_cannot_supply_audio_fields() {
       stream["audio"] = json!({field:claim, &origin:"declared"});
       round_trip(&stream);
       stream["audio"][&origin] = json!("bitstream");
-      assert!(!reads_stream(&stream), "{codec} {field}");
+      assert!(!gives_stream(&stream), "{codec} {field}");
       let mut future = codec_header(codec, &parsed(), &later);
       future["audio"] = stream["audio"].clone();
       round_trip(&future);

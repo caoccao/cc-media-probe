@@ -18,6 +18,8 @@
 //! Version decisions for individual track elements (RFC 9559 sections 7 and 18.10,
 //! RFC 8794 sections 11.1.6.13, 11.1.6.14 and 15.2).
 
+#[cfg(feature = "serde")]
+use crate::containers::matroska::ebml::ElementHeader;
 use crate::containers::matroska::schema::{Definition, Standing};
 use crate::form_record::form_record;
 use crate::source::SourceOffset;
@@ -45,6 +47,20 @@ form_record! {
 }
 
 impl ElementVersionNote {
+  /// What every writer of the form keeps: an Element ID with its marker, a place in the primary input behind its first
+  /// byte, and a bound that the decision can have. Which element has which bound is the table's of the version that
+  /// wrote the note, which a later one can correct (JSON guide section 9).
+  #[cfg(feature = "serde")]
+  fn check_form(&self) -> Result<(), &'static str> {
+    let place = self.position();
+    (ElementHeader::is_identifier(self.element_identifier())
+      && (self.is_discarded() || self.version_bound() > 1)
+      && place.offset() > 0
+      && *place == SourceOffset::of_primary(place.offset()))
+    .then_some(())
+    .ok_or(super::constants::NOTE_MESSAGE)
+  }
+
   pub(crate) fn at(element: &Definition, position: u64, standing: Standing) -> Option<Self> {
     let version_bound = match standing {
       Standing::Newer => element.first_version,

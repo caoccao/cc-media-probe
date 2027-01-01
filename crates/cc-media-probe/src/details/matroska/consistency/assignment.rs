@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! One assignment of warnings to the elements of a report (JSON guide section 8).
+//! One assignment of warnings to the elements of a report (consistency check).
 //! Compute the entry sizes first, including each chosen explanation of missing fields.
 //! A warning can then serve only one element, between the entries on either side of it.
 

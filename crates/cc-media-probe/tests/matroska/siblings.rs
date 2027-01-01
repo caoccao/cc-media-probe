@@ -16,12 +16,12 @@
 */
 
 //! A single layout for the selected masters, their fields and the remaining
-//! warnings (RFC 9559 sections 5.1.2 and 5.1.4, JSON guide section 8).
+//! warnings (RFC 9559 sections 5.1.2 and 5.1.4, `consistency-check.md` section 6).
 
 use super::cases::seek;
 use super::elements::padding;
 use super::explained::written;
-use super::form::{reads, reads_with};
+use super::form::{gives, gives_with};
 use super::interpretations::{codec, document, track};
 use super::occurrences::{move_note, overlay};
 use super::packing::{commentary, custom_information, segment_with};
@@ -40,7 +40,7 @@ fn the_refusal_has_to_belong_to_a_stream_that_could_hold_the_element() {
   let second = track(2, vec![codec(), commentary(), Element::new(0xAA, [])]);
   let mut report = written(&document(3, vec![first, second], vec![]));
   assert_eq!(report["size"], 110);
-  assert!(reads(&report));
+  assert!(gives(&report));
   report["format_details"]["tracks"][1]["version_notes"]
     .as_array_mut()
     .unwrap()
@@ -54,7 +54,7 @@ fn the_refusal_has_to_belong_to_a_stream_that_could_hold_the_element() {
       json!([{"part":"discovery","stream":stream,"reason":{"kind":"limit_exhausted","limit":"retained_data"}}]);
     report["completeness"]["reasons"] = reason.clone();
     report["completeness"]["record"]["first_reasons"] = reason;
-    assert_eq!(reads(&report), stream == 1, "{stream} {report}");
+    assert_eq!(gives(&report), stream == 1, "{stream} {report}");
   }
 }
 
@@ -63,14 +63,14 @@ fn the_competing_master_and_information_are_disjoint() {
   let entry = track(1, vec![codec(), Element::new(0xAA, []), padding(3), commentary()]);
   let mut report = written(&document(3, vec![entry], vec![]));
   assert_eq!(report["size"], 91);
-  assert!(reads(&report));
+  assert!(gives(&report));
   report["format_details"]["tracks"][0]["version_notes"]
     .as_array_mut()
     .unwrap()
     .remove(0);
   for offset in 30..=60 {
     report["diagnostics"][0]["offset"] = json!(offset);
-    assert_eq!(reads(&report), matches!(offset, 30 | 60), "{offset} {report}");
+    assert_eq!(gives(&report), matches!(offset, 30 | 60), "{offset} {report}");
   }
 }
 
@@ -79,11 +79,11 @@ fn information_can_follow_a_bad_length_only_after_its_payload() {
   let information = custom_information(vec![Element::new(0x4D80, []), Element::new(0x5741, [])]);
   let bytes = segment_with(information, vec![codec(), Element::new(0x55AF, [0; 9])]);
   let mut report = written(&bytes[..64]);
-  assert!(reads(&report));
+  assert!(gives(&report));
   assert_eq!(report["diagnostics"][1]["offset"], 61);
   move_note(&mut report, 50);
   report["diagnostics"][1]["offset"] = json!(50);
-  assert!(!reads(&report), "{report}");
+  assert!(!gives(&report), "{report}");
 }
 
 #[test]
@@ -97,9 +97,9 @@ fn damage_ending_an_entry_cannot_interrupt_a_valid_integer() {
     "{report}"
   );
   assert_eq!(report["completeness"]["record"]["omitted_diagnostics"], "1");
-  assert!(reads(&report));
+  assert!(gives(&report));
   assert!(
-    !reads_with(
+    !gives_with(
       &report,
       &[
         ("/format_details/tracks/0/flag_commentary", None),
@@ -115,11 +115,11 @@ fn the_final_codec_can_force_a_wider_tracks_header() {
   let first = track(1, vec![codec(), commentary()]);
   let second = track(2, vec![Element::new(0x86, [b'X'; 63]), commentary()]);
   let mut report = written(&document(3, vec![first, second], vec![padding(40)]));
-  assert!(reads(&report));
+  assert!(gives(&report));
   for (start, next) in [(33, 88), (32, 87), (32, 88)] {
     move_note(&mut report, start);
     position(&mut report, 1, 0, 1, next);
-    assert_eq!(reads(&report), next - start <= 55, "{start} {next} {report}");
+    assert_eq!(gives(&report), next - start <= 55, "{start} {next} {report}");
   }
 }
 
@@ -130,11 +130,11 @@ fn damage_cannot_split_a_required_header() {
     vec![track(1, vec![codec(), commentary(), commentary()])],
     vec![],
   ));
-  assert!(reads(&report));
+  assert!(gives(&report));
   move_note(&mut report, 32);
   for offset in [31, 28] {
     report["diagnostics"][1]["offset"] = json!(offset);
-    assert!(!reads(&report), "{offset} {report}");
+    assert!(!gives(&report), "{offset} {report}");
   }
 }
 
@@ -142,11 +142,11 @@ fn damage_cannot_split_a_required_header() {
 fn damage_after_the_last_pin_counts_toward_the_entry_size() {
   let entry = track(1, vec![Element::new(0x86, [b'X'; 110]), commentary(), commentary()]);
   let mut report = written(&document(3, vec![entry], vec![]));
-  assert!(reads(&report));
+  assert!(gives(&report));
   for offset in [34, 33] {
     move_note(&mut report, offset);
     report["diagnostics"][1]["offset"] = json!(offset + 4);
-    assert_eq!(reads(&report), offset == 34, "{offset} {report}");
+    assert_eq!(gives(&report), offset == 34, "{offset} {report}");
   }
 }
 
@@ -166,7 +166,7 @@ pub(super) fn recovered(fields: Vec<Element>) -> Value {
 #[test]
 fn a_recovered_master_cannot_also_be_a_flag() {
   let mut report = recovered(vec![codec(), commentary()]);
-  assert!(reads(&report));
+  assert!(gives(&report));
   let offset = report["format_details"]["tracks"][0]["version_notes"][0]["position"]["offset"]
     .as_u64()
     .unwrap();
@@ -178,7 +178,7 @@ fn a_recovered_master_cannot_also_be_a_flag() {
     .unwrap();
   for distance in 0..5 {
     report["diagnostics"][recovery]["offset"] = json!(offset - distance);
-    assert!(!reads(&report), "{report}");
+    assert!(!gives(&report), "{report}");
   }
 }
 
@@ -190,7 +190,7 @@ fn a_direct_child_between_mapping_fields_requires_a_second_mapping() {
       fields.push(padding(extra - 2));
     }
     let mut report = written(&document(3, vec![track(1, fields)], vec![]));
-    assert!(reads(&report));
+    assert!(gives(&report));
     for (index, (identifier, offset)) in [(0x41E4, 72), (0x41E7, 75), (0x41A4, 86 + extra as u64)]
       .into_iter()
       .enumerate()
@@ -201,7 +201,7 @@ fn a_direct_child_between_mapping_fields_requires_a_second_mapping() {
       note["version_bound"] = json!(4);
       note["discarded"] = json!(false);
     }
-    assert_eq!(reads(&report), extra == 3, "{extra} {report}");
+    assert_eq!(gives(&report), extra == 3, "{extra} {report}");
   }
 }
 
@@ -214,7 +214,7 @@ fn two_streams_must_pay_for_their_own_runs_of_lost_notes() {
     track(number, fields)
   };
   let mut report = written(&document(3, vec![track_with_losses(1), track_with_losses(2)], vec![]));
-  assert!(reads(&report));
+  assert!(gives(&report));
   for index in 0..=1 {
     report["format_details"]["tracks"][index]["version_notes"]
       .as_array_mut()
@@ -227,7 +227,7 @@ fn two_streams_must_pay_for_their_own_runs_of_lost_notes() {
   for count in [2, 1] {
     let mut lost = super::warnings::omitting(&report, 0, count);
     lost["completeness"]["record"]["first_stopped"] = json!([{"limit":"retained_data","part":"discovery"}]);
-    assert_eq!(reads(&lost), count == 2, "{count} {lost}");
+    assert_eq!(gives(&lost), count == 2, "{count} {lost}");
   }
 }
 
@@ -259,7 +259,7 @@ fn sibling_orders_and_size_changes_round_trip_at_discovery_limits() {
           match prober.probe_bytes(&bytes[..bytes.len() - removed]) {
             Ok(report) => {
               let value = serde_json::to_value(report).unwrap();
-              assert!(reads(&value), "{length} {removed} {value}");
+              assert!(gives(&value), "{length} {removed} {value}");
             }
             Err(error) => {
               let record = serde_json::to_value(error.to_record()).unwrap();
@@ -294,5 +294,5 @@ fn a_large_header_can_shift_all_the_stored_fields_past_the_last_note() {
       .len(),
     700_000
   );
-  assert!(reads(&report));
+  assert!(gives(&report));
 }

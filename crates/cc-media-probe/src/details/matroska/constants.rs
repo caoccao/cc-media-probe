@@ -15,7 +15,31 @@
 * limitations under the License.
 */
 
-//! Matroska and WebM detail member names (JSON section 8).
+//! Matroska and WebM detail member names, and the messages of the reader (JSON section 8).
+
+/// The message of details whose `document_type` is not their kind.
+pub(super) const DOCUMENT_TYPE_MESSAGE: &str = "the document type of Matroska details is not their kind";
+/// The message of a text that no UTF-8 string element gives (RFC 8794 section 13).
+pub(super) const TEXT_MESSAGE: &str =
+  "a text of Matroska details holds a null, has both its forms, or keeps bytes of another encoding than UTF-8";
+/// The message of an identifier of another length than one of a segment has (RFC 9559 section 5.1.2).
+pub(super) const IDENTIFIER_MESSAGE: &str = "an identifier of a segment is not 16 bytes";
+/// The message of a link without an identifier and a filename.
+pub(super) const LINK_MESSAGE: &str = "a linked segment has neither an identifier nor a filename";
+/// The message of further segments that are not in the order of the file.
+pub(super) const FURTHER_SEGMENTS_MESSAGE: &str =
+  "further segments are not at rising positions behind the start of the primary input";
+/// The message of entries that are not in the order of their streams.
+pub(super) const TRACK_ORDER_MESSAGE: &str = "the entries of tracks are not in the order of their streams";
+/// The message of a `CodecID` whose text and bytes do not belong together.
+pub(super) const CODEC_IDENTIFIER_MESSAGE: &str =
+  "a codec identifier is not printable ASCII, or its bytes do not give its text";
+/// The message of a version note that no writer gives.
+pub(super) const NOTE_MESSAGE: &str =
+  "a version note has no element identifier with its marker, no place in the primary input or no possible bound";
+/// The message of version notes that are not in the order of the file.
+pub(super) const NOTE_ORDER_MESSAGE: &str = "version notes are not at rising positions";
+
 /// `DocType`, either matroska or webm.
 pub(super) const DOCUMENT_TYPE_MEMBER: &str = "document_type";
 /// `DocTypeVersion`, including the default for a whole header.
@@ -49,64 +73,6 @@ pub(super) const TRACKS_MEMBER: &str = "tracks";
 
 /// Size of `SegmentUUID`, `PrevUUID`, `NextUUID` and `SegmentFamily` (RFC 9559 section 5.1.2).
 pub(super) const IDENTIFIER_BYTES: usize = 16;
-/// How many quantities can be beyond the exact range by the first segment's timing: the duration and the bit rate.
-pub(super) const QUANTITIES: u64 = 2;
-/// The octets of the shortest IDs, those of a `TrackEntry` and of what most of its elements are (RFC 9559 section
-/// 5.1.4.1).
-pub(super) const ONE_OCTET: u64 = 1;
-/// The octets of the IDs of the elements of the EBML header and of most of those of an `Info` (RFC 8794 section 11.2;
-/// RFC 9559 section 5.1.2).
-pub(super) const TWO_OCTETS: u64 = 2;
-/// The octets of the IDs of the `TimestampScale`, of what names a linked segment and of the `CodecName` (RFC 9559
-/// sections 5.1.2 and 5.1.4.1).
-pub(super) const THREE_OCTETS: u64 = 3;
-/// The octets of the IDs of an EBML header, a `Segment`, an `Info` and a `Tracks` (RFC 8794 section 11.2.1; RFC 9559
-/// section 5.1).
-pub(super) const FOUR_OCTETS: u64 = 4;
-/// The most octets of a size (RFC 8794 section 6).
-pub(super) const LONGEST_SIZE: u32 = 8;
-/// The bits of each octet of a size that hold its value (RFC 8794 section 4).
-pub(super) const SIZE_BITS: u32 = 7;
-/// How far the largest size that a field can state lies below the number of values that its bits have: the last one, of
-/// ones alone, says that the size is unknown (RFC 8794 section 6.2).
-pub(super) const BEYOND_THE_LARGEST_SIZE: u64 = 2;
-/// The fewest bytes that no unsigned integer has (RFC 8794 section 7.2).
-pub(super) const BEYOND_A_NUMBER: u64 = 9;
-/// At most three numeric identities or three mandatory flags beside `FlagEnabled` can need individual
-/// length warnings in one choice (RFC 9559 section 5.1.4.1).
-pub(super) const NUMBERS: usize = 3;
-/// How many sizes of a segment one behind the other hold one that shares no factor with the duration but two, which
-/// gives the largest parts of a rate. The numerator of a duration is the product of numbers of 53 and of 64 bits and of
-/// a power of two, so it has fewer than 26 odd prime factors, and no 264 numbers in a row each share one with it.
-pub(super) const SIZES_IN_A_ROW: u64 = 264;
-/// The fewest bytes of an element: an ID and a size of one each (RFC 8794 sections 5 and 6).
-pub(super) const LEAST_ELEMENT: u64 = 2;
-/// The fewest bytes of an element of the EBML header: an ID of 2 and a size of one (RFC 8794 section 11.2).
-pub(super) const LEAST_SETTING: u64 = 3;
-/// The fewest bytes of an element whose text is none: an ID of 2, a size of one and a byte that UTF-8 does not have there
-/// (RFC 9559 sections 5.1.2 and 5.1.4.1).
-pub(super) const LEAST_UNDECODED_TEXT: u64 = 4;
-/// How many versions the header of a document has: that of its type and the one that reads it (RFC 8794 section 11.2).
-pub(super) const VERSIONS: usize = 2;
-/// The most steps for the starts of a segment that suit its warnings. Beyond that not each of them is looked at.
-pub(super) const MOST_WORK: usize = 1 << 20;
-/// The most entries for which each choice of identity and flag warnings is examined.
-pub(super) const MOST_ENTRIES: usize = 10;
-/// An entry can account for its missing fields in at most two ways (JSON guide section 8).
-pub(super) const ENTRY_ALTERNATIVES: usize = 2;
-/// The elements around the entries that can lack one of theirs: the `Info` and the `Tracks` (RFC 9559 section 5.1).
-pub(super) const MASTERS_BESIDE_ENTRIES: u64 = 2;
-/// The fewest bytes of an EBML header, a `Segment`, an `Info` or a `Tracks`: an ID of 4 and a size of one (RFC 8794
-/// section 11.2.1; RFC 9559 sections 5.1, 5.1.2 and 5.1.4).
-pub(super) const LEAST_MASTER: u64 = 5;
-/// The fewest bytes from an element of the EBML header to the data of the `Segment`: its ID of 2, its size of one and
-/// the header of the `Segment` (RFC 8794 section 11.2).
-pub(super) const BEHIND_A_SETTING: u64 = 8;
-/// The fewest bytes of a document that another one follows: the header of its EBML header and that of its `Segment`.
-pub(super) const LEAST_DOCUMENT: u64 = 10;
-/// The media type of a document with a stereoscopic video track (RFC 9559 section 27.18.3), which this version never
-/// gives.
-pub(super) const STEREOSCOPIC_VIDEO: &str = "video/matroska-3d";
 /// Original bytes for an undecodable title.
 pub(super) const UNDECODED_TITLE_MEMBER: &str = "undecoded_title";
 /// Original bytes for an undecodable muxing application.

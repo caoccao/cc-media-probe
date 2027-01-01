@@ -90,7 +90,7 @@ impl ChromaSubsampling {
   }
 
   /// The factors of one plane after conversion to luma intervals.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn of_factors(horizontal: u64, vertical: u64) -> Self {
     Self { horizontal, vertical }
   }
@@ -127,7 +127,7 @@ impl ChromaSubsampling {
   }
 
   /// The canonical format for two planes with these same factors.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn shared(self) -> ChromaFormat {
     self.named().unwrap_or(ChromaFormat::Other(self))
   }
@@ -166,7 +166,7 @@ impl AsymmetricChroma {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl ChromaFormat {
   /// Compare only after both planes have been expressed in the same units.
   pub(crate) fn from_planes(blue_difference: ChromaSubsampling, red_difference: ChromaSubsampling) -> Self {

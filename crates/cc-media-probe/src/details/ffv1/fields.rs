@@ -93,7 +93,7 @@ impl Ffv1Details {
   }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 impl Ffv1Details {
   /// Only intact parameters can supply normalized fields (JSON guide section 8.10).
   pub(crate) fn parameters(&self) -> &Ffv1Values {

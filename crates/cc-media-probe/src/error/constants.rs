@@ -42,6 +42,10 @@ pub const UNSUPPORTED_FORMAT_MESSAGE: &str = "the format is not supported";
 pub const FEATURE_DISABLED_MESSAGE: &str = "the stream information needs a disabled feature";
 /// The message of `ErrorKind::NoStreamInventory`.
 pub const NO_STREAM_INVENTORY_MESSAGE: &str = "the probe stopped before the stream inventory";
+/// The message of an error that ended the walk of a format whose every report has details, without the place where it
+/// stopped or what it had by then (`json-output.md` section 4.4).
+#[cfg(feature = "serde")]
+pub const OBSERVED_DETAILS_MESSAGE: &str = "an error that ended a walk lacks its place, or what the probe had by then";
 /// The words before the byte at which a source failed.
 pub const AT_BYTE_TEXT: &str = "at byte";
 /// The message of a source that failed while it was being opened, before any read (`cli.md` section 8.6).

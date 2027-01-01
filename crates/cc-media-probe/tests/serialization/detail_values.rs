@@ -31,6 +31,8 @@ use cc_media_probe::model::{EntityLocation, ExternalReference, FloatingPointValu
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::fixtures::without;
+
 /// Whether the value reads as that type, and, when it does, writes back as read.
 fn reads_back<Type: DeserializeOwned + serde::Serialize>(value: &Value) -> bool {
   match serde_json::from_value::<Type>(value.clone()) {
@@ -391,5 +393,27 @@ fn an_exact_value_lies_beyond_the_range_of_its_normalized_field() {
   ] {
     let value = exact(field, numerator, denominator);
     assert!(serde_json::from_value::<ExactValue>(value.clone()).is_err(), "{value}");
+  }
+}
+
+/// Codec details are those of one stream, so each exact value in them is of that stream, one of a field that only a
+/// later version knows too (JSON guide section 8).
+#[test]
+fn an_exact_value_of_codec_details_is_of_their_stream() {
+  for field in ["sample_rate", "duration", "future_field"] {
+    for (index, is_own) in [(0, true), (1, false)] {
+      let owner = json!({"kind": "stream", "index": index, "chapter_path": []});
+      let value = json!({
+        "field": field, "owner": owner, "stream": index, "numerator": "9007199254740993", "denominator": "1", "inputs": []
+      });
+      let value = if field == "future_field" {
+        without(value, "denominator")
+      } else {
+        value
+      };
+      let members = json!({"exact_values": [value]});
+      let stream = crate::stream_records::codec_header("vorbis", &json!({"state": "parsed"}), &members);
+      assert_eq!(crate::stream_records::reads_stream(&stream), is_own, "{field} {index}");
+    }
   }
 }

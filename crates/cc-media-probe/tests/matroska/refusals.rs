@@ -16,16 +16,17 @@
 */
 
 //! What the storage refused of a timing, what an error ended for, what an omitted warning takes of the input, and what
-//! an encoding that was not read leaves open (JSON guide sections 7.3 and 8; the review of plan revision 317).
+//! an encoding that was not read leaves open (`consistency-check.md` section 6; the review of plan revision 317).
 
 #![cfg(feature = "serde")]
 
 use super::cases::{document, information_element, tracks};
 use super::explained::{REASONS, known, reason, written};
-use super::form::reads;
+use super::form::gives;
+use super::given::{Verdict, verdict};
 use super::warnings::{DIAGNOSTICS, Fact, header_length, with};
 use cc_media_probe::error::ErrorRecord;
-use cc_media_probe::{Limits, Prober};
+use cc_media_probe::{Limits, MediaReport, Prober};
 use serde_json::{Value, json};
 
 const EXACT: &str = "/format_details/exact_values";
@@ -100,15 +101,15 @@ fn a_quantity_that_stands_nowhere_was_refused_by_the_storage() {
         list(&mut report, DIAGNOSTICS).truncate(warnings - omitted);
         let omitted = omitted as u64;
         assert!(
-          reads(&cut(&report, &storage, None, Some("timing"), [omitted, 0])),
+          gives(&cut(&report, &storage, None, Some("timing"), [omitted, 0])),
           "{fields:?} {omitted}"
         );
         assert!(
-          !reads(&cut(&report, &damage, None, None, [omitted, 0])),
+          !gives(&cut(&report, &damage, None, None, [omitted, 0])),
           "{fields:?} {omitted}"
         );
         assert!(
-          reads(&cut(&report, &damage, None, Some("timing"), [omitted, 1])),
+          gives(&cut(&report, &damage, None, Some("timing"), [omitted, 1])),
           "{fields:?} {omitted}"
         );
       }
@@ -122,9 +123,10 @@ fn a_refused_quantity_has_an_omitted_reason_of_its_own() {
   let report = without(&written(&with(&[Fact::Time])), "bit_rate");
   let damage = reason("timing", "damaged_structure", None);
   let other = reason("discovery", "unsupported_structure", None);
-  for (reasons, is_told) in [(0, false), (1, false), (2, true)] {
-    let own = cut(&report, &damage, Some(&other), Some("discovery"), [0, reasons]);
-    assert_eq!(reads(&own), is_told, "{reasons}");
+  // The reader asks for the reason of a limit that stopped a part, and the check for that of the quantity too.
+  for (reasons, own) in [(0, Verdict::Malformed), (1, Verdict::Later), (2, Verdict::Given)] {
+    let report = cut(&report, &damage, Some(&other), Some("discovery"), [0, reasons]);
+    assert_eq!(verdict::<MediaReport>(&report), own, "{reasons}");
   }
 }
 
@@ -149,12 +151,12 @@ fn a_rate_that_the_input_bounds_is_not_beyond_the_exact_range() {
     Some("timing"),
     [0, 0],
   );
-  assert!(reads(&report));
-  assert!(!reads(&warned(&report)));
+  assert!(gives(&report));
+  assert!(!gives(&warned(&report)));
 }
 
 fn is_record(value: &Value) -> bool {
-  serde_json::from_value::<ErrorRecord>(value.clone()).is_ok()
+  crate::given::is_given::<ErrorRecord>(value)
 }
 
 /// What ended a probe is in its error and in the record of the limits, whatever discovery met first.
@@ -222,12 +224,12 @@ fn omitted_trailing_data_have_room_behind_the_last_document() {
     record["exhausted"] = json!(["diagnostics"]);
     report
   };
-  assert!(reads(&with(11, 1)));
-  assert!(!reads(&with(10, 1)));
+  assert!(gives(&with(11, 1)));
+  assert!(!gives(&with(10, 1)));
   // The end that was not observed takes none.
   let mut unobserved = with(10, 1);
   list(&mut unobserved, REASONS).push(reason("discovery", "end_of_input_not_observed", None));
-  assert!(reads(&unobserved));
+  assert!(gives(&unobserved));
 }
 
 /// Without the next encoding or word that there is none, the encodings were not read whole, which discovery tells of
@@ -258,7 +260,7 @@ fn an_unknown_next_encoding_has_a_reason_of_its_stream() {
       completeness["record"]["omitted_reasons"] = json!(omitted.to_string());
       completeness["record"]["exhausted"] = json!(["retained_data"]);
     }
-    reads(&report)
+    gives(&report)
   };
   assert!(with(json!({"has_next_encoding": false}), None, 0));
   assert!(with(json!({"has_next_encoding": true, "encoding_order": 3}), None, 0));

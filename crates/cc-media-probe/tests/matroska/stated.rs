@@ -16,8 +16,8 @@
 */
 
 //! What a report says of its discovery outside the reasons that it gives: another segment, damage that only the index
-//! got past, an entry cut short, and a size that the storage refused (JSON guide sections 7.2 and 8; API sections 5.3
-//! and 11.4).
+//! got past, an entry cut short, and a size that the storage refused (`consistency-check.md` section 6; JSON guide
+//! section 7.2; API sections 5.3 and 11.4).
 
 use super::boundaries::{everywhere, warns};
 use super::cases::{details, document, has, information_element, tracks};
@@ -118,7 +118,7 @@ fn a_reason_that_two_records_tell_is_omitted_once() {
 mod reading {
   use super::super::cases::seek;
   use super::super::explained::{FIRST, REASONS, known, reason, written};
-  use super::super::form::{reads, reads_with, remove_track_defaults};
+  use super::super::form::{gives, gives_with, remove_track_defaults};
   use super::*;
   use serde_json::{Value, json};
 
@@ -154,28 +154,26 @@ mod reading {
       let further = reason("discovery", "further_segments_not_examined", None);
       assert_eq!(report.pointer(REASONS), Some(&json!([further])));
       assert_eq!(report["format_details"]["further_segments"], json!([]));
-      assert!(reads(&with_reasons(&report, &[further], 0)));
+      assert!(gives(&with_reasons(&report, &[further], 0)));
       let mut complete = with_reasons(&report, &[], 0);
-      assert!(!reads(&complete));
+      assert!(!gives(&complete));
       complete["media_type"] = json!("audio/matroska");
-      assert!(!reads(&complete));
+      assert!(!gives(&complete));
       for other in ["unsupported_structure", "truncated_input", "damaged_structure"] {
         let own = [reason("discovery", other, None)];
-        assert!(!reads(&with_reasons(&report, &own, 0)), "{other}");
+        assert!(!gives(&with_reasons(&report, &own, 0)), "{other}");
         // What ends the walk is no first reason of a report that met another segment.
         assert_eq!(
-          reads(&with_reasons(&report, &own, 1)),
+          gives(&with_reasons(&report, &own, 1)),
           other != "truncated_input",
           "{other}"
         );
       }
       // The first segment ended ahead of it, so its size and its tags are known.
-      for path in ["/bit_rate", "/media_type"] {
-        let mut lacking = report.clone();
-        lacking.as_object_mut().unwrap().remove(&path[1..]);
-        assert_eq!(reads(&lacking), path == "/media_type", "{path}");
-      }
-      assert!(!reads_with(&report, &[("/media_type", Some(json!("audio/matroska")))]));
+      let no_rate = [("/bit_rate", None), ("/bit_rate_provenance", None)];
+      assert!(!gives_with(&report, &no_rate));
+      assert!(gives_with(&report, &[("/media_type", None)]));
+      assert!(!gives_with(&report, &[("/media_type", Some(json!("audio/matroska")))]));
     }
   }
 
@@ -192,14 +190,14 @@ mod reading {
     assert_eq!(own[0], reason("discovery", "damaged_structure", None));
     let mut other = own.clone();
     other[0] = reason("discovery", "truncated_input", None);
-    assert!(reads(&with_reasons(&report, &own, 0)));
-    assert!(!reads(&with_reasons(&report, &other, 0)));
-    assert!(reads(&with_reasons(&report, &other, 1)));
+    assert!(gives(&with_reasons(&report, &own, 0)));
+    assert!(!gives(&with_reasons(&report, &other, 0)));
+    assert!(gives(&with_reasons(&report, &other, 1)));
     // The damage hid what follows it, tags among it.
     let rest: Vec<Value> = own.into_iter().filter(|reason| reason["part"] != "tags").collect();
     let mut tagged = with_reasons(&report, &rest, 0);
     tagged["completeness"]["tags"] = json!("complete");
-    assert!(!reads(&tagged));
+    assert!(!gives(&tagged));
   }
 
   #[test]
@@ -223,11 +221,11 @@ mod reading {
     let mut identified = with_reasons(&report, &without, 0);
     identified["completeness"]["headers"] = json!("complete");
     identified["streams"][0]["header_status"] = json!({"state": "identified", "identification": "unknown_codec"});
-    assert!(!reads(&identified));
+    assert!(!gives(&identified));
     // The limit that cut an entry short ended the walk, so nothing tells that the input has audio alone.
-    assert!(!reads_with(&report, &[("/media_type", Some(json!("audio/matroska")))]));
+    assert!(!gives_with(&report, &[("/media_type", Some(json!("audio/matroska")))]));
     // A header whose cause is another one is none of that entry either.
-    let mut damaged = with_reasons(&report, &own, 0);
+    let mut damaged = report.clone();
     let other = json!({"kind": "damaged_structure"});
     damaged["streams"][0]["header_status"] = json!({"state": "malformed", "reason": other});
     for list in [REASONS, FIRST] {
@@ -237,7 +235,7 @@ mod reading {
         .filter(|reason| of_the_headers(reason))
         .for_each(|reason| reason["reason"] = other.clone());
     }
-    assert!(!reads(&damaged));
+    assert!(!gives(&damaged));
     // Without the reasons of the entry, an open protection is that of a structure which this version does not read.
     let open: Vec<Value> = without
       .iter()
@@ -262,10 +260,10 @@ mod reading {
       all.push(reason("discovery", kind, Some(0)));
       let mut changed = with_reasons(&unread, &all, 0);
       changed["completeness"]["headers"] = json!("complete");
-      assert_eq!(reads(&changed), is_one, "{kind}");
+      assert_eq!(gives(&changed), is_one, "{kind}");
     }
     unread = with_reasons(&unread, &open, 1);
-    assert!(reads(&unread));
+    assert!(gives(&unread));
     // An identity that the entry lacks as well is missing for another reason.
     unread["streams"][0]
       .as_object_mut()
@@ -273,8 +271,8 @@ mod reading {
       .remove("native_identifier");
     let track = unread["format_details"]["tracks"][0].as_object_mut().unwrap();
     track.remove("track_number");
-    assert!(!reads(&unread));
-    assert!(reads(&with_reasons(&unread, &open, 2)));
+    assert!(!gives(&unread));
+    assert!(gives(&with_reasons(&unread, &open, 2)));
   }
 
   /// The storage refuses a codec and the walk goes on, or it ends the walk there, of which the whole of discovery
@@ -303,12 +301,12 @@ mod reading {
     for stream in [0, 1] {
       let mut left = report.clone();
       left["streams"][stream]["protection"] = open.clone();
-      assert!(!reads(&left), "{stream}");
+      assert!(!gives(&left), "{stream}");
       // An encoding that was not read leaves it open too, whatever ended the header.
       let mut all = own.clone();
       all.push(reason("discovery", "unsupported_structure", Some(stream)));
       left["completeness"]["reasons"] = json!(all);
-      assert!(reads(&left), "{stream}");
+      assert!(gives(&left), "{stream}");
       // The walk ended in the last entry alone, ahead of any tags and of what else the input can hold.
       remove_track_defaults(&mut left, stream);
       left.as_object_mut().unwrap().remove("media_type");
@@ -319,7 +317,7 @@ mod reading {
       left["completeness"]["tags"] = json!("incomplete");
       let first = left["completeness"]["record"]["first_reasons"].as_array_mut().unwrap();
       first.push(all.last().unwrap().clone());
-      assert_eq!(reads(&left), stream == 1, "{stream}");
+      assert_eq!(gives(&left), stream == 1, "{stream}");
     }
   }
 
@@ -338,7 +336,7 @@ mod reading {
       "offset": 0,
     }]);
     lacking.as_object_mut().unwrap().remove("media_type");
-    assert!(!reads(&lacking));
+    assert!(!gives(&lacking));
     for (limit, is_enough) in [("retained_data", true), ("work_units", false)] {
       let record = &mut lacking["completeness"]["record"];
       record["exhausted"] = json!(["retained_data"]);
@@ -346,9 +344,9 @@ mod reading {
         record["exhausted"] = json!(["retained_data", limit]);
       }
       record["first_stopped"] = json!([{"limit": limit, "part": "discovery"}]);
-      assert_eq!(reads(&lacking), is_enough, "{limit}");
+      assert_eq!(gives(&lacking), is_enough, "{limit}");
     }
     lacking["completeness"]["record"]["omitted_reasons"] = json!("2");
-    assert!(!reads(&lacking));
+    assert!(!gives(&lacking));
   }
 }

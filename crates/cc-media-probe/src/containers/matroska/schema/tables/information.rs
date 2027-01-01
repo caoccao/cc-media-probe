@@ -20,7 +20,7 @@
 //! order of their Element IDs, by which the schema is searched. A data table, it counts as a constants module (R33).
 
 use crate::containers::matroska::schema::constants::{
-  ANY, CHAPTER_TRANSLATE, INFORMATION, NEXT_SEGMENT, NOT_ZERO, ONE, OPTIONAL, PREVIOUS_SEGMENT,
+  ANY, CHAPTER_TRANSLATE, INFORMATION, NEXT_SEGMENT, NOT_ZERO, ONE, OPTIONAL, PREVIOUS_SEGMENT, TIMESTAMP_SCALE,
 };
 use crate::containers::matroska::schema::definition::ElementType::{
   Binary, Date, Float, Master, UnicodeText, Unsigned,
@@ -45,7 +45,7 @@ pub(crate) static INFORMATION_ELEMENTS: &[Definition] = &[
     .depending_on(Condition::Beside(&[PREVIOUS_SEGMENT, NEXT_SEGMENT]))
     .allowing(Allowed::SegmentIdentifier),
   element(0x7BA9, "Title", INFORMATION, UnicodeText, OPTIONAL),
-  element(0x002A_D7B1, "TimestampScale", INFORMATION, Unsigned, ONE)
+  element(TIMESTAMP_SCALE, "TimestampScale", INFORMATION, Unsigned, ONE)
     .with_default(DefaultValue::Unsigned(1_000_000))
     .allowing(NOT_ZERO),
   element(0x003C_83AB, "PrevFilename", INFORMATION, UnicodeText, OPTIONAL),

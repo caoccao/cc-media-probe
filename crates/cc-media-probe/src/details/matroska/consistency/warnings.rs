@@ -15,8 +15,8 @@
 * limitations under the License.
 */
 
-//! What the warnings of a report that is read, or of an error's observations, can tell of the first segment (JSON guide
-//! section 8). A probe warns of each value that the specification forbids, of each text that it could not decode, of
+//! What the warnings of a report that is read, or of an error's observations, can tell of the first segment (consistency
+//! check). A probe warns of each value that the specification forbids, of each text that it could not decode, of
 //! each quantity beyond the exact range, of an entry that lacks an identity and of what stands where another document
 //! would, always at the place of the element. So each such thing has a warning there, or one that was omitted.
 //!
@@ -26,7 +26,6 @@
 //! warnings that are kept leave open is counted together. A length and a version that are missing can have a reason of
 //! discovery instead, so they take what the others leave. Which warning can be of what is in `needs`.
 
-use super::MatroskaDetails;
 use super::constants::{LEAST_MASTER, LONGEST_SIZE, MOST_WORK};
 use super::content::largest_size;
 use super::discovery::trails;
@@ -36,6 +35,7 @@ use super::rooms::Search;
 use super::timing::Timing;
 use crate::MediaReport;
 use crate::constants::{BIT_RATE_FIELD, DURATION_FIELD, SIZE_FIELD};
+use crate::details::MatroskaDetails;
 use crate::utilities::widen;
 
 /// The diagnostics that stand beside the details, and what else of their report bears on them.

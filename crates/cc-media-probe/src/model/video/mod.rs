@@ -22,7 +22,7 @@
 
 mod bit_depth;
 mod chroma_format;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod code_points;
 mod color;
 mod constants;
@@ -43,7 +43,7 @@ pub(crate) use code_points::{CodePoint, ColorComponent};
 pub use color::{ColorDescription, ColorRange};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use constants::COLOR_CODE_POINTS;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use constants::UNSPECIFIED_CODE_POINT;
 pub use content_light_level::ContentLightLevel;
 pub use dynamic_range::{DynamicRange, DynamicRangeMark, DynamicRangeTransfer};

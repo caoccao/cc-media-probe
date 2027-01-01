@@ -61,18 +61,18 @@
 use std::collections::HashSet;
 
 use super::constants::{
-  ERROR_REFERENCES_MESSAGE, ERROR_USAGE_MESSAGE, FAILED_SOURCE_MESSAGE, OBSERVED_REFUSAL_MESSAGE,
-  OBSERVED_STREAM_MESSAGE,
+  ERROR_REFERENCES_MESSAGE, ERROR_USAGE_MESSAGE, FAILED_SOURCE_MESSAGE, OBSERVED_DETAILS_MESSAGE,
+  OBSERVED_REFUSAL_MESSAGE, OBSERVED_STREAM_MESSAGE,
 };
 use super::parts::ErrorParts;
 use super::{CandidateCheck, ErrorKind, Observations};
+use crate::Format;
 use crate::completeness::{Part, PartReason, ReasonKind};
-use crate::details::{Ending, FormatDetails};
+use crate::details::FormatDetails;
 use crate::source::{
   REQUEST_REASON_MESSAGE, SourceEntry, SourceIdentifier, UNFAILED_SOURCE_MESSAGE, UNKNOWN_SOURCE_MESSAGE,
   bytes_read_within, failure_reasons, failures_agree, requests_agree,
 };
-use crate::{Format, MediaReport};
 
 /// The checks of what the error record names.
 pub(super) fn check_references(parts: &ErrorParts) -> Result<(), &'static str> {
@@ -105,9 +105,7 @@ pub(super) fn check_references(parts: &ErrorParts) -> Result<(), &'static str> {
   if !formats_agree(parts) || !limits_stopped(parts) {
     return Err(ERROR_REFERENCES_MESSAGE);
   }
-  if !observed_details_fit(parts) {
-    return Err(crate::details::DETAILS_FORMAT_MESSAGE);
-  }
+  check_observed_details(parts)?;
   let observed = parts.observations.as_ref().map(Observations::sources);
   if !observed.is_none_or(|sources| requests_agree(sources, first_reasons)) {
     return Err(REQUEST_REASON_MESSAGE);
@@ -152,37 +150,28 @@ fn failed_source_failed(parts: &ErrorParts, table: &[SourceEntry]) -> bool {
   }
 }
 
-/// Whether an error of a format whose every error has details holds what a probe that ended so gives, the place where it
-/// stopped and what it had by then, its partial report or its observations, and whether those observations are of the
-/// error's format, with the warning of each value that the specification forbids and the reason that it gives the timing
-/// (the review of plan revision 313). That of plan revision 319 read errors that named no place once they had no
-/// observations either.
-fn observed_details_fit(parts: &ErrorParts) -> bool {
-  let has_failed = matches!(parts.kind, ErrorKind::SourceFailed);
-  let is_of_a_walk = has_failed || matches!(parts.kind, ErrorKind::NoStreamInventory | ErrorKind::FeatureDisabled);
+/// Checks that an error of a format whose every report has details names the place where its probe stopped and holds what
+/// it had by then, its partial report or its observations, and that those observations have the details of the error's
+/// format. The review of plan revision 319 read errors that named no place once they had no observations either.
+fn check_observed_details(parts: &ErrorParts) -> Result<(), &'static str> {
   let has_details = parts.format.as_ref().is_some_and(FormatDetails::belong_to);
-  let is_needed = is_of_a_walk && has_details;
-  let (observed, report) = (parts.observations.as_ref(), parts.partial_report.as_ref());
-  if is_needed && (parts.offset.is_none() || (observed.is_none() && report.is_none())) {
-    return false;
+  let observed = parts.observations.as_ref();
+  let has_nothing = observed.is_none() && parts.partial_report.is_none();
+  if is_of_a_walk(&parts.kind) && has_details && (parts.offset.is_none() || has_nothing) {
+    return Err(OBSERVED_DETAILS_MESSAGE);
   }
-  let offset = parts.offset.unwrap_or(0);
-  let ending = Ending {
-    reason: parts.reason.as_ref(),
-    has_failed,
-    offset,
-    record: &parts.record,
-  };
-  let fits = |observations: &Observations| {
-    let (details, diagnostics) = (observations.format_details(), observations.diagnostics());
-    FormatDetails::are_observed_in(details, parts.format.as_ref(), diagnostics, &ending)
-  };
-  let had_read = |report: &MediaReport| {
-    let details = report.format_details();
-    details.is_none_or(|details| details.failed_at(offset, report))
-  };
-  matches!(parts.kind, ErrorKind::Unrecognized(_))
-    || (observed.is_none_or(fits) && report.is_none_or(|report| !is_needed || had_read(report)))
+  match observed {
+    Some(observations) if !matches!(parts.kind, ErrorKind::Unrecognized(_)) => {
+      FormatDetails::check_observed(observations.format_details(), parts.format.as_ref())
+    }
+    _ => Ok(()),
+  }
+}
+
+/// Whether an error of the `kind` ended a walk of its format.
+pub(super) fn is_of_a_walk(kind: &ErrorKind) -> bool {
+  use ErrorKind::{FeatureDisabled, NoStreamInventory, SourceFailed};
+  matches!(kind, SourceFailed | NoStreamInventory | FeatureDisabled)
 }
 
 /// Whether a partial report stands beside the error's format, and is of it when both are of this version.

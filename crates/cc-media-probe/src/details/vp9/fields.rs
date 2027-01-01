@@ -96,7 +96,7 @@ impl Vp9Details {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Vp9Values {
   /// VP9 `color_config()` in section 6.2.2. The two high profiles require the stored depth bit.
   pub(crate) fn depth(&self) -> Option<u64> {
@@ -172,14 +172,14 @@ impl Vp9Values {
 }
 
 /// The evidence from one possible position of a cut in the uncompressed header.
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 pub(in crate::details) struct Sampling {
   pub(in crate::details) depth: Option<u64>,
   pub(in crate::details) chroma: Option<crate::model::ChromaFormat>,
   pub(in crate::details) matrix: Option<u8>,
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 impl Vp9Details {
   /// In profiles 1 and 3, at least one sampling bit must be clear (section 7.2.2).
   /// This also covers a cut before `color_space`, since the sRGB branch implies

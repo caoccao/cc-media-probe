@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! What an error observed of the first segment, ahead of its `Tracks` (JSON guide section 8). Its warnings are those of
+//! What an error observed of the first segment, ahead of its `Tracks` (consistency check). Its warnings are those of
 //! the details, as in a report (`warnings`), and nothing in it comes from behind what ended the probe: neither the
 //! tracks nor a quantity, which a probe computes last.
 //!
@@ -29,7 +29,6 @@
 //! that told of elements behind the place where it had stopped. That of revision 319 read errors whose details had more
 //! than their input had up to there, and one that met another segment behind what had ended its walk.
 
-use super::MatroskaDetails;
 use super::accounts::came_to_the_end;
 use super::constants::LEAST_MASTER;
 use super::discovery::{
@@ -41,6 +40,7 @@ use crate::Limit;
 use crate::completeness::{Part, PartReason, Reason, ReasonKind};
 use crate::constants::{BIT_RATE_FIELD, DURATION_FIELD, SIZE_FIELD};
 use crate::details::Ending;
+use crate::details::MatroskaDetails;
 use crate::diagnostics::Diagnostic;
 
 /// Whether the reason is the limit that ends a walk where a warning finds no room, or one of a newer version. Every other

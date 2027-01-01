@@ -17,57 +17,17 @@
 
 //! The first segment of a Matroska or WebM document (RFC 9559 sections 5.1 and 23.2).
 
-#[cfg(feature = "serde")]
-mod accounts;
-#[cfg(feature = "serde")]
-mod assignment;
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+mod consistency;
 #[cfg(feature = "serde")]
 mod constants;
-#[cfg(feature = "serde")]
-mod content;
-#[cfg(feature = "serde")]
-mod declarations;
-#[cfg(feature = "serde")]
-mod discovery;
 mod duration;
-#[cfg(feature = "serde")]
-mod entries;
 mod flags;
 #[cfg(feature = "serde")]
-mod forbidden;
-#[cfg(feature = "serde")]
 mod form;
-#[cfg(feature = "serde")]
-mod masters;
-#[cfg(feature = "serde")]
-mod matching;
-#[cfg(feature = "serde")]
-mod needs;
-#[cfg(feature = "serde")]
-mod note_form;
-#[cfg(feature = "serde")]
-mod observed;
-#[cfg(feature = "serde")]
-mod order;
-#[cfg(feature = "serde")]
-mod packing;
-#[cfg(feature = "serde")]
-mod placement;
-#[cfg(feature = "serde")]
-mod places;
-#[cfg(feature = "serde")]
-mod rates;
-#[cfg(feature = "serde")]
-mod report;
-#[cfg(feature = "serde")]
-mod rooms;
 mod segment;
-#[cfg(feature = "serde")]
-mod timing;
 mod track;
 mod version_note;
-#[cfg(feature = "serde")]
-mod warnings;
 
 pub(crate) use duration::{rate_of_bytes, seconds_of_ticks};
 pub use segment::{FurtherSegment, LinkedSegment, MatroskaDetails};

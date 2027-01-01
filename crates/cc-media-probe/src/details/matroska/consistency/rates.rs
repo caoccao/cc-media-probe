@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! The quantities of a segment's time that stand nowhere in a report which is read (JSON guide section 8). A probe
+//! The quantities of a segment's time that stand nowhere in a report which is read (consistency check). A probe
 //! computes the duration wherever the segment stores a time, and the bit rate wherever it knows the size, which it does
 //! once it walked the segment to its end. So the storage alone keeps either from the report, for a reason of the
 //! timing. And a warning says that a rate is beyond the exact range only where some size that the segment can have
@@ -24,7 +24,6 @@
 //! The review of plan revision 317 read reports in which an omitted warning, or an omitted reason of discovery, stood
 //! for that reason, and one that warned of a rate for which the input was too short.
 
-use super::MatroskaDetails;
 use super::accounts::Account;
 use super::constants::SIZES_IN_A_ROW;
 use super::discovery::names_the_storage;
@@ -32,6 +31,7 @@ use super::timing::{SegmentSize, Timing};
 use crate::MediaReport;
 use crate::completeness::{Part, PartReason, TimingStatus};
 use crate::constants::{BEYOND_EXACT_RANGE_CODE, BITS_PER_BYTE, LARGEST_EXACT};
+use crate::details::MatroskaDetails;
 use crate::diagnostics::Diagnostic;
 use crate::utilities::{ExactFraction, greatest_common_divisor, widen};
 
@@ -110,8 +110,8 @@ impl MatroskaDetails {
 
 #[cfg(test)]
 mod tests {
-  use super::super::duration::rate_of_bytes;
   use super::Time;
+  use crate::details::rate_of_bytes;
   use crate::input::{Budget, NoOptionalMemory, Workspace};
   use crate::utilities::ExactFraction;
   use crate::{Limits, Rational};

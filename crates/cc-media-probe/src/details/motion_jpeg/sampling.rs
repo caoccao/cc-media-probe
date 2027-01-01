@@ -98,7 +98,7 @@ fn subsampling((width, height): (u8, u8), (horizontal, vertical): (u8, u8)) -> O
   ))
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 fn factors(component: &super::MotionJpegComponent) -> Option<(u8, u8)> {
   use super::constants::SAMPLING_FACTORS;
   let horizontal = component.horizontal_sampling_factor()?;
@@ -106,7 +106,7 @@ fn factors(component: &super::MotionJpegComponent) -> Option<(u8, u8)> {
   (SAMPLING_FACTORS.contains(&horizontal) && SAMPLING_FACTORS.contains(&vertical)).then_some((horizontal, vertical))
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 fn grids() -> impl Iterator<Item = (u8, u8)> {
   use super::constants::SAMPLING_FACTORS;
   SAMPLING_FACTORS.flat_map(|width| SAMPLING_FACTORS.map(move |height| (width, height)))
@@ -114,7 +114,7 @@ fn grids() -> impl Iterator<Item = (u8, u8)> {
 
 /// Both planes must fit one Y grid. Each unread component has at most
 /// sixteen possible pairs of sampling factors (T.81 Table B.2).
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 fn fits_grid(claim: &ChromaFormat, grid: (u8, u8), blue: Option<(u8, u8)>) -> bool {
   let permits = |plane: Option<(u8, u8)>, expected: Option<&ChromaSubsampling>| {
     let agrees = |ratio: ChromaSubsampling| match expected {
@@ -134,7 +134,7 @@ fn fits_grid(claim: &ChromaFormat, grid: (u8, u8), blue: Option<(u8, u8)>) -> bo
   }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 impl super::MotionJpegDetails {
   /// JFIF or AVI1 identifies the color model before the frame header.
   pub(in crate::details) fn has_color_model(&self) -> bool {

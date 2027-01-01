@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::dts::malformed;
 use crate::fixtures::{with, without};
+use crate::given::gives_stream;
 use crate::stream_records::{codec_header, reads_stream};
 
 fn reads(state: &Value, fields: &Value) -> bool {
@@ -448,18 +449,18 @@ fn ac4_details_hold_a_presentation_read_whole_to_the_indicators_that_its_bytes_l
 fn only_selectable_immersive_presentations_supply_their_kinds() {
   let mut stream = codec_header("ac4", &parsed(), &specific_box());
   stream["audio"] = json!({"immersive": {"kinds": []}, "immersive_provenance": "bitstream"});
-  assert!(!reads_stream(&stream));
+  assert!(!gives_stream(&stream));
   stream["codec_details"]["presentations"][0]["immersive"] = json!(true);
   round_trip(&stream);
   stream["audio"]["immersive"]["kinds"] = json!(["height_channels"]);
-  assert!(!reads_stream(&stream));
+  assert!(!gives_stream(&stream));
   stream["codec_details"]["presentations"][0]["channel_groups"] = json!(87);
   round_trip(&stream);
   stream["codec_details"]["presentations"][0]["filtered"] = json!(true);
   stream["codec_details"]["presentations"][0]["enabled"] = json!(false);
   stream["codec_details"]["presentations"][0]["size"] = json!(30);
   round_trip(&with(stream.clone(), "audio", json!({})));
-  assert!(!reads_stream(&stream));
+  assert!(!gives_stream(&stream));
 }
 
 pub(super) fn two_presentations() -> Value {
@@ -480,10 +481,10 @@ fn objects_belong_to_the_presentation_that_holds_their_substreams() {
   stream["audio"] = json!({"immersive": {"kinds": []}, "immersive_provenance":"bitstream"});
   round_trip(&stream);
   stream["audio"]["immersive"]["kinds"] = json!(["objects"]);
-  assert!(!reads_stream(&stream));
+  assert!(!gives_stream(&stream));
   stream["codec_details"]["presentations"][0]["immersive"] = json!(true);
   round_trip(&stream);
   stream["header_status"] = truncated();
   stream["codec_details"]["presentation_count"] = json!(3);
-  assert!(!reads_stream(&stream));
+  assert!(!gives_stream(&stream));
 }

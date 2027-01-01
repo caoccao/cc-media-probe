@@ -44,8 +44,8 @@ use crate::diagnostics::Diagnostic;
 use crate::model::Beside;
 use crate::source::{LOOKUP_COUNTERS_MESSAGE, Openings, Requests, Rows, SourceEntry, Told, lookup_counted};
 
-/// The checks of what the error record says of companion lookup.
-pub(super) fn check_lookup(parts: &ErrorParts) -> Result<(), &'static str> {
+/// The checks of what the error record says of companion lookup, with what the consistency check finds `beside` it.
+pub(super) fn check_lookup<'parts>(parts: &'parts ErrorParts, beside: Beside<'parts>) -> Result<(), &'static str> {
   let (own, given) = (own_reason(parts), given_reasons(parts));
   let ran = parts.record.charges_lookup() || !parts.usage.charges_no_lookup();
   let table = parts.sources();
@@ -75,6 +75,7 @@ pub(super) fn check_lookup(parts: &ErrorParts) -> Result<(), &'static str> {
     cause: own,
     place: parts.source_identifier.filter(|_| parts.offset.is_some()),
     failed,
+    ..beside
   };
   let agrees = match &parts.partial_report {
     Some(report) => report.lookup_is_explained(&beside).is_ok(),

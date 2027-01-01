@@ -149,7 +149,7 @@ pub const RESERVED_PRIMARIES: [std::ops::RangeInclusive<u8>; 4] = [0..=0, 3..=3,
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const RESERVED_TRANSFER_CHARACTERISTICS: [std::ops::RangeInclusive<u8>; 3] = [0..=0, 3..=3, 19..=255];
 /// The code points of `MatrixCoefficients` that ITU-T H.273 (07/2024), Table 4, reserves; 0 is the identity matrix.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub const RESERVED_MATRIX_COEFFICIENTS: [std::ops::RangeInclusive<u8>; 2] = [3..=3, 18..=255];
 /// The `TransferCharacteristics` of SMPTE ST 2084, the perceptual quantizer (ITU-T H.273 (07/2024), Table 3; F6).
 #[cfg(any(fuzzing, cc_media_probe_repository))]

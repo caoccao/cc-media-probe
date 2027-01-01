@@ -202,7 +202,7 @@ fn a_value_and_its_provenance_are_present_together() {
 
 #[test]
 fn the_origin_of_each_track_field_agrees_with_its_source_and_header() {
-  use crate::stream_records::reads_stream;
+  use crate::given::{Verdict, gives_stream, verdict};
   use crate::vp::malformed;
 
   for (kind, member, value) in [
@@ -229,7 +229,7 @@ fn the_origin_of_each_track_field_agrees_with_its_source_and_header() {
         "derived" => matches!(member, "rotation" | "chroma_format"),
         _ => true,
       };
-      assert_eq!(reads_stream(&record), allowed, "{member} {origin}");
+      assert_eq!(gives_stream(&record), allowed, "{member} {origin}");
       if !allowed {
         continue;
       }
@@ -248,7 +248,8 @@ fn the_origin_of_each_track_field_agrees_with_its_source_and_header() {
         (json!({"state": "future_state"}), true),
       ] {
         let changed = with(record.clone(), "header_status", status);
-        assert_eq!(reads_stream(&changed), eligible || origin != "bitstream", "{changed}");
+        let own = Verdict::given_unless(!eligible && origin == "bitstream");
+        assert_eq!(verdict::<Stream>(&changed), own, "{changed}");
       }
     }
   }

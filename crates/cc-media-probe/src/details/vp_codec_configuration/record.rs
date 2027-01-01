@@ -159,7 +159,7 @@ impl crate::details::DetailValue for VpCodecConfigurationDetails {
   }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 impl VpCodecConfigurationDetails {
   /// Only a supported vpcC layout can supply evidence against a normalized field.
   pub(crate) fn understood(&self) -> bool {

@@ -23,6 +23,7 @@ use crate::model::ImmersiveKind;
 /// The channels of a mask of positions, each set bit counting those of its place in `channels`, in bit order: a
 /// TrueHD `16ch_channel_assignment`'s (the Dolby TrueHD high-level bitstream description, table 18) and a DTS
 /// loudspeaker mask's (ETSI TS 102 114, table 7-10, `NumSpkrTableLookUp`).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) fn mask_channels(mask: u32, channels: &[u64]) -> u64 {
   channels
     .iter()

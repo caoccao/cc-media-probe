@@ -63,11 +63,7 @@ pub(super) fn document(elements: Vec<Element>) -> Vec<u8> {
 
 pub(super) fn details(report: &MediaReport) -> &MatroskaDetails {
   #[cfg(feature = "serde")]
-  {
-    let written = serde_json::to_string(report).unwrap();
-    let read = serde_json::from_str::<MediaReport>(&written).unwrap_or_else(|error| panic!("{error} {written}"));
-    assert_eq!(report, &read);
-  }
+  crate::given::check(report);
   match report.format_details().unwrap() {
     FormatDetails::Matroska(segment) | FormatDetails::WebM(segment) => segment,
     other => panic!("{other:?}"),
@@ -115,11 +111,7 @@ fn the_entire_tracks_header_and_no_more_reaches_the_inventory() {
     let error = probe_bytes(&bytes[..cut]).unwrap_err();
     assert_eq!(error.kind(), &ErrorKind::NoStreamInventory);
     #[cfg(feature = "serde")]
-    {
-      let text = serde_json::to_string(&error.to_record()).unwrap();
-      serde_json::from_str::<cc_media_probe::error::ErrorRecord>(&text)
-        .unwrap_or_else(|error| panic!("{error} {text}"));
-    }
+    crate::given::check(&error.to_record());
   }
   for cut in body..bytes.len() {
     let report = probe_bytes(&bytes[..cut]).unwrap();
@@ -376,11 +368,11 @@ fn the_shared_payload_rejects_conflicting_kinds_and_streams() {
   for field in ["kind", "document_type"] {
     let mut conflicting = serialized.clone();
     conflicting[field] = serde_json::json!("webm");
-    assert!(serde_json::from_value::<FormatDetails>(conflicting).is_err());
+    assert!(!crate::given::is_read::<FormatDetails>(&conflicting));
   }
   let mut changed = serde_json::to_value(&report).unwrap();
   changed["format_details"]["tracks"][0]["track_number"] = serde_json::json!("2");
-  assert!(serde_json::from_value::<MediaReport>(changed).is_err());
+  assert!(!crate::given::is_read::<MediaReport>(&changed));
 }
 
 #[test]
@@ -405,11 +397,7 @@ fn all_cuts_and_small_work_limits_round_trip() {
       }
       Err(error) => {
         #[cfg(feature = "serde")]
-        {
-          let text = serde_json::to_string(&error.to_record()).unwrap();
-          serde_json::from_str::<cc_media_probe::error::ErrorRecord>(&text)
-            .unwrap_or_else(|cause| panic!("{cause} {text}"));
-        }
+        crate::given::check(&error.to_record());
         assert!(error.partial_report().is_none());
       }
     }

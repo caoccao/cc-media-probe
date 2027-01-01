@@ -104,32 +104,10 @@ details_enumeration! {
     /// task 10).
     DvbSubtitle(crate::details::DvbSubtitleDetails) => crate::codec::DVB_SUBTITLE_NAME,
   }
-  check = check_exact_fields;
 }
 
 #[cfg(feature = "serde")]
 impl CodecDetails {
-  /// Only the layouts below can exceed the exact range for a field this reader
-  /// knows. Each checks its own inputs and value before the stream checks precedence.
-  fn check_exact_fields(&self) -> Result<(), &'static str> {
-    use super::constants::EXACT_FIELD_MESSAGE;
-    use super::ffv1::constants::SUBSAMPLING_FIELDS;
-    for exact in self.exact_values() {
-      let permitted = match exact.field() {
-        super::pcm::constants::RATE_FIELD => {
-          matches!(self, Self::Pcm(header) if header.sound_version() == Some(super::pcm::constants::SECOND))
-        }
-        super::av1::constants::FRAME_RATE_FIELD => matches!(self, Self::Av1(_)),
-        field if SUBSAMPLING_FIELDS.contains(&field) => matches!(self, Self::Ffv1(_)),
-        _ => !exact.has_known_field(),
-      };
-      if !permitted {
-        return Err(EXACT_FIELD_MESSAGE);
-      }
-    }
-    Ok(())
-  }
-
   /// Whether the details may stand beside `codec`, the codec of their stream: a known kind only beside the codec
   /// whose details it holds, so never beside no codec, while a kind or a codec of a newer version is not checked,
   /// as the format's details are (`json-output.md` section 8). Each phase that adds a kind names its codec here.

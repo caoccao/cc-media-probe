@@ -27,7 +27,7 @@
 //! - `navigator`: the place of the walk among those, which goes on past damage as the maintainer chose.
 
 mod checksum;
-pub(super) mod constants;
+pub(crate) mod constants;
 mod document;
 mod element;
 mod header;

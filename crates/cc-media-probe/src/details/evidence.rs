@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! Normalized fields recoverable from a retained codec header (JSON guide sections 7.1, 7.4 and 7.5).
+//! Normalized fields recoverable from a retained codec header (consistency check, section 4).
 //! The stream checks eligibility and exact values separately. Each codec shares its mapping with the probe.
 
 use super::{CodecDetails, Shape};
@@ -137,7 +137,7 @@ impl Stream {
 
 impl CodecDetails {
   /// A cut in a following frame, parameter set or substream determines completeness but cannot
-  /// erase a version already read (JSON guide section 9). Inspect each independent record here.
+  /// erase a version already read (consistency check, section 4). Inspect each independent record here.
   fn has_newer_record(&self) -> bool {
     match self {
       Self::Dts(header) => header
@@ -346,7 +346,7 @@ fn range_fits(video: &VideoInformation, full_range: Option<bool>, later_layout: 
 
 impl super::Vp9Details {
   /// Check the entire claim against one possible cut. A header with no known
-  /// members can still establish a depth or sampling (JSON guide section 9).
+  /// members can still establish a depth or sampling (consistency check, section 4).
   fn vp9_fits(&self, video: &VideoInformation) -> bool {
     let later_layout = self
       .configuration()
@@ -436,7 +436,7 @@ impl VideoEvidence {
   }
 
   /// A newer layout can establish an additional plane at the frame's precision. The
-  /// video record already checked any explicit absence of embedded alpha (JSON guide section 7.4).
+  /// video record already checked any explicit absence of embedded alpha (consistency check, section 4).
   fn permits(&self, component: &Component) -> bool {
     match component {
       Component::Alpha => self.alpha.unwrap_or(self.later_layout),

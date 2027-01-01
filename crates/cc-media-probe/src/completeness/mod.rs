@@ -49,23 +49,26 @@ mod ways;
 #[cfg(feature = "serde")]
 pub(crate) use agreement::{Shortfall, shortfalls};
 #[cfg(feature = "serde")]
-pub(crate) use constants::{
-  COMPANION_LOOKUP_MESSAGE, DAMAGED_STRUCTURE, END_NOT_OBSERVED, FURTHER_SEGMENTS, NAME_UNAVAILABLE, SOURCE_FAILED,
-  STORAGE_LIMITS, TRUNCATED_INPUT,
-};
+pub(crate) use constants::{COMPANION_LOOKUP_MESSAGE, NAME_UNAVAILABLE, SOURCE_FAILED, STORAGE_LIMITS};
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+pub(crate) use constants::{DAMAGED_STRUCTURE, END_NOT_OBSERVED, FURTHER_SEGMENTS, TRUNCATED_INPUT};
 #[cfg(feature = "serde")]
 pub(crate) use endings::Requested;
 pub use feature::Feature;
 pub use header_state::{HeaderState, Identification};
 pub use header_status::HeaderStatus;
 #[cfg(feature = "serde")]
-pub(crate) use lacking::{Lacking, Missing};
+pub(crate) use lacking::Lacking;
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+pub(crate) use lacking::Missing;
 #[cfg(feature = "serde")]
 pub(crate) use lookup::{fell_short_for, last_request, lasting_causes, lookup_agrees, tells_of_a_request};
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+pub(crate) use omissions::stores;
 #[cfg(feature = "serde")]
 pub(crate) use omissions::{
   Finder, Stated, StatedReason, can_have_refused, headers_of_the_unrequested, lookup_off, of_the_unrequested,
-  omitted_at_least, stands_for_an_unrequested, stated_reasons_not_kept, stores, unrequested_not_given,
+  omitted_at_least, stands_for_an_unrequested, stated_reasons_not_kept, unrequested_not_given,
 };
 #[cfg(feature = "serde")]
 pub(crate) use order::{Counted, Course, Evidence, Streams, Tries};

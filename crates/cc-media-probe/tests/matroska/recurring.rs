@@ -224,11 +224,11 @@ fn the_kind_restart_positions_and_timing_must_agree() {
   for (member, source) in [("stored_duration", &bad), ("further_segments", &both)] {
     let mut changed = original.clone();
     changed["format_details"][member] = serde_json::to_value(source).unwrap()["format_details"][member].take();
-    assert!(serde_json::from_value::<MediaReport>(changed).is_err(), "{member}");
+    assert!(!crate::given::is_given::<MediaReport>(&changed), "{member}");
   }
   let mut changed = serde_json::to_value(&both).unwrap();
   changed["format_details"]["further_segments"][0]["position"]["offset"] = serde_json::json!(999);
-  assert!(serde_json::from_value::<MediaReport>(changed).is_err());
+  assert!(!crate::given::is_given::<MediaReport>(&changed));
 }
 
 #[test]
@@ -310,11 +310,11 @@ fn undecoded_text_names_its_own_segment_link_or_track_field() {
       let mut changed = original.clone();
       let (parent, field) = path.rsplit_once('/').unwrap();
       changed.pointer_mut(parent).unwrap()[field] = serde_json::json!("conflicting");
-      assert!(serde_json::from_value::<MatroskaDetails>(changed).is_err());
+      assert!(!crate::given::is_read::<MatroskaDetails>(&changed));
     }
     let mut changed = original;
     changed["undecoded_title"]["data"] = serde_json::json!("61ff00");
-    assert!(serde_json::from_value::<MatroskaDetails>(changed).is_err());
+    assert!(!crate::given::is_read::<MatroskaDetails>(&changed));
   }
 }
 

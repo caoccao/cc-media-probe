@@ -49,12 +49,14 @@ fn beyond_exponents(values: &Ffv1Values) -> [Option<u32>; FACTORS] {
 }
 
 /// The reason a complete set of chroma fields supplies no normalized value.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) enum ChromaIssue {
   Range,
   ColorSpace,
   Subsampling,
 }
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Ffv1Values {
   /// Only version 0 implies the depth before reading a stored field (RFC 9043 section 4.2).
   pub(crate) fn depth(&self) -> Option<u64> {

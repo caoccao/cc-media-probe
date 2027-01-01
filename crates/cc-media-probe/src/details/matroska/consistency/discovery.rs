@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! What a report that is read lacks of its first segment, and what explains that (JSON guide section 8; API section
+//! What a report that is read lacks of its first segment, and what explains that (consistency check; API section
 //! 5.3). A probe leaves nothing out without a reason of discovery. So each thing that is missing needs one that can
 //! have kept it from the report: one that is kept or first, or one that was omitted. An omitted reason tells neither
 //! its part nor its kind, but it is one reason, so it explains nothing where another of the report's needs has it
@@ -28,7 +28,6 @@
 
 use std::collections::HashSet;
 
-use super::MatroskaDetails;
 use super::accounts::{Account, Length, ends_ahead_of_the_end};
 use super::timing::{SegmentSize, Timing};
 use crate::completeness::{
@@ -38,6 +37,7 @@ use crate::completeness::{
 use crate::constants::{
   BEYOND_EXACT_RANGE_CODE, MATROSKA_AUDIO, REPEATED_SEGMENT_CODE, SEEK_RECOVERY_CODE, TRAILING_DATA_CODE, WEB_AUDIO,
 };
+use crate::details::MatroskaDetails;
 use crate::diagnostics::Diagnostic;
 use crate::model::MediaType;
 use crate::{Limit, MediaReport, StreamKind};

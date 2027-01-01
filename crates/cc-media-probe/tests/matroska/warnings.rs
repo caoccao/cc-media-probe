@@ -16,14 +16,14 @@
 */
 
 //! What the warnings of a report say of what its details hold and lack: each thing that a probe warns of has a warning
-//! at the place of its own element, or an omitted one that stands for nothing else (JSON guide section 8; the review of
-//! plan revision 314).
+//! at the place of its own element, or an omitted one that stands for nothing else (`consistency-check.md`
+//! section 6; the review of plan revision 314).
 
 #![cfg(feature = "serde")]
 
 use super::cases::{document, information_element, tracks};
 use super::explained::{FIRST, REASONS, reason, written};
-use super::form::{reads, reads_with};
+use super::form::{gives, gives_with};
 use super::raw::{information_with, padded};
 use cc_media_probe::error::ErrorRecord;
 use cc_media_probe::{Limits, Prober, probe_bytes};
@@ -142,17 +142,17 @@ fn each_thing_that_a_probe_warns_of_has_a_diagnostic_of_its_own() {
       let report = streamed(&bytes, kept as u64);
       let omitted = (own - kept) as u64;
       assert_eq!(report[&DIAGNOSTICS[1..]].as_array().unwrap().len(), kept, "{facts:?}");
-      assert!(reads(&report), "{facts:?} {kept}");
-      assert!(reads(&omitting(&report, omitted, 0)), "{facts:?} {kept}");
+      assert!(gives(&report), "{facts:?} {kept}");
+      assert!(gives(&omitting(&report, omitted, 0)), "{facts:?} {kept}");
       assert!(
-        omitted == 0 || !reads(&omitting(&report, omitted - 1, 0)),
+        omitted == 0 || !gives(&omitting(&report, omitted - 1, 0)),
         "{facts:?} {kept}"
       );
       for left_out in 0..kept {
         let mut fewer = report.clone();
         fewer[&DIAGNOSTICS[1..]].as_array_mut().unwrap().remove(left_out);
-        assert!(!reads(&omitting(&fewer, omitted, 0)), "{facts:?} {kept} {left_out}");
-        assert!(reads(&omitting(&fewer, omitted + 1, 0)), "{facts:?} {kept} {left_out}");
+        assert!(!gives(&omitting(&fewer, omitted, 0)), "{facts:?} {kept} {left_out}");
+        assert!(gives(&omitting(&fewer, omitted + 1, 0)), "{facts:?} {kept} {left_out}");
       }
     }
   }
@@ -163,8 +163,8 @@ fn each_thing_that_a_probe_warns_of_has_a_diagnostic_of_its_own() {
 fn one_omitted_diagnostic_stands_for_no_two_things() {
   for facts in [[Fact::Version, Fact::Trailing], [Fact::Number, Fact::Codec]] {
     let report = streamed(&with(&facts), 0);
-    assert!(reads(&report));
-    assert!(!reads(&omitting(&report, 1, 0)), "{facts:?}");
+    assert!(gives(&report));
+    assert!(!gives(&omitting(&report, 1, 0)), "{facts:?}");
   }
 }
 
@@ -227,7 +227,7 @@ fn what_is_missing_shares_no_omitted_diagnostic_with_what_is_forbidden() {
       });
       let changed = omitting(&report, diagnostics as u64, reasons as u64);
       assert_eq!(
-        reads(&changed),
+        gives(&changed),
         is_told,
         "{case}: {missing} {lacks_length} {forbidden} beside {diagnostics} {reasons}"
       );
@@ -258,7 +258,7 @@ fn a_warning_stands_at_the_place_of_its_element() {
         Some(value) => warning.insert(member.to_owned(), value),
         None => warning.remove(member),
       };
-      reads_with(&report, &[(DIAGNOSTICS, Some(json!(changed)))])
+      gives_with(&report, &[(DIAGNOSTICS, Some(json!(changed)))])
     };
     assert!(with("offset", Some(warning["offset"].clone())));
     assert!(!with("offset", None), "{warning}");
@@ -282,7 +282,7 @@ fn a_warning_behind_the_next_document_tells_nothing_of_the_first() {
   // TrackNumber belongs to the first of three entries. Leave the other two
   // their 20 bytes each before the next document.
   warnings[0]["offset"] = json!(first.len() - 42);
-  assert!(reads_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))]));
+  assert!(gives_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))]));
   for offset in [
     first.len() - 41,
     first.len() - 2,
@@ -292,7 +292,7 @@ fn a_warning_behind_the_next_document_tells_nothing_of_the_first() {
   ] {
     warnings[0]["offset"] = json!(offset);
     assert!(
-      !reads_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))]),
+      !gives_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))]),
       "{offset}"
     );
   }
@@ -303,8 +303,8 @@ fn an_error_warns_of_what_it_observed_at_its_place() {
   let information = information_with(vec![Element::new(0x73A4, [0; 16]), Element::new(0x7BA9, [0xFF])]);
   let error = probe_bytes(&document(vec![information])).unwrap_err();
   let record = serde_json::to_value(error.to_record()).unwrap();
-  let reads = |record: &Value| serde_json::from_value::<ErrorRecord>(record.clone()).is_ok();
-  assert!(reads(&record));
+  let gives = |record: &Value| crate::given::is_given::<ErrorRecord>(record);
+  assert!(gives(&record));
   let list = "/observations/diagnostics";
   let count = record.pointer(list).unwrap().as_array().unwrap().len();
   assert_eq!(count, 2);
@@ -314,12 +314,12 @@ fn an_error_warns_of_what_it_observed_at_its_place() {
       .as_object_mut()
       .unwrap()
       .remove("offset");
-    assert!(!reads(&changed), "{index}");
+    assert!(!gives(&changed), "{index}");
     let mut fewer = record.clone();
     fewer.pointer_mut(list).unwrap().as_array_mut().unwrap().remove(index);
-    assert!(!reads(&fewer), "{index}");
+    assert!(!gives(&fewer), "{index}");
     fewer["record"]["omitted_diagnostics"] = json!("1");
     fewer["record"]["exhausted"] = json!(["diagnostics"]);
-    assert!(reads(&fewer), "{index}");
+    assert!(gives(&fewer), "{index}");
   }
 }

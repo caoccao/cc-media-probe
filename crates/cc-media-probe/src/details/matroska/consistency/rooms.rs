@@ -16,7 +16,7 @@
 */
 
 //! The bytes that each warning of a report that is read, or of an error's observations, has for its element, by where
-//! the data of the first segment start (JSON guide section 8). An element ends ahead of the next one that something is
+//! the data of the first segment start (consistency check). An element ends ahead of the next one that something is
 //! known of, one of the EBML header ahead of the `Segment` too, and one of the segment by its end. An entry can hold
 //! others, so it ends ahead of the next one that lacks something.
 //!

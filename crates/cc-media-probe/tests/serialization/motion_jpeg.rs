@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::with;
+use crate::given::{Verdict, gives_stream};
 use crate::header_evidence::with_newer_statuses;
 use crate::mixed_headers::{check, components};
 use crate::stream_records::reads_stream;
@@ -182,7 +183,7 @@ fn a_newer_frame_cannot_have_two_initial_application_markers() {
   for status in with_newer_statuses(parsed()) {
     check(&header("motion_jpeg", &status, &fields), true);
     let both = with(fields.clone(), "interchange_format_version", json!(258));
-    check(&header("motion_jpeg", &status, &both), false);
+    check(&header("motion_jpeg", &status, &both), Verdict::Malformed);
   }
 }
 
@@ -424,7 +425,7 @@ fn the_two_planes_must_match_their_own_retained_components() {
   round_trip(&video);
   let mut changed = video.clone();
   changed["video"]["bit_depth"]["common"] = json!(12);
-  assert!(!reads_stream(&changed));
+  assert!(!gives_stream(&changed));
   video["codec_details"]["components"].as_array_mut().unwrap().swap(1, 2);
-  assert!(!reads_stream(&video));
+  assert!(!gives_stream(&video));
 }

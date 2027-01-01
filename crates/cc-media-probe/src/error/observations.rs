@@ -96,7 +96,7 @@ impl Observations {
       || self
         .format_details
         .as_ref()
-        .is_some_and(|details| !details.matches_streams(&[]))
+        .is_some_and(|details| !details.names_streams(&[]))
     {
       return Err(super::constants::OBSERVED_OWNER_MESSAGE);
     }

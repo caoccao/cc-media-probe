@@ -229,7 +229,7 @@ fn check_record(parts: &ErrorParts, description: &Description) -> Result<(), &'s
   super::activities::check_activities(parts)?;
   super::kind_rules::check_kind(parts, description)?;
   super::references::check_references(parts)?;
-  super::lookup::check_lookup(parts)
+  super::lookup::check_lookup(parts, crate::model::Beside::default())
 }
 
 impl ErrorRecord {

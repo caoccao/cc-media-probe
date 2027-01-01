@@ -16,12 +16,12 @@
 */
 
 //! Constraints between version decisions and the other elements of the
-//! selected segment (RFC 9559 sections 5.1.2 and 5.1.4, JSON guide section 8).
+//! selected segment (RFC 9559 sections 5.1.2 and 5.1.4, `consistency-check.md` section 6).
 
 use super::bounds::is_record;
 use super::elements::{padding, rate, second};
 use super::explained::written;
-use super::form::{reads, reads_with};
+use super::form::{gives, gives_with};
 use super::interpretations::{codec, document, encodings, failure, track, with_information};
 use super::raw::information_with;
 use super::warnings::omitting;
@@ -51,7 +51,7 @@ fn the_cut_that_explains_a_missing_codec_also_requires_the_note_of_an_empty_flag
     let bytes = document(1, entries, vec![]);
     let prober = Prober::new().with_limits(Limits::new().with_working_memory(80_000));
     let mut report = serde_json::to_value(prober.probe_bytes(&bytes).unwrap()).unwrap();
-    assert!(reads(&report));
+    assert!(gives(&report));
     assert_eq!(
       report["streams"][count + 1]["header_status"]["reason"]["limit"],
       "working_memory"
@@ -68,9 +68,9 @@ fn the_cut_that_explains_a_missing_codec_also_requires_the_note_of_an_empty_flag
       .unwrap()
       .push(json!("retained_data"));
     report["completeness"]["record"]["omitted_reasons"] = json!(count.to_string());
-    assert!(!reads(&report), "{count}");
+    assert!(!gives(&report), "{count}");
     report["completeness"]["record"]["omitted_reasons"] = json!((count + 1).to_string());
-    assert!(reads(&report), "{count}");
+    assert!(gives(&report), "{count}");
   }
 }
 
@@ -82,16 +82,16 @@ fn an_assigned_ordinary_warning_also_bounds_the_selected_entry() {
   ] {
     fields.insert(0, codec());
     let mut report = written(&document(4, vec![track(1, fields)], vec![]));
-    assert!(reads(&report));
+    assert!(gives(&report));
     let index = usize::from(report["diagnostics"][0]["code"] == "matroska.element_version");
     report["format_details"]["tracks"][0]["version_notes"]
       .as_array_mut()
       .unwrap()
       .remove(index);
-    assert!(!reads(&report));
+    assert!(!gives(&report));
     let mut lost = omitting(&report, 0, 1);
     lost["completeness"]["record"]["first_stopped"] = json!([{"limit":"retained_data","part":"discovery"}]);
-    assert!(reads(&lost), "{lost}");
+    assert!(gives(&lost), "{lost}");
   }
 }
 
@@ -100,9 +100,9 @@ fn an_invalid_length_declares_more_than_the_probe_had_to_read() {
   let bytes = document(3, vec![track(1, vec![codec(), Element::new(0x55AF, [0; 9])])], vec![]);
   for missing in 1..=9 {
     let report = written(&bytes[..bytes.len() - missing]);
-    assert!(reads(&report));
+    assert!(gives(&report));
     for size in [59, 66, 67] {
-      assert_eq!(reads_with(&report, &[rate(size)]), size == 67, "{size} {missing}");
+      assert_eq!(gives_with(&report, &[rate(size)]), size == 67, "{size} {missing}");
     }
   }
 }
@@ -112,9 +112,9 @@ fn a_truncated_integer_cannot_end_before_the_observed_end() {
   let bytes = document(3, vec![track(1, vec![codec(), Element::unsigned(0x55AF, 1)])], vec![]);
   let mut report = written(&bytes[..bytes.len() - 1]);
   assert_eq!(report["size"], 83);
-  assert!(reads(&report));
+  assert!(gives(&report));
   move_note(&mut report, 62);
-  assert!(!reads(&report));
+  assert!(!gives(&report));
   // With enough padding, only a one-byte difference separates a
   // possible cut from reaching every valid completion of the flag.
   let entry = track(1, vec![codec(), padding(28), Element::unsigned(0x55AF, 1)]);
@@ -123,7 +123,7 @@ fn a_truncated_integer_cannot_end_before_the_observed_end() {
   let end = report["size"].as_u64().unwrap();
   for distance in [17, 18] {
     move_note(&mut report, end - distance);
-    assert_eq!(reads(&report), distance == 17);
+    assert_eq!(gives(&report), distance == 17);
   }
 }
 
@@ -134,7 +134,7 @@ fn a_duplicate_warning_establishes_traversal() {
   let bytes = document(3, vec![entry], vec![]);
   let report = written(&bytes[..bytes.len() - 1]);
   assert_eq!(report["diagnostics"][1]["code"], "matroska.damaged_structure");
-  assert!(!reads_with(
+  assert!(!gives_with(
     &report,
     &[
       ("/format_details/tracks/0/flag_commentary", None),
@@ -152,10 +152,10 @@ fn the_title_cannot_stand_inside_the_selected_entry() {
     vec![],
     vec![second(), Element::new(0x7BA9, [0xff])],
   ));
-  assert!(reads(&report));
+  assert!(gives(&report));
   assert_eq!(report["diagnostics"][0]["code"], "text.not_decoded");
   report["diagnostics"][0]["offset"] = json!(89);
-  assert!(!reads(&report));
+  assert!(!gives(&report));
 }
 
 #[test]
@@ -163,11 +163,11 @@ fn a_retained_codec_identifier_needs_one_contiguous_gap() {
   let entry = track(1, vec![Element::new(0x86, [b'X'; 40]), overlay()]);
   let mut report = written(&document(4, vec![entry], vec![]));
   assert_eq!(report["size"], 117);
-  assert!(reads(&report));
+  assert!(gives(&report));
   for offset in [32, 42, 43, 52, 61, 62, 72, 73, 74, 114] {
     move_note(&mut report, offset);
     assert_eq!(
-      reads(&report),
+      gives(&report),
       offset <= 42 || offset >= 74 || (62..=72).contains(&offset),
       "{offset}"
     );
@@ -188,7 +188,7 @@ fn nested(identifiers: &[u32]) -> Value {
 }
 
 fn standalone(track: &Value) -> bool {
-  serde_json::from_value::<MatroskaTrackDetails>(track.clone()).is_ok()
+  crate::given::is_given::<MatroskaTrackDetails>(track)
 }
 
 #[test]

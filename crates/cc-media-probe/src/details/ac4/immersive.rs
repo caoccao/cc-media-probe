@@ -51,7 +51,7 @@ impl Ac4SubstreamValues {
   }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 impl super::Ac4Details {
   /// Follow the same record counts as the syntax check. Even a disabled presentation owns
   /// its slice of the lists. A skipped layout may add kinds that this reader cannot verify.

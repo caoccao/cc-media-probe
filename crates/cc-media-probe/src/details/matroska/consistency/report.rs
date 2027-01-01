@@ -15,34 +15,37 @@
 * limitations under the License.
 */
 
-//! What a report that is read says of its first segment beside the segment's details (JSON guide section 8). Each of
+//! What a report that is read says of its first segment beside the segment's details (consistency check). Each of
 //! these stands in two places of a report, which a probe fills from one element, so a report whose places differ is
 //! none that a probe wrote (the reviews of plan revisions 307 and 308). `timing` holds the quantities to theirs. A
 //! status, a state, a kind or a width of a newer version is not checked.
 
-use super::MatroskaDetails;
+use super::super::flags::normalized;
 use super::accounts::Account;
 use super::constants::STEREOSCOPIC_VIDEO;
 use super::discovery::{has_a_full_storage, recovered};
-use super::flags::normalized;
 use super::timing::Timing;
-use super::track::kind_of_codec;
 use crate::completeness::{
   HeaderState, Identification, Lacking, Missing, Part, Reason, ReasonKind, SectionStatus, StatedReason,
 };
 use crate::constants::{MATROSKA_AUDIO, MATROSKA_VIDEO, WEB_AUDIO, WEB_VIDEO};
+use crate::details::kind_of_codec;
+use crate::details::{MatroskaDetails, MatroskaTrackDetails};
 
 use crate::format::WEBM_NAME;
 use crate::model::{ExternalReference, MediaType, ReferenceKind, ReferenceRole};
 use crate::{Codec, Limit, MediaReport, StreamKind};
 
 impl MatroskaDetails {
-  /// Whether the report's own fields can stand beside these details.
+  /// Whether a probe of this version gives the report's own fields beside these details. It lists the streams of the
+  /// entries alone, each at the place of its entry.
   pub(in crate::details) fn matches_report(&self, report: &MediaReport) -> bool {
     let Some(timing) = self.timing(report) else {
       return false;
     };
-    self.has_its_codecs(report)
+    let indices = self.tracks().iter().map(MatroskaTrackDetails::stream_index);
+    indices.eq(0..report.streams().len())
+      && self.has_its_codecs(report)
       && self.has_its_kinds_and_flags(report)
       && self.has_its_cut_entries(report)
       && self.has_its_links(report)
@@ -66,8 +69,8 @@ impl MatroskaDetails {
     own.map_or_default(|(_, account)| self.untold_by(account, report))
   }
 
-  /// What the report lacks for a reason of discovery that it does not give, which reading counts among the reasons that
-  /// it omitted (`omitted_at_least`).
+  /// What the report lacks for a reason of discovery that it does not give, which the check counts among the reasons
+  /// that it omitted (`omitted_at_least`).
   pub(in crate::details) fn lacking(&self, report: &MediaReport) -> Lacking {
     let own = self.own_account(report);
     own.map_or_default(|(timing, account)| self.lacks(&timing, account, report))

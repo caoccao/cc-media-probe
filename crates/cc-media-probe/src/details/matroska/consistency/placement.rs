@@ -16,7 +16,7 @@
 */
 
 //! Positions in the selected Tracks (RFC 9559 sections 5.1.2 and 5.1.4,
-//! RFC 8794 section 6.3, JSON guide section 8). Translate warning rooms
+//! RFC 8794 section 6.3, consistency check). Translate warning rooms
 //! to input offsets once, before placing related elements together.
 
 use std::collections::BTreeSet;

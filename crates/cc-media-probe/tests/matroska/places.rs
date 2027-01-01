@@ -16,12 +16,12 @@
 */
 
 //! Where the warnings of a report, or of an error's observations, can stand: each at its element, and all of them in
-//! one input (JSON guide section 8; the review of plan revision 315).
+//! one input (`consistency-check.md` section 6; the review of plan revision 315).
 
 #![cfg(feature = "serde")]
 
 use super::explained::written;
-use super::form::reads_with;
+use super::form::gives_with;
 use super::raw::information_with;
 use super::warnings::{DIAGNOSTICS, Fact, header_length, omitting, with};
 use cc_media_probe::error::ErrorRecord;
@@ -34,13 +34,13 @@ const OBSERVED: &str = "/observations/diagnostics";
 const SEGMENT_HEADER: [u8; 5] = [0x18, 0x53, 0x80, 0x67, 0xDA];
 const INCOMPLETE_HEADER: &str = "matroska.incomplete_header";
 
-/// The offsets at which `report` reads once its warning at `index` stands there.
+/// The offsets at which the warning of `report` at `index` can stand.
 fn places(report: &Value, index: usize, length: usize) -> Vec<usize> {
   let warnings = report.pointer(DIAGNOSTICS).unwrap();
   let is_read = |offset: &usize| {
     let mut changed = warnings.clone();
     changed[index]["offset"] = json!(offset);
-    reads_with(report, &[(DIAGNOSTICS, Some(changed))])
+    gives_with(report, &[(DIAGNOSTICS, Some(changed))])
   };
   (0..length.saturating_add(9)).filter(is_read).collect()
 }
@@ -144,10 +144,10 @@ fn the_warnings_have_one_layout() {
   let report = written(&bytes);
   let mut warnings = report.pointer(DIAGNOSTICS).unwrap().clone();
   let [version, number] = ["DocType", "TrackNumber"].map(|name| warning(&report, name).0);
-  let mut read = |own: usize, other: usize| {
+  let mut given = |own: usize, other: usize| {
     warnings[version]["offset"] = json!(own);
     warnings[number]["offset"] = json!(other);
-    reads_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))])
+    gives_with(&report, &[(DIAGNOSTICS, Some(warnings.clone()))])
   };
   // The version precedes the data by at least 9 bytes. TrackNumber follows the
   // Tracks and TrackEntry headers, which take at least 7 bytes together. Its
@@ -169,7 +169,7 @@ fn the_warnings_have_one_layout() {
           })
       };
       assert_eq!(
-        read(own, other),
+        given(own, other),
         suits(own, other) || suits(other, own),
         "{own} {other}"
       );
@@ -177,8 +177,8 @@ fn the_warnings_have_one_layout() {
   }
 }
 
-fn reads(record: &Value) -> bool {
-  serde_json::from_value::<ErrorRecord>(record.clone()).is_ok()
+fn gives(record: &Value) -> bool {
+  crate::given::is_given::<ErrorRecord>(record)
 }
 
 fn failed(bytes: &[u8]) -> Value {
@@ -214,13 +214,13 @@ fn an_error_warns_of_each_version_that_it_lacks() {
       bytes.extend(information.into_iter().flat_map(|own| own.build().unwrap()));
       let record = failed(&bytes);
       assert_eq!(record["reason"]["kind"], "truncated_input");
-      assert!(reads(&record));
-      assert!(!reads(&without(&record, "matroska.invalid_value", 0)));
+      assert!(gives(&record));
+      assert!(!gives(&without(&record, "matroska.invalid_value", 0)));
       // One can be that of a header that was cut, unless something of the segment was observed.
       for omitted in 1..=3 {
         let is_told = omitted >= count || !is_known;
         assert_eq!(
-          reads(&without(&record, "matroska.invalid_value", omitted)),
+          gives(&without(&record, "matroska.invalid_value", omitted)),
           is_told,
           "{count} {omitted}"
         );
@@ -251,15 +251,15 @@ fn a_header_that_was_cut_has_a_warning_of_its_own() {
       "source_identifier": "0"
     }]);
     assert_eq!(record.pointer(OBSERVED), Some(&expected), "{length}");
-    assert!(reads(&record), "{length}");
+    assert!(gives(&record), "{length}");
     let is_whole =
       details.get("document_type_version").is_some() && details.get("document_type_read_version").is_some();
-    assert_eq!(reads(&without(&record, INCOMPLETE_HEADER, 0)), is_whole, "{length}");
-    assert!(reads(&without(&record, INCOMPLETE_HEADER, 1)), "{length}");
+    assert_eq!(gives(&without(&record, INCOMPLETE_HEADER, 0)), is_whole, "{length}");
+    assert!(gives(&without(&record, INCOMPLETE_HEADER, 1)), "{length}");
     for offset in [1, 5, 40] {
       let mut moved = record.clone();
       moved.pointer_mut(OBSERVED).unwrap()[0]["offset"] = json!(offset);
-      assert!(!reads(&moved), "{length} {offset}");
+      assert!(!gives(&moved), "{length} {offset}");
     }
     held += usize::from(!is_whole);
   }
@@ -276,7 +276,7 @@ fn a_limit_that_ends_the_probe_in_the_header_tells_so() {
       let limits = Limits::new().with_work_units(units).with_diagnostics(kept);
       let error = Prober::new().with_limits(limits).probe_bytes(&bytes).unwrap_err();
       let record = serde_json::to_value(error.to_record()).unwrap();
-      assert!(reads(&record), "{kept} {units} {record}");
+      assert!(gives(&record), "{kept} {units} {record}");
       let Some(list) = record.pointer(OBSERVED) else {
         continue;
       };
@@ -294,6 +294,6 @@ fn no_report_warns_of_a_header_that_was_cut() {
   let mut warning = written(&with(&[Fact::Number])).pointer(DIAGNOSTICS).unwrap()[0].clone();
   warning["code"] = json!(INCOMPLETE_HEADER);
   warning["offset"] = json!(0);
-  assert!(!reads_with(&report, &[(DIAGNOSTICS, Some(json!([warning])))]));
-  assert!(reads_with(&omitting(&report, 1, 0), &[]));
+  assert!(!gives_with(&report, &[(DIAGNOSTICS, Some(json!([warning])))]));
+  assert!(gives_with(&omitting(&report, 1, 0), &[]));
 }

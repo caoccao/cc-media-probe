@@ -15,7 +15,8 @@
 * limitations under the License.
 */
 
-//! The stored and normalized forms of PCM (JSON guide sections 5.4, 7.5 and 8.2).
+//! The stored and normalized forms of PCM (JSON guide sections 5.4, 7.5 and 8.2), and what a stream can claim of it
+//! (`consistency-check.md` section 4).
 
 use cc_media_probe::details::CodecDetails;
 use cc_media_probe::model::{AudioInformation, SampleFormat};
@@ -23,6 +24,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, truncated};
 use crate::fixtures::with;
+use crate::given::Verdict;
 use crate::header_evidence::with_newer_statuses;
 use crate::mixed_headers::check;
 use crate::stream_records::{codec_header, reads_stream};
@@ -292,11 +294,12 @@ fn the_format_and_exact_rate_have_one_header_status() {
     check(&stream, true);
     stream["audio"]["sample_rate"] = json!({"numerator":48000, "denominator":1});
     stream["audio"]["sample_rate_provenance"] = json!("declared");
-    check(&stream, false);
+    check(&stream, Verdict::Malformed);
     stream["audio"]["sample_format_provenance"] = json!("declared");
-    check(&stream, status != parsed());
+    let is_eligible = status == parsed();
+    check(&stream, Verdict::given_unless(is_eligible));
     stream["audio"]["sample_rate_provenance"] = json!("bitstream");
-    check(&stream, false);
+    check(&stream, Verdict::Malformed);
   }
 }
 
@@ -397,7 +400,7 @@ fn a_future_version_cannot_change_the_pcm_representation() {
           "sample_format":{"encoding":encoding, "signed":false, "byte_order":"big_endian"},
           "sample_format_provenance":"bitstream"
         });
-        check(&stream, false);
+        check(&stream, Verdict::Malformed);
       }
     }
     assert!(!reads(&fields));
@@ -420,7 +423,7 @@ fn only_one_pcm_layout_can_contribute_fields_even_without_a_normalized_claim() {
     let mut fields = json!({"data_format":"6c70636d", version:3});
     assert!(reads(&fields));
     fields[member] = value;
-    check(&codec_header("pcm", &parsed(), &fields), false);
+    check(&codec_header("pcm", &parsed(), &fields), Verdict::Malformed);
     assert!(!reads(&fields));
   }
 }

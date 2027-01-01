@@ -26,11 +26,11 @@ use super::declarations::EntryState;
 use super::entries::{Pending, TrackWarnings};
 use super::needs::{Growth, Needs};
 use super::rooms::Room;
-use super::{ElementVersionNote, MatroskaDetails, MatroskaTrackDetails};
+use crate::consistency::ACCOUNT_MESSAGE;
 use crate::constants::{DAMAGED_STRUCTURE_CODE, ELEMENT_VERSION_CODE, INVALID_VALUE_CODE, MISSING_ELEMENT_CODE};
-use crate::containers::matroska::ebml::ElementHeader;
 use crate::containers::matroska::schema::constants::TRACK_ENTRY;
 use crate::containers::matroska::schema::{Definition, ElementType, find};
+use crate::details::{ElementVersionNote, MatroskaDetails, MatroskaTrackDetails};
 use crate::utilities::widen;
 
 /// The schema has recursive chapter and tag elements. Stop at a self-parent
@@ -195,24 +195,18 @@ impl Enclosing {
 }
 
 impl ElementVersionNote {
-  pub(super) fn check_form(&self) -> Result<(), &'static str> {
-    let identifier = self.element_identifier();
-    let place = self.position();
-    let valid = find(identifier).map_or_else(
-      || ElementHeader::is_identifier(identifier) && (self.is_discarded() || self.version_bound() > 1),
-      |entry| {
-        let row = entry.definition;
-        let bound = if self.is_discarded() {
-          row.last_version == Some(self.version_bound())
-        } else {
-          row.first_version > 1 && row.first_version == self.version_bound()
-        };
-        bound && ancestry(row).is_some()
-      },
-    );
-    (valid && place.offset() > 0 && *place == crate::source::SourceOffset::of_primary(place.offset()))
-      .then_some(())
-      .ok_or(crate::form::KIND_MESSAGE)
+  /// Checks that the bound is that of this version's table, where it has the element, which is one of a track then.
+  pub(crate) fn check_bound(&self) -> Result<(), &'static str> {
+    let is_known = find(self.element_identifier()).is_none_or(|entry| {
+      let row = entry.definition;
+      let bound = if self.is_discarded() {
+        row.last_version == Some(self.version_bound())
+      } else {
+        row.first_version > 1 && row.first_version == self.version_bound()
+      };
+      bound && ancestry(row).is_some()
+    });
+    is_known.then_some(()).ok_or(ACCOUNT_MESSAGE)
   }
 
   fn fits(&self, version: Option<u64>) -> bool {
@@ -380,8 +374,17 @@ impl MatroskaTrackDetails {
       .any(|note| note.element_identifier() == identifier)
   }
 
+  /// Checks that the notes of the entry alone suit the table and have room for each other and its fields.
+  pub(super) fn check_notes(&self) -> Result<(), &'static str> {
+    self
+      .version_notes()
+      .iter()
+      .try_for_each(ElementVersionNote::check_bound)?;
+    self.notes_end(None).map(|_| ()).ok_or(ACCOUNT_MESSAGE)
+  }
+
   /// Carry the end across entries when the enclosing format is available.
-  pub(super) fn notes_end(&self, prior: Option<u64>) -> Option<u64> {
+  fn notes_end(&self, prior: Option<u64>) -> Option<u64> {
     let mut enclosing = Enclosing::of(self);
     let mut payload = super::content::fields(self);
     let mut first = None;
@@ -413,12 +416,26 @@ impl MatroskaTrackDetails {
     Some(end.max(start.checked_add(payload)?))
   }
 
-  pub(super) fn notes_fit(&self, details: &MatroskaDetails) -> bool {
+  fn notes_fit(&self, details: &MatroskaDetails) -> bool {
     let version = details
       .document_type_version()
       .map(|value| *value.value())
       .filter(|version| *version != 0);
-    self.version_notes().iter().all(|note| note.fits(version))
+    self
+      .version_notes()
+      .iter()
+      .all(|note| note.check_bound().is_ok() && note.fits(version))
+  }
+}
+
+impl MatroskaDetails {
+  /// Checks that the notes of every track suit the table, the version of the document and the bytes of the entries.
+  pub(super) fn check_notes(&self) -> Result<(), &'static str> {
+    let ends = self.tracks().iter().try_fold(0_u64, |prior, track| {
+      let end = track.notes_end(Some(prior))?;
+      track.notes_fit(self).then_some(end)
+    });
+    ends.map(|_| ()).ok_or(ACCOUNT_MESSAGE)
   }
 }
 

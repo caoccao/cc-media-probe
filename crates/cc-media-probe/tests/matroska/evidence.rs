@@ -276,7 +276,7 @@ fn a_report_and_its_standalone_details_check_every_known_identity_and_default() 
   let original = serde_json::to_value(&report).unwrap();
   let mut changed = original.clone();
   changed["format_details"]["tracks"][0]["codec_identifier"] = serde_json::json!("A_OPUS");
-  assert!(serde_json::from_value::<cc_media_probe::MediaReport>(changed).is_err());
+  assert!(!super::form::reads(&changed));
   let segment = original["format_details"].clone();
   for (member, value) in [
     ("document_type_version", "1000"),
@@ -286,11 +286,11 @@ fn a_report_and_its_standalone_details_check_every_known_identity_and_default() 
   ] {
     let mut changed = segment.clone();
     changed[member] = serde_json::json!({"stored":false,"value":value});
-    assert!(serde_json::from_value::<MatroskaDetails>(changed).is_err());
+    assert!(!crate::given::is_given::<MatroskaDetails>(&changed));
   }
   let mut changed = segment;
   changed["tracks"][0]["codec_identifier"] = serde_json::json!("🎬");
-  assert!(serde_json::from_value::<MatroskaDetails>(changed).is_err());
+  assert!(!crate::given::is_read::<MatroskaDetails>(&changed));
 }
 
 #[test]

@@ -59,8 +59,6 @@ pub(super) const PREVIOUS_FILENAME: u32 = 0x3C_83AB;
 pub(super) const NEXT_FILENAME: u32 = 0x3E_83BB;
 /// segment family element.
 pub(super) const SEGMENT_FAMILY: u32 = 0x4444;
-/// timestamp scale element.
-pub(super) const TIMESTAMP_SCALE: u32 = 0x2A_D7B1;
 /// duration element.
 pub(super) const DURATION: u32 = 0x4489;
 /// date element.

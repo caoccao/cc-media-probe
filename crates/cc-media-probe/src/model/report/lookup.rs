@@ -45,9 +45,10 @@ use super::companions::{
 use super::constants::{SHORTFALL_MESSAGE, UNCOUNTED_REASON_MESSAGE, UNREFERENCED_COMPANION_MESSAGE};
 use super::header_reasons::{header_reasons, header_reasons_not_kept, leaves_its_end_open, lost_fields};
 use crate::completeness::{
-  COMPANION_LOOKUP_MESSAGE, Counted, Course, Evidence, Finder, HeaderState, NAME_UNAVAILABLE, Part, PartReason, Reason,
-  ReasonKind, Requested, SOURCE_FAILED, STORAGE_LIMITS, Stated, StatedReason, Streams, Tries, can_have_refused,
-  last_request, lasting_causes, lookup_agrees, of_the_unrequested, omitted_at_least, stated_reasons_not_kept,
+  COMPANION_LOOKUP_MESSAGE, Counted, Course, Evidence, Finder, HeaderState, Lacking, NAME_UNAVAILABLE, Part,
+  PartReason, Reason, ReasonKind, Requested, SOURCE_FAILED, STORAGE_LIMITS, Stated, StatedReason, Streams, Tries,
+  can_have_refused, last_request, lasting_causes, lookup_agrees, of_the_unrequested, omitted_at_least,
+  stated_reasons_not_kept,
 };
 use crate::model::Program;
 use crate::source::{
@@ -64,6 +65,10 @@ pub(crate) struct Beside<'error> {
   pub(crate) place: Option<SourceIdentifier>,
   /// The source that failed.
   pub(crate) failed: Option<SourceIdentifier>,
+  /// The reasons of discovery that the consistency check finds untold in the format's details. The reader has none.
+  pub(crate) untold: &'error [StatedReason<'error>],
+  /// What that check finds the report to lack for a reason that it does not give. The reader has none.
+  pub(crate) lacking: Option<&'error Lacking>,
 }
 
 impl MediaReport {
@@ -252,9 +257,7 @@ impl<'report> Lookup<'report> {
       stream: Some(stream),
       ..StatedReason::new(&Part::Headers, reason)
     }));
-    if let Some(details) = &report.format_details {
-      counted.extend(details.untold(report));
-    }
+    counted.extend(self.beside.untold.iter().copied());
     counted
   }
 
@@ -266,11 +269,7 @@ impl<'report> Lookup<'report> {
       counted: Counted::default(),
       lacks_streams: self.report.programs.iter().any(Program::lacks_streams),
       finder,
-      lacking: self
-        .report
-        .format_details
-        .as_ref()
-        .map_or_default(|details| details.lacking(self.report)),
+      lacking: self.beside.lacking.cloned().unwrap_or_default(),
     }
   }
 

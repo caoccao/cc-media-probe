@@ -17,7 +17,7 @@
 
 //! What a report and an error say of values that the specification forbids beside the details that keep them: one
 //! warning for each, which names the field and its rule, the damage of what it belongs to, and the external reference
-//! that a link lost (plan Phase 5, tasks 1 and 12; JSON guide section 8).
+//! that a link lost (plan Phase 5, tasks 1 and 12; `consistency-check.md` section 6).
 
 use super::cases::{details, document, header, information_element, tracks};
 use super::raw::{information_with, track_with};
@@ -186,7 +186,8 @@ fn a_type_of_0_is_outside_the_profile_too() {
 #[cfg(feature = "serde")]
 mod reading {
   use super::super::explained::{FIRST, REASONS, known, reason};
-  use super::super::form::{reads, reads_with};
+  use super::super::form::{gives, gives_with, reads_with};
+  use super::super::warnings::omitting;
   use super::{Element, document, information_element, information_with, track_with, tracks};
   use cc_media_probe::error::ErrorRecord;
   use cc_media_probe::{ErrorKind, Limits, Prober, probe_bytes};
@@ -206,7 +207,7 @@ mod reading {
     let report = serde_json::to_value(probe_bytes(&bytes).unwrap()).unwrap();
     let warnings = report["diagnostics"].as_array().unwrap().clone();
     assert_eq!(warnings.len(), 4);
-    let with = |warnings: &[Value]| reads_with(&report, &[("/diagnostics", Some(json!(warnings)))]);
+    let with = |warnings: &[Value]| gives_with(&report, &[("/diagnostics", Some(json!(warnings)))]);
     assert!(with(&warnings));
     for index in 0..4 {
       let mut fewer = warnings.clone();
@@ -225,12 +226,11 @@ mod reading {
     // Those that a limit refused count too, each for one.
     for kept in 0..4_u64 {
       let prober = Prober::new().with_limits(Limits::new().with_diagnostics(kept));
-      let mut report = serde_json::to_value(prober.probe_bytes(&bytes).unwrap()).unwrap();
-      assert!(reads(&report));
+      let report = serde_json::to_value(prober.probe_bytes(&bytes).unwrap()).unwrap();
+      assert!(gives(&report));
       let omitted = "/completeness/record/omitted_diagnostics";
       assert_eq!(report.pointer(omitted), Some(&json!((4 - kept).to_string())));
-      *report.pointer_mut(omitted).unwrap() = json!((3 - kept).to_string());
-      assert!(!reads(&report), "{kept}");
+      assert!(!gives(&omitting(&report, 3 - kept, 0)), "{kept}");
     }
   }
 
@@ -242,7 +242,7 @@ mod reading {
     let report = probe_bytes(&document(vec![information_element(), track_with(0xD7, &[0])])).unwrap();
     let report = serde_json::to_value(report).unwrap();
     for version in &versions {
-      assert!(!reads_with(&report, &[(version, None)]), "{version}");
+      assert!(!gives_with(&report, &[(version, None)]), "{version}");
     }
     let fields = [Element::new(0x4282, b"matroska"), Element::new(0x4287, [0; 9])];
     let head = Element::master(0x1A45_DFA3, fields).build().unwrap();
@@ -250,10 +250,10 @@ mod reading {
     let report = probe_bytes(&[head, segment.build().unwrap()].concat()).unwrap();
     let report = serde_json::to_value(report).unwrap();
     assert!(report.pointer(&versions[0]).is_none());
-    assert!(!reads_with(&report, &[(&versions[1], None)]));
+    assert!(!gives_with(&report, &[(&versions[1], None)]));
     let mut warning = report["diagnostics"][0].clone();
     warning["severity"] = json!("information");
-    assert!(!reads_with(&report, &[("/diagnostics", Some(json!([warning])))]));
+    assert!(!gives_with(&report, &[("/diagnostics", Some(json!([warning])))]));
   }
 
   /// No width of a duration gives a time without a scale that a segment can have.
@@ -268,7 +268,7 @@ mod reading {
       let mut report = serde_json::to_value(report).unwrap();
       let duration = report.pointer_mut("/format_details/stored_duration").unwrap();
       duration["width"] = json!("extended");
-      assert!(reads(&report));
+      assert!(gives(&report));
       for members in [
         &["/duration", "/duration_provenance"][..],
         &["/bit_rate", "/bit_rate_provenance"],
@@ -278,13 +278,13 @@ mod reading {
           .iter()
           .map(|path| (*path, sound.pointer(path).cloned()))
           .collect();
-        assert!(!reads_with(&report, &given), "{members:?} {data:?}");
+        assert!(!gives_with(&report, &given), "{members:?} {data:?}");
       }
       let exact = json!([{
         "field": "duration", "numerator": "9007199254740993", "denominator": "2",
         "inputs": [{"name": "duration", "value": "1"}, {"name": "timestamp_scale", "value": "1"}],
       }]);
-      assert!(!reads_with(&report, &[("/format_details/exact_values", Some(exact))]));
+      assert!(!gives_with(&report, &[("/format_details/exact_values", Some(exact))]));
       for status in ["established", "not_available_by_design"] {
         assert!(!reads_with(&report, &[("/completeness/timing", Some(json!(status)))]));
       }
@@ -292,14 +292,14 @@ mod reading {
     // A width that only a newer version knows gives any time beside a sound one.
     let mut newer = sound.clone();
     newer["format_details"]["stored_duration"]["width"] = json!("extended");
-    assert!(reads(&newer));
+    assert!(gives(&newer));
   }
 
-  /// Whether the error record reads whose observations are those of `record`, with those first reasons.
-  fn reads_reasons(record: &Value, reasons: &[Value]) -> bool {
+  /// Whether a probe gives the error record whose observations are those of `record`, with those first reasons.
+  fn gives_reasons(record: &Value, reasons: &[Value]) -> bool {
     let mut changed = record.clone();
     changed["record"]["first_reasons"] = json!(reasons);
-    serde_json::from_value::<ErrorRecord>(changed).is_ok()
+    crate::given::is_given::<ErrorRecord>(&changed)
   }
 
   #[test]
@@ -316,14 +316,14 @@ mod reading {
       assert_eq!(error.kind(), &ErrorKind::NoStreamInventory);
       let record = serde_json::to_value(error.to_record()).unwrap();
       let first = record["record"]["first_reasons"].as_array().unwrap().clone();
-      assert!(reads_reasons(&record, &first));
+      assert!(gives_reasons(&record, &first));
       let others: Vec<Value> = first
         .iter()
         .filter(|reason| reason["part"] != json!("timing"))
         .cloned()
         .collect();
       assert_eq!(others.len() + usize::from(is_forbidden), first.len());
-      assert_eq!(reads_reasons(&record, &others), !is_forbidden);
+      assert_eq!(gives_reasons(&record, &others), !is_forbidden);
       for (kind, is_told) in [
         ("damaged_structure", true),
         ("future_reason", true),
@@ -331,7 +331,7 @@ mod reading {
       ] {
         let mut told = others.clone();
         told.push(reason("timing", kind, None));
-        assert_eq!(reads_reasons(&record, &told), is_told || !is_forbidden, "{kind}");
+        assert_eq!(gives_reasons(&record, &told), is_told || !is_forbidden, "{kind}");
       }
     }
   }
@@ -346,7 +346,7 @@ mod reading {
     let mut diagnostics = report["diagnostics"].clone();
     assert_eq!(diagnostics[0]["code"], json!("matroska.trailing_data"));
     diagnostics[0]["severity"] = json!("information");
-    assert!(!reads_with(&report, &[("/diagnostics", Some(diagnostics))]));
+    assert!(!gives_with(&report, &[("/diagnostics", Some(diagnostics))]));
     for list in [REASONS, FIRST] {
       assert_eq!(report.pointer(list), Some(&json!([])));
     }

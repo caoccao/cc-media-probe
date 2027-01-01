@@ -151,10 +151,28 @@ pub const INTEGER_FIELDS: [&str; 36] = [
 #[cfg(feature = "serde")]
 pub const DETAILS_FORMAT_MESSAGE: &str = "format details are of a kind that the format does not have";
 
+/// The message of a report or an error without the details that every one of its format has (`json-output.md` section 8).
+#[cfg(feature = "serde")]
+pub const DETAILS_MISSING_MESSAGE: &str = "the record lacks the format details that its format always has";
+
+/// The message of format details that name no stream of the report, or give one other identifiers than it has
+/// (`json-output.md` sections 8 and 10).
+#[cfg(feature = "serde")]
+pub const DETAILS_STREAMS_MESSAGE: &str = "the format details disagree with the streams that they name";
+
+/// The message of format details without the entry of a stream that the container declares (`json-output.md` section 8).
+#[cfg(feature = "serde")]
+pub const DETAILS_ENTRIES_MESSAGE: &str = "the format details lack the entry of a stream that no other stream carries";
+
 /// The message of codec details of a known kind beside a stream whose codec they are not, such as FLAC's beside an
 /// Opus stream (`json-output.md` sections 8 and 10).
 #[cfg(feature = "serde")]
 pub const DETAILS_CODEC_MESSAGE: &str = "codec details are of a kind that the stream's codec does not have";
+
+/// The message of codec details whose own fields and exact values do not belong together, such as an exact value beside
+/// a field within the range (`json-output.md` section 8).
+#[cfg(feature = "serde")]
+pub const DETAILS_FIELDS_MESSAGE: &str = "codec details hold fields or exact values that no header gives together";
 
 /// The message of codec details that no header of the stream's header state gives, such as FLAC's streaminfo beside
 /// a configuration of another version (`json-output.md` sections 8 and 10).

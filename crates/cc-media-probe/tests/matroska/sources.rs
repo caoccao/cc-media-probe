@@ -77,13 +77,7 @@ fn failure_before_and_after_the_header_preserves_the_right_evidence() {
       }
     }
     #[cfg(feature = "serde")]
-    {
-      let text = serde_json::to_string(&error.to_record()).unwrap();
-      assert!(
-        serde_json::from_str::<cc_media_probe::error::ErrorRecord>(&text).is_ok(),
-        "{text}"
-      );
-    }
+    crate::given::check(&error.to_record());
   }
 }
 

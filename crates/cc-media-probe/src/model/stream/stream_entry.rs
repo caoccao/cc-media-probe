@@ -403,9 +403,7 @@ impl Stream {
     {
       return Err(crate::details::DETAILS_STATE_MESSAGE);
     }
-    if !self.header_fields_fit() {
-      return Err(crate::details::DETAILS_STATE_MESSAGE);
-    }
+    self.check_header_fields()?;
     if self.lost_its_header() && self.holds_its_header() {
       return Err(super::constants::LOST_HEADER_MESSAGE);
     }

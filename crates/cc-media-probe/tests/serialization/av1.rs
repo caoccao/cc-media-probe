@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::{stream, with};
+use crate::given::gives_stream;
 use crate::stream_records::reads_stream;
 
 /// A video stream of AV1 whose header has `status` and whose details have `members`.
@@ -402,7 +403,7 @@ fn a_frame_rate_beyond_the_exact_range_has_its_exact_value() {
     stream["video"]["frame_rate_provenance"] = json!("bitstream");
     stream
   };
-  assert!(reads_stream(&with_rate(header(&parsed(), &sequence()))));
+  assert!(gives_stream(&with_rate(header(&parsed(), &sequence()))));
   assert!(!reads_stream(&with_rate(kept.clone())));
   for origin in ["declared", "derived"] {
     let mut timed = kept.clone();

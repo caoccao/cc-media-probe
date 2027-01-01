@@ -32,6 +32,8 @@ pub mod av1;
 pub(crate) mod channels;
 mod codec_details;
 mod conflict;
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+mod consistency;
 mod constants;
 #[cfg(feature = "serde")]
 mod detail_value;
@@ -40,12 +42,14 @@ mod details_kind;
 pub mod dts;
 pub mod dv;
 pub mod dvb_subtitle;
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 mod ending;
 pub mod enhanced_ac3;
 mod enumeration;
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 mod evidence;
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+mod exact_fields;
 mod exact_value;
 pub mod ffv1;
 pub mod flac;
@@ -96,7 +100,7 @@ pub use av1::{Av1CodecConfigurationDetails, Av1Details, Av1OperatingPoint};
 pub use codec_details::CodecDetails;
 pub use conflict::{Conflict, ConflictingValue};
 #[cfg(feature = "serde")]
-pub(crate) use constants::{DETAILS_CODEC_MESSAGE, DETAILS_FORMAT_MESSAGE, DETAILS_STATE_MESSAGE};
+pub(crate) use constants::{DETAILS_CODEC_MESSAGE, DETAILS_STATE_MESSAGE};
 #[cfg(feature = "serde")]
 pub(crate) use detail_value::DetailValue;
 #[cfg(feature = "serde")]
@@ -104,7 +108,7 @@ pub(crate) use details_kind::{DetailsKind, read_once, read_value_once, write_det
 pub use dts::{DtsAsset, DtsDetails, DtsPresentation};
 pub use dv::DvDetails;
 pub use dvb_subtitle::DvbSubtitleDetails;
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
 pub(crate) use ending::Ending;
 pub use enhanced_ac3::{EnhancedAc3Details, EnhancedAc3Substream};
 pub(crate) use enumeration::SharedDetails;

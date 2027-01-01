@@ -89,7 +89,7 @@ header_details! {
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 impl TrueHdDetails {
   /// Only the stored channel meaning can supply a kind. Warning delivery is independent.
-  #[cfg(feature = "serde")]
+  #[cfg(all(feature = "serde", cc_media_probe_repository))]
   pub(crate) fn immersive(&self) -> crate::details::channels::Kinds {
     super::immersive::immersive(&self.kept.values, false, |_| {})
   }
