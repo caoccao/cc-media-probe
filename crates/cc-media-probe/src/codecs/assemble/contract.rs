@@ -72,7 +72,12 @@ pub(crate) enum Outcome<Header, Partial> {
     /// The smallest total that the parser can make progress with, of the packet or of the bytes kept.
     total: Option<usize>,
   },
-  /// Well-formed data without a header; a later packet may carry it.
+  /// Well-formed data without a header: in packet mode the packet holds none, and a later one may carry it. In stream
+  /// mode it is what the call that tells of the stream's end gives where the bytes held start no header and no field
+  /// was read, so that the stream has none; before that end, a stream-mode parser that found no header yet needs more
+  /// bytes. Of the outcomes that wait, this one alone lets the end of a whole input give the stream a final state,
+  /// `NoHeader`, where `NeedsMoreBytes` there says that a header began and was cut short (plan section 7.4, "A stream
+  /// without a header").
   NoHeaderPresent,
   /// The bytes contradict the syntax. Running out of bytes never gives this.
   Malformed,
@@ -220,13 +225,15 @@ pub(crate) trait HeaderParser {
     0
   }
 
-  /// The continuation with which a new packet starts in packet mode: by default the one that the last packet left, so
-  /// that a header that a packet's end leaves waiting goes on in the next; a parser whose continuation holds a place
-  /// within a packet, as H.264's walk does within a parameter set that the packet's end cut, starts afresh, since
-  /// units are never concatenated across packets (plan section 7.4, "Framing mode"; the review of revision 216 of plan
-  /// Phase 4, task 8).
-  fn next_packet(continuation: &Self::Continuation) -> Self::Continuation {
-    continuation.clone()
+  /// The continuation with which a new packet starts in packet mode, from what the packets before it `_established`:
+  /// by default the initial one, since units are never concatenated across packets, so that no place within a packet,
+  /// and no field of a header that it began, reaches the next (plan section 7.4, "Framing mode"; the review of revision
+  /// 216 of plan Phase 4, task 8). A parser whose header goes on in a later packet, as FLAC's does after its
+  /// streaminfo, keeps the units of it that were read whole. The last packet may have been broken off anywhere, without
+  /// its end (`parse`), so what it established can hold a part of a unit, which never stands for the next packet (the
+  /// review of plan revision 372).
+  fn next_packet(input: Self::Input, _established: &Self::Continuation) -> Self::Continuation {
+    Self::initial(input)
   }
 
   /// Whether a call with the given number of buffered bytes needs only their length and the boundary.
@@ -238,7 +245,10 @@ pub(crate) trait HeaderParser {
 
   /// Parses `bytes`: a packet's bytes so far in packet mode, or the bytes kept of the stream in stream mode, with the
   /// continuation of the calls before. `ended` says that the packet's last piece, or the stream's last byte, is
-  /// among them.
+  /// among them: a stream that ends there without the start of a header gives `Outcome::NoHeaderPresent`. The
+  /// stream-mode parsers of plan Phase 4 do not give it yet, and the phase that first feeds one a stream adds it (plan
+  /// Phase 10, task 5; Phase 12, task 1). A packet that damage breaks off, or inside which a read stops, has no such
+  /// call, since its bytes did not end there (the review of plan revision 372).
   fn parse(
     input: Self::Input,
     context: Context,

@@ -225,12 +225,43 @@ fn a_header_cut_in_a_companion_that_was_opened_gives_both_parts_its_cause() {
   }
 }
 
-/// The review of plan revision 280 asked which status the companions have where every object file was read to its end
-/// and none holds the stream: they lacked nothing, so the headers alone fall short, where the last file ends.
+/// The gate review of plan revision 370 asked what a stream without a packet is once every object file was read to its
+/// end: its header's state is final, as is that of a stream whose packets hold none, so the report is complete.
 #[test]
-fn a_header_that_no_companion_holds_is_a_shortfall_of_the_headers_alone() {
+fn a_header_that_no_companion_holds_is_a_final_state() {
+  for (identification, known, text) in [
+    ("no_packets", Identification::NoPackets, "identified (no packets)"),
+    (
+      "no_header",
+      Identification::NoHeader,
+      "identified (no header in the packets)",
+    ),
+  ] {
+    let cause = json!({ "kind": "truncated_input" });
+    let mut report = opened("not_found_within_budget", &cause);
+    report["streams"][0]["header_status"] = json!({ "state": "identified", "identification": identification });
+    report["completeness"]["companions"] = json!("complete");
+    report["completeness"]["headers"] = json!("complete");
+    let report = short_of(report, &[]);
+    let read = read(&report).expect("the object file was read to its end");
+    let status = read.streams()[0].header_status();
+    assert_eq!(status.identification(), Some(&known));
+    assert_eq!(status.to_string(), text);
+    assert!(read.completeness().is_complete());
+    assert_eq!(serde_json::to_value(&read).unwrap(), report);
+    // A final state has no reason of the headers.
+    let reason = json!({ "part": "headers", "stream": 0, "reason": cause });
+    assert!(!reads(&short_of(report, &[reason])));
+  }
+}
+
+/// The review of plan revision 280 asked which status the companions have where every object file was read to its end
+/// and none completes the header that one began: they lacked nothing, so the headers alone fall short, where the last
+/// file ends.
+#[test]
+fn a_header_that_no_companion_completes_is_a_shortfall_of_the_headers_alone() {
   let cause = json!({ "kind": "truncated_input" });
-  let mut report = opened("not_found_within_budget", &cause);
+  let mut report = opened("partially_parsed_for_lack_of_bytes", &cause);
   report["completeness"]["companions"] = json!("complete");
   let reason = json!({ "part": "headers", "stream": 0, "source_identifier": "1", "reason": cause });
   let report = short_of(report, &[reason]);

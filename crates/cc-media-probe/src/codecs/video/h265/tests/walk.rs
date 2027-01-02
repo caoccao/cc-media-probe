@@ -340,10 +340,11 @@ fn zero_bytes_around_the_units_of_a_byte_stream_are_no_part_of_them() {
 
 #[test]
 fn the_reader_of_a_sample_and_that_of_a_record_keep_apart() {
-  let header = H265Header::initial(Format::ConfigurationRecord(Binding::SamplesToo));
+  let record = Format::ConfigurationRecord(Binding::SamplesToo);
+  let header = H265Header::initial(record);
   assert_eq!((header.stage, header.has_fields()), (Stage::Start, false));
   assert!(!H265Header::concludes(SAMPLE) && H265Header::concludes(Format::ByteStream));
-  assert_eq!(header.next_packet(), header);
+  assert_eq!(header.next_packet(record), header);
   // A slice segment that is not of an IDR picture, whose header lacks no_output_of_prior_pics_flag.
   let units = [video(), sequence(3, 1280), picture(7, 3), segment((1, 0), true, 7)];
   let (_, mapped) = packet(SAMPLE, &sample(&units));

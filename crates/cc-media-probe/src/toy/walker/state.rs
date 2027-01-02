@@ -32,7 +32,7 @@ use super::catalog::Catalog;
 use super::constants::{RECORDED_PARTS, STREAM_NUMBER_COUNT, WALKED_PARTS};
 use super::cursor::OpenList;
 use super::findings::FindingKind;
-use crate::codecs::Assembler;
+use crate::codecs::{Assembler, SearchEnd};
 use crate::completeness::{Part, Reason, Shortfalls};
 use crate::constants::LARGEST_EXACT;
 use crate::diagnostics::Findings;
@@ -101,6 +101,26 @@ pub(crate) enum Declaration {
   Compressed,
 }
 
+/// The stream numbers of which damage kept a packet, or a part of one that could hold the header, from their streams: a
+/// packet ahead of its stream's declaration, or one whose zlib stream is damaged (`docs/design/toy-format.md` section 5;
+/// the review of plan revision 371).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct LostPackets([bool; STREAM_NUMBER_COUNT]);
+
+impl LostPackets {
+  /// Records that the stream that `number` names, or that a later declaration of it will, lost a packet.
+  pub(crate) fn lose(&mut self, number: u8) {
+    if let Some(lost) = self.0.get_mut(usize::from(number)) {
+      *lost = true;
+    }
+  }
+
+  /// Whether the stream that `number` names lost a packet.
+  pub(crate) fn include(&self, number: u8) -> bool {
+    self.0.get(usize::from(number)) == Some(&true)
+  }
+}
+
 /// The state of one walk besides its source.
 #[derive(Debug)]
 pub(crate) struct Walk {
@@ -113,8 +133,13 @@ pub(crate) struct Walk {
   /// The header assemblers of the streams that a packet reached, in the order of their first packets, each charged
   /// to the working memory as the walk's own storage (plan section 7.4).
   pub(crate) assemblers: Segments<ToyAssembler>,
-  /// The reason that the walk's end gave every stream whose header still waited, once it ended.
-  pub(crate) header_end: Option<Reason>,
+  /// What the walk's end said to every stream whose header still waited, once it ended.
+  pub(crate) header_end: Option<SearchEnd>,
+  /// Why the walk passed over a place that could hold anything that it finds, packets among it, and went on behind it:
+  /// the first such cause.
+  pub(crate) passed_over: Option<Reason>,
+  /// The streams of which damage kept a packet.
+  pub(crate) lost_packets: LostPackets,
   /// Which stream numbers a declaration has named, kept or not, and whether their packets are compressed.
   pub(crate) declared: [Declaration; STREAM_NUMBER_COUNT],
   /// The titles, read in place or through a reference, in walk order: one for each title element that the walk acts
@@ -158,6 +183,8 @@ impl Walk {
       streams: Segments::default(),
       assemblers: Segments::default(),
       header_end: None,
+      passed_over: None,
+      lost_packets: LostPackets([false; STREAM_NUMBER_COUNT]),
       declared: [Declaration::Undeclared; STREAM_NUMBER_COUNT],
       titles: Segments::default(),
       undecoded_titles: Segments::default(),
@@ -193,6 +220,13 @@ impl Walk {
   /// lack nothing.
   pub(crate) fn fall_short(&mut self, room: &mut dyn Room, parts: &[Part], reason: &Reason) {
     self.shortfalls.fall_short(&mut self.budget, room, parts, reason);
+  }
+
+  /// Records that the walk passes over a place for `reason` that could hold anything that it finds, so that every part
+  /// may lack what the place held, and so may each stream whose header still waits at the walk's end.
+  pub(crate) fn pass_over(&mut self, room: &mut dyn Room, reason: &Reason) {
+    self.passed_over.get_or_insert_with(|| reason.clone());
+    self.fall_short(room, &WALKED_PARTS, reason);
   }
 
   /// Records that `parts` fell short for `reason`, which ends the walk, as `Shortfalls::stop` says: the cause that

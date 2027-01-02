@@ -193,7 +193,7 @@ impl<Values: SegmentFields> Fields for SegmentHeader<Values> {
   }
 
   /// A packet's segments start afresh, with the fields that stand for it.
-  fn next_packet(&self) -> Self {
+  fn next_packet(&self, _format: Values::Format) -> Self {
     SegmentHeader {
       values: self.values.carried(),
       ..SegmentHeader::default()

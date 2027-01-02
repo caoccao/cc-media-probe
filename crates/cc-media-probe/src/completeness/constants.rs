@@ -163,6 +163,10 @@ pub const UNSUPPORTED_COMPRESSION_NAME: &str = "unsupported_compression";
 pub const UNSUPPORTED_VERSION_NAME: &str = "unsupported_version";
 /// The serialized name of `Identification::ExternalMedia`.
 pub const EXTERNAL_MEDIA_NAME: &str = "external_media";
+/// The serialized name of `Identification::NoPackets`.
+pub const NO_PACKETS_NAME: &str = "no_packets";
+/// The serialized name of `Identification::NoHeader`.
+pub const NO_HEADER_NAME: &str = "no_header";
 
 /// The text for people of `Identification::IdentificationOnly`.
 pub const IDENTIFICATION_ONLY_TEXT: &str = "identification only";
@@ -176,6 +180,10 @@ pub const UNSUPPORTED_COMPRESSION_TEXT: &str = "unsupported compression";
 pub const UNSUPPORTED_VERSION_TEXT: &str = "unsupported version";
 /// The text for people of `Identification::ExternalMedia`.
 pub const EXTERNAL_MEDIA_TEXT: &str = "media in another file";
+/// The text for people of `Identification::NoPackets`.
+pub const NO_PACKETS_TEXT: &str = "no packets";
+/// The text for people of `Identification::NoHeader`.
+pub const NO_HEADER_TEXT: &str = "no header in the packets";
 
 /// The limits in the order of `api.md` section 4.5, which the record keeps (`json-output.md` section 7.2).
 #[cfg(feature = "serde")]

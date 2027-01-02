@@ -63,6 +63,11 @@ impl HeaderParser for ToyCodec {
     parse(input, context, bytes, continuation, ended)
   }
 
+  /// A setup read whole stands for the packets after it, which can bring its parameters.
+  fn next_packet(_input: Input, established: &Continuation) -> Continuation {
+    *established
+  }
+
   fn has_fields(established: &Continuation) -> bool {
     established.setup.is_some()
   }
@@ -199,12 +204,19 @@ struct Scan {
 impl Scan {
   /// The bytes end before a whole unit, `needed` bytes long from the scan's offset. In packet mode a packet that
   /// has ended at a unit's boundary is finished and the header continues in a later packet, while a unit cut by
-  /// its packet's end is malformed. In stream mode the bytes before the offset are finished, and the end of the
-  /// stream changes nothing: running out of bytes is never malformed. A packet left unfinished is offered again
+  /// its packet's end is malformed. In stream mode the bytes before the offset are finished, and running out of bytes
+  /// at the stream's end is never malformed. A packet or a stream that ends at a boundary ahead of any setup holds no
+  /// header, since none began. A packet left unfinished is offered again
   /// from its start, with the continuation that the call was given, while what its units established is kept
   /// beside it.
   fn incomplete(self, at_boundary: bool, needed: usize, ended: bool) -> ParseResult {
+    let none_began = ended && at_boundary && self.continuation.setup.is_none();
     let (outcome, consumption) = match self.framing {
+      Framing::Packet if none_began => (Outcome::NoHeaderPresent, PACKET_FINISHED),
+      Framing::Stream if none_began => {
+        let finished_bytes = self.offset;
+        (Outcome::NoHeaderPresent, Consumption::Stream { finished_bytes })
+      }
       Framing::Packet if ended && at_boundary => (Outcome::NeedsMoreBytes { total: None }, PACKET_FINISHED),
       Framing::Packet if ended => (Outcome::Malformed, PACKET_FINISHED),
       Framing::Packet => {

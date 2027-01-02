@@ -35,7 +35,7 @@
 //! ends the walk with them named, as the maintainer chose at the third review of that task, which read 256
 //! declarations cost nothing beside their element's unit (plan section 7.5).
 
-use super::body::{Ending, Outlet, inflate};
+use super::body::{Ending, Outlet, StreamState, inflate};
 use crate::Limit;
 use crate::completeness::{Part, Reason};
 use crate::input::{Failure, InternalSource, Room};
@@ -55,7 +55,7 @@ struct Declarations<'element> {
 impl Outlet for Declarations<'_> {
   /// Declares each stream whose declaration the output completes, at a work unit each, up to one whose work unit or
   /// storage ends the walk; the end of the body is the inflation's to decide.
-  fn take(&mut self, walk: &mut Walk, room: &mut dyn Room, output: &[u8], _: bool) -> Option<Ending> {
+  fn take(&mut self, walk: &mut Walk, room: &mut dyn Room, output: &[u8], _: StreamState) -> Option<Ending> {
     for byte in output {
       if let Some(slot) = self.bytes.get_mut(self.length) {
         *slot = *byte;

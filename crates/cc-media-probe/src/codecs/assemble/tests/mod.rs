@@ -17,10 +17,11 @@
 
 //! The tests of the header assembler (plan section 7.4, "Tests"), with the toy codec's parser: deliveries cut at every
 //! byte, the continuation of a unit whose bytes were dropped, the rule for calling again, the end of a packet and of a
-//! stream, the limits, and two streams that compete for the last working memory. The walker's tests offer it the
-//! packets of whole toy files.
+//! stream, the limits, and two streams that compete for the last working memory; and what a packet leaves to the next,
+//! with the parser of each codec. The walker's tests offer it the packets of whole toy files.
 
 mod deliveries;
 mod endings;
 mod limits;
+mod packets;
 mod support;

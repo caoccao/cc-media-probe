@@ -19,8 +19,9 @@
 //! `docs/design/toy-format.md` section 3), in the walk's one traversal for all streams: a packet of a `TCOD` stream
 //! whose header still waits is offered in pieces of at most `PIECE_LENGTH` bytes, each read straight into the room
 //! that the stream's assembler gives, until the stream wants no more of it, so the rest of a large packet is never
-//! read; and at the walk's end each stream that still waits ends its search with the walk's reason. Plain code; the
-//! traversal makes the reads, in the walker's per-element path, since a packet is no rare element (G3.1).
+//! read; and at the walk's end each stream that still waits ends its search as that end says (`Walk::header_end`).
+//! Plain code; the traversal makes the reads, in the walker's per-element path, since a packet is no rare element
+//! (G3.1).
 //!
 //! Each stream's search that ends records its reason against the headers with the stream, once, as its header state
 //! takes it (`Shortfalls::fall_short_in_stream`), and a malformed header gives the warning `toy.malformed_header` at
@@ -31,7 +32,7 @@
 use super::findings::FindingKind;
 use super::state::{Declaration, StreamHeader, ToyAssembler, Walk};
 use crate::Limit;
-use crate::codecs::{Assembled, PIECE_LENGTH};
+use crate::codecs::{Assembled, PIECE_LENGTH, SearchEnd};
 use crate::completeness::{Part, Reason, ReasonKind};
 use crate::input::{Budget, Failure, Filled, Room, Rooms, Segments};
 use crate::source::SourceIdentifier;
@@ -62,12 +63,15 @@ impl Stop {
 }
 
 /// A packet being offered to its stream: the stream's index among those kept and its assembler's among the walk's,
-/// where its payload lies after the stream number, how much of it was offered, and whether the stream's packets are
-/// compressed.
+/// where its payload lies after the stream number, how much of it was offered, and, for the inflate of compressed
+/// packets, the stream's number and whether its packets are compressed.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Packet {
   /// The index of the kept stream.
   pub(crate) stream: usize,
+  /// The stream's number.
+  #[cfg(feature = "zlib")]
+  pub(crate) number: u8,
   /// The index of the stream's header assembler.
   pub(crate) assembler: usize,
   /// The position of the payload's first byte.
@@ -160,6 +164,8 @@ impl Walk {
     let wanted = started.start_packet(&mut self.budget, (!compressed).then_some(narrow(length)));
     wanted.then_some(Packet {
       stream,
+      #[cfg(feature = "zlib")]
+      number,
       assembler: usize::from(assembler),
       start,
       length,
@@ -214,7 +220,7 @@ impl Walk {
   /// Records how the search of the stream at `stream` ended, where it did and nothing recorded it before: its
   /// reason against the headers, with the stream and `source` where a source failed, and, for a malformed header, the
   /// warning at `offset`, the packet whose bytes decided it, after the reason. A stream that no packet reached ends
-  /// with the walk's reason, once the walk ended. Gives whether the walk goes on.
+  /// as the walk's end says, once the walk ended. Gives whether the walk goes on.
   pub(crate) fn settle_header(
     &mut self,
     room: &mut dyn Room,
@@ -239,8 +245,17 @@ impl Walk {
         None => return !self.ended,
       },
       StreamHeader::Exceeded => (Some(Reason::exhausted(Limit::HeaderBytesPerStream)), false),
-      StreamHeader::Waiting(_) if self.header_end.is_some() => (self.header_end.clone(), false),
-      _ => return !self.ended,
+      StreamHeader::Waiting(_) => match &self.header_end {
+        Some(end) => {
+          let end = end.for_stream(self.lost_packets.include(kept.declared.number));
+          let ending: Assembled<(), ()> = Assembled::of_no_packet(end);
+          (ending.status().reason().cloned(), false)
+        }
+        None => return !self.ended,
+      },
+      StreamHeader::UnknownCodec => return !self.ended,
+      #[cfg(not(feature = "zlib"))]
+      StreamHeader::CompressionUnavailable => return !self.ended,
     };
     kept.header_recorded = true;
     if let Some(reason) = reason {
@@ -254,28 +269,37 @@ impl Walk {
     !self.ended
   }
 
-  /// Ends the search of every stream whose header still waits at the walk's end, for `reason`, and records each,
-  /// with `source` where a source failed, in the order of the streams: a stream that no packet reached keeps the
-  /// walk's reason, which it never examined a byte for.
-  pub(crate) fn end_headers(&mut self, room: &mut dyn Room, reason: &Reason, source: Option<SourceIdentifier>) {
-    self.header_end = Some(reason.clone());
-    for assembler in self.assemblers.iter_mut() {
-      assembler.finish(&mut self.budget, reason);
+  /// Ends the search of every stream whose header still waits at the walk's `end`, and records each that fell short,
+  /// with `source` where a source failed, in the order of the streams, those that no packet reached among them. A
+  /// stream that lost a packet to damage ends for it where the walk examined every other place.
+  pub(crate) fn end_headers(&mut self, room: &mut dyn Room, end: SearchEnd, source: Option<SourceIdentifier>) {
+    for (index, assembler) in self.assemblers.iter_mut().enumerate() {
+      let lost = self.streams.iter().any(|kept| {
+        matches!(kept.header, StreamHeader::Assembling(at) if usize::from(at) == index)
+          && self.lost_packets.include(kept.declared.number)
+      });
+      assembler.finish_at(&mut self.budget, end.for_stream(lost));
     }
+    self.header_end = Some(end);
     for stream in 0..self.streams.len() {
       self.settle_header(room, None, stream, source);
     }
   }
 
-  /// The reason that the walk's end gives a stream whose header still waits: the limit that stopped the walk, or the
-  /// range that left a forward-only input's window, by name, and otherwise the end of the input, which ends every
-  /// stream there, cleanly or not (plan section 7.4, "End of input, limits").
-  pub(crate) fn header_end(&self) -> Reason {
-    match self.shortfalls.ended_by() {
+  /// What the walk's end says to a stream whose header still waits: the limit that stopped the walk, or the range that
+  /// left a forward-only input's window, by name; the cut of the input; where the walk reached the input's clean end,
+  /// the limit or the damage for which it had passed over a place that could hold a packet; and otherwise that every
+  /// such place was examined (plan section 7.4, "A stream without a header"; the maintainer's choice at the gate review
+  /// of revision 370 of the plan).
+  pub(crate) fn header_end(&self) -> SearchEnd {
+    let ended_by = self.shortfalls.ended_by();
+    match ended_by.or(self.passed_over.as_ref()) {
+      None => SearchEnd::Examined,
       Some(reason) if matches!(reason.kind(), ReasonKind::LimitExhausted | ReasonKind::RangeUnavailable) => {
-        reason.clone()
+        SearchEnd::Stopped(reason.clone())
       }
-      _ => Reason::of_kind(ReasonKind::TruncatedInput),
+      Some(_) if ended_by.is_none() => SearchEnd::Damaged,
+      Some(_) => SearchEnd::Stopped(Reason::of_kind(ReasonKind::TruncatedInput)),
     }
   }
 }

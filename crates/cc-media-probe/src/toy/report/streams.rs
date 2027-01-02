@@ -18,12 +18,12 @@
 //! The streams of a toy report (`docs/design/toy-format.md` section 5): a `TCOD` stream has `Codec::Toy`, whose
 //! header its header assembler searched for (plan Phase 3, task 16), with the setup's width and height as its coded
 //! size wherever the assembler read them and the header did not end malformed, as the maintainer chose at that task;
-//! a stream that no packet reached keeps the walk's reason, and one whose per-stream header limit holds no byte beside
-//! its continuation value has that limit, which ended it at its first packet; a build without the `zlib` feature
+//! a stream that no packet reached ends as the walk's end says, and one whose per-stream header limit holds no byte
+//! beside its continuation value has that limit, which ended it at its first packet; a build without the `zlib` feature
 //! cannot read the header of a stream whose packets are compressed; and any other codec is one that the toy format
 //! does not know.
 
-use crate::codecs::Assembled;
+use crate::codecs::{Assembled, SearchEnd};
 use crate::completeness::{HeaderStatus, Identification, Reason};
 use crate::input::Segments;
 use crate::model::{CodecInformation, CodecNamespace, Identifier, RawCodecIdentifier, Size, VideoInformation};
@@ -33,13 +33,13 @@ use crate::utilities::{FourCharacterCode, decimal};
 use crate::{Codec, Limit, Stream, StreamKind};
 
 /// The stream at `index` of the report, which `kept` states, whose header assembler, where a packet brought one, is
-/// among `assemblers`, and whose header the walk's end, `header_end`, gave its reason where no packet reached it. A
+/// among `assemblers`, and whose search the walk's end for it, `header_end`, ended where no packet reached it. A
 /// video stream has its video information, which states the coded size of a header whose setup the assembler read.
 pub(crate) fn stream(
   index: usize,
   kept: KeptStream,
   assemblers: &Segments<ToyAssembler>,
-  header_end: &Reason,
+  header_end: &SearchEnd,
 ) -> Stream {
   let declared = kept.declared;
   let codec = if declared.codec == TOY_CODEC {
@@ -54,7 +54,10 @@ pub(crate) fn stream(
       (status, assembler.and_then(coded_size))
     }
     StreamHeader::Waiting(_) => (unexamined(header_end), None),
-    StreamHeader::Exceeded => (unexamined(&Reason::exhausted(Limit::HeaderBytesPerStream)), None),
+    StreamHeader::Exceeded => {
+      let limit = SearchEnd::Stopped(Reason::exhausted(Limit::HeaderBytesPerStream));
+      (unexamined(&limit), None)
+    }
     StreamHeader::UnknownCodec => (HeaderStatus::identified(Identification::UnknownCodec), None),
     #[cfg(not(feature = "zlib"))]
     StreamHeader::CompressionUnavailable => (HeaderStatus::compression_unavailable(), None),
@@ -76,16 +79,10 @@ pub(crate) fn stream(
   )
 }
 
-/// The header status of a stream whose search ended for `reason` before any of its bytes was examined: one that no
-/// packet reached, which the walk's end gave its reason, or one whose per-stream header limit holds no byte beside its
-/// continuation value. It is not found within the budget, or not attempted where a source failed (`api.md` section
-/// 5.4).
-fn unexamined(reason: &Reason) -> HeaderStatus {
-  let ended: Assembled<(), ()> = Assembled::Ended {
-    reason: reason.clone(),
-    fields: false,
-    attempted: false,
-  };
+/// The header status of a stream whose search ended at `end` before any of its bytes was examined: one that no packet
+/// reached, or one whose per-stream header limit holds no byte beside its continuation value (`api.md` section 5.4).
+fn unexamined(end: &SearchEnd) -> HeaderStatus {
+  let ended: Assembled<(), ()> = Assembled::of_no_packet(end);
   ended.status()
 }
 
@@ -95,7 +92,7 @@ fn coded_size(assembler: &ToyAssembler) -> Option<Size> {
   let setup = match assembler.ending()? {
     Assembled::Parsed(header) => Some(header.setup),
     Assembled::PartiallyParsedByDesign(setup) => Some(*setup),
-    Assembled::Malformed | Assembled::UnsupportedVersion => None,
+    Assembled::Malformed | Assembled::UnsupportedVersion | Assembled::Absent { .. } | Assembled::Unreachable => None,
     Assembled::Ended { .. } => assembler.established().setup,
   };
   setup.and_then(|setup| Size::new(u64::from(setup.width), u64::from(setup.height)))

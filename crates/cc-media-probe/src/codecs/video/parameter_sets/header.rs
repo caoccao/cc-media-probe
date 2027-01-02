@@ -21,11 +21,8 @@
 
 /// Gives, inside a header's `Fields`, the room of the sets that its walk keeps outside itself,
 /// its member `sets`, which a configuration record's walk does without, since the details read the record's sets again
-/// from its bytes; and what a sample and a packet are to it: a sample is the header of no stream alone, since its
-/// stream has a configuration record, so that the step of `combine` tells how the header ended, and marks the limit
-/// that ended it, and a packet's walk starts afresh from its first byte, whatever the last packet left, as a parameter
-/// set that its end cut, since units are never concatenated across packets (the review of revision 216 of plan Phase 4,
-/// task 8).
+/// from its bytes; and what a sample is to it: the header of no stream alone, since its stream has a configuration
+/// record, so that the step of `combine` tells how the header ended, and marks the limit that ended it.
 macro_rules! built_from_sets {
   () => {
     fn reserve(&mut self, budget: &mut $crate::input::Budget) -> Result<(), $crate::Limit> {
@@ -45,10 +42,6 @@ macro_rules! built_from_sets {
 
     fn concludes(format: Format) -> bool {
       !matches!(format, Format::LengthPrefixed { .. })
-    }
-
-    fn next_packet(&self) -> Self {
-      self.format.map_or_else(|| self.clone(), Self::initial)
     }
   };
 }

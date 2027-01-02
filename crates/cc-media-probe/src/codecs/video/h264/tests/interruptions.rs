@@ -25,13 +25,13 @@
 
 use super::super::constants::CHARGE;
 use super::super::{Binding, Format, H264Header};
-use super::builders::{decoder_sequence, joined, message, parsed, plain_sequence, sequence_unit, slice};
+use super::builders::{decoder_sequence, joined, message, parsed, plain_sequence, sequence_unit, slice, waits};
 use super::support::{
   baseline_picture, byte_stream, codes, configuration, details, offered, prefixed, record, reserved, room, unit, walked,
 };
 use crate::codecs::reading::{Fields, Mapped, Parser, fits_status, fixture};
 use crate::codecs::video::parameter_sets::combined;
-use crate::codecs::{Assembled, Assembler, Context, Framing, HeaderParser, Outcome};
+use crate::codecs::{Assembled, Assembler, Context, Framing, HeaderParser, Outcome, SearchEnd};
 use crate::completeness::{Feature, HeaderState, Reason, ReasonKind};
 use crate::input::{Budget, NoOptionalMemory};
 use crate::{Limit, Limits};
@@ -232,6 +232,73 @@ fn a_sample_compressed_beyond_this_build_leaves_the_header_waiting() {
     assert_eq!(codes(&mapped), codes(&alone));
     assert_eq!(budget.exhausted(), marked);
   }
+}
+
+#[test]
+fn a_sample_that_damage_hides_leaves_the_header_waiting_and_an_absent_one_does_not() {
+  // The record read whole beside a walk that gave the stream no access unit: one that damage kept from it leaves the
+  // header partially parsed for truncated input, since fields were read, with what the record alone gives, while a
+  // track without a sample, or whose samples start no access unit, has the record as its whole header (`api.md` section
+  // 5.4; the review of plan revision 371).
+  let bytes = stream_record();
+  let (record_header, record_ending) = parsed(configuration(Binding::SamplesToo), &bytes);
+  let (_, alone) = joined(Binding::SamplesToo, &bytes, None);
+  let walk = H264Header::initial(samples(&record_header));
+  let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
+  for (ending, state, reason) in [
+    (
+      Assembled::Unreachable,
+      HeaderState::PartiallyParsedForLackOfBytes,
+      Some(&truncated),
+    ),
+    (Assembled::Absent { packets: false }, HeaderState::Parsed, None),
+    (Assembled::Absent { packets: true }, HeaderState::Parsed, None),
+  ] {
+    let mut budget = Budget::new(&Limits::new());
+    let unit = Some((&walk, &ending));
+    let (joined, mapped) = combined(&record_header, &record_ending, &bytes, unit, &mut budget);
+    let (status, mapped) = (joined.status(), mapped.unwrap());
+    assert_eq!((status.state(), status.reason()), (&state, reason), "{ending:?}");
+    assert!(fits_status(&mapped.details, &status), "{ending:?}");
+    assert!(mapped.video == alone.video && mapped.details == alone.details);
+    assert_eq!(codes(&mapped), codes(&alone));
+    assert_eq!(budget.exhausted(), []);
+  }
+}
+
+#[test]
+fn a_sample_that_damage_breaks_off_leaves_the_header_waiting_at_every_byte() {
+  // A first sample of a picture parameter set, a message and the first slice, whose block's compression breaks off
+  // after each of its bytes, inside a NAL unit as between two: no byte shows the sample malformed, so the record's
+  // header waits for the activation, for truncated input, until the bytes hold the slice's pic_parameter_set_id, which
+  // the damage behind it does not take away (plan section 7.4, "Framing mode"; the review of plan revision 372, which
+  // read the sample malformed inside each of its units where the walk said that it ended there).
+  let bytes = stream_record();
+  let (record_header, record_ending) = parsed(configuration(Binding::SamplesToo), &bytes);
+  let sample = prefixed(4, &[&picture(1, 0), &message(0), &slice(0)]);
+  let input = (Framing::Packet, samples(&record_header));
+  let states: Vec<bool> = (0..=sample.len())
+    .map(|received| {
+      let mut budget = Budget::new(&Limits::new());
+      let mut assembler = Assembler::<Parser<H264Header>>::new(input);
+      assert!(assembler.start_packet(&mut budget, None));
+      assembler.offer(&mut budget, &mut NoOptionalMemory, &sample[..received], false);
+      assembler.finish_at(&mut budget, &SearchEnd::Damaged);
+      let (walk, ending) = (assembler.established(), assembler.ending().unwrap());
+      let unit = Some((walk, ending));
+      let (state, mapped) = combined(&record_header, &record_ending, &bytes, unit, &mut budget);
+      let (status, details) = (state.status(), mapped.unwrap().details);
+      assert!(fits_status(&details, &status), "{received}");
+      let parsed = status.state() == &HeaderState::Parsed;
+      if !parsed {
+        assert!(waits(&state), "{received}: {state:?}");
+      }
+      parsed
+    })
+    .collect();
+  let first = states.iter().position(|parsed| *parsed).unwrap();
+  assert!(first > sample.len().checked_sub(slice(0).len()).unwrap(), "{first}");
+  assert!(states[first..].iter().all(|parsed| *parsed), "{states:?}");
 }
 
 #[test]

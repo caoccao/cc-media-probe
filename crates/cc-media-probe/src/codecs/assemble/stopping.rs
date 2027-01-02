@@ -24,9 +24,10 @@
 
 use super::assembler::Assembler;
 use super::contract::{Consumption, Context, Framing, HeaderParser, Outcome, ParseResult};
-use super::ending::Assembled;
+use super::ending::{Assembled, SearchEnd};
+use super::pending::Absence;
 use crate::Limit;
-use crate::completeness::Reason;
+use crate::completeness::{Reason, ReasonKind};
 use crate::input::Budget;
 use crate::utilities::{narrow, widen};
 
@@ -159,6 +160,33 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       }
       self.end(budget, Reason::exhausted(limit));
     }
+  }
+
+  /// Ends a stream that still waits at its walk's `end`, as that end is for this stream (`SearchEnd::for_stream`).
+  /// Where the input's end alone ended the search and what stands of the header has no field, damage kept the header
+  /// from the walk where it kept a place that could hold it, and otherwise the stream has none, unless a packet began
+  /// one, which was cut short (plan section 7.4, "A stream without a header"; the maintainer's choice at the gate
+  /// review of revision 370 of the plan).
+  pub(crate) fn finish_at(&mut self, budget: &mut Budget, end: &SearchEnd) {
+    if let SearchEnd::Stopped(reason) = end {
+      return self.finish(budget, reason);
+    }
+    self.finish(budget, &Reason::of_kind(ReasonKind::TruncatedInput));
+    let Some(Assembled::Ended {
+      reason, fields: false, ..
+    }) = &self.ending
+    else {
+      return;
+    };
+    if *reason.kind() != ReasonKind::TruncatedInput {
+      return;
+    }
+    self.ending = Some(match (end, self.absence.after(self.waits)) {
+      (SearchEnd::Damaged, _) => Assembled::Unreachable,
+      (_, Absence::NoPacket) => Assembled::Absent { packets: false },
+      (_, Absence::NoHeader) => Assembled::Absent { packets: true },
+      (_, Absence::Open) => return,
+    });
   }
 
   /// Ends the search for `reason`, by whether the parser read a field.

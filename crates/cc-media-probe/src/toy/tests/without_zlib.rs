@@ -29,7 +29,9 @@ use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFile, ToyFraming, ToyR
 use cc_media_probe_testkit::fixture::Fixture;
 
 use super::super::{Walk, probe};
-use crate::completeness::{DiscoveryStatus, Feature, HeaderState, HeadersStatus, Part, PartReason, Reason, ReasonKind};
+use crate::completeness::{
+  DiscoveryStatus, Feature, HeaderState, HeadersStatus, Identification, Part, PartReason, Reason,
+};
 use crate::input::tests::run;
 use crate::input::{Budget, Memory, PART_REASON_CHARGE};
 use crate::model::Stream;
@@ -115,12 +117,8 @@ fn reports_the_header_of_compressed_packets_unavailable_and_compressed_declarati
     .map(|stream| stream.header_status().clone())
     .collect();
   assert_eq!(states.len(), 2);
-  // Stream 1, whose packets never come, ends its search at the input's end (plan Phase 3, task 16).
-  let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
-  assert_eq!(
-    (states[0].state(), states[0].reason()),
-    (&HeaderState::NotFoundWithinBudget, Some(&truncated))
-  );
+  // Stream 1 has no packet in the whole file, which is final (the gate review of revision 370 of the plan).
+  assert_eq!(states[0].identification(), Some(&Identification::NoPackets));
   assert_eq!(
     (states[1].state(), states[1].reason()),
     (&HeaderState::CompressionUnavailable, Some(&disabled()))
@@ -134,7 +132,6 @@ fn reports_the_header_of_compressed_packets_unavailable_and_compressed_declarati
     [
       PartReason::new(Part::Headers, disabled()).in_stream(Some(1)),
       PartReason::new(Part::Discovery, disabled()),
-      PartReason::new(Part::Headers, truncated).in_stream(Some(0)),
     ]
   );
   assert_eq!(report.usage().decompressed_output(), 0);

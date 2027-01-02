@@ -266,6 +266,8 @@ mod tests {
       Identification::UnsupportedCompression,
       Identification::UnsupportedVersion,
       Identification::ExternalMedia,
+      Identification::NoPackets,
+      Identification::NoHeader,
     ] {
       statuses.push(HeaderStatus::identified(identification));
     }

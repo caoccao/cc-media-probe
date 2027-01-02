@@ -17,7 +17,7 @@
 
 //! `Pending`, what decides a header parser's next call (plan section 7.4, "When the assembler calls again"): the total
 //! that the parser stated, whether a byte arrived since, and, in packet mode, the packet's known length and whether the
-//! parser finished the packet.
+//! parser finished the packet; and `Absence`, what the packets so far show of a header that was not found.
 
 /// What decides the parser's next call.
 #[derive(Clone, Copy, Debug, Default)]
@@ -33,4 +33,25 @@ pub(super) struct Pending {
   pub(super) packet_length: Option<usize>,
   /// Whether the parser needs nothing more of the packet, in packet mode.
   pub(super) packet_finished: bool,
+}
+
+/// What the packets offered so far show of a header that was not found, which the end of a walk reads (plan section 7.4,
+/// "A stream without a header").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Absence {
+  /// No packet came.
+  #[default]
+  NoPacket,
+  /// None of the packets holds a header, or a part of one, as where none brought a byte.
+  NoHeader,
+  /// A packet began a header that it did not complete, or said that one can still come, so that the stream has one
+  /// that was cut short, whatever the packets after it hold (the review of plan revision 372).
+  Open,
+}
+
+impl Absence {
+  /// What the packets show with one more, or with the stream, at whose end the parser still `waits` or does not.
+  pub(super) fn after(self, waits: bool) -> Absence {
+    if waits { Absence::Open } else { self }
+  }
 }

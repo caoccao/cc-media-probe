@@ -38,6 +38,10 @@
 //! too short for its setup end with the limit named where a plain one was malformed, and a second call examine a
 //! complete setup again at the packet's end.
 //!
+//! A packet that damage breaks off did not end at its last byte, so its walk offers the bytes before the damage as
+//! pieces that end nothing, as it does those before a read that stopped, and then starts the next packet: an end told
+//! there made a whole header that the damage cut malformed, and a part of one whole (the review of plan revision 372).
+//!
 //! The bytes held are a buffer that the stream requires: it is charged to the working memory before it is reserved,
 //! where the sources first give back their optional memory, and growth that still does not fit ends this stream alone,
 //! with the working memory named, partially parsed where its parser read a field, as the approval asked; one stream
@@ -76,7 +80,7 @@
 use super::constants::EXAMINED_MULTIPLE;
 use super::contract::{Consumption, Context, Framing, HeaderParser, Outcome};
 use super::ending::Assembled;
-use super::pending::Pending;
+use super::pending::{Absence, Pending};
 use crate::completeness::{HeaderState, HeaderStatus, Reason, ReasonKind};
 use crate::input::{Budget, Room};
 use crate::utilities::{narrow, widen};
@@ -102,6 +106,11 @@ pub(crate) struct Assembler<Parser: HeaderParser> {
   pub(super) pending: Pending,
   /// Whether the stream's turn came: a byte offered, or the parser called.
   pub(super) attempted: bool,
+  /// What the packets before this one, or the stream's deliveries, show of a header that was not found.
+  pub(super) absence: Absence,
+  /// Whether the last call, on this packet or on the stream so far, left the parser waiting for more of the header, a
+  /// packet without a byte aside.
+  pub(super) waits: bool,
   /// Whether `established` holds the storage that the stream's values keep outside themselves.
   pub(super) stored: bool,
   /// The bytes that the parser examined for the stream, which the cap on bytes examined holds.
@@ -123,6 +132,8 @@ impl<Parser: HeaderParser> Assembler<Parser> {
       established: initial,
       pending: Pending::default(),
       attempted: false,
+      absence: Absence::default(),
+      waits: false,
       stored: false,
       examined: 0,
       ending: None,
@@ -161,20 +172,25 @@ impl<Parser: HeaderParser> Assembler<Parser> {
   /// Starts a packet of `packet_length` bytes where the container knows it, before any of it is read, and says
   /// whether the stream wants it: a stream whose per-stream header limit holds no byte beside its continuation value
   /// ends here with the limit named. In packet mode, units are never concatenated across packets, so its bytes start
-  /// afresh while the continuation value stays, as the parser's `next_packet` gives it, and so does what it
-  /// established. In stream mode a new delivery changes nothing else.
+  /// afresh, whether the last packet ended or was broken off, while what the packets before it established stays as far
+  /// as the parser's `next_packet` lets it stand for this one. In stream mode a new delivery changes nothing else. A
+  /// packet that brings no byte is a packet of the stream all the same (the review of plan revision 371).
   pub(crate) fn start_packet(&mut self, budget: &mut Budget, packet_length: Option<usize>) -> bool {
     if self.ending.is_none() && !Self::holds_bytes(budget) {
       self.exceed(budget);
     }
+    if self.absence == Absence::NoPacket {
+      self.absence = Absence::NoHeader;
+    }
     if Parser::framing(self.input) == Framing::Packet {
+      self.absence = self.absence.after(std::mem::take(&mut self.waits));
       self.buffer.clear();
       self.given = 0;
       self.pending = Pending {
         packet_length,
         ..Pending::default()
       };
-      self.continuation = Parser::next_packet(&self.continuation);
+      self.continuation = Parser::next_packet(self.input, &self.established);
       self.established = self.lent();
     }
     self.wants_more()
@@ -385,7 +401,9 @@ impl<Parser: HeaderParser> Assembler<Parser> {
 
   /// Ends the stream with a final `outcome` of a call that the allowance did not cut short, or keeps what one that
   /// still waits stated, with the `consumption` of its bytes, and says whether the stream wants more of the packet or
-  /// of its stream.
+  /// of its stream. A packet without a byte begins no header, whatever its codec's parser asks for there, so that one
+  /// that a packet before it began still waits, and a stream of such packets alone has none (the review of plan
+  /// revision 372, which read each codec but the toy's need more bytes of it).
   fn conclude(
     &mut self,
     budget: &mut Budget,
@@ -393,6 +411,8 @@ impl<Parser: HeaderParser> Assembler<Parser> {
     outcome: Outcome<Parser::Header, Parser::Partial>,
     consumption: Consumption,
   ) -> bool {
+    let empty_packet = self.buffer.is_empty() && Parser::framing(self.input) == Framing::Packet;
+    self.waits = matches!(outcome, Outcome::NeedsMoreBytes { .. }) && !empty_packet;
     let total = match outcome {
       Outcome::Parsed(header) => return self.settle(budget, Assembled::Parsed(header)),
       Outcome::PartiallyParsedByDesign(partial) => {

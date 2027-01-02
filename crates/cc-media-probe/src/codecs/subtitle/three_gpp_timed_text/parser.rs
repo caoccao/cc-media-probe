@@ -61,11 +61,6 @@ impl Fields for ThreeGppTimedTextHeader {
     self.values.text_color.is_some().then_some(FIELDS_LENGTH)
   }
 
-  /// Another packet holds another description.
-  fn next_packet(&self) -> Self {
-    Self::default()
-  }
-
   fn read(&mut self, (): (), record: &mut Record<'_>) -> Result<(), Stop> {
     Ok(self.fields(&mut record.reader)?)
   }

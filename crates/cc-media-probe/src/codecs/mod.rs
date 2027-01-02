@@ -38,6 +38,6 @@ pub(crate) mod video;
 
 pub(crate) use assemble::{
   Assembled, Assembler, Consumption, Context, Framing, HeaderParser, Outcome, PACKET_FINISHED, PACKET_UNFINISHED,
-  PIECE_LENGTH, ParseResult,
+  PIECE_LENGTH, ParseResult, SearchEnd,
 };
 pub(crate) use mapping::{AudioHeader, CodecFinding, Declared, DeclaredField, SubtitleHeader, VideoHeader};

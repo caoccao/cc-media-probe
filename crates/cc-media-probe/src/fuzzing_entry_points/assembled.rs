@@ -221,12 +221,12 @@ mod tests {
       (&setup(1, 0), Framing::Packet, "needs_more_bytes"),
       (&header[..5], Framing::Stream, "needs_more_bytes"),
       (&unit(0, b"ab"), Framing::Packet, "no_header_present"),
-      (&[], Framing::Stream, "needs_more_bytes"),
+      (&[], Framing::Stream, "no_header_present"),
     ];
     for (bytes, framing, outcome) in cases {
       assert_eq!(agrees(framing, bytes), (true, outcome), "{framing:?} {bytes:02x?}");
     }
-    assert_eq!(agrees(Framing::Packet, &[]), (true, "needs_more_bytes"));
+    assert_eq!(agrees(Framing::Packet, &[]), (true, "no_header_present"));
     let codec = [&[0, 0, 0, 0, 0, 2][..], &[0, 0]].concat();
     assert_eq!(toy_codec(&codec).outcome(), "no_header_present");
   }

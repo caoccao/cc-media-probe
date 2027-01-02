@@ -23,8 +23,9 @@ use super::support::{
 };
 use crate::Limit;
 use crate::codecs::audio::flac::constants::CONTINUATION_SIZE;
-use crate::codecs::audio::flac::{Continuation, parse};
-use crate::codecs::{Assembled, Consumption, Context, Outcome, PACKET_FINISHED, PACKET_UNFINISHED};
+use crate::codecs::audio::flac::{Continuation, FlacCodec, parse};
+use crate::codecs::{Assembled, Assembler, Consumption, Context, Outcome, PACKET_FINISHED, PACKET_UNFINISHED};
+use crate::input::{Budget, NoOptionalMemory};
 
 #[test]
 fn reads_the_streaminfo_of_rfc_9639_appendix_d_1_field_by_field() {
@@ -332,6 +333,37 @@ fn the_assembler_parses_the_header_split_at_every_byte_and_in_one_byte_deliverie
   let packets: [&[u8]; 2] = [&bytes[..38], &bytes[38..]];
   let (ending, _) = assembled(&ample(), PACKETS, &packets, 1);
   assert_eq!(ending, Some(Assembled::Parsed(whole)));
+}
+
+#[test]
+fn a_streaminfo_read_whole_stands_for_the_packets_after_one_that_damage_breaks_off() {
+  // Each packet broken off at each byte, without its end, and then whole: the blocks are read as if the broken one had
+  // not come, since no part of a block stands for a later packet (the review of plan revision 372).
+  let (first, second) = (
+    streaminfo(false),
+    comment(true, &[b"WAVEFORMATEXTENSIBLE_CHANNEL_MASK=0x3"]),
+  );
+  let offered = |packets: &[(&[u8], bool)]| {
+    let mut budget = Budget::new(&ample());
+    let mut assembler = Assembler::<FlacCodec>::new(PACKETS);
+    for (bytes, ends) in packets {
+      assert!(assembler.start_packet(&mut budget, None));
+      assembler.offer(&mut budget, &mut NoOptionalMemory, bytes, *ends);
+    }
+    (assembler.ending().cloned(), assembler.established().values)
+  };
+  let whole = offered(&[(&first, true), (&second, true)]);
+  assert!(matches!(whole.0, Some(Assembled::Parsed(_))), "{whole:?}");
+  for place in 0..first.len() {
+    let broken = (&first[..place], false);
+    assert_eq!(offered(&[broken, (&first, true), (&second, true)]), whole, "{place}");
+  }
+  // The block after the whole streaminfo is the last, so the header is parsed once its packet holds it.
+  for place in 0..second.len() {
+    let (ending, values) = offered(&[(&first, true), (&second[..place], false), (&second, true)]);
+    assert!(matches!(ending, Some(Assembled::Parsed(_))), "{place}: {ending:?}");
+    assert_eq!(values, whole.1, "{place}");
+  }
 }
 
 #[test]

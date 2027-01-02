@@ -29,7 +29,10 @@
 //! one (plan section 7.4, "Bound on repeated work"; the review of revision 242). A first sample compressed with zlib,
 //! in a build without the feature `zlib` or beyond the decompressed output, is one whose walk ended before its first
 //! byte, for the reason that names the feature or the limit, while one that no build of this version can read,
-//! encrypted or compressed otherwise, is no sample to read (the maintainer's choices at that review). The state and the
+//! encrypted or compressed otherwise, is no sample to read (the maintainer's choices at that review). A first sample that
+//! damage kept from the walk is one that it did not reach either: the record's fields were read, so the header is cut
+//! short, for truncated input (`api.md` section 5.4, "A stream without a header"; the review of revision 371), while a
+//! stream whose walk found no sample, or none with a header, has its record alone. The state and the
 //! limit that ended the walk are settled before the mapping charges the retained data, on which neither depends (the
 //! review of revision 243): a mapping that does not fit is not kept, returns every charge and leaves a header read
 //! whole partially parsed for the limit that refused it, and one cut short, or a damaged stream, as it is, beside that
@@ -41,6 +44,7 @@ use super::source::{FromSets, Source};
 use crate::Limit;
 use crate::codecs::Assembled;
 use crate::codecs::reading::Mapped;
+use crate::completeness::{Reason, ReasonKind};
 use crate::input::Budget;
 
 /// The state of a stream's header and its mapping, or the limit that refused the mapping, which the state then stands
@@ -67,19 +71,28 @@ pub(crate) fn combined<Header: FromSets>(
     record_ending
   };
   let resolution = Header::resolution(&source);
+  let cut_short = |reason| Assembled::Ended {
+    reason,
+    fields: true,
+    attempted: true,
+  };
   let state = match walked {
     _ if malformed || Header::damaged(&resolution) => Assembled::Malformed,
     Some(Assembled::Ended { reason, .. }) => {
       if let Some(limit) = reason.limit() {
         budget.exhaust(limit);
       }
-      Assembled::Ended {
-        reason: reason.clone(),
-        fields: true,
-        attempted: true,
-      }
+      cut_short(reason.clone())
     }
-    _ => record_ending.clone(),
+    Some(Assembled::Unreachable) => cut_short(Reason::of_kind(ReasonKind::TruncatedInput)),
+    Some(
+      Assembled::Parsed(_)
+      | Assembled::PartiallyParsedByDesign(())
+      | Assembled::Malformed
+      | Assembled::UnsupportedVersion
+      | Assembled::Absent { .. },
+    )
+    | None => record_ending.clone(),
   };
   // The record's values stand beside a walk cut short, so that the mapping reads the record's ending.
   match budget.keep_whole(|budget| Header::source_mapped(&source, &resolution, read, budget)) {

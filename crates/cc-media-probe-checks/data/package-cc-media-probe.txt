@@ -41,6 +41,7 @@ src/codecs/assemble/tests/deliveries.rs
 src/codecs/assemble/tests/endings.rs
 src/codecs/assemble/tests/limits.rs
 src/codecs/assemble/tests/mod.rs
+src/codecs/assemble/tests/packets.rs
 src/codecs/assemble/tests/support.rs
 src/codecs/audio/aac/adts.rs
 src/codecs/audio/aac/configuration.rs
@@ -1423,6 +1424,7 @@ src/toy/report/diagnostics.rs
 src/toy/report/mod.rs
 src/toy/report/streams.rs
 src/toy/report/tests.rs
+src/toy/tests/absent_headers.rs
 src/toy/tests/compressed_headers.rs
 src/toy/tests/headers.rs
 src/toy/tests/mod.rs

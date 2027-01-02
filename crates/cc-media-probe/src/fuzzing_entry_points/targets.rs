@@ -207,7 +207,7 @@ mod tests {
     let stream = toy_codec(b"\x00\x01\x00\x00\x00\x00\x00\x02\x05\x05");
     assert_eq!(
       (stream.parser(), stream.outcome()),
-      (Some(Parser::ToyCodec), "needs_more_bytes")
+      (Some(Parser::ToyCodec), "no_header_present")
     );
     assert_eq!(stream.streams(), []);
   }

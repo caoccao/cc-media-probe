@@ -80,8 +80,8 @@ impl<Header: Fields> HeaderParser for Counted<Header> {
     Parser::<Header>::held_examined(continuation)
   }
 
-  fn next_packet(continuation: &Header) -> Header {
-    Parser::<Header>::next_packet(continuation)
+  fn next_packet(input: Self::Input, established: &Header) -> Header {
+    Parser::<Header>::next_packet(input, established)
   }
 
   fn needs_only_length(continuation: &Header, available: usize) -> bool {

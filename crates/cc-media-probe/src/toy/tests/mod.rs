@@ -16,10 +16,11 @@
 */
 
 //! The tests of a toy probe that need more than a fixture: the streams offered to their header assemblers (plan
-//! Phase 3, task 16), with compressed packets where the `zlib` feature is on, and, in a build without that feature,
-//! which the golden tests require, the disabled behavior that plan Phase 3, task 14, asserts by hand from the
-//! fixtures' bytes.
+//! Phase 3, task 16), with compressed packets where the `zlib` feature is on, streams without a header, and, in a
+//! build without that feature, which the golden tests require, the disabled behavior that plan Phase 3, task 14,
+//! asserts by hand from the fixtures' bytes.
 
+mod absent_headers;
 #[cfg(feature = "zlib")]
 mod compressed_headers;
 mod headers;

@@ -17,11 +17,11 @@
 
 //! How a stream's search ends without a final outcome (plan section 7.4, "End of input, limits"; `api.md` section
 //! 5.4): the end of the stream, which a stream-mode parser is told of once, a source that failed before the stream's
-//! turn or after it, and the header status of each ending.
+//! turn or after it, a walk that examined every place up to the input's end, and the header status of each ending.
 
-use super::super::{Assembled, Framing};
-use super::support::{Ending, fields, offer_packet, offer_stream, parameters, payload, setup, toy};
-use crate::completeness::{HeaderState, Reason, ReasonKind};
+use super::super::{Assembled, Framing, SearchEnd};
+use super::support::{Ending, Toy, fields, offer_packet, offer_stream, parameters, parsed, payload, setup, toy};
+use crate::completeness::{HeaderState, Identification, Reason, ReasonKind};
 use crate::input::Budget;
 use crate::{Limit, Limits};
 
@@ -128,7 +128,16 @@ fn a_header_whose_fields_the_report_cannot_keep_falls_short_unless_it_did_alread
     fields,
     attempted: true,
   };
-  for short in [Assembled::<char, char>::Malformed, cut(true), cut(false)] {
+  // A stream without a header gave no field to refuse.
+  let without = |packets| Assembled::Absent { packets };
+  for short in [
+    Assembled::<char, char>::Malformed,
+    Assembled::Unreachable,
+    without(true),
+    without(false),
+    cut(true),
+    cut(false),
+  ] {
     assert_eq!(short.clone().not_kept(Limit::RetainedData), short);
   }
 }
@@ -149,4 +158,121 @@ fn gives_a_malformed_header_its_reason_and_a_parsed_one_none() {
   assert_eq!(by_design.status().state(), &HeaderState::PartiallyParsedByDesign);
   assert_eq!(by_design.status().reason(), None);
   assert_eq!(budget.working_memory(), 0);
+}
+
+/// A stream of `framing` that was offered `bytes`, one packet of them in packet mode, or nothing where none are given.
+fn offered(framing: Framing, budget: &mut Budget, bytes: Option<&[u8]>) -> Toy {
+  let mut stream = toy(framing);
+  match (framing, bytes) {
+    (_, None) => false,
+    (Framing::Packet, Some(bytes)) => offer_packet(&mut stream, budget, bytes, &[]),
+    (Framing::Stream, Some(bytes)) => offer_stream(&mut stream, budget, bytes, &[]),
+  };
+  stream
+}
+
+#[test]
+fn a_stream_without_a_header_ends_final_where_every_place_was_examined() {
+  // The maintainer's choice at the gate review of plan revision 370: nothing was cut short.
+  for (framing, bytes, packets) in [
+    (Framing::Packet, None, false),
+    (Framing::Packet, Some(payload(2)), true),
+    (Framing::Packet, Some(Vec::new()), true),
+    (Framing::Stream, None, false),
+    (Framing::Stream, Some(payload(2)), true),
+    // A packet without a byte is a packet in either framing (the review of plan revision 371).
+    (Framing::Stream, Some(Vec::new()), true),
+  ] {
+    let mut budget = Budget::new(&Limits::new());
+    let mut stream = offered(framing, &mut budget, bytes.as_deref());
+    stream.finish_at(&mut budget, &SearchEnd::Examined);
+    assert_eq!(stream.ending(), Some(&Assembled::Absent { packets }), "{framing:?}");
+    let identification = if packets {
+      Identification::NoHeader
+    } else {
+      Identification::NoPackets
+    };
+    assert_eq!(stream.status().identification(), Some(&identification));
+    assert!(stream.status().is_final());
+    assert_eq!(budget.working_memory(), 0);
+  }
+}
+
+#[test]
+fn a_header_that_began_and_breaks_off_was_cut_short_wherever_the_search_ends() {
+  let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
+  for (framing, bytes, fields) in [
+    (Framing::Packet, setup(1), true),
+    (Framing::Stream, setup(1), true),
+    (Framing::Stream, setup(1)[..5].to_vec(), false),
+  ] {
+    let mut budget = Budget::new(&Limits::new());
+    let mut stream = offered(framing, &mut budget, Some(&bytes));
+    stream.finish_at(&mut budget, &SearchEnd::Examined);
+    assert_eq!(stream.ending(), Some(&ended(ReasonKind::TruncatedInput, fields)));
+    assert_eq!(stream.status().reason(), Some(&truncated));
+  }
+}
+
+#[test]
+fn a_header_that_damage_kept_from_the_walk_is_malformed_unless_a_field_was_read() {
+  let damaged = Reason::of_kind(ReasonKind::DamagedStructure);
+  for (bytes, fields) in [
+    (None, false),
+    (Some(payload(2)), false),
+    (Some(setup(1)[..5].to_vec()), false),
+    (Some(setup(1)), true),
+  ] {
+    let mut budget = Budget::new(&Limits::new());
+    let mut stream = offered(Framing::Stream, &mut budget, bytes.as_deref());
+    stream.finish_at(&mut budget, &SearchEnd::Damaged);
+    if fields {
+      assert_eq!(stream.ending(), Some(&ended(ReasonKind::TruncatedInput, true)));
+      continue;
+    }
+    assert_eq!(stream.ending(), Some(&Assembled::Unreachable));
+    assert_eq!(stream.status().state(), &HeaderState::Malformed);
+    assert_eq!(stream.status().reason(), Some(&damaged));
+  }
+}
+
+#[test]
+fn a_packet_lost_to_damage_is_the_damage_of_its_own_stream_alone() {
+  // A header found stands beside the loss, and a stream that lost nothing ends as the walk's end says.
+  for (bytes, lost, expected) in [
+    (payload(2), true, Assembled::Unreachable),
+    (payload(2), false, Assembled::Absent { packets: true }),
+    (setup(0), true, parsed(0, 0)),
+  ] {
+    let mut budget = Budget::new(&Limits::new());
+    let mut stream = offered(Framing::Packet, &mut budget, Some(&bytes));
+    stream.finish_at(&mut budget, SearchEnd::Examined.for_stream(lost));
+    assert_eq!(stream.ending(), Some(&expected));
+  }
+  // A place that could hold a packet of any stream, which a limit or a cut kept from the walk, counts before it.
+  for end in [
+    SearchEnd::Damaged,
+    SearchEnd::Stopped(Reason::exhausted(Limit::NestingDepth)),
+    SearchEnd::Stopped(Reason::of_kind(ReasonKind::TruncatedInput)),
+  ] {
+    assert_eq!(end.for_stream(true), &end);
+  }
+}
+
+#[test]
+fn a_limit_that_ended_the_search_stands_where_every_place_was_examined() {
+  // The first packet holds no header, and the work units left none for the second, which could hold one.
+  let mut budget = Budget::new(&Limits::new().with_work_units(1));
+  let mut stream = offered(Framing::Packet, &mut budget, Some(&payload(2)));
+  offer_packet(&mut stream, &mut budget, &setup(0), &[]);
+  let limit = Reason::exhausted(Limit::WorkUnits);
+  assert_eq!(stream.status().reason(), Some(&limit));
+  stream.finish_at(&mut budget, &SearchEnd::Examined);
+  assert_eq!(stream.status().state(), &HeaderState::NotFoundWithinBudget);
+  assert_eq!(stream.status().reason(), Some(&limit));
+  // What stopped the walk is the reason of a stream that still waits.
+  let mut stopped = toy(Framing::Packet);
+  let unavailable = Reason::of_kind(ReasonKind::RangeUnavailable);
+  stopped.finish_at(&mut budget, &SearchEnd::Stopped(unavailable.clone()));
+  assert_eq!(stopped.status().reason(), Some(&unavailable));
 }

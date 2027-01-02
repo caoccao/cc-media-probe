@@ -232,17 +232,21 @@ fn waiting_streams() -> Vec<u8> {
     .unwrap_or_default()
 }
 
-/// A file of a title, compressed declarations of 256 streams and a companion.
+/// A file of a title, compressed declarations of 256 streams and a companion, whose last byte is cut, so that each of
+/// the streams, none of which has a packet, has a reason: in the whole file none has, since nothing was cut short (the
+/// gate review of plan revision 370).
 fn compressed_declarations() -> Vec<u8> {
   let declarations: Vec<ToyElement> = (0..=255)
     .map(|number| ToyElement::toy_stream(number, ToyFraming::Packet))
     .collect();
-  ToyFile::new()
+  let mut file = ToyFile::new()
     .element(ToyElement::title("Before"))
     .element(ToyElement::compressed_declarations(&declarations))
     .element(ToyElement::companion("subtitles"))
     .build()
-    .unwrap_or_default()
+    .unwrap_or_default();
+  file.pop();
+  file
 }
 
 /// Runs the probes of the files of compressed elements under `defaults` and `tight`, and checks what their reports
@@ -290,7 +294,7 @@ fn measure_compressed(defaults: &Limits, tight: &Limits) -> Vec<Measured> {
     Shown {
       streams: if zlib { 256 } else { 0 },
       decompressed_output: if zlib { 1_792 } else { 0 },
-      // each stream declared, whose packets never come, without its header at the input's end
+      // each stream declared, which no packet reached before the input was cut
       stream_reasons: if zlib { 256 } else { 0 },
       disabled: unless_zlib(1),
     },
@@ -328,8 +332,8 @@ fn measure_compressed(defaults: &Limits, tight: &Limits) -> Vec<Measured> {
 /// file: the crowded one's 15,321 elements with 5,001 titles, past the diagnostics limit, and the spread one's three.
 /// Under the tight limits the crowded file stops at the working memory and the retained data, and a forward-only
 /// reader of either file finds no room for its window's chunk, while a seekable reader of the spread file still
-/// walks it whole. The files of compressed elements walk whole under the default limits, and the one of compressed
-/// packets stops at the retained data under the tight ones, in every build.
+/// walks it whole. The files of compressed elements walk to their end under the default limits, and the one of
+/// compressed packets stops at the retained data under the tight ones, in every build.
 pub fn run() {
   let (crowded, spread) = (crowded(), spread());
   assert!(!crowded.is_empty() && !spread.is_empty(), "a file was not built");

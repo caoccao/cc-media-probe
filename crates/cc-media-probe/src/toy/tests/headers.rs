@@ -108,13 +108,7 @@ fn holds_one_piece_for_a_stream_that_waits_through_a_thousand_packets() {
     let mut elements = vec![ToyElement::toy_stream(1, ToyFraming::Packet)];
     elements.extend((0..packets).map(|_| ToyElement::packet(1, &payload)));
     let report = reported(elements, &Limits::new());
-    assert_eq!(
-      headers(&report),
-      [(
-        HeaderState::NotFoundWithinBudget,
-        Some(Reason::of_kind(ReasonKind::TruncatedInput))
-      )]
-    );
+    assert_eq!(headers(&report), [(HeaderState::Identified, None)]);
     // each element, and the kind byte of each packet, which the parser examined
     let packets = u64::try_from(packets).unwrap();
     assert_eq!(report.usage().work_units(), 1 + 2 * packets);

@@ -16,9 +16,9 @@
 */
 
 //! The packets of a `ZSTR` stream offered to its header assembler, with the `zlib` feature (`docs/design/toy-format.md`
-//! section 2.4; plan Phase 3, task 16): a zlib stream that is damaged ends its packet with the bytes inflated before
-//! the damage, which the parser decides, beside the warning `toy.bad_body`, as the maintainer chose at that task;
-//! the decompressed output that a header needs; and the inflater's buffers, which the stream requires.
+//! section 2.4; plan Phase 3, task 16): a zlib stream that is damaged gives its packet's parser the bytes inflated
+//! before the damage, and no end, as the maintainer chose at the review of plan revision 372, beside the warning
+//! `toy.bad_body`; the decompressed output that a header needs; and the inflater's buffers, which the stream requires.
 
 use cc_media_probe_testkit::builder::toy::{ToyElement, ToyFraming, ToyRepresentation};
 use cc_media_probe_testkit::builder::zlib_stored;
@@ -43,7 +43,7 @@ fn compressed(payloads: &[Vec<u8>], limits: &Limits) -> MediaReport {
 }
 
 /// A zlib stream of `data` whose Adler-32 is wrong.
-fn wrong_checksum(data: &[u8]) -> Vec<u8> {
+pub(super) fn wrong_checksum(data: &[u8]) -> Vec<u8> {
   let mut stream = zlib_stored(data);
   if let Some(last) = stream.last_mut() {
     *last ^= 1;
@@ -60,11 +60,16 @@ fn parses_a_header_from_the_inflated_bytes_of_each_packet() {
   assert!(report.completeness().is_complete());
 }
 
+/// The prefix of a zlib stream of `data` that breaks off after the first `count` bytes of it, which one stored block
+/// holds behind the 2 bytes of the stream's header and the 5 of its own (RFC 1950 section 2.2; RFC 1951 section 3.2.4).
+fn broken_off(data: &[u8], count: usize) -> Vec<u8> {
+  zlib_stored(data)[..count.checked_add(7).unwrap()].to_vec()
+}
+
 #[test]
-fn ends_a_damaged_packet_with_the_bytes_inflated_before_the_damage() {
-  // A packet whose checksum is wrong ends after its setup, at a unit boundary, so the header goes on in the next
-  // packet; a packet whose zlib stream the packet's end cuts inside the setup ends there, which the parser calls
-  // malformed. Each damaged packet is a bad body.
+fn reads_the_bytes_of_a_damaged_packet_before_the_damage_and_goes_on_in_the_next() {
+  // A packet whose checksum is wrong breaks off after its setup, which stands for the next packet. Each damaged packet
+  // is a bad body.
   let boundary = compressed(&[wrong_checksum(&setup(1)), zlib_stored(&PARAMETER)], &Limits::new());
   assert_eq!(headers(&boundary), [(HeaderState::Parsed, None)]);
   // A build for fuzzing has miniz_oxide skip the Adler-32, so that random input gets past it: there the checksum is no
@@ -75,22 +80,6 @@ fn ends_a_damaged_packet_with_the_bytes_inflated_before_the_damage() {
     vec![("toy.bad_body".to_owned(), Some(27), None)]
   };
   assert_eq!(diagnostics(&boundary), checksum);
-  let cut = zlib_stored(&setup(0));
-  let inside = compressed(&[cut[..9].to_vec()], &Limits::new());
-  assert_eq!(
-    headers(&inside),
-    [(
-      HeaderState::Malformed,
-      Some(Reason::of_kind(ReasonKind::DamagedStructure))
-    )]
-  );
-  assert_eq!(
-    diagnostics(&inside),
-    [
-      ("toy.bad_body".to_owned(), Some(27), None),
-      ("toy.malformed_header".to_owned(), Some(27), Some(0)),
-    ]
-  );
   // Bytes after the zlib stream are damage too, where the stream still waits once it ended; a stream whose header the
   // packet's bytes completed never reads them.
   let trailing = compressed(
@@ -102,6 +91,50 @@ fn ends_a_damaged_packet_with_the_bytes_inflated_before_the_damage() {
   let unread = compressed(&[[zlib_stored(&setup(0)), vec![0]].concat()], &Limits::new());
   assert_eq!(headers(&unread), [(HeaderState::Parsed, None)]);
   assert_eq!(diagnostics(&unread), []);
+}
+
+#[test]
+fn a_unit_that_damage_breaks_off_is_no_malformed_one_and_a_later_packet_can_give_the_header() {
+  // A zlib stream that the packet's end cuts after each byte of a setup of one parameter and its parameters. No byte
+  // contradicts the codec, so the damage alone is warned of, where a plain packet of the same bytes is malformed. With
+  // no later packet the header is the one that the damage hides, malformed for it where no setup was read and parsed in
+  // part behind one, whose size the report has. The next packet gives the whole header, or the parameters of a setup
+  // read before the damage (the maintainer's choice at the review of plan revision 372).
+  let header = [setup(1), PARAMETER.to_vec()].concat();
+  let damaged = Reason::of_kind(ReasonKind::DamagedStructure);
+  let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
+  let bad_body = vec![("toy.bad_body".to_owned(), Some(27), None)];
+  for count in 0..header.len() {
+    let broken = broken_off(&header, count);
+    let setup_read = count >= setup(1).len();
+    let alone = compressed(std::slice::from_ref(&broken), &Limits::new());
+    let (state, size) = if setup_read {
+      let size = Size::new(320, 240);
+      (
+        (HeaderState::PartiallyParsedForLackOfBytes, Some(truncated.clone())),
+        size,
+      )
+    } else {
+      ((HeaderState::Malformed, Some(damaged.clone())), None)
+    };
+    assert_eq!(headers(&alone), [state], "{count}");
+    assert_eq!(alone.streams()[0].video().unwrap().coded_size(), size, "{count}");
+    assert_eq!(diagnostics(&alone), bad_body, "{count}");
+    let next = if setup_read { PARAMETER.to_vec() } else { header.clone() };
+    let found = compressed(&[broken, zlib_stored(&next)], &Limits::new());
+    assert_eq!(headers(&found), [(HeaderState::Parsed, None)], "{count}");
+    assert!(found.completeness().is_complete(), "{count}");
+    assert_eq!(diagnostics(&found), bad_body, "{count}");
+  }
+  let plain = reported(
+    vec![
+      ToyElement::toy_stream(1, ToyFraming::Packet),
+      ToyElement::packet(1, &header[..3]),
+    ],
+    &Limits::new(),
+  );
+  assert_eq!(headers(&plain), [(HeaderState::Malformed, Some(damaged))]);
+  assert_eq!(diagnostics(&plain).len(), 1);
 }
 
 #[test]
@@ -281,10 +314,10 @@ fn inflates_at_most_a_piece_of_a_packet_beyond_what_its_stream_takes() {
 
 #[test]
 fn warns_of_damage_that_the_inflate_reaches_before_the_stream_s_header() {
-  // The step that ends a zlib stream with a byte after it gives its output with the packet's end, and the damage is a
-  // bad body unless those bytes gave the stream its header: here a kind byte that no unit has makes the header
-  // malformed, and a payload ends a packet before the header's next (the second finding of the review of plan
-  // revision 118).
+  // The step that ends a zlib stream with a byte after it gives its output, and the damage is a bad body unless those
+  // bytes gave the stream its header: here a kind byte that no unit has makes the header malformed, with a warning of
+  // its own, since the bytes before the damage show it, and a payload ends a packet before the header's next (the
+  // second finding of the review of plan revision 118).
   let damaged = |unit: &[u8]| [zlib_stored(unit), vec![0]].concat();
   let malformed = compressed(&[damaged(&[3])], &Limits::new());
   assert_eq!(

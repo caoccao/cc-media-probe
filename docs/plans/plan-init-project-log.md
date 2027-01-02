@@ -21625,3 +21625,98 @@ The fixes of revisions 362 to 364 are right, and the earlier objections to G8.1 
 **Published builds.** The library was type-checked in six configurations against the dependencies already built, four without the repository marker and two with it and without `serde`, without a warning. CI's group `separate-builds` has still to confirm them.
 
 **Verification.** `node scripts/check.ts` passed with one Cargo job in 221 seconds. The verified process-group memory guard measured a peak of 2,763 MiB. All 4,515 Rust tests and 189 script tests passed, among them 403 Matroska tests, two of which are new. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Gate review of revision 370 and plan revision 371 (2027-01-02)
+
+**Gate status.** The maintainer reviewed `898107ed` and approved the overall plan, the API and the protocol design. The approvals of all gates through G4.1 and of parts 5a and 5b stand. What is done of part 5c is approved, and so is the design of part 5d. G5.2 is on hold, since the rest of parts 5c and 5d is not built and for the first two findings below, which are to be settled before task 7. G8.1 is not due and nothing blocks it. The first finding is to be settled before its freeze, and the third before G7.2 and G10.3. No standing gate is triggered. The approvals assume that the CI of this commit passes.
+
+**CI of `898107ed`.** All 25 jobs passed, those on macOS among them, so the approvals hold.
+
+**Findings.**
+
+1. *A track without packets made a whole file look cut* (P2, for G5.2). Section 7.4 gave the end of the input one reason, truncated input, whether or not the input was cut. So a whole WebM file with a VP9 track that has no block, or a WebM initialization segment with one, could never be complete, while an H.264 track without a sample is parsed from its record. R23 counts only shortfalls, and there was none. The review named transport streams and the rule for DVD title sets too, and asked for a rule on a stream whose packets hold no header.
+2. *Two rules claimed one header* (P3, for G5.2). Two VP9 tracks of one number whose blocks are encrypted were "protected" by one rule and malformed by another.
+3. *The rule on identifiers missed two cases* (P3, for G7.2 and G10.3). A chunk of an AVI file names its stream with two digits, while a header list can hold more than 100 streams. And two programs of a transport stream can declare one PID with different codecs at one time, which makes two streams of it.
+
+**The choices.** Three questions were put to the maintainer, who took the recommendation in each:
+
+- *A stream without a packet* has a final state, `Identification::NoPackets`, over a report that stays incomplete with a reason of its own. The latter would have needed a change of R23 through GS.4.
+- *Packets without a header* have a final state with a value of its own, `Identification::NoHeader`, over one value for both cases and over an incomplete report. A caller can then tell a stream that is announced and absent from one that is there.
+- *Two declarations of one PID at one time.* Where they name one codec, each stream has the header that the packets give. Where they name two, no packet is taken for either. The alternatives were to take none in any case, which would report a broadcast as damaged for a language that one program leaves out, and to take whichever codec parses, which is a guess.
+
+**What follows from the plan's own rules.** An encoding that this version never undoes gives its own state, as it does beside a repeated order, since no block could be read whichever track it is of. An AVI stream that no chunk can name is reported as a Matroska track whose number no block can hold. Where a place that could hold a packet was not examined, the cause is the header's, and damage leaves the header malformed, as the probe already reports a track entry that damage cut short.
+
+**What the code does now.** No container of a published build reads a codec header out of packets yet, so no reported output changes. What is in the code from this revision on:
+
+- the two values of `Identification`, which the reader takes, as it took any newer value before;
+- the rule in the shared header assembler (`finish_at`), with what a walk's end says to a stream that still waits (`SearchEnd`): every place was examined, damage kept one from the walk, or something stopped it. Task 7 and every later container call it;
+- the toy format as its first user. Its walk remembers the first place that it passed over and went on behind, a list beyond the nesting limit or what an overrun left unread. A header that such a list could hold was reported as cut by the input's end before, and now names the limit.
+
+Two cases came up while the rule was written. A packet whose zlib stream is damaged can give no byte at all, so that its stream would seem to hold no header. The assembler keeps such damage for that stream alone. And a parser in stream mode says "needs more bytes" while it searches, also at the stream's end. Only a parser that holds the start of no header may leave a final state, so the contract asks it to say so there. The parsers of Phase 4 that read a stream are fed by no container yet and follow with Phases 10 and 12.
+
+**Tests.** Four tests of the assembler's endings and six of the toy format's reports (`src/toy/tests/absent_headers.rs`), one of the toy parser, and one of the reader, which takes a DVD title set that declares a stream without a packet, complete with either value. Five older tests asserted the old outcome, among them one of the builds without `zlib`, which only CI runs. It was found by reading. A sixth, the measured peak of memory (`tests/measured_peak/`), lost the reasons of 256 streams that it measures. Its file is now cut by one byte, so that it still holds them. Each part of the rule was switched off once, in ten ways, and tests failed each time. The switch that let a limit's ending become final was caught at first by two older tests alone, so the new test for it was rewritten to catch it too.
+
+**Changed expectations.** Three files of the toy format: streams without a packet are `identified`, `no_packets`, so that all three reports have complete headers and two of them no reason at all.
+
+**Sources.** RFC 9559 section 6.4, `microsoft-avi-riff-reference`, `opendml-avi-1-02` and `itu-t-h-222-0` sections 2.1.114 and 2.4.4.10 were read in their fetched texts (Appendix D).
+
+**Published builds.** The library was type-checked against the dependencies already built in seven configurations, four without the repository marker and three with it, and its tests once with `serde` alone, without a warning. CI's groups `separate-builds` and `without-zlib` have still to confirm them.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 207 seconds. The verified process-group memory guard measured a peak of 2,833 MiB. All 4,527 Rust tests and 189 script tests passed, twelve of the Rust tests new. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 371 and plan revision 372 (2027-01-02)
+
+**Gate status.** The maintainer reviewed the staged revision 371. The new states are right and settle the three findings of the gate review before, and the change was not ready to commit: two findings of priority 2 and four of priority 3. The approvals of the overall plan, the API and protocol design, what is done of part 5c and the design of part 5d stand, since the CI of `898107ed` passed on all 25 jobs. G5.2 stays on hold for the rest of parts 5c and 5d. No standing gate is triggered. No question was put to the maintainer.
+
+**Findings.** All six hold.
+
+1. *Damage before the first sample was lost beside a configuration record* (P2). `combine.rs` did not name the new ending `Unreachable`, which fell into the last arm and left the record's state, `Parsed`. The header is now partially parsed for lack of bytes, for truncated input. The step names every ending, so that the compiler asks for the next one.
+2. *A packet ahead of its stream's declaration was reported as "no packets"* (P2). The toy walk passed over such a packet with a warning and remembered nothing of it, so that a file with the packet was complete. It now remembers the number, and the header of a stream declared behind it is malformed for damaged structure, as the review suggested, unless a later packet gives it.
+3. *An empty packet in stream mode counted as no packet* (P3). The assembler took the first byte for the first packet. It now takes the packet's start.
+4. *The same damage gave different states by the packet's size* (P3). The bytes ahead of the damage and the packet's end reached the parser in one call, so that nothing told whether it had been done with the packet before. The bytes now come first and the end after them. Only a parser that still wanted more has lost something.
+5. *Two documents stated the rule too broadly* (P3). `consistency-check.md` section 7 lists each state that something else explains. Its condition "whose number is its own" let in a number above 2^56 − 1, which is corrected too. `api.md` section 11.4 speaks of a header that lies only in blocks that can be read.
+6. *The parser contract in the code lacked the new duty* (P3). `Outcome::NoHeaderPresent` and `HeaderParser::parse` state it in `contract.rs`, with the phases that add it to the parsers of Phase 4.
+
+**How it is built.** The assembler no longer keeps damage itself. The walk records the streams of which damage kept a packet (`LostPackets`), which holds for a packet ahead of its declaration, where no assembler exists yet, as for a damaged zlib stream. `SearchEnd::for_stream` turns the walk's end into the end for one stream.
+
+**Found while revising.** The plan and `toy-format.md` said that the first place passed over counts, while the code let a limit on any stream's packets count before the damage of one stream's own, whichever came first. The documents now say what the code does: it is independent of the order, and it names the limit, which a caller can raise.
+
+**Decided from the plan's own rules,** to be confirmed at the gate named:
+
+- *Packets ahead of a transport stream's first program map* (G10.3). Section 7.4 already gives a stream the header that passed before the stream was discovered, and "range unavailable" where a forward-only source can no longer give it. So these packets belong to the stream that the first map declares, and a seekable source goes back for them where the packets behind the map hold no header. ITU-T H.222.0 section 2.4.4.1 makes a map valid from its last byte on, so the file is not damaged there. The alternative, to pass over them, would leave a header unread that a reason could not explain.
+- *Which formats let a packet come first.* Each phase that adds a container says so and tests it, by the checklist of section 11.
+
+**Tests.** Five new ones: the join of a record and its first sample with each new ending, for H.264, with the same cases in an existing test for H.265; a packet lost to damage in the assembler's endings; and three of the toy format's reports, a packet ahead of its declaration, an empty packet, and damage behind what the parser needed, in packets of 4 to 504 bytes and in both framing modes. Twelve parts of the change were switched off or reversed once each, in one build, and at least one test failed each time.
+
+**Unchanged.** No expectation file changes, and no output of a published build, since no container reads a codec header out of packets yet.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 211 seconds. The verified process-group memory guard measured a peak of 2,810 MiB. All 4,532 Rust tests and 189 script tests passed, five of the Rust tests new. The library was type-checked in seven configurations, four without the repository marker and three with it, and its tests once with `serde` alone, without a warning. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 372 and plan revision 373 (2027-01-02)
+
+**Gate status.** The maintainer reviewed the staged revision 372 and found it good to commit, with the six findings of the review before fixed and no new defect in reported output. One finding of priority 2, to be settled before Phase 5, task 7, and three of priority 3. G5.2 stays on hold for the rest of parts 5c and 5d, and the approvals given so far stand. No standing gate is triggered.
+
+**Findings.** All four hold.
+
+1. *The documents and the parsers disagreed on a packet that damage breaks off inside its header* (P2). The toy walk told the parser that the packet ended at the damage. Every packet parser was then run with a packet cut at each byte, once told of an end and once not. The figures of the review were confirmed, and an end told there proved wrong the other way around too: an MPEG-2 sequence header cut ahead of its extension and a DTS core frame cut ahead of its extension substream were parsed as whole headers. So the parser is told of no end where damage breaks a packet off, as where a read stops inside one. Section 7.4 states it, and the tests planned for VP9 and H.264 follow.
+2. *The rule on packets without a byte worked for the toy codec alone* (P3). Each of the other codecs' parsers asks for more bytes of such a packet, which the assembler took for a header that began. It no longer does.
+3. *The consistency check would have refused a correct report* (P3). The row of `consistency-check.md` section 7 names `range_unavailable`.
+4. *Two texts of the toy format were not exact* (P3). `toy-format.md` section 5 says which warnings stand beside a header that damage hides, and the message of `toy.undeclared_stream` says "no declaration ahead of it".
+
+**The choice.** The maintainer chose that the toy format follows the general rule, as recommended, over keeping the choice of Phase 3, task 16, by which a unit cut by damage is malformed. The rule is thus tested from a file to its report before Matroska needs it. Of the choice of task 16 the rest stays: the bytes before the damage are read, and a setup that they hold whole stands for the next packet.
+
+**How finding 2 was fixed.** The review suggested to settle such a packet without calling the parser. That was tried first and undone: FLAC's configuration box without a byte is malformed, which only its parser can say. So the call is made, and its wait counts as no header that began.
+
+**Found while revising.**
+
+- *The packet after a broken one was misread.* A parser that keeps its place within a packet kept it for the next one, where the contract had asked it to start afresh. Of 15 pairs of packets, those of E-AC-3, DTS (two pairs), TrueHD, AV1 (two pairs), MPEG-2 video and Motion JPEG then gave another header than the second packet holds, called it malformed or waited on. DTS, MPEG-2 video and Motion JPEG did so also behind a packet that merely ended inside its header. Starting afresh is now what the contract gives by default, and a parser whose header goes on in a later packet says what stands for it. Three overrides that stated what is now the default are gone.
+- *A header that began could be forgotten.* Only the last packet's outcome counted, so a VP9 key frame cut by its packet's end, with interframes behind it, left the final state "no header". Every packet counts now, as the first sentence of the rule in section 7.4 already had it.
+- *A later sample beside a configuration record.* Section 7.4 says now that none stands in for a first sample that damage hides. It follows from `api.md` section 11.5: the header is that of the first picture.
+
+None of these reached a report, since no container reads a codec header out of packets yet.
+
+**Tests.** Seven new ones. Four are in `assemble/tests/packets.rs`. Two of them run on 18 codecs: packets without a byte, and a packet broken off at up to 160 places with another packet behind it. One has a VP9 header that an earlier packet began, and one the default start of a packet. One for H.264 breaks a first sample off at every byte beside its record, one does so with the blocks of FLAC, and one takes the toy format's packets from a file to the report. An older test of the toy format asserted the old choice and was changed. Seven parts of the change were switched off once each, in one build, and at least one test failed each time.
+
+**Unchanged.** No expectation file changes, and no output of a published build.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 223 seconds. The verified process-group memory guard measured a peak of 2,656 MiB. All 4,539 Rust tests and 189 script tests passed, seven of the Rust tests new. The library was type-checked in seven configurations, four without the repository marker and three with it, and its tests once with `serde` alone, without a warning. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.

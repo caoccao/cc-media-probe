@@ -500,7 +500,7 @@ An enum whose variants carry no data is a `snake_case` string. The table lists t
 | Limit | `bytes_read`, `working_memory`, `header_bytes_per_stream`, `retained_data`, `retained_payloads`, `decompressed_output`, `work_units`, `nesting_depth`, `streams`, `diagnostics`, `companion_requests`, `sources_opened` (`api.md` section 4.5) |
 | Feature | `zlib` |
 | Header state | `parsed`, `partially_parsed_by_design`, `identified`, `protected`, `not_found_within_budget`, `partially_parsed_for_lack_of_bytes`, `malformed`, `compression_unavailable`, `not_attempted` |
-| Identification | `identification_only`, `unknown_codec`, `pending_parser`, `unsupported_compression`, `unsupported_version` (plan Phase 4, task 1), `external_media` (the review of plan revision 265) |
+| Identification | `identification_only`, `unknown_codec`, `pending_parser`, `unsupported_compression`, `unsupported_version` (plan Phase 4, task 1), `external_media` (the review of plan revision 265), `no_packets` and `no_header` (the gate review of plan revision 370) |
 | Severity | `error`, `warning`, `information` |
 | Diagnostic code | Stable dotted names such as `matroska.seek_head_disagrees`; a code keeps its meaning across releases |
 | Frame rate mode | `constant`, `variable`, `unknown` |

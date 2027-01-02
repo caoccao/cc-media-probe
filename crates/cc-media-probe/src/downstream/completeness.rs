@@ -31,7 +31,7 @@ no_exhaustive_match! {
     PartiallyParsedForLackOfBytes, Malformed, CompressionUnavailable, NotAttempted, Unrecognized(..) }
   HeadersStatus { Complete, Incomplete, Unrecognized(..) }
   Identification { IdentificationOnly, UnknownCodec, PendingParser, UnsupportedCompression, UnsupportedVersion,
-    ExternalMedia, Unrecognized(..) }
+    ExternalMedia, NoPackets, NoHeader, Unrecognized(..) }
   Part { Detection, Discovery, Headers, Tags, Chapters, Attachments, Timing, Companions, Unrecognized(..) }
   ReasonKind { RangeUnavailable, TruncatedInput, LimitExhausted, EndOfInputNotObserved, FeatureDisabled,
     CompanionsNotEnabled, CompanionNotFound, CompanionDeclined, CompanionLimited, CompanionNameUnavailable,

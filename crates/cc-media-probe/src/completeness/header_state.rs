@@ -19,12 +19,12 @@
 
 use super::constants::{
   COMPRESSION_UNAVAILABLE_NAME, COMPRESSION_UNAVAILABLE_TEXT, EXTERNAL_MEDIA_NAME, EXTERNAL_MEDIA_TEXT,
-  IDENTIFICATION_ONLY_NAME, IDENTIFICATION_ONLY_TEXT, IDENTIFIED_NAME, MALFORMED_NAME, NOT_ATTEMPTED_NAME,
-  NOT_ATTEMPTED_TEXT, NOT_FOUND_WITHIN_BUDGET_NAME, NOT_FOUND_WITHIN_BUDGET_TEXT, PARSED_NAME,
-  PARTIALLY_PARSED_BY_DESIGN_NAME, PARTIALLY_PARSED_BY_DESIGN_TEXT, PARTIALLY_PARSED_FOR_LACK_OF_BYTES_NAME,
-  PARTIALLY_PARSED_FOR_LACK_OF_BYTES_TEXT, PENDING_PARSER_NAME, PENDING_PARSER_TEXT, PROTECTED_NAME,
-  UNKNOWN_CODEC_NAME, UNKNOWN_CODEC_TEXT, UNSUPPORTED_COMPRESSION_NAME, UNSUPPORTED_COMPRESSION_TEXT,
-  UNSUPPORTED_VERSION_NAME, UNSUPPORTED_VERSION_TEXT,
+  IDENTIFICATION_ONLY_NAME, IDENTIFICATION_ONLY_TEXT, IDENTIFIED_NAME, MALFORMED_NAME, NO_HEADER_NAME, NO_HEADER_TEXT,
+  NO_PACKETS_NAME, NO_PACKETS_TEXT, NOT_ATTEMPTED_NAME, NOT_ATTEMPTED_TEXT, NOT_FOUND_WITHIN_BUDGET_NAME,
+  NOT_FOUND_WITHIN_BUDGET_TEXT, PARSED_NAME, PARTIALLY_PARSED_BY_DESIGN_NAME, PARTIALLY_PARSED_BY_DESIGN_TEXT,
+  PARTIALLY_PARSED_FOR_LACK_OF_BYTES_NAME, PARTIALLY_PARSED_FOR_LACK_OF_BYTES_TEXT, PENDING_PARSER_NAME,
+  PENDING_PARSER_TEXT, PROTECTED_NAME, UNKNOWN_CODEC_NAME, UNKNOWN_CODEC_TEXT, UNSUPPORTED_COMPRESSION_NAME,
+  UNSUPPORTED_COMPRESSION_TEXT, UNSUPPORTED_VERSION_NAME, UNSUPPORTED_VERSION_TEXT,
 };
 use crate::string_enumeration::string_enumeration;
 
@@ -65,7 +65,7 @@ string_enumeration! {
     /// which.
     PartiallyParsedForLackOfBytes => PARTIALLY_PARSED_FOR_LACK_OF_BYTES_NAME, PARTIALLY_PARSED_FOR_LACK_OF_BYTES_TEXT,
     /// The bytes contradict the syntax, or a reference that the specification requires to resolve has nothing to
-    /// resolve to.
+    /// resolve to, or damage around the packets leaves nothing to read the header from.
     Malformed => MALFORMED_NAME, MALFORMED_NAME,
     /// The header is compressed with zlib, the `zlib` feature is off, and no header field was read.
     CompressionUnavailable => COMPRESSION_UNAVAILABLE_NAME, COMPRESSION_UNAVAILABLE_TEXT,
@@ -117,6 +117,13 @@ string_enumeration! {
     /// The header lies in media that the container places in another file, which the library never opens; the report
     /// lists the file as an external reference of the stream (the review of revision 265 of the plan).
     ExternalMedia => EXTERNAL_MEDIA_NAME, EXTERNAL_MEDIA_TEXT,
+    /// The header would lie in the stream's packets, and the stream has none: the probe saw the input's end and
+    /// examined every place that could hold one, so nothing was cut short (plan section 7.4, the maintainer's choice at
+    /// the gate review of revision 370 of the plan).
+    NoPackets => NO_PACKETS_NAME, NO_PACKETS_TEXT,
+    /// The stream has packets and none of them holds the header, as in a VP9 stream without a key frame: the probe
+    /// examined them all up to the input's end, so nothing was cut short (the same choice).
+    NoHeader => NO_HEADER_NAME, NO_HEADER_TEXT,
   }
 }
 
@@ -190,6 +197,8 @@ mod tests {
         "unsupported version",
       ),
       (Identification::ExternalMedia, "external_media", "media in another file"),
+      (Identification::NoPackets, "no_packets", "no packets"),
+      (Identification::NoHeader, "no_header", "no header in the packets"),
       (
         Identification::Unrecognized(UnrecognizedValue::sample("licensed")),
         "licensed",

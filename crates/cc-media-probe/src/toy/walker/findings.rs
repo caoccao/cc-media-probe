@@ -36,7 +36,7 @@ pub(crate) enum FindingKind {
   TruncatedElement,
   /// A second declaration of a stream number, ignored.
   DuplicateStream,
-  /// A packet of a stream that no declaration names.
+  /// A packet of a stream that no declaration ahead of it names.
   UndeclaredStream,
   /// A companion whose identifier fails the rule of section 2.3.
   InvalidIdentifier,

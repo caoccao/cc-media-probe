@@ -33,6 +33,7 @@ use super::constants::{IDENTIFIED_CONFIDENCE, UNCHECKED_CONFIDENCE};
 use super::detection::{Rejection, detect};
 use super::report::{error_record, report};
 use super::walker::{Walk, walk_file};
+use crate::codecs::SearchEnd;
 use crate::completeness::{Part, Reason, ReasonKind, Shortfalls, insufficient_reason};
 use crate::error::{CandidateCheck, Established, Observations};
 use crate::input::{Budget, InternalSource};
@@ -84,7 +85,7 @@ pub(crate) async fn probe<Source: InternalSource>(
   if let Err(failure) = walked {
     walk.source_failed();
     let failed = Reason::of_kind(ReasonKind::SourceFailed);
-    walk.end_headers(source, &failed, Some(SourceIdentifier::primary()));
+    walk.end_headers(source, SearchEnd::Stopped(failed), Some(SourceIdentifier::primary()));
     source.release(&mut walk.budget);
     let entry = primary.entry(SourceOutcome::Failed, bytes_read);
     let established = if walk.shortfalls.reached_inventory() {
@@ -108,7 +109,7 @@ pub(crate) async fn probe<Source: InternalSource>(
     ));
   }
   let header_end = walk.header_end();
-  walk.end_headers(source, &header_end, None);
+  walk.end_headers(source, header_end, None);
   if let Some(reason) = walk.shortfalls.stopped_before_inventory().cloned() {
     source.release(&mut walk.budget);
     let observations = observations(walk, primary.entry(SourceOutcome::Opened, bytes_read));

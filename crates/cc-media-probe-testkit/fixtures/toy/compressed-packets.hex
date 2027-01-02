@@ -5,7 +5,7 @@ outcome: report
 length: 108
 # Plan Phase 3, task 14: the ZSTR declares stream 2 as a STRM does, and its packets are each a zlib stream, which
 # the header assembler of task 16 inflates, so its header is parsed with the zlib feature, 320 by 240, from the
-# packet's 8 inflated bytes. Streams 1 and 3, whose packets never come, find no header before the input's end. The
+# packet's 8 inflated bytes. Streams 1 and 3 have no packet in the whole file, which is a final state. The
 # ZDCL after the packet declares stream 3. Without the feature, which the library's tests of that build
 # assert by hand since the golden tests require it, stream 2's header is compression_unavailable with the reason
 # feature_disabled naming zlib, a reason of the stream's headers, and the ZDCL is passed over unread, so discovery

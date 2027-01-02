@@ -52,12 +52,23 @@ pub(super) enum Ending {
   Taken,
 }
 
+/// Where the zlib stream of a range stands after the output of a step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum StreamState {
+  /// It goes on, as far as the input and the decompressed output let it.
+  Open,
+  /// It ended with the range.
+  Whole,
+  /// It does not inflate any further, or bytes of the range follow it.
+  Damaged,
+}
+
 /// What takes the output of a range's inflate as it comes.
 pub(super) trait Outlet {
-  /// Takes `output`, in the walk `walk`, where `room` gives back optional memory, of which `last` says that the zlib
-  /// stream ended or broke with it, and gives how the inflate ends there, where the outlet decides it: otherwise the
-  /// step's inflation does.
-  fn take(&mut self, walk: &mut Walk, room: &mut dyn Room, output: &[u8], last: bool) -> Option<Ending>;
+  /// Takes `output`, in the walk `walk`, where `room` gives back optional memory, after which the zlib stream stands
+  /// as `state` says, and gives how the inflate ends there, where the outlet decides it: otherwise the step's inflation
+  /// does.
+  fn take(&mut self, walk: &mut Walk, room: &mut dyn Room, output: &[u8], state: StreamState) -> Option<Ending>;
 
   /// Whether the output taken so far can end the zlib stream: no item of it is begun and unfinished.
   fn whole(&self) -> bool;
@@ -135,15 +146,19 @@ impl Walk {
       let most = outlet.step_output(self);
       let step = inflating.step(&mut self.budget, input, more, most);
       taken = taken.saturating_add(step.consumed);
-      let last = matches!(step.inflation, Inflation::Done | Inflation::Malformed);
-      if let Some(ending) = outlet.take(self, room, inflating.output(), last) {
+      let state = match step.inflation {
+        Inflation::HasOutput | Inflation::NeedsInput | Inflation::Limited => StreamState::Open,
+        Inflation::Done if taken == piece.len() && !more => StreamState::Whole,
+        Inflation::Done | Inflation::Malformed => StreamState::Damaged,
+      };
+      if let Some(ending) = outlet.take(self, room, inflating.output(), state) {
         return Some(ending);
       }
       match step.inflation {
         Inflation::HasOutput => {}
         Inflation::NeedsInput => return None,
-        Inflation::Done if taken == piece.len() && !more && outlet.whole() => return Some(Ending::Finished),
         Inflation::Limited => return Some(Ending::Limited),
+        Inflation::Done if state == StreamState::Whole && outlet.whole() => return Some(Ending::Finished),
         Inflation::Done | Inflation::Malformed => return Some(Ending::BadBody),
       }
     }

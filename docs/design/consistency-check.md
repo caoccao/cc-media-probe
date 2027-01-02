@@ -222,11 +222,30 @@ These rules are planned (plan Phase 5, tasks 6, 7, 8 and 10). Those of tasks 6, 
 
 **Chroma from the track's `Colour` (tasks 6 and 7).** Compute both pairs exactly, as in field guide section 4.1, before naming any oversized factor. For each oversized factor of the selected format require its stream-owned integer in the format details, subject to storage, and no normalized format or provenance. Check the names, order and values of the inputs, their product, the owner and the axis against the track. Reject a shared name for unequal pairs and a component name for equal pairs. Beside a malformed FFV1 header, a container value has to follow from the track's `Colour` elements, and so has its `derived` provenance.
 
-**Tracks without blocks (task 7).** A block names its track by the `TrackNumber` alone. So no block is taken for a track whose `track_number` another one has, is `"0"` or is above 2^56 − 1, the most that a block can hold, nor for one that lacks it in an entry read whole, unless a limit of the storage refused it, which discovery then says with the `stream`. The check asks for what a probe of this version then gives:
+**Tracks that no block can name (task 7).** A block names its track by the `TrackNumber` alone. So no block is taken for a track whose `track_number` another one has, is `"0"` or is above 2^56 − 1, the most that a block can hold, nor for one that lacks it in an entry read whole, unless a limit of the storage refused it, which discovery then says with the `stream`. The check asks for what a probe of this version then gives:
 
-- A codec header that lies only in blocks, as that of `V_VP9`, is `malformed` for `damaged_structure`, without a field of that header. What the private data declare stands beside it.
+- A codec header that lies only in blocks, as that of `V_VP9`, is `malformed` for `damaged_structure`, without a field of that header. What the private data declare stands beside it. Where an encoding of the track covers its blocks with an encryption, or with a compression that this version never undoes, the header is `protected`, or `identified` for `unsupported_compression`, as it is for any other track (the gate review of plan revision 370).
 - A configuration record that was read whole is the header, `parsed`, without an activation of a first access unit.
 - Neither says that the entry was cut short, as no header beside a `codec` does from this task on (section 6, **An entry cut short**).
+
+**Tracks without a header in their blocks (task 7).** A codec header that lies only in blocks is `identified`, for `no_packets` or `no_header`, only where the walk examined every block of the segment (the gate review of plan revision 370). So the check refuses either of the two values:
+
+- beside a reason of discovery that ends the walk inside the segment, one that says that damage kept a part of it from the walk, or a diagnostic of a cluster that was passed over. The reasons of what follows the segment do not count, as `further_segments_not_examined`;
+- for a track that no block can name, whose header is that of the paragraph above, and for one whose blocks this build cannot read: under an encryption, but one with algorithm 0, under a compression that this version never undoes, under zlib with the feature off, and under encodings that repeat an order (below);
+- for a codec whose header lies in the private data, and beside a configuration record that was read whole, which is the header;
+- beside a field of that header. What the private data declare, as the four features of `V_VP9`, can stand.
+
+The other way around, the check asks for one of the two values where the walk examined every block of the segment and nothing else explains the header. That holds for a track of such a codec whose parser this version has, and whose number a block can name and no other track has. Something else explains the header in each of these states (the reviews of plan revisions 371 and 372):
+
+| State of the header | What explains it |
+|---|---|
+| `parsed`, `partially_parsed_by_design` | A block held it |
+| `protected` | An encoding encrypts the blocks |
+| `identified`, `unsupported_compression` | A compression that this version never undoes covers the blocks |
+| `identified`, `unsupported_version` | A block held a header of a version that this version does not read |
+| `compression_unavailable` | Zlib covers the blocks, and the build lacks the feature |
+| `malformed` | Its own bytes contradict the syntax, a block whose zlib stream is damaged could have held it, or encodings over the blocks repeat an order (below) |
+| `not_found_within_budget`, `partially_parsed_for_lack_of_bytes` | A limit of this stream's search or of the storage, by name; a block ahead of the `Tracks` that had left the window of a forward-only source, for `range_unavailable`; or a header that began in a block, one that damage breaks off among them, and that no later block completes, for `truncated_input` |
 
 **Elements of compressed settings (task 8).** An element of settings that a compression was undone to read, zlib or header stripping, has its note and each of its warnings at the `ContentCompression` or `ContentEncryption` that holds the settings (`api.md` section 11.4). Only there can several notes share a position. The same holds for the warnings that section 6 ties each to an element of its own, such as `matroska.invalid_value`: only there can several of one code share an offset. Other warnings do so elsewhere as well: the `value.beyond_exact_range` warnings of a `duration` and of a `bit_rate` both stand at the start of the data, and those of an out-of-range tag at its `SimpleTag`, one for each stream (below). The check allows the shared places of this task as follows:
 

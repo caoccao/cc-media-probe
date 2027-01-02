@@ -30,6 +30,7 @@ use super::charges::{exact_length_charge, reference_charge, stream_charge, title
 use super::completeness::completeness;
 use super::constants::{LENGTH_INPUT, SIZE_FIELD, TITLE_TAG_NAME};
 use super::streams::stream;
+use crate::codecs::SearchEnd;
 use crate::completeness::{Part, Reason, ReasonKind};
 use crate::details::{ExactValue, FormatDetails, ToyDetails, ToyUndecodedTitle};
 use crate::input::{NoOptionalMemory, Unlisted};
@@ -126,11 +127,13 @@ fn references(walk: &mut Walk) -> Vec<ExternalReference> {
 fn streams(walk: &mut Walk) -> Vec<Stream> {
   let kept = walk.streams.drain().enumerate();
   let charge = |(_, kept): &(usize, KeptStream)| stream_charge(kept.declared.number);
-  // every stream that still waited had the walk's end, which sets its reason
-  let walk_end = Reason::of_kind(ReasonKind::TruncatedInput);
+  // every stream that still waited had the walk's end, which says how its search ended
+  let walk_end = SearchEnd::Stopped(Reason::of_kind(ReasonKind::TruncatedInput));
   let (assemblers, header_end) = (&walk.assemblers, walk.header_end.as_ref().unwrap_or(&walk_end));
+  let lost_packets = &walk.lost_packets;
   let listed = walk.budget.listed(kept, charge, |(index, kept)| {
-    stream(index, kept, assemblers, header_end)
+    let lost = lost_packets.include(kept.declared.number);
+    stream(index, kept, assemblers, header_end.for_stream(lost))
   });
   listed.unwrap_or_else(|unlisted| unkept(walk, unlisted, &Omission::Declarations))
 }

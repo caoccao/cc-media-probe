@@ -31,7 +31,7 @@ mod storage;
 pub(crate) use assembler::Assembler;
 pub(crate) use constants::{PACKET_FINISHED, PACKET_UNFINISHED, PIECE_LENGTH};
 pub(crate) use contract::{Consumption, Context, Framing, HeaderParser, Outcome, ParseResult};
-pub(crate) use ending::Assembled;
+pub(crate) use ending::{Assembled, SearchEnd};
 
 #[cfg(test)]
 mod tests;

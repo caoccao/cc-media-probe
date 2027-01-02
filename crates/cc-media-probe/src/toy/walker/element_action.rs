@@ -20,7 +20,6 @@
 //! element that the walk read before it, so bytes shaped like a title inside another element's body are never taken
 //! for one. Plain code; the traversal makes the reads.
 
-use super::constants::WALKED_PARTS;
 use super::cursor::{Action, Cursor, OpenList};
 use super::findings::FindingKind;
 use super::state::{Declaration, Walk};
@@ -94,7 +93,7 @@ impl Walk {
         Action::Moved
       }
       LIST_CODE => {
-        self.fall_short(room, &WALKED_PARTS, &Reason::exhausted(Limit::NestingDepth));
+        self.pass_over(room, &Reason::exhausted(Limit::NestingDepth));
         self.diagnose(room, element.position, FindingKind::NestingTooDeep, None);
         Action::Skip
       }
@@ -220,7 +219,8 @@ impl Walk {
   }
 
   /// Takes in the stream number of the packet at `element`, read as `filled`, and says whether the walk goes on. A
-  /// stream that no declaration names gives a diagnostic. The walk then offers the payload to its stream's header
+  /// stream that no declaration named before it gives a diagnostic, and the packet, which could hold the header of a
+  /// stream declared behind it, is lost to that stream. The walk then offers the payload to its stream's header
   /// assembler where the stream waits (`packets.rs`).
   pub(crate) fn take_packet(&mut self, room: &mut dyn Room, element: &Element, filled: Filled, number: u8) -> bool {
     if filled != Filled::Complete {
@@ -232,6 +232,7 @@ impl Walk {
       .get(usize::from(number))
       .is_none_or(|slot| *slot == Declaration::Undeclared)
     {
+      self.lost_packets.lose(number);
       self.diagnose(room, element.position, FindingKind::UndeclaredStream, None);
     }
     !self.ended

@@ -129,6 +129,15 @@ fn a_limit_that_ends_the_sample_ends_the_header_and_not_the_records_values() {
   );
   assert_eq!(budget.exhausted(), [Limit::WorkUnits]);
   assert!(mapped.unwrap().video.profile.is_some());
+  // Damage that kept the first sample from the walk cuts the header short too, and a track without a sample, or whose
+  // samples start no access unit, has its record (the review of plan revision 371).
+  let walk = H265Header::initial(SAMPLE);
+  let truncated = Reason::of_kind(ReasonKind::TruncatedInput);
+  let mut beside = |ending| combined(&header, &parsed, &record, Some((&walk, &ending)), &mut budget).0;
+  assert_eq!(beside(Assembled::Unreachable).status().reason(), Some(&truncated));
+  for packets in [false, true] {
+    assert_eq!(beside(Assembled::Absent { packets }), parsed, "{packets}");
+  }
   // The header storage ends a byte stream within a set that it holds.
   let bytes = stream(&units);
   let singles: Vec<&[u8]> = bytes.chunks(1).collect();

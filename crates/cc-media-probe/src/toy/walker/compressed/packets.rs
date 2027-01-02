@@ -23,9 +23,11 @@
 //! asked.
 //!
 //! A zlib stream that does not inflate, that the packet's end cuts, or that bytes follow, is damaged: the bytes inflated
-//! before the damage are the packet, which ends there, and the parser decides, so a unit cut there is malformed while
-//! a unit boundary lets the header go on in a later packet, with the warning `toy.bad_body` at the packet, as the
-//! maintainer chose at that task, as a `ZDCL` keeps the declarations inflated before a bad body. Output beyond the
+//! before the damage reach the parser, as a `ZDCL` keeps the declarations inflated before a bad body, with the warning
+//! `toy.bad_body` at the packet, as the maintainer chose at that task. The packet did not end there, so the parser is
+//! told of no end, and a unit that the damage cuts is no malformed one: what was read whole before it stands for the
+//! next packet, as the maintainer chose at the review of plan revision 372 for every format (plan section 7.4, "Framing
+//! mode"), over a packet that ends at the damage. Output beyond the
 //! decompressed output ends the stream's search with that limit named, and the inflater's buffers, which the stream
 //! requires, end it with the working memory named where they do not fit, partially parsed where its parser read a
 //! field, while the walk goes on (plan section 7.4, "Contention").
@@ -37,8 +39,13 @@
 //! The step that ends the zlib stream gives its output with the packet's end, which tells the parser the packet's
 //! length with its last bytes, as that review asked too; a damaged stream is a bad body there unless the bytes
 //! before the damage gave the stream its header.
+//!
+//! The bytes that the damage hides are lost to the stream only where its parser still wanted more of the packet: one
+//! that was done with it, as at a payload's kind byte, needed none of them, whether or not the inflate reached the
+//! damage in the step that gave that byte (the review of plan revision 371, which read a damaged packet of 202 bytes
+//! leave a header malformed that one of 404 bytes did not).
 
-use super::body::{Ending, Outlet, inflate};
+use super::body::{Ending, Outlet, StreamState, inflate};
 use crate::Limit;
 use crate::codecs::{Assembled, PIECE_LENGTH};
 use crate::completeness::Reason;
@@ -49,27 +56,33 @@ use crate::toy::walker::findings::FindingKind;
 use crate::toy::walker::packets::{Packet, assembler_at};
 use crate::toy::walker::state::Walk;
 
-/// The assembler of the stream that a compressed packet of the element at `offset` is offered to.
+/// The assembler of the stream that a compressed packet of the element at `offset` is offered to, and whether the
+/// stream still wants more of the packet after the output that it took.
 struct Offered {
   offset: u64,
   assembler: usize,
+  wants: bool,
 }
 
 impl Outlet for Offered {
-  /// Offers `output` to the stream's assembler, with the packet's end where it is the last, and ends the inflate as
-  /// taken once the stream wants no more of the packet, or, at the packet's end, once the bytes gave the stream its
-  /// header: otherwise the inflation says whether the zlib stream was damaged, which the inflate reached before the
-  /// stream's header.
-  fn take(&mut self, walk: &mut Walk, room: &mut dyn Room, output: &[u8], last: bool) -> Option<Ending> {
+  /// Offers `output` to the stream's assembler, with the packet's end where the zlib stream ended with it, and ends the
+  /// inflate as taken once the stream wants no more of the packet, or, where the zlib stream ended or broke, once the
+  /// bytes gave the stream its header: otherwise the inflation says whether the zlib stream was damaged, which the
+  /// inflate reached before the stream's header. Output before damage ends nothing, and the stream says whether it
+  /// wants the bytes that the damage hides.
+  fn take(&mut self, walk: &mut Walk, room: &mut dyn Room, output: &[u8], state: StreamState) -> Option<Ending> {
     let rooms = &mut Rooms::new(room, &mut walk.shortfalls);
-    let taken = assembler_at(&mut walk.assemblers, self.assembler).is_none_or(|assembler| {
-      let wants = assembler.offer(&mut walk.budget, rooms, output, last);
-      let found = matches!(
+    let Some(assembler) = assembler_at(&mut walk.assemblers, self.assembler) else {
+      return Some(Ending::Taken);
+    };
+    self.wants = assembler.offer(&mut walk.budget, rooms, output, state == StreamState::Whole);
+    let taken = match state {
+      StreamState::Open => !self.wants,
+      StreamState::Whole | StreamState::Damaged => matches!(
         assembler.ending(),
         Some(Assembled::Parsed(_) | Assembled::PartiallyParsedByDesign(_))
-      );
-      if last { found } else { !wants }
-    });
+      ),
+    };
     taken.then_some(Ending::Taken)
   }
 
@@ -99,10 +112,9 @@ impl Outlet for Offered {
 }
 
 /// Inflates the compressed `packet` of `element` into its stream's assembler, reading its payload into `input` a
-/// piece at a time (`inflate`), and says whether the walk goes on: once the inflater is released, the packet ends
-/// where its zlib stream ended or was damaged, for a stream that still wants it, since no step's output brought its
-/// end, the stream's search ends where the decompressed output left output, the walk records how the search ended,
-/// and then how the reads stopped.
+/// piece at a time (`inflate`), and says whether the walk goes on: once the inflater is released, damage to the zlib
+/// stream is that of the packet's stream where it still wanted more of the packet, the stream's search ends where the
+/// decompressed output left output, the walk records how the search ended, and then how the reads stopped.
 ///
 /// # Errors
 ///
@@ -117,25 +129,20 @@ pub(in crate::toy::walker) async fn packet<Source: InternalSource>(
   let mut outlet = Offered {
     offset: element.position,
     assembler: packet.assembler,
+    wants: true,
   };
   let range = (packet.start, packet.start.saturating_add(packet.length));
   let (ending, stop) = inflate(source, walk, range, input, &mut outlet).await;
   if ending == Some(Ending::BadBody) {
     walk.diagnose(source, outlet.offset, FindingKind::BadBody, None);
-  }
-  if let Some(assembler) = assembler_at(&mut walk.assemblers, packet.assembler) {
-    match ending {
-      Some(Ending::Finished | Ending::BadBody) => {
-        assembler.offer(
-          &mut walk.budget,
-          &mut Rooms::new(source, &mut walk.shortfalls),
-          &[],
-          true,
-        );
-      }
-      Some(Ending::Limited) => assembler.finish(&mut walk.budget, &Reason::exhausted(Limit::DecompressedOutput)),
-      Some(Ending::Taken) | None => {}
+    if outlet.wants {
+      walk.lost_packets.lose(packet.number);
     }
+  }
+  if ending == Some(Ending::Limited)
+    && let Some(assembler) = assembler_at(&mut walk.assemblers, packet.assembler)
+  {
+    assembler.finish(&mut walk.budget, &Reason::exhausted(Limit::DecompressedOutput));
   }
   let goes_on = walk.settle_header(source, Some(element.position), packet.stream, None);
   walk.stopped(source, element, stop, goes_on)

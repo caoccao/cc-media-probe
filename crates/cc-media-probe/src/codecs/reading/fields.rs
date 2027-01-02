@@ -214,9 +214,10 @@ pub(crate) trait Fields: Clone + Default + Eq {
     0
   }
 
-  /// The fields with which a new packet starts in packet mode, by default these (plan section 7.4, "Framing mode").
-  fn next_packet(&self) -> Self {
-    self.clone()
+  /// The fields with which a new packet starts in packet mode after these, by default the initial ones
+  /// (`HeaderParser::next_packet`).
+  fn next_packet(&self, format: Self::Format) -> Self {
+    Self::initial(format)
   }
 
   /// Can this delivery be decided without loading any of its bytes?
@@ -277,8 +278,8 @@ impl<Values: Fields> HeaderParser for Parser<Values> {
     continuation.held_examined()
   }
 
-  fn next_packet(continuation: &Values) -> Values {
-    continuation.next_packet()
+  fn next_packet(input: Self::Input, established: &Values) -> Values {
+    established.next_packet(input.1)
   }
 
   fn needs_only_length(continuation: &Values, available: usize) -> bool {

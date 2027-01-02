@@ -44,10 +44,10 @@ pub const TRUNCATED_ELEMENT_MESSAGE: &str = "the input ends inside this element"
 pub const DUPLICATE_STREAM_CODE: &str = "toy.duplicate_stream";
 /// The message of a second declaration of a stream number.
 pub const DUPLICATE_STREAM_MESSAGE: &str = "a second declaration of a stream number, ignored";
-/// The code of a packet of a stream that no declaration names.
+/// The code of a packet of a stream that no declaration ahead of it names.
 pub const UNDECLARED_STREAM_CODE: &str = "toy.undeclared_stream";
-/// The message of a packet of a stream that no declaration names.
-pub const UNDECLARED_STREAM_MESSAGE: &str = "a packet of a stream that no declaration names";
+/// The message of a packet of a stream that no declaration ahead of it names.
+pub const UNDECLARED_STREAM_MESSAGE: &str = "a packet of a stream that no declaration ahead of it names";
 /// The code of a companion whose identifier fails the rule.
 pub const INVALID_IDENTIFIER_CODE: &str = "toy.invalid_identifier";
 /// The message of a companion whose identifier fails the rule.

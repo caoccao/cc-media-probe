@@ -182,7 +182,28 @@ fn the_end_of_a_stream_inside_a_unit_is_never_malformed() {
   let after_payload = whole_stream(&[0, 1, 5, 1]);
   assert_eq!(after_payload.outcome, Outcome::NeedsMoreBytes { total: Some(2) });
   assert_eq!(after_payload.consumption, Consumption::Stream { finished_bytes: 3 });
-  assert_eq!(whole_stream(&[]).outcome, Outcome::NeedsMoreBytes { total: None });
+}
+
+#[test]
+fn a_packet_or_a_stream_that_ends_at_a_boundary_ahead_of_any_setup_has_no_header() {
+  let empty = whole_packet(&[]);
+  assert_eq!(
+    (empty.outcome, empty.consumption),
+    (Outcome::NoHeaderPresent, PACKET_FINISHED)
+  );
+  assert_eq!(whole_stream(&[]).outcome, Outcome::NoHeaderPresent);
+  let payload = whole_stream(&[0, 2, 5, 5]);
+  assert_eq!(payload.outcome, Outcome::NoHeaderPresent);
+  assert_eq!(payload.consumption, Consumption::Stream { finished_bytes: 4 });
+  // While more of the stream can come, the same bytes leave the parser waiting.
+  let waiting = parse(
+    STREAM,
+    Context::default(),
+    &[0, 2, 5, 5],
+    Continuation::default(),
+    false,
+  );
+  assert_eq!(waiting.outcome, Outcome::NeedsMoreBytes { total: None });
 }
 
 #[test]

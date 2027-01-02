@@ -65,7 +65,9 @@ fn audio_header(
   match ending {
     Assembled::Parsed(header) => fields(header, true, budget),
     Assembled::PartiallyParsedByDesign(()) | Assembled::Ended { .. } => fields(established, false, budget),
-    Assembled::Malformed => Ok((AudioHeader::default(), Vec::new())),
+    Assembled::Malformed | Assembled::Absent { .. } | Assembled::Unreachable => {
+      Ok((AudioHeader::default(), Vec::new()))
+    }
     Assembled::UnsupportedVersion => Ok((
       AudioHeader::default(),
       vec![CodecFinding::ConfigurationVersionUnsupported],

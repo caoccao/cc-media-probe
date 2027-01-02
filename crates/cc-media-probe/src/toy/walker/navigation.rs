@@ -59,7 +59,7 @@ impl Walk {
   /// Records that the walk's structure was damaged where `offset` starts, so that every part that it finds may lack
   /// what the skipped bytes held.
   pub(crate) fn damaged(&mut self, room: &mut dyn Room, offset: u64, kind: FindingKind) {
-    self.fall_short(room, &WALKED_PARTS, &Reason::of_kind(ReasonKind::DamagedStructure));
+    self.pass_over(room, &Reason::of_kind(ReasonKind::DamagedStructure));
     self.diagnose(room, offset, kind, None);
   }
 

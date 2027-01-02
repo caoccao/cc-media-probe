@@ -161,12 +161,6 @@ impl Fields for H266Header {
     false
   }
 
-  /// A packet's walk starts afresh from its first byte, whatever the last packet left, since units are never
-  /// concatenated across packets.
-  fn next_packet(&self) -> Self {
-    self.format.map_or_else(|| self.clone(), Self::initial)
-  }
-
   fn read(&mut self, format: Format, record: &mut Record<'_>) -> Result<(), Stop> {
     (self.format, self.stage) = (Some(format), Stage::Between);
     self.resume = record.resume_offset();

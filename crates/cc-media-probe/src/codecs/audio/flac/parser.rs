@@ -69,6 +69,12 @@ impl HeaderParser for FlacCodec {
     input.framing
   }
 
+  /// An Ogg packet holds one metadata block (RFC 9639 section 10.1), so a streaminfo read whole stands for the next.
+  fn next_packet(_input: Input, established: &Continuation) -> Continuation {
+    let checksum = established.values.md5_checksum;
+    checksum.map_or_else(Continuation::default, |_| *established)
+  }
+
   fn parse(input: Input, context: Context, bytes: &[u8], continuation: Continuation, ended: bool) -> ParseResult {
     parse(input, context, bytes, continuation, ended)
   }
