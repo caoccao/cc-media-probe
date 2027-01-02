@@ -101,12 +101,10 @@ impl MpegAudioValues {
 }
 
 pub(super) fn shape(values: &MpegAudioValues) -> Shape {
-  let configuration = AudioSpecificConfigurationValues {
-    audio_object_type: values.audio_object_type,
-    sampling_frequency_index: values.sampling_frequency_index,
-    sampling_frequency: values.sampling_frequency,
-    channel_configuration: values.channel_configuration,
-  };
+  if !super::form::fits(values) {
+    return Shape::Invalid;
+  }
+  let configuration = super::form::configuration(values);
   if configuration != AudioSpecificConfigurationValues::default() {
     let only = MpegAudioValues {
       audio_object_type: values.audio_object_type,
@@ -123,14 +121,7 @@ pub(super) fn shape(values: &MpegAudioValues) -> Shape {
       shape => shape,
     };
   }
-  if !Shape::fits_width(values.version, VERSION_BITS)
-    || !Shape::fits_width(values.layer, LAYER_BITS)
-    || !Shape::fits_width(values.bit_rate_index, RATE_BITS)
-    || !Shape::fits_width(values.sampling_rate_index, SAMPLE_RATE_BITS)
-    || !Shape::fits_width(values.channel_mode, MODE_BITS)
-    || !Shape::fits_width(values.mode_extension, MODE_BITS)
-    || !Shape::fits_width(values.emphasis, MODE_BITS)
-    || values.frame_bit_rate != values.rate()
+  if values.frame_bit_rate != values.rate()
     || values.samples_per_frame != values.samples()
     || values.frame_length != values.length()
   {

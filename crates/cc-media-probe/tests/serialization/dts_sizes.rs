@@ -14,14 +14,14 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-//! DTS details, JSON guide section 8.6: the fields at which the reader stops an extension substream's header, each
-//! field that makes more bits due than the header or its descriptor holds, kept last (the second review of plan Phase
-//! 4, task 5, part 5c).
+//! DTS details, `consistency-check.md` section 8.6: the fields at which the parser stops an extension substream's
+//! header, each field that makes more bits due than the header or its descriptor holds, kept last (the second review of
+//! plan Phase 4, task 5, part 5c).
 
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
-use crate::dts::{asset, core, malformed, master, presentation, reads};
+use crate::dts::{asset, core, gives, malformed, master, presentation};
 use crate::fixtures::{with, without};
 use crate::stream_records::codec_header;
 
@@ -65,7 +65,7 @@ fn dts_header_sizes_hold_the_least_of_their_fields() {
   for (long, short, enough) in [(false, 15, 16), (true, 17, 18)] {
     round_trip(&codec_header("dts", &malformed(), &head(long, short)));
     let sized = with(head(long, short), "extension_substream_size_minus_one", json!(63));
-    assert!(!reads(&malformed(), &sized), "{long}");
+    assert!(!gives(&malformed(), &sized), "{long}");
     round_trip(&codec_header("dts", &truncated(), &head(long, enough)));
   }
   // A set `bStaticFieldsPresent` makes the static fields' least due, which a header of 21 bytes cannot hold.
@@ -80,7 +80,7 @@ fn dts_header_sizes_hold_the_least_of_their_fields() {
   };
   round_trip(&codec_header("dts", &malformed(), &flagged(true)));
   round_trip(&codec_header("dts", &truncated(), &flagged(false)));
-  assert!(!reads(
+  assert!(!gives(
     &malformed(),
     &with(flagged(true), "reference_clock_code", json!(2))
   ));
@@ -120,9 +120,9 @@ fn dts_static_fields_hold_what_they_make_due() {
     (mixing, ("assets", json!([{"data_size_minus_one": 3}]))),
   ] {
     round_trip(&codec_header("dts", &malformed(), &stopped));
-    assert!(!reads(&truncated(), &stopped), "{stopped}");
+    assert!(!gives(&truncated(), &stopped), "{stopped}");
     assert!(
-      !reads(&malformed(), &with(stopped.clone(), after.0, after.1)),
+      !gives(&malformed(), &with(stopped.clone(), after.0, after.1)),
       "{stopped}"
     );
   }
@@ -148,10 +148,10 @@ fn dts_descriptors_hold_their_navigation_data() {
   });
   for stopped in [bit_rate, auxiliary] {
     let complete = with(master(), "assets", json!([stopped.clone()]));
-    assert!(!reads(&parsed(), &complete), "{stopped}");
+    assert!(!gives(&parsed(), &complete), "{stopped}");
     let cut = with(complete, "presentations", masks.clone());
     round_trip(&codec_header("dts", &malformed(), &cut));
-    assert!(!reads(&truncated(), &cut), "{stopped}");
+    assert!(!gives(&truncated(), &cut), "{stopped}");
   }
   let lossless = |declared: u16| {
     json!({
@@ -172,7 +172,7 @@ fn dts_descriptors_hold_their_navigation_data() {
     ],
   );
   round_trip(&codec_header("dts", &parsed(), &bare));
-  assert!(!reads(&parsed(), &with(bare, "assets", json!([lossless(5)]))));
+  assert!(!gives(&parsed(), &with(bare, "assets", json!([lossless(5)]))));
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn dts_coding_components_take_a_byte_of_their_asset_each() {
       ("extension_substream_size_minus_one", json!(31)),
     ],
   );
-  assert!(!reads(
+  assert!(!gives(
     &parsed(),
     &with(header.clone(), "assets", json!([shared.clone()]))
   ));
@@ -231,17 +231,17 @@ fn dts_headers_hold_whole_descriptors_and_the_core_indices() {
     ],
   );
   round_trip(&codec_header("dts", &malformed(), &two));
-  assert!(!reads(&truncated(), &two));
+  assert!(!gives(&truncated(), &two));
   let read = with(two, "assets", json!([asset(), {"data_size_minus_one": 3}]));
-  assert!(!reads(&malformed(), &read));
+  assert!(!gives(&malformed(), &read));
   // A set `bBcCorePresent` makes its indices due: the master fixture of index 1, whose `nuActiveExSSMask` takes a bit
   // more, leaves them no room.
   let indexed = with(master(), "extension_substream_index", json!("1"));
-  assert!(!reads(&parsed(), &indexed));
+  assert!(!gives(&parsed(), &indexed));
   let flagged = without(without(presentation(), "core_substream_index"), "core_asset_index");
   let flagged = with(indexed, "presentations", json!([flagged]));
   round_trip(&codec_header("dts", &malformed(), &flagged));
-  assert!(!reads(&truncated(), &flagged));
+  assert!(!gives(&truncated(), &flagged));
 }
 
 #[test]
@@ -269,7 +269,7 @@ fn dts_mixing_makes_a_bit_due_at_the_one_to_one_flag() {
     "maximum_sample_rate": 12, "channel_count_minus_one": 1, "one_to_one": true
   });
   round_trip(&codec_header("dts", &malformed(), &header(two.clone())));
-  assert!(!reads(&truncated(), &header(two)));
+  assert!(!gives(&truncated(), &header(two)));
   let eight = json!({
     "data_size_minus_one": 3, "descriptor_size_minus_one": 7, "index": "0", "bit_resolution_minus_one": 23,
     "maximum_sample_rate": 12, "channel_count_minus_one": 7, "one_to_one": true, "embedded_stereo": false,
@@ -283,11 +283,11 @@ fn dts_mixing_makes_a_bit_due_at_the_one_to_one_flag() {
       ("speaker_activity_mask", json!(15)),
     ],
   );
-  assert!(!reads(&malformed(), &header(coded)));
+  assert!(!gives(&malformed(), &header(coded)));
 }
 
 #[test]
-fn dts_an_asset_alone_takes_the_size_width_that_its_data_needs() {
+fn dts_an_asset_takes_the_size_width_that_its_data_needs() {
   // An asset that no header of 16-bit sizes can hold with its data shows that its header's sizes take 20, so its
   // descriptor holds the lossless component's size at that width alone as in its header: a descriptor of coding mode 1
   // and 5 bytes holds the 38 bits that 16-bit sizes give it and not the 42 of 20-bit sizes (the fourth review of plan
@@ -330,17 +330,13 @@ fn dts_an_asset_alone_takes_the_size_width_that_its_data_needs() {
   ];
   for (data, declared, holds) in cases {
     let asset = lossless(data, declared);
-    assert_eq!(
-      serde_json::from_value::<DtsAsset>(asset.clone()).is_ok(),
-      holds,
-      "{data} {declared}"
-    );
+    assert!(serde_json::from_value::<DtsAsset>(asset.clone()).is_ok());
     if data > 65_517 {
-      assert_eq!(reads(&parsed(), &nested(asset, true, 20)), holds, "{data} {declared}");
+      assert_eq!(gives(&parsed(), &nested(asset, true, 20)), holds, "{data} {declared}");
     }
   }
   // The least header of 16-bit sizes, of 18 bytes, holds the asset of 65,518 bytes in a substream of 65,536; one of 17
   // bytes cannot hold its fields.
-  assert!(reads(&parsed(), &nested(lossless(65_517, 4), false, 17)));
-  assert!(!reads(&parsed(), &nested(lossless(65_517, 4), false, 16)));
+  assert!(gives(&parsed(), &nested(lossless(65_517, 4), false, 17)));
+  assert!(!gives(&parsed(), &nested(lossless(65_517, 4), false, 16)));
 }

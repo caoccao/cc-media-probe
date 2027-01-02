@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! ProRes details, JSON guide section 8.10.
+//! ProRes details, JSON guide and `consistency-check.md` section 8.10.
 
 use serde_json::{Value, json};
 
@@ -35,8 +35,14 @@ fn frame() -> Value {
   })
 }
 
+/// Whether the reader takes these details beside that header state.
 fn reads(status: &Value, members: &Value) -> bool {
   reads_stream(&header("prores", status, members))
+}
+
+/// Whether a probe of this version gives them, which the reader has to take.
+fn gives(status: &Value, members: &Value) -> bool {
+  gives_stream(&header("prores", status, members))
 }
 
 /// The fields of `frame()` in the order of the reader, each byte's together.
@@ -81,7 +87,7 @@ fn a_frame_and_a_block_read_whole() {
   }
   // The fields of one byte come together.
   for field in ["interlace_mode", "frame_rate_code", "load_chroma_quantization_matrix"] {
-    assert!(!reads(&truncated(), &without(frame(), field)), "{field}");
+    assert!(!gives(&truncated(), &without(frame(), field)), "{field}");
   }
 }
 
@@ -90,31 +96,31 @@ fn a_cut_keeps_a_prefix_and_parsed_needs_every_field() {
   for count in [1, 2, 3, 6, 11] {
     let prefix = through(count);
     round_trip(&header("prores", &truncated(), &prefix));
-    assert!(!reads(&parsed(), &prefix), "{count}");
+    assert!(!gives(&parsed(), &prefix), "{count}");
   }
-  assert!(!reads(&truncated(), &without(frame(), "horizontal_size")));
+  assert!(!gives(&truncated(), &without(frame(), "horizontal_size")));
 }
 
 #[test]
 fn malformed_sizes_end_the_fields_where_they_show() {
   let short = json!({ "frame_size": 11 });
   round_trip(&header("prores", &malformed(), &short));
-  assert!(!reads(&malformed(), &with(through(2), "frame_size", json!(11))));
+  assert!(!gives(&malformed(), &with(through(2), "frame_size", json!(11))));
   for size in [3, 29] {
     let stopped = with(through(2), "frame_header_size", json!(size));
     round_trip(&header("prores", &malformed(), &stopped));
     assert!(
-      !reads(&malformed(), &with(through(3), "frame_header_size", json!(size))),
+      !gives(&malformed(), &with(through(3), "frame_header_size", json!(size))),
       "{size}"
     );
   }
   let stopped = with(through(3), "frame_header_size", json!(19));
   round_trip(&header("prores", &malformed(), &stopped));
-  assert!(!reads(&malformed(), &with(through(4), "frame_header_size", json!(19))));
+  assert!(!gives(&malformed(), &with(through(4), "frame_header_size", json!(19))));
   // A header too short for the matrices that its flags load.
   let loaded = with(frame(), "load_luma_quantization_matrix", json!(true));
   round_trip(&header("prores", &malformed(), &loaded));
-  assert!(!reads(&parsed(), &loaded));
+  assert!(!gives(&parsed(), &loaded));
   let room = with(with(loaded, "frame_header_size", json!(84)), "frame_size", json!(100));
   round_trip(&header("prores", &parsed(), &room));
 }
@@ -128,8 +134,8 @@ fn a_later_version_keeps_the_fields_through_it() {
     &unsupported(),
     &with(later.clone(), "frame_header_size", json!(4)),
   ));
-  assert!(!reads(&unsupported(), &with(frame(), "bitstream_version", json!(2))));
-  assert!(!reads(&unsupported(), &frame()));
+  assert!(!gives(&unsupported(), &with(frame(), "bitstream_version", json!(2))));
+  assert!(!gives(&unsupported(), &frame()));
 }
 
 #[test]

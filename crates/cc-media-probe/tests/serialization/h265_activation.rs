@@ -16,13 +16,13 @@
 */
 
 //! The first picture's activation, the primary sequence parameter set and the slices passed over in the H.265 details
-//! (`json-output.md` section 8.12; `api.md` section 11.6; plan Phase 4, task 9, part 9b).
+//! (`json-output.md` and `consistency-check.md` section 8.12; `api.md` section 11.6; plan Phase 4, task 9, part 9b).
 
 use cc_media_probe::details::H265ActivationDetails;
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
-use crate::h265::{array, header, joined, picture, reads, record, sequence, video, whole};
+use crate::h265::{array, gives, header, joined, picture, reads, record, sequence, video, whole};
 use crate::vp::{malformed, without};
 
 /// The activation of a slice that names picture parameter set `identifier`.
@@ -31,7 +31,7 @@ fn naming(identifier: &str) -> Value {
 }
 
 /// `set` as the stream's own data gave it.
-fn own(set: Value) -> Value {
+pub(super) fn own(set: Value) -> Value {
   joined(set, &json!({ "origin": "sample" }))
 }
 
@@ -41,7 +41,7 @@ fn identified(set: Value, member: &str, identifier: &str) -> Value {
 }
 
 /// The details of a byte stream of one set of each kind whose walk reached its first slice, which established its set.
-fn walked() -> Value {
+pub(super) fn walked() -> Value {
   json!({
     "video_parameter_sets": [own(video())], "sequence_parameter_sets": [own(sequence())],
     "picture_parameter_sets": [own(picture())], "activation": { "picture_parameter_set_identifier": "0" },
@@ -65,8 +65,8 @@ fn a_walk_that_reached_its_first_slice_gives_its_activation() {
     "content_light_level": { "maximum_content_light_level": 1000, "maximum_picture_average_light_level": 400 }
   });
   for members in [stopped, light, json!({ "slices_passed_over": 3 })] {
-    assert!(reads(&truncated(), &members), "{members}");
-    assert!(!reads(&parsed(), &members), "{members}");
+    assert!(gives(&truncated(), &members), "{members}");
+    assert!(!gives(&parsed(), &members), "{members}");
   }
 }
 
@@ -83,7 +83,7 @@ fn the_activation_beside_a_record_is_header_work() {
   // The sets of a sample show its walk, which must reach a slice.
   let mut sampled = record_alone;
   sampled["sequence_parameter_sets"] = json!([sequence(), own(sequence())]);
-  assert!(reads(&truncated(), &sampled) && !reads(&parsed(), &sampled));
+  assert!(gives(&truncated(), &sampled) && !gives(&parsed(), &sampled));
   let mut both = activated.clone();
   both["sequence_parameter_sets"] = sampled["sequence_parameter_sets"].clone();
   both["primary_sequence_parameter_set"] = json!(1);
@@ -91,11 +91,11 @@ fn the_activation_beside_a_record_is_header_work() {
   // No activation follows a record that was not read whole.
   let mut cut = activated.clone();
   cut["configuration_record"]["number_of_arrays"] = json!(4);
-  assert!(!reads(&truncated(), &cut) && !reads(&malformed(), &cut));
+  assert!(!gives(&truncated(), &cut) && !gives(&malformed(), &cut));
   let bare = json!({
     "configuration_record": record(), "activation": { "picture_parameter_set_identifier": "0" }
   });
-  assert!(!reads(&truncated(), &bare));
+  assert!(!gives(&truncated(), &bare));
 }
 
 #[test]
@@ -106,8 +106,8 @@ fn what_a_record_cannot_have_given_shows_a_walk() {
     "maximum_display_mastering_luminance": 0, "minimum_display_mastering_luminance": 0
   });
   let stopped = |details: &Value| {
-    assert!(reads(&truncated(), details) && !reads(&parsed(), details), "{details}");
-    assert!(reads(&malformed(), &joined(details.clone(), &naming("9"))), "{details}");
+    assert!(gives(&truncated(), details) && !gives(&parsed(), details), "{details}");
+    assert!(gives(&malformed(), &joined(details.clone(), &naming("9"))), "{details}");
   };
   // The review's case, a message beside a record of no array, and beside one without a SEI NAL unit.
   let bare = json!({ "configuration_record": joined(record(), &json!({ "number_of_arrays": 0 })) });
@@ -121,7 +121,7 @@ fn what_a_record_cannot_have_given_shows_a_walk() {
         "configuration_arrays": [array(39, count)], name: value
       })
     };
-    assert!(reads(&parsed(), &arrays(1)));
+    assert!(gives(&parsed(), &arrays(1)));
     stopped(&arrays(0));
   }
   // More sets kept and omitted than the units of their type
@@ -139,7 +139,7 @@ fn what_a_record_cannot_have_given_shows_a_walk() {
     };
     let kept = u16::try_from(most).unwrap();
     let [one_more, two_more] = [1, 2].map(|more: u16| kept.checked_add(more).unwrap());
-    assert!(reads(&parsed(), &of(two_more)), "{name}");
+    assert!(gives(&parsed(), &of(two_more)), "{name}");
     for units in [kept, one_more] {
       stopped(&of(units));
     }
@@ -148,7 +148,7 @@ fn what_a_record_cannot_have_given_shows_a_walk() {
 
 #[test]
 fn an_activation_without_a_primary_set_shows_why() {
-  let states = |details: &Value| [parsed(), malformed(), truncated()].map(|status| reads(&status, details));
+  let states = |details: &Value| [parsed(), malformed(), truncated()].map(|status| gives(&status, details));
   let identified = |set: Value, name: &str| identified(set, "sequence_parameter_set_identifier", name);
   let record = |named: &str| {
     let mut details = whole(&sequence());
@@ -188,7 +188,7 @@ fn an_activation_without_a_primary_set_shows_why() {
   let newer = json!({ "configuration_record": { "configuration_version": 2 } });
   for identifier in ["0", "9"] {
     let details = joined(joined(own_sets.clone(), &newer), &naming(identifier));
-    assert!(reads(&parsed(), &details), "{identifier}");
+    assert!(gives(&parsed(), &details), "{identifier}");
   }
 }
 
@@ -201,21 +201,23 @@ fn the_primary_set_is_the_last_that_the_slice_names() {
       &json!({ "sequence_parameter_sets": sets, "primary_sequence_parameter_set": primary }),
     )
   };
-  assert!(reads(&parsed(), &two("0", "1", 0)));
-  assert!(reads(&parsed(), &two("0", "0", 1)));
-  for refused in [two("0", "1", 1), two("0", "0", 0), two("1", "2", 0), two("0", "1", 2)] {
-    assert!(!reads(&parsed(), &refused), "{refused}");
+  assert!(gives(&parsed(), &two("0", "1", 0)));
+  assert!(gives(&parsed(), &two("0", "0", 1)));
+  for refused in [two("0", "1", 1), two("0", "0", 0), two("1", "2", 0)] {
+    assert!(!gives(&parsed(), &refused), "{refused}");
   }
+  // An index beyond the list names no set, which the reader refuses.
+  assert!(!reads(&parsed(), &two("0", "1", 2)));
   // The last picture parameter set of the slice's identifier names it, and the list holds one.
   let pictures = |names: [&str; 2]| {
     let sets = names.map(|name| own(identified(picture(), "sequence_parameter_set_identifier", name)));
     joined(two("0", "1", 1), &json!({ "picture_parameter_sets": sets }))
   };
-  assert!(reads(&parsed(), &pictures(["0", "1"])) && !reads(&parsed(), &pictures(["1", "0"])));
+  assert!(gives(&parsed(), &pictures(["0", "1"])) && !gives(&parsed(), &pictures(["1", "0"])));
   let mut unnamed = walked();
   unnamed["picture_parameter_sets"] = json!([]);
-  assert!(!reads(&parsed(), &unnamed));
-  assert!(!reads(&truncated(), &without(walked(), "activation")));
+  assert!(!gives(&parsed(), &unnamed));
+  assert!(!gives(&truncated(), &without(walked(), "activation")));
 }
 
 #[test]
@@ -225,21 +227,21 @@ fn every_set_before_the_slice_is_whole() {
   });
   let mut details = walked();
   details["sequence_parameter_sets"] = json!([own(sequence()), cut]);
-  assert!(!reads(&parsed(), &details) && !reads(&malformed(), &details));
+  assert!(!gives(&parsed(), &details) && !gives(&malformed(), &details));
   let stopped = without(without(details, "activation"), "primary_sequence_parameter_set");
-  assert!(reads(&truncated(), &stopped));
+  assert!(gives(&truncated(), &stopped));
 }
 
 #[test]
 fn slices_are_passed_over_by_a_byte_stream_before_its_first_sequence_set() {
   let passed = |count: u32| json!({ "slices_passed_over": count });
   round_trip(&header("h265", &parsed(), &joined(walked(), &passed(2))));
-  assert!(!reads(&parsed(), &joined(walked(), &passed(0))));
+  assert!(!gives(&parsed(), &joined(walked(), &passed(0))));
   // Beside a record, and beside an activation without a sequence parameter set, no byte stream passes any over.
-  assert!(!reads(&truncated(), &joined(whole(&sequence()), &passed(2))));
+  assert!(!gives(&truncated(), &joined(whole(&sequence()), &passed(2))));
   let mut without_set = without(walked(), "primary_sequence_parameter_set");
   without_set["sequence_parameter_sets"] = json!([]);
-  assert!(reads(&parsed(), &without_set) && !reads(&parsed(), &joined(without_set, &passed(2))));
+  assert!(gives(&parsed(), &without_set) && !gives(&parsed(), &joined(without_set, &passed(2))));
 }
 
 #[test]

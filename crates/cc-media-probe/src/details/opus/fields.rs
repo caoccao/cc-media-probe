@@ -18,7 +18,7 @@
 //! The stored fields of an Opus identification header (RFC 7845 section 5.1 and RFC 8486 sections 3 and 5) or `dOps`
 //! (ISO binding section 4.3.2). Each completed field survives truncation.
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::details::Shape;
 use crate::details::header::header_details;
 
@@ -67,7 +67,7 @@ header_details! {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl OpusValues {
   /// RFC 8486 sections 5.2 and 6. Only the identification header has an unknown table syntax.
   pub(crate) fn unknown_family(&self) -> bool {
@@ -80,68 +80,9 @@ impl OpusValues {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl OpusDetails {
   fn shape(&self) -> Shape {
-    use super::constants::{FIRST_INCOMPATIBLE, MATRIX};
-    let identification = self.version();
-    let configuration = self.configuration_version();
-    if identification.is_some() && configuration.is_some() {
-      return Shape::Invalid;
-    }
-    if identification.is_some_and(|version| version >= FIRST_INCOMPATIBLE)
-      || configuration.is_some_and(|version| version != 0)
-    {
-      let only = OpusValues {
-        version: identification,
-        configuration_version: configuration,
-        ..OpusValues::default()
-      };
-      return Shape::Future {
-        stopped: self.kept.values == only && self.channel_mapping().is_none(),
-      };
-    }
-    let base = Shape::sequence(&[
-      identification.or(configuration).is_some(),
-      self.output_channel_count().is_some(),
-      self.pre_skip().is_some(),
-      self.input_sample_rate().is_some(),
-      self.output_gain().is_some(),
-      self.channel_mapping_family().is_some(),
-    ]);
-    let rows = self.demixing_matrix_rows();
-    let columns = self.demixing_matrix_columns();
-    let mapping = self.channel_mapping();
-    let unknown = self.kept.values.unknown_family();
-    let matrix = identification.is_some() && self.channel_mapping_family() == Some(MATRIX);
-    let extent = self
-      .stream_count()
-      .zip(self.coupled_count())
-      .map(|(streams, coupled)| u16::from(streams).saturating_add(u16::from(coupled)));
-    if rows.is_some() != columns.is_some()
-      || (rows.is_some()
-        && ((!matrix && !unknown) || mapping.is_some() || rows != self.output_channel_count() || columns != extent))
-      || mapping.is_some_and(|bytes| {
-        bytes.is_empty() || matrix || Some(bytes.len()) != self.output_channel_count().map(usize::from)
-      })
-    {
-      return Shape::Invalid;
-    }
-    let table = Shape::sequence(&[
-      self.stream_count().is_some(),
-      self.coupled_count().is_some(),
-      rows.is_some()
-        || mapping.is_some()
-        || (!matrix && self.output_channel_count() == Some(0) && self.coupled_count().is_some()),
-    ]);
-    if base != Shape::Complete || self.channel_mapping_family() == Some(0) {
-      return if table == Shape::Empty { base } else { Shape::Invalid };
-    }
-    // RFC 8486 section 5.1 allows custom tables. A newer writer may give both counts
-    // without either known representation. Check any map or dimensions above.
-    if unknown && (table == Shape::Empty || extent.is_some()) {
-      return Shape::Complete;
-    }
-    if table == Shape::Empty { Shape::Prefix } else { table }
+    super::validation::shape(&self.kept.values, self.channel_mapping())
   }
 }

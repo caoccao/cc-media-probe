@@ -25,7 +25,7 @@ pub(crate) const SAMPLE_NAME: &str = "sample";
 /// The serialized name of `H264ParameterSetOrigin::ParameterSetTrack`.
 pub(crate) const PARAMETER_SET_TRACK_NAME: &str = "parameter_set_track";
 /// The sets of each kind that the walk of a stream's own data keeps (the maintainer's choice at plan Phase 4, task 8).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const MOST_KEPT_SETS: usize = 32;
 /// The sequence parameter set identifiers, 0 to 31 (ITU-T H.264, section 7.4.2.1.1).
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -33,25 +33,25 @@ pub(crate) const SEQUENCE_IDENTIFIERS: u32 = 32;
 /// The most coded picture buffers that an HRD describes: `cpb_cnt_minus1` + 1, at most 32 (ITU-T H.264, section E.2.2).
 pub(crate) const MOST_BUFFERS: usize = 32;
 
-/// The message of a sequence parameter set whose fields no reader gives together.
+/// The message of a sequence parameter set with a field that its syntax element does not hold.
 #[cfg(feature = "serde")]
-pub(crate) const SEQUENCE_MESSAGE: &str = "the fields of an H.264 sequence parameter set do not follow its syntax";
-/// The message of a picture parameter set whose fields no reader gives together.
+pub(crate) const SEQUENCE_MESSAGE: &str = "a field of an H.264 sequence parameter set does not fit its syntax element";
+/// The message of a picture parameter set with a field that its syntax element does not hold.
 #[cfg(feature = "serde")]
-pub(crate) const PICTURE_MESSAGE: &str = "the fields of an H.264 picture parameter set do not follow its syntax";
-/// The message of an activation that names no set, or whose identifiers no Exp-Golomb code gives.
+pub(crate) const PICTURE_MESSAGE: &str = "a field of an H.264 picture parameter set does not fit its syntax element";
+/// The message of an activation whose identifiers no Exp-Golomb code gives.
 #[cfg(feature = "serde")]
-pub(crate) const ACTIVATION_MESSAGE: &str =
-  "an H.264 activation names no set, or its identifiers do not follow their syntax";
-/// The message of a configuration record whose fields no reader gives together.
+pub(crate) const ACTIVATION_MESSAGE: &str = "an identifier of an H.264 activation does not fit its syntax element";
+/// The message of a configuration record with a field that its syntax element does not hold.
 #[cfg(feature = "serde")]
-pub(crate) const CONFIGURATION_MESSAGE: &str = "the fields of an H.264 configuration record do not follow its syntax";
+pub(crate) const CONFIGURATION_MESSAGE: &str =
+  "a field of an H.264 configuration record does not fit its syntax element";
 
 /// The bits of `nal_ref_idc` (section 7.3.1).
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const REFERENCE_INDICATION_BITS: u32 = 2;
 /// The bits of the six constraint set flags and `reserved_zero_2bits` together (section 7.3.2.1.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const CONSTRAINT_BITS: u32 = 8;
 /// The bits of `reserved_zero_2bits`, the low bits of the constraint byte, which the constraint set flags leave clear.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
@@ -66,20 +66,20 @@ pub(crate) const DELAY_LENGTH_BITS: u32 = 5;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const BIPREDICTION_BITS: u32 = 2;
 /// The largest `cpb_cnt_minus1`, 31 (section E.2.2).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const LARGEST_BUFFER_COUNT_MINUS_ONE: u32 = 31;
 /// The fewest bits of a present scaling list: `delta_scale` of −8, which ends it at once, a code of 9 bits, rather
 /// than 16 or 64 values of 0 (section 7.3.2.1.1.1, Table 9-3).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FEWEST_SCALING_LIST_BITS: u64 = 9;
 /// The profiles whose `seq_parameter_set_data()` reads `chroma_format_idc` and the fields after it (section 7.3.2.1.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const CHROMA_PROFILES: [u8; 13] = [100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135];
 /// `chroma_format_idc` 3, 4:4:4, which reads `separate_colour_plane_flag` and twelve sequence scaling lists.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FOUR_FOUR_FOUR: u32 = 3;
 /// The sequence scaling lists of a set other than 4:4:4 (section 7.3.2.1.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const SEQUENCE_LISTS: u32 = 8;
 /// The sequence scaling lists of a 4:4:4 set.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
@@ -89,38 +89,38 @@ pub(crate) const SEQUENCE_LISTS_FOUR_FOUR_FOUR: u32 = 12;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const PICTURE_LISTS: u32 = 6;
 /// The 8 by 8 picture scaling lists of a set other than 4:4:4.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const EIGHT_BY_EIGHT_LISTS: u32 = 2;
 /// The 8 by 8 picture scaling lists of a 4:4:4 set.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const EIGHT_BY_EIGHT_LISTS_FOUR_FOUR_FOUR: u32 = 6;
 /// `pic_order_cnt_type` 0, which reads `log2_max_pic_order_cnt_lsb_minus4`.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const ORDER_COUNT_LEAST_SIGNIFICANT_BITS: u32 = 0;
 /// `pic_order_cnt_type` 1, which reads the offsets of the picture order count cycle.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const ORDER_COUNT_CYCLE: u32 = 1;
 /// `slice_group_map_type` 0, which reads `run_length_minus1` of each slice group (section 7.3.2.2).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const RUN_LENGTH_MAP: u32 = 0;
 /// `slice_group_map_type` 2, which reads `top_left` and `bottom_right` of each slice group but the last.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const RECTANGLE_MAP: u32 = 2;
 /// The corners that `slice_group_map_type` 2 reads of each slice group but the last, `top_left` and `bottom_right`.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const RECTANGLE_CORNERS: u64 = 2;
 /// The `slice_group_map_type` values 3 to 5, which read `slice_group_change_direction_flag` and the change rate.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const CHANGING_MAPS: std::ops::RangeInclusive<u32> = 3..=5;
 /// `slice_group_map_type` 6, which reads `pic_size_in_map_units_minus1` and each map unit's `slice_group_id`.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const EXPLICIT_MAP: u32 = 6;
 
 /// `configurationVersion` 1, the record's one version (`iso-iec-14496-15.md` section 2).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const RECORD_VERSION: u8 = 1;
 /// The profiles whose record the public notes give the High-profile extension (`iso-iec-14496-15.md` section 2).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const EXTENSION_PROFILES: [u8; 4] = [100, 110, 122, 144];
 /// The bits of the reserved run before `lengthSizeMinusOne` and before `chroma_format`.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]

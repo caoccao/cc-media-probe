@@ -36,5 +36,5 @@ origin_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) sequence_parameter_set_identifier: Option<Decimal<u32>>,
   }
-  check = super::super::validation::check_picture;
+  check = super::super::form::check_picture;
 }

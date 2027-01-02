@@ -145,13 +145,13 @@ impl Av1CodecConfigurationDetails {
   }
 
   /// The fields of `record`, where one was read, which the rules of the details read.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn values_of(record: Option<&Self>) -> Option<&Av1CodecConfigurationValues> {
     record.map(|record| &record.values)
   }
 }
 
-/// The record writes the form of its fields (`json-output.md` section 8.8).
+/// The record writes the form of its fields (`json-output.md` section 8.9).
 #[cfg(feature = "serde")]
 impl serde::Serialize for Av1CodecConfigurationDetails {
   fn serialize<Output: serde::Serializer>(&self, serializer: Output) -> Result<Output::Ok, Output::Error> {

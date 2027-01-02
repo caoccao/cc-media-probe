@@ -36,23 +36,12 @@
 //! without a SEI NAL unit of theirs (the review of revision 260). `resolution` follows the activation's links, one of
 //! which that no set answers leaves the header malformed (the review of revision 261).
 
-#[cfg(feature = "serde")]
 use super::constants::{
-  ARRAY_MESSAGE, CONFIGURATION_MESSAGE, DECODER_MESSAGE, PICTURE_MESSAGE, SEQUENCE_MESSAGE, UNIT_TYPE_BITS,
-  VIDEO_MESSAGE,
+  MOST_PICTURE_SETS, MOST_SEQUENCE_SETS, MOST_VIDEO_SETS, PICTURE_PARAMETER_SET,
+  PREFIX_SUPPLEMENTAL_ENHANCEMENT_INFORMATION, RECORD_VERSION, SEQUENCE_PARAMETER_SET, VIDEO_PARAMETER_SET,
 };
-use super::constants::{
-  COMPATIBILITY_BITS, CONSTRAINT_BITS, FIVE_RESERVED_BITS, FOUR_RESERVED_BITS, MOST_PICTURE_SETS, MOST_SEQUENCE_SETS,
-  MOST_VIDEO_SETS, PAIR_BITS, PICTURE_PARAMETER_SET, PREFIX_SUPPLEMENTAL_ENHANCEMENT_INFORMATION, PROFILE_BITS,
-  PROFILE_SPACE_BITS, RECORD_VERSION, SEGMENTATION_BITS, SEQUENCE_PARAMETER_SET, SIX_RESERVED_BITS, TRIPLE_BITS,
-  VIDEO_PARAMETER_SET,
-};
-#[cfg(feature = "serde")]
-use super::layout::{decoder_items, sub_layer_items};
 use super::layout::{picture_items, sequence_items, video_items};
 use super::resolution::links;
-#[cfg(feature = "serde")]
-use super::{H265ConfigurationArrayValues, H265SubLayerValues};
 use super::{
   H265ConfigurationRecordDetails, H265ConfigurationRecordValues, H265Details, H265HypotheticalReferenceDecoderValues,
   H265ParameterSetOrigin, H265PictureParameterSetFields, H265SequenceParameterSetFields, H265Values,
@@ -61,12 +50,9 @@ use super::{
 use crate::details::Shape;
 use crate::details::ordered::{Field, ordered};
 use crate::details::parameter_sets::activation::Links;
-#[cfg(feature = "serde")]
-use crate::details::parameter_sets::layout::Item;
-#[cfg(feature = "serde")]
-use crate::details::parameter_sets::layout::Walk;
 use crate::details::parameter_sets::order::{record_first, set_shape};
 use crate::details::parameter_sets::sets::ListedSets;
+use crate::details::versions::holds_only;
 
 /// Whether the sub-layers of `decoder`, no more than `most`, each hold their first field, and stand beside its own.
 fn decoder_stands(decoder: &H265HypotheticalReferenceDecoderValues, most: usize) -> bool {
@@ -80,22 +66,21 @@ fn decoder_stands(decoder: &H265HypotheticalReferenceDecoderValues, most: usize)
 
 /// The shape of a video parameter set's fields.
 pub(super) fn video_shape<Origin>(fields: &H265VideoParameterSetFields<Origin>) -> Shape {
-  set_shape(|visit| video_items(fields, visit))
+  set_shape(super::form::video_fits(fields), |visit| video_items(fields, visit))
 }
 
 /// The shape of a picture parameter set's fields.
 pub(super) fn picture_shape<Origin>(fields: &H265PictureParameterSetFields<Origin>) -> Shape {
-  set_shape(|visit| picture_items(fields, visit))
+  set_shape(super::form::picture_fits(fields), |visit| picture_items(fields, visit))
 }
 
 /// The shape of a sequence parameter set's fields.
 pub(super) fn sequence_shape<Origin>(fields: &H265SequenceParameterSetFields<Origin>) -> Shape {
   let decoder = fields.hypothetical_reference_decoder.as_ref();
   let layers = usize::from(fields.maximum_sub_layers_minus_one.unwrap_or_default()).saturating_add(1);
-  if decoder.is_some_and(|decoder| !decoder_stands(decoder, layers)) {
-    return Shape::Invalid;
-  }
-  set_shape(|visit| sequence_items(fields, visit))
+  let stands = decoder.is_none_or(|decoder| decoder_stands(decoder, layers));
+  let fits = stands && super::form::sequence_fits(fields);
+  set_shape(fits, |visit| sequence_items(fields, visit))
 }
 
 /// The shape of a configuration record's own fields: `Invalid` without its version, beside which the reader gives none
@@ -106,38 +91,12 @@ fn configuration_shape(values: &H265ConfigurationRecordValues) -> Shape {
   let Some(version) = values.configuration_version else {
     return Shape::Invalid;
   };
-  let widths = [
-    (values.profile_space, PROFILE_SPACE_BITS),
-    (values.profile_indication, PROFILE_BITS),
-    (values.reserved_before_minimum_spatial_segmentation, FOUR_RESERVED_BITS),
-    (values.reserved_before_parallelism_type, SIX_RESERVED_BITS),
-    (values.parallelism_type, PAIR_BITS),
-    (values.reserved_before_chroma_format, SIX_RESERVED_BITS),
-    (values.chroma_format, PAIR_BITS),
-    (values.reserved_before_bit_depth_luma, FIVE_RESERVED_BITS),
-    (values.bit_depth_luma_minus_eight, TRIPLE_BITS),
-    (values.reserved_before_bit_depth_chroma, FIVE_RESERVED_BITS),
-    (values.bit_depth_chroma_minus_eight, TRIPLE_BITS),
-    (values.constant_frame_rate, PAIR_BITS),
-    (values.number_of_temporal_layers, TRIPLE_BITS),
-    (values.length_size_minus_one, PAIR_BITS),
-  ];
-  let fits = widths.iter().all(|&(value, width)| Shape::fits_width(value, width))
-    && Shape::fits_width(values.minimum_spatial_segmentation_indication, SEGMENTATION_BITS)
-    && Shape::fits_width(values.profile_compatibility_flags, COMPATIBILITY_BITS)
-    && values
-      .constraint_indicator_flags
-      .is_none_or(|flags| flags.checked_shr(CONSTRAINT_BITS).unwrap_or_default() == 0);
-  if !fits {
+  if !super::form::configuration_fits(values) {
     return Shape::Invalid;
   }
   if version != RECORD_VERSION {
-    let alone = H265ConfigurationRecordValues {
-      configuration_version: Some(version),
-      ..H265ConfigurationRecordValues::default()
-    };
     return Shape::Future {
-      stopped: *values == alone,
+      stopped: holds_only!(values, H265ConfigurationRecordValues, [configuration_version]),
     };
   }
   record_order(values).map_or(Shape::Invalid, |order| ordered(&order))
@@ -233,7 +192,7 @@ impl Sets {
 
 /// The shape of the details: the record's beside its arrays and its sets, then the stream's own sets. A record of
 /// another version whose fields this version does not know, beside anything else that the details hold, is one that a
-/// newer reader read on in, as for every other codec (`json-output.md` section 9; the review of revision 254 of plan
+/// newer reader read on in, as for every other codec (consistency check, section 8; the review of revision 254 of plan
 /// Phase 4, task 9).
 pub(super) fn shape(details: &H265Details, values: &H265Values) -> Shape {
   let kinds = [
@@ -367,62 +326,4 @@ fn beside_arrays(
       .iter()
       .all(|sets| sets.recorded <= units(details, sets.unit_type) && (sets.recorded_whole || last(sets)))
     && (whole || !beyond_record(details, Some(record), kinds))
-}
-
-/// The rule of a video parameter set's own fields.
-#[cfg(feature = "serde")]
-pub(super) fn check_video<Origin>(fields: &H265VideoParameterSetFields<Origin>) -> Result<(), &'static str> {
-  video_shape(fields).alone(VIDEO_MESSAGE)
-}
-
-/// The rule of a sequence parameter set's own fields.
-#[cfg(feature = "serde")]
-pub(super) fn check_sequence<Origin>(fields: &H265SequenceParameterSetFields<Origin>) -> Result<(), &'static str> {
-  sequence_shape(fields).alone(SEQUENCE_MESSAGE)
-}
-
-/// The rule of a picture parameter set's own fields.
-#[cfg(feature = "serde")]
-pub(super) fn check_picture<Origin>(fields: &H265PictureParameterSetFields<Origin>) -> Result<(), &'static str> {
-  picture_shape(fields).alone(PICTURE_MESSAGE)
-}
-
-/// The rule of one `hrd_parameters()`, whose set states at least the sub-layers read.
-#[cfg(feature = "serde")]
-pub(super) fn check_decoder(fields: &H265HypotheticalReferenceDecoderValues) -> Result<(), &'static str> {
-  let read = fields.sub_layers.as_slice().len();
-  let sub_layers = u32::try_from(read.saturating_sub(1)).unwrap_or_default();
-  let walk = |visit: &mut dyn FnMut(Item)| decoder_items(&mut Walk { visit }, fields, true, sub_layers);
-  if decoder_stands(fields, read) {
-    set_shape(walk).alone(DECODER_MESSAGE)
-  } else {
-    Err(DECODER_MESSAGE)
-  }
-}
-
-/// The rule of one sub-layer of an `hrd_parameters()`, whose first field was read.
-#[cfg(feature = "serde")]
-pub(super) fn check_sub_layer(fields: &H265SubLayerValues) -> Result<(), &'static str> {
-  let walk = |visit: &mut dyn FnMut(Item)| sub_layer_items(&mut Walk { visit }, fields, true, 0);
-  if fields.fixed_picture_rate_general_flag.is_some() {
-    set_shape(walk).alone(DECODER_MESSAGE)
-  } else {
-    Err(DECODER_MESSAGE)
-  }
-}
-
-/// The rule of a configuration record's own fields.
-#[cfg(feature = "serde")]
-pub(super) fn check_configuration(fields: &H265ConfigurationRecordValues) -> Result<(), &'static str> {
-  configuration_shape(fields).alone(CONFIGURATION_MESSAGE)
-}
-
-/// The rule of an array's header.
-#[cfg(feature = "serde")]
-pub(super) fn check_array(fields: &H265ConfigurationArrayValues) -> Result<(), &'static str> {
-  if Shape::fits_width(Some(fields.network_abstraction_layer_unit_type), UNIT_TYPE_BITS) {
-    Ok(())
-  } else {
-    Err(ARRAY_MESSAGE)
-  }
 }

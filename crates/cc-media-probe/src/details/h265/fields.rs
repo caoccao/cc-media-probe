@@ -28,6 +28,8 @@ use super::{
 use crate::details::detail_value::DecimalIdentifier;
 use crate::details::header::header_details;
 use crate::details::parameter_sets::detail_values;
+#[cfg(feature = "serde")]
+use crate::details::widths::names_an_entry;
 use crate::details::{ContentLightLevelDetails, MasteringDisplayDetails};
 
 header_details! {
@@ -87,6 +89,7 @@ header_details! {
     /// The position in `sequence_parameter_sets` of the primary set.
     primary_sequence_parameter_set,
   }
+  fits = H265Details::fits;
 }
 
 impl H265Details {
@@ -106,7 +109,14 @@ impl H265Details {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl H265Details {
+  fn fits(&self) -> bool {
+    names_an_entry(self.primary_index(), self.sequence_parameter_sets())
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl H265Details {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(self, &self.kept.values)

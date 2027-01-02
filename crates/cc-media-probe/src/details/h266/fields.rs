@@ -24,6 +24,8 @@ use super::{
 };
 use crate::details::header::header_details;
 use crate::details::parameter_sets::detail_values;
+#[cfg(feature = "serde")]
+use crate::details::widths::names_an_entry;
 use crate::details::{ContentLightLevelDetails, MasteringDisplayDetails};
 
 header_details! {
@@ -76,6 +78,7 @@ header_details! {
     /// The position in `sequence_parameter_sets` of the primary set.
     primary_sequence_parameter_set,
   }
+  fits = H266Details::fits;
 }
 
 impl H266Details {
@@ -95,7 +98,14 @@ impl H266Details {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl H266Details {
+  fn fits(&self) -> bool {
+    names_an_entry(self.primary_index(), self.sequence_parameter_sets())
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl H266Details {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(self, &self.kept.values)

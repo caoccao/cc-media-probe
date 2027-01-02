@@ -67,7 +67,7 @@ impl MotionJpegComponent {
   }
 
   /// The fields of the record, which the rules of the details read.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn values(&self) -> MotionJpegComponentValues {
     self.values.clone()
   }

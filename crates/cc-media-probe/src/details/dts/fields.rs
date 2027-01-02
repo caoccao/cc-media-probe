@@ -153,9 +153,17 @@ header_details! {
     /// The audio assets of the frame's first extension substream, in order. Empty where none was read.
     assets: DtsAsset,
   }
+  fits = DtsDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl DtsDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl DtsDetails {
   fn shape(&self) -> crate::details::Shape {
     let presentations: Vec<_> = self.presentations().iter().map(DtsPresentation::values).collect();

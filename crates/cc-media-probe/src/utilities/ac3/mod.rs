@@ -22,8 +22,6 @@
 pub(crate) mod constants;
 mod frame;
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) use frame::frame_bytes;
 pub(crate) use frame::frame_words;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use frame::{nominal_kilobits, sample_rate};
+pub(crate) use frame::{frame_bytes, nominal_kilobits, sample_rate};

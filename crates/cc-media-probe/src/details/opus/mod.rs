@@ -18,9 +18,11 @@
 //! The typed details of an Opus identification header (RFC 7845 section 5.1 and RFC 8486 section 3) or `dOps`
 //! (ISO binding section 4.3.2).
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod constants;
 mod fields;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod validation;
 
 pub use fields::OpusDetails;
 #[cfg(any(fuzzing, cc_media_probe_repository))]

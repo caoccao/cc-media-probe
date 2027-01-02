@@ -18,8 +18,11 @@
 //! ISO/IEC 11172-3 description section 5 and 13818-3 description section 2.
 
 /// MPEG-1, Layer I, samples per channel (section 5).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const LAYER_ONE_SAMPLES: u16 = 384;
 /// MPEG-1, Layers II and III, samples per channel (section 5).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const FULL_SAMPLES: u16 = 1152;
 /// MPEG-2 low sampling frequency Layer III, samples per channel (section 2).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(super) const LOW_SAMPLES: u16 = 576;

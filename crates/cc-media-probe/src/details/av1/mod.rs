@@ -24,11 +24,13 @@ mod configuration;
 pub(crate) mod constants;
 mod fields;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod form;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod layout;
 mod operating_point;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod rate;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod validation;
 mod values;
 

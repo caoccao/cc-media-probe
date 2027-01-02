@@ -18,14 +18,16 @@
 //! Typed details of an E-AC-3 stream's syncframes or the E-AC-3 specific box. ETSI TS 102 366 annex E sections E.1.2
 //! and E.1.3.1 and annex F section F.6.
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-mod alone;
 pub(crate) mod constants;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod extent;
 mod fields;
-mod substream;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod form;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod record;
+mod substream;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod validation;
 mod values;
 

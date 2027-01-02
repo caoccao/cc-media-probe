@@ -135,7 +135,7 @@ impl CodecDetails {
           | (CodecDetails::Av1(_), Some(Codec::Av1))
           | (CodecDetails::ProRes(_), Some(Codec::ProRes))
           | (CodecDetails::MotionJpeg(_), Some(Codec::MotionJpeg))
-          | (CodecDetails::MpegVideo(_), Some(Codec::Mpeg2Video))
+          | (CodecDetails::MpegVideo(_), Some(Codec::Mpeg1Video | Codec::Mpeg2Video))
           | (CodecDetails::Dv(_), Some(Codec::Dv))
           | (CodecDetails::Ffv1(_), Some(Codec::Ffv1))
           | (CodecDetails::H264(_), Some(Codec::H264))
@@ -147,76 +147,83 @@ impl CodecDetails {
           | (CodecDetails::Pgs(_), Some(Codec::Pgs))
           | (CodecDetails::DvbSubtitle(_), Some(Codec::DvbSubtitle))
       )
-      || matches!(
-        (self, codec),
-        (CodecDetails::MpegVideo(details), Some(Codec::Mpeg1Video)) if details.profile_and_level_indication().is_none()
-      )
   }
 
-  /// Whether the details may stand beside a header of `status`, as each codec's header gives them, as the second
-  /// review of plan Phase 4, task 1, asked, which read FLAC's streaminfo beside an unsupported version; a kind of a
-  /// newer version is not checked. Each phase that adds a kind names its rule here.
-  pub(crate) fn fits_status(&self, status: &crate::completeness::HeaderStatus) -> bool {
-    self.retained_layout().is_none_or(|(_, shape)| shape.fits(status))
-  }
-
-  /// A prefix can prove damage even when the writer's status is unfamiliar.
-  pub(crate) fn proves_malformed(&self) -> bool {
-    matches!(self.retained_layout(), Some((_, super::Shape::Malformed)))
-  }
-
-  /// The media kind belongs to the layout, even when the codec name is unfamiliar or the
-  /// container classifies the stream differently. Use the same shape for status and evidence.
-  pub(super) fn retained_layout(&self) -> Option<(crate::StreamKind, super::Shape)> {
+  /// The media kind of the layout and the header that the details keep, whatever the codec; none for a kind of a newer
+  /// version. Each phase that adds a kind names it here.
+  pub(super) fn header(&self) -> Option<(crate::StreamKind, &dyn super::RetainedHeader)> {
     use crate::StreamKind::{Audio, Subtitle, Video};
     Some(match self {
       Self::Unrecognized(_) => return None,
-      Self::Flac(value) => (Audio, value.retained_shape()),
-      Self::Aac(value) => (Audio, value.retained_shape()),
-      Self::MpegAudio(value) => (Audio, value.retained_shape()),
-      Self::Ac3(value) => (Audio, value.retained_shape()),
-      Self::EnhancedAc3(value) => (Audio, value.retained_shape()),
-      Self::TrueHd(value) => (Audio, value.retained_shape()),
-      Self::Dts(value) => (Audio, value.retained_shape()),
-      Self::Ac4(value) => (Audio, value.retained_shape()),
-      Self::AudioSpecificConfiguration(value) => (Audio, value.retained_shape()),
-      Self::Opus(value) => (Audio, value.retained_shape()),
-      Self::Vorbis(value) => (Audio, value.retained_shape()),
-      Self::Alac(value) => (Audio, value.retained_shape()),
-      Self::Pcm(value) => (Audio, value.retained_shape()),
-      Self::Vp8(value) => (Video, value.retained_shape()),
-      Self::Vp9(value) => (Video, value.retained_shape()),
-      Self::Av1(value) => (Video, value.retained_shape()),
-      Self::ProRes(value) => (Video, value.retained_shape()),
-      Self::MotionJpeg(value) => (Video, value.retained_shape()),
-      Self::MpegVideo(value) => (Video, value.retained_shape()),
-      Self::Dv(value) => (Video, value.retained_shape()),
-      Self::Ffv1(value) => (Video, value.retained_shape()),
-      Self::H264(value) => (Video, value.retained_shape()),
-      Self::H265(value) => (Video, value.retained_shape()),
-      Self::H266(value) => (Video, value.retained_shape()),
-      Self::ThreeGppTimedText(value) => (Subtitle, value.retained_shape()),
-      Self::WebVtt(value) => (Subtitle, value.retained_shape()),
-      Self::VobSub(value) => (Subtitle, value.retained_shape()),
-      Self::Pgs(value) => (Subtitle, value.retained_shape()),
-      Self::DvbSubtitle(value) => (Subtitle, value.retained_shape()),
+      Self::Flac(header) => (Audio, header),
+      Self::Aac(header) => (Audio, header),
+      Self::MpegAudio(header) => (Audio, header),
+      Self::Ac3(header) => (Audio, header),
+      Self::EnhancedAc3(header) => (Audio, header),
+      Self::TrueHd(header) => (Audio, header),
+      Self::Dts(header) => (Audio, header),
+      Self::Ac4(header) => (Audio, header),
+      Self::AudioSpecificConfiguration(header) => (Audio, header),
+      Self::Opus(header) => (Audio, header),
+      Self::Vorbis(header) => (Audio, header),
+      Self::Alac(header) => (Audio, header),
+      Self::Pcm(header) => (Audio, header),
+      Self::Vp8(header) => (Video, header),
+      Self::Vp9(header) => (Video, header),
+      Self::Av1(header) => (Video, header),
+      Self::ProRes(header) => (Video, header),
+      Self::MotionJpeg(header) => (Video, header),
+      Self::MpegVideo(header) => (Video, header),
+      Self::Dv(header) => (Video, header),
+      Self::Ffv1(header) => (Video, header),
+      Self::H264(header) => (Video, header),
+      Self::H265(header) => (Video, header),
+      Self::H266(header) => (Video, header),
+      Self::ThreeGppTimedText(header) => (Subtitle, header),
+      Self::WebVtt(header) => (Subtitle, header),
+      Self::VobSub(header) => (Subtitle, header),
+      Self::Pgs(header) => (Subtitle, header),
+      Self::DvbSubtitle(header) => (Subtitle, header),
     })
   }
 
-  /// Whether a reader of the form takes the details beside a header of `status`: where a header of that status gives
-  /// them, and beside any status where they hold no field that this version knows. A later version may read a header of
-  /// another form for the codec, as the sub-picture packets of a VobSub stream or the subtitling descriptor of a DVB
-  /// one, and keep its fields in members of their own, which this version ignores (`json-output.md` section 9; the
-  /// review of revision 276 of the plan, for G8.1). The parsers of this version are held to `fits_status` alone. A
-  /// stream whose header the report could not keep has no details of any kind, which `Stream::lost_its_header` tells.
+  /// Whether a reader of the form takes the details beside a header of `status`, for what the status itself says: no
+  /// field beside one that says that no field was read (`api.md` section 5.4). Details that hold no field that this
+  /// version knows stand beside any status, since a later version may read a header of another form for the codec, as
+  /// the sub-picture packets of a VobSub stream or the subtitling descriptor of a DVB one, and keep its fields in
+  /// members of their own, which this version ignores (`json-output.md` section 9; the review of revision 276 of the
+  /// plan, for G8.1). Which fields a header of each status gives together is the layout of this version's parsers,
+  /// which the consistency check alone asks for (`codec_layout`; the review of plan revision 361). Where a header of an
+  /// unsupported version ends is part of it: an earlier release stops at versions that this one reads, and a later one
+  /// at a second version that this one does not know (the review of plan revision 362). A stream whose header the
+  /// report could not keep has no details of any kind, which `Stream::lost_its_header` tells.
   pub(crate) fn reads_beside(&self, status: &crate::completeness::HeaderStatus) -> bool {
-    self.fits_status(status) || self.fits_status(&crate::completeness::HeaderStatus::not_attempted())
-  }
-
-  /// Whether the details hold a value beyond the exact range that leaves the stream's chroma format absent, kept
-  /// exactly or not: an FFV1 chroma subsampling factor (R24; the review of revision 211 of plan Phase 4, task 7).
-  pub(crate) fn withholds_chroma_format(&self) -> bool {
-    matches!(self, CodecDetails::Ffv1(details) if details.withholds_chroma_format())
+    use crate::completeness::{HeaderState, Identification};
+    let Some((_, header)) = self.header() else {
+      return true;
+    };
+    let stands = match (status.state(), status.identification()) {
+      (HeaderState::Identified, identification) => matches!(
+        identification,
+        Some(Identification::UnsupportedVersion | Identification::Unrecognized(_))
+      ),
+      (
+        HeaderState::Protected
+        | HeaderState::NotFoundWithinBudget
+        | HeaderState::CompressionUnavailable
+        | HeaderState::NotAttempted,
+        _,
+      ) => false,
+      (
+        HeaderState::Parsed
+        | HeaderState::PartiallyParsedByDesign
+        | HeaderState::PartiallyParsedForLackOfBytes
+        | HeaderState::Malformed
+        | HeaderState::Unrecognized(_),
+        _,
+      ) => true,
+    };
+    stands || header.is_unread()
   }
 }
 
@@ -268,8 +275,12 @@ mod tests {
         assert!(details.reads_beside(status), "{kind} {status}");
       }
       // The parsers of this version give a field with a parsed header, but for WebVTT's, which may lack every part.
-      let parsed = details.fits_status(&HeaderStatus::parsed());
-      assert_eq!(parsed, kind == crate::codec::WEBVTT_NAME, "{kind}");
+      #[cfg(cc_media_probe_repository)]
+      assert_eq!(
+        details.fits_status(&HeaderStatus::parsed()),
+        kind == crate::codec::WEBVTT_NAME,
+        "{kind}"
+      );
     }
   }
 

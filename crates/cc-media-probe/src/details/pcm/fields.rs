@@ -19,7 +19,7 @@
 //! field survives truncation.
 
 use super::constants::{CODE_BYTES, GUID_BYTES};
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::details::Shape;
 #[cfg(feature = "serde")]
 use crate::details::detail_value::DecimalIdentifier;
@@ -125,9 +125,17 @@ header_details! {
     /// QuickTime version 2 `audioSampleRate`, including the exact binary64 bit pattern.
     audio_sample_rate: crate::model::FloatingPointValue => crate::model::FloatingPointValue,
   }
+  fits = PcmDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl PcmDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values, self.audio_sample_rate())
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl PcmDetails {
   fn shape(&self) -> Shape {
     #[cfg(feature = "serde")]

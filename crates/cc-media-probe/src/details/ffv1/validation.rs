@@ -20,12 +20,13 @@
 //! section 4.2, those of the version read; a range coder ends a cut at any field. A frame of version 3, or a record of
 //! version 0 or 1, ends malformed at its version, and a record's set count of 0 or past 8 at that count. A version that
 //! this version does not read, or a development variant of version 3, ends the fields at itself, though a newer reader
-//! may give any of them (`json-output.md` section 9; the review of revision 206 of plan Phase 4, task 7). A record's
+//! may give any of them (consistency check, section 8; the review of revision 206 of plan Phase 4, task 7). A record's
 //! CRC parity follows its whole parameters.
 
 use super::Ffv1Values;
-use super::constants::{FRAME_VERSIONS, MICRO_VERSION_PLACE, MOST_TABLE_SETS, RECORD_VERSION, STABLE_MICRO_VERSION};
+use super::constants::{FRAME_VERSIONS, MOST_TABLE_SETS, RECORD_VERSION, STABLE_MICRO_VERSION};
 use crate::details::Shape;
+use crate::details::versions::holds_only;
 
 /// The shape of FFV1's parameters.
 pub(super) fn shape(values: &Ffv1Values) -> Shape {
@@ -68,7 +69,7 @@ pub(super) fn shape(values: &Ffv1Values) -> Shape {
     // newer reader may give.
     return if !FRAME_VERSIONS.contains(&version) && !record {
       Shape::Future {
-        stopped: !after_version,
+        stopped: holds_only!(values, Ffv1Values, [keyframe, version]),
       }
     } else if after_version {
       Shape::Invalid
@@ -80,10 +81,9 @@ pub(super) fn shape(values: &Ffv1Values) -> Shape {
     return Shape::Invalid;
   }
   if record && values.micro_version.is_some_and(|micro| micro < STABLE_MICRO_VERSION) {
-    // The fields after `version` and `micro_version`, the first two.
-    let after_micro =
-      parameters.iter().skip(MICRO_VERSION_PLACE).any(|&(_, present)| present) || values.crc_parity.is_some();
-    return Shape::Future { stopped: !after_micro };
+    return Shape::Future {
+      stopped: holds_only!(values, Ffv1Values, [version, micro_version]),
+    };
   }
   let read: Vec<bool> = parameters
     .iter()

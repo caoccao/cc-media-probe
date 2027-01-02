@@ -27,14 +27,14 @@ use super::constants::{
   EIGHT_CHANNEL_ASSIGNMENT_BITS, EXTENDED_SUBSTREAM_INFORMATION_BITS, EXTRA_LENGTH_BITS, FORMAT_RESERVED_BITS,
   INTERMEDIATE_SPATIAL_FORMAT, INTERMEDIATE_SPATIAL_FORMAT_BITS, LOUDSPEAKER_FEEDS, LOW_FREQUENCY_EFFECTS_ONLY_BITS,
   MODIFIER_BITS, PEAK_DATA_RATE_BITS, SAMPLE_RATE_CODE_BITS, SIX_CHANNEL_ASSIGNMENT_BITS,
-  SIXTEEN_CHANNEL_ASSIGNMENT_BITS, SIXTEEN_CHANNEL_ASSIGNMENT_FIELD_BITS, SIXTEEN_CHANNEL_COUNT_BITS,
-  SIXTEEN_CHANNEL_DIALOGUE_BITS, SIXTEEN_CHANNEL_MIX_BITS, SIXTEEN_CHANNEL_PRESENTATION, SUBSTREAM_INFORMATION_BITS,
-  SUBSTREAMS_BITS, SUBSTREAMS_RESERVED_BITS, SYNCHRONIZATION_BITS, WORD_BITS,
+  SIXTEEN_CHANNEL_ASSIGNMENT_FIELD_BITS, SIXTEEN_CHANNEL_COUNT_BITS, SIXTEEN_CHANNEL_DIALOGUE_BITS,
+  SIXTEEN_CHANNEL_MIX_BITS, SIXTEEN_CHANNEL_PRESENTATION, SUBSTREAM_INFORMATION_BITS, SUBSTREAMS_BITS,
+  SUBSTREAMS_RESERVED_BITS, SYNCHRONIZATION_BITS, WORD_BITS,
 };
 use crate::details::Shape;
 
 pub(super) fn shape(values: &TrueHdValues) -> Shape {
-  if !widths(values) {
+  if !super::form::fits(values) {
     return Shape::Invalid;
   }
   let major = values.flags.is_some()
@@ -67,38 +67,6 @@ pub(super) fn shape(values: &TrueHdValues) -> Shape {
     _ if sixteen_channel_fields(values) => Shape::Invalid,
     shape => shape,
   }
-}
-
-/// Whether every field fits its width.
-fn widths(values: &TrueHdValues) -> bool {
-  Shape::fits_width(values.sample_rate_code, SAMPLE_RATE_CODE_BITS)
-    && Shape::fits_width(values.six_channel_multichannel_type, 1)
-    && Shape::fits_width(values.eight_channel_multichannel_type, 1)
-    && Shape::fits_width(values.two_channel_presentation_modifier, MODIFIER_BITS)
-    && Shape::fits_width(values.six_channel_presentation_modifier, MODIFIER_BITS)
-    && Shape::fits_width(values.six_channel_presentation_assignment, SIX_CHANNEL_ASSIGNMENT_BITS)
-    && Shape::fits_width(values.eight_channel_presentation_modifier, MODIFIER_BITS)
-    && Shape::fits_width(
-      values.eight_channel_presentation_assignment,
-      EIGHT_CHANNEL_ASSIGNMENT_BITS,
-    )
-    && Shape::fits_width(values.peak_data_rate, PEAK_DATA_RATE_BITS)
-    && Shape::fits_width(values.substream_count, SUBSTREAMS_BITS)
-    && Shape::fits_width(
-      values.extended_substream_information,
-      EXTENDED_SUBSTREAM_INFORMATION_BITS,
-    )
-    && Shape::fits_width(values.sixteen_channel_count_minus_one, SIXTEEN_CHANNEL_COUNT_BITS)
-    && Shape::fits_width(values.sixteen_channel_content_description, CONTENT_DESCRIPTION_BITS)
-    && Shape::fits_width(values.sixteen_channel_assignment, SIXTEEN_CHANNEL_ASSIGNMENT_BITS)
-    && Shape::fits_width(
-      values.sixteen_channel_intermediate_spatial_format,
-      INTERMEDIATE_SPATIAL_FORMAT_BITS,
-    )
-    && Shape::fits_width(
-      values.sixteen_channel_dynamic_object_count_minus_one,
-      DYNAMIC_OBJECT_COUNT_BITS,
-    )
 }
 
 /// The fields of `format_info` in stored order (section 4.2.2, table 2), its reserved bits before the 2-channel

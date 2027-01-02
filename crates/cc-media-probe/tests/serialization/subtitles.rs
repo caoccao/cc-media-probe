@@ -15,7 +15,7 @@
 * limitations under the License.
 */
 
-//! 3GPP timed text, WebVTT, VobSub, PGS and DVB subtitle details, JSON guide section 8.14.
+//! 3GPP timed text, WebVTT, VobSub, PGS and DVB subtitle details, JSON guide and `consistency-check.md` section 8.14.
 
 use cc_media_probe::details::{ThreeGppTimedTextFont, VobSubSetting, WebVttRegion};
 use serde::de::DeserializeOwned;
@@ -23,6 +23,8 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::{stream, with};
+use crate::given::Verdict::{self, Later};
+use crate::given::{gives_stream, verdict_of};
 use crate::stream_records::reads_stream;
 use crate::vp::{malformed, without};
 
@@ -37,8 +39,14 @@ fn header(codec: &str, status: &Value, members: &Value) -> Value {
   with(stream, "codec_details", details)
 }
 
+/// Whether the reader takes these details beside that header state.
 fn reads(codec: &str, status: &Value, members: &Value) -> bool {
   reads_stream(&header(codec, status, members))
+}
+
+/// Whether a probe of this version gives them, which the reader has to take.
+fn gives(codec: &str, status: &Value, members: &Value) -> bool {
+  gives_stream(&header(codec, status, members))
 }
 
 fn is<Record: DeserializeOwned>(value: &Value) -> bool {
@@ -60,18 +68,18 @@ fn a_timed_text_description_reads_in_the_order_of_its_fields() {
   round_trip(&header(codec, &parsed(), &description()));
   // A fault after the fonts keeps them, and a cut, which leaves the boxes out, does not.
   round_trip(&header(codec, &malformed(), &description()));
-  assert!(!reads(codec, &truncated(), &description()));
+  assert!(!gives(codec, &truncated(), &description()));
   let without_fonts = with(description(), "fonts", json!([]));
   for status in [parsed(), truncated(), malformed()] {
     round_trip(&header(codec, &status, &without_fonts));
   }
   let prefix = json!({"display_flags": 0, "horizontal_justification": 0, "fonts": []});
   round_trip(&header(codec, &truncated(), &prefix));
-  assert!(!reads(codec, &parsed(), &prefix));
-  assert!(!reads(codec, &unsupported(), &description()));
+  assert!(!gives(codec, &parsed(), &prefix));
+  assert!(!gives(codec, &unsupported(), &description()));
   // The fonts come after every field, and each field after those before it.
-  assert!(!reads(codec, &truncated(), &without(description(), "text_color")));
-  assert!(!reads(
+  assert!(!gives(codec, &truncated(), &without(description(), "text_color")));
+  assert!(!gives(
     codec,
     &truncated(),
     &without(without_fonts.clone(), "font_size")
@@ -97,9 +105,13 @@ fn a_font_has_an_identifier_and_one_form_of_its_name() {
   ] {
     assert!(is::<ThreeGppTimedTextFont>(&font), "{font}");
   }
+  // The parser reads a font whole, with its identifier, which alone the reader does not ask for.
+  for font in [json!({}), json!({"name": "Serif"})] {
+    assert!(is::<ThreeGppTimedTextFont>(&font), "{font}");
+    let fonts = with(description(), "fonts", json!([font]));
+    assert!(!gives("three_gpp_timed_text", &parsed(), &fonts));
+  }
   for font in [
-    json!({}),
-    json!({"name": "Serif"}),
     json!({"identifier": "65536"}),
     json!({"identifier": "1", "name": ""}),
     json!({"identifier": "1", "undecoded_name": ""}),
@@ -139,9 +151,10 @@ fn a_webvtt_header_can_hold_any_of_its_blocks() {
     }
     // A text that is cut gives no part of it, and details without a part stand beside every state.
     for status in [truncated(), unsupported()] {
+      let expected = if *members == empty { Verdict::Given } else { Later };
       assert_eq!(
-        reads("webvtt", &status, members),
-        *members == empty,
+        verdict_of(&header("webvtt", &status, members)),
+        expected,
         "{status} {members}"
       );
     }
@@ -197,7 +210,11 @@ fn a_vobsub_index_with_a_line_was_read_whole() {
   for members in [&whole, &settings] {
     round_trip(&header("vobsub", &parsed(), members));
     for status in [truncated(), malformed(), unsupported()] {
-      assert!(!reads("vobsub", &status, members), "{members}");
+      assert_eq!(
+        verdict_of(&header("vobsub", &status, members)),
+        Later,
+        "{status} {members}"
+      );
     }
   }
   // A text without a line that has a name is no index, and one that is cut gives none; a later version can have read a
@@ -220,12 +237,12 @@ fn a_vobsub_index_with_a_line_was_read_whole() {
     ("alpha", &colors, true),
   ] {
     let alone = with(settings.clone(), "settings", json!([line(name, value)]));
-    assert_eq!(reads("vobsub", &parsed(), &alone), stays, "{name} {value}");
+    assert_eq!(gives("vobsub", &parsed(), &alone), stays, "{name} {value}");
     let later = with(whole.clone(), "settings", json!([line(name, value)]));
-    assert!(reads("vobsub", &parsed(), &later), "{name} {value}");
+    assert!(gives("vobsub", &parsed(), &later), "{name} {value}");
   }
+  assert!(!gives("vobsub", &parsed(), &without(whole.clone(), "frame_height")));
   for wrong in [
-    without(whole.clone(), "frame_height"),
     without(whole.clone(), "palette"),
     with(whole.clone(), "palette", json!(["000000"])),
     with(whole.clone(), "palette", json!(vec!["0000"; 16])),
@@ -233,8 +250,14 @@ fn a_vobsub_index_with_a_line_was_read_whole() {
   ] {
     assert!(!reads("vobsub", &parsed(), &wrong), "{wrong}");
   }
+  let nameless = json!({"value": "1"});
+  assert!(is::<VobSubSetting>(&nameless));
+  assert!(!gives(
+    "vobsub",
+    &parsed(),
+    &with(whole.clone(), "settings", json!([nameless]))
+  ));
   for setting in [
-    json!({"value": "1"}),
     json!({"name": ""}),
     json!({"name": "#alpha"}),
     json!({"name": "a:b"}),
@@ -260,13 +283,13 @@ fn a_pgs_composition_reads_in_the_order_of_its_fields() {
   round_trip(&header("pgs", &parsed(), &whole));
   round_trip(&header("pgs", &malformed(), &whole));
   // Nothing after the last field is missing, and nothing before it can be malformed.
-  assert!(!reads("pgs", &truncated(), &whole));
+  assert!(!gives("pgs", &truncated(), &whole));
   let prefix = json!({"video_width": 1920});
   round_trip(&header("pgs", &truncated(), &prefix));
-  assert!(!reads("pgs", &parsed(), &prefix));
-  assert!(!reads("pgs", &malformed(), &prefix));
+  assert!(!gives("pgs", &parsed(), &prefix));
+  assert!(!gives("pgs", &malformed(), &prefix));
   round_trip(&header("pgs", &malformed(), &json!({})));
-  assert!(!reads("pgs", &truncated(), &without(whole.clone(), "frame_rate_code")));
+  assert!(!gives("pgs", &truncated(), &without(whole.clone(), "frame_rate_code")));
   assert!(!reads("pgs", &parsed(), &with(whole, "palette_identifier", json!(0))));
 }
 
@@ -294,11 +317,11 @@ fn a_dvb_page_stands_after_a_whole_display_definition_or_none() {
     round_trip(&header(codec, &parsed(), &members));
     // Nothing follows the page's fields that could be malformed or missing.
     for status in [truncated(), malformed()] {
-      assert!(!reads(codec, &status, &members), "{members}");
+      assert!(!gives(codec, &status, &members), "{members}");
     }
     let cut = without(without(members, "page_state"), "page_version_number");
     round_trip(&header(codec, &truncated(), &cut));
-    assert!(!reads(codec, &malformed(), &cut));
+    assert!(!gives(codec, &malformed(), &cut));
   }
   // A fault stands after a whole display, or at a window that the segment is too short for, and never within either.
   let window_alone = json!({"display_definition_version_number": 2, "display_window_flag": true});
@@ -311,12 +334,12 @@ fn a_dvb_page_stands_after_a_whole_display_definition_or_none() {
     (&without(display.clone(), "display_height"), false),
     (&with(display.clone(), "display_window_flag", json!(true)), false),
   ] {
-    assert_eq!(reads(codec, &malformed(), members), faulty, "{members}");
+    assert_eq!(gives(codec, &malformed(), members), faulty, "{members}");
   }
   // A walk that ended before the page keeps the display, whole or cut.
   for members in [&display, &windowed, &without(display.clone(), "display_height")] {
     round_trip(&header(codec, &truncated(), members));
-    assert!(!reads(codec, &parsed(), members));
+    assert!(!gives(codec, &parsed(), members));
   }
   for wrong in [
     joined(&without(display.clone(), "display_height"), &page),
@@ -325,6 +348,11 @@ fn a_dvb_page_stands_after_a_whole_display_definition_or_none() {
     without(joined(&display, &page), "display_window_flag"),
     without(page.clone(), "page_state"),
     without(page.clone(), "page_time_out"),
+  ] {
+    assert!(!gives(codec, &parsed(), &wrong), "{wrong}");
+    assert!(!gives(codec, &truncated(), &wrong), "{wrong}");
+  }
+  for wrong in [
     with(page.clone(), "page_state", json!(4)),
     with(page.clone(), "page_version_number", json!(16)),
     with(joined(&display, &page), "display_definition_version_number", json!(16)),

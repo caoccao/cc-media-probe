@@ -49,9 +49,17 @@ header_details! {
     /// The other lines, in order.
     settings: VobSubSetting,
   }
+  fits = VobSubDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl VobSubDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(self.palette())
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl VobSubDetails {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(&self.kept.values, self.palette(), self.settings())

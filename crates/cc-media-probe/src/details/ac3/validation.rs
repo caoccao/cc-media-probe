@@ -24,8 +24,9 @@ use super::constants::{
   MIX_LEVEL_BITS, STEREO_MODE, SURROUND_FLAG, SYNCHRONIZED_BITS,
 };
 use crate::details::Shape;
+use crate::details::versions::holds_only;
 use crate::utilities::ac3::constants::{
-  AC3_BSID_BITS, AC3_CODE_BITS, AC3_RATE_BITS, AC3_SYNCHRONIZATION_BITS, LARGEST_AC3_BSID, LARGEST_ENHANCED_BSID,
+  AC3_BSID_BITS, AC3_RATE_BITS, AC3_SYNCHRONIZATION_BITS, LARGEST_AC3_BSID, LARGEST_ENHANCED_BSID,
 };
 use crate::utilities::ac3::frame_bytes;
 
@@ -50,17 +51,7 @@ pub(crate) fn mix_level_bits(mode: u8) -> u32 {
 }
 
 pub(super) fn shape(values: &Ac3Values) -> Shape {
-  if !Shape::fits_width(values.sample_rate_code, AC3_RATE_BITS)
-    || !Shape::fits_width(values.frame_size_code, AC3_CODE_BITS)
-    || !Shape::fits_width(values.bit_stream_identification, AC3_BSID_BITS)
-    || !Shape::fits_width(values.bit_stream_mode, BIT_STREAM_MODE_BITS)
-    || !Shape::fits_width(values.audio_coding_mode, AUDIO_CODING_MODE_BITS)
-    || !Shape::fits_width(values.dialogue_normalization, DIALOGUE_NORMALIZATION_BITS)
-    || !Shape::fits_width(values.second_dialogue_normalization, DIALOGUE_NORMALIZATION_BITS)
-    || !Shape::fits_width(values.bit_rate_code, BIT_RATE_CODE_BITS)
-    || !Shape::fits_width(values.reserved, BOX_RESERVED_BITS)
-    || values.frame_length != values.length()
-  {
+  if !super::form::fits(values) || values.frame_length != values.length() {
     return Shape::Invalid;
   }
   if values.frame_size_code.is_none() && values.sample_rate_code.is_some() {
@@ -79,13 +70,8 @@ fn configuration(values: &Ac3Values) -> Shape {
     .bit_stream_identification
     .is_some_and(|bsid| u32::from(bsid) > LARGEST_AC3_BSID)
   {
-    let only = Ac3Values {
-      sample_rate_code: values.sample_rate_code,
-      bit_stream_identification: values.bit_stream_identification,
-      ..Ac3Values::default()
-    };
     return Shape::Future {
-      stopped: *values == only,
+      stopped: holds_only!(values, Ac3Values, [sample_rate_code, bit_stream_identification]),
     };
   }
   Shape::bit_sequence(
@@ -113,12 +99,8 @@ fn syncframe(values: &Ac3Values) -> Shape {
     return Shape::Invalid;
   }
   if bsid.is_some_and(|bsid| bsid > LARGEST_ENHANCED_BSID) {
-    let only = Ac3Values {
-      bit_stream_identification: values.bit_stream_identification,
-      ..Ac3Values::default()
-    };
     return Shape::Future {
-      stopped: *values == only,
+      stopped: holds_only!(values, Ac3Values, [bit_stream_identification]),
     };
   }
   let synchronized = values.sample_rate_code.is_some();

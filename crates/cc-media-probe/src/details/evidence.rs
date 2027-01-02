@@ -18,7 +18,7 @@
 //! Normalized fields recoverable from a retained codec header (consistency check, section 4).
 //! The stream checks eligibility and exact values separately. Each codec shares its mapping with the probe.
 
-use super::{CodecDetails, Shape};
+use super::{CodecDetails, RetainedHeader, Shape};
 use crate::model::{
   AudioInformation, BitDepth, ByteOrder, ChromaFormat, ColorRange, Component, FieldOrder, Provenance, SampleEncoding,
   SampleFormat, ScanType, Stream, VideoInformation,

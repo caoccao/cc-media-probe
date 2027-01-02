@@ -130,6 +130,8 @@ mod identities;
 #[cfg(test)]
 mod integer_widths;
 #[cfg(test)]
+mod later_codec_headers;
+#[cfg(test)]
 mod later_formats;
 #[cfg(test)]
 mod later_headers;

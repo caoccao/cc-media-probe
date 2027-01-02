@@ -47,9 +47,17 @@ header_details! {
     /// The regions of the region definition blocks, in order.
     regions: WebVttRegion,
   }
+  fits = WebVttDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl WebVttDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(self.signature_text(), self.style_blocks())
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl WebVttDetails {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(self.signature_text(), self.style_blocks(), self.regions())

@@ -50,10 +50,10 @@ form_record! {
 }
 
 impl MotionJpegComponentValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details: its four fields read
-  /// together, each sampling factor within its 4 bits.
+  /// Whether each field fits its syntax element, in the record alone as inside its details.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::validation::component(self).alone(super::constants::COMPONENT_MESSAGE)
+    let fits = super::form::component_fits(self);
+    fits.then_some(()).ok_or(super::constants::COMPONENT_MESSAGE)
   }
 }

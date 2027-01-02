@@ -15,14 +15,16 @@
 * limitations under the License.
 */
 
-//! H.266 details, JSON guide section 8.13: the fields of a parameter set, the first picture's activation and what the
-//! walk of the byte stream counted.
+//! H.266 details, JSON guide and `consistency-check.md` section 8.13: the fields of a parameter set, the first
+//! picture's activation and what the walk of the byte stream counted.
 
 use cc_media_probe::details::{CodecDetails, H266ActivationDetails};
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
 use crate::fixtures::{stream, with};
+use crate::given::Verdict::{Later, Malformed};
+use crate::given::{gives_stream, verdict_of};
 use crate::h265::joined;
 use crate::stream_records::reads_stream;
 use crate::vp::{malformed, without};
@@ -35,7 +37,7 @@ const LISTS: [&str; 3] = [
 ];
 
 /// A video stream of `codec` whose header has `status` and whose H.266 details have `members`, with every list.
-fn header(codec: &str, status: &Value, members: &Value) -> Value {
+pub(super) fn header(codec: &str, status: &Value, members: &Value) -> Value {
   let mut details = json!({ "kind": "h266", "conflicts": [], "observed_lower_bounds": [], "exact_values": [] });
   for list in LISTS {
     details[list] = json!([]);
@@ -45,9 +47,14 @@ fn header(codec: &str, status: &Value, members: &Value) -> Value {
   with(stream, "codec_details", joined(details, members))
 }
 
-/// Whether the details `members` read beside `status`.
+/// Whether the reader takes these details beside that header state.
 fn reads(status: &Value, members: &Value) -> bool {
   reads_stream(&header("h266", status, members))
+}
+
+/// Whether a probe of this version gives them, which the reader has to take.
+fn gives(status: &Value, members: &Value) -> bool {
+  gives_stream(&header("h266", status, members))
 }
 
 /// A video parameter set of two layers.
@@ -66,7 +73,7 @@ fn profile() -> Value {
 }
 
 /// A sequence parameter set of 1920 by 1088 pictures without timing or a VUI.
-fn sequence() -> Value {
+pub(super) fn sequence() -> Value {
   joined(
     profile(),
     &json!({
@@ -102,7 +109,7 @@ fn described() -> Value {
 }
 
 /// A picture parameter set that names the sequence parameter set.
-fn picture() -> Value {
+pub(super) fn picture() -> Value {
   json!({
     "picture_parameter_set_identifier": "3", "sequence_parameter_set_identifier": "1",
     "picture_width_in_luma_samples": 1920, "picture_height_in_luma_samples": 1088
@@ -111,7 +118,7 @@ fn picture() -> Value {
 
 /// The details of a stream of one set of each kind whose walk reached its first slice, with the sequence parameter set
 /// `sequence`.
-fn walked(sequence: &Value) -> Value {
+pub(super) fn walked(sequence: &Value) -> Value {
   json!({
     "video_parameter_sets": [video()], "sequence_parameter_sets": [sequence], "picture_parameter_sets": [picture()],
     "activation": { "picture_parameter_set_identifier": "3" }, "primary_sequence_parameter_set": 0
@@ -151,29 +158,52 @@ fn the_sets_the_messages_and_the_activation_stand_beside_h266_alone() {
 fn a_sets_fields_follow_its_syntax() {
   // A field that the branch leaves out, one that it needs, and a value that its syntax element cannot hold
   let cases = [
-    joined(sequence(), &json!({ "resolution_change_allowed_flag": false })),
-    joined(sequence(), &json!({ "conformance_window_left_offset": 0 })),
-    joined(sequence(), &json!({ "conformance_window_flag": true })),
-    joined(sequence(), &json!({ "sublayer_level_present_flags": 0 })),
-    joined(sequence(), &json!({ "number_of_units_in_tick": 1001 })),
-    joined(sequence(), &json!({ "range_extension_flag": false })),
-    joined(sequence(), &json!({ "extension_flag": true })),
-    joined(sequence(), &json!({ "profile_indication": 128 })),
-    joined(sequence(), &json!({ "chroma_format_indication": 4 })),
-    joined(sequence(), &json!({ "bit_depth_minus_eight": u32::MAX })),
-    joined(sequence(), &json!({ "sequence_parameter_set_identifier": "16" })),
-    joined(sequence(), &json!({ "video_parameter_set_identifier": 2 })),
-    joined(described(), &json!({ "fixed_picture_rate_within_sequence_flag": true })),
-    joined(described(), &json!({ "aspect_ratio_indication": 1 })),
-    joined(described(), &json!({ "interlaced_source_flag": true })),
-    joined(described(), &json!({ "chroma_sample_location_type_top_field": 1 })),
-    without(described(), "elemental_duration_in_ticks_minus_one"),
-    without(sequence(), "maximum_picture_height_in_luma_samples"),
-    without(sequence(), "extension_flag"),
+    (
+      joined(sequence(), &json!({ "resolution_change_allowed_flag": false })),
+      Later,
+    ),
+    (
+      joined(sequence(), &json!({ "conformance_window_left_offset": 0 })),
+      Later,
+    ),
+    (joined(sequence(), &json!({ "conformance_window_flag": true })), Later),
+    (joined(sequence(), &json!({ "sublayer_level_present_flags": 0 })), Later),
+    (joined(sequence(), &json!({ "number_of_units_in_tick": 1001 })), Later),
+    (joined(sequence(), &json!({ "range_extension_flag": false })), Later),
+    (joined(sequence(), &json!({ "extension_flag": true })), Later),
+    (joined(sequence(), &json!({ "profile_indication": 128 })), Malformed),
+    (joined(sequence(), &json!({ "chroma_format_indication": 4 })), Malformed),
+    (
+      joined(sequence(), &json!({ "bit_depth_minus_eight": u32::MAX })),
+      Malformed,
+    ),
+    (
+      joined(sequence(), &json!({ "sequence_parameter_set_identifier": "16" })),
+      Malformed,
+    ),
+    (
+      joined(sequence(), &json!({ "video_parameter_set_identifier": 2 })),
+      Malformed,
+    ),
+    (
+      joined(described(), &json!({ "fixed_picture_rate_within_sequence_flag": true })),
+      Later,
+    ),
+    (joined(described(), &json!({ "aspect_ratio_indication": 1 })), Later),
+    (joined(described(), &json!({ "interlaced_source_flag": true })), Later),
+    (
+      joined(described(), &json!({ "chroma_sample_location_type_top_field": 1 })),
+      Later,
+    ),
+    (without(described(), "elemental_duration_in_ticks_minus_one"), Later),
+    (without(sequence(), "maximum_picture_height_in_luma_samples"), Later),
+    (without(sequence(), "extension_flag"), Later),
   ];
-  for case in cases {
-    let details = walked(&case);
-    assert!(!reads(&parsed(), &details) && !reads(&malformed(), &details), "{case}");
+  for (case, refused) in cases {
+    for status in [parsed(), malformed()] {
+      let stream = header("h266", &status, &walked(&case));
+      assert_eq!(verdict_of(&stream), refused, "{case}");
+    }
   }
   let extended = json!({ "extension_flag": true, "range_extension_flag": true, "extension_reserved_bits": 127 });
   round_trip(&header("h266", &parsed(), &walked(&joined(sequence(), &extended))));
@@ -185,7 +215,7 @@ fn a_sets_fields_follow_its_syntax() {
     )
   };
   round_trip(&header("h266", &parsed(), &walked(&several(3))));
-  assert!(!reads(&parsed(), &walked(&several(4))));
+  assert!(!gives(&parsed(), &walked(&several(4))));
   // The reader stops at a count of sublayers beyond its range, and at a set whose bits run out.
   let first = [
     "sequence_parameter_set_identifier",
@@ -198,10 +228,10 @@ fn a_sets_fields_follow_its_syntax() {
   }
   let beyond = joined(cut.clone(), &json!({ "maximum_sublayers_minus_one": 7 }));
   let of = |set: &Value| json!({ "video_parameter_sets": [video()], "sequence_parameter_sets": [set] });
-  assert!(reads(&malformed(), &of(&beyond)) && !reads(&parsed(), &of(&beyond)));
-  assert!(!reads(&truncated(), &of(&beyond)));
-  assert!(reads(&malformed(), &of(&cut)) && reads(&truncated(), &of(&cut)) && !reads(&parsed(), &of(&cut)));
-  assert!(!reads(
+  assert!(gives(&malformed(), &of(&beyond)) && !gives(&parsed(), &of(&beyond)));
+  assert!(!gives(&truncated(), &of(&beyond)));
+  assert!(gives(&malformed(), &of(&cut)) && gives(&truncated(), &of(&cut)) && !gives(&parsed(), &of(&cut)));
+  assert!(!gives(
     &truncated(),
     &json!({ "sequence_parameter_sets": [cut, sequence()] })
   ));
@@ -254,7 +284,7 @@ fn the_usability_information_lies_within_the_payload_whose_size_the_set_states()
   for stated in [0, 8, 1024, 1_000_000] {
     let details = walked(&within(stated, None));
     assert!(
-      !reads(&parsed(), &details) && !reads(&malformed(), &details),
+      !gives(&parsed(), &details) && !gives(&malformed(), &details),
       "{stated}"
     );
   }
@@ -269,7 +299,7 @@ fn the_usability_information_lies_within_the_payload_whose_size_the_set_states()
   ] {
     let details = alone(&within(stated, Some(last)));
     round_trip(&header("h266", &malformed(), &details));
-    assert!(!reads(&truncated(), &details), "{stated}");
+    assert!(!gives(&truncated(), &details), "{stated}");
   }
   for (stated, later) in [
     (1024, "progressive_source_flag"),
@@ -277,11 +307,11 @@ fn the_usability_information_lies_within_the_payload_whose_size_the_set_states()
     (0, "aspect_ratio_constant_flag"),
     (2, "sample_aspect_ratio_width"),
   ] {
-    assert!(!reads(&malformed(), &alone(&within(stated, Some(later)))), "{stated}");
+    assert!(!gives(&malformed(), &alone(&within(stated, Some(later)))), "{stated}");
   }
   // A payload that holds what was read of it may be cut there.
   for (stated, last) in [(1023, size), (8, "overscan_information_present_flag")] {
-    assert!(reads(&truncated(), &alone(&within(stated, Some(last)))), "{stated}");
+    assert!(gives(&truncated(), &alone(&within(stated, Some(last)))), "{stated}");
   }
 }
 
@@ -297,11 +327,13 @@ fn the_links_of_the_activation_end_where_the_sets_say() {
   for contradictory in [
     joined(other, &json!({ "primary_sequence_parameter_set": 0 })),
     unknown,
-    joined(walked(&sequence()), &json!({ "primary_sequence_parameter_set": 1 })),
     joined(stopped(&sequence()), &json!({ "primary_sequence_parameter_set": 0 })),
   ] {
-    assert!(!reads(&parsed(), &contradictory), "{contradictory}");
+    assert!(!gives(&parsed(), &contradictory), "{contradictory}");
   }
+  // An index beyond the list names no set, which the reader refuses.
+  let beyond = joined(walked(&sequence()), &json!({ "primary_sequence_parameter_set": 1 }));
+  assert!(!reads(&parsed(), &beyond));
   // An identifier that no Exp-Golomb code of the reader gives
   let most = json!(u32::MAX.to_string());
   assert!(
@@ -310,7 +342,7 @@ fn the_links_of_the_activation_end_where_the_sets_say() {
   // The last set of an identifier answers.
   let mut later = walked(&sequence());
   later["sequence_parameter_sets"] = json!([sequence(), described()]);
-  assert!(!reads(&parsed(), &later));
+  assert!(!gives(&parsed(), &later));
   later["primary_sequence_parameter_set"] = json!(1);
   round_trip(&header("h266", &parsed(), &later));
 }
@@ -323,17 +355,17 @@ fn a_walk_that_stopped_before_its_first_slice_is_not_parsed() {
   for members in [stopped(&sequence()), light, json!({ "slices_passed_over": 3 })] {
     round_trip(&header("h266", &truncated(), &members));
     assert!(
-      reads(&malformed(), &members) && !reads(&parsed(), &members),
+      gives(&malformed(), &members) && !gives(&parsed(), &members),
       "{members}"
     );
   }
   // No count is 0, and a walk that passed over slices reached a sequence parameter set before its first picture.
-  assert!(!reads(&truncated(), &json!({ "slices_passed_over": 0 })));
+  assert!(!gives(&truncated(), &json!({ "slices_passed_over": 0 })));
   let without_sets = joined(
     json!({ "slices_passed_over": 3 }),
     &json!({ "activation": { "picture_parameter_set_identifier": "3" } }),
   );
-  assert!(!reads(&malformed(), &without_sets));
+  assert!(!gives(&malformed(), &without_sets));
 }
 
 #[test]
@@ -344,7 +376,7 @@ fn sets_are_counted_once_as_many_are_kept() {
     joined(details, &json!({ "omitted_video_parameter_sets": 1 }))
   };
   round_trip(&header("h266", &parsed(), &kept(16)));
-  assert!(!reads(&parsed(), &kept(15)) && !reads(&parsed(), &kept(17)));
+  assert!(!gives(&parsed(), &kept(15)) && !gives(&parsed(), &kept(17)));
 }
 
 #[test]

@@ -81,9 +81,17 @@ header_details! {
     /// The targets of the presentations' alternative information, in order. Empty where none was read.
     targets: Ac4Target,
   }
+  fits = Ac4Details::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl Ac4Details {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Ac4Details {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(

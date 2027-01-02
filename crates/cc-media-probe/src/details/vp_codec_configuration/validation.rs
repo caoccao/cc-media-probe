@@ -18,28 +18,21 @@
 //! The fields that a `vpcC` box can give together (`webm-vp-codec-isobmff`, "VP Codec Configuration Box"): the
 //! version and flags of its full box, then its record's fields in order, the three that share a byte read together, a
 //! cut leaving the fields after it absent, and a box of another version keeping its version alone; a box holds its
-//! version, which its reader reads first. They hold alone as inside the details of VP8 and VP9 (`json-output.md`
-//! section 2, "Alone or nested"; the review of revision 199 of plan Phase 4, task 6, part 6a).
+//! version, which the parser reads first (consistency check, section 8).
 
-use super::VpCodecConfigurationValues;
-use super::constants::{BIT_DEPTH_BITS, CHROMA_SUBSAMPLING_BITS, FLAGS_BITS, SUPPORTED_VERSION};
+use super::constants::SUPPORTED_VERSION;
+use super::{VpCodecConfigurationDetails, VpCodecConfigurationValues};
 use crate::details::Shape;
+use crate::details::versions::holds_only;
 
 /// The shape of the fields of a `vpcC` box.
 pub(crate) fn shape(values: &VpCodecConfigurationValues) -> Shape {
-  if !Shape::fits_width(values.flags, FLAGS_BITS)
-    || !Shape::fits_width(values.bit_depth, BIT_DEPTH_BITS)
-    || !Shape::fits_width(values.chroma_subsampling, CHROMA_SUBSAMPLING_BITS)
-  {
+  if !super::form::fits(values) {
     return Shape::Invalid;
   }
   if values.version.is_some_and(|version| version != SUPPORTED_VERSION) {
-    let only = VpCodecConfigurationValues {
-      version: values.version,
-      ..VpCodecConfigurationValues::default()
-    };
     return Shape::Future {
-      stopped: *values == only,
+      stopped: holds_only!(values, VpCodecConfigurationValues, [version]),
     };
   }
   let shared = values.bit_depth.is_some();
@@ -61,15 +54,18 @@ pub(crate) fn shape(values: &VpCodecConfigurationValues) -> Shape {
   if fields == Shape::Empty { Shape::Invalid } else { fields }
 }
 
-/// Whether the record follows the rules of its own members, alone as inside its details.
-#[cfg(feature = "serde")]
-pub(super) fn check_alone(values: &VpCodecConfigurationValues) -> Result<(), &'static str> {
-  shape(values).alone(super::constants::RECORD_MESSAGE)
+/// The shape of a header's fields, `Invalid` unless its own `fits`: those of its box, where it has one, and then those
+/// of its frame, of the shape `frame`.
+pub(crate) fn before_frame(fits: bool, configuration: Option<&VpCodecConfigurationDetails>, frame: Shape) -> Shape {
+  if !fits {
+    return Shape::Invalid;
+  }
+  let values = VpCodecConfigurationDetails::values_of(configuration);
+  values.map_or(Shape::Empty, shape).followed_by(frame)
 }
 
 /// VP Codec ISO Media File Format Binding, `VPCodecConfigurationRecord`. The two sitings of 4:2:0
 /// describe the same plane ratios.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) fn sampling(code: u8) -> crate::model::ChromaFormat {
   super::constants::CHROMA_FORMATS
     .iter()
@@ -78,13 +74,11 @@ pub(crate) fn sampling(code: u8) -> crate::model::ChromaFormat {
 }
 
 /// The identity matrix requires 4:4:4 in the VP binding. VP8 always uses 4:2:0 (RFC 6386 section 2).
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) fn vp8_matrix(code: u8) -> bool {
   code != 0
 }
 
 /// The VP9 profile, when defined, determines whether the depth must exceed eight bits.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) fn vp9_depth(profile: Option<u8>, depth: u8) -> bool {
   use crate::details::vp9::constants::{EIGHT_BITS, FIRST_HIGH_DEPTH_PROFILE, RESERVED_PROFILE};
   let high = profile
@@ -94,7 +88,6 @@ pub(crate) fn vp9_depth(profile: Option<u8>, depth: u8) -> bool {
 }
 
 /// The subsampling must agree with the profile. The identity matrix requires full resolution.
-#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) fn vp9_chroma(profile: Option<u8>, matrix: Option<u8>, chroma: u8) -> bool {
   use super::constants::{CHROMA_420_COLOCATED, CHROMA_444};
   let known = profile.filter(|&number| number <= crate::details::vp9::constants::RESERVED_PROFILE);

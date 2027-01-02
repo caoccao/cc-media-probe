@@ -21,14 +21,18 @@
 /// The bits of each application identifier, `APT`, `AP1`, `AP2` and `AP3`.
 pub(crate) const APPLICATION_BITS: u32 = 3;
 /// The `APT` of consumer DV (SMPTE ST 314 annex A, table A.1).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const CONSUMER: u8 = 0;
 /// The `APT` of the SMPTE formats, from a digital VCR (SMPTE ST 314 section 4.3.2).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const SMPTE: u8 = 1;
 /// The bits of a video or an audio source pack's `STYPE`.
 pub(crate) const SIGNAL_TYPE_BITS: u32 = 5;
 /// The video `STYPE` of 4:1:1 compression, the 25 Mb/s format (SMPTE ST 314 table 13).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FOUR_ONE_ONE: u8 = 0b00000;
 /// The video `STYPE` of 4:2:2 compression, the 50 Mb/s format (SMPTE ST 314 table 13).
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FOUR_TWO_TWO: u8 = 0b00100;
 /// The bits of `DISP`, of the audio mode's channels (`CHN` or the consumer channel mode), of `SMP` and of `QU`.
 pub(crate) const THREE_BITS: u32 = 3;

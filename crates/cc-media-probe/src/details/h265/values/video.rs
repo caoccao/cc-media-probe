@@ -128,5 +128,5 @@ origin_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) extension_flag: Option<bool>,
   }
-  check = super::super::validation::check_video;
+  check = super::super::form::check_video;
 }

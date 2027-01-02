@@ -80,5 +80,5 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) unread_bytes: Option<Decimal<u64>>,
   }
-  check = super::super::validation::check_configuration;
+  check = super::super::form::check_configuration;
 }

@@ -72,5 +72,5 @@ form_record! {
     /// section 5.2).
     pub(crate) sub_layers: Entries<H265SubLayerValues, MOST_SUB_LAYERS>,
   }
-  check = super::super::validation::check_decoder;
+  check = super::super::form::check_decoder;
 }

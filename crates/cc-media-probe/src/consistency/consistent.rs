@@ -49,7 +49,7 @@ consistent! {
   Stream => Stream::check_consistency,
   VideoInformation => VideoInformation::check_origins,
   AudioInformation => AudioInformation::check_origins,
-  CodecDetails => CodecDetails::check_exact_fields,
+  CodecDetails => CodecDetails::check_alone,
   FormatDetails => FormatDetails::check_alone,
   MatroskaDetails => MatroskaDetails::check_alone,
   MatroskaTrackDetails => MatroskaTrackDetails::check_alone,

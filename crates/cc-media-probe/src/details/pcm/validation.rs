@@ -15,19 +15,18 @@
 * limitations under the License.
 */
 
-//! Reading PCM details (JSON guide section 8). Fields must form a prefix of exactly one representation.
+//! The fields that the parser of this version gives of a PCM header together (consistency check, section 8). They must
+//! form a prefix of exactly one representation.
 //! The WAVE extension repeats bytes from which the typed fields were read, so both forms must agree.
 
-use super::constants::{EXTENSIBLE, EXTENSION, FLAGS, FLOAT_ENTRY, INTEGER_ENTRY, MINIMUM_SIZE, SECOND};
+use super::constants::{EXTENSIBLE, EXTENSION, FLOAT_ENTRY, INTEGER_ENTRY, MINIMUM_SIZE, SECOND};
 use super::fields::PcmValues;
 use crate::details::Shape;
-use crate::model::{FloatingPointValue, FloatingPointWidth};
+use crate::model::FloatingPointValue;
 
 pub(super) fn shape(values: &PcmValues, extra: Option<&[u8]>, rate: Option<&FloatingPointValue>) -> Shape {
   // A later version may change the layout, but every known member retains its wire type.
-  if values.configuration_flags.is_some_and(|flags| flags > FLAGS)
-    || rate.is_some_and(|value| *value.width() != FloatingPointWidth::Double)
-  {
+  if !super::form::fits(values, rate) {
     return Shape::Invalid;
   }
   // A new version can change its own layout only. Fields of either other

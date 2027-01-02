@@ -20,7 +20,7 @@
 //! reader and the rules of the details share (R36): a value not read takes the branch of the fewest bits, so that the
 //! fields after the last one read give the fewest bits that the rest of the set can take, which the bits before its
 //! `rbsp_stop_one_bit` must hold (plan section 7.4, "Malformed"), and the rules check the fields read in their order
-//! (`json-output.md` sections 8.11 to 8.13).
+//! (consistency check, sections 8.11 to 8.13).
 
 use super::constants::{FEWEST_CODE_BITS, LARGEST_SUBLAYERS_MINUS_ONE, SUBLAYER_COUNT_BITS};
 

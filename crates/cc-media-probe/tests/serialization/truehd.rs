@@ -15,8 +15,9 @@
 * limitations under the License.
 */
 
-//! TrueHD details, JSON guide section 8.4: the major sync's fields or the MLP specific box's, each cut at a byte that
-//! the parser can stop at, and the 16-channel fields only where `substream_info` marks their presentation.
+//! TrueHD details, JSON guide and `consistency-check.md` section 8.5: the major sync's fields or the MLP specific
+//! box's, each cut at a byte that the parser can stop at, and the 16-channel fields only where `substream_info` marks
+//! their presentation.
 
 use serde_json::{Value, json};
 
@@ -64,8 +65,14 @@ fn sixteen_channel() -> Value {
   fields
 }
 
+/// Whether the reader takes these details beside that header state.
 fn reads(state: &Value, fields: &Value) -> bool {
   reads_stream(&codec_header("truehd", state, fields))
+}
+
+/// Whether a probe of this version gives them, which the reader has to take.
+fn gives(state: &Value, fields: &Value) -> bool {
+  gives_stream(&codec_header("truehd", state, fields))
 }
 
 #[test]
@@ -83,7 +90,7 @@ fn truehd_details_follow_the_major_synchronization() {
   }
   // A cut keeps whole fields up to a byte that the parser stops at: `substream_info` ends the major sync's fields.
   let cut = without(major(), "substream_information");
-  assert!(!reads(&parsed(), &cut));
+  assert!(!gives(&parsed(), &cut));
   round_trip(&codec_header("truehd", &truncated(), &cut));
   round_trip(&codec_header(
     "truehd",
@@ -91,22 +98,22 @@ fn truehd_details_follow_the_major_synchronization() {
     &json!({"sample_rate_code": 0, "six_channel_multichannel_type": 0, "eight_channel_multichannel_type": 0}),
   ));
   // The first three fields share their byte, so none stands without the others; a field after a gap never stands.
-  assert!(!reads(&truncated(), &json!({"sample_rate_code": 0})));
-  assert!(!reads(&truncated(), &without(major(), "flags")));
+  assert!(!gives(&truncated(), &json!({"sample_rate_code": 0})));
+  assert!(!gives(&truncated(), &without(major(), "flags")));
 }
 
 #[test]
 fn truehd_details_follow_the_specific_box() {
   let configuration = with(format_information(), "peak_data_rate", json!(3199));
   round_trip(&codec_header("truehd", &parsed(), &configuration));
-  assert!(!reads(&parsed(), &format_information()));
+  assert!(!gives(&parsed(), &format_information()));
   round_trip(&codec_header("truehd", &truncated(), &format_information()));
   // The box has no field of the major sync after `format_info`.
-  assert!(!reads(
+  assert!(!gives(
     &parsed(),
     &with(configuration.clone(), "variable_rate", json!(false))
   ));
-  assert!(!reads(
+  assert!(!gives(
     &parsed(),
     &without(configuration, "eight_channel_presentation_assignment")
   ));
@@ -122,16 +129,16 @@ fn the_sixteen_channel_fields_follow_their_presentation_and_branch() {
     &with(major(), "substream_information", json!(252)),
   ));
   // No 16-channel field without the presentation.
-  assert!(!reads(
+  assert!(!gives(
     &parsed(),
     &with(sixteen_channel(), "substream_information", json!(124))
   ));
   // The object count after the feeds needs a later byte, so its absence is a cut; the count and `dyn_object_only`
   // share a byte.
   let objects = without(sixteen_channel(), "sixteen_channel_dynamic_object_count_minus_one");
-  assert!(!reads(&parsed(), &objects));
+  assert!(!gives(&parsed(), &objects));
   round_trip(&codec_header("truehd", &truncated(), &objects));
-  assert!(!reads(&truncated(), &without(objects, "dynamic_objects_only")));
+  assert!(!gives(&truncated(), &without(objects, "dynamic_objects_only")));
   // Objects alone have `lfe_present` and no content description.
   let only = json!({"dynamic_objects_only": true, "low_frequency_effects_present": false});
   let mut alone = without(sixteen_channel(), "sixteen_channel_content_description");
@@ -146,13 +153,13 @@ fn the_sixteen_channel_fields_follow_their_presentation_and_branch() {
     alone = with(alone, name, value.clone());
   }
   round_trip(&codec_header("truehd", &parsed(), &alone));
-  assert!(!reads(
+  assert!(!gives(
     &parsed(),
     &with(alone, "sixteen_channel_content_description", json!(1))
   ));
   // An `lfe_only` channel has no assignment.
   let lfe = with(sixteen_channel(), "low_frequency_effects_only", json!(true));
-  assert!(!reads(&parsed(), &lfe));
+  assert!(!gives(&parsed(), &lfe));
   round_trip(&codec_header(
     "truehd",
     &parsed(),

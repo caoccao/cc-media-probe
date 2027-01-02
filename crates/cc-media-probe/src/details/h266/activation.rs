@@ -39,7 +39,7 @@ form_record! {
     /// The picture header's `ph_pic_parameter_set_id`.
     pub(crate) picture_parameter_set_identifier: Decimal<u32>,
   }
-  check = super::validation::check_activation;
+  check = super::form::check_activation;
 }
 
 impl H266ActivationDetails {

@@ -236,5 +236,5 @@ origin_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) maximum_decoded_frame_buffering: Option<u32>,
   }
-  check = super::super::validation::check_sequence;
+  check = super::super::form::check_sequence;
 }

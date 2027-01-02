@@ -24,19 +24,21 @@ mod activation;
 pub(crate) mod constants;
 mod fields;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod form;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod layout;
 mod picture;
 mod sequence;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod usability;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod validation;
 mod values;
 mod video;
 
 pub use activation::H266ActivationDetails;
 pub use fields::H266Details;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use fields::H266Values;
 pub use picture::H266PictureParameterSetDetails;
 pub use sequence::H266SequenceParameterSetDetails;

@@ -15,13 +15,14 @@
 * limitations under the License.
 */
 
-//! H.264 details, JSON guide section 8.11.
+//! H.264 details, JSON guide and `consistency-check.md` section 8.11.
 
 use cc_media_probe::details::{H264ConfigurationRecordDetails, H264Details, H264HypotheticalReferenceDecoderDetails};
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
 use crate::fixtures::{stream, with};
+use crate::given::gives_stream;
 use crate::stream_records::reads_stream;
 use crate::vp::{malformed, without};
 
@@ -129,13 +130,13 @@ fn the_lists_of_version_1_0_are_required() {
 }
 
 #[test]
-fn a_record_without_its_version_is_refused() {
+fn no_probe_gives_a_record_without_its_version() {
   let counts = json!({ "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0 });
-  assert!(reads_stream(&header("h264", &parsed(), &counts)));
+  assert!(gives_stream(&header("h264", &parsed(), &counts)));
   let mut empty = counts;
   empty["configuration_record"] = json!({});
-  assert!(!reads_stream(&header("h264", &parsed(), &empty)));
-  assert!(serde_json::from_value::<H264ConfigurationRecordDetails>(json!({})).is_err());
+  assert!(!gives_stream(&header("h264", &parsed(), &empty)));
+  assert!(serde_json::from_value::<H264ConfigurationRecordDetails>(json!({})).is_ok());
 }
 
 #[test]
@@ -151,14 +152,14 @@ fn an_identifier_is_a_decimal_string() {
 fn a_field_off_the_branch_or_after_a_cut_is_refused() {
   let mut members = whole();
   members["sequence_parameter_sets"][0]["separate_color_plane_flag"] = json!(false);
-  assert!(!reads_stream(&header("h264", &parsed(), &members)));
+  assert!(!gives_stream(&header("h264", &parsed(), &members)));
   let mut members = whole();
   members["sequence_parameter_sets"][0] = without(members["sequence_parameter_sets"][0].clone(), "level_indication");
-  assert!(!reads_stream(&header("h264", &truncated(), &members)));
+  assert!(!gives_stream(&header("h264", &truncated(), &members)));
   let mut members = whole();
   members["sequence_parameter_sets"][0]["network_abstraction_layer_hypothetical_reference_decoder"]["bit_rate_values_minus_one"] =
     json!([999, 4999, 1]);
-  assert!(!reads_stream(&header("h264", &parsed(), &members)));
+  assert!(!gives_stream(&header("h264", &parsed(), &members)));
 }
 
 #[test]
@@ -175,17 +176,17 @@ fn a_set_cut_short_stands_beside_a_header_that_lacks_bytes_or_is_malformed() {
     "number_of_picture_parameter_sets",
   );
   round_trip(&header("h264", &malformed(), &members));
-  assert!(!reads_stream(&header("h264", &parsed(), &members)));
+  assert!(!gives_stream(&header("h264", &parsed(), &members)));
 }
 
 #[test]
 fn the_record_holds_no_more_sets_than_its_counts_and_they_come_first() {
   let mut members = whole();
   members["sequence_parameter_sets"] = json!([sequence("configuration_record"), sequence("configuration_record")]);
-  assert!(!reads_stream(&header("h264", &parsed(), &members)));
+  assert!(!gives_stream(&header("h264", &parsed(), &members)));
   let mut members = whole();
   members["sequence_parameter_sets"] = json!([sequence("sample"), sequence("configuration_record")]);
-  assert!(!reads_stream(&header("h264", &parsed(), &members)));
+  assert!(!gives_stream(&header("h264", &parsed(), &members)));
 }
 
 #[test]
@@ -240,7 +241,7 @@ fn a_decoder_writes_its_lists_even_empty_and_requires_them() {
 fn a_field_that_its_flag_or_a_count_beyond_31_leaves_out_is_refused() {
   let mut members = whole();
   members["sequence_parameter_sets"][0]["aspect_ratio_indication"] = json!(1);
-  assert!(!reads_stream(&header("h264", &parsed(), &members)));
+  assert!(!gives_stream(&header("h264", &parsed(), &members)));
   let lists = json!({
     "bit_rate_values_minus_one": [], "coded_picture_buffer_size_values_minus_one": [], "constant_bit_rate_flags": []
   });
@@ -248,7 +249,7 @@ fn a_field_that_its_flag_or_a_count_beyond_31_leaves_out_is_refused() {
   kept["coded_picture_buffer_count_minus_one"] = json!(32);
   round_trip(&header("h264", &malformed(), &cut_decoder(&kept)));
   kept["bit_rate_scale"] = json!(2);
-  assert!(!reads_stream(&header("h264", &malformed(), &cut_decoder(&kept))));
+  assert!(!gives_stream(&header("h264", &malformed(), &cut_decoder(&kept))));
 }
 
 #[test]
@@ -257,7 +258,7 @@ fn a_cut_record_set_ends_the_lists_and_sample_sets_keep_32_before_any_omitted() 
   members["sequence_parameter_sets"][0] = json!({
     "origin": "configuration_record", "network_abstraction_layer_reference_indication": 3, "profile_indication": 66
   });
-  assert!(!reads_stream(&header("h264", &malformed(), &members)));
+  assert!(!gives_stream(&header("h264", &malformed(), &members)));
   let kept = vec![sequence("sample"); 32];
   let mut counted = json!({
     "sequence_parameter_sets": kept, "omitted_sequence_parameter_sets": 1, "omitted_picture_parameter_sets": 0
@@ -265,7 +266,7 @@ fn a_cut_record_set_ends_the_lists_and_sample_sets_keep_32_before_any_omitted() 
   round_trip(&header("h264", &parsed(), &counted));
   counted["sequence_parameter_sets"] = json!(vec![sequence("sample"); 33]);
   counted["omitted_sequence_parameter_sets"] = json!(0);
-  assert!(!reads_stream(&header("h264", &parsed(), &counted)));
+  assert!(!gives_stream(&header("h264", &parsed(), &counted)));
   // The pool of the sequence parameter sets' RBSPs can fill before 32 are kept (part 8b), so a sequence parameter set
   // omitted stands after fewer, while a picture parameter set omitted still comes after 32 kept.
   counted["sequence_parameter_sets"] = json!([]);
@@ -273,7 +274,7 @@ fn a_cut_record_set_ends_the_lists_and_sample_sets_keep_32_before_any_omitted() 
   round_trip(&header("h264", &parsed(), &counted));
   counted["omitted_sequence_parameter_sets"] = json!(0);
   counted["omitted_picture_parameter_sets"] = json!(1);
-  assert!(!reads_stream(&header("h264", &parsed(), &counted)));
+  assert!(!gives_stream(&header("h264", &parsed(), &counted)));
 }
 
 #[test]
@@ -291,7 +292,7 @@ fn the_limit_of_32_sets_holds_the_stream_own_sets_alone() {
     "picture_parameter_sets": vec![picture("parameter_set_track"); 32], "omitted_sequence_parameter_sets": 0,
     "omitted_picture_parameter_sets": 1
   });
-  assert!(!reads_stream(&header("h264", &parsed(), &linked)));
+  assert!(!gives_stream(&header("h264", &parsed(), &linked)));
 }
 
 /// A sequence parameter set of the stream's own data that its `profile_indication` ends.
@@ -307,18 +308,18 @@ fn a_set_omitted_comes_after_32_whole_sets_and_a_count_of_0_after_a_walk_that_re
   let mut cut = json!({ "sequence_parameter_sets": kept });
   round_trip(&header("h264", &truncated(), &cut));
   cut["omitted_sequence_parameter_sets"] = json!(1);
-  assert!(!reads_stream(&header("h264", &truncated(), &cut)));
+  assert!(!gives_stream(&header("h264", &truncated(), &cut)));
   cut["omitted_sequence_parameter_sets"] = json!(0);
   cut["omitted_picture_parameter_sets"] = json!(0);
-  assert!(!reads_stream(&header("h264", &truncated(), &cut)));
+  assert!(!gives_stream(&header("h264", &truncated(), &cut)));
   // A count of 0 stands only beside the other count, after sets read whole.
   let mut reached = json!({ "sequence_parameter_sets": [sequence("sample")], "omitted_sequence_parameter_sets": 0 });
-  assert!(!reads_stream(&header("h264", &parsed(), &reached)));
+  assert!(!gives_stream(&header("h264", &parsed(), &reached)));
   reached["omitted_picture_parameter_sets"] = json!(0);
   round_trip(&header("h264", &parsed(), &reached));
   // The slices passed over stand only where any was.
   reached["slices_passed_over"] = json!(0);
-  assert!(!reads_stream(&header("h264", &parsed(), &reached)));
+  assert!(!gives_stream(&header("h264", &parsed(), &reached)));
   reached["slices_passed_over"] = json!(1);
   round_trip(&header("h264", &parsed(), &reached));
 }
@@ -328,7 +329,7 @@ fn a_byte_stream_reaches_its_first_slice_after_a_sequence_parameter_set() {
   let mut reached = json!({
     "slices_passed_over": 1, "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0
   });
-  assert!(!reads_stream(&header("h264", &parsed(), &reached)));
+  assert!(!gives_stream(&header("h264", &parsed(), &reached)));
   reached["sequence_parameter_sets"] = json!([sequence("sample")]);
   round_trip(&header("h264", &parsed(), &reached));
   // A walk that the end stopped before its first slice may hold no set; one that a malformed unit stopped neither.
@@ -337,7 +338,7 @@ fn a_byte_stream_reaches_its_first_slice_after_a_sequence_parameter_set() {
   round_trip(&header("h264", &malformed(), &stopped));
   // A walk that gives neither count did not reach its first slice, so its header is not parsed (the review of
   // revision 218).
-  assert!(!reads_stream(&header("h264", &parsed(), &stopped)));
+  assert!(!gives_stream(&header("h264", &parsed(), &stopped)));
 }
 
 #[test]
@@ -357,7 +358,7 @@ fn the_walk_counts_follow_a_record_read_whole() {
   ] {
     let mut counted = members.clone();
     counted[name] = json!(count);
-    assert!(!reads_stream(&header("h264", &truncated(), &counted)), "{name}");
+    assert!(!gives_stream(&header("h264", &truncated(), &counted)), "{name}");
   }
   // The first picture's activation is header work beside a record read whole too, so that a walk after it that gives
   // neither count, which stopped before its first slice, its sets whole or the last of them cut, stands beside a header
@@ -372,7 +373,7 @@ fn the_walk_counts_follow_a_record_read_whole() {
   for stopped in [&counted, &sample, &cut] {
     round_trip(&header("h264", &truncated(), stopped));
     round_trip(&header("h264", &malformed(), stopped));
-    assert!(!reads_stream(&header("h264", &parsed(), stopped)));
+    assert!(!gives_stream(&header("h264", &parsed(), stopped)));
   }
   round_trip(&header("h264", &truncated(), &whole()));
   // A set of the stream's own data that its fields show malformed makes the header malformed.
@@ -382,11 +383,11 @@ fn the_walk_counts_follow_a_record_read_whole() {
   });
   sample["sequence_parameter_sets"][1] = cut_decoder(&beyond)["sequence_parameter_sets"][0].clone();
   round_trip(&header("h264", &malformed(), &sample));
-  assert!(!reads_stream(&header("h264", &parsed(), &sample)));
+  assert!(!gives_stream(&header("h264", &parsed(), &sample)));
   // Without a record, such a walk stopped before its first slice, so its header is not parsed.
   let alone = json!({ "sequence_parameter_sets": [sequence("sample")] });
   round_trip(&header("h264", &truncated(), &alone));
-  assert!(!reads_stream(&header("h264", &parsed(), &alone)));
+  assert!(!gives_stream(&header("h264", &parsed(), &alone)));
   let mut reached = whole();
   reached["omitted_sequence_parameter_sets"] = json!(0);
   reached["omitted_picture_parameter_sets"] = json!(0);
@@ -400,11 +401,11 @@ fn a_buffer_count_beyond_31_stands_beside_a_malformed_header_alone() {
     "coded_picture_buffer_size_values_minus_one": [], "constant_bit_rate_flags": []
   });
   round_trip(&header("h264", &malformed(), &cut_decoder(&kept)));
-  assert!(!reads_stream(&header("h264", &truncated(), &cut_decoder(&kept))));
+  assert!(!gives_stream(&header("h264", &truncated(), &cut_decoder(&kept))));
 }
 
 /// The fields of the record's High-profile extension, without sequence parameter set extensions.
-fn extension() -> [(&'static str, Value); 7] {
+pub(super) fn extension() -> [(&'static str, Value); 7] {
   [
     ("reserved_before_chroma_format", json!(63)),
     ("chroma_format", json!(1)),
@@ -427,13 +428,13 @@ fn the_record_fields_follow_its_lists_and_share_their_bytes() {
   let mut lacking = members.clone();
   lacking["sequence_parameter_sets"] = json!([]);
   lacking["picture_parameter_sets"] = json!([]);
-  assert!(!reads_stream(&header("h264", &malformed(), &lacking)));
+  assert!(!gives_stream(&header("h264", &malformed(), &lacking)));
   // The count of picture parameter sets follows every sequence parameter set that the record declares.
   let mut early = whole();
   early["configuration_record"]["number_of_sequence_parameter_sets"] = json!(2);
   early["picture_parameter_sets"] = json!([]);
   for status in [malformed(), truncated()] {
-    assert!(!reads_stream(&header("h264", &status, &early)));
+    assert!(!gives_stream(&header("h264", &status, &early)));
   }
   // Reserved bits come with the field of their byte.
   let mut alone = whole();
@@ -443,7 +444,7 @@ fn the_record_fields_follow_its_lists_and_share_their_bytes() {
   });
   alone["sequence_parameter_sets"] = json!([]);
   alone["picture_parameter_sets"] = json!([]);
-  assert!(!reads_stream(&header("h264", &truncated(), &alone)));
+  assert!(!gives_stream(&header("h264", &truncated(), &alone)));
 }
 
 /// A picture parameter set of `origin` with its 8 by 8 transform and the scaling lists that `flags` mark present.

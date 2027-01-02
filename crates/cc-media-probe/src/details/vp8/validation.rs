@@ -20,27 +20,15 @@
 //! scale; only a key frame's are kept, and one of a version above 3 keeps its frame tag alone.
 
 use super::Vp8Values;
-use super::constants::{
-  DIMENSION_BITS, FIRST_PARTITION_SIZE_BITS, FRAME_TYPE_BITS, KEY_FRAME, LARGEST_VERSION, SCALE_BITS, VERSION_BITS,
-};
+use super::constants::{KEY_FRAME, LARGEST_VERSION};
 use crate::details::Shape;
 use crate::details::VpCodecConfigurationDetails;
-use crate::details::vp_codec_configuration::validation::shape as box_shape;
+use crate::details::versions::holds_only;
+use crate::details::vp_codec_configuration::validation::before_frame;
 
 /// The shape of a VP8 header's fields, those of its frame beside those of its `vpcC` box.
 pub(super) fn shape(values: &Vp8Values, configuration: Option<&VpCodecConfigurationDetails>) -> Shape {
-  if !Shape::fits_width(values.frame_type, FRAME_TYPE_BITS)
-    || !Shape::fits_width(values.version, VERSION_BITS)
-    || !Shape::fits_width(values.first_partition_size, FIRST_PARTITION_SIZE_BITS)
-    || !Shape::fits_width(values.width, DIMENSION_BITS)
-    || !Shape::fits_width(values.horizontal_scale, SCALE_BITS)
-    || !Shape::fits_width(values.height, DIMENSION_BITS)
-    || !Shape::fits_width(values.vertical_scale, SCALE_BITS)
-  {
-    return Shape::Invalid;
-  }
-  let configuration = VpCodecConfigurationDetails::values_of(configuration);
-  configuration.map_or(Shape::Empty, box_shape).followed_by(frame(values))
+  before_frame(super::form::fits(values), configuration, frame(values))
 }
 
 /// The shape of the frame's fields.
@@ -57,7 +45,11 @@ fn frame(values: &Vp8Values) -> Shape {
   }
   if values.version.is_some_and(|version| version > LARGEST_VERSION) {
     return Shape::Future {
-      stopped: values.width.is_none() && values.height.is_none(),
+      stopped: holds_only!(
+        values,
+        Vp8Values,
+        [frame_type, version, show_frame, first_partition_size]
+      ),
     };
   }
   Shape::sequence(&[tag, values.width.is_some(), values.height.is_some()])

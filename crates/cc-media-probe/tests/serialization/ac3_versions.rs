@@ -15,16 +15,18 @@
 * limitations under the License.
 */
 
-//! The records of a newer version in the AC-3 and E-AC-3 details (`json-output.md` section 8.4): the fields before a
-//! newer `bsid`, and the rules of the list that holds such a record, which the reviews of plan Phase 4, task 5, part
-//! 5a, revisions 181 to 183, asked.
+//! The records of a newer version in the AC-3 and E-AC-3 details (`json-output.md` and `consistency-check.md` section
+//! 8.4): the fields before a newer `bsid`, and the rules of the list that holds such a record, which the reviews of
+//! plan Phase 4, task 5, part 5a, revisions 181 to 183, asked.
 
 use cc_media_probe::details::EnhancedAc3Substream;
 use serde_json::{Value, json};
 
 use crate::ac3::{dependent, parsed, round_trip, truncated, unsupported};
 use crate::fixtures::with;
-use crate::stream_records::{codec_header, reads_stream};
+use crate::given::Verdict::Later;
+use crate::given::{gives_stream, verdict_of};
+use crate::stream_records::codec_header;
 
 #[test]
 fn an_entry_of_a_newer_version_keeps_the_fields_before_its_bsid() {
@@ -35,7 +37,7 @@ fn an_entry_of_a_newer_version_keeps_the_fields_before_its_bsid() {
     &future(json!({"sample_rate_code": 0, "bit_stream_identification": 17})),
   ));
   // `fscod` comes before `bsid` whatever version it names, as the review of revision 180 found missing.
-  assert!(!reads_stream(&codec_header(
+  assert!(!gives_stream(&codec_header(
     "enhanced_ac3",
     &unsupported(),
     &future(json!({"bit_stream_identification": 17}))
@@ -49,15 +51,13 @@ fn an_entry_of_a_newer_version_keeps_the_fields_before_its_bsid() {
     round_trip(&codec_header("enhanced_ac3", &state, &declared(json!([entry]))));
   }
   let longer = with(entry.clone(), "first_reserved", json!(0));
-  for (substreams, state) in [
-    (json!([entry]), parsed()),
-    (json!([longer]), parsed()),
-    (json!([longer]), unsupported()),
+  for (substreams, state, refused) in [
+    (json!([entry]), parsed(), Later),
+    (json!([longer]), parsed(), Later),
+    (json!([longer]), unsupported(), Later),
   ] {
-    assert!(
-      !reads_stream(&codec_header("enhanced_ac3", &state, &declared(substreams.clone()))),
-      "{substreams} {state}"
-    );
+    let stream = codec_header("enhanced_ac3", &state, &declared(substreams));
+    assert_eq!(verdict_of(&stream), refused, "{stream}");
   }
   round_trip(&codec_header("enhanced_ac3", &truncated(), &declared(json!([longer]))));
   let all: Vec<Value> = (0..8).map(|_| entry.clone()).collect();
@@ -99,7 +99,7 @@ fn a_newer_version_keeps_the_rules_of_its_list() {
       );
     }
     assert!(
-      !reads_stream(&codec_header("enhanced_ac3", &parsed(), &details)),
+      !gives_stream(&codec_header("enhanced_ac3", &parsed(), &details)),
       "{details}"
     );
   }
@@ -129,7 +129,7 @@ fn a_known_record_after_a_newer_one_keeps_its_completeness() {
   let program = json!({"substreams": [{"bit_stream_identification": 17}, short]});
   for (details, state) in [(&entries, truncated()), (&program, malformed)] {
     assert!(
-      !reads_stream(&codec_header("enhanced_ac3", &parsed(), details)),
+      !gives_stream(&codec_header("enhanced_ac3", &parsed(), details)),
       "{details}"
     );
     round_trip(&codec_header("enhanced_ac3", &state, details));
@@ -140,7 +140,7 @@ fn a_known_record_after_a_newer_one_keeps_its_completeness() {
     &parsed(),
     &configuration(1, json!([newer, whole])),
   ));
-  assert!(!reads_stream(&codec_header(
+  assert!(!gives_stream(&codec_header(
     "enhanced_ac3",
     &truncated(),
     &configuration(2, json!([newer, cut, whole]))

@@ -33,5 +33,5 @@ form_record! {
     /// `numNalus`: the NAL units of the array.
     pub(crate) number_of_units: u16,
   }
-  check = super::super::validation::check_array;
+  check = super::super::form::check_array;
 }

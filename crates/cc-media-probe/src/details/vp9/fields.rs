@@ -19,7 +19,7 @@
 //! Specification v0.7, sections 6.2 and 7.2), with the VP codec configuration box `vpcC` that an ISO sample entry holds
 //! beside it (`webm-vp-codec-isobmff`). Each completed field survives truncation.
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::details::Shape;
 use crate::details::VpCodecConfigurationDetails;
 use crate::details::header::header_details;
@@ -87,9 +87,17 @@ header_details! {
     /// The VP codec configuration box `vpcC` of the ISO sample entry.
     configuration: VpCodecConfigurationDetails => VpCodecConfigurationDetails,
   }
+  fits = Vp9Details::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl Vp9Details {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Vp9Details {
   fn shape(&self) -> Shape {
     super::validation::shape(&self.kept.values, self.configuration())

@@ -22,5 +22,4 @@ pub(crate) const FIRST_INCOMPATIBLE: u8 = 16;
 /// RFC 8486 section 3.2, the family with a demixing matrix.
 pub(crate) const MATRIX: u8 = 3;
 /// RFC 7845 section 5.1.1.3 and RFC 8486 section 5.1, the defined family with no speaker assignment.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const UNASSIGNED: u8 = 255;

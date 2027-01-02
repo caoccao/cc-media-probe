@@ -15,14 +15,14 @@
 * limitations under the License.
 */
 
-//! FFV1 details, JSON guide section 8.10.
+//! FFV1 details, JSON guide and `consistency-check.md` section 8.10.
 
 use cc_media_probe::MediaReport;
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::{report, with};
-use crate::given::{Verdict, gives, gives_stream, verdict};
+use crate::given::{Verdict, gives_stream, verdict, verdict_of};
 use crate::mixed_headers::check;
 use crate::stream_records::reads_stream;
 use crate::vp::{header, malformed, without};
@@ -44,8 +44,9 @@ fn frame() -> Value {
   })
 }
 
-fn reads(status: &Value, members: &Value) -> bool {
-  reads_stream(&header("ffv1", status, members))
+/// Whether a probe of this version gives them, which the reader has to take.
+fn gives(status: &Value, members: &Value) -> bool {
+  gives_stream(&header("ffv1", status, members))
 }
 
 #[test]
@@ -58,14 +59,14 @@ fn a_record_and_a_frame_read_whole() {
     &without(with(frame(), "version", json!(0)), "bits_per_raw_sample"),
   ));
   // A record's parity follows its whole parameters, and a frame holds none.
-  assert!(!reads(&parsed(), &without(record(), "crc_parity")));
-  assert!(!reads(&truncated(), &without(record(), "error_correction")));
-  assert!(!reads(&parsed(), &with(frame(), "crc_parity", json!(1))));
-  assert!(!reads(&parsed(), &with(frame(), "keyframe", json!(false))));
+  assert!(!gives(&parsed(), &without(record(), "crc_parity")));
+  assert!(!gives(&truncated(), &without(record(), "error_correction")));
+  assert!(!gives(&parsed(), &with(frame(), "crc_parity", json!(1))));
+  assert!(!gives(&parsed(), &with(frame(), "keyframe", json!(false))));
   // Fields of another version or representation are refused.
-  assert!(!reads(&parsed(), &with(frame(), "micro_version", json!(4))));
-  assert!(!reads(&parsed(), &with(record(), "keyframe", json!(true))));
-  assert!(!reads(
+  assert!(!gives(&parsed(), &with(frame(), "micro_version", json!(4))));
+  assert!(!gives(&parsed(), &with(record(), "keyframe", json!(true))));
+  assert!(!gives(
     &parsed(),
     &with(with(frame(), "version", json!(0)), "bits_per_raw_sample", json!(8))
   ));
@@ -79,7 +80,7 @@ fn a_cut_keeps_a_prefix() {
     &json!({"version": 3, "micro_version": 4, "coder_type": 2}),
   ));
   round_trip(&header("ffv1", &truncated(), &json!({"keyframe": true})));
-  assert!(!reads(&truncated(), &without(frame(), "coder_type")));
+  assert!(!gives(&truncated(), &without(frame(), "coder_type")));
   round_trip(&header("ffv1", &malformed(), &without(record(), "crc_parity")));
 }
 
@@ -87,8 +88,8 @@ fn a_cut_keeps_a_prefix() {
 fn versions_that_a_representation_cannot_carry_or_this_version_does_not_read() {
   round_trip(&header("ffv1", &malformed(), &json!({"version": 1})));
   round_trip(&header("ffv1", &malformed(), &json!({"keyframe": true, "version": 3})));
-  assert!(!reads(&truncated(), &json!({"version": 1})));
-  assert!(!reads(&malformed(), &json!({"version": 1, "coder_type": 1})));
+  assert!(!gives(&truncated(), &json!({"version": 1})));
+  assert!(!gives(&malformed(), &json!({"version": 1, "coder_type": 1})));
   for later in [
     json!({"version": 2}),
     json!({"keyframe": true, "version": 4}),
@@ -96,11 +97,11 @@ fn versions_that_a_representation_cannot_carry_or_this_version_does_not_read() {
   ] {
     round_trip(&header("ffv1", &unsupported(), &later));
   }
-  assert!(!reads(
+  assert!(!gives(
     &unsupported(),
     &json!({"version": 3, "micro_version": 3, "coder_type": 1})
   ));
-  assert!(!reads(&unsupported(), &record()));
+  assert!(!gives(&unsupported(), &record()));
 }
 
 #[test]
@@ -113,16 +114,16 @@ fn a_later_version_s_fields_and_a_set_count_that_stops_the_reader() {
     with(record(), "micro_version", json!(3)),
   ] {
     round_trip(&header("ffv1", &parsed(), &later));
-    assert!(!reads(&unsupported(), &later));
+    assert!(!gives(&unsupported(), &later));
   }
   // A record's set count of 0 or past 8 ends it malformed at the count, as the reader stops there.
   for count in [0, 9] {
     let counted = with(record(), "quantization_table_set_count", json!(count));
     let stopped = through_count(counted.clone());
     round_trip(&header("ffv1", &malformed(), &stopped));
-    assert!(!reads(&parsed(), &counted), "{count}");
-    assert!(!reads(&malformed(), &counted), "{count}");
-    assert!(!reads(&truncated(), &stopped), "{count}");
+    assert!(!gives(&parsed(), &counted), "{count}");
+    assert!(!gives(&malformed(), &counted), "{count}");
+    assert!(!gives(&truncated(), &stopped), "{count}");
   }
 }
 
@@ -133,6 +134,13 @@ fn through_count(fields: Value) -> Value {
 #[test]
 fn malformed_syntax_excludes_all_bitstream_fields_even_under_a_newer_status() {
   for status in crate::header_evidence::with_newer_statuses(malformed()) {
+    // Of a state that it knows the reader refuses such a value, and of a newer one the check, by the count of the sets.
+    let is_malformed = status == malformed();
+    let refused = if is_malformed {
+      Verdict::Malformed
+    } else {
+      Verdict::Later
+    };
     for count in [0, 9] {
       let fields = through_count(with(record(), "quantization_table_set_count", json!(count)));
       let mut stream = header("ffv1", &status, &fields);
@@ -140,19 +148,18 @@ fn malformed_syntax_excludes_all_bitstream_fields_even_under_a_newer_status() {
       stream["video"]["bit_depth_provenance"] = json!("declared");
       check(&stream, true);
       stream["video"]["bit_depth_provenance"] = json!("bitstream");
-      check(&stream, Verdict::Malformed);
+      check(&stream, refused);
       let mut intact = stream.clone();
       intact["codec_details"]["quantization_table_set_count"] = json!(1);
-      let is_malformed = status == malformed();
       check(&intact, Verdict::given_unless(is_malformed));
       stream["video"]["bit_depth_provenance"] = json!("declared");
       stream["bit_rate"] = json!({"numerator":48000, "denominator":1});
       stream["bit_rate_provenance"] = json!("bitstream");
-      check(&stream, Verdict::Malformed);
+      check(&stream, refused);
       stream["bit_rate_provenance"] = json!("declared");
       stream["codec"]["level"] = json!({"code":"10","name":"1"});
       stream["codec"]["level_provenance"] = json!("bitstream");
-      check(&stream, Verdict::Malformed);
+      check(&stream, refused);
       stream["codec"]["level_provenance"] = json!("declared");
       check(&stream, true);
     }
@@ -172,10 +179,10 @@ fn a_subsampling_factor_beyond_the_exact_range_is_kept_exactly() {
   kept["codec_details"]["exact_values"] = exact.clone();
   round_trip(&kept);
   // Without it, with another value, or beside a factor within the range, the details break their rule.
-  assert!(!reads_stream(&header("ffv1", &parsed(), &beyond)));
+  assert!(!gives_stream(&header("ffv1", &parsed(), &beyond)));
   let mut wrong = kept.clone();
   wrong["codec_details"]["exact_values"][0]["numerator"] = json!("9007199254740994");
-  assert!(!reads_stream(&wrong));
+  assert!(!gives_stream(&wrong));
   let mut separate = kept.clone();
   let mut component = exact[0].clone();
   component["field"] = json!("chroma_format.red_difference.vertical");
@@ -183,7 +190,7 @@ fn a_subsampling_factor_beyond_the_exact_range_is_kept_exactly() {
   assert!(!gives_stream(&separate));
   let mut within = header("ffv1", &parsed(), &record());
   within["codec_details"]["exact_values"] = exact;
-  assert!(!reads_stream(&within));
+  assert!(!gives_stream(&within));
 }
 
 #[test]
@@ -195,7 +202,7 @@ fn a_subsampling_factor_beyond_the_exact_range_belongs_to_its_stream() {
     stream["video"]["chroma_format_provenance"] = json!("bitstream");
     stream
   };
-  assert!(reads_stream(&with_chroma(header("ffv1", &parsed(), &record()))));
+  assert!(gives_stream(&with_chroma(header("ffv1", &parsed(), &record()))));
   for (field, input) in [
     ("chroma_format.horizontal", "log2_horizontal_chroma_subsample"),
     ("chroma_format.vertical", "log2_vertical_chroma_subsample"),
@@ -205,7 +212,7 @@ fn a_subsampling_factor_beyond_the_exact_range_belongs_to_its_stream() {
       "field": field, "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
       "numerator": "9007199254740992", "inputs": [{"name": input, "value": "53"}]
     }]);
-    assert!(reads_stream(&kept), "{field}");
+    assert!(gives_stream(&kept), "{field}");
     assert!(!reads_stream(&with_chroma(kept.clone())), "{field}");
     let mut elsewhere = kept;
     elsewhere["codec_details"]["exact_values"][0]["stream"] = json!(1);
@@ -256,12 +263,12 @@ fn both_ffv1_factors_belong_to_one_stream_even_in_standalone_details() {
       factor["owner"]["index"] = json!(1);
       factor["stream"] = json!(1);
       // Both of another stream stand alone, and never in this one.
-      let alone = if index == 1 { Verdict::Given } else { Verdict::Malformed };
+      let alone = if index == 1 { Verdict::Given } else { Verdict::Later };
       check_details(&stream, alone);
       check(&stream, Verdict::Malformed);
     }
     stream["index"] = json!(1);
-    assert!(reads_stream(&stream));
+    assert!(gives_stream(&stream));
   }
 }
 
@@ -311,7 +318,8 @@ fn a_factor_past_ten_thousand_digits_withholds_the_chroma_format_too() {
       let mut beside = stored;
       beside["video"]["chroma_format"] = json!({ "kind": "chroma_420" });
       beside["video"]["chroma_format_provenance"] = json!("bitstream");
-      assert!(!reads_stream(&beside), "{input} {exponent}");
+      // The exponent alone tells it, which the reader leaves to the check.
+      assert!(!gives_stream(&beside), "{input} {exponent}");
     }
   }
   // A monochrome stream's factors give no chroma subsampling, so they withhold nothing and its `monochrome` stands, as
@@ -343,16 +351,16 @@ fn one_eligible_header_supplies_the_depth_and_withholds_oversized_chroma() {
     check(&stream, true);
     stream["video"]["chroma_format"] = json!({"kind":"chroma_422"});
     stream["video"]["chroma_format_provenance"] = json!("derived");
-    check(&stream, Verdict::Malformed);
+    check(&stream, Verdict::Later);
     stream["video"]["bit_depth_provenance"] = json!("declared");
     let is_eligible = status == parsed();
-    check(&stream, Verdict::given_unless(is_eligible));
+    check(&stream, !is_eligible);
     stream["video"]["embedded_alpha"] = json!(true);
-    check(&stream, Verdict::Malformed);
+    check(&stream, Verdict::Later);
     stream["video"] = without(stream["video"].take(), "embedded_alpha");
     stream["codec"]["level"] = json!({"code":"10","name":"1"});
     stream["codec"]["level_provenance"] = json!("bitstream");
-    check(&stream, Verdict::Malformed);
+    check(&stream, Verdict::Later);
   }
 }
 
@@ -374,17 +382,17 @@ fn a_header_cut_between_its_factors_judges_the_first_alone() {
     stream
   };
   let mut kept = cut(53);
-  assert!(!reads_stream(&kept));
+  assert!(!gives_stream(&kept));
   kept["codec_details"]["exact_values"] = json!([{
     "field": "chroma_format.horizontal", "owner": {"kind": "stream", "index": 0, "chapter_path": []}, "stream": 0,
     "numerator": "9007199254740992", "inputs": [{"name": "log2_horizontal_chroma_subsample", "value": "53"}]
   }]);
   round_trip(&kept);
   assert!(!reads_stream(&with_chroma(kept.clone())));
-  for mut prefix in [kept, cut(33_220)] {
+  for (mut prefix, refused) in [(kept, Verdict::Malformed), (cut(33_220), Verdict::Later)] {
     prefix["video"]["chroma_format"] = json!({"kind":"chroma_422"});
     prefix["video"]["chroma_format_provenance"] = json!("derived");
-    assert!(!reads_stream(&prefix));
+    assert_eq!(verdict_of(&prefix), refused);
     prefix["header_status"] = malformed();
     round_trip(&prefix);
     prefix["video"]["chroma_format_provenance"] = json!("bitstream");
@@ -397,7 +405,7 @@ fn a_header_cut_between_its_factors_judges_the_first_alone() {
     }
   }
   round_trip(&cut(33_220));
-  assert!(!reads_stream(&with_chroma(cut(33_220))));
+  assert!(!gives_stream(&with_chroma(cut(33_220))));
 }
 
 #[test]
@@ -436,7 +444,7 @@ fn a_bitstream_claim_needs_the_subsampling_that_the_prefix_establishes() {
     "blue_difference":{"horizontal":4,"vertical":1},"red_difference":{"horizontal":2,"vertical":1}
   }});
   assert!(!gives_stream(&complete));
-  assert!(!gives(&with(report("1.0"), "streams", json!([complete]))));
+  assert!(!crate::given::gives(&with(report("1.0"), "streams", json!([complete]))));
   assert!(!gives_stream(&cut));
   cut["video"]["chroma_format_provenance"] = json!("derived");
   round_trip(&cut);

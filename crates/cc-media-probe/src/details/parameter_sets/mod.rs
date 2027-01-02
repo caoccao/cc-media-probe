@@ -21,29 +21,29 @@
 //! links of the first picture's activation among the sets listed.
 
 mod accessors;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod activation;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod constants;
 mod decimal;
 mod entries;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod groups;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod layout;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod order;
 mod origin_record;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod sets;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod signal;
 mod stored_record;
 
 pub(crate) use accessors::{entries_accessors, identifier_accessors, stored_accessors};
 pub(crate) use decimal::Decimal;
 pub(crate) use entries::Entries;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use groups::{ProfileTierLevel, ProfileTierLevelValues, VideoSignal, VideoSignalValues};
 pub(crate) use origin_record::origin_record;
 pub(crate) use stored_record::{detail_values, record_form, stored_record};

@@ -31,7 +31,7 @@ use crate::vp::{header, key_frame};
 
 /// Checks that the reader takes `stream`, alone and in a report of a later minor version, and gives every member back,
 /// and that no probe of this version gives it.
-fn is_of_a_later_version(stream: &Value) {
+pub(super) fn is_of_a_later_version(stream: &Value) {
   assert!(reads_stream(stream), "{stream}");
   assert!(!gives_stream(stream), "{stream}");
   let read = serde_json::from_value::<cc_media_probe::Stream>(stream.clone()).unwrap();
@@ -122,7 +122,7 @@ fn what_every_version_keeps_still_holds() {
     let mut unread = crate::fixtures::stream(0, "video");
     unread["codec"]["codec"] = json!("vp8");
     unread["header_status"] = state;
-    assert!(reads_stream(&unread));
+    assert!(gives_stream(&unread));
     assert!(!reads_stream(&from_source(
       &unread,
       "video",

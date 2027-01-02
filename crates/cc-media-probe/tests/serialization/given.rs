@@ -17,7 +17,8 @@
 
 //! What refuses a record: the reader, or the consistency check that only the repository has
 //! (`docs/design/consistency-check.md`), which asks whether a probe of this version gives the record for some input. The
-//! reader alone takes more, since a later version can read and correct more (`json-output.md` section 9; `later_values`).
+//! reader alone takes more, since a later version can read and correct more (`json-output.md` section 9; `later_values`
+//! and `later_codec_headers`).
 
 use cc_media_probe::repository_entry_points::Consistent;
 use cc_media_probe::{MediaReport, Stream};
@@ -73,6 +74,11 @@ pub(super) fn gives_a<Record: serde::de::DeserializeOwned + Consistent>(value: &
     Err(error) => panic!("the reader refuses it, which its test has to say: {error} {value}"),
     Ok(read) => read.check_consistency().is_ok(),
   }
+}
+
+/// What refuses `stream`, which a table asks whose cases break rules of both layers.
+pub(super) fn verdict_of(stream: &Value) -> Verdict {
+  verdict::<Stream>(stream)
 }
 
 /// Whether a probe of this version gives `stream`, as `gives` says of a report.

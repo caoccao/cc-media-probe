@@ -15,12 +15,14 @@
 * limitations under the License.
 */
 
-//! MPEG audio and AAC details, JSON guide section 8.3.
+//! MPEG audio and AAC details, JSON guide and `consistency-check.md` section 8.3.
 
 use cc_media_probe::details::CodecDetails;
 use serde_json::{Value, json};
 
 use crate::fixtures::with;
+use crate::given::Verdict::{Later, Malformed};
+use crate::given::{gives_stream, verdict, verdict_of};
 use crate::stream_records::{codec_header, reads_stream};
 
 fn partial() -> Value {
@@ -48,7 +50,7 @@ fn configuration() -> Value {
 }
 
 fn round_trip(stream: &Value) {
-  assert!(reads_stream(stream), "{stream}");
+  assert!(gives_stream(stream), "{stream}");
   let details = &stream["codec_details"];
   let read: CodecDetails = serde_json::from_value(details.clone()).unwrap();
   assert_eq!(serde_json::to_value(read).unwrap(), *details);
@@ -60,31 +62,31 @@ fn the_object_type_selects_the_codec_and_the_detail_variant() {
                       "channel_configuration": 1});
   round_trip(&codec_header("mpeg_audio", &partial(), &fields));
   round_trip(&codec_header("mpeg_audio", &complete(), &fields));
-  for (field, wrong) in [
-    ("audio_object_type", json!("35")),
-    ("audio_object_type", json!("2")),
-    ("sampling_frequency_index", json!(5)),
-    ("sampling_frequency", json!(16_777_216)),
-    ("version", json!(3)),
+  for (field, wrong, refused) in [
+    ("audio_object_type", json!("35"), Later),
+    ("audio_object_type", json!("2"), Later),
+    ("sampling_frequency_index", json!(5), Later),
+    ("sampling_frequency", json!(16_777_216), Malformed),
+    ("version", json!(3), Later),
   ] {
-    assert!(!reads_stream(&codec_header(
-      "mpeg_audio",
-      &partial(),
-      &with(fields.clone(), field, wrong)
-    )));
+    let stream = codec_header("mpeg_audio", &partial(), &with(fields.clone(), field, wrong));
+    assert_eq!(verdict_of(&stream), refused, "{field}");
   }
   let mut stream = codec_header("audio_specific_configuration", &partial(), &fields);
   stream["codec"]["codec"] = json!("unknown");
-  assert!(!reads_stream(&stream));
+  assert!(!gives_stream(&stream));
   stream["codec_details"]["audio_object_type"] = json!("95");
   round_trip(&stream);
   stream["codec"]["codec"] = json!("aac");
   assert!(!reads_stream(&stream));
   stream["codec"]["codec"] = json!("unknown");
-  for object in [json!(95), json!("095"), json!("31"), json!("96"), json!("39")] {
+  for object in [json!(95), json!("095"), json!("31"), json!("96")] {
     stream["codec_details"]["audio_object_type"] = object;
     assert!(!reads_stream(&stream));
   }
+  // An object type of AAC's is for the kind of its codec.
+  stream["codec_details"]["audio_object_type"] = json!("39");
+  assert!(!gives_stream(&stream));
 }
 
 #[test]
@@ -92,21 +94,19 @@ fn an_implicit_extension_is_distinct_from_explicit_absence() {
   let fields = configuration();
   round_trip(&codec_header("aac", &partial(), &fields));
   round_trip(&codec_header("aac", &complete(), &fields));
-  for (field, wrong) in [
-    ("audio_object_type", json!(2)),
-    ("audio_object_type", json!("02")),
-    ("audio_object_type", json!("32")),
-    ("core_channel_count", json!(1)),
-    ("implicit_extension_possible", json!(false)),
-    ("core_coder_delay", json!(0)),
-    ("mpeg_version", json!(0)),
-    ("extension_flag_3", json!(false)),
-    ("sampling_frequency_index", json!(15)),
+  for (field, wrong, refused) in [
+    ("audio_object_type", json!(2), Malformed),
+    ("audio_object_type", json!("02"), Malformed),
+    ("audio_object_type", json!("32"), Later),
+    ("core_channel_count", json!(1), Later),
+    ("implicit_extension_possible", json!(false), Later),
+    ("core_coder_delay", json!(0), Later),
+    ("mpeg_version", json!(0), Later),
+    ("extension_flag_3", json!(false), Later),
+    ("sampling_frequency_index", json!(15), Later),
   ] {
-    assert!(
-      !reads_stream(&codec_header("aac", &partial(), &with(fields.clone(), field, wrong))),
-      "{field}"
-    );
+    let stream = codec_header("aac", &partial(), &with(fields.clone(), field, wrong));
+    assert_eq!(verdict_of(&stream), refused, "{field}");
   }
   let mut explicit = fields;
   explicit["extension_identifier"] = json!("695");
@@ -114,17 +114,15 @@ fn an_implicit_extension_is_distinct_from_explicit_absence() {
   explicit["spectral_band_replication"] = json!(false);
   explicit["implicit_extension_possible"] = json!(false);
   round_trip(&codec_header("aac", &complete(), &explicit));
-  for (field, wrong) in [
-    ("extension_identifier", json!(695)),
-    ("extension_identifier", json!("696")),
-    ("extension_audio_object_type", json!(5)),
-    ("extension_sampling_frequency_index", json!(4)),
-    ("spectral_band_replication", json!(true)),
+  for (field, wrong, refused) in [
+    ("extension_identifier", json!(695), Malformed),
+    ("extension_identifier", json!("696"), Later),
+    ("extension_audio_object_type", json!(5), Malformed),
+    ("extension_sampling_frequency_index", json!(4), Later),
+    ("spectral_band_replication", json!(true), Later),
   ] {
-    assert!(
-      !reads_stream(&codec_header("aac", &complete(), &with(explicit.clone(), field, wrong))),
-      "{field}"
-    );
+    let stream = codec_header("aac", &complete(), &with(explicit.clone(), field, wrong));
+    assert_eq!(verdict_of(&stream), refused, "{field}");
   }
 }
 
@@ -148,7 +146,7 @@ fn hierarchical_stereo_requires_its_core_and_both_flags() {
   ] {
     let mut broken = fields.clone();
     broken.as_object_mut().unwrap().remove(name);
-    assert!(!reads_stream(&codec_header("aac", &complete(), &broken)), "{name}");
+    assert!(!gives_stream(&codec_header("aac", &complete(), &broken)), "{name}");
   }
 }
 
@@ -162,23 +160,21 @@ fn adts_protection_and_block_count_determine_the_last_header_word() {
     "second_block_position":4, "crc_check":42, "implicit_extension_possible":true
   });
   round_trip(&codec_header("aac", &partial(), &fields));
-  for (field, wrong) in [
-    ("frame_length", json!(14)),
-    ("protection_absent", json!(true)),
-    ("profile_object_type", json!(1)),
-    ("buffer_fullness", json!(2048)),
-    ("third_block_position", json!(6)),
-    ("raw_data_blocks_minus_one", json!(2)),
-    ("extension_flag", json!(false)),
+  for (field, wrong, refused) in [
+    ("frame_length", json!(14), Later),
+    ("protection_absent", json!(true), Later),
+    ("profile_object_type", json!(1), Malformed),
+    ("buffer_fullness", json!(2048), Malformed),
+    ("third_block_position", json!(6), Later),
+    ("raw_data_blocks_minus_one", json!(2), Later),
+    ("extension_flag", json!(false), Later),
   ] {
-    assert!(
-      !reads_stream(&codec_header("aac", &partial(), &with(fields.clone(), field, wrong))),
-      "{field}"
-    );
+    let stream = codec_header("aac", &partial(), &with(fields.clone(), field, wrong));
+    assert_eq!(verdict_of(&stream), refused, "{field}");
   }
   round_trip(&codec_header("aac", &complete(), &fields));
-  assert!(!reads_stream(&codec_header("aac", &truncated(), &fields)));
-  assert!(!reads_stream(&codec_header("aac", &malformed(), &fields)));
+  assert!(!gives_stream(&codec_header("aac", &truncated(), &fields)));
+  assert!(!gives_stream(&codec_header("aac", &malformed(), &fields)));
   for (field, value) in [
     ("layer", 1),
     ("sampling_frequency_index", 15),
@@ -192,20 +188,20 @@ fn adts_protection_and_block_count_determine_the_last_header_word() {
   let reserved = with(fields.clone(), "sampling_frequency_index", json!(13));
   round_trip(&codec_header("aac", &malformed(), &reserved));
   round_trip(&codec_header("aac", &partial(), &reserved));
-  assert!(!reads_stream(&codec_header("aac", &truncated(), &reserved)));
+  assert!(!gives_stream(&codec_header("aac", &truncated(), &reserved)));
   let mut mpeg_two = with(fields.clone(), "mpeg_version", json!(1));
   mpeg_two["sampling_frequency_index"] = json!(12);
   round_trip(&codec_header("aac", &malformed(), &mpeg_two));
   mpeg_two["mpeg_version"] = json!(0);
-  assert!(!reads_stream(&codec_header("aac", &malformed(), &mpeg_two)));
+  assert!(!gives_stream(&codec_header("aac", &malformed(), &mpeg_two)));
   let mut unprotected = fields.clone();
   for name in ["second_block_position", "crc_check"] {
     unprotected.as_object_mut().unwrap().remove(name);
   }
   unprotected["protection_absent"] = json!(true);
   round_trip(&codec_header("aac", &complete(), &unprotected));
-  assert!(!reads_stream(&codec_header("aac", &truncated(), &unprotected)));
-  assert!(!reads_stream(&codec_header("aac", &malformed(), &unprotected)));
+  assert!(!gives_stream(&codec_header("aac", &truncated(), &unprotected)));
+  assert!(!gives_stream(&codec_header("aac", &malformed(), &unprotected)));
   unprotected["channel_configuration"] = json!(0);
   unprotected.as_object_mut().unwrap().remove("core_channel_count");
   round_trip(&codec_header("aac", &partial(), &unprotected));
@@ -213,19 +209,19 @@ fn adts_protection_and_block_count_determine_the_last_header_word() {
     .as_object_mut()
     .unwrap()
     .remove("implicit_extension_possible");
-  assert!(!reads_stream(&codec_header("aac", &truncated(), &unprotected)));
+  assert!(!gives_stream(&codec_header("aac", &truncated(), &unprotected)));
   let mut short = fields;
   short.as_object_mut().unwrap().remove("implicit_extension_possible");
   let cut = truncated();
-  assert!(!reads_stream(&codec_header("aac", &cut, &short)));
+  assert!(!gives_stream(&codec_header("aac", &cut, &short)));
   for field in ["second_block_position", "crc_check"] {
     short.as_object_mut().unwrap().remove(field);
   }
   short["frame_length"] = json!(14);
-  assert!(reads_stream(&codec_header("aac", &malformed(), &short)));
-  assert!(!reads_stream(&codec_header("aac", &cut, &short)));
+  assert!(gives_stream(&codec_header("aac", &malformed(), &short)));
+  assert!(!gives_stream(&codec_header("aac", &cut, &short)));
   short["frame_length"] = json!(20);
-  assert!(reads_stream(&codec_header("aac", &cut, &short)));
+  assert!(gives_stream(&codec_header("aac", &cut, &short)));
 }
 
 #[test]
@@ -236,42 +232,36 @@ fn frame_properties_agree_with_the_indices_and_padding() {
     "copyright":false,"original":true,"emphasis":0,"samples_per_frame":1152,"frame_length":417
   });
   round_trip(&codec_header("mpeg_audio", &complete(), &frame));
-  assert!(!reads_stream(&codec_header("mpeg_audio", &truncated(), &frame)));
-  assert!(!reads_stream(&codec_header("mpeg_audio", &malformed(), &frame)));
+  assert!(!gives_stream(&codec_header("mpeg_audio", &truncated(), &frame)));
+  assert!(!gives_stream(&codec_header("mpeg_audio", &malformed(), &frame)));
   round_trip(&codec_header("mpeg_audio", &malformed(), &json!({})));
   let reserved = with(frame.clone(), "emphasis", json!(2));
   round_trip(&codec_header("mpeg_audio", &malformed(), &reserved));
   round_trip(&codec_header("mpeg_audio", &complete(), &reserved));
-  assert!(!reads_stream(&codec_header("mpeg_audio", &truncated(), &reserved)));
+  assert!(!gives_stream(&codec_header("mpeg_audio", &truncated(), &reserved)));
   let mut free = with(frame.clone(), "bit_rate_index", json!(0));
   for name in ["frame_bit_rate", "frame_length"] {
     free.as_object_mut().unwrap().remove(name);
   }
   round_trip(&codec_header("mpeg_audio", &complete(), &free));
-  assert!(!reads_stream(&codec_header("mpeg_audio", &malformed(), &free)));
+  assert!(!gives_stream(&codec_header("mpeg_audio", &malformed(), &free)));
   let mut pair = with(free.clone(), "layer", json!(2));
   pair["bit_rate_index"] = json!(1);
   for forbidden in [pair, with(free, "bit_rate_index", json!(15))] {
     round_trip(&codec_header("mpeg_audio", &malformed(), &forbidden));
     round_trip(&codec_header("mpeg_audio", &complete(), &forbidden));
   }
-  for (field, wrong) in [
-    ("frame_bit_rate", json!(128)),
-    ("frame_length", json!(418)),
-    ("padding", json!(true)),
-    ("samples_per_frame", json!(576)),
-    ("emphasis", json!(4)),
-    ("bit_rate_index", json!(0)),
-    ("channel_configuration", json!(2)),
+  for (field, wrong, refused) in [
+    ("frame_bit_rate", json!(128), Later),
+    ("frame_length", json!(418), Later),
+    ("padding", json!(true), Later),
+    ("samples_per_frame", json!(576), Later),
+    ("emphasis", json!(4), Malformed),
+    ("bit_rate_index", json!(0), Later),
+    ("channel_configuration", json!(2), Later),
   ] {
-    assert!(
-      !reads_stream(&codec_header(
-        "mpeg_audio",
-        &complete(),
-        &with(frame.clone(), field, wrong)
-      )),
-      "{field}"
-    );
+    let stream = codec_header("mpeg_audio", &complete(), &with(frame.clone(), field, wrong));
+    assert_eq!(verdict_of(&stream), refused, "{field}");
   }
 }
 
@@ -281,9 +271,9 @@ fn a_new_writer_can_finish_deferred_syntax_without_changing_known_fields() {
   fields["channel_configuration"] = json!(0);
   fields.as_object_mut().unwrap().remove("core_channel_count");
   fields["program_configuration"] = json!({"future_count": 2});
-  assert!(reads_stream(&codec_header("aac", &complete(), &fields)));
+  assert!(gives_stream(&codec_header("aac", &complete(), &fields)));
   fields["core_channel_count"] = json!(2);
-  assert!(!reads_stream(&codec_header("aac", &complete(), &fields)));
+  assert!(!gives_stream(&codec_header("aac", &complete(), &fields)));
   let unknown = json!({"audio_object_type":"95","sampling_frequency_index":3,"channel_configuration":1});
   let mut header = codec_header("audio_specific_configuration", &complete(), &unknown);
   header["codec"]["codec"] = json!("unknown");
@@ -292,7 +282,7 @@ fn a_new_writer_can_finish_deferred_syntax_without_changing_known_fields() {
     .as_object_mut()
     .unwrap()
     .remove("channel_configuration");
-  assert!(!reads_stream(&header));
+  assert!(!gives_stream(&header));
 }
 
 #[test]
@@ -302,11 +292,11 @@ fn finishing_a_program_configuration_requires_the_selected_extension_flag() {
   fields.as_object_mut().unwrap().remove("core_channel_count");
   fields["extension_flag"] = json!(true);
   round_trip(&codec_header("aac", &partial(), &fields));
-  assert!(!reads_stream(&codec_header("aac", &complete(), &fields)));
+  assert!(!gives_stream(&codec_header("aac", &complete(), &fields)));
   fields["extension_flag_3"] = json!(false);
   round_trip(&codec_header("aac", &complete(), &fields));
   fields["extension_flag"] = json!(false);
-  assert!(!reads_stream(&codec_header("aac", &complete(), &fields)));
+  assert!(!gives_stream(&codec_header("aac", &complete(), &fields)));
 }
 
 #[test]
@@ -314,7 +304,7 @@ fn a_new_writer_can_read_extensions_after_a_program_configuration() {
   let mut fields = configuration();
   fields["channel_configuration"] = json!(0);
   fields.as_object_mut().unwrap().remove("core_channel_count");
-  assert!(reads_stream(&codec_header("aac", &truncated(), &fields)));
+  assert!(gives_stream(&codec_header("aac", &truncated(), &fields)));
   fields["extension_identifier"] = json!("695");
   fields["extension_audio_object_type"] = json!("5");
   fields["spectral_band_replication"] = json!(true);
@@ -324,22 +314,20 @@ fn a_new_writer_can_read_extensions_after_a_program_configuration() {
   fields["implicit_extension_possible"] = json!(false);
   round_trip(&codec_header("aac", &complete(), &fields));
   fields["program_configuration"] = json!({"future_count": 1});
-  assert!(reads_stream(&codec_header("aac", &complete(), &fields)));
+  assert!(gives_stream(&codec_header("aac", &complete(), &fields)));
   fields["extension_flag"] = json!(true);
-  assert!(!reads_stream(&codec_header("aac", &complete(), &fields)));
+  assert!(!gives_stream(&codec_header("aac", &complete(), &fields)));
   fields["extension_flag_3"] = json!(false);
-  assert!(reads_stream(&codec_header("aac", &complete(), &fields)));
-  for (field, wrong) in [
-    ("extension_flag", json!(false)),
-    ("extension_flag_3", json!(true)),
-    ("extension_sampling_frequency_index", json!(16)),
-    ("extension_identifier", json!("696")),
-    ("spectral_band_replication", json!(false)),
+  assert!(gives_stream(&codec_header("aac", &complete(), &fields)));
+  for (field, wrong, refused) in [
+    ("extension_flag", json!(false), Later),
+    ("extension_flag_3", json!(true), Later),
+    ("extension_sampling_frequency_index", json!(16), Malformed),
+    ("extension_identifier", json!("696"), Later),
+    ("spectral_band_replication", json!(false), Later),
   ] {
-    assert!(
-      !reads_stream(&codec_header("aac", &complete(), &with(fields.clone(), field, wrong))),
-      "{field}"
-    );
+    let stream = codec_header("aac", &complete(), &with(fields.clone(), field, wrong));
+    assert_eq!(verdict_of(&stream), refused, "{field}");
   }
 }
 
@@ -384,11 +372,8 @@ fn truncation_requires_a_possible_byte_boundary() {
     ("mpeg_audio", json!({"audio_object_type":"32"})),
   ] {
     let stream = codec_header(kind, &cut, &fields);
-    assert!(!reads_stream(&stream), "{fields}");
-    assert!(
-      serde_json::from_value::<CodecDetails>(stream["codec_details"].clone()).is_err(),
-      "{fields}"
-    );
+    assert!(!gives_stream(&stream), "{fields}");
+    assert_eq!(verdict::<CodecDetails>(&stream["codec_details"]), Later, "{fields}");
   }
   for (kind, fields) in [
     ("aac", json!({"mpeg_version":0,"layer":0,"protection_absent":true})),

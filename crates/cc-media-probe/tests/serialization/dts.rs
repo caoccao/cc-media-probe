@@ -15,14 +15,15 @@
 * limitations under the License.
 */
 
-//! DTS details, JSON guide section 8.6: a core frame header cut at a byte that the parser can stop at, an extension
-//! substream's fields in the order that its header reads them, each presentation and asset record by its own rules,
-//! and the DTS specific box's fields.
+//! DTS details, JSON guide and `consistency-check.md` section 8.6: a core frame header cut at a byte that the parser
+//! can stop at, an extension substream's fields in the order that its header reads them, each presentation and asset
+//! record by its own rules, and the DTS specific box's fields.
 
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::{with, without};
+use crate::given::gives_stream;
 use crate::stream_records::{codec_header, reads_stream};
 
 pub(crate) fn malformed() -> Value {
@@ -40,6 +41,20 @@ pub(crate) fn core() -> Value {
     "source_pcm_resolution": 6, "front_sum_difference": false, "surround_sum_difference": false,
     "dialog_normalization": 0, "presentations": [], "assets": []
   })
+}
+
+/// The fields of a core frame header through its `VERNUM`, where a reader that does not read that revision stops.
+pub(super) fn through_revision(revision: u8) -> Value {
+  let fields = with(core(), "encoder_software_revision", json!(revision));
+  [
+    "copy_history",
+    "source_pcm_resolution",
+    "front_sum_difference",
+    "surround_sum_difference",
+    "dialog_normalization",
+  ]
+  .into_iter()
+  .fold(fields, without)
 }
 
 pub(crate) fn presentation() -> Value {
@@ -89,8 +104,14 @@ fn configuration() -> Value {
   })
 }
 
+/// Whether the reader takes these details beside that header state.
 pub(crate) fn reads(state: &Value, fields: &Value) -> bool {
   reads_stream(&codec_header("dts", state, fields))
+}
+
+/// Whether a probe of this version gives them, which the reader has to take.
+pub(crate) fn gives(state: &Value, fields: &Value) -> bool {
+  gives_stream(&codec_header("dts", state, fields))
 }
 
 #[test]
@@ -107,10 +128,10 @@ fn dts_details_follow_the_core_frame_header() {
     assert!(!reads(&parsed(), &with(core(), field, wrong)), "{field}");
   }
   // `HCRC` only where `CPF` is 1.
-  assert!(!reads(&parsed(), &with(core(), "header_crc", json!(4660))));
+  assert!(!gives(&parsed(), &with(core(), "header_crc", json!(4660))));
   let checked = with(with(core(), "crc_present", json!(true)), "header_crc", json!(4660));
   round_trip(&codec_header("dts", &parsed(), &checked));
-  assert!(!reads(&parsed(), &without(checked, "header_crc")));
+  assert!(!gives(&parsed(), &without(checked, "header_crc")));
   // A cut keeps whole fields up to a byte: `FSIZE` ends at bit 60, before `AMODE`, which needs the ninth byte; the
   // flags after `RATE` share their byte with it.
   let mut cut = core();
@@ -138,33 +159,24 @@ fn dts_details_follow_the_core_frame_header() {
   ] {
     cut = without(cut, name);
   }
-  assert!(!reads(&parsed(), &cut));
+  assert!(!gives(&parsed(), &cut));
   round_trip(&codec_header("dts", &truncated(), &cut));
-  assert!(!reads(&truncated(), &without(core(), "dialog_normalization")));
+  assert!(!gives(&truncated(), &without(core(), "dialog_normalization")));
   // An `FSIZE` below 95 ends a malformed header there, whatever byte the next field would share.
   let small = with(cut.clone(), "frame_size", json!(94));
   round_trip(&codec_header("dts", &malformed(), &small));
-  assert!(!reads(&truncated(), &small));
-  assert!(!reads(&malformed(), &with(small, "channel_arrangement", json!(9))));
+  assert!(!gives(&truncated(), &small));
+  assert!(!gives(&malformed(), &with(small, "channel_arrangement", json!(9))));
   // A `VERNUM` above 7 stops the header after it, as an unsupported version.
-  let mut newer = with(core(), "encoder_software_revision", json!(8));
-  for name in [
-    "copy_history",
-    "source_pcm_resolution",
-    "front_sum_difference",
-    "surround_sum_difference",
-    "dialog_normalization",
-  ] {
-    newer = without(newer, name);
-  }
+  let newer = through_revision(8);
   round_trip(&codec_header("dts", &unsupported(), &newer));
   // An `FSIZE` below 95 stops the header before `VERNUM`, so no unsupported version keeps it.
-  assert!(!reads(&unsupported(), &with(newer.clone(), "frame_size", json!(2))));
-  assert!(!reads(
+  assert!(!gives(&unsupported(), &with(newer.clone(), "frame_size", json!(2))));
+  assert!(!gives(
     &unsupported(),
     &with(core(), "encoder_software_revision", json!(8))
   ));
-  assert!(!reads(&unsupported(), &without(newer, "multirate_interpolator")));
+  assert!(!gives(&unsupported(), &without(newer, "multirate_interpolator")));
 }
 
 #[test]
@@ -173,7 +185,7 @@ fn dts_details_follow_the_extension_substream() {
   // The lists are written always and required on input.
   assert!(!reads(&parsed(), &without(master(), "assets")));
   // Fewer records than the counts are a cut, more are refused; a record's own rules hold inside the details.
-  assert!(!reads(&parsed(), &with(master(), "presentations", json!([]))));
+  assert!(!gives(&parsed(), &with(master(), "presentations", json!([]))));
   round_trip(&codec_header(
     "dts",
     &truncated(),
@@ -187,16 +199,16 @@ fn dts_details_follow_the_extension_substream() {
       json!([without(asset(), "stream_identifier")]),
     ),
   ));
-  assert!(!reads(&parsed(), &with(master(), "assets", json!([asset(), asset()]))));
-  assert!(!reads(
+  assert!(!gives(&parsed(), &with(master(), "assets", json!([asset(), asset()]))));
+  assert!(!gives(
     &parsed(),
     &with(master(), "assets", json!([with(asset(), "coding_mode", json!(2))]))
   ));
   // A presentation activates assets only in the substreams that its mask names, up to the substream's own index.
   let stray = with(presentation(), "active_asset_masks", json!(257));
-  assert!(!reads(&parsed(), &with(master(), "presentations", json!([stray]))));
+  assert!(!gives(&parsed(), &with(master(), "presentations", json!([stray]))));
   let wide = with(presentation(), "active_substream_mask", json!(3));
-  assert!(!reads(&parsed(), &with(master(), "presentations", json!([wide]))));
+  assert!(!gives(&parsed(), &with(master(), "presentations", json!([wide]))));
   // Every presentation's `nuActiveExSSMask` comes before any `nuActiveAssetMask`, so a cut among them keeps masks of
   // the first kind alone.
   let two = with(
@@ -215,10 +227,10 @@ fn dts_details_follow_the_extension_substream() {
     "presentations",
     json!([{"active_substream_mask": 1, "active_asset_masks": 1}]),
   );
-  assert!(!reads(&truncated(), &with(interleaved, "assets", json!([]))));
+  assert!(!gives(&truncated(), &with(interleaved, "assets", json!([]))));
   // An asset's size fits the width that `bHeaderSizeType` gives.
   let large = with(asset(), "data_size_minus_one", json!(65536));
-  assert!(!reads(&parsed(), &with(master(), "assets", json!([large.clone()]))));
+  assert!(!gives(&parsed(), &with(master(), "assets", json!([large.clone()]))));
   // Its lossless component's size takes 20 bits too, which a descriptor of 13 bytes in a header of 31 holds with the
   // backward-compatible core's indices.
   let long = with(
@@ -229,7 +241,7 @@ fn dts_details_follow_the_extension_substream() {
   let long = with(long, "extension_substream_size_minus_one", json!(70000));
   let long = with(long, "extension_header_size_minus_one", json!(30));
   round_trip(&codec_header("dts", &parsed(), &long));
-  assert!(!reads(
+  assert!(!gives(
     &parsed(),
     &with(long, "extension_header_size_minus_one", json!(29))
   ));
@@ -244,7 +256,7 @@ fn dts_details_follow_the_extension_substream() {
     head = with(head, name, value);
   }
   round_trip(&codec_header("dts", &malformed(), &head));
-  assert!(!reads(&truncated(), &head));
+  assert!(!gives(&truncated(), &head));
   let tiny = with(
     without(head, "extension_substream_size_minus_one"),
     "extension_header_size_minus_one",
@@ -259,17 +271,17 @@ fn dts_details_follow_the_extension_substream() {
     json!([{"active_substream_mask": 1, "active_asset_masks": 1}]),
   );
   round_trip(&codec_header("dts", &malformed(), &overrun));
-  assert!(!reads(&truncated(), &overrun));
+  assert!(!gives(&truncated(), &overrun));
 }
 
 #[test]
 fn dts_details_hold_the_sizes_to_one_another() {
   // The review of plan Phase 4, task 5, part 5c. Presentations and assets come only after `bStaticFieldsPresent`.
-  assert!(!reads(
+  assert!(!gives(
     &parsed(),
     &with(core(), "presentations", json!([presentation()]))
   ));
-  assert!(!reads(&parsed(), &with(core(), "assets", json!([asset()]))));
+  assert!(!gives(&parsed(), &with(core(), "assets", json!([asset()]))));
   let mut head = core();
   for (name, value) in [
     ("extension_substream_index", json!("0")),
@@ -280,11 +292,11 @@ fn dts_details_hold_the_sizes_to_one_another() {
   }
   round_trip(&codec_header("dts", &truncated(), &head));
   let sizes = Value::Array(vec![json!({"data_size_minus_one": 3}); 9]);
-  assert!(!reads(&truncated(), &with(head.clone(), "assets", sizes)));
+  assert!(!gives(&truncated(), &with(head.clone(), "assets", sizes)));
   // A substream no larger than its header ends a malformed header at `nuExtSSFsize`.
   let equal = with(head.clone(), "extension_substream_size_minus_one", json!(27));
   round_trip(&codec_header("dts", &malformed(), &equal));
-  assert!(!reads(&truncated(), &equal));
+  assert!(!gives(&truncated(), &equal));
   let larger = with(head, "extension_substream_size_minus_one", json!(28));
   round_trip(&codec_header(
     "dts",
@@ -300,7 +312,7 @@ fn dts_details_hold_the_sizes_to_one_another() {
   );
   let crowded = with(with(crowded, "presentations", json!([])), "assets", json!([]));
   round_trip(&codec_header("dts", &malformed(), &crowded));
-  assert!(!reads(&truncated(), &crowded));
+  assert!(!gives(&truncated(), &crowded));
   let masks = json!([{"active_substream_mask": 1, "active_asset_masks": 1}]);
   let two = with(
     with(master(), "asset_count_minus_one", json!(1)),
@@ -314,7 +326,7 @@ fn dts_details_hold_the_sizes_to_one_another() {
   );
   let full = with(two.clone(), "assets", json!([{"data_size_minus_one": 3}]));
   round_trip(&codec_header("dts", &malformed(), &full));
-  assert!(!reads(&truncated(), &full));
+  assert!(!gives(&truncated(), &full));
   round_trip(&codec_header(
     "dts",
     &truncated(),
@@ -325,7 +337,7 @@ fn dts_details_hold_the_sizes_to_one_another() {
   for declared in [0, 9, 511] {
     let wrong = with(asset(), "descriptor_size_minus_one", json!(declared));
     assert!(
-      !reads(&parsed(), &with(master(), "assets", json!([wrong]))),
+      !gives(&parsed(), &with(master(), "assets", json!([wrong]))),
       "{declared}"
     );
   }
@@ -336,12 +348,12 @@ fn dts_details_hold_the_sizes_to_one_another() {
       json!([{"data_size_minus_one": 3, "descriptor_size_minus_one": declared}]),
     );
     round_trip(&codec_header("dts", &malformed(), &stopped));
-    assert!(!reads(&truncated(), &stopped), "{declared}");
+    assert!(!gives(&truncated(), &stopped), "{declared}");
   }
 }
 
 #[test]
-fn dts_records_follow_their_own_rules_alone() {
+fn dts_records_hold_their_widths_alone() {
   use cc_media_probe::details::{DtsAsset, DtsPresentation};
 
   for value in [
@@ -351,34 +363,34 @@ fn dts_records_follow_their_own_rules_alone() {
     let read: DtsAsset = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(serde_json::to_value(read).unwrap(), value);
   }
-  for value in [
-    with(asset(), "representation_type", json!(2)),
-    without(asset(), "one_to_one"),
-    with(asset(), "speaker_activity_mask", json!(65536)),
-    json!({"descriptor_size_minus_one": 11}),
-    json!({"data_size_minus_one": 3, "descriptor_size_minus_one": 0, "index": "0", "coding_mode": 1, "stream_identifier": "2"}),
-    json!({"data_size_minus_one": 3, "descriptor_size_minus_one": 11, "index": "0", "coding_mode": 2, "stream_identifier": "0"}),
+  // What a record lacks or holds beside its branch is for the check of the details (the review of plan revision 361).
+  for (value, reads) in [
+    (with(asset(), "representation_type", json!(2)), true),
+    (with(asset(), "representation_type", json!(8)), false),
+    (without(asset(), "one_to_one"), true),
+    (with(asset(), "speaker_activity_mask", json!(65536)), false),
+    (json!({"descriptor_size_minus_one": 11}), true),
+    (json!({"descriptor_size_minus_one": 512}), false),
   ] {
-    assert!(serde_json::from_value::<DtsAsset>(value.clone()).is_err(), "{value}");
+    let read = serde_json::from_value::<DtsAsset>(value.clone());
+    assert_eq!(read.is_ok(), reads, "{value}");
   }
   let read: DtsPresentation = serde_json::from_value(presentation()).unwrap();
   assert_eq!(serde_json::to_value(read).unwrap(), presentation());
-  for value in [
-    without(presentation(), "backward_compatible_core"),
-    with(presentation(), "backward_compatible_core", json!(false)),
-    json!({"active_asset_masks": 1}),
+  for (value, reads) in [
+    (without(presentation(), "backward_compatible_core"), true),
+    (json!({"active_asset_masks": 1}), true),
+    (with(presentation(), "active_substream_mask", json!(16)), false),
   ] {
-    assert!(
-      serde_json::from_value::<DtsPresentation>(value.clone()).is_err(),
-      "{value}"
-    );
+    let read = serde_json::from_value::<DtsPresentation>(value.clone());
+    assert_eq!(read.is_ok(), reads, "{value}");
   }
 }
 
 #[test]
 fn dts_details_follow_the_specific_box() {
   round_trip(&codec_header("dts", &parsed(), &configuration()));
-  assert!(!reads(&parsed(), &with(configuration(), "frame_type", json!(1))));
+  assert!(!gives(&parsed(), &with(configuration(), "frame_type", json!(1))));
   assert!(!reads(
     &parsed(),
     &with(configuration(), "stream_construction", json!(32))
@@ -402,6 +414,6 @@ fn dts_details_follow_the_specific_box() {
     cut = without(cut, name);
   }
   round_trip(&codec_header("dts", &truncated(), &cut));
-  assert!(!reads(&parsed(), &cut));
-  assert!(!reads(&truncated(), &without(configuration(), "reserved")));
+  assert!(!gives(&parsed(), &cut));
+  assert!(!gives(&truncated(), &without(configuration(), "reserved")));
 }

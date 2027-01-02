@@ -18,23 +18,24 @@
 //! ETSI TS 103 190-2 V1.3.1, annex E sections E.6 to E.12, and ETSI TS 103 190-1 V1.4.1, annex E sections E.4 to
 //! E.4b: the fields that a decoder specific information can give together, and the cut that each prefix allows. Its
 //! header has fixed places, so a cut there must need another byte; each presentation starts at a byte, and its fields,
-//! among which the details do not keep every one, are checked in order alone (`alone.rs`). A presentation's substream
+//! among which the details do not keep every one, are checked in order alone (`record.rs`). A presentation's substream
 //! groups or substreams, and its targets, follow one another in their lists, each list in the order of the syntax.
 
-use super::alone::{
-  Kind, Layout, Parts, group_parts, group_widths, presentation_parts, presentation_widths, substream_fields,
-  substream_widths, target_fields,
-};
 use super::constants::{
   BIT_RATE_BITS, BIT_RATE_MODE_BITS, BITSTREAM_VERSION_BITS, DSI_VERSION_BITS, EMDF_CONFIGURATION,
   FRAME_RATE_INDEX_BITS, LAST_PAIRED_CONFIGURATION, LAST_TRIPLED_CONFIGURATION, LATEST_DSI_VERSION, PAIRED,
   PRESENTATION_COUNT_BITS, PROGRAM_IDENTIFIER_AFTER, PROGRAM_UNIQUE_IDENTIFIER_BITS, SHORT_PROGRAM_IDENTIFIER_BITS,
   SINGLE_CONFIGURATION, TRIPLED, VARIABLE_CONFIGURATION,
 };
+use super::form;
 use super::least::{Overrun, Records, presentation_overrun};
+use super::record::{
+  Kind, Layout, Parts, group_parts, presentation_fits, presentation_parts, substream_fields, target_fields,
+};
 use super::{Ac4Presentation, Ac4PresentationValues, Ac4Substream, Ac4SubstreamGroup, Ac4Target, Ac4Values};
 use crate::details::Shape;
 use crate::details::ordered::{any, ordered};
+use crate::details::versions::holds_only;
 
 /// How a record, with the records that it holds, stands.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -68,13 +69,7 @@ pub(super) fn shape(
   targets: &[Ac4Target],
 ) -> Shape {
   let empty = presentations.is_empty() && groups.is_empty() && substreams.is_empty() && targets.is_empty();
-  if !Shape::fits_width(values.dsi_version, DSI_VERSION_BITS)
-    || !Shape::fits_width(values.bitstream_version, BITSTREAM_VERSION_BITS)
-    || !Shape::fits_width(values.sampling_frequency_index, 1)
-    || !Shape::fits_width(values.frame_rate_index, FRAME_RATE_INDEX_BITS)
-    || !Shape::fits_width(values.presentation_count, PRESENTATION_COUNT_BITS)
-    || !Shape::fits_width(values.bit_rate_mode, BIT_RATE_MODE_BITS)
-  {
+  if !form::fits(values) {
     return Shape::Invalid;
   }
   let Some(version) = values.dsi_version else {
@@ -86,12 +81,8 @@ pub(super) fn shape(
   };
   if version > LATEST_DSI_VERSION {
     // A later version, which a decoder discontinues parsing at (TS 103 190-2 table E.6): its fields are checked alone.
-    let only = Ac4Values {
-      dsi_version: values.dsi_version,
-      ..Ac4Values::default()
-    };
     return Shape::Future {
-      stopped: *values == only && empty,
+      stopped: empty && holds_only!(values, Ac4Values, [dsi_version]),
     };
   }
   match header(values, version == 0) {
@@ -212,7 +203,7 @@ impl Walk<'_> {
   /// before it in their lists.
   fn presentation(&mut self, presentation: &Ac4PresentationValues, part_one: bool) -> Part {
     let layout = Layout::of(presentation, part_one);
-    if !presentation_widths(presentation, layout) {
+    if !presentation_fits(presentation, layout) {
       return Part::Invalid;
     }
     let parts = presentation_parts(presentation, layout);
@@ -312,7 +303,7 @@ impl Walk<'_> {
   fn group(&mut self) -> Option<Part> {
     let group = self.groups.get(self.group)?.values();
     self.group = self.group.saturating_add(1);
-    if !group_widths(group) {
+    if !form::group_fits(group) {
       return Some(Part::Invalid);
     }
     let (lead, trail) = group_parts(group);
@@ -340,7 +331,7 @@ impl Walk<'_> {
   fn substream(&mut self, kind: Kind) -> Option<Part> {
     let substream = self.substreams.get(self.substream)?.values();
     self.substream = self.substream.saturating_add(1);
-    Some(if substream_widths(substream) {
+    Some(if form::substream_fits(substream) {
       whole(ordered(&substream_fields(substream, kind)))
     } else {
       Part::Invalid
@@ -351,7 +342,11 @@ impl Walk<'_> {
   fn target(&mut self) -> Option<Part> {
     let target = self.targets.get(self.target)?.values();
     self.target = self.target.saturating_add(1);
-    Some(whole(ordered(&target_fields(target))))
+    Some(if form::target_fits(target) {
+      whole(ordered(&target_fields(target)))
+    } else {
+      Part::Invalid
+    })
   }
 }
 

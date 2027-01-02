@@ -23,22 +23,21 @@
 pub(crate) const SAMPLING_FACTOR_BITS: u32 = 4;
 /// The second bytes of the markers of the non-differential frames, SOF0 to SOF3 and SOF9 to SOF11, which begin the
 /// frame header of a non-hierarchical image (Table B.1; section B.2.2).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FRAME_MARKERS: [u8; 7] = [0xc0, 0xc1, 0xc2, 0xc3, 0xc9, 0xca, 0xcb];
 /// The second byte of DHP, the define-hierarchical-progression marker, whose segment has the frame header's syntax and
 /// gives the size of the completed hierarchical image (section B.3.2).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const HIERARCHICAL_PROGRESSION: u8 = 0xde;
 /// The second byte of JPG, "Reserved for JPEG extensions" (Table B.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const EXTENSION: u8 = 0xc8;
 /// The second bytes of JPG0 to JPG13, "Reserved for JPEG extensions" (Table B.1).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const EXTENSIONS: std::ops::RangeInclusive<u8> = 0xf0..=0xfd;
-/// The message of a component specification that is not whole, or whose sampling factor passes its 4 bits.
+/// The message of a component specification with a sampling factor beyond its 4 bits.
 #[cfg(feature = "serde")]
-pub(crate) const COMPONENT_MESSAGE: &str =
-  "a JPEG component specification holds its identifier, sampling factors and table selector together";
+pub(crate) const COMPONENT_MESSAGE: &str = "a sampling factor of a JPEG component specification exceeds 4 bits";
 
 /// The SOF markers of the extended sequential DCT, with Huffman and with arithmetic coding (Table B.1).
 #[cfg(any(fuzzing, cc_media_probe_repository))]

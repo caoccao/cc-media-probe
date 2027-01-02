@@ -54,9 +54,10 @@ form_record! {
 }
 
 impl ThreeGppTimedTextFontValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details.
+  /// Whether its name is kept once, in the record alone as inside its details.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::validation::font(self).alone(super::constants::FONT_MESSAGE)
+    let fits = super::form::font_fits(self);
+    fits.then_some(()).ok_or(super::constants::FONT_MESSAGE)
   }
 }

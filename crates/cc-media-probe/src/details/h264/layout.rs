@@ -18,11 +18,11 @@
 //! The fields of an H.264 parameter set in their order (ITU-T H.264, sections 7.3.2.1.1, 7.3.2.2, E.1.1 and E.1.2),
 //! along the branch of the syntax that its values take, each with the fewest bits that it can take and whether it was
 //! read. A value not read takes the branch of the fewest bits, so that the fields after the last one read give the
-//! fewest bits that the rest of the set can take, which the bits before its `rbsp_stop_one_bit` must hold (plan
-//! section 7.4, "Malformed"), and the rules of the details check the fields read in their order (`json-output.md`
-//! section 8.11). One walk gives both, so that the reader and the rules follow one syntax (R36), as AV1's do. The runs
-//! that the details do not keep, the scaling lists, `offset_for_ref_frame` and the slice group map, count as read
-//! once the field after them is.
+//! fewest bits that the rest of the set can take, which the bits before its `rbsp_stop_one_bit` must hold (plan section
+//! 7.4, "Malformed"), and the rules of the details check the fields read in their order (consistency check, section
+//! 8.11). One walk gives both, so that the reader and the rules follow one syntax (R36), as AV1's do. The runs that the
+//! details do not keep, the scaling lists, `offset_for_ref_frame` and the slice group map, count as read once the field
+//! after them is.
 
 use super::constants::{
   BIPREDICTION_BITS, CHANGING_MAPS, CHROMA_PROFILES, CONSTRAINT_BITS, DELAY_LENGTH_BITS, EIGHT_BY_EIGHT_LISTS,
@@ -206,12 +206,6 @@ fn usability<Origin>(walk: &mut Walk<'_>, fields: &H264SequenceParameterSetField
   ] {
     walk.field(restricted, FEWEST_CODE_BITS, limit.is_some());
   }
-}
-
-/// Visits the fields of one `hrd_parameters()` alone, as its record's own rules read them.
-#[cfg(feature = "serde")]
-pub(crate) fn decoder_items(values: &H264HypotheticalReferenceDecoderValues, visit: &mut dyn FnMut(Item)) {
-  decoder(&mut Walk { visit }, true, Some(values));
 }
 
 /// The fields of one `hrd_parameters()` (section E.1.2), which the branch reads where `taken`: a count above 31 reads

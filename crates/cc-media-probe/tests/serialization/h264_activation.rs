@@ -15,17 +15,18 @@
 * limitations under the License.
 */
 
-//! The first picture's activation and the primary sequence parameter set in the H.264 details (`json-output.md`
-//! section 8.11; `api.md` section 11.5): the activation stands beside a walk that reached its first slice, or, of a
-//! buffering-period message's identifier alone, beside one that stopped before it, whatever counts above 0 it gives
-//! (the reviews of revisions 227 and 228), and the primary set, by its position in the list, is one that the activation
-//! names (plan Phase 4, task 8, part 8b).
+//! The first picture's activation and the primary sequence parameter set in the H.264 details (`json-output.md` and
+//! `consistency-check.md` section 8.11; `api.md` section 11.5): the activation stands beside a walk that reached its
+//! first slice, or, of a buffering-period message's identifier alone, beside one that stopped before it, whatever
+//! counts above 0 it gives (the reviews of revisions 227 and 228), and the primary set, by its position in the list, is
+//! one that the activation names (plan Phase 4, task 8, part 8b).
 
 use cc_media_probe::Stream;
 use cc_media_probe::details::{CodecDetails, H264ActivationDetails, H264ParameterSetOrigin};
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
+use crate::given::gives_stream;
 use crate::h264::{header, picture, sequence, whole};
 use crate::stream_records::reads_stream;
 use crate::vp::malformed;
@@ -33,7 +34,7 @@ use crate::vp::malformed;
 /// The details of a byte stream whose walk kept `sequences` and one picture parameter set 0 of sequence parameter set
 /// 0, reached its first slice, whose header names picture parameter set 0, and, where `primary` says so, established
 /// that set.
-fn walked(sequences: &Value, primary: Option<u64>) -> Value {
+pub(super) fn walked(sequences: &Value, primary: Option<u64>) -> Value {
   let mut members = json!({
     "sequence_parameter_sets": sequences, "picture_parameter_sets": [picture("sample")],
     "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0,
@@ -77,7 +78,7 @@ fn an_activation_stands_beside_a_walk_that_reached_its_first_slice() {
   // 261 of plan Phase 4, task 9).
   let lacking = walked(&json!([sequence("sample")]), None);
   for status in [parsed(), malformed(), truncated()] {
-    assert!(!reads_stream(&header("h264", &status, &lacking)));
+    assert!(!gives_stream(&header("h264", &status, &lacking)));
   }
   for (member, value) in [
     ("omitted_sequence_parameter_sets", json!(1)),
@@ -98,14 +99,14 @@ fn an_activation_stands_beside_a_walk_that_reached_its_first_slice() {
   round_trip(&header("h264", &parsed(), &linked));
   linked["sequence_parameter_sets"] = json!([sequence("configuration_record"), sequence("sample")]);
   linked["picture_parameter_sets"] = json!([picture("configuration_record"), picture("sample")]);
-  assert!(!reads_stream(&header("h264", &parsed(), &linked)));
+  assert!(!gives_stream(&header("h264", &parsed(), &linked)));
   // A walk that stopped before its first slice gives no count, and no activation.
   let mut stopped = walked(&json!([sequence("sample")]), None);
   stopped
     .as_object_mut()
     .unwrap()
     .remove("omitted_picture_parameter_sets");
-  assert!(!reads_stream(&header("h264", &parsed(), &stopped)));
+  assert!(!gives_stream(&header("h264", &parsed(), &stopped)));
   // An identifier is a decimal string.
   let mut number = walked(&json!([sequence("sample")]), None);
   number["activation"]["picture_parameter_set_identifier"] = json!(0);
@@ -126,13 +127,13 @@ fn a_message_read_before_the_first_slice_stands_beside_a_walk_that_stopped_there
   let mut beside = whole();
   beside["activation"] = alone["activation"].clone();
   round_trip(&header("h264", &truncated(), &beside));
-  assert!(!reads_stream(&header("h264", &parsed(), &beside)));
+  assert!(!gives_stream(&header("h264", &parsed(), &beside)));
   // Not parsed alone, nor beside the walk's counts or a primary set; an activation that names nothing stands nowhere.
-  assert!(!reads_stream(&header("h264", &parsed(), &alone)));
+  assert!(!gives_stream(&header("h264", &parsed(), &alone)));
   let mut counted = alone.clone();
   counted["omitted_sequence_parameter_sets"] = json!(0);
   counted["omitted_picture_parameter_sets"] = json!(0);
-  assert!(!reads_stream(&header("h264", &truncated(), &counted)));
+  assert!(!gives_stream(&header("h264", &truncated(), &counted)));
   // A walk that stopped before its first slice after the 32 sets of each kind that it keeps gives the counts of those
   // that it omitted, above 0, beside the message alone (the review of revision 228); parsed alone, it is not.
   let mut omitted = alone.clone();
@@ -141,12 +142,12 @@ fn a_message_read_before_the_first_slice_stands_beside_a_walk_that_stopped_there
   omitted["omitted_sequence_parameter_sets"] = json!(1);
   omitted["omitted_picture_parameter_sets"] = json!(1);
   round_trip(&header("h264", &truncated(), &omitted));
-  assert!(!reads_stream(&header("h264", &parsed(), &omitted)));
+  assert!(!gives_stream(&header("h264", &parsed(), &omitted)));
   let mut primary = beside.clone();
   primary["primary_sequence_parameter_set"] = json!(0);
-  assert!(!reads_stream(&header("h264", &truncated(), &primary)));
+  assert!(!gives_stream(&header("h264", &truncated(), &primary)));
   let empty = json!({ "activation": {} });
-  assert!(!reads_stream(&header("h264", &truncated(), &empty)));
+  assert!(!gives_stream(&header("h264", &truncated(), &empty)));
 }
 
 #[test]
@@ -162,8 +163,8 @@ fn a_walk_that_a_delimiter_ended_before_any_slice_is_partially_parsed_by_design(
     "activation": { "buffering_period_sequence_parameter_set_identifier": "0" }
   });
   round_trip(&header("h264", &by_design, &counted));
-  assert!(!reads_stream(&header("h264", &parsed(), &counted)));
-  assert!(!reads_stream(&header("h264", &truncated(), &counted)));
+  assert!(!gives_stream(&header("h264", &parsed(), &counted)));
+  assert!(!gives_stream(&header("h264", &truncated(), &counted)));
   let other = json!({
     "sequence_parameter_sets": [sequence("sample")], "picture_parameter_sets": [picture("sample")],
     "omitted_sequence_parameter_sets": 0, "omitted_picture_parameter_sets": 0
@@ -187,9 +188,11 @@ fn a_walk_that_a_delimiter_ended_before_any_slice_is_partially_parsed_by_design(
 
 #[test]
 fn the_primary_set_is_one_that_the_activation_names() {
-  let read = |members: &Value| reads_stream(&header("h264", &parsed(), members));
-  // Beyond the list, without an activation, or of another identifier than the picture parameter set names.
-  assert!(!read(&walked(&json!([sequence("sample")]), Some(1))));
+  let read = |members: &Value| gives_stream(&header("h264", &parsed(), members));
+  // Beyond the list, which the reader refuses as a reference to nothing.
+  let beyond = walked(&json!([sequence("sample")]), Some(1));
+  assert!(!reads_stream(&header("h264", &parsed(), &beyond)));
+  // Without an activation, or of another identifier than the picture parameter set names.
   let mut alone = walked(&json!([sequence("sample")]), Some(0));
   alone.as_object_mut().unwrap().remove("activation");
   assert!(!read(&alone));
@@ -241,13 +244,12 @@ fn an_activation_identifier_is_a_value_of_an_exp_golomb_code() {
 }
 
 #[test]
-fn an_activation_names_a_set_alone_as_inside_the_details() {
-  // The review of revision 230: an activation of neither identifier is refused by its own reader too (api.md section
-  // 3.3), as the details refuse it.
-  assert!(serde_json::from_value::<H264ActivationDetails>(json!({})).is_err());
+fn no_probe_gives_an_activation_that_names_no_set() {
+  // The review of revision 230: the reader answers for the activation alone as inside the details (api.md section 3.3).
+  assert!(serde_json::from_value::<H264ActivationDetails>(json!({})).is_ok());
   let mut members = walked(&json!([sequence("sample")]), None);
   members["activation"] = json!({});
-  assert!(!reads_stream(&header("h264", &parsed(), &members)));
+  assert!(!gives_stream(&header("h264", &parsed(), &members)));
 }
 
 #[test]
@@ -303,7 +305,7 @@ fn every_later_set_of_the_identifier_that_a_message_names_repeats_the_primary_se
   // and a later set of it, read after the message, holds its values, whatever its origin and its nal_ref_idc, since one
   // with another RBSP damages the stream; the details do not place the message, so a set that superseded the primary
   // set before it shows by its values alone.
-  let read = |members: &Value| reads_stream(&header("h264", &parsed(), members));
+  let read = |members: &Value| gives_stream(&header("h264", &parsed(), members));
   let messaged = |sets: &Value| {
     let mut members = walked(sets, Some(0));
     members["activation"]["buffering_period_sequence_parameter_set_identifier"] = json!("0");
@@ -346,10 +348,10 @@ fn a_primary_set_cut_after_its_identifier_stands_beside_the_walk_counts() {
   ];
   fields.retain(|name, _| kept.contains(&name.as_str()));
   round_trip(&header("h264", &parsed(), &walked(&json!([cut]), Some(0))));
-  assert!(!reads_stream(&header("h264", &parsed(), &walked(&json!([cut]), None))));
+  assert!(!gives_stream(&header("h264", &parsed(), &walked(&json!([cut]), None))));
   let mut other = cut.clone();
   other["sequence_parameter_set_identifier"] = json!("1");
-  assert!(!reads_stream(&header(
+  assert!(!gives_stream(&header(
     "h264",
     &parsed(),
     &walked(&json!([identified("0"), other]), Some(0))
@@ -391,7 +393,7 @@ fn a_message_activates_the_last_record_set_of_its_identifier() {
   members["primary_sequence_parameter_set"] = json!(1);
   round_trip(&header("h264", &parsed(), &members));
   members["primary_sequence_parameter_set"] = json!(0);
-  assert!(!reads_stream(&header("h264", &parsed(), &members)));
+  assert!(!gives_stream(&header("h264", &parsed(), &members)));
 }
 
 #[test]
@@ -413,7 +415,7 @@ fn no_set_but_the_primary_set_is_cut_beside_both_counts_whatever_their_values() 
   members["sequence_parameter_sets"] = json!([sequence("configuration_record"), identified_track("1")]);
   round_trip(&header("h264", &parsed(), &members));
   members["sequence_parameter_sets"][1] = cut_after_identifier("parameter_set_track", "1");
-  assert!(!reads_stream(&header("h264", &parsed(), &members)));
+  assert!(!gives_stream(&header("h264", &parsed(), &members)));
 }
 
 /// A parameter-set track's sequence parameter set read whole, whose identifier is `identifier`.

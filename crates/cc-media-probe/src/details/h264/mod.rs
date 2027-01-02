@@ -28,13 +28,15 @@ pub(crate) mod constants;
 mod decoder;
 mod fields;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod form;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod layout;
 mod origin;
 mod picture;
 mod sequence;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod shapes;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod validation;
 mod values;
 
@@ -44,7 +46,7 @@ pub(crate) use chroma::Chroma;
 pub use configuration::H264ConfigurationRecordDetails;
 pub use decoder::H264HypotheticalReferenceDecoderDetails;
 pub use fields::H264Details;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use fields::H264Values;
 pub use origin::H264ParameterSetOrigin;
 pub use picture::H264PictureParameterSetDetails;

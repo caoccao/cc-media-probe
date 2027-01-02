@@ -15,17 +15,17 @@
 * limitations under the License.
 */
 
-//! The FLAC codec's details in their form (`json-output.md` section 8): written and read back, refused where no FLAC
-//! header gives them, and standing only beside their codec. The details' values are built in the builds that parse a
-//! FLAC header, whose fixtures and fuzzing these are, so the tests are compiled there with the `serde` feature.
+//! The FLAC codec's details in their form (`json-output.md` section 8): written and read back, refused where a field
+//! exceeds its bits, and standing only beside their codec. What no FLAC header gives together is for the consistency
+//! check (its section 8), which repository builds alone have, so the tests are compiled there with the `serde` feature.
 
-#![cfg(all(feature = "serde", any(fuzzing, cc_media_probe_repository)))]
+#![cfg(all(feature = "serde", cc_media_probe_repository))]
 
 use crate::details::{CodecDetails, FlacDetails, FlacValues};
 
-/// The details of the streaminfo of RFC 9639, Appendix D.1, in the FLAC-specific box, with a channel mask.
-fn details() -> CodecDetails {
-  let values = FlacValues {
+/// The fields of the streaminfo of RFC 9639, Appendix D.1, in the FLAC-specific box, with a channel mask.
+fn values() -> FlacValues {
+  FlacValues {
     configuration_version: Some(0),
     configuration_flags: Some(0),
     minimum_block_size: Some(4096),
@@ -40,8 +40,12 @@ fn details() -> CodecDetails {
       0x3e, 0x84, 0xb4, 0x18, 0x07, 0xdc, 0x69, 0x03, 0x07, 0x58, 0x6a, 0x3d, 0xad, 0x1a, 0x2e, 0x0f,
     ]),
     channel_mask: Some(3),
-  };
-  CodecDetails::Flac(FlacDetails::new(values))
+  }
+}
+
+/// The details of those fields.
+fn details() -> CodecDetails {
+  CodecDetails::Flac(FlacDetails::new(values()))
 }
 
 const WRITTEN: &str = concat!(
@@ -74,7 +78,7 @@ fn writes_each_field_read_in_the_form_of_its_type_and_reads_it_back() {
 }
 
 #[test]
-fn refuses_details_that_no_flac_header_gives() {
+fn refuses_a_value_that_its_field_does_not_hold() {
   let lists = r#""conflicts":[],"observed_lower_bounds":[],"exact_values":[]"#;
   let refused = [
     // A field beyond its bits, or not in the form of its type.
@@ -87,24 +91,29 @@ fn refuses_details_that_no_flac_header_gives() {
     // Beside another version too, whose fields keep their forms.
     r#""configuration_version":1,"sample_rate":1048576"#.to_owned(),
     r#""configuration_version":1,"configuration_flags":16777216"#.to_owned(),
-    // A field without the one before it, flags without a version, a streaminfo field of version 0 without the flags
-    // before it, and a mask beside a streaminfo not read whole.
-    r#""maximum_block_size":16"#.to_owned(),
-    r#""configuration_flags":0"#.to_owned(),
-    r#""configuration_version":0,"minimum_block_size":4096"#.to_owned(),
-    r#""minimum_block_size":16,"channel_mask":3"#.to_owned(),
     // A field named twice.
     r#""minimum_block_size":16,"minimum_block_size":16"#.to_owned(),
-    // A sample rate without the number of channels, which ends in the same byte.
-    concat!(
-      r#""minimum_block_size":16,"maximum_block_size":16,"minimum_frame_size":0,"maximum_frame_size":0,"#,
-      r#""sample_rate":44100"#
-    )
-    .to_owned(),
   ];
   for members in refused {
     let text = format!(r#"{{"kind":"flac",{lists},{members}}}"#);
     assert!(serde_json::from_str::<CodecDetails>(&text).is_err(), "{text}");
+  }
+  // A field without the one before it, flags without a version, a streaminfo field of version 0 without the flags
+  // before it, a mask beside a streaminfo not read whole, and a sample rate without the number of channels, which ends
+  // in the same byte: the reader takes them, and the parser of this version gives none.
+  for members in [
+    r#""maximum_block_size":16"#,
+    r#""configuration_flags":0"#,
+    r#""configuration_version":0,"minimum_block_size":4096"#,
+    r#""minimum_block_size":16,"channel_mask":3"#,
+    concat!(
+      r#""minimum_block_size":16,"maximum_block_size":16,"minimum_frame_size":0,"maximum_frame_size":0,"#,
+      r#""sample_rate":44100"#
+    ),
+  ] {
+    let text = format!(r#"{{"kind":"flac",{lists},{members}}}"#);
+    let read = serde_json::from_str::<CodecDetails>(&text).unwrap();
+    assert!(read.check_alone().is_err(), "{text}");
   }
   let without_lists = r#"{"kind":"flac","minimum_block_size":16}"#;
   assert!(serde_json::from_str::<CodecDetails>(without_lists).is_err());
@@ -137,6 +146,37 @@ fn refuses_details_that_no_flac_header_gives() {
     let text = format!(r#"{{"kind":"flac",{lists},{members}}}"#);
     let read = serde_json::from_str::<CodecDetails>(&text).unwrap();
     assert_eq!(serde_json::to_string(&read).unwrap(), text);
+  }
+}
+
+#[test]
+fn the_layout_asks_for_the_width_of_each_field_as_the_reader_does() {
+  let largest = FlacValues {
+    configuration_flags: Some(0xff_ffff),
+    minimum_frame_size: Some(0xff_ffff),
+    maximum_frame_size: Some(0xff_ffff),
+    sample_rate: Some(0xf_ffff),
+    number_of_channels_minus_one: Some(7),
+    bits_per_sample_minus_one: Some(31),
+    total_interchannel_samples: Some(0xf_ffff_ffff),
+    ..values()
+  };
+  let check = |values: FlacValues| CodecDetails::Flac(FlacDetails::new(values)).check_alone();
+  assert!(check(largest).is_ok());
+  // One more than the field's bits hold, each alone.
+  let widen: [fn(&mut FlacValues); 7] = [
+    |values| values.configuration_flags = Some(0x100_0000),
+    |values| values.minimum_frame_size = Some(0x100_0000),
+    |values| values.maximum_frame_size = Some(0x100_0000),
+    |values| values.sample_rate = Some(0x10_0000),
+    |values| values.number_of_channels_minus_one = Some(8),
+    |values| values.bits_per_sample_minus_one = Some(32),
+    |values| values.total_interchannel_samples = Some(0x10_0000_0000),
+  ];
+  for (field, widen) in widen.iter().enumerate() {
+    let mut beyond = largest;
+    widen(&mut beyond);
+    assert!(check(beyond).is_err(), "{field}");
   }
 }
 

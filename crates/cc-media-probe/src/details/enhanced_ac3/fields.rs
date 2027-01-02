@@ -50,9 +50,17 @@ header_details! {
     /// the box, each independent substream. Empty where none was read.
     substreams: EnhancedAc3Substream,
   }
+  fits = EnhancedAc3Details::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl EnhancedAc3Details {
+  fn fits(&self) -> bool {
+    super::form::fits(self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl EnhancedAc3Details {
   fn shape(&self) -> crate::details::Shape {
     let substreams = self.substreams();

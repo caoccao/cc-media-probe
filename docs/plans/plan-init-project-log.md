@@ -21371,3 +21371,94 @@ Each new test was run with its part switched off and fails then.
 **Not repeated.** The random round trips of revision 360, since the probe and what the reader takes did not change.
 
 **Verification.** `node scripts/check.ts` passed with one Cargo job in 182 seconds. The verified process-group memory guard measured a peak of 2,878 MiB. All 4,493 Rust tests and 189 script tests passed, including 390 Matroska tests, 738 serialization tests and 73 golden tests. Three of them are new. Coverage, separate builds, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 361 and plan revision 362 (2027-01-02)
+
+**Review.** The maintainer reviewed revision 361 (`60145f90`) and approved the overall plan, what is done of part 5c, parts 5a and 5b, and the design of part 5d. G5.2 stays on hold for the rest of parts 5c and 5d, and G8.1 for finding 1. Finding 1 is to be fixed before task 7 of Phase 5, whose tests have to say which layer refuses what. No standing gate was triggered. The CI run of the commit passed on all three systems.
+
+**Findings.**
+
+1. *Older readers still refuse better codec details* (P1, G8.1). Revision 359 took from the reader what rests on this version's sources, tables and walk, but left it the layout of each codec header. The review wrote records that a later version could give, and the reader refused each: 33 picture parameter sets of H.264 or 65 of H.265, a good sequence parameter set behind a damaged one, the chroma and depth fields of a configuration record of profile 244, the chroma fields of a sequence parameter set of a profile that H.264 may add, and a malformed AV1 header that stops at another field.
+2. *The plan gives the reader a rule of the check* (P3, G5.2). Phase 5, task 13 said that a report read from JSON is held to the open protection of an entry cut short.
+
+**Checked before the change.** Both were confirmed. Of finding 1, too many sets and a good set behind a damaged one were refused for H.266 as well.
+
+**The maintainer's choice.** The review named what should leave the reader: the limits on the sets kept, the place of a damaged set, the counts of a walk, the rules of the activation, the field at which a header stops, and the lists of profiles. It did not say whether the order and the branches of a codec's syntax leave it as well. They are of the same kind, since a corrected profile list or a parser that goes on behind damage changes both. The maintainer chose to move both on 2027-01-02.
+
+**What changed.**
+
+- *The reader judges each field of a codec header by itself* (`json-output.md` section 8). It refuses a value that its syntax element cannot hold, a number in another form, a text kept twice, an index that names no entry, a field beside a header state that says that none was read, and a field behind the version at which an unsupported header ended. The last is safe, since every later version reads the versions that this one reads.
+- *The check holds the details to the parsers of this version* (`consistency-check.md` section 8, new). It has the order of the fields, their branches, the values that follow from others, the sets kept, the counts, the activation and the place where a header stops, for each of the 29 kinds. The rules moved there from sections 8.1 to 8.14 of the guide, under the same numbers.
+- *In the code* each codec has the reader's rule in `form.rs`, apart from its layout. The layouts no longer compile in a published build. Each layout asks for the reader's rule first, so the parsers' tests and the fuzz targets hold a parser to both. `details/widths.rs` and `details/versions.rs` hold what the codecs' rules share: a table of fields and their widths, and whether a header ends at a version that this version does not read.
+- *Messages.* A field that does not fit its syntax element has a message, and so has each of the two rules of the check.
+- *Finding 2.* Task 13 names the check. So do task 7, the tests of parts 5c and 5d, and Phase 8, task 2.
+- *Tests.* `later_codec_headers.rs` has the cases of the review, those of H.266, and a field far behind the last one kept for each of the 29 kinds. About 30 other test modules now say which of the two refuses each record.
+
+**Found on the way.**
+
+- Seven of the reader's rules on the width of a field had no test that failed without them, nor had the version at which a `vpcC` box ends. 84 rules of the two layers were switched off one at a time in a temporary build, and the tests of the codecs were run for each. Two new tests cover the eight, and every rule now fails a test when it is off.
+- Two unit tests called functions that only repository builds have now, so the tests of the unpacked package would not have compiled. They are behind the marker.
+- The header comment of the TrueHD tests named the section of AC-3.
+
+**What the reader takes.** A temporary program changed records of all 29 kinds at random and read each with the library of revision 361 and with this one. Of 6.5 million records the reader of revision 361 took 3.58 million and this one 5.08 million, and it refused none that the older one took. What the two hold for a record of this version was the same but for 998 records of AC-4, E-AC-3 and AV1. Each is of a version or a profile that this version does not read, where the check is open now. These are local observations.
+
+**Sources.** No specification was needed: the change moves rules and adds none.
+
+**Published builds.** The library and its unit tests were type-checked against the dependencies already built, without an error or dead code: both as published with every feature, with `zlib` alone, with `serde` alone and with none, and the library in two fuzz builds and with the marker without `serde`. CI's group `separate-builds` has still to confirm them.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 310 seconds. The verified process-group memory guard measured a peak of 2,876 MiB. All 4,500 Rust tests and 189 script tests passed, including 390 Matroska tests, 745 serialization tests and 73 golden tests. Seven of them are new. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 362 and plan revision 363 (2027-01-02)
+
+**Review.** The maintainer reviewed the staged changes of revision 362 and found them good to commit. Both findings on revision 361 are fixed, and the reader takes each record that the review of that revision found refused. Three new findings follow. G8.1 stays on hold until finding 1 is settled, and G5.2 for the rest of parts 5c and 5d. No standing gate was triggered.
+
+**Findings.**
+
+1. *The reader's rule for `unsupported_version` depends on this version* (P2, G8.1). The reader refused a field behind the version at which an unsupported header ended, on the ground that every later release reads the versions that this one reads. The review had itself asked for the rule to stay, at revision 361, and withdrew that. It fails both ways. A later release can read the first of two steps at which a header states its version and stop at the second: FFV1 version 4 with its `micro_version`, a DV frame of a new system with an unknown signal type, an AV1 record of version 2 with a reserved profile, and the compatibility wrapper of ALAC before its `compatibleVersion`. And the reader of a later release, whose constants such as `LARGEST_VERSION` are raised, refuses what this release writes of the versions that it did not read. The review raised seven of them in a scratch copy and found eight such reports refused.
+2. *A broken sentence in the guide* (P3). The `activation` row of `json-output.md` section 8.11 ended in a stray "and".
+3. *Three comments of AV1 name the wrong section of the guide* (P3). They cited section 8.8, which is of VP8 and VP9, for 8.9.
+
+**Checked before the change.** All three were confirmed. No choice of the maintainer was needed, since the review names the fix.
+
+**What changed.**
+
+- *The reader takes any field that fits beside `unsupported_version`* (`json-output.md` section 8). That state says that a header was read, and where it ended is for the consistency check.
+- *The check alone holds such a header to its end* (`consistency-check.md` section 8). Each layout already told a header that stopped at its version from one read on, so the 18 rules of the reader went, with the two helpers and the trait method that they shared. The check refuses what the two refused together before.
+- *No rule of the reader rests on a version, a profile or a system that this release reads.* `consistency-check.md` sections 1 and 2 and plan section 8.8 state it as a rule for every later codec. The compiler shows it for the codecs of today: without the reader's rules the constants of those versions had no user left in a published build, and now only repository and fuzz builds compile them.
+- *Finding 2 and 3.* The sentence and the three comments are right. A search of each codec's comments, in the library and its serialization tests, for a section of the guide or of the check that belongs to another codec found no more.
+- *Texts.* Sections 8, 8.10 to 8.12 and 9 of the guide, rule 7 of `stability.md` section 5.3 and "Later values" of its section 5.5, and the changelog, where the entries of FLAC and of the H.264 activation still gave the old rule to the reader.
+- *Tests.* `later_codec_headers.rs` has two new tests. One holds the headers of two steps from the review, with FLAC, VP8 and VP9 beside them, each beside what this version gives. The other holds, for each of the 18 kinds whose header states a version, a system or a profile, what a release that did not read one of this version's keeps of it. The field far behind the last one kept now stands beside `unsupported_version` for all 29 kinds. 22 tests of the codecs expected the reader to refuse such a record and now expect the check to.
+
+**Looked at and left.** The check takes `unsupported_version` where a VP8 frame of a later version follows a `vpcC` box of a later version, and so for AV1, though this version's parser stops at the first of the two. Section 8.8 of its document states it since the review of revision 200, so it stays.
+
+**What the reader takes now.** The library was built as published with `serde`, at revision 362 and with this change, and read 18 streams. Of the 16 beside `unsupported_version`, the reader of revision 362 took two and this one takes all: FFV1 version 4 alone and with each `micro_version` from 0 to 2, FFV1 3.3, the DV, AV1 and ALAC headers of the review, and eight headers that end at a version which this release reads. Both refuse a FLAC sample rate past its 20 bits and a field beside `pending_parser`. A second program read 8,363 random records of the 18 kinds beside `unsupported_version` with the repository builds of both. The check gives the same 109 in both, and 7,696 that the reader refused are refused by the check now. These are local observations.
+
+**Sources.** RFC 9043 section 4.2 was read again for the versions that have a `micro_version`.
+
+**Published builds.** The library was type-checked against the dependencies already built, without an error or dead code: as published with every feature, with `zlib`, with `serde` and with none, in three fuzz builds, and with the marker beside `zlib` or `serde` alone. So were its unit tests as published, with every feature and with `serde`. CI's group `separate-builds` has still to confirm them.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 216 seconds. The verified process-group memory guard measured a peak of 2,888 MiB. All 4,501 Rust tests and 189 script tests passed, including 390 Matroska tests, 746 serialization tests and 73 golden tests. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 363 and plan revision 364 (2027-01-02)
+
+**Review.** The maintainer reviewed the staged changes of revision 363 and found them good to commit. All three findings on revision 362 are fixed, and no finding of these reviews holds G8.1 any more. G5.2 stays on hold for the rest of parts 5c and 5d. No standing gate was triggered. One new finding follows.
+
+**Finding.** *Four codecs do not follow the modules that the documents describe* (P3). Plan section 8.8 and `consistency-check.md` section 8 said that each codec has its reader's rule in `form.rs` and its layout in `validation.rs` and the modules beside it. ALAC and Vorbis had both in `fields.rs`, and Opus and PGS their layout, without a rule of the reader. FFV1 has had no `form.rs` since revision 363, rightly, so "each codec" no longer fitted it. Nothing behaved wrongly, but a later codec could have copied the wrong one.
+
+**Checked before the change.** The finding was confirmed for the four, and the modules of every other codec were compared with the two sentences. FLAC did not follow them either. Its layout stood in `layout.rs`, its `form.rs` held the serialized form of the details beside the reader's rule, and its layout was the only one that did not ask for that rule first. No choice of the maintainer was needed.
+
+**What changed.**
+
+- *ALAC and Vorbis* have their reader's rule in `form.rs` and their layout in `validation.rs`. *Opus and PGS* have their layout in `validation.rs`.
+- *FLAC* has its layout in `validation.rs`, the reader's rule alone in `form.rs`, and the serialized form in `flac_details_form.rs`. The layout asks for the rule first, as every other one does.
+- *Both documents* say that a codec has a `form.rs` only where its reader has a rule for a field. `consistency-check.md` also names the module of a rule that several codecs share, `details/widths.rs`.
+- *A test.* `the_layout_asks_for_the_width_of_each_field_as_the_reader_does` holds FLAC's layout to the seven fields that are narrower than their types, each at its largest value and one past it.
+- *The list of the packaged files* follows the modules.
+
+**Whether a rule changed.** The bodies of the moved functions were compared with those of revision 363, with only the renames of the move applied. They are the same, but for one condition of ALAC that is written another way and means the same. So no reader and no check changes what it takes of a record, and the changelog has no entry. What is new is FLAC's alone: a parser that gave a field past its bits would now fail its tests.
+
+**Sources.** No specification was needed, since the change moves rules and adds none.
+
+**Published builds.** The library was type-checked against the dependencies already built, without a warning: as published with every feature, with `zlib`, with `serde` and with none, in three fuzz builds, and with the marker beside `zlib` or `serde` alone. So were its unit tests as published, with every feature and with `serde`. CI's group `separate-builds` has still to confirm them.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 155 seconds. The verified process-group memory guard measured a peak of 1,750 MiB. All 4,502 Rust tests and 189 script tests passed, one of them new. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.

@@ -15,18 +15,20 @@
 * limitations under the License.
 */
 
-//! AV1 details with the configuration record and the operating points, JSON guide section 8.9.
+//! AV1 details with the configuration record and the operating points, JSON guide and `consistency-check.md` section
+//! 8.9.
 
 use cc_media_probe::details::{Av1CodecConfigurationDetails, Av1OperatingPoint};
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::{stream, with};
-use crate::given::gives_stream;
+use crate::given::Verdict::{Later, Malformed};
+use crate::given::{gives_stream, verdict_of};
 use crate::stream_records::reads_stream;
 
 /// A video stream of AV1 whose header has `status` and whose details have `members`.
-fn header(status: &Value, members: &Value) -> Value {
+pub(super) fn header(status: &Value, members: &Value) -> Value {
   let mut details = json!({ "kind": "av1", "conflicts": [], "observed_lower_bounds": [], "exact_values": [] });
   for (name, value) in members.as_object().unwrap() {
     details[name] = value.clone();
@@ -51,7 +53,7 @@ fn obu_header(size: u32) -> Value {
 }
 
 /// The sequence header of the fixture `av1/temporal-unit`.
-fn sequence() -> Value {
+pub(super) fn sequence() -> Value {
   let mut members = obu_header(23);
   let header = json!({
     "sequence_profile": 0, "still_picture": false, "reduced_still_picture_header": false,
@@ -94,23 +96,21 @@ fn configuration() -> Value {
 #[test]
 fn the_sequence_header_follows_its_syntax() {
   round_trip(&header(&parsed(), &sequence()));
-  for (field, wrong) in [
-    ("sequence_profile", json!(8)),
-    ("maximum_frame_width_minus_one", json!(2048)),
-    ("twelve_bit", json!(false)),
-    ("subsampling_x", json!(true)),
-    ("chroma_sample_position", json!(4)),
-    ("temporal_identifier", json!("0")),
+  for (field, wrong, refused) in [
+    ("sequence_profile", json!(8), Malformed),
+    ("maximum_frame_width_minus_one", json!(2048), Later),
+    ("twelve_bit", json!(false), Later),
+    ("subsampling_x", json!(true), Later),
+    ("chroma_sample_position", json!(4), Malformed),
+    ("temporal_identifier", json!("0"), Later),
   ] {
-    assert!(
-      !reads_stream(&header(&parsed(), &with(sequence(), field, wrong))),
-      "{field}"
-    );
+    let stream = header(&parsed(), &with(sequence(), field, wrong));
+    assert_eq!(verdict_of(&stream), refused, "{field}");
   }
   // A field missing before others, the OBU header without its size, and an operating point beyond the count.
   for field in ["time_scale", "obu_size", "frame_width_bits_minus_one"] {
     assert!(
-      !reads_stream(&header(&truncated(), &without(sequence(), field))),
+      !gives_stream(&header(&truncated(), &without(sequence(), field))),
       "{field}"
     );
   }
@@ -118,12 +118,12 @@ fn the_sequence_header_follows_its_syntax() {
     { "operating_point_indicator": 0, "sequence_level_index": 8, "sequence_tier": false },
     { "operating_point_indicator": 1, "sequence_level_index": 4 }
   ]);
-  assert!(!reads_stream(&header(
+  assert!(!gives_stream(&header(
     &parsed(),
     &with(sequence(), "operating_points", two)
   )));
   // A header without the operating points that it states is no header that a reader gives.
-  assert!(!reads_stream(&header(
+  assert!(!gives_stream(&header(
     &parsed(),
     &with(sequence(), "operating_points", json!([]))
   )));
@@ -135,7 +135,7 @@ fn a_cut_falls_at_a_byte_and_a_malformed_size_anywhere() {
   let mut cut = obu_header(23);
   cut["operating_points"] = json!([]);
   round_trip(&header(&truncated(), &cut));
-  assert!(!reads_stream(&header(&parsed(), &cut)));
+  assert!(!gives_stream(&header(&parsed(), &cut)));
   // The first byte of the payload, through `initial_display_delay_present_flag` and part of the count: a cut there
   // would leave `operating_points_cnt_minus_1` within a byte read, which only a size that overruns does.
   let mut stopped = obu_header(5);
@@ -148,9 +148,9 @@ fn a_cut_falls_at_a_byte_and_a_malformed_size_anywhere() {
   }
   stopped["operating_points"] = json!([]);
   round_trip(&header(&malformed(), &stopped));
-  assert!(!reads_stream(&header(&truncated(), &stopped)));
+  assert!(!gives_stream(&header(&truncated(), &stopped)));
   // A size that holds the rest of the header does not stop it there.
-  assert!(!reads_stream(&header(
+  assert!(!gives_stream(&header(
     &malformed(),
     &with(stopped.clone(), "obu_size", json!(23))
   )));
@@ -158,7 +158,7 @@ fn a_cut_falls_at_a_byte_and_a_malformed_size_anywhere() {
   // 202 of plan Phase 4, task 6, part 6b).
   let newer = with(stopped, "configuration", json!({ "marker": true, "version": 2 }));
   round_trip(&header(&malformed(), &newer));
-  assert!(!reads_stream(&header(&truncated(), &newer)));
+  assert!(!gives_stream(&header(&truncated(), &newer)));
 }
 
 #[test]
@@ -167,8 +167,8 @@ fn obu_size_holds_the_fields_read_and_the_trailing_one_bit() {
   // bit need 23 bytes, and a reader that a smaller size stops keeps no field after the first that shows it.
   for size in [0, 1, 22] {
     let small = with(sequence(), "obu_size", json!(size));
-    assert!(!reads_stream(&header(&parsed(), &small)), "{size}");
-    assert!(!reads_stream(&header(&malformed(), &small)), "{size}");
+    assert!(!gives_stream(&header(&parsed(), &small)), "{size}");
+    assert!(!gives_stream(&header(&malformed(), &small)), "{size}");
   }
   round_trip(&header(&parsed(), &with(sequence(), "obu_size", json!(200))));
   // A prefix through the timing flag, a byte cut after it: ten bytes leave fewer bits than the timing information
@@ -184,10 +184,10 @@ fn obu_size_holds_the_fields_read_and_the_trailing_one_bit() {
   }
   timed["operating_points"] = json!([]);
   round_trip(&header(&malformed(), &timed));
-  assert!(!reads_stream(&header(&truncated(), &timed)));
+  assert!(!gives_stream(&header(&truncated(), &timed)));
   round_trip(&header(&truncated(), &with(timed.clone(), "obu_size", json!(16))));
   // Five bytes already leave too few bits at `reduced_still_picture_header`, where the reader stops.
-  assert!(!reads_stream(&header(&malformed(), &with(timed, "obu_size", json!(5)))));
+  assert!(!gives_stream(&header(&malformed(), &with(timed, "obu_size", json!(5)))));
   // The review of revision 203: a field that needs a bit past `obu_size` is no field that the reader keeps, nor is a
   // `uvlc()` whose leading zeros already left too few bits. Through 31 leading zeros and their value bits, the ticks
   // end at bit 134 of a header of 16 bytes; through 26, at bit 124, though its second zero left too few. The review of
@@ -196,8 +196,8 @@ fn obu_size_holds_the_fields_read_and_the_trailing_one_bit() {
   for size in [16, 20, 23] {
     for ticks in [4_294_967_294_u64, 67_108_863] {
       let ticked = with(interval(size), "number_of_ticks_per_picture_minus_one", json!(ticks));
-      assert!(!reads_stream(&header(&malformed(), &ticked)), "{size} {ticks}");
-      assert!(!reads_stream(&header(&truncated(), &ticked)), "{size} {ticks}");
+      assert!(!gives_stream(&header(&malformed(), &ticked)), "{size} {ticks}");
+      assert!(!gives_stream(&header(&truncated(), &ticked)), "{size} {ticks}");
     }
   }
   // Without the `uvlc()`, its leading zeros or its one bit stop a reader that a size of twenty bytes bounds, as a cut
@@ -208,7 +208,7 @@ fn obu_size_holds_the_fields_read_and_the_trailing_one_bit() {
   let mut empty = obu_header(0);
   empty["operating_points"] = json!([]);
   round_trip(&header(&malformed(), &empty));
-  assert!(!reads_stream(&header(&truncated(), &empty)));
+  assert!(!gives_stream(&header(&truncated(), &empty)));
 }
 
 /// A sequence header of `size` bytes through `equal_picture_interval`, which is set.
@@ -239,8 +239,8 @@ fn a_header_is_malformed_with_its_fields_cut_only_where_a_bound_stops_its_reader
     unsized_header[name] = value;
   }
   unsized_header["operating_points"] = json!([]);
-  assert!(!reads_stream(&header(&malformed(), &unsized_header)));
-  assert!(!reads_stream(&header(&truncated(), &unsized_header)));
+  assert!(!gives_stream(&header(&malformed(), &unsized_header)));
+  assert!(!gives_stream(&header(&truncated(), &unsized_header)));
   // `reduced_still_picture_header` 0 then `timing_info_present_flag` 1 take branches of more bits, so a packet's end
   // stops the reader at each.
   let mut longer = with(unsized_header.clone(), "reduced_still_picture_header", json!(false));
@@ -253,7 +253,7 @@ fn a_header_is_malformed_with_its_fields_cut_only_where_a_bound_stops_its_reader
   let mut display = with(longer, "timing_information_present_flag", json!(false));
   display["initial_display_delay_present_flag"] = json!(true);
   round_trip(&header(&truncated(), &display));
-  assert!(!reads_stream(&header(&malformed(), &display)));
+  assert!(!gives_stream(&header(&malformed(), &display)));
   // Three bytes through the first `operating_point_idc`, which ends at a byte: a cut leaves it with or without a size,
   // but no bound stops the reader there, as the indicator takes the bits that the check before it counted.
   let mut point = with(unsized_header, "reduced_still_picture_header", json!(false));
@@ -272,7 +272,7 @@ fn a_header_is_malformed_with_its_fields_cut_only_where_a_bound_stops_its_reader
   );
   for fields in [point, sized] {
     round_trip(&header(&truncated(), &fields));
-    assert!(!reads_stream(&header(&malformed(), &fields)));
+    assert!(!gives_stream(&header(&malformed(), &fields)));
   }
 }
 
@@ -285,16 +285,16 @@ fn a_reserved_profile_keeps_its_obu_header_and_profile_alone() {
   // A newer reader may read more of it, though this version stops at the profile.
   let newer = with(later.clone(), "still_picture", json!(false));
   round_trip(&header(&parsed(), &newer));
-  assert!(!reads_stream(&header(&unsupported(), &newer)));
+  assert!(!gives_stream(&header(&unsupported(), &newer)));
   // The reader reads the profile after the whole OBU header, within a size above 0 (the review of revision 202 of plan
   // Phase 4, task 6, part 6b).
   let bare = json!({ "sequence_profile": 3, "operating_points": [] });
-  assert!(!reads_stream(&header(&unsupported(), &bare)));
+  assert!(!gives_stream(&header(&unsupported(), &bare)));
   for size in [0, 1] {
     let sized = with(later.clone(), "obu_size", json!(size));
-    assert_eq!(reads_stream(&header(&unsupported(), &sized)), size > 0, "{size}");
+    assert_eq!(gives_stream(&header(&unsupported(), &sized)), size > 0, "{size}");
   }
-  assert!(!reads_stream(&header(
+  assert!(!gives_stream(&header(
     &unsupported(),
     &without(later, "obu_reserved_bit")
   )));
@@ -313,20 +313,20 @@ fn the_record_holds_alone_and_before_its_sequence_header() {
   // A record of another version keeps its marker and version alone.
   let later = json!({ "configuration": { "marker": true, "version": 2 }, "operating_points": [] });
   round_trip(&header(&unsupported(), &later));
-  for (field, wrong) in [
-    ("marker", json!(false)),
-    ("chroma_sample_position", json!(4)),
-    ("version", json!(128)),
+  for (field, wrong, refused) in [
+    ("marker", json!(false), Later),
+    ("chroma_sample_position", json!(4), Malformed),
+    ("version", json!(128), Malformed),
   ] {
     let record = json!({ "configuration": with(configuration(), field, wrong), "operating_points": [] });
-    assert!(!reads_stream(&header(&parsed(), &record)), "{field}");
+    assert_eq!(verdict_of(&header(&parsed(), &record)), refused, "{field}");
   }
   // A record of version 1 holds a sequence header that states its size, as every OBU of its `configOBUs` does (the
   // review of revision 203 of plan Phase 4, task 6, part 6b), which a packet's rest bounds where it is alone.
   let without_size = without(with(sequence(), "obu_has_size_field", json!(false)), "obu_size");
   round_trip(&header(&parsed(), &without_size));
   for status in [parsed(), malformed(), truncated()] {
-    assert!(!reads_stream(&header(
+    assert!(!gives_stream(&header(
       &status,
       &with(without_size.clone(), "configuration", configuration())
     )));
@@ -340,7 +340,7 @@ fn the_record_holds_alone_and_before_its_sequence_header() {
     without(configuration(), "presentation_delay_reserved"),
     "initial_presentation_delay_present",
   );
-  assert!(!reads_stream(&header(
+  assert!(!gives_stream(&header(
     &truncated(),
     &with(sequence(), "configuration", cut)
   )));
@@ -353,18 +353,25 @@ fn an_operating_point_holds_alone() {
   )
   .unwrap();
   assert_eq!(point.sequence_tier(), Some(true));
-  for wrong in [
-    // A point holds at least its first field, alone as in its details (the review of revision 202).
-    json!({}),
-    json!({ "operating_point_indicator": 4096 }),
-    json!({ "sequence_level_index": 4, "sequence_tier": true }),
-    json!({ "operating_point_indicator": 0, "sequence_level_index": 4, "decoder_buffer_delay": 5 }),
-    json!({ "operating_point_indicator": 0, "decoder_model_present": true }),
+  // Alone as inside the details, each field fits its bits, while the check holds a point to its first field and to the
+  // branch that its flags take (the reviews of revision 202 and of plan revision 361).
+  for (wrong, refused) in [
+    (json!({}), Later),
+    (json!({ "operating_point_indicator": 4096 }), Malformed),
+    (json!({ "sequence_level_index": 4, "sequence_tier": true }), Later),
+    (
+      json!({ "operating_point_indicator": 0, "sequence_level_index": 4, "decoder_buffer_delay": 5 }),
+      Later,
+    ),
+    (
+      json!({ "operating_point_indicator": 0, "decoder_model_present": true }),
+      Later,
+    ),
   ] {
-    assert!(
-      serde_json::from_value::<Av1OperatingPoint>(wrong.clone()).is_err(),
-      "{wrong}"
-    );
+    let read = serde_json::from_value::<Av1OperatingPoint>(wrong.clone());
+    assert_eq!(read.is_ok(), refused == Later, "{wrong}");
+    let inside = header(&parsed(), &with(sequence(), "operating_points", json!([wrong])));
+    assert_eq!(verdict_of(&inside), refused, "{inside}");
   }
 }
 
@@ -419,8 +426,8 @@ fn a_frame_rate_beyond_the_exact_range_has_its_exact_value() {
   elsewhere["codec_details"]["exact_values"][0]["owner"]["index"] = json!(1);
   assert!(!reads_stream(&elsewhere));
   // Without its exact value, or with one where the rate is in range, the details break their rule.
-  assert!(!reads_stream(&header(&parsed(), &beyond)));
+  assert!(!gives_stream(&header(&parsed(), &beyond)));
   let mut wrong = header(&parsed(), &sequence());
   wrong["codec_details"]["exact_values"] = exact;
-  assert!(!reads_stream(&wrong));
+  assert!(!gives_stream(&wrong));
 }

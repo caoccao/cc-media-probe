@@ -31,7 +31,7 @@ use crate::details::Shape;
 
 /// The shape of a sequence header's fields with its extensions'.
 pub(super) fn shape(values: &MpegVideoValues) -> Shape {
-  if !widths_fit(values) {
+  if !super::form::fits(values) {
     return Shape::Invalid;
   }
   let structures = [header(values), extension(values), display(values), scalable(values)];
@@ -49,30 +49,6 @@ pub(super) fn shape(values: &MpegVideoValues) -> Shape {
   } else {
     header
   }
-}
-
-/// Whether each field fits its width.
-fn widths_fit(values: &MpegVideoValues) -> bool {
-  Shape::fits_width(values.horizontal_size_value, SIZE_VALUE_BITS)
-    && Shape::fits_width(values.vertical_size_value, SIZE_VALUE_BITS)
-    && Shape::fits_width(values.aspect_ratio_information, CODE_BITS)
-    && Shape::fits_width(values.frame_rate_code, CODE_BITS)
-    && Shape::fits_width(values.bit_rate_value, BIT_RATE_VALUE_BITS)
-    && Shape::fits_width(
-      values.video_buffering_verifier_buffer_size_value,
-      BUFFER_SIZE_VALUE_BITS,
-    )
-    && Shape::fits_width(values.chroma_format, PAIR_BITS)
-    && Shape::fits_width(values.horizontal_size_extension, PAIR_BITS)
-    && Shape::fits_width(values.vertical_size_extension, PAIR_BITS)
-    && Shape::fits_width(values.bit_rate_extension, BIT_RATE_EXTENSION_BITS)
-    && Shape::fits_width(values.frame_rate_extension_numerator, PAIR_BITS)
-    && Shape::fits_width(values.frame_rate_extension_denominator, FRAME_RATE_DENOMINATOR_BITS)
-    && Shape::fits_width(values.video_format, VIDEO_FORMAT_BITS)
-    && Shape::fits_width(values.display_horizontal_size, DISPLAY_SIZE_BITS)
-    && Shape::fits_width(values.display_vertical_size, DISPLAY_SIZE_BITS)
-    && Shape::fits_width(values.scalable_mode, PAIR_BITS)
-    && Shape::fits_width(values.layer_identifier, LAYER_BITS)
 }
 
 /// The sequence header's fields, the intra matrix with the flag after it (section 6.2.2.1).

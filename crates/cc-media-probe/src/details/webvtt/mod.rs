@@ -20,9 +20,11 @@
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod constants;
 mod fields;
-mod region;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) mod validation;
+pub(crate) mod form;
+mod region;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod validation;
 mod values;
 
 pub use fields::WebVttDetails;

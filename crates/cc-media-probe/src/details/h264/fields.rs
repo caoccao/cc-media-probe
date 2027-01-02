@@ -24,6 +24,8 @@ use super::{
   H264SequenceParameterSetDetails,
 };
 use crate::details::header::header_details;
+#[cfg(feature = "serde")]
+use crate::details::widths::names_an_entry;
 
 header_details! {
   /// The details of an H.264 codec header (ITU-T H.264, sections 7.3.1, 7.3.2.1.1, 7.3.2.2, E.1.1 and E.1.2; the
@@ -79,6 +81,7 @@ header_details! {
     /// The position in `sequence_parameter_sets` of the primary set.
     primary_sequence_parameter_set,
   }
+  fits = H264Details::fits;
 }
 
 impl H264Details {
@@ -100,7 +103,14 @@ impl H264Details {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl H264Details {
+  fn fits(&self) -> bool {
+    names_an_entry(self.primary_index(), self.sequence_parameter_sets())
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl H264Details {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(self, &self.kept.values)

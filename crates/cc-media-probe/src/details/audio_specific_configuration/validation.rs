@@ -19,8 +19,8 @@
 
 use super::AudioSpecificConfigurationValues;
 use super::constants::{
-  CHANNEL_BITS, ESCAPE, EXPLICIT, EXTRA_BITS, FIRST_LAYER, FREQUENCY_BITS, INDEX_BITS, LAST_LAYER, MAIN,
-  MAXIMUM_OBJECT, OBJECT_BITS, OTHER_AAC, REPLICATION, STEREO,
+  CHANNEL_BITS, ESCAPE, EXPLICIT, EXTRA_BITS, FIRST_LAYER, FREQUENCY_BITS, INDEX_BITS, LAST_LAYER, MAIN, OBJECT_BITS,
+  OTHER_AAC, REPLICATION, STEREO,
 };
 use crate::Codec;
 use crate::details::Shape;
@@ -35,10 +35,6 @@ pub(crate) fn codec(object: u8) -> Codec {
   }
 }
 
-pub(crate) fn valid_object(object: u8) -> bool {
-  object != ESCAPE && object <= MAXIMUM_OBJECT
-}
-
 /// Missing object types can be incomplete escapes, even with five bits available.
 pub(crate) fn object_width(object: Option<u8>) -> u32 {
   if object.is_some_and(|value| value < ESCAPE) {
@@ -50,12 +46,10 @@ pub(crate) fn object_width(object: Option<u8>) -> u32 {
 
 pub(crate) fn common(values: &AudioSpecificConfigurationValues, expected: &Codec) -> Shape {
   let index = values.sampling_frequency_index;
-  if values
-    .audio_object_type
-    .is_some_and(|object| !valid_object(object) || codec(object) != *expected)
-    || !Shape::fits_width(index, INDEX_BITS)
-    || !Shape::fits_width(values.sampling_frequency, FREQUENCY_BITS)
-    || !Shape::fits_width(values.channel_configuration, CHANNEL_BITS)
+  if !super::form::fits(values)
+    || values
+      .audio_object_type
+      .is_some_and(|object| codec(object) != *expected)
     || (values.sampling_frequency.is_some() && index != Some(EXPLICIT))
   {
     return Shape::Invalid;

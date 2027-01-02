@@ -100,13 +100,13 @@ impl Av1OperatingPoint {
   }
 
   /// The fields of the record, which the rules of the details read.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn values(&self) -> Av1OperatingPointValues {
     self.values
   }
 }
 
-/// The record writes the form of its fields (`json-output.md` section 8.8).
+/// The record writes the form of its fields (`json-output.md` section 8.9).
 #[cfg(feature = "serde")]
 impl serde::Serialize for Av1OperatingPoint {
   fn serialize<Output: serde::Serializer>(&self, serializer: Output) -> Result<Output::Ok, Output::Error> {

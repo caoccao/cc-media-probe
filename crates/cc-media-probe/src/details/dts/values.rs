@@ -151,19 +151,20 @@ form_record! {
 }
 
 impl DtsPresentationValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details (`json-output.md`
-  /// sections 2 and 8.6): each field fits its syntax element, and they come in order.
+  /// Whether each field fits its syntax element, in the record alone as inside its details (`json-output.md` sections 2
+  /// and 8.6).
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::alone::form(super::alone::presentation_holds(self))
+    let fits = super::form::presentation_fits(self);
+    fits.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
   }
 }
 
 impl DtsAssetValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details (`json-output.md`
-  /// sections 2 and 8.6): each field fits its syntax element, and they come in order.
+  /// Whether each field fits its syntax element, in the record alone as inside its details.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::alone::form(super::alone::asset_holds(self))
+    let fits = super::form::asset_fits(self);
+    fits.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
   }
 }

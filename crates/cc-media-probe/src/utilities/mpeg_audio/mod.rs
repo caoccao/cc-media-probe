@@ -20,9 +20,7 @@
 
 pub(crate) mod constants;
 mod frame;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-pub(crate) use frame::bit_rate;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
-pub(crate) use frame::sample_rate;
+pub(crate) use frame::{bit_rate, sample_rate};
 
 pub(crate) use frame::{frame_length, least_adts_length, mode_allows_rate};

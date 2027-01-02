@@ -22,6 +22,7 @@
 use crate::model::ChromaFormat;
 
 /// The `version` of the full box that the binding defines.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const SUPPORTED_VERSION: u8 = 1;
 /// The bits of the full box's `flags` (ISO/IEC 14496-12 section 4.2).
 pub(crate) const FLAGS_BITS: u32 = 24;
@@ -29,10 +30,10 @@ pub(crate) const FLAGS_BITS: u32 = 24;
 pub(crate) const BIT_DEPTH_BITS: u32 = 4;
 /// The bits of `chromaSubsampling`.
 pub(crate) const CHROMA_SUBSAMPLING_BITS: u32 = 3;
-/// The message of a `vpcC` record whose own members break its rules: a field wider than its syntax element, or
-/// fields out of their order (`json-output.md` section 8.8).
+/// The message of a `vpcC` record with a field wider than its syntax element (`json-output.md` section 8.8).
 #[cfg(feature = "serde")]
-pub(crate) const RECORD_MESSAGE: &str = "a VP codec configuration record breaks the rules of its own members";
+pub(crate) const RECORD_MESSAGE: &str =
+  "a field of a VP codec configuration record exceeds the bits of its syntax element";
 
 /// The `bitDepth` values that the binding allows.
 #[cfg(any(fuzzing, cc_media_probe_repository))]

@@ -27,12 +27,8 @@
 //! what this version does not know (the review of revision 261).
 
 use super::constants::RECORD_VERSION;
-#[cfg(feature = "serde")]
-use super::{H265ActivationDetails, constants::ACTIVATION_MESSAGE};
 use super::{H265ConfigurationRecordValues, H265Details};
 use crate::details::parameter_sets::activation::{Linked, Links};
-#[cfg(feature = "serde")]
-use crate::details::parameter_sets::order::codes_fit;
 
 /// What `details` show of the first picture's activation, beside `record`, where there is one, read `whole`, and the
 /// sets of which `cut` are not whole. The slices that a byte stream passed over stand beside no record, and beside an
@@ -73,11 +69,4 @@ pub(super) fn links(
     every_candidate: record.is_some(),
   };
   linked.links(details.primary_index())
-}
-
-/// The rule of the activation: an identifier that an Exp-Golomb code within 31 leading zero bits gives.
-#[cfg(feature = "serde")]
-pub(super) fn check_activation(activation: &H265ActivationDetails) -> Result<(), &'static str> {
-  let identifier = Some(activation.picture_parameter_set_identifier());
-  codes_fit(&[identifier], &[]).then_some(()).ok_or(ACTIVATION_MESSAGE)
 }

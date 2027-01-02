@@ -265,34 +265,38 @@ form_record! {
 }
 
 impl Ac4PresentationValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details (`json-output.md`
-  /// sections 2 and 8.7): each field fits its syntax element, and they come in order.
+  /// Whether each field fits its syntax element, in the record alone as inside its details (`json-output.md` sections 2
+  /// and 8.7).
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::alone::form(super::alone::presentation_holds(self))
+    let fits = super::form::presentation_fits(self);
+    fits.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
   }
 }
 
 impl Ac4SubstreamGroupValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details.
+  /// Whether each field fits its syntax element, in the record alone as inside its details.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::alone::form(super::alone::group_holds(self))
+    let fits = super::form::group_fits(self);
+    fits.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
   }
 }
 
 impl Ac4SubstreamValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details.
+  /// Whether each field fits its syntax element, in the record alone as inside its details.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::alone::form(super::alone::substream_holds(self))
+    let fits = super::form::substream_fits(self);
+    fits.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
   }
 }
 
 impl Ac4TargetValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details.
+  /// Whether each field fits its syntax element, in the record alone as inside its details.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::alone::form(super::alone::target_holds(self))
+    let fits = super::form::target_fits(self);
+    fits.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
   }
 }

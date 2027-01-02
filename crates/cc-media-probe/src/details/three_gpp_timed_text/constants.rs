@@ -26,7 +26,7 @@ pub(crate) const LONGEST_FONT_NAME: usize = 255;
 /// The most code units of a font's name in UTF-16, two bytes each after the byte-order mark's two.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const LONGEST_UTF16_NAME: usize = 126;
-/// The message of a font of the table that is not whole, or that holds its name twice.
+/// The message of a font of the table whose name is empty, too long or kept twice.
 #[cfg(feature = "serde")]
 pub(crate) const FONT_MESSAGE: &str =
-  "a font of a 3GPP timed text font table has an identifier and at most one form of its name, as text or as bytes";
+  "a font of a 3GPP timed text font table has at most one form of its name, as text or as bytes, within 255 bytes";

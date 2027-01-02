@@ -25,13 +25,15 @@ pub(crate) mod constants;
 mod decoder;
 mod fields;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod form;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod layout;
 mod origin;
 mod picture;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod resolution;
 mod sequence;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod validation;
 mod values;
 mod video;
@@ -40,7 +42,7 @@ pub use activation::H265ActivationDetails;
 pub use configuration::{H265ConfigurationArrayDetails, H265ConfigurationRecordDetails};
 pub use decoder::{H265HypotheticalReferenceDecoderDetails, H265SubLayerDetails};
 pub use fields::H265Details;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use fields::H265Values;
 pub use origin::H265ParameterSetOrigin;
 pub use picture::H265PictureParameterSetDetails;

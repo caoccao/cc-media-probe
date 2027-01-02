@@ -43,7 +43,7 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) buffering_period_sequence_parameter_set_identifier: Option<Decimal<u32>>,
   }
-  check = super::validation::check_activation;
+  check = super::form::check_activation;
 }
 
 impl H264ActivationDetails {

@@ -35,9 +35,10 @@ form_record! {
 }
 
 impl VobSubSettingValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details.
+  /// Whether its name and its value are text of one line, in the record alone as inside its details.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::validation::setting(self).alone(super::constants::SETTING_MESSAGE)
+    let fits = super::form::setting_fits(self);
+    fits.then_some(()).ok_or(super::constants::SETTING_MESSAGE)
   }
 }

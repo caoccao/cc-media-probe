@@ -116,7 +116,7 @@ impl VpCodecConfigurationDetails {
   }
 
   /// The fields of `record`, where a box was read, which the rules of the details read.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn values_of(record: Option<&Self>) -> Option<&VpCodecConfigurationValues> {
     record.map(|record| &record.values)
   }

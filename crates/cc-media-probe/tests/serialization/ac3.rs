@@ -15,12 +15,14 @@
 * limitations under the License.
 */
 
-//! AC-3 and E-AC-3 details, JSON guide section 8.4.
+//! AC-3 and E-AC-3 details, JSON guide and `consistency-check.md` section 8.4.
 
 use cc_media_probe::details::CodecDetails;
 use serde_json::{Value, json};
 
 use crate::fixtures::with;
+use crate::given::Verdict::{Later, Malformed};
+use crate::given::{gives_stream, verdict_of};
 use crate::stream_records::{codec_header, reads_stream};
 
 pub(crate) fn parsed() -> Value {
@@ -35,8 +37,9 @@ pub(crate) fn unsupported() -> Value {
   json!({"state": "identified", "identification": "unsupported_version"})
 }
 
+/// Checks that a probe of this version gives `stream`, whose details come back as they were.
 pub(crate) fn round_trip(stream: &Value) {
-  assert!(reads_stream(stream), "{stream}");
+  assert!(gives_stream(stream), "{stream}");
   let details = &stream["codec_details"];
   let read: CodecDetails = serde_json::from_value(details.clone()).unwrap();
   assert_eq!(serde_json::to_value(read).unwrap(), *details);
@@ -52,21 +55,19 @@ pub(crate) fn syncframe() -> Value {
 #[test]
 fn ac3_details_follow_the_syncframe_or_the_specific_box() {
   round_trip(&codec_header("ac3", &parsed(), &syncframe()));
-  for (field, wrong) in [
-    ("frame_length", json!(258)),
-    ("bit_stream_identification", json!(12)),
-    ("second_dialogue_normalization", json!(31)),
-    ("bit_rate_code", json!(1)),
-    ("bit_stream_mode", json!(8)),
+  for (field, wrong, refused) in [
+    ("frame_length", json!(258), Later),
+    ("bit_stream_identification", json!(12), Later),
+    ("second_dialogue_normalization", json!(31), Later),
+    ("bit_rate_code", json!(1), Later),
+    ("bit_stream_mode", json!(8), Malformed),
   ] {
-    assert!(
-      !reads_stream(&codec_header("ac3", &parsed(), &with(syncframe(), field, wrong))),
-      "{field}"
-    );
+    let stream = codec_header("ac3", &parsed(), &with(syncframe(), field, wrong));
+    assert_eq!(verdict_of(&stream), refused, "{field}");
   }
   // The 1+1 mode needs its second dialogue normalization before the header is whole.
   let dual = with(syncframe(), "audio_coding_mode", json!(0));
-  assert!(!reads_stream(&codec_header("ac3", &parsed(), &dual)));
+  assert!(!gives_stream(&codec_header("ac3", &parsed(), &dual)));
   round_trip(&codec_header("ac3", &truncated(), &dual));
   round_trip(&codec_header(
     "ac3",
@@ -74,7 +75,7 @@ fn ac3_details_follow_the_syncframe_or_the_specific_box() {
     &with(dual, "second_dialogue_normalization", json!(20)),
   ));
   // The fields before `bsid` come with it.
-  assert!(!reads_stream(&codec_header(
+  assert!(!gives_stream(&codec_header(
     "ac3",
     &truncated(),
     &json!({"sample_rate_code": 0, "frame_size_code": 8})
@@ -94,14 +95,14 @@ fn ac3_details_follow_the_syncframe_or_the_specific_box() {
   let mut cut = configuration.clone();
   cut.as_object_mut().unwrap().remove("reserved");
   for state in [parsed(), truncated()] {
-    assert!(!reads_stream(&codec_header("ac3", &state, &cut)));
+    assert!(!gives_stream(&codec_header("ac3", &state, &cut)));
   }
   assert!(!reads_stream(&codec_header(
     "ac3",
     &parsed(),
     &with(configuration.clone(), "reserved", json!(32))
   )));
-  assert!(!reads_stream(&codec_header(
+  assert!(!gives_stream(&codec_header(
     "ac3",
     &parsed(),
     &with(syncframe(), "reserved", json!(0))
@@ -121,7 +122,7 @@ fn ac3_details_follow_the_syncframe_or_the_specific_box() {
     &unsupported(),
     &json!({"bit_stream_identification": 17}),
   ));
-  assert!(!reads_stream(&codec_header("ac3", &unsupported(), &syncframe())));
+  assert!(!gives_stream(&codec_header("ac3", &unsupported(), &syncframe())));
 }
 
 pub(super) fn independent() -> Value {
@@ -144,16 +145,19 @@ pub(crate) fn dependent(identifier: u8) -> Value {
 fn enhanced_ac3_details_hold_program_0_in_stream_order() {
   let program = json!({"substreams": [independent(), dependent(0), dependent(1)]});
   round_trip(&codec_header("enhanced_ac3", &parsed(), &program));
-  for substreams in [
-    json!([dependent(0)]),
-    json!([independent(), dependent(1)]),
-    json!([with(independent(), "channel_map", json!(512)), dependent(0)]),
-    json!([with(independent(), "stream_type", json!(4))]),
-    json!([with(independent(), "associated_service", json!(false))]),
-    json!([independent(), independent()]),
+  for (substreams, refused) in [
+    (json!([dependent(0)]), Later),
+    (json!([independent(), dependent(1)]), Later),
+    (
+      json!([with(independent(), "channel_map", json!(512)), dependent(0)]),
+      Later,
+    ),
+    (json!([with(independent(), "stream_type", json!(4))]), Malformed),
+    (json!([with(independent(), "associated_service", json!(false))]), Later),
+    (json!([independent(), independent()]), Later),
   ] {
     let stream = codec_header("enhanced_ac3", &parsed(), &json!({ "substreams": substreams }));
-    assert!(!reads_stream(&stream), "{stream}");
+    assert_eq!(verdict_of(&stream), refused, "{stream}");
   }
   let many: Vec<Value> = std::iter::once(independent()).chain((0..9).map(dependent)).collect();
   assert!(!reads_stream(&codec_header(
@@ -187,29 +191,18 @@ fn the_enhanced_specific_box_has_an_entry_for_each_independent_substream() {
   });
   let configuration = json!({"data_rate": 768, "independent_substreams": 0, "substreams": [entry]});
   round_trip(&codec_header("enhanced_ac3", &parsed(), &configuration));
-  for wrong in [
-    with(configuration.clone(), "independent_substreams", json!(1)),
-    with(
-      configuration.clone(),
-      "substreams",
-      json!([with(entry.clone(), "dependent_substreams", json!(0))]),
-    ),
-    with(
-      configuration.clone(),
-      "substreams",
-      json!([entry.clone(), entry.clone()]),
-    ),
-    with(
-      configuration.clone(),
-      "substreams",
-      json!([with(entry.clone(), "frame_size", json!(15))]),
-    ),
-    with(configuration.clone(), "data_rate", json!(8192)),
+  let unlocated = with(entry.clone(), "dependent_substreams", json!(0));
+  let sized = with(entry.clone(), "frame_size", json!(15));
+  for (field, wrong, refused) in [
+    ("independent_substreams", json!(1), Later),
+    ("substreams", json!([unlocated]), Later),
+    ("substreams", json!([entry.clone(), entry.clone()]), Later),
+    ("substreams", json!([sized]), Later),
+    ("data_rate", json!(8192), Malformed),
   ] {
-    assert!(
-      !reads_stream(&codec_header("enhanced_ac3", &parsed(), &wrong)),
-      "{wrong}"
-    );
+    let wrong = with(configuration.clone(), field, wrong);
+    let stream = codec_header("enhanced_ac3", &parsed(), &wrong);
+    assert_eq!(verdict_of(&stream), refused, "{wrong}");
   }
   // A box cut before its first entry writes its empty list, which every reader requires, as the review of revision 183
   // found it left out (`json-output.md` section 5.2).
@@ -237,7 +230,7 @@ fn a_substream_identifier_is_a_decimal_string() {
 }
 
 #[test]
-fn a_substream_record_follows_its_own_rules_alone_as_in_its_details() {
+fn a_substream_record_holds_its_widths_alone_as_in_its_details() {
   use cc_media_probe::details::EnhancedAc3Substream;
   let entry = json!({
     "sample_rate_code": 0, "bit_stream_identification": 16, "first_reserved": 0, "associated_service": false,
@@ -254,21 +247,30 @@ fn a_substream_record_follows_its_own_rules_alone_as_in_its_details() {
     let read = alone(&record).unwrap_or_else(|error| panic!("{record}: {error}"));
     assert_eq!(serde_json::to_value(read).unwrap(), record);
   }
-  // The review of revision 180 read these alone, though the details refused them.
-  for wrong in [
-    with(entry.clone(), "channel_locations", json!(2)),
-    with(independent(), "associated_service", json!(false)),
-    with(independent(), "stream_type", json!(3)),
-    with(independent(), "channel_map", json!(512)),
-    with(entry.clone(), "frame_size", json!(15)),
-    json!({}),
-    json!({"bit_stream_mode": 0}),
-    json!({"sample_rate_code": 0}),
-    json!({"sample_rate_code": 0, "bit_stream_identification": 16, "associated_service": false}),
-    json!({"sample_rate_code": 0, "bit_stream_identification": 16, "frame_size_code": 8}),
-    with(independent(), "first_reserved", json!(2)),
+  // The reader answers for a record alone as it does inside the details (the review of revision 180), which hold it to
+  // its widths, while the check holds the details to the order of its fields (the review of plan revision 361).
+  for (wrong, refused) in [
+    (with(entry.clone(), "channel_locations", json!(2)), Later),
+    (with(independent(), "associated_service", json!(false)), Later),
+    (with(independent(), "stream_type", json!(3)), Later),
+    (with(independent(), "channel_map", json!(512)), Later),
+    (with(entry.clone(), "frame_size", json!(15)), Later),
+    (json!({}), Later),
+    (json!({"bit_stream_mode": 0}), Later),
+    (json!({"sample_rate_code": 0}), Later),
+    (
+      json!({"sample_rate_code": 0, "bit_stream_identification": 16, "associated_service": false}),
+      Later,
+    ),
+    (
+      json!({"sample_rate_code": 0, "bit_stream_identification": 16, "frame_size_code": 8}),
+      Later,
+    ),
+    (with(independent(), "first_reserved", json!(2)), Malformed),
   ] {
-    assert!(alone(&wrong).is_err(), "{wrong}");
+    assert_eq!(alone(&wrong).is_ok(), refused == Later, "{wrong}");
+    let inside = codec_header("enhanced_ac3", &parsed(), &json!({ "substreams": [wrong] }));
+    assert_eq!(verdict_of(&inside), refused, "{inside}");
   }
 }
 
@@ -289,11 +291,11 @@ fn a_syncframe_holds_its_header_within_its_declared_size() {
   });
   let malformed = json!({"state": "malformed", "reason": {"kind": "damaged_structure"}});
   for size in [0_u16, 1, 2] {
-    assert!(!reads_stream(&header(&parsed(), size)), "{size}");
+    assert!(!gives_stream(&header(&parsed(), size)), "{size}");
     let cut = program(with(start.clone(), "frame_size", json!(size)));
     round_trip(&codec_header("enhanced_ac3", &malformed, &cut));
     assert!(
-      !reads_stream(&codec_header("enhanced_ac3", &truncated(), &cut)),
+      !gives_stream(&codec_header("enhanced_ac3", &truncated(), &cut)),
       "{size}"
     );
   }
@@ -318,7 +320,7 @@ fn a_syncframe_holds_its_header_within_its_declared_size() {
     )
   };
   round_trip(&stereo(&parsed(), 4));
-  assert!(!reads_stream(&stereo(&parsed(), 3)));
+  assert!(!gives_stream(&stereo(&parsed(), 3)));
   round_trip(&stereo(&truncated(), 3));
   // A channel map runs past a syncframe of 8 bytes in the 1+1 mode.
   let dual = with(
@@ -328,7 +330,7 @@ fn a_syncframe_holds_its_header_within_its_declared_size() {
   );
   let unit = |size: u16| json!({"substreams": [independent(), with(dual.clone(), "frame_size", json!(size))]});
   round_trip(&codec_header("enhanced_ac3", &parsed(), &unit(5)));
-  assert!(!reads_stream(&codec_header("enhanced_ac3", &malformed, &unit(3))));
+  assert!(!gives_stream(&codec_header("enhanced_ac3", &malformed, &unit(3))));
   // A dependent substream after a 2/0 one too long for its size, which no walk reads whole.
   let first = with(
     with(independent(), "audio_coding_mode", json!(2)),
@@ -338,7 +340,7 @@ fn a_syncframe_holds_its_header_within_its_declared_size() {
   for (size, reads) in [(3, false), (4, true)] {
     let after = json!({"substreams": [with(first.clone(), "frame_size", json!(size)), dependent(0)]});
     assert_eq!(
-      reads_stream(&codec_header("enhanced_ac3", &parsed(), &after)),
+      gives_stream(&codec_header("enhanced_ac3", &parsed(), &after)),
       reads,
       "{size}"
     );
@@ -360,7 +362,7 @@ fn an_ac3_syncframe_without_a_length_breaks_the_walk() {
     let unknown = with(ac3.clone(), field, value);
     let alone = json!({ "substreams": [unknown.clone()] });
     assert!(
-      !reads_stream(&codec_header("enhanced_ac3", &parsed(), &alone)),
+      !gives_stream(&codec_header("enhanced_ac3", &parsed(), &alone)),
       "{field}"
     );
     round_trip(&codec_header("enhanced_ac3", &malformed, &alone));
@@ -368,7 +370,7 @@ fn an_ac3_syncframe_without_a_length_breaks_the_walk() {
     for state in [parsed(), malformed.clone(), truncated()] {
       let after = json!({ "substreams": [unknown.clone(), dependent(0)] });
       assert!(
-        !reads_stream(&codec_header("enhanced_ac3", &state, &after)),
+        !gives_stream(&codec_header("enhanced_ac3", &state, &after)),
         "{field} {state}"
       );
     }

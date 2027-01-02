@@ -19,7 +19,7 @@
 //! truncation.
 
 use super::constants::ENCODER_IDENTIFIER_LENGTH;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::details::Shape;
 use crate::details::header::header_details;
 
@@ -77,9 +77,17 @@ header_details! {
     /// `load_chroma_quantization_matrix`: whether the header holds a chroma quantization matrix.
     load_chroma_quantization_matrix: bool,
   }
+  fits = ProResDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl ProResDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl ProResDetails {
   fn shape(&self) -> Shape {
     super::validation::shape(&self.kept.values)

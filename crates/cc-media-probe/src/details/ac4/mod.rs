@@ -19,21 +19,23 @@
 //! group, substream and alternative target. ETSI TS 103 190-2 V1.3.1, annex E sections E.5 to E.12, and ETSI TS 103
 //! 190-1 V1.4.1, annex E sections E.4 to E.4b.
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-mod alone;
 pub(crate) mod constants;
 mod fields;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod form;
 mod group;
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 mod immersive;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod least;
 mod presentation;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod record;
 mod substream;
 mod target;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod unkept;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod validation;
 mod values;
 

@@ -26,6 +26,7 @@ use cc_media_probe::Stream;
 use serde_json::{Value, json};
 
 use crate::fixtures::{stream, with};
+use crate::given::gives_stream;
 use crate::stream_records::{codec_header, headers, reads, reads_stream, report_of};
 
 /// A reason that names that limit.
@@ -134,17 +135,17 @@ fn a_header_that_the_report_could_not_keep_leaves_no_codec_details() {
   let [_, cut] = &streams;
   // The review's second case, as the state of a stream says it, which a stream read alone tells too.
   let lost = with(cut.clone(), "header_status", short(&exhausted("retained_data")));
-  assert!(reads_stream(&lost));
+  assert!(gives_stream(&lost));
   assert!(!reads_stream(&detailed(lost)));
   // And as the second reason of a stream whose header the work units cut, which only the report tells.
   let kept = detailed(cut.clone());
-  assert!(reads_stream(&kept));
+  assert!(gives_stream(&kept));
   let streams = [streams[0].clone(), kept];
   assert!(!reads(&report(&streams, &every, &every[0], "0")));
   assert!(reads(&report(&streams, &every[..2], &every[0], "0")));
   // The working memory can cut a header whose fields are kept, so a state that names it alone does not tell.
   let memory = with(cut.clone(), "header_status", short(&exhausted("working_memory")));
-  assert!(reads_stream(&detailed(memory)));
+  assert!(gives_stream(&detailed(memory)));
 }
 
 #[test]
@@ -213,7 +214,7 @@ fn a_header_that_the_report_could_not_keep_leaves_no_field_that_it_alone_gives()
       assert_eq!(reads_stream(&stream), stands, "{path:?} {member} {provenance}");
       // Beside a header cut for another reason, whose fields were kept, each stands.
       stream["header_status"] = short(&exhausted("work_units"));
-      assert!(reads_stream(&stream), "{path:?} {member} {provenance}");
+      assert!(gives_stream(&stream), "{path:?} {member} {provenance}");
     }
   }
 }
@@ -224,7 +225,7 @@ fn the_second_reason_distinguishes_kept_audio_fields_from_a_storage_refusal() {
   streams[1]["audio"]["immersive"] = json!({"kinds": []});
   for (origin, survives) in [("bitstream", false), ("declared", true)] {
     streams[1]["audio"]["immersive_provenance"] = json!(origin);
-    assert!(reads_stream(&streams[1]));
+    assert!(gives_stream(&streams[1]));
     assert!(reads(&report(&streams, &every[..2], &every[0], "0")));
     assert_eq!(reads(&report(&streams, &every, &every[0], "0")), survives);
   }
@@ -349,7 +350,7 @@ fn even_a_negative_embedded_alpha_flag_needs_a_retained_header() {
   ] {
     let mut video = with(stream(0, "video"), "header_status", status);
     video["video"]["supplemental_alpha"] = json!(true);
-    assert!(reads_stream(&video));
+    assert!(gives_stream(&video));
     for flag in [true, false] {
       video["video"]["embedded_alpha"] = json!(flag);
       assert!(!reads_stream(&video), "{video}");
@@ -417,7 +418,7 @@ fn the_second_headers_reason_also_excludes_embedded_alpha() {
   streams[1]["video"]["supplemental_alpha"] = json!(false);
   assert!(reads(&report(&streams, &every, &every[0], "0")));
   streams[1]["video"]["embedded_alpha"] = json!(false);
-  assert!(reads_stream(&streams[1]));
+  assert!(gives_stream(&streams[1]));
   for limit in ["working_memory", "retained_data"] {
     every[2] = headers(1, &exhausted(limit));
     let mut refused = report(&streams, &every, &every[0], "0");

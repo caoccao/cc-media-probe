@@ -20,7 +20,11 @@
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod constants;
 mod fields;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod form;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod validation;
 
 pub use fields::AlacDetails;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use fields::AlacValues;

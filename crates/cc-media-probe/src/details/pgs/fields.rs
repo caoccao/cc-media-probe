@@ -18,6 +18,8 @@
 //! The stored fields of a presentation composition segment, up to its composition objects (`thescorpius-pgs`,
 //! "Presentation Composition Segment"). Each completed field survives truncation.
 
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::details::Shape;
 #[cfg(feature = "serde")]
 use crate::details::detail_value::DecimalIdentifier;
 use crate::details::header::header_details;
@@ -60,30 +62,9 @@ header_details! {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl PgsDetails {
-  /// The shape of the segment's fields. The reader holds the segment to the packet before the first of them, so that a
-  /// lack of bytes alone cuts them, and only the length of the objects after the last can be malformed.
-  fn shape(&self) -> crate::details::Shape {
-    use crate::details::Shape;
-
-    let fields = Shape::sequence(&[
-      self.video_width().is_some(),
-      self.video_height().is_some(),
-      self.frame_rate_code().is_some(),
-      self.composition_number().is_some(),
-      self.composition_state().is_some(),
-      self.palette_update_flag().is_some(),
-      self.palette_identifier().is_some(),
-      self.composition_object_count().is_some(),
-    ]);
-    match fields {
-      Shape::Prefix => Shape::Cut,
-      Shape::Complete => Shape::Frame {
-        partial: false,
-        forbidden: true,
-      },
-      other => other,
-    }
+  fn shape(&self) -> Shape {
+    super::validation::shape(&self.kept.values)
   }
 }

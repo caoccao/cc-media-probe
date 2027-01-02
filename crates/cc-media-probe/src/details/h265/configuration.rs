@@ -102,7 +102,7 @@ impl H265ConfigurationRecordDetails {
   }
 
   /// The fields of `record`, where one was read, which the rules of the details read.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn fields_of(record: Option<&Self>) -> Option<&H265ConfigurationRecordValues> {
     record.map(|record| &record.fields)
   }

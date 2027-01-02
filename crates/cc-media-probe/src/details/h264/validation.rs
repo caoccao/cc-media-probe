@@ -43,20 +43,12 @@
 //! cannot lack (the review of revision 261 of plan Phase 4, task 9).
 
 use super::constants::MOST_KEPT_SETS;
-#[cfg(feature = "serde")]
-use super::constants::{ACTIVATION_MESSAGE, CONFIGURATION_MESSAGE, PICTURE_MESSAGE, SEQUENCE_MESSAGE};
-#[cfg(feature = "serde")]
-use super::shapes::decoder_follows;
 use super::shapes::{configuration_shape, picture_shape, sequence_shape};
-#[cfg(feature = "serde")]
-use super::{H264ActivationDetails, H264HypotheticalReferenceDecoderValues, H264PictureParameterSetFields};
 use super::{
   H264ConfigurationRecordDetails, H264ConfigurationRecordValues, H264Details, H264ParameterSetOrigin,
   H264PictureParameterSetDetails, H264SequenceParameterSetDetails, H264SequenceParameterSetFields, H264Values,
 };
 use crate::details::Shape;
-#[cfg(feature = "serde")]
-use crate::details::parameter_sets::order::codes_fit;
 use crate::details::parameter_sets::order::record_first;
 
 /// The sets of `origins` read at `origin`.
@@ -101,7 +93,7 @@ fn beside_counts(
 /// another version, whose layout this version does not know, is read whole where none of its own sets is cut, as a
 /// newer reader may have read it, and then stands as the header beside the stream's own data, as a record of version 1
 /// read whole does; only a reader that stopped at its version keeps that alone, beside no set and no count
-/// (`json-output.md` section 9; the review of revision 220 of plan Phase 4, task 8).
+/// (consistency check, section 8.11; the review of revision 220 of plan Phase 4, task 8).
 pub(super) fn shape(details: &H264Details, values: &H264Values) -> Shape {
   let record = details.configuration_record();
   let sequences = details.sequence_parameter_sets();
@@ -377,51 +369,4 @@ fn retained(values: &H264Values, sequences: (usize, bool), pictures: (usize, boo
       values.omitted_picture_parameter_sets,
       pictures.0 == MOST_KEPT_SETS,
     )
-}
-
-/// Whether one `hrd_parameters()` record follows its syntax, alone as inside a sequence parameter set.
-#[cfg(feature = "serde")]
-pub(super) fn check_decoder(decoder: &H264HypotheticalReferenceDecoderValues) -> Result<(), &'static str> {
-  decoder_follows(decoder).then_some(()).ok_or(SEQUENCE_MESSAGE)
-}
-
-/// Whether a parameter set's record of `shape` was read, whole or in part, or else `message`.
-#[cfg(feature = "serde")]
-fn read_set(shape: Shape, message: &'static str) -> Result<(), &'static str> {
-  matches!(shape, Shape::Complete | Shape::Prefix | Shape::Malformed)
-    .then_some(())
-    .ok_or(message)
-}
-
-/// Whether a sequence parameter set's record follows its syntax, alone as inside the details.
-#[cfg(feature = "serde")]
-pub(super) fn check_sequence<Origin>(fields: &H264SequenceParameterSetFields<Origin>) -> Result<(), &'static str> {
-  read_set(sequence_shape(fields), SEQUENCE_MESSAGE)
-}
-
-/// Whether a picture parameter set's record follows its syntax, alone as inside the details.
-#[cfg(feature = "serde")]
-pub(super) fn check_picture<Origin>(fields: &H264PictureParameterSetFields<Origin>) -> Result<(), &'static str> {
-  read_set(picture_shape(fields), PICTURE_MESSAGE)
-}
-
-/// Whether the activation names a set, by one link at least, and its identifiers are values that an Exp-Golomb code
-/// within 31 leading zero bits gives, as the identifiers of the parameter sets are, alone as inside the details
-/// (`api.md` section 3.3; the reviews of revisions 223 and 230 of plan Phase 4, task 8).
-#[cfg(feature = "serde")]
-pub(super) fn check_activation(activation: &H264ActivationDetails) -> Result<(), &'static str> {
-  let identifiers = [
-    activation.picture_parameter_set_identifier(),
-    activation.buffering_period_sequence_parameter_set_identifier(),
-  ];
-  let named = identifiers.iter().any(Option::is_some);
-  (named && codes_fit(&identifiers, &[]))
-    .then_some(())
-    .ok_or(ACTIVATION_MESSAGE)
-}
-
-/// Whether a configuration record's own fields follow its syntax, alone as inside the details.
-#[cfg(feature = "serde")]
-pub(super) fn check_configuration(values: &H264ConfigurationRecordValues) -> Result<(), &'static str> {
-  configuration_shape(values).alone(CONFIGURATION_MESSAGE)
 }

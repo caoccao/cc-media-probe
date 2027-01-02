@@ -17,7 +17,7 @@
 
 //! AC-3 syncframe sizes and rates (ETSI TS 102 366, tables 4.1 and 4.13, annex F table F.4.1).
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use super::constants::WORD_BYTES;
 use super::constants::{AC3_FRAME_WORDS, AC3_ODD_RATE};
 #[cfg(any(fuzzing, cc_media_probe_repository))]
@@ -33,7 +33,7 @@ pub(crate) fn frame_words(rate: u32, code: u32) -> Option<u32> {
 }
 
 /// The bytes of an AC-3 syncframe of `rate` and `code` (table 4.13).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) fn frame_bytes(rate: u32, code: u32) -> Option<u32> {
   frame_words(rate, code)?.checked_mul(u32::try_from(WORD_BYTES).ok()?)
 }
@@ -62,11 +62,9 @@ pub(crate) fn sample_rate(rate: u32, bsid: u32) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
-  use super::frame_bytes;
   use super::frame_words;
   #[cfg(any(fuzzing, cc_media_probe_repository))]
-  use super::{nominal_kilobits, sample_rate};
+  use super::{frame_bytes, nominal_kilobits, sample_rate};
 
   #[test]
   fn sizes_a_syncframe_from_its_rate_and_code() {
@@ -75,7 +73,7 @@ mod tests {
     assert_eq!(frame_words(2, 37), Some(1920));
     assert_eq!(frame_words(3, 0), None);
     assert_eq!(frame_words(0, 38), None);
-    #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+    #[cfg(any(fuzzing, cc_media_probe_repository))]
     assert_eq!(frame_bytes(0, 18), Some(640));
   }
 

@@ -23,10 +23,6 @@
 //! the walk read whole, and its links end where the sets of the details say (`parameter_sets::activation`), as H.265's
 //! do; a walk that the details show without one stopped before its first picture, so that the header is not parsed.
 
-#[cfg(feature = "serde")]
-use super::H266ActivationDetails;
-#[cfg(feature = "serde")]
-use super::constants::{ACTIVATION_MESSAGE, PICTURE_MESSAGE, SEQUENCE_MESSAGE, VIDEO_MESSAGE};
 use super::constants::{MOST_PICTURE_SETS, MOST_SEQUENCE_SETS, MOST_VIDEO_SETS};
 use super::layout::{picture_items, sequence_items, video_items};
 use super::{
@@ -34,24 +30,23 @@ use super::{
 };
 use crate::details::Shape;
 use crate::details::parameter_sets::activation::{Linked, Links};
-#[cfg(feature = "serde")]
-use crate::details::parameter_sets::order::codes_fit;
 use crate::details::parameter_sets::order::set_shape;
 use crate::details::parameter_sets::sets::ListedSets;
 
 /// The shape of a video parameter set's fields.
 fn video_shape(fields: &H266VideoParameterSetFields) -> Shape {
-  set_shape(|visit| video_items(fields, visit))
+  set_shape(super::form::video_fits(fields), |visit| video_items(fields, visit))
 }
 
 /// The shape of a sequence parameter set's fields.
 fn sequence_shape(fields: &H266SequenceParameterSetFields) -> Shape {
-  set_shape(|visit| sequence_items(fields, visit))
+  let fits = super::form::sequence_fits(fields);
+  set_shape(fits, |visit| sequence_items(fields, visit))
 }
 
 /// The shape of a picture parameter set's fields.
 fn picture_shape(fields: &H266PictureParameterSetFields) -> Shape {
-  set_shape(|visit| picture_items(fields, visit))
+  set_shape(super::form::picture_fits(fields), |visit| picture_items(fields, visit))
 }
 
 /// What the details show of the first picture's activation: a byte stream alone may lack a set that a link names, as
@@ -132,29 +127,4 @@ pub(super) fn shape(details: &H266Details, values: &H266Values) -> Shape {
   } else {
     Shape::Empty
   }
-}
-
-/// The rule of a video parameter set's own fields.
-#[cfg(feature = "serde")]
-pub(super) fn check_video(fields: &H266VideoParameterSetFields) -> Result<(), &'static str> {
-  video_shape(fields).alone(VIDEO_MESSAGE)
-}
-
-/// The rule of a sequence parameter set's own fields.
-#[cfg(feature = "serde")]
-pub(super) fn check_sequence(fields: &H266SequenceParameterSetFields) -> Result<(), &'static str> {
-  sequence_shape(fields).alone(SEQUENCE_MESSAGE)
-}
-
-/// The rule of a picture parameter set's own fields.
-#[cfg(feature = "serde")]
-pub(super) fn check_picture(fields: &H266PictureParameterSetFields) -> Result<(), &'static str> {
-  picture_shape(fields).alone(PICTURE_MESSAGE)
-}
-
-/// The rule of the activation: an identifier that an Exp-Golomb code within 31 leading zero bits gives.
-#[cfg(feature = "serde")]
-pub(super) fn check_activation(activation: &H266ActivationDetails) -> Result<(), &'static str> {
-  let identifier = Some(activation.picture_parameter_set_identifier());
-  codes_fit(&[identifier], &[]).then_some(()).ok_or(ACTIVATION_MESSAGE)
 }

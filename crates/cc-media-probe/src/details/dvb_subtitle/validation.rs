@@ -21,15 +21,11 @@
 //! definition too short for the window that its flag announces, which is malformed at that flag.
 
 use super::DvbSubtitleValues;
-use super::constants::{PAGE_STATE_BITS, VERSION_BITS};
 use crate::details::Shape;
 
 /// The shape of the two segments' fields.
 pub(super) fn shape(values: &DvbSubtitleValues) -> Shape {
-  if !Shape::fits_width(values.display_definition_version_number, VERSION_BITS)
-    || !Shape::fits_width(values.page_version_number, VERSION_BITS)
-    || !Shape::fits_width(values.page_state, PAGE_STATE_BITS)
-  {
+  if !super::form::fits(values) {
     return Shape::Invalid;
   }
   // The version and the state share a byte, as the version of a display definition and its flag do.

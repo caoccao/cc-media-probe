@@ -20,14 +20,16 @@
 pub(crate) mod constants;
 mod fields;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod form;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod lines;
 mod setting;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod validation;
 mod values;
 
 pub use fields::VobSubDetails;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use fields::VobSubValues;
 pub use setting::VobSubSetting;
 pub(crate) use values::VobSubSettingValues;

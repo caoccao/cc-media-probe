@@ -21,29 +21,29 @@
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) const RATE_FIELD: &str = "sample_rate";
 /// Input of the exact clock in the JSON guide, section 8.2.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const RATE_INPUT: &str = "audio_sample_rate_bits";
 /// WAVEFORMATEXTENSIBLE, Members, `SubFormat` GUID.
 pub(crate) const GUID_BYTES: usize = 16;
 /// QuickTime sound sample descriptions and ISO/IEC 23003-5 section 5.1, sample entry type.
 pub(crate) const CODE_BYTES: usize = 4;
 /// ISO/IEC 23003-5 section 5.1, the signed integer PCM sample entry.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const INTEGER_ENTRY: [u8; CODE_BYTES] = *b"ipcm";
 /// ISO/IEC 23003-5 section 5.1, the floating-point PCM sample entry.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FLOAT_ENTRY: [u8; CODE_BYTES] = *b"fpcm";
 /// WAVEFORMATEXTENSIBLE, Members, minimum cbSize.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const EXTENSION: u16 = 22;
 /// WAVEFORMATEXTENSIBLE tag, ITU-R BS.2088-2 section 2.6.2.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const EXTENSIBLE: u16 = 0xfffe;
 /// QuickTime sound sample description version 2, first possible extension offset in the sample entry.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const MINIMUM_SIZE: u32 = 72;
 /// QuickTime sound sample description version 2.
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const SECOND: u16 = 2;
 /// ISO/IEC 14496-12 section 4.2, the largest value of a full box's flags.
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]

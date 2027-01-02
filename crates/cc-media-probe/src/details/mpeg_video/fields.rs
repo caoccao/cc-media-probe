@@ -18,7 +18,7 @@
 //! The stored fields of an MPEG-1 or MPEG-2 video sequence header with its extensions (ITU-T H.262, sections 6.2.2.1 to
 //! 6.2.2.5). Each completed field survives truncation.
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::details::Shape;
 #[cfg(feature = "serde")]
 use crate::details::detail_value::DecimalIdentifier;
@@ -101,9 +101,17 @@ header_details! {
     /// `layer_id`: the layer's number, an identifier, which the form writes as a decimal string (R24).
     layer_identifier: u8 => DecimalIdentifier,
   }
+  fits = MpegVideoDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl MpegVideoDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl MpegVideoDetails {
   fn shape(&self) -> Shape {
     super::validation::shape(&self.kept.values)

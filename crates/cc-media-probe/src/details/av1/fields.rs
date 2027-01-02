@@ -174,9 +174,17 @@ header_details! {
     /// still-picture header. Empty where none was read.
     operating_points: Av1OperatingPoint,
   }
+  fits = Av1Details::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl Av1Details {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Av1Details {
   fn shape(&self) -> crate::details::Shape {
     #[cfg(feature = "serde")]

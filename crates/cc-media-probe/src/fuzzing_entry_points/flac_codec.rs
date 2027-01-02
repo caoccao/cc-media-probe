@@ -96,11 +96,8 @@ fn mapping_holds(result: &ParseResult<Continuation, (), Continuation>) -> bool {
   let codes_dotted = findings
     .iter()
     .all(|finding| finding.description().1.contains(super::constants::CODE_SEPARATOR));
-  // The details agree with the header status that the reading of a stream checks, with the `serde` feature.
-  #[cfg(feature = "serde")]
+  // The details are those that the parser gives beside the header status.
   let status_fits = flac.fits_status(&ending.status());
-  #[cfg(not(feature = "serde"))]
-  let status_fits = true;
   let fields_fit = layout_fits && depth_supported && count_beside_rate;
   kept && version_read && fields_fit && codes_dotted && status_fits && refused_whole
 }

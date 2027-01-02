@@ -15,12 +15,13 @@
 * limitations under the License.
 */
 
-//! MPEG-1 and MPEG-2 video details, JSON guide section 8.10.
+//! MPEG-1 and MPEG-2 video details, JSON guide and `consistency-check.md` section 8.10.
 
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
 use crate::fixtures::{stream, with};
+use crate::given::gives_stream;
 use crate::stream_records::reads_stream;
 use crate::vp::{malformed, without};
 
@@ -76,7 +77,7 @@ fn the_sequence_header_stands_beside_either_codec_and_its_extension_beside_mpeg2
   round_trip(&header("mpeg2_video", &parsed(), &mpeg2()));
   round_trip(&header("mpeg1_video", &parsed(), &sequence_header()));
   round_trip(&header("mpeg2_video", &parsed(), &sequence_header()));
-  assert!(!reads_stream(&header("mpeg1_video", &parsed(), &mpeg2())));
+  assert!(!gives_stream(&header("mpeg1_video", &parsed(), &mpeg2())));
   assert!(!reads_stream(&header("vp8", &parsed(), &sequence_header())));
   for (field, wrong) in [
     ("horizontal_size_value", json!(4096)),
@@ -105,24 +106,24 @@ fn a_cut_leaves_a_prefix_of_one_structure() {
   ] {
     cut = without(cut, field);
   }
-  assert!(!reads_stream(&header(
+  assert!(!gives_stream(&header(
     "mpeg2_video",
     &truncated(),
     &without(sequence_header(), "load_non_intra_quantizer_matrix")
   )));
   round_trip(&header("mpeg2_video", &truncated(), &cut));
   round_trip(&header("mpeg2_video", &malformed(), &cut));
-  assert!(!reads_stream(&header("mpeg2_video", &parsed(), &cut)));
+  assert!(!gives_stream(&header("mpeg2_video", &parsed(), &cut)));
   // The fields of one byte come together, and a structure follows a whole one.
-  assert!(!reads_stream(&header(
+  assert!(!gives_stream(&header(
     "mpeg2_video",
     &truncated(),
     &without(sequence_header(), "frame_rate_code")
   )));
   let early = with(cut, "profile_and_level_indication", json!(72));
-  assert!(!reads_stream(&header("mpeg2_video", &truncated(), &early)));
+  assert!(!gives_stream(&header("mpeg2_video", &truncated(), &early)));
   let both = without(without(mpeg2(), "display_vertical_size"), "layer_identifier");
-  assert!(!reads_stream(&header("mpeg2_video", &truncated(), &both)));
+  assert!(!gives_stream(&header("mpeg2_video", &truncated(), &both)));
   round_trip(&header(
     "mpeg2_video",
     &truncated(),
@@ -130,7 +131,7 @@ fn a_cut_leaves_a_prefix_of_one_structure() {
   ));
   // The code points stand where `colour_description` says they do.
   let undescribed = with(mpeg2(), "color_description", json!(false));
-  assert!(!reads_stream(&header("mpeg2_video", &parsed(), &undescribed)));
+  assert!(!gives_stream(&header("mpeg2_video", &parsed(), &undescribed)));
   let plain = without(
     without(without(undescribed, "color_primaries"), "transfer_characteristics"),
     "matrix_coefficients",

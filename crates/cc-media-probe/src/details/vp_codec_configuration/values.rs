@@ -61,5 +61,5 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) initialization_data_size: Option<u16>,
   }
-  check = super::validation::check_alone;
+  check = super::form::check;
 }

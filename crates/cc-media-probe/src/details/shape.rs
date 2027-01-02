@@ -15,8 +15,10 @@
 * limitations under the License.
 */
 
-//! The fields a codec header can give together, including a prefix left by a cut and the common
-//! version rule for a newer writer (JSON guide section 8).
+//! The fields that a codec header gives together when the parser of this version reads it, including a prefix left by a
+//! cut and the common rule for a version that only a newer writer reads. The parsers' tests, the fuzz targets and the
+//! consistency check (its section 8) hold the details to it. The reader of the form does not, since a later version can
+//! read more of a header (JSON guide section 8; the review of plan revision 361).
 
 use crate::completeness::{HeaderState, HeaderStatus, Identification};
 
@@ -63,11 +65,6 @@ pub(crate) enum Shape {
 }
 
 impl Shape {
-  /// Whether a stored quantity fits its unsigned field, narrower than its Rust representation.
-  pub(crate) fn fits_width(value: Option<impl Into<u32>>, width: u32) -> bool {
-    value.is_none_or(|value| value.into().checked_shr(width).unwrap_or_default() == 0)
-  }
-
   /// Only a recognized layout can disprove a normalized claim. With no known member, a
   /// new form of an existing codec looks empty even after reading it back (JSON section 9).
   #[cfg(all(feature = "serde", cc_media_probe_repository))]
@@ -113,7 +110,7 @@ impl Shape {
     }
   }
 
-  /// Combine successive records of one header (JSON guide section 9). Only a whole record can
+  /// Combine successive records of one header (consistency check, section 8). Only a whole record can
   /// precede another. A newer writer may have read an unfamiliar version whole. Its presence
   /// never hides a cut or malformed record that follows it.
   pub(crate) fn followed_by(self, next: Self) -> Self {
@@ -124,13 +121,6 @@ impl Shape {
       (Self::Empty | Self::Complete | Self::Future { .. }, record) => record,
       _ => Self::Invalid,
     }
-  }
-
-  /// Whether a record whose fields have this shape follows the rules of its own members, alone as inside its details,
-  /// or else `message` (`json-output.md` section 2, "Alone or nested").
-  #[cfg(feature = "serde")]
-  pub(crate) fn alone(self, message: &'static str) -> Result<(), &'static str> {
-    (self != Self::Invalid).then_some(()).ok_or(message)
   }
 
   /// An impossible declared size must be the last field of an otherwise valid prefix.

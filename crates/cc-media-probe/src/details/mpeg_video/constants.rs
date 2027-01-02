@@ -28,10 +28,13 @@ pub(crate) const BIT_RATE_VALUE_BITS: u32 = 18;
 /// The bits of `vbv_buffer_size_value`.
 pub(crate) const BUFFER_SIZE_VALUE_BITS: u32 = 10;
 /// The bits of each quantizer matrix, 64 entries of 8 bits.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const MATRIX_BITS: u32 = 512;
 /// The bits of `extension_start_code_identifier`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const IDENTIFIER_BITS: u32 = 4;
 /// The bits of `profile_and_level_indication`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const PROFILE_AND_LEVEL_BITS: u32 = 8;
 /// The bits of `chroma_format`, `horizontal_size_extension`, `vertical_size_extension`, `frame_rate_extension_n` and
 /// `scalable_mode`.
@@ -39,12 +42,14 @@ pub(crate) const PAIR_BITS: u32 = 2;
 /// The bits of `bit_rate_extension`.
 pub(crate) const BIT_RATE_EXTENSION_BITS: u32 = 12;
 /// The bits of `vbv_buffer_size_extension`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const BUFFER_SIZE_EXTENSION_BITS: u32 = 8;
 /// The bits of `frame_rate_extension_d`.
 pub(crate) const FRAME_RATE_DENOMINATOR_BITS: u32 = 5;
 /// The bits of `video_format`.
 pub(crate) const VIDEO_FORMAT_BITS: u32 = 3;
 /// The bits of `colour_primaries`, `transfer_characteristics` and `matrix_coefficients`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const CODE_POINT_BITS: u32 = 8;
 /// The bits of `display_horizontal_size` and `display_vertical_size`.
 pub(crate) const DISPLAY_SIZE_BITS: u32 = 14;

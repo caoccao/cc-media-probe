@@ -28,8 +28,9 @@ use crate::details::Shape;
 use crate::details::audio_specific_configuration::{
   codec,
   constants::{CHANNEL_BITS, EXPLICIT, FREQUENCY_BITS, INDEX_BITS, REPLICATION, STEREO},
-  object_width, valid_object,
+  object_width,
 };
+use crate::details::widths::fits_width;
 use crate::utilities::mpeg_audio::{
   constants::{
     ADTS_BLOCK_CHECK_LENGTH, ADTS_BLOCK_POSITION_LENGTH, ADTS_BLOCKS_BITS, ADTS_CHANNEL_BITS, ADTS_FULLNESS_BITS,
@@ -96,7 +97,8 @@ impl AacValues {
 }
 
 pub(super) fn shape(fields: &AacValues) -> Shape {
-  if fields.core_channel_count != fields.channels()
+  if !super::form::fits(fields)
+    || fields.core_channel_count != fields.channels()
     || fields
       .implicit_extension_possible
       .is_some_and(|implicit| implicit != fields.implicit())
@@ -161,14 +163,7 @@ fn adts(fields: &AacValues) -> Shape {
     || fields.parametric_stereo.is_some()
     || fields.audio_object_type.is_some()
     || fields.sampling_frequency.is_some()
-    || !Shape::fits_width(fields.mpeg_version, 1)
-    || !Shape::fits_width(fields.layer, ADTS_LAYER_BITS)
-    || !Shape::fits_width(fields.profile_object_type, ADTS_PROFILE_BITS)
-    || !Shape::fits_width(fields.sampling_frequency_index, ADTS_RATE_BITS)
-    || !Shape::fits_width(fields.channel_configuration, ADTS_CHANNEL_BITS)
-    || !Shape::fits_width(fields.frame_length, ADTS_LENGTH_BITS)
-    || !Shape::fits_width(fields.buffer_fullness, ADTS_FULLNESS_BITS)
-    || !Shape::fits_width(fields.raw_data_blocks_minus_one, ADTS_BLOCKS_BITS)
+    || !fits_width(fields.channel_configuration, ADTS_CHANNEL_BITS)
   {
     return Shape::Invalid;
   }
@@ -245,17 +240,6 @@ fn configuration(fields: &AacValues) -> Shape {
     || fields
       .audio_object_type
       .is_some_and(|object| codec(object) != Codec::Aac)
-    || fields.core_audio_object_type.is_some_and(|value| !valid_object(value))
-    || fields
-      .extension_audio_object_type
-      .is_some_and(|value| !valid_object(value))
-    || !Shape::fits_width(fields.channel_configuration, CHANNEL_BITS)
-    || !Shape::fits_width(fields.extension_channel_configuration, CHANNEL_BITS)
-    || !Shape::fits_width(fields.sampling_frequency_index, INDEX_BITS)
-    || !Shape::fits_width(fields.extension_sampling_frequency_index, INDEX_BITS)
-    || !Shape::fits_width(fields.sampling_frequency, FREQUENCY_BITS)
-    || !Shape::fits_width(fields.extension_sampling_frequency, FREQUENCY_BITS)
-    || !Shape::fits_width(fields.core_coder_delay, DELAY_BITS)
     || fields
       .extension_identifier
       .is_some_and(|identifier| identifier != SYNCHRONIZATION_EXTENSION)

@@ -27,7 +27,7 @@ use super::constants::{
 };
 use crate::Limit;
 use crate::codecs::reading::{BuildDetails, Fields, Record, Stop, reserved};
-use crate::details::three_gpp_timed_text::validation::name_encoding;
+use crate::details::three_gpp_timed_text::form::name_encoding;
 use crate::details::three_gpp_timed_text::{ThreeGppTimedTextFontValues, ThreeGppTimedTextValues};
 use crate::details::{CodecDetails, ThreeGppTimedTextDetails, ThreeGppTimedTextFont};
 use crate::input::Budget;

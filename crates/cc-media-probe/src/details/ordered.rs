@@ -16,8 +16,8 @@
 */
 
 //! The fields of a record in the order of its syntax, where the presence flags that the details do not keep leave
-//! fields optional, and a cut leaves every field after it absent: the rule that DTS's records and AC-4's follow, alone
-//! as inside their details (`json-output.md` section 2, "Alone or nested").
+//! fields optional, and a cut leaves every field after it absent: the rule that DTS's records and AC-4's follow
+//! (consistency check, sections 8.6 and 8.7).
 
 use super::Shape;
 

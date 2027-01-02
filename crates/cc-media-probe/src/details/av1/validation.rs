@@ -29,14 +29,16 @@
 //! record's `configOBUs` does (binding 2.3.4).
 
 use super::constants::{
-  ADDITIONAL_FRAME_IDENTIFIER_BITS, DELAY_LENGTH_BITS, DELTA_FRAME_IDENTIFIER_BITS, DISPLAY_DELAY_BITS,
-  FRAME_SIZE_LENGTH_BITS, LAST_PROFILE, LEVEL_INDEX_BITS, OBU_LEADING_BITS, OBU_SIZE_BITS, OPERATING_POINT_COUNT_BITS,
-  OPERATING_POINT_INDICATOR_BITS, ORDER_HINT_LENGTH_BITS, PRESENTATION_DELAY_BITS, PROFILE_BITS, RECORD_RESERVED_BITS,
-  RECORD_VERSION, RECORD_VERSION_BITS, SAMPLE_POSITION_BITS, SPATIAL_IDENTIFIER_BITS, TEMPORAL_IDENTIFIER_BITS,
+  LAST_PROFILE, LEVEL_INDEX_BITS, OBU_LEADING_BITS, OBU_SIZE_BITS, PRESENTATION_DELAY_BITS, PROFILE_BITS,
+  RECORD_RESERVED_BITS, RECORD_VERSION, RECORD_VERSION_BITS, SAMPLE_POSITION_BITS, SPATIAL_IDENTIFIER_BITS,
+  TEMPORAL_IDENTIFIER_BITS,
 };
+use super::form;
 use super::layout::{extent, operating_point_count, sequence_fields};
 use super::{Av1CodecConfigurationDetails, Av1CodecConfigurationValues, Av1OperatingPointValues, Av1Values};
 use crate::details::Shape;
+use crate::details::versions::holds_only;
+use crate::details::widths::fits_width;
 use crate::utilities::av1::constants::OBU_EXTENSION_RESERVED_BITS;
 
 /// The shape of an AV1 header's fields: those of its configuration record, where one was read, before those of its
@@ -56,48 +58,20 @@ pub(super) fn shape(
     .followed_by(sequence(values, points))
 }
 
-/// Whether each stored quantity of the sequence header fits its syntax element.
-fn widths_fit(values: &Av1Values, points: &[Av1OperatingPointValues]) -> bool {
-  let narrow = [
-    (values.temporal_identifier, TEMPORAL_IDENTIFIER_BITS),
-    (values.spatial_identifier, SPATIAL_IDENTIFIER_BITS),
-    (values.extension_header_reserved_bits, OBU_EXTENSION_RESERVED_BITS),
-    (values.sequence_profile, PROFILE_BITS),
-    (values.operating_points_count_minus_one, OPERATING_POINT_COUNT_BITS),
-    (values.buffer_delay_length_minus_one, DELAY_LENGTH_BITS),
-    (values.buffer_removal_time_length_minus_one, DELAY_LENGTH_BITS),
-    (values.frame_presentation_time_length_minus_one, DELAY_LENGTH_BITS),
-    (values.frame_width_bits_minus_one, FRAME_SIZE_LENGTH_BITS),
-    (values.frame_height_bits_minus_one, FRAME_SIZE_LENGTH_BITS),
-    (
-      values.delta_frame_identifier_length_minus_two,
-      DELTA_FRAME_IDENTIFIER_BITS,
-    ),
-    (
-      values.additional_frame_identifier_length_minus_one,
-      ADDITIONAL_FRAME_IDENTIFIER_BITS,
-    ),
-    (values.order_hint_bits_minus_one, ORDER_HINT_LENGTH_BITS),
-    (values.chroma_sample_position, SAMPLE_POSITION_BITS),
-  ];
+/// Whether the sizes of the frame and the delays of the operating points fit the widths that the sequence header states
+/// for them.
+fn stated_widths_fit(values: &Av1Values, points: &[Av1OperatingPointValues]) -> bool {
   let stated = |length: Option<u8>| length.map_or(u32::BITS, |length| u32::from(length).saturating_add(1));
   let delays = stated(values.buffer_delay_length_minus_one);
-  narrow.iter().all(|&(value, width)| Shape::fits_width(value, width))
-    && Shape::fits_width(
-      values.maximum_frame_width_minus_one,
-      stated(values.frame_width_bits_minus_one),
-    )
-    && Shape::fits_width(
-      values.maximum_frame_height_minus_one,
-      stated(values.frame_height_bits_minus_one),
-    )
-    && points.iter().all(|point| {
-      Shape::fits_width(point.operating_point_indicator, OPERATING_POINT_INDICATOR_BITS)
-        && Shape::fits_width(point.sequence_level_index, LEVEL_INDEX_BITS)
-        && Shape::fits_width(point.initial_display_delay_minus_one, DISPLAY_DELAY_BITS)
-        && Shape::fits_width(point.decoder_buffer_delay, delays)
-        && Shape::fits_width(point.encoder_buffer_delay, delays)
-    })
+  fits_width(
+    values.maximum_frame_width_minus_one,
+    stated(values.frame_width_bits_minus_one),
+  ) && fits_width(
+    values.maximum_frame_height_minus_one,
+    stated(values.frame_height_bits_minus_one),
+  ) && points
+    .iter()
+    .all(|point| fits_width(point.decoder_buffer_delay, delays) && fits_width(point.encoder_buffer_delay, delays))
 }
 
 /// The OBU header's fields with its `obu_size`, each of width 0 where its flag leaves it out, from the bit after
@@ -132,7 +106,9 @@ fn sequence(values: &Av1Values, points: &[Av1OperatingPointValues]) -> Shape {
   // The reader keeps the OBU header and `obu_size` once it has read them all.
   let whole = header.iter().all(|&(width, read)| read == (width > 0));
   let none = header.iter().all(|&(_, read)| !read);
-  if !widths_fit(values, points)
+  if !form::fits(values)
+    || !points.iter().all(form::operating_point_fits)
+    || !stated_widths_fit(values, points)
     || !(whole || none)
     || points.len() > operating_point_count(values)
     || points.contains(&Av1OperatingPointValues::default())
@@ -145,19 +121,22 @@ fn sequence(values: &Av1Values, points: &[Av1OperatingPointValues]) -> Shape {
     if !whole || values.obu_size == Some(0) {
       return Shape::Invalid;
     }
-    let only = Av1Values {
-      obu_extension_flag: values.obu_extension_flag,
-      obu_has_size_field: values.obu_has_size_field,
-      obu_reserved_bit: values.obu_reserved_bit,
-      temporal_identifier: values.temporal_identifier,
-      spatial_identifier: values.spatial_identifier,
-      extension_header_reserved_bits: values.extension_header_reserved_bits,
-      obu_size: values.obu_size,
-      sequence_profile: values.sequence_profile,
-      ..Av1Values::default()
-    };
     return Shape::Future {
-      stopped: *values == only && points.is_empty(),
+      stopped: points.is_empty()
+        && holds_only!(
+          values,
+          Av1Values,
+          [
+            obu_extension_flag,
+            obu_has_size_field,
+            obu_reserved_bit,
+            temporal_identifier,
+            spatial_identifier,
+            extension_header_reserved_bits,
+            obu_size,
+            sequence_profile
+          ]
+        ),
     };
   }
   let leading = header.len();
@@ -263,26 +242,12 @@ fn stops(values: &Av1Values, points: &[Av1OperatingPointValues], reads: usize) -
 /// The shape of a configuration record's fields: a record is kept once its marker is read, which the reader keeps set
 /// alone, since a record whose marker is 0 is malformed at its first bit.
 pub(super) fn configuration_shape(values: &Av1CodecConfigurationValues) -> Shape {
-  let narrow = [
-    (values.version, RECORD_VERSION_BITS),
-    (values.sequence_profile, PROFILE_BITS),
-    (values.sequence_level_index, LEVEL_INDEX_BITS),
-    (values.chroma_sample_position, SAMPLE_POSITION_BITS),
-    (values.reserved, RECORD_RESERVED_BITS),
-    (values.initial_presentation_delay_minus_one, PRESENTATION_DELAY_BITS),
-    (values.presentation_delay_reserved, PRESENTATION_DELAY_BITS),
-  ];
-  if values.marker != Some(true) || !narrow.iter().all(|&(value, width)| Shape::fits_width(value, width)) {
+  if values.marker != Some(true) || !form::configuration_fits(values) {
     return Shape::Invalid;
   }
   if values.version.is_some_and(|version| version != RECORD_VERSION) {
-    let only = Av1CodecConfigurationValues {
-      marker: values.marker,
-      version: values.version,
-      ..Av1CodecConfigurationValues::default()
-    };
     return Shape::Future {
-      stopped: *values == only,
+      stopped: holds_only!(values, Av1CodecConfigurationValues, [marker, version]),
     };
   }
   let delay = values.initial_presentation_delay_present;
@@ -321,59 +286,9 @@ pub(super) fn configuration_shape(values: &Av1CodecConfigurationValues) -> Shape
   }
 }
 
-/// Whether the configuration record follows the rules of its own members, alone as inside its details.
-#[cfg(feature = "serde")]
-pub(super) fn check_configuration(values: &Av1CodecConfigurationValues) -> Result<(), &'static str> {
-  configuration_shape(values).alone(super::constants::RECORD_MESSAGE)
-}
-
-/// Whether an operating point follows the rules of its own members, alone as inside its details: its widths, and its
-/// fields in order along the branch that its own flags take, of which it holds at least the first; a point without
-/// `operating_point_idc` is a reduced still-picture header's, which reads its level alone.
-#[cfg(feature = "serde")]
-pub(super) fn check_operating_point(point: &Av1OperatingPointValues) -> Result<(), &'static str> {
-  use super::constants::LAST_UNTIERED_LEVEL;
-
-  let full = point.operating_point_indicator.is_some();
-  let tiered = full
-    && point
-      .sequence_level_index
-      .is_some_and(|level| level > LAST_UNTIERED_LEVEL);
-  let model = point.decoder_model_present.is_some();
-  let parameters = point.decoder_model_present == Some(true);
-  let display = point.initial_display_delay_present.is_some();
-  let delay = point.initial_display_delay_present == Some(true);
-  let fields = [
-    (full, full),
-    (true, point.sequence_level_index.is_some()),
-    (tiered, point.sequence_tier.is_some()),
-    (full && model, model),
-    (parameters, point.decoder_buffer_delay.is_some()),
-    (parameters, point.encoder_buffer_delay.is_some()),
-    (parameters, point.low_delay_mode_flag.is_some()),
-    (full && display, display),
-    (delay, point.initial_display_delay_minus_one.is_some()),
-  ];
-  let holds = Shape::fits_width(point.operating_point_indicator, OPERATING_POINT_INDICATOR_BITS)
-    && Shape::fits_width(point.sequence_level_index, LEVEL_INDEX_BITS)
-    && Shape::fits_width(point.initial_display_delay_minus_one, DISPLAY_DELAY_BITS)
-    && fields.iter().all(|&(taken, read)| taken || !read)
-    && matches!(
-      Shape::sequence(
-        &fields
-          .iter()
-          .filter(|(taken, _)| *taken)
-          .map(|&(_, read)| read)
-          .collect::<Vec<_>>(),
-      ),
-      Shape::Prefix | Shape::Complete
-    );
-  holds.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
-}
-
 /// Whether the exact values of the details hold the frame rate exactly where it lies beyond the exact range, and only
 /// there: one value of the field `frame_rate` of the stream, the rate in lowest terms, whose inputs are the three
-/// fields of the timing information that give it, in their order (R24; `json-output.md` section 8.8).
+/// fields of the timing information that give it, in their order (R24; `json-output.md` section 8.9).
 #[cfg(feature = "serde")]
 pub(super) fn exact_frame_rate(values: &Av1Values, exact: &[crate::details::ExactValue]) -> bool {
   use super::constants::{FRAME_RATE_FIELD, FRAME_RATE_INPUTS};

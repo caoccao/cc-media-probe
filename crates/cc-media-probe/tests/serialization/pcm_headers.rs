@@ -16,7 +16,7 @@
 */
 
 //! The stored and normalized forms of PCM (JSON guide sections 5.4, 7.5 and 8.2), and what a stream can claim of it
-//! (`consistency-check.md` section 4).
+//! (`consistency-check.md` sections 4 and 8.2).
 
 use cc_media_probe::details::CodecDetails;
 use cc_media_probe::model::{AudioInformation, SampleFormat};
@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, truncated};
 use crate::fixtures::with;
-use crate::given::Verdict;
+use crate::given::{Verdict, gives_a, gives_stream};
 use crate::header_evidence::with_newer_statuses;
 use crate::mixed_headers::check;
 use crate::stream_records::{codec_header, reads_stream};
@@ -36,6 +36,11 @@ fn details(fields: &Value) -> Value {
 
 fn reads(fields: &Value) -> bool {
   serde_json::from_value::<CodecDetails>(details(fields)).is_ok()
+}
+
+/// Whether the parser of this version gives the details, which the reader has to take.
+fn gives(fields: &Value) -> bool {
+  gives_a::<CodecDetails>(&details(fields))
 }
 
 #[test]
@@ -67,17 +72,17 @@ fn the_last_extensible_field_completes_an_exactly_sized_extension() {
     "format_tag": "65534", "channels": 2, "samples_per_second": 48000, "average_bytes_per_second": 288_000,
     "block_alignment": 6, "bits_per_sample": 24, "extra_size": 22, "samples": 20, "channel_mask": 3
   });
-  assert!(reads_stream(&codec_header("pcm", &cut, &fields)));
+  assert!(gives_stream(&codec_header("pcm", &cut, &fields)));
   fields["subformat"] = json!("0100000000001000800000aa00389b71");
-  assert!(!reads(&fields));
-  assert!(!reads_stream(&codec_header("pcm", &cut, &fields)));
+  assert!(!gives(&fields));
+  assert!(!gives_stream(&codec_header("pcm", &cut, &fields)));
   let extra = "1400030000000100000000001000800000aa00389b71";
-  assert!(reads(&with(fields.clone(), "extra_format_bytes", json!(extra))));
+  assert!(gives(&with(fields.clone(), "extra_format_bytes", json!(extra))));
   fields["extra_size"] = json!(23);
-  assert!(reads_stream(&codec_header("pcm", &cut, &fields)));
-  assert!(!reads(&with(fields.clone(), "extra_format_bytes", json!(extra))));
+  assert!(gives_stream(&codec_header("pcm", &cut, &fields)));
+  assert!(!gives(&with(fields.clone(), "extra_format_bytes", json!(extra))));
   fields["extra_format_bytes"] = json!(format!("{extra}ff"));
-  assert!(reads_stream(&codec_header("pcm", &json!({"state": "parsed"}), &fields)));
+  assert!(gives_stream(&codec_header("pcm", &json!({"state": "parsed"}), &fields)));
 }
 
 #[test]
@@ -107,7 +112,7 @@ fn sound() -> Value {
 fn a_contradictory_size_is_the_last_field_of_a_malformed_description() {
   let parsed = json!({"state": "parsed"});
   let fields = sound();
-  assert!(reads_stream(&codec_header("pcm", &parsed, &fields)));
+  assert!(gives_stream(&codec_header("pcm", &parsed, &fields)));
   for name in [
     "always_3",
     "always_16",
@@ -118,10 +123,10 @@ fn a_contradictory_size_is_the_last_field_of_a_malformed_description() {
   ] {
     let mut missing = fields.clone();
     missing.as_object_mut().unwrap().remove(name);
-    assert!(!reads(&missing));
+    assert!(!gives(&missing));
   }
   let broken = with(fields, "structure_size", json!(71));
-  assert!(!reads(&broken));
+  assert!(!gives(&broken));
   let broken = short_description();
   let malformed = json!({"state": "malformed", "reason": {"kind": "damaged_structure"}});
   let cut = json!({"state": "partially_parsed_for_lack_of_bytes", "reason": {"kind": "truncated_input"}});
@@ -139,10 +144,10 @@ fn a_contradictory_size_is_the_last_field_of_a_malformed_description() {
     ("pcm", wave, "extra_size", 22),
     ("alac", cookie, "channel_layout_size", 24),
   ] {
-    assert!(reads_stream(&codec_header(kind, &malformed, &prefix)));
-    assert!(!reads_stream(&codec_header(kind, &parsed, &prefix)));
-    assert!(!reads_stream(&codec_header(kind, &cut, &prefix)));
-    assert!(reads_stream(&codec_header(
+    assert!(gives_stream(&codec_header(kind, &malformed, &prefix)));
+    assert!(!gives_stream(&codec_header(kind, &parsed, &prefix)));
+    assert!(!gives_stream(&codec_header(kind, &cut, &prefix)));
+    assert!(gives_stream(&codec_header(
       kind,
       &cut,
       &with(prefix, name, json!(size))
@@ -172,7 +177,7 @@ fn beyond(binary: f64, numerator: &str, denominator: &str) -> Value {
 #[test]
 fn a_standalone_description_checks_the_whole_binary_fraction_and_its_one_input() {
   let fields = beyond(2.0_f64.powi(64), "18446744073709551616", "1");
-  assert!(reads(&fields));
+  assert!(gives(&fields));
   for (name, value) in [
     ("numerator", json!("18446744073709551617")),
     ("numerator", json!("-18446744073709551616")),
@@ -181,25 +186,26 @@ fn a_standalone_description_checks_the_whole_binary_fraction_and_its_one_input()
   ] {
     let mut broken = fields.clone();
     broken["exact_values"][0][name] = value;
-    assert!(!reads(&broken));
+    assert!(!gives(&broken));
   }
   let mut broken = fields.clone();
   let input = &fields["exact_values"][0]["inputs"][0];
   broken["exact_values"][0]["inputs"] = json!([input, input]);
-  assert!(!reads(&broken));
+  assert!(!gives(&broken));
   for (name, value) in [("value", "1"), ("name", "sample_rate")] {
     let mut wrong = fields.clone();
     wrong["exact_values"][0]["inputs"][0][name] = json!(value);
-    assert!(!reads(&wrong));
+    assert!(!gives(&wrong));
   }
   let clock = &fields["exact_values"][0];
+  // The reader refuses a quantity given twice, whatever its value.
   assert!(!reads(&with(fields.clone(), "exact_values", json!([clock, clock]))));
-  assert!(!reads(&with(fields.clone(), "exact_values", json!([]))));
-  assert!(!reads(&with(sound(), "exact_values", json!([clock]))));
+  assert!(!gives(&with(fields.clone(), "exact_values", json!([]))));
+  assert!(!gives(&with(sound(), "exact_values", json!([clock]))));
   let mut small = beyond(2.0_f64.powi(-128), "1", "340282366920938463463374607431768211456");
-  assert!(reads(&small));
+  assert!(gives(&small));
   small["exact_values"][0]["denominator"] = json!("340282366920938463463374607431768211457");
-  assert!(!reads(&small));
+  assert!(!gives(&small));
 }
 
 #[test]
@@ -235,7 +241,7 @@ fn an_exact_audio_clock_belongs_to_the_stream_and_excludes_a_normalized_rate() {
     }]
   });
   let mut value = codec_header("pcm", &cut, &fields);
-  assert!(reads_stream(&value));
+  assert!(gives_stream(&value));
   value["index"] = json!(1);
   assert!(!reads_stream(&value));
   value["index"] = json!(0);
@@ -243,13 +249,13 @@ fn an_exact_audio_clock_belongs_to_the_stream_and_excludes_a_normalized_rate() {
   assert!(!reads_stream(&value));
   let mut malformed = value.clone();
   malformed["header_status"] = crate::vp::malformed();
-  assert!(reads_stream(&malformed));
+  assert!(gives_stream(&malformed));
   malformed["audio"]["sample_rate_provenance"] = json!("bitstream");
   assert!(!reads_stream(&malformed));
   value["codec_details"]["exact_values"] = json!([]);
-  assert!(!reads_stream(&value));
+  assert!(!gives_stream(&value));
   value["codec_details"]["audio_sample_rate"]["bits"] = json!("40e7700000000000");
-  assert!(reads_stream(&value));
+  assert!(gives_stream(&value));
 }
 
 #[test]
@@ -400,10 +406,10 @@ fn a_future_version_cannot_change_the_pcm_representation() {
           "sample_format":{"encoding":encoding, "signed":false, "byte_order":"big_endian"},
           "sample_format_provenance":"bitstream"
         });
-        check(&stream, Verdict::Malformed);
+        check(&stream, Verdict::Later);
       }
     }
-    assert!(!reads(&fields));
+    assert!(!gives(&fields));
   }
 }
 
@@ -423,7 +429,7 @@ fn only_one_pcm_layout_can_contribute_fields_even_without_a_normalized_claim() {
     let mut fields = json!({"data_format":"6c70636d", version:3});
     assert!(reads(&fields));
     fields[member] = value;
-    check(&codec_header("pcm", &parsed(), &fields), Verdict::Malformed);
-    assert!(!reads(&fields));
+    check(&codec_header("pcm", &parsed(), &fields), Verdict::Later);
+    assert!(!gives(&fields));
   }
 }

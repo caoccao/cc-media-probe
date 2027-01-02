@@ -47,7 +47,7 @@ fn a_cut_does_not_hide_the_version_of_a_previous_substream() {
   ] {
     let details = entries(list);
     round_trip(&immersive("enhanced_ac3", &truncated(), &details));
-    assert!(!reads_stream(&immersive("enhanced_ac3", &parsed(), &details)));
+    assert!(!gives_stream(&immersive("enhanced_ac3", &parsed(), &details)));
     assert!(!reads_stream(&immersive("enhanced_ac3", &malformed(), &details)));
   }
   round_trip(&immersive("enhanced_ac3", &parsed(), &entries(json!([first, whole]))));
@@ -88,7 +88,7 @@ fn a_newer_configuration_still_supplies_fields_when_the_frame_is_cut() {
     round_trip(&codec_header(codec, &truncated(), &known));
     assert!(!gives_stream(&immersive(codec, &truncated(), &known)));
     round_trip(&immersive(codec, &truncated(), &later));
-    assert!(!reads_stream(&immersive(codec, &parsed(), &later)));
+    assert!(!gives_stream(&immersive(codec, &parsed(), &later)));
     assert!(!reads_stream(&immersive(codec, &malformed(), &later)));
   }
 }
@@ -110,7 +110,7 @@ fn a_cut_sequence_or_parameter_set_preserves_the_configuration_version() {
   ] {
     round_trip(&cut);
     let details = &cut["codec_details"];
-    assert!(!reads_stream(&codec_header(codec, &parsed(), details)));
+    assert!(!gives_stream(&codec_header(codec, &parsed(), details)));
     round_trip(&immersive(codec, &truncated(), details));
   }
 }
@@ -198,7 +198,7 @@ pub(super) fn check(stream: &Value, expected: impl Into<Verdict>) {
     let read = serde_json::from_value::<cc_media_probe::Stream>(stream.clone()).unwrap();
     let written = serde_json::to_value(read).unwrap();
     assert_eq!(written, *stream);
-    assert!(reads_stream(&written));
+    assert!(gives_stream(&written));
     for report in reports {
       let nested = serde_json::from_value::<cc_media_probe::MediaReport>(report).unwrap();
       assert!(reads(&serde_json::to_value(nested).unwrap()));
@@ -219,13 +219,13 @@ fn each_independent_substream_has_its_own_layout() {
     longer.as_array_mut().unwrap().push(cut.clone());
     let details = entries(2, longer);
     check(&immersive("enhanced_ac3", &truncated(), &details), true);
-    check(&immersive("enhanced_ac3", &parsed(), &details), Verdict::Malformed);
+    check(&immersive("enhanced_ac3", &parsed(), &details), Verdict::Later);
   }
   let short = entries(2, json!([whole, later]));
   check(&codec_header("enhanced_ac3", &unsupported(), &short), true);
-  check(&immersive("enhanced_ac3", &parsed(), &short), Verdict::Malformed);
+  check(&immersive("enhanced_ac3", &parsed(), &short), Verdict::Later);
   let broken = entries(1, json!([cut, later]));
-  check(&codec_header("enhanced_ac3", &truncated(), &broken), Verdict::Malformed);
+  check(&codec_header("enhanced_ac3", &truncated(), &broken), Verdict::Later);
 }
 
 #[test]
@@ -233,10 +233,10 @@ fn a_newer_syncframe_still_occupies_its_position_in_program_zero() {
   let later = json!({"bit_stream_identification":17});
   for (list, own) in [
     (json!([later, dependent(0)]), Verdict::Given),
-    (json!([later, independent()]), Verdict::Malformed),
-    (json!([later, dependent(7)]), Verdict::Malformed),
+    (json!([later, independent()]), Verdict::Later),
+    (json!([later, dependent(7)]), Verdict::Later),
     (json!([independent(), later, dependent(1)]), Verdict::Given),
-    (json!([independent(), later, dependent(0)]), Verdict::Malformed),
+    (json!([independent(), later, dependent(0)]), Verdict::Later),
   ] {
     let fields = json!({"substreams":list});
     check(&immersive("enhanced_ac3", &parsed(), &fields), own);
@@ -250,15 +250,20 @@ fn a_later_core_does_not_finish_a_dts_extension_or_repair_its_size() {
   cut["extension_substream_index"] = json!("0");
   cut["long_header_size"] = json!(false);
   let short = with(cut.clone(), "extension_header_size_minus_one", json!(1));
-  check(&codec_header("dts", &parsed(), &cut), Verdict::Malformed);
-  check(&codec_header("dts", &parsed(), &short), Verdict::Malformed);
-  check(&codec_header("dts", &truncated(), &short), Verdict::Malformed);
+  check(&codec_header("dts", &parsed(), &cut), Verdict::Later);
+  check(&codec_header("dts", &parsed(), &short), Verdict::Later);
+  check(&codec_header("dts", &truncated(), &short), Verdict::Later);
   for status in crate::header_evidence::with_newer_statuses(malformed()) {
     check(&codec_header("dts", &status, &short), true);
-    check(&immersive("dts", &status, &short), Verdict::Malformed);
+    // Of a state that it knows the reader refuses the value, and of a newer one the check, by the size of the header.
     let is_malformed = status == malformed();
-    let own = Verdict::given_unless(is_malformed);
-    check(&immersive("dts", &status, &cut), own);
+    let refused = if is_malformed {
+      Verdict::Malformed
+    } else {
+      Verdict::Later
+    };
+    check(&immersive("dts", &status, &short), refused);
+    check(&immersive("dts", &status, &cut), Verdict::given_unless(is_malformed));
   }
   check(&immersive("dts", &truncated(), &cut), true);
   check(&immersive("dts", &parsed(), &later(crate::dts::master())), true);

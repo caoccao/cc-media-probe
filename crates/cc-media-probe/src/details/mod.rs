@@ -31,6 +31,8 @@ pub mod av1;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod channels;
 mod codec_details;
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+mod codec_layout;
 mod conflict;
 #[cfg(all(feature = "serde", cc_media_probe_repository))]
 mod consistency;
@@ -67,7 +69,7 @@ pub mod mpeg_audio;
 pub mod mpeg_video;
 mod observed_bound;
 pub mod opus;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod ordered;
 #[cfg(feature = "serde")]
 mod owner;
@@ -75,7 +77,9 @@ pub(crate) mod parameter_sets;
 pub mod pcm;
 pub mod pgs;
 pub mod prores;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+mod retained;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 mod shape;
 mod stored_value;
 pub mod supplemental;
@@ -84,12 +88,16 @@ pub mod three_gpp_timed_text;
 mod toy;
 pub mod truehd;
 mod unrecognized;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod versions;
 pub mod vobsub;
 pub mod vorbis;
 pub mod vp8;
 pub mod vp9;
 pub mod vp_codec_configuration;
 pub mod webvtt;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+mod widths;
 
 pub use aac::AacDetails;
 pub use ac3::Ac3Details;
@@ -144,7 +152,9 @@ pub(crate) use owner::detail_owners;
 pub use pcm::PcmDetails;
 pub use pgs::PgsDetails;
 pub use prores::ProResDetails;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+pub(crate) use retained::RetainedHeader;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use shape::Shape;
 pub use stored_value::StoredValue;
 pub use supplemental::{ContentLightLevelDetails, MasteringDisplayDetails};

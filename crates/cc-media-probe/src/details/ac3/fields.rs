@@ -58,9 +58,17 @@ header_details! {
     /// The reserved bits that end the AC-3 specific box, as stored, which must be 0 (section F.4.2.8).
     reserved: u8,
   }
+  fits = Ac3Details::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl Ac3Details {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Ac3Details {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(&self.kept.values)

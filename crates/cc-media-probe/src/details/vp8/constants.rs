@@ -19,8 +19,10 @@
 //! and its reader check.
 
 /// The frame type of a key frame (RFC 6386 section 9.1: "0 for key frames, 1 for interframes").
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const KEY_FRAME: u8 = 0;
 /// The largest `version` that RFC 6386 section 9.1 defines; later ones "may be defined for future variants".
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const LARGEST_VERSION: u8 = 3;
 /// The bits of the frame type.
 pub(crate) const FRAME_TYPE_BITS: u32 = 1;

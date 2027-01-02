@@ -15,9 +15,9 @@
 * limitations under the License.
 */
 
-//! AC-4 details, JSON guide section 8.7: the decoder specific information's header at its fixed places, each
-//! presentation, substream group, substream and target record by its own rules and in the order of the syntax, and
-//! the lists held to the counts that the records state.
+//! AC-4 details, JSON guide and `consistency-check.md` section 8.7: the decoder specific information's header at its
+//! fixed places, each presentation, substream group, substream and target record by its own rules and in the order of
+//! the syntax, and the lists held to the counts that the records state.
 
 use serde_json::{Value, json};
 
@@ -27,8 +27,14 @@ use crate::fixtures::{with, without};
 use crate::given::gives_stream;
 use crate::stream_records::{codec_header, reads_stream};
 
+/// Whether the reader takes these details beside that header state.
 fn reads(state: &Value, fields: &Value) -> bool {
   reads_stream(&codec_header("ac4", state, fields))
+}
+
+/// Whether a probe of this version gives them, which the reader has to take.
+fn gives(state: &Value, fields: &Value) -> bool {
+  gives_stream(&codec_header("ac4", state, fields))
 }
 
 fn presentation() -> Value {
@@ -91,8 +97,8 @@ fn ac4_details_follow_the_decoder_specific_information() {
     assert!(!reads(&parsed(), &with(specific_box(), field, wrong)), "{field}");
   }
   // The bit rate in `ac4_dsi_v1()` alone, and the program identifier above bitstream version 1 alone.
-  assert!(!reads(&parsed(), &with(version_zero(), "bit_rate_mode", json!(0))));
-  assert!(!reads(
+  assert!(!gives(&parsed(), &with(version_zero(), "bit_rate_mode", json!(0))));
+  assert!(!gives(
     &parsed(),
     &without(specific_box(), "program_identifier_present")
   ));
@@ -106,7 +112,7 @@ fn ac4_details_follow_the_decoder_specific_information() {
     "short_program_identifier",
     json!("4660"),
   );
-  assert!(!reads(&parsed(), &identified));
+  assert!(!gives(&parsed(), &identified));
   let unique = with(identified, "program_unique_identifier_present", json!(false));
   round_trip(&codec_header("ac4", &parsed(), &unique));
   let named = with(
@@ -121,9 +127,9 @@ fn ac4_details_follow_the_decoder_specific_information() {
 fn ac4_details_hold_the_lists_to_the_counts_of_their_records() {
   // Every presentation that `n_presentations` counts, every group of a configuration of one, and its substream.
   let two = with(specific_box(), "presentation_count", json!(2));
-  assert!(!reads(&parsed(), &two));
+  assert!(!gives(&parsed(), &two));
   round_trip(&codec_header("ac4", &truncated(), &two));
-  assert!(!reads(&parsed(), &with(specific_box(), "presentation_count", json!(0))));
+  assert!(!gives(&parsed(), &with(specific_box(), "presentation_count", json!(0))));
   for (list, wrong) in [
     ("substream_groups", json!([group(), group()])),
     ("substream_groups", json!([])),
@@ -131,10 +137,10 @@ fn ac4_details_hold_the_lists_to_the_counts_of_their_records() {
     ("targets", json!([{"decoder_compatibility": 1, "device_category": 0}])),
   ] {
     assert!(
-      !reads(&parsed(), &with(specific_box(), list, wrong.clone())),
+      !gives(&parsed(), &with(specific_box(), list, wrong.clone())),
       "{list} {wrong}"
     );
-    assert!(!reads(&truncated(), &with(specific_box(), list, wrong)), "{list}");
+    assert!(!gives(&truncated(), &with(specific_box(), list, wrong)), "{list}");
   }
   // A cut in the presentation's group keeps its leading fields alone, and nothing after it.
   let mut cut = with(specific_box(), "substreams", json!([]));
@@ -149,22 +155,22 @@ fn ac4_details_hold_the_lists_to_the_counts_of_their_records() {
     cut["presentations"][0] = without(cut["presentations"][0].clone(), name);
   }
   cut["presentations"][0] = without(cut["presentations"][0].clone(), "extended_identifier_present");
-  assert!(!reads(&parsed(), &cut));
+  assert!(!gives(&parsed(), &cut));
   round_trip(&codec_header("ac4", &truncated(), &cut));
   let stray = with(
     cut,
     "targets",
     json!([{"decoder_compatibility": 1, "device_category": 0}]),
   );
-  assert!(!reads(&truncated(), &stray));
+  assert!(!gives(&truncated(), &stray));
   // A header cut before its presentations, at a byte that the next field needs.
   let header = json!({
     "dsi_version": 1, "bitstream_version": 2, "sampling_frequency_index": 1, "frame_rate_index": 2,
     "presentation_count": 1, "presentations": [], "substream_groups": [], "substreams": [], "targets": []
   });
   round_trip(&codec_header("ac4", &truncated(), &header));
-  assert!(!reads(&parsed(), &header));
-  assert!(!reads(
+  assert!(!gives(&parsed(), &header));
+  assert!(!gives(
     &truncated(),
     &with(header, "presentations", json!([presentation()]))
   ));
@@ -172,7 +178,7 @@ fn ac4_details_hold_the_lists_to_the_counts_of_their_records() {
   let empty = json!({"presentations": [], "substream_groups": [], "substreams": [], "targets": []});
   round_trip(&codec_header("ac4", &malformed(), &empty));
   let blank = with(specific_box(), "presentations", json!([{}]));
-  assert!(!reads(&malformed(), &blank));
+  assert!(!gives(&malformed(), &blank));
 }
 
 #[test]
@@ -181,11 +187,11 @@ fn ac4_details_keep_a_later_version_alone() {
     "dsi_version": 2, "presentations": [], "substream_groups": [], "substreams": [], "targets": []
   });
   round_trip(&codec_header("ac4", &unsupported(), &newer));
-  assert!(!reads(
+  assert!(!gives(
     &unsupported(),
     &with(newer.clone(), "bitstream_version", json!(2))
   ));
-  assert!(!reads(&unsupported(), &specific_box()));
+  assert!(!gives(&unsupported(), &specific_box()));
   // A later reader of that version writes the fields that it reads beside a parsed header.
   round_trip(&codec_header(
     "ac4",
@@ -195,41 +201,35 @@ fn ac4_details_keep_a_later_version_alone() {
 }
 
 #[test]
-fn ac4_records_follow_their_own_rules_alone() {
+fn ac4_records_hold_their_widths_and_texts_alone() {
   use cc_media_probe::details::{Ac4Presentation, Ac4Substream, Ac4SubstreamGroup, Ac4Target};
 
   let read: Ac4Presentation = serde_json::from_value(presentation()).unwrap();
   assert_eq!(serde_json::to_value(read).unwrap(), presentation());
-  for value in [
-    with(presentation(), "channel_coded", json!(false)),
-    with(presentation(), "identifier", json!("1")),
-    with(presentation(), "channel_groups", json!(262_144)),
-    with(presentation(), "name", json!("Kids")),
-    with(
-      with(with(presentation(), "alternative", json!(true)), "name", json!("Kids")),
-      "undecoded_name",
-      json!("c328"),
+  // What a record lacks or holds beside its branch is for the check of the details (the review of plan revision 361).
+  let alternative = with(presentation(), "alternative", json!(true));
+  for (value, reads) in [
+    (with(presentation(), "channel_coded", json!(false)), true),
+    (with(presentation(), "identifier", json!("1")), true),
+    (with(presentation(), "channel_groups", json!(262_144)), false),
+    (with(presentation(), "name", json!("Kids")), true),
+    (
+      with(
+        with(alternative.clone(), "name", json!("Kids")),
+        "undecoded_name",
+        json!("c328"),
+      ),
+      false,
     ),
-    with(
-      with(presentation(), "alternative", json!(true)),
-      "undecoded_name",
-      json!("4b696473"),
-    ),
-    with(presentation(), "extended_identifier", json!("300")),
-    json!({"configuration": 31}),
-    json!({"version": 1, "size": 2, "configuration": 31, "decoder_compatibility": 1}),
+    (with(alternative, "undecoded_name", json!("4b696473")), false),
+    (with(presentation(), "extended_identifier", json!("300")), true),
+    (with(presentation(), "extended_identifier", json!("512")), false),
+    (json!({"configuration": 31}), true),
+    (json!({"configuration": 32}), false),
   ] {
-    assert!(
-      serde_json::from_value::<Ac4Presentation>(value.clone()).is_err(),
-      "{value}"
-    );
+    let read = serde_json::from_value::<Ac4Presentation>(value.clone());
+    assert_eq!(read.is_ok(), reads, "{value}");
   }
-  // Alone as inside its details, a presentation keeps nothing after a field that its size cannot hold: 2 bytes hold
-  // `presentation_config_v1` 31, not the 47 bits that it makes due, so a reader stops there (the second review of plan
-  // Phase 4, task 5, part 5d).
-  let stopped = json!({"version": 1, "size": 2, "configuration": 31});
-  let read: Ac4Presentation = serde_json::from_value(stopped.clone()).unwrap();
-  assert_eq!(serde_json::to_value(read).unwrap(), stopped);
   let named = with(
     with(
       with(presentation(), "alternative", json!(true)),
@@ -244,16 +244,14 @@ fn ac4_records_follow_their_own_rules_alone() {
   assert_eq!(serde_json::to_value(read).unwrap(), named);
   let read: Ac4SubstreamGroup = serde_json::from_value(group()).unwrap();
   assert_eq!(serde_json::to_value(read).unwrap(), group());
-  for value in [
-    without(group(), "content_classifier"),
-    without(group(), "channel_coded"),
-    with(group(), "content_classifier", json!(8)),
-    with(group(), "language_tag", json!("a".repeat(64))),
+  for (value, reads) in [
+    (without(group(), "content_classifier"), true),
+    (without(group(), "channel_coded"), true),
+    (with(group(), "content_classifier", json!(8)), false),
+    (with(group(), "language_tag", json!("a".repeat(64))), false),
   ] {
-    assert!(
-      serde_json::from_value::<Ac4SubstreamGroup>(value.clone()).is_err(),
-      "{value}"
-    );
+    let read = serde_json::from_value::<Ac4SubstreamGroup>(value.clone());
+    assert_eq!(read.is_ok(), reads, "{value}");
   }
   for value in [
     substream(),
@@ -263,25 +261,23 @@ fn ac4_records_follow_their_own_rules_alone() {
     let read: Ac4Substream = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(serde_json::to_value(read).unwrap(), value);
   }
-  for value in [
-    with(substream(), "bed_objects", json!(true)),
-    with(substream(), "content_classifier", json!(0)),
-    json!({"channel_mode": 4, "channel_groups": 71}),
-    with(substream(), "sampling_frequency_multiplier", json!(4)),
+  for (value, reads) in [
+    (with(substream(), "bed_objects", json!(true)), true),
+    (json!({"channel_mode": 4, "channel_groups": 71}), true),
+    (with(substream(), "sampling_frequency_multiplier", json!(4)), false),
   ] {
-    assert!(
-      serde_json::from_value::<Ac4Substream>(value.clone()).is_err(),
-      "{value}"
-    );
+    let read = serde_json::from_value::<Ac4Substream>(value.clone());
+    assert_eq!(read.is_ok(), reads, "{value}");
   }
   let target = json!({"decoder_compatibility": 3, "device_category": 9});
   let read: Ac4Target = serde_json::from_value(target.clone()).unwrap();
   assert_eq!(serde_json::to_value(read).unwrap(), target);
-  for value in [
-    json!({"decoder_compatibility": 8, "device_category": 0}),
-    json!({"device_category": 0}),
+  for (value, reads) in [
+    (json!({"decoder_compatibility": 8, "device_category": 0}), false),
+    (json!({"device_category": 0}), true),
   ] {
-    assert!(serde_json::from_value::<Ac4Target>(value.clone()).is_err(), "{value}");
+    let read = serde_json::from_value::<Ac4Target>(value.clone());
+    assert_eq!(read.is_ok(), reads, "{value}");
   }
 }
 
@@ -297,12 +293,12 @@ fn ac4_details_hold_each_presentation_to_its_bytes() {
   // presentation ends a malformed header's details, and stands beside no other state.
   let overrun = alone(json!([{"version": 1, "size": 3, "configuration": 31}]));
   round_trip(&codec_header("ac4", &malformed(), &overrun));
-  assert!(!reads(&truncated(), &overrun));
-  assert!(!reads(&parsed(), &overrun));
+  assert!(!gives(&truncated(), &overrun));
+  assert!(!gives(&parsed(), &overrun));
   // `presentation_config_v1` 5 makes two substream groups due beside the count, 63 bits, which 5 bytes cannot hold.
   let groups = alone(json!([{"version": 1, "size": 5, "configuration": 5}]));
   round_trip(&codec_header("ac4", &malformed(), &groups));
-  assert!(!reads(&truncated(), &groups));
+  assert!(!gives(&truncated(), &groups));
   // In 6 bytes the fixture's presentation holds its 47 fewest bits, but a set `b_presentation_channel_coded` makes 29
   // more due: a reader stops there and keeps nothing after it, so a field after it, or the whole presentation with its
   // records, is no reading's (the review of plan Phase 4, task 5, part 5d).
@@ -312,9 +308,9 @@ fn ac4_details_hold_each_presentation_to_its_bytes() {
   });
   let small = alone(json!([stopped.clone()]));
   round_trip(&codec_header("ac4", &malformed(), &small));
-  assert!(!reads(&truncated(), &small));
-  assert!(!reads(&parsed(), &small));
-  assert!(!reads(
+  assert!(!gives(&truncated(), &small));
+  assert!(!gives(&parsed(), &small));
+  assert!(!gives(
     &malformed(),
     &alone(json!([with(stopped, "channel_mode", json!(4))]))
   ));
@@ -325,7 +321,7 @@ fn ac4_details_hold_each_presentation_to_its_bytes() {
       json!([with(presentation(), "size", json!(size))]),
     );
     for state in [parsed(), truncated(), malformed()] {
-      assert!(!reads(&state, &whole), "{size}");
+      assert!(!gives(&state, &whole), "{size}");
     }
   }
 }
@@ -335,16 +331,14 @@ fn ac4_details_hold_a_presentation_size_to_its_version_and_its_indicators() {
   // The two bytes of a presentation's fewest fields: a smaller size of version 0 or 1 is never kept, and a later
   // version, which is skipped whole, may state any.
   for (version, size, holds) in [(1, 1, false), (0, 0, false), (1, 2, true), (2, 0, true)] {
-    let read = serde_json::from_value::<cc_media_probe::details::Ac4Presentation>(json!({
-      "version": version, "size": size
-    }));
-    assert_eq!(read.is_ok(), holds, "{version} {size}");
+    let details = alone(json!([{ "version": version, "size": size }]));
+    assert_eq!(gives(&truncated(), &details), holds, "{version} {size}");
   }
   // The fixture's 18 bytes end with its indicators: 17 hold its fields alone, not the indicators after them.
   let short = with(presentation(), "size", json!(17));
   let indicated = with(specific_box(), "presentations", json!([short.clone()]));
   for state in [parsed(), truncated(), malformed()] {
-    assert!(!reads(&state, &indicated));
+    assert!(!gives(&state, &indicated));
   }
   let mut plain = short;
   for name in ["dialogue_enhancement", "immersive", "extended_identifier_present"] {
@@ -360,7 +354,7 @@ fn ac4_details_hold_a_presentation_size_to_its_version_and_its_indicators() {
     "version": 1, "size": 2, "configuration": 6, "bit_rate_present": false, "alternative": false,
     "dialogue_enhancement": false, "immersive": false, "extended_identifier_present": false
   });
-  assert!(!reads(&parsed(), &alone(json!([emdf.clone()]))));
+  assert!(!gives(&parsed(), &alone(json!([emdf.clone()]))));
   round_trip(&codec_header(
     "ac4",
     &parsed(),
@@ -371,9 +365,9 @@ fn ac4_details_hold_a_presentation_size_to_its_version_and_its_indicators() {
   let extended = with(presentation(), "extended_identifier_present", json!(true));
   let flagged = with(specific_box(), "presentations", json!([extended.clone()]));
   round_trip(&codec_header("ac4", &malformed(), &flagged));
-  assert!(!reads(&truncated(), &flagged));
+  assert!(!gives(&truncated(), &flagged));
   let identified = with(extended, "extended_identifier", json!("300"));
-  assert!(!reads(
+  assert!(!gives(
     &malformed(),
     &with(specific_box(), "presentations", json!([identified.clone()]))
   ));
@@ -404,7 +398,7 @@ fn ac4_details_hold_a_presentation_read_whole_to_the_indicators_that_its_bytes_l
   for size in 2..=18_u64 {
     let ends = (0..=127_u64).any(|count| (14 + 15 * count).div_ceil(8) == size);
     let plain = alone(json!([with(emdf.clone(), "size", json!(size))]));
-    assert_eq!(reads(&parsed(), &plain), ends, "{size}");
+    assert_eq!(gives(&parsed(), &plain), ends, "{size}");
     if !ends {
       round_trip(&codec_header("ac4", &truncated(), &plain));
     }
@@ -412,7 +406,7 @@ fn ac4_details_hold_a_presentation_read_whole_to_the_indicators_that_its_bytes_l
     for (name, value) in &indicators {
       indicated = with(indicated, name, value.clone());
     }
-    assert_eq!(reads(&parsed(), &alone(json!([indicated]))), size > 2, "{size}");
+    assert_eq!(gives(&parsed(), &alone(json!([indicated]))), size > 2, "{size}");
   }
   // The alternative information comes after a byte alignment of its own: with an empty name and no target, 21 bits.
   let named = with(
@@ -423,7 +417,7 @@ fn ac4_details_hold_a_presentation_read_whole_to_the_indicators_that_its_bytes_l
   for size in 4..=14_u64 {
     let ends = (0..=127_u64).any(|count| ((14 + 15 * count).div_ceil(8) * 8 + 21).div_ceil(8) == size);
     let plain = alone(json!([with(named.clone(), "size", json!(size))]));
-    assert_eq!(reads(&parsed(), &plain), ends, "{size}");
+    assert_eq!(gives(&parsed(), &plain), ends, "{size}");
   }
   // The fixture's presentation ends 129 bits in, its last substream's bit rate indicator giving 5 bits more where it is
   // set, and `b_add_emdf_substreams` 7 and 15 for each EMDF substream: in 17 to 27 bytes, 29, 31 and on, up to 256.
@@ -441,7 +435,7 @@ fn ac4_details_hold_a_presentation_read_whole_to_the_indicators_that_its_bytes_l
       "presentations",
       json!([with(plain.clone(), "size", json!(size))]),
     );
-    assert_eq!(reads(&parsed(), &details), ends, "{size}");
+    assert_eq!(gives(&parsed(), &details), ends, "{size}");
   }
 }
 

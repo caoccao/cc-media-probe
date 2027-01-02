@@ -23,7 +23,7 @@ use super::constants::{IDENTIFIER, LINES, REGION_ANCHOR, SCROLL, SCROLL_UP, SETT
 use crate::Limit;
 use crate::details::WebVttRegion;
 use crate::details::webvtt::WebVttRegionValues;
-use crate::details::webvtt::validation::{is_anchor, is_percentage};
+use crate::details::webvtt::form::{is_anchor, is_percentage};
 use crate::input::Budget;
 
 /// The settings of one region as written.

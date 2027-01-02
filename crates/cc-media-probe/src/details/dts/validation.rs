@@ -19,28 +19,30 @@
 //! DTS specific box can give together, and the cut that each prefix allows. The core frame header, the extension
 //! substream's fields up to its frame duration and the box have fixed places, so a cut must need another byte; after
 //! the time stamp, whose flag the details do not keep, the fields are checked in order alone. What a record's own
-//! members show is checked where the record is read, alone as here (`alone.rs`).
+//! members show is in `record.rs`.
 
-use super::alone;
 use super::constants::{
   BOX_FRAME_DURATION_BITS, BOX_REPRESENTATION_TYPE_BITS, BOX_RESERVED_BITS, BOX_WORD_BITS, CHANNEL_ARRANGEMENT_BITS,
-  CHANNEL_LAYOUT_BITS, CHECK_BYTES, COPY_HISTORY_BITS, CORE_LAYOUT_BITS, CORE_SIZE_BITS, COUNT_BITS,
-  DEFICIT_SAMPLE_COUNT_BITS, DIALOG_NORMALIZATION_BITS, EXTENSION_AUDIO_DESCRIPTOR_BITS, FIELDS_AFTER_REVISION,
-  FRAME_DURATION_BITS, FRAME_SIZE_FIELD, FRAME_TYPE_BITS, HEADER_CRC_BITS, HEADER_SIZE_FIELD, LATEST_REVISION,
-  LOW_FREQUENCY_EFFECTS_BITS, REFERENCE_CLOCK_BITS, REVISION_BITS, SAMPLE_BLOCKS_BITS, SAMPLE_DEPTH_BITS,
-  SAMPLE_FREQUENCY_BITS, SOURCE_RESOLUTION_BITS, STATIC_FLAG_FIELD, STREAM_CONSTRUCTION_BITS, SUBSTREAM_SIZE_FIELD,
-  TRANSMISSION_RATE_BITS,
+  CHANNEL_LAYOUT_BITS, CHECK_BYTES, COPY_HISTORY_BITS, CORE_LAYOUT_BITS, CORE_SIZE_BITS, DEFICIT_SAMPLE_COUNT_BITS,
+  DIALOG_NORMALIZATION_BITS, EXTENSION_AUDIO_DESCRIPTOR_BITS, FIELDS_AFTER_REVISION, FRAME_DURATION_BITS,
+  FRAME_SIZE_FIELD, FRAME_TYPE_BITS, HEADER_CRC_BITS, HEADER_SIZE_FIELD, LATEST_REVISION, LOW_FREQUENCY_EFFECTS_BITS,
+  REFERENCE_CLOCK_BITS, REVISION_BITS, SAMPLE_BLOCKS_BITS, SAMPLE_DEPTH_BITS, SAMPLE_FREQUENCY_BITS,
+  SOURCE_RESOLUTION_BITS, STATIC_FLAG_FIELD, STREAM_CONSTRUCTION_BITS, SUBSTREAM_SIZE_FIELD, TRANSMISSION_RATE_BITS,
 };
 use super::least::{header_least, static_least};
 use super::{DtsAssetValues, DtsPresentationValues, DtsValues};
+use super::{form, record};
 use crate::details::Shape;
+use crate::details::widths::fits_width;
 use crate::utilities::dts::constants::{
   DTS_SIZE_BITS, DTS_SMALLEST_SIZE, DTS_SUBSTREAM_INDEX_BITS, DTS_SYNCHRONIZATION_BITS, DTS_USER_BITS,
   LARGE_HEADER_BITS, LARGE_SIZE_BITS, SMALL_HEADER_BITS, SMALL_SIZE_BITS,
 };
 
 pub(super) fn shape(values: &DtsValues, presentations: &[DtsPresentationValues], assets: &[DtsAssetValues]) -> Shape {
-  if !widths(values) || !presentations.iter().all(alone::presentation_widths) || !assets.iter().all(alone::asset_widths)
+  if !form::fits(values)
+    || !presentations.iter().all(record::presentation_fits)
+    || !assets.iter().all(record::asset_fits)
   {
     return Shape::Invalid;
   }
@@ -50,37 +52,6 @@ pub(super) fn shape(values: &DtsValues, presentations: &[DtsPresentationValues],
     return if frame { Shape::Invalid } else { configuration(values) };
   }
   core(values).followed_by(substream(values, presentations, assets))
-}
-
-/// Whether each field fits its width.
-fn widths(values: &DtsValues) -> bool {
-  Shape::fits_width(values.frame_type, FRAME_TYPE_BITS)
-    && Shape::fits_width(values.deficit_sample_count, DEFICIT_SAMPLE_COUNT_BITS)
-    && Shape::fits_width(values.sample_blocks, SAMPLE_BLOCKS_BITS)
-    && Shape::fits_width(values.frame_size, DTS_SIZE_BITS)
-    && Shape::fits_width(values.channel_arrangement, CHANNEL_ARRANGEMENT_BITS)
-    && Shape::fits_width(values.sample_frequency, SAMPLE_FREQUENCY_BITS)
-    && Shape::fits_width(values.transmission_rate, TRANSMISSION_RATE_BITS)
-    && Shape::fits_width(values.fixed_bit, 1)
-    && Shape::fits_width(values.extension_audio_descriptor, EXTENSION_AUDIO_DESCRIPTOR_BITS)
-    && Shape::fits_width(values.low_frequency_effects, LOW_FREQUENCY_EFFECTS_BITS)
-    && Shape::fits_width(values.encoder_software_revision, REVISION_BITS)
-    && Shape::fits_width(values.copy_history, COPY_HISTORY_BITS)
-    && Shape::fits_width(values.source_pcm_resolution, SOURCE_RESOLUTION_BITS)
-    && Shape::fits_width(values.dialog_normalization, DIALOG_NORMALIZATION_BITS)
-    && Shape::fits_width(values.extension_substream_index, DTS_SUBSTREAM_INDEX_BITS)
-    && Shape::fits_width(values.extension_header_size_minus_one, LARGE_HEADER_BITS)
-    && Shape::fits_width(values.extension_substream_size_minus_one, LARGE_SIZE_BITS)
-    && Shape::fits_width(values.reference_clock_code, REFERENCE_CLOCK_BITS)
-    && Shape::fits_width(values.frame_duration_code, FRAME_DURATION_BITS)
-    && Shape::fits_width(values.presentation_count_minus_one, COUNT_BITS)
-    && Shape::fits_width(values.asset_count_minus_one, COUNT_BITS)
-    && Shape::fits_width(values.frame_duration, BOX_FRAME_DURATION_BITS)
-    && Shape::fits_width(values.stream_construction, STREAM_CONSTRUCTION_BITS)
-    && Shape::fits_width(values.core_layout, CORE_LAYOUT_BITS)
-    && Shape::fits_width(values.core_size, CORE_SIZE_BITS)
-    && Shape::fits_width(values.representation_type, BOX_REPRESENTATION_TYPE_BITS)
-    && Shape::fits_width(values.reserved, BOX_RESERVED_BITS)
 }
 
 /// The core frame header after `SYNC` (section 5.4.2, table 5-1), each field with its width and whether it is
@@ -216,8 +187,8 @@ fn substream(values: &DtsValues, presentations: &[DtsPresentationValues], assets
     return Shape::Empty;
   }
   let (header_bits, size_bits) = size_widths(values);
-  if !Shape::fits_width(values.extension_header_size_minus_one, header_bits)
-    || !Shape::fits_width(values.extension_substream_size_minus_one, size_bits)
+  if !fits_width(values.extension_header_size_minus_one, header_bits)
+    || !fits_width(values.extension_substream_size_minus_one, size_bits)
   {
     return Shape::Invalid;
   }

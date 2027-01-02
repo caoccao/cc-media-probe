@@ -24,18 +24,14 @@
 
 use super::ProResValues;
 use super::constants::{
-  ALPHA_CHANNEL_TYPE_BITS, CHROMA_FORMAT_BITS, CODE_BITS, FIXED_HEADER_LENGTH, FRAME_PREFIX_LENGTH,
-  INTERLACE_MODE_BITS, LARGEST_VERSION, MATRIX_LENGTH, SHORTEST_FRAME, VERSION_END,
+  FIXED_HEADER_LENGTH, FRAME_PREFIX_LENGTH, LARGEST_VERSION, MATRIX_LENGTH, SHORTEST_FRAME, VERSION_END,
 };
 use crate::details::Shape;
+use crate::details::versions::holds_only;
 
 /// The shape of a ProRes frame header's fields.
 pub(super) fn shape(values: &ProResValues) -> Shape {
-  if !Shape::fits_width(values.chroma_format, CHROMA_FORMAT_BITS)
-    || !Shape::fits_width(values.interlace_mode, INTERLACE_MODE_BITS)
-    || !Shape::fits_width(values.aspect_ratio_information, CODE_BITS)
-    || !Shape::fits_width(values.frame_rate_code, CODE_BITS)
-    || !Shape::fits_width(values.alpha_channel_type, ALPHA_CHANNEL_TYPE_BITS)
+  if !super::form::fits(values)
     || values.chroma_format.is_some() != values.interlace_mode.is_some()
     || values.aspect_ratio_information.is_some() != values.frame_rate_code.is_some()
     || values.load_luma_quantization_matrix.is_some() != values.load_chroma_quantization_matrix.is_some()
@@ -73,7 +69,7 @@ pub(super) fn shape(values: &ProResValues) -> Shape {
   if let Some(version) = values.bitstream_version {
     if version > LARGEST_VERSION {
       return Shape::Future {
-        stopped: stops_at_version,
+        stopped: holds_only!(values, ProResValues, [frame_size, frame_header_size, bitstream_version]),
       };
     }
     if values.frame_header_size.is_some_and(|size| size < FIXED_HEADER_LENGTH) {

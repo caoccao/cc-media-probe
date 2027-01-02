@@ -105,5 +105,5 @@ origin_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) second_chroma_quantization_parameter_index_offset: Option<i32>,
   }
-  check = super::super::validation::check_picture;
+  check = super::super::form::check_picture;
 }

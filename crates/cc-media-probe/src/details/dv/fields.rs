@@ -19,7 +19,7 @@
 //! (`iec-61834-2.md` sections 3 to 7; SMPTE ST 314 tables 6, 13, 14 and 16). Each completed structure survives
 //! truncation.
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::details::Shape;
 #[cfg(feature = "serde")]
 use crate::details::detail_value::DecimalIdentifier;
@@ -92,9 +92,17 @@ header_details! {
     /// `QU`, the quantization: 0 for 16-bit linear, and in consumer DV 1 for 12-bit nonlinear.
     quantization: u8,
   }
+  fits = DvDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl DvDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl DvDetails {
   fn shape(&self) -> Shape {
     super::validation::shape(&self.kept.values)

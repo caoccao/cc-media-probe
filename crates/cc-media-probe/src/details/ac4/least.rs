@@ -25,7 +25,6 @@
 //! indicators). The walk also finds whether the indicators follow the fields whatever the fields that the details do not
 //! keep (`unkept.rs`; the second review of part 5d).
 
-use super::alone::Layout;
 use super::constants::{
   ADDITIONAL_EMDF_SUBSTREAMS_BITS, ALTERNATIVE_BITS, BIT_RATE_INFORMATION_BITS, CHANNEL_CODED_BITS,
   CODED_SUBSTREAM_BITS, CONFIGURATION_BITS, CONTENT_BITS, CORE_CHANNEL_MODE_BITS, COUPLED_CHANNEL_MODES,
@@ -35,6 +34,7 @@ use super::constants::{
   SKIP_BYTES_BITS, SUBSTREAM_GROUPS_BITS, TARGET_BITS, TOP_CHANNEL_BITS, TRIPLED, VARIABLE_CONFIGURATION,
   VERSION_ONE_AUDIO_BITS, VERSION_ONE_COMMON_BITS, VERSION_ZERO_AUDIO_BITS, VERSION_ZERO_GROUPS_BITS,
 };
+use super::record::Layout;
 use super::unkept::{Emdf, Unkept};
 use super::{Ac4PresentationValues, Ac4SubstreamGroupValues, Ac4SubstreamValues, Ac4TargetValues};
 

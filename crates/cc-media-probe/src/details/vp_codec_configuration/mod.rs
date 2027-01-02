@@ -20,8 +20,10 @@
 
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) mod constants;
-mod record;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) mod form;
+mod record;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod validation;
 mod values;
 

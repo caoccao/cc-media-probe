@@ -15,17 +15,17 @@
 * limitations under the License.
 */
 
-//! Motion JPEG details, JSON guide section 8.10.
+//! Motion JPEG details, JSON guide and `consistency-check.md` section 8.10.
 
 use cc_media_probe::details::MotionJpegComponent;
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::with;
-use crate::given::{Verdict, gives_stream};
+use crate::given::Verdict::{Later, Malformed};
+use crate::given::{gives_stream, verdict_of};
 use crate::header_evidence::with_newer_statuses;
 use crate::mixed_headers::{check, components};
-use crate::stream_records::reads_stream;
 use crate::vp::{header, malformed, without};
 
 fn component(identifier: &str, horizontal: u8, vertical: u8, selector: u8) -> Value {
@@ -43,8 +43,9 @@ pub(super) fn image() -> Value {
   })
 }
 
-fn reads(status: &Value, members: &Value) -> bool {
-  reads_stream(&header("motion_jpeg", status, members))
+/// Whether a probe of this version gives them, which the reader has to take.
+fn gives(status: &Value, members: &Value) -> bool {
+  gives_stream(&header("motion_jpeg", status, members))
 }
 
 #[test]
@@ -61,29 +62,31 @@ fn an_image_reads_whole_with_its_components() {
   ));
   // JFIF's version and OpenDML's polarity each come from the segment that follows SOI at once, so never both (the
   // review of revision 209).
-  assert!(!reads(
+  assert!(!gives(
     &parsed(),
     &with(image(), "interchange_format_version", json!(258))
   ));
   let read: MotionJpegComponent = serde_json::from_value(component("7", 4, 4, 3)).unwrap();
   assert_eq!((read.identifier(), read.vertical_sampling_factor()), (Some(7), Some(4)));
-  // A component is read whole, each sampling factor within its 4 bits.
-  for wrong in [
-    without(component("1", 2, 1, 0), "quantization_table_selector"),
-    component("1", 16, 1, 0),
-    json!({"identifier": 1, "horizontal_sampling_factor": 1, "vertical_sampling_factor": 1, "quantization_table_selector": 0}),
+  // A component is read whole, each sampling factor within its 4 bits, which alone is the reader's rule.
+  let numbered = json!({
+    "identifier": 1, "horizontal_sampling_factor": 1, "vertical_sampling_factor": 1, "quantization_table_selector": 0
+  });
+  for (wrong, refused) in [
+    (without(component("1", 2, 1, 0), "quantization_table_selector"), Later),
+    (component("1", 16, 1, 0), Malformed),
+    (numbered, Malformed),
   ] {
-    assert!(
-      serde_json::from_value::<MotionJpegComponent>(wrong.clone()).is_err(),
-      "{wrong}"
-    );
+    let read = serde_json::from_value::<MotionJpegComponent>(wrong.clone());
+    assert_eq!(read.is_ok(), refused == Later, "{wrong}");
     let mut members = image();
     members["components"][0] = wrong;
-    assert!(!reads(&parsed(), &members));
+    let stream = header("motion_jpeg", &parsed(), &members);
+    assert_eq!(verdict_of(&stream), refused, "{stream}");
   }
   for marker in [0xc5, 0xd8, 0] {
     assert!(
-      !reads(&parsed(), &with(image(), "frame_marker", json!(marker))),
+      !gives(&parsed(), &with(image(), "frame_marker", json!(marker))),
       "{marker}"
     );
   }
@@ -95,11 +98,11 @@ fn the_components_follow_their_count() {
   fewer["components"].as_array_mut().unwrap().pop();
   round_trip(&header("motion_jpeg", &truncated(), &fewer));
   round_trip(&header("motion_jpeg", &malformed(), &fewer));
-  assert!(!reads(&parsed(), &fewer));
-  assert!(!reads(&parsed(), &with(image(), "component_count", json!(2))));
-  assert!(!reads(&truncated(), &without(image(), "component_count")));
+  assert!(!gives(&parsed(), &fewer));
+  assert!(!gives(&parsed(), &with(image(), "component_count", json!(2))));
+  assert!(!gives(&truncated(), &without(image(), "component_count")));
   // The frame's fields come in order; the segments before it may stand alone.
-  assert!(!reads(&truncated(), &without(image(), "sample_precision")));
+  assert!(!gives(&truncated(), &without(image(), "sample_precision")));
   round_trip(&header(
     "motion_jpeg",
     &truncated(),
@@ -116,8 +119,8 @@ fn the_components_follow_their_count() {
 fn a_marker_reserved_for_extensions_keeps_the_fields_before_it() {
   let later = json!({"field_polarity": 0, "frame_marker": 247, "components": []});
   round_trip(&header("motion_jpeg", &unsupported(), &later));
-  assert!(!reads(&unsupported(), &with(image(), "frame_marker", json!(247))));
-  assert!(!reads(&unsupported(), &image()));
+  assert!(!gives(&unsupported(), &with(image(), "frame_marker", json!(247))));
+  assert!(!gives(&unsupported(), &image()));
 }
 
 #[test]
@@ -183,7 +186,7 @@ fn a_newer_frame_cannot_have_two_initial_application_markers() {
   for status in with_newer_statuses(parsed()) {
     check(&header("motion_jpeg", &status, &fields), true);
     let both = with(fields.clone(), "interchange_format_version", json!(258));
-    check(&header("motion_jpeg", &status, &both), Verdict::Malformed);
+    check(&header("motion_jpeg", &status, &both), Later);
   }
 }
 

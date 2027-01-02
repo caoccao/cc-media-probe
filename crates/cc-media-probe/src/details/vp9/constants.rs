@@ -19,26 +19,34 @@
 //! sections 6.2 and 7.2) that its details' rules and its reader check.
 
 /// The bits of `frame_marker`, which precede every kept field.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FRAME_MARKER_BITS: u32 = 2;
 /// The bits of `Profile`, from `profile_low_bit` and `profile_high_bit`.
 pub(crate) const PROFILE_BITS: u32 = 2;
 /// The bits of `frame_sync_code`, three bytes.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const SYNCHRONIZATION_CODE_BITS: u32 = 24;
 /// The bits of `reset_frame_context`.
 pub(crate) const RESET_FRAME_CONTEXT_BITS: u32 = 2;
 /// The bits of `color_space`.
 pub(crate) const COLOR_SPACE_BITS: u32 = 3;
 /// The bits of `refresh_frame_flags`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const REFRESH_FRAME_FLAGS_BITS: u32 = 8;
 /// The bits of each dimension less 1 of `frame_size()` and `render_size()`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const DIMENSION_BITS: u32 = 16;
 /// The profile whose header holds a `reserved_zero` bit after its profile bits, the last of the four.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const RESERVED_PROFILE: u8 = 3;
 /// The first profile of 10 or 12 bits, whose color configuration reads `ten_or_twelve_bit`.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const FIRST_HIGH_DEPTH_PROFILE: u8 = 2;
 /// `KEY_FRAME`, the `frame_type` of a key frame.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const KEY_FRAME: u8 = 0;
 /// `CS_RGB`, the `color_space` of sRGB, which reads no `color_range` and implies the full swing.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const RGB_COLOR_SPACE: u8 = 7;
 
 /// The ITU-T H.273 `MatrixCoefficients` of each `color_space` that names one standard's matrix, the maintainer's

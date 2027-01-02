@@ -28,12 +28,12 @@ use serde_json::{Value, json};
 
 use crate::ac3::{parsed, truncated, unsupported};
 use crate::fixtures::{primary_source, stream, with, without};
-use crate::given::gives_stream;
+use crate::given::{Verdict, gives_stream, verdict};
 use crate::stream_records::{headers, reads_stream, report_of};
 use crate::vp::malformed;
 
 /// Each kind of codec details, with its stream's kind and codec, and the lists that it writes when empty.
-const KINDS: [(&str, &str, &str, &[&str]); 29] = [
+pub(super) const KINDS: [(&str, &str, &str, &[&str]); 29] = [
   ("flac", "audio", "flac", &[]),
   ("aac", "audio", "aac", &[]),
   ("mpeg_audio", "audio", "mpeg_audio", &[]),
@@ -94,17 +94,17 @@ const KINDS: [(&str, &str, &str, &[&str]); 29] = [
   ("dvb_subtitle", "subtitle", "dvb_subtitle", &[]),
 ];
 
-fn protected() -> Value {
+pub(super) fn protected() -> Value {
   json!({ "state": "protected" })
 }
 
-fn not_found() -> Value {
+pub(super) fn not_found() -> Value {
   json!({ "state": "not_found_within_budget", "reason": { "kind": "truncated_input" } })
 }
 
 /// A stream of the codec of that kind, in packets that are encrypted, whose header has `status` and whose details have
 /// the kind's empty lists and `members`.
-fn header(kind: &str, status: &Value, members: &Value) -> Value {
+pub(super) fn header(kind: &str, status: &Value, members: &Value) -> Value {
   let (_, stream_kind, codec, lists) = KINDS.iter().find(|(known, ..)| *known == kind).expect("a known kind");
   let mut details = json!({ "kind": kind, "conflicts": [], "observed_lower_bounds": [], "exact_values": [] });
   for list in *lists {
@@ -151,7 +151,7 @@ fn a_kind_without_a_known_member_reads_beside_every_header_state() {
   for (kind, ..) in KINDS {
     for status in &states {
       let later = header(kind, status, &json!({ "a_later_form": { "size": 1 } }));
-      assert!(reads_stream(&later), "{kind} {status}");
+      assert!(gives_stream(&later), "{kind} {status}");
     }
     // A known member that is missing is no later form where the kind always writes it.
     for list in KINDS.iter().find(|(known, ..)| *known == kind).unwrap().3 {
@@ -221,19 +221,21 @@ fn the_other_forms_of_known_headers_that_later_phases_read_are_taken() {
 
 #[test]
 fn a_known_member_belongs_to_the_form_that_gives_it_now() {
-  // The page of a descriptor in the member of a page composition segment, which no such segment gives alone.
+  // The page of a descriptor in the member of a page composition segment, which no such segment gives alone, and no
+  // header at all where its state says that none was read.
   let page = json!({ "composition_page_identifier": "1" });
-  for status in [parsed(), protected(), not_found()] {
-    let stream = header("dvb_subtitle", &status, &page);
-    assert!(
-      serde_json::from_value::<MediaReport>(report_with("mpeg_transport_stream", &stream)).is_err(),
-      "{status}"
-    );
+  for (status, refused) in [
+    (parsed(), Verdict::Later),
+    (protected(), Verdict::Malformed),
+    (not_found(), Verdict::Malformed),
+  ] {
+    let report = report_with("mpeg_transport_stream", &header("dvb_subtitle", &status, &page));
+    assert_eq!(verdict::<MediaReport>(&report), refused, "{status}");
   }
   // The new members beside a known one change nothing for it.
   let sizes = json!({ "frame_width": 720, "frame_height": 480, "sub_picture_size": 1024 });
-  assert!(reads_stream(&header("vobsub", &parsed(), &sizes)));
-  assert!(!reads_stream(&header("vobsub", &truncated(), &sizes)));
+  assert!(gives_stream(&header("vobsub", &parsed(), &sizes)));
+  assert!(!gives_stream(&header("vobsub", &truncated(), &sizes)));
 }
 
 /// The members of a VobSub index that was read whole, and of a sub-picture packet that was read in part.
@@ -339,22 +341,15 @@ fn a_companion_that_was_not_read_has_one_reason_that_names_no_stream() {
 
 #[test]
 fn what_the_other_form_lacks_is_no_reason_of_the_headers() {
-  // A final state has no reason of the headers, and an index that was read whole is not cut.
-  for (status, message) in [
-    (
-      parsed(),
-      "a report's headers status disagrees with the header states of its streams",
-    ),
-    (
-      truncated(),
-      "codec details hold fields that no header of the stream's header state gives",
-    ),
-  ] {
+  let report = |status: &Value| {
     let reason = headers(0, &json!({ "kind": "truncated_input" }));
-    let report = falling_short(index_with_its_data_file(&status), "incomplete", &reason);
-    let refused = serde_json::from_value::<MediaReport>(report).expect_err("a reason of the headers");
-    assert!(refused.to_string().starts_with(message), "{status}: {refused}");
-  }
+    falling_short(index_with_its_data_file(status), "incomplete", &reason)
+  };
+  // A final state has no reason of the headers, and an index that was read whole is not cut.
+  let refused = serde_json::from_value::<MediaReport>(report(&parsed())).expect_err("a reason of the headers");
+  let message = "a report's headers status disagrees with the header states of its streams";
+  assert!(refused.to_string().starts_with(message), "{refused}");
+  assert_eq!(verdict::<MediaReport>(&report(&truncated())), Verdict::Later);
 }
 
 #[test]
@@ -365,7 +360,7 @@ fn a_header_that_the_report_could_not_keep_leaves_no_later_form_either() {
   // As the state's own reason, which a stream read alone tells.
   let lost = header("dvb_subtitle", &short("retained_data"), &services);
   assert!(!reads_stream(&lost));
-  assert!(reads_stream(&without(lost, "codec_details")));
+  assert!(gives_stream(&without(lost, "codec_details")));
   // As a second reason beside the limit that had cut the header, which only the report tells.
   let cut = header("dvb_subtitle", &short("work_units"), &services);
   let mut report = report_with("ogg", &cut);
@@ -432,12 +427,12 @@ fn a_new_version_does_not_have_to_supply_fields_like_the_old_version() {
   ] {
     let mut later = header(kind, &parsed(), &extra);
     later["audio"] = json!({"sample_format": {"encoding": "integer"}, "sample_format_provenance": "bitstream"});
-    assert!(reads_stream(&later), "{kind}");
+    assert!(gives_stream(&later), "{kind}");
   }
   let mut later = header("ffv1", &parsed(), &json!({"version": 4}));
   later["video"]["bit_depth"] = json!({"common": 12, "components": []});
   later["video"]["bit_depth_provenance"] = json!("bitstream");
-  assert!(reads_stream(&later));
+  assert!(gives_stream(&later));
 }
 
 #[test]

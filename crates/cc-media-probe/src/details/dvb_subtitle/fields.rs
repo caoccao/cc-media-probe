@@ -64,9 +64,17 @@ header_details! {
     /// `page_state`: 0 for a page update, 1 for an acquisition point and 2 for a change of mode.
     page_state: u8,
   }
+  fits = DvbSubtitleDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl DvbSubtitleDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl DvbSubtitleDetails {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(&self.kept.values)

@@ -44,9 +44,17 @@ header_details! {
     /// The channel configuration code. Zero refers to a program configuration element.
     channel_configuration: u8,
   }
+  fits = AudioSpecificConfigurationDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl AudioSpecificConfigurationDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl AudioSpecificConfigurationDetails {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(&self.kept.values)

@@ -25,13 +25,17 @@
 mod constants;
 mod flac_details;
 #[cfg(feature = "serde")]
+mod flac_details_form;
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 mod form;
 #[cfg(test)]
 mod tests;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod validation;
 mod values;
 
 #[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use constants::MD5_CHECKSUM_LENGTH;
 pub use flac_details::FlacDetails;
-#[cfg(any(fuzzing, cc_media_probe_repository))]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub(crate) use values::FlacValues;

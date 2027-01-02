@@ -46,6 +46,7 @@ impl Natural {
   /// Whether canonical digits give exactly a positive significand times a power of two.
   /// Compare before narrowing so no low bits can disappear in a rounded or truncated value.
   #[cfg(feature = "serde")]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn matches_shifted(digits: &str, significand: u64, shift: u64) -> bool {
     if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
       return false;

@@ -15,14 +15,16 @@
 * limitations under the License.
 */
 
-//! The configuration records of another version in the H.264 details (`json-output.md` sections 8.11 and 9): a newer
-//! reader may read a record of version 2 whole, whatever members of it this version knows, with its sets and the walk of
-//! the stream's own data, while `unsupported_version` holds the version alone, as the review of revision 220 of plan
-//! Phase 4, task 8, part 8a, asked.
+//! The configuration records of another version in the H.264 details (`json-output.md` sections 8.11 and 9;
+//! `consistency-check.md` section 8.11): a newer reader may read a record of version 2 whole, whatever members of it
+//! this version knows, with its sets and the walk of the stream's own data, while this version keeps the version alone
+//! beside `unsupported_version`, as the review of revision 220 of plan Phase 4, task 8, part 8a, asked, to which the
+//! consistency check alone holds it (the review of plan revision 362).
 
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
+use crate::given::gives_stream;
 use crate::h264::{cut_decoder, cut_sample, header, picture, scaled, sequence, whole};
 use crate::stream_records::reads_stream;
 use crate::vp::malformed;
@@ -43,24 +45,24 @@ fn malformed_sample() -> Value {
 }
 
 #[test]
-fn unsupported_version_holds_the_version_alone() {
+fn this_version_keeps_the_version_alone_beside_unsupported_version() {
   let alone = json!({ "configuration_record": { "configuration_version": 2 } });
   round_trip(&header("h264", &unsupported(), &alone));
   let profile = json!({ "configuration_record": { "configuration_version": 2, "profile_indication": 100 } });
-  assert!(!reads_stream(&header("h264", &unsupported(), &profile)));
+  assert!(!gives_stream(&header("h264", &unsupported(), &profile)));
   let members = json!({
     "configuration_record": { "configuration_version": 2 }, "sequence_parameter_sets": [sequence("sample")]
   });
-  assert!(!reads_stream(&header("h264", &unsupported(), &members)));
-  assert!(!reads_stream(&header("h264", &unsupported(), &newer(whole()))));
+  assert!(!gives_stream(&header("h264", &unsupported(), &members)));
+  assert!(!gives_stream(&header("h264", &unsupported(), &newer(whole()))));
   let mut counted = alone.clone();
   counted["omitted_sequence_parameter_sets"] = json!(0);
   counted["omitted_picture_parameter_sets"] = json!(0);
-  assert!(!reads_stream(&header("h264", &unsupported(), &counted)));
+  assert!(!gives_stream(&header("h264", &unsupported(), &counted)));
   // Nor beside an activation, even of a buffering-period message's identifier alone (the review of revision 228).
   let mut activated = alone;
   activated["activation"] = json!({ "buffering_period_sequence_parameter_set_identifier": "0" });
-  assert!(!reads_stream(&header("h264", &unsupported(), &activated)));
+  assert!(!gives_stream(&header("h264", &unsupported(), &activated)));
 }
 
 #[test]
@@ -70,7 +72,7 @@ fn a_newer_reader_keeps_the_fields_sets_and_walk_of_a_record_of_a_newer_version(
   let alone = json!({ "configuration_record": { "configuration_version": 2 } });
   round_trip(&header("h264", &parsed(), &alone));
   let unknown = json!({ "configuration_record": { "configuration_version": 2, "layer_count": 1 } });
-  assert!(reads_stream(&header("h264", &parsed(), &unknown)));
+  assert!(gives_stream(&header("h264", &parsed(), &unknown)));
   let profile = json!({ "configuration_record": { "configuration_version": 2, "profile_indication": 100 } });
   round_trip(&header("h264", &parsed(), &profile));
   round_trip(&header("h264", &parsed(), &newer(whole())));
@@ -84,7 +86,7 @@ fn a_newer_reader_keeps_the_fields_sets_and_walk_of_a_record_of_a_newer_version(
   let mut stopped = newer(whole());
   stopped["sequence_parameter_sets"] = json!([sequence("configuration_record"), cut_sample()]);
   round_trip(&header("h264", &truncated(), &stopped));
-  assert!(!reads_stream(&header("h264", &parsed(), &stopped)));
+  assert!(!gives_stream(&header("h264", &parsed(), &stopped)));
   // This version knows neither the counts nor the layout of a newer record: its sets may exceed the counts that it
   // knows, and follow no count.
   let mut more = newer(whole());
@@ -118,12 +120,12 @@ fn a_record_of_a_newer_version_keeps_the_widths_of_its_fields_and_the_completene
     "origin": "configuration_record", "network_abstraction_layer_reference_indication": 3, "profile_indication": 66
   });
   round_trip(&header("h264", &truncated(), &cut));
-  assert!(!reads_stream(&header("h264", &parsed(), &cut)));
+  assert!(!gives_stream(&header("h264", &parsed(), &cut)));
   cut["picture_parameter_sets"] = json!([picture("configuration_record"), picture("sample")]);
-  assert!(!reads_stream(&header("h264", &truncated(), &cut)));
+  assert!(!gives_stream(&header("h264", &truncated(), &cut)));
   // A set of the stream's own data that its fields show malformed makes the header malformed.
   let mut damaged = newer(whole());
   damaged["sequence_parameter_sets"] = json!([sequence("configuration_record"), malformed_sample()]);
   round_trip(&header("h264", &malformed(), &damaged));
-  assert!(!reads_stream(&header("h264", &parsed(), &damaged)));
+  assert!(!gives_stream(&header("h264", &parsed(), &damaged)));
 }

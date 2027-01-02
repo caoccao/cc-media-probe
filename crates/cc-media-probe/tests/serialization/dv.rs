@@ -15,12 +15,13 @@
 * limitations under the License.
 */
 
-//! DV details, JSON guide section 8.10.
+//! DV details, JSON guide and `consistency-check.md` section 8.10.
 
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated, unsupported};
 use crate::fixtures::with;
+use crate::given::gives_stream;
 use crate::stream_records::reads_stream;
 use crate::vp::{header, without};
 
@@ -60,8 +61,14 @@ pub(crate) fn frame() -> Value {
   members
 }
 
+/// Whether the reader takes these details beside that header state.
 fn reads(status: &Value, members: &Value) -> bool {
   reads_stream(&header("dv", status, members))
+}
+
+/// Whether a probe of this version gives them, which the reader has to take.
+fn gives(status: &Value, members: &Value) -> bool {
+  gives_stream(&header("dv", status, members))
 }
 
 #[test]
@@ -82,10 +89,10 @@ fn a_frame_reads_whole_and_a_missing_pack_partial() {
   }
   round_trip(&header("dv", &partial(), &no_audio));
   round_trip(&header("dv", &truncated(), &no_audio));
-  assert!(!reads(&partial(), &frame()));
+  assert!(!gives(&partial(), &frame()));
   // A structure's fields come together, after the header block's.
-  assert!(!reads(&parsed(), &without(frame(), "quantization")));
-  assert!(!reads(&truncated(), &without(frame(), "sequence_flag")));
+  assert!(!gives(&parsed(), &without(frame(), "quantization")));
+  assert!(!gives(&truncated(), &without(frame(), "sequence_flag")));
   for (field, wrong) in [
     ("track_application_identifier", json!("8")),
     ("track_application_identifier", json!(0)),
@@ -100,7 +107,7 @@ fn a_frame_reads_whole_and_a_missing_pack_partial() {
 fn a_system_that_this_version_does_not_read_ends_the_fields() {
   let unknown = with(header_block(), "track_application_identifier", json!("7"));
   round_trip(&header("dv", &unsupported(), &unknown));
-  assert!(!reads(
+  assert!(!gives(
     &unsupported(),
     &with(frame(), "track_application_identifier", json!("7"))
   ));
@@ -109,7 +116,7 @@ fn a_system_that_this_version_does_not_read_ends_the_fields() {
     "video_signal_type",
     json!(20),
   );
-  assert!(!reads(&unsupported(), &smpte));
+  assert!(!gives(&unsupported(), &smpte));
   let mut stopped = smpte;
   for name in [
     "locked_mode_flag",
@@ -125,7 +132,7 @@ fn a_system_that_this_version_does_not_read_ends_the_fields() {
   }
   // The reader stops at pack 39, so the source control pack's fields, at pack 40, stand beside a later version's reader
   // alone (the review of revision 209).
-  assert!(!reads(&unsupported(), &stopped));
+  assert!(!gives(&unsupported(), &stopped));
   for name in [
     "display_mode",
     "frame_field_flag",
@@ -153,15 +160,15 @@ fn the_packs_that_a_transmitting_flag_marks_invalid_are_absent() {
     "interlace_flag",
   ];
   let mut no_video = with(frame(), "video_transmitting_flag", json!(true));
-  assert!(!reads(&parsed(), &no_video));
-  assert!(!reads(&partial(), &no_video));
+  assert!(!gives(&parsed(), &no_video));
+  assert!(!gives(&partial(), &no_video));
   for name in video {
     no_video = without(no_video, name);
   }
   round_trip(&header("dv", &partial(), &no_video));
   let audio = with(frame(), "audio_transmitting_flag", json!(true));
-  assert!(!reads(&parsed(), &audio));
-  assert!(!reads(&partial(), &audio));
+  assert!(!gives(&parsed(), &audio));
+  assert!(!gives(&partial(), &audio));
   let mut neither = with(header_block(), "audio_transmitting_flag", json!(true));
   neither["video_transmitting_flag"] = json!(true);
   round_trip(&header("dv", &partial(), &neither));

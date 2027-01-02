@@ -15,14 +15,16 @@
 * limitations under the License.
 */
 
-//! H.265 details, JSON guide section 8.12: the fields of a parameter set. `h265_record.rs` holds the record around
-//! them.
+//! H.265 details, JSON guide and `consistency-check.md` section 8.12: the fields of a parameter set. `h265_record.rs`
+//! holds the record around them.
 
 use cc_media_probe::details::{CodecDetails, H265HypotheticalReferenceDecoderDetails, H265SubLayerDetails};
 use serde_json::{Value, json};
 
 use crate::ac3::{parsed, round_trip, truncated};
 use crate::fixtures::{stream, with};
+use crate::given::Verdict::{Later, Malformed};
+use crate::given::{gives_stream, verdict_of};
 use crate::stream_records::reads_stream;
 use crate::vp::{malformed, without};
 
@@ -48,9 +50,14 @@ pub(crate) fn header(codec: &str, status: &Value, members: &Value) -> Value {
   with(stream, "codec_details", details)
 }
 
-/// Whether the details `members` read beside `status`.
+/// Whether the reader takes these details beside that header state.
 pub(crate) fn reads(status: &Value, members: &Value) -> bool {
   reads_stream(&header("h265", status, members))
+}
+
+/// Whether a probe of this version gives them, which the reader has to take.
+pub(crate) fn gives(status: &Value, members: &Value) -> bool {
+  gives_stream(&header("h265", status, members))
 }
 
 /// `object` with the members of `more`.
@@ -218,23 +225,24 @@ fn a_record_its_sets_and_its_messages_stand_beside_h265_alone() {
 fn a_sets_fields_follow_its_syntax() {
   // A field that the branch leaves out, one that it needs, and a value that its syntax element cannot hold
   let cases = [
-    joined(sequence(), &json!({ "separate_color_plane_flag": false })),
-    joined(sequence(), &json!({ "conformance_window_left_offset": 0 })),
-    joined(sequence(), &json!({ "conformance_window_flag": true })),
-    joined(sequence(), &json!({ "sub_layer_level_present_flags": 0 })),
-    joined(sequence(), &json!({ "aspect_ratio_information_present_flag": false })),
-    joined(sequence(), &json!({ "range_extension_flag": false })),
-    joined(sequence(), &json!({ "picture_width_in_luma_samples": u32::MAX })),
-    joined(sequence(), &json!({ "profile_indication": 32 })),
-    joined(sequence(), &json!({ "video_parameter_set_identifier": "16" })),
-    joined(sequence(), &json!({ "sequence_parameter_set_identifier": 0 })),
-    without(sequence(), "picture_height_in_luma_samples"),
-  ];
-  for case in cases {
-    assert!(
-      !reads(&parsed(), &whole(&case)) && !reads(&malformed(), &whole(&case)),
-      "{case}"
-    );
+    (json!({ "separate_color_plane_flag": false }), Later),
+    (json!({ "conformance_window_left_offset": 0 }), Later),
+    (json!({ "conformance_window_flag": true }), Later),
+    (json!({ "sub_layer_level_present_flags": 0 }), Later),
+    (json!({ "aspect_ratio_information_present_flag": false }), Later),
+    (json!({ "range_extension_flag": false }), Later),
+    (json!({ "picture_width_in_luma_samples": u32::MAX }), Malformed),
+    (json!({ "profile_indication": 32 }), Malformed),
+    (json!({ "video_parameter_set_identifier": "16" }), Malformed),
+    (json!({ "sequence_parameter_set_identifier": 0 }), Malformed),
+  ]
+  .map(|(members, refused)| (joined(sequence(), &members), refused));
+  let lacking = (without(sequence(), "picture_height_in_luma_samples"), Later);
+  for (case, refused) in cases.into_iter().chain([lacking]) {
+    for status in [parsed(), malformed()] {
+      let stream = header("h265", &status, &whole(&case));
+      assert_eq!(verdict_of(&stream), refused, "{case}");
+    }
   }
   let several = joined(
     sequence(),
@@ -243,7 +251,7 @@ fn a_sets_fields_follow_its_syntax() {
       "sub_layer_reserved_bits": 0xfff
     }),
   );
-  assert!(reads(&parsed(), &whole(&several)));
+  assert!(gives(&parsed(), &whole(&several)));
   round_trip(&header("h265", &parsed(), &whole(&several)));
   // The six places of the sub-layers that a set of three does not have take twelve bits, and they are read with them.
   for case in [
@@ -252,7 +260,7 @@ fn a_sets_fields_follow_its_syntax() {
     joined(sequence(), &json!({ "sub_layer_reserved_bits": 0 })),
     without(several, "sub_layer_reserved_bits"),
   ] {
-    assert!(!reads(&parsed(), &whole(&case)), "{case}");
+    assert!(!gives(&parsed(), &whole(&case)), "{case}");
   }
 }
 
@@ -353,8 +361,8 @@ fn both_masks_of_the_sub_layers_stand_together() {
     (&[levels], false),
   ] {
     for status in [malformed(), truncated()] {
-      assert_eq!(reads(&status, &first(cut(&video(), masks))), stands, "{masks:?}");
-      assert_eq!(reads(&status, &second(cut(&sequence(), masks))), stands, "{masks:?}");
+      assert_eq!(gives(&status, &first(cut(&video(), masks))), stands, "{masks:?}");
+      assert_eq!(gives(&status, &second(cut(&sequence(), masks))), stands, "{masks:?}");
     }
   }
 }
@@ -370,38 +378,38 @@ fn a_cut_set_stands_last_beside_a_header_that_lacks_it() {
     cut[name] = sequence()[name].clone();
   }
   let mut details = stopped(&cut);
-  assert!(reads(&truncated(), &details) && reads(&malformed(), &details));
-  assert!(!reads(&parsed(), &details));
+  assert!(gives(&truncated(), &details) && reads(&malformed(), &details));
+  assert!(!gives(&parsed(), &details));
   // A set after it in its list, and a second cut set, are read by no reader.
   let mut later = details.clone();
   later["sequence_parameter_sets"] = json!([cut, sequence()]);
   later["configuration_arrays"][1]["number_of_units"] = json!(2);
-  assert!(!reads(&truncated(), &later));
+  assert!(!gives(&truncated(), &later));
   details["video_parameter_sets"] =
     json!([{ "origin": "configuration_record", "video_parameter_set_identifier": "0" }]);
-  assert!(!reads(&truncated(), &details));
+  assert!(!gives(&truncated(), &details));
 }
 
 #[test]
 fn a_set_without_a_field_stands_last_beside_a_malformed_or_cut_header() {
   let empty = json!({ "origin": "configuration_record" });
-  assert!(reads(&malformed(), &stopped(&empty)) && reads(&truncated(), &stopped(&empty)));
-  assert!(!reads(&parsed(), &stopped(&empty)));
+  assert!(gives(&malformed(), &stopped(&empty)) && reads(&truncated(), &stopped(&empty)));
+  assert!(!gives(&parsed(), &stopped(&empty)));
   let mut before = stopped(&sequence());
   before["sequence_parameter_sets"] = json!([empty, sequence()]);
   before["configuration_arrays"][1]["number_of_units"] = json!(2);
-  assert!(!reads(&malformed(), &before));
+  assert!(!gives(&malformed(), &before));
 }
 
 #[test]
 fn a_count_beyond_its_range_shows_its_set_malformed() {
   let mut beyond = json!({ "origin": "configuration_record", "video_parameter_set_identifier": "0" });
   beyond["maximum_sub_layers_minus_one"] = json!(7);
-  assert!(reads(&malformed(), &stopped(&beyond)));
-  assert!(!reads(&parsed(), &stopped(&beyond)) && !reads(&truncated(), &stopped(&beyond)));
+  assert!(gives(&malformed(), &stopped(&beyond)));
+  assert!(!gives(&parsed(), &stopped(&beyond)) && !gives(&truncated(), &stopped(&beyond)));
   // No field follows it.
   beyond["temporal_identifier_nesting_flag"] = json!(true);
-  assert!(!reads(&malformed(), &stopped(&beyond)));
+  assert!(!gives(&malformed(), &stopped(&beyond)));
   let buffers = json!({
     "fixed_picture_rate_general_flag": true, "elemental_duration_in_ticks_minus_one": 0,
     "coded_picture_buffer_count_minus_one": 32
@@ -410,30 +418,38 @@ fn a_count_beyond_its_range_shows_its_set_malformed() {
     without(timed(&decoder(&[buffers])), "bitstream_restriction_flag"),
     "extension_present_flag",
   );
-  assert!(reads(&malformed(), &stopped(&set)) && !reads(&truncated(), &stopped(&set)));
+  assert!(gives(&malformed(), &stopped(&set)) && !gives(&truncated(), &stopped(&set)));
 }
 
 #[test]
 fn a_reference_decoder_holds_no_more_sub_layers_than_its_set() {
-  assert!(reads(&parsed(), &whole(&timed(&decoder(&[layer()])))));
-  assert!(!reads(&parsed(), &whole(&timed(&decoder(&[layer(), layer()])))));
-  assert!(!reads(&parsed(), &whole(&timed(&decoder(&[])))));
-  // Alone, each reads by its own rules.
+  assert!(gives(&parsed(), &whole(&timed(&decoder(&[layer()])))));
+  assert!(!gives(&parsed(), &whole(&timed(&decoder(&[layer(), layer()])))));
+  assert!(!gives(&parsed(), &whole(&timed(&decoder(&[])))));
+  // Alone as inside its set, the reader takes as many sub-layers as the syntax has, each field of its width, and the
+  // check holds the set to the order of both (the review of plan revision 361).
   let alone = |value: &Value| serde_json::from_value::<H265HypotheticalReferenceDecoderDetails>(value.clone()).is_ok();
   assert!(alone(&decoder(&vec![layer(); 7])));
   assert!(!alone(&decoder(&vec![layer(); 8])));
   assert!(!alone(&without(decoder(&[]), "sub_layers")));
-  assert!(!alone(&joined(decoder(&[layer()]), &json!({ "bit_rate_scale": 0 }))));
-  assert!(!alone(&json!({ "sub_layers": [] })));
+  assert!(!alone(&joined(decoder(&[layer()]), &json!({ "bit_rate_scale": 16 }))));
   let sub_layer = |value: &Value| serde_json::from_value::<H265SubLayerDetails>(value.clone()).is_ok();
-  assert!(sub_layer(&layer()) && !sub_layer(&json!({})));
-  assert!(!sub_layer(&joined(layer(), &json!({ "low_delay_flag": true }))));
+  assert!(!sub_layer(&joined(
+    layer(),
+    &json!({ "coded_picture_buffer_count_minus_one": u32::MAX })
+  )));
   let delayed = json!({
     "fixed_picture_rate_general_flag": false, "fixed_picture_rate_within_sequence_flag": false, "low_delay_flag": true
   });
   assert!(sub_layer(&delayed));
-  assert!(!sub_layer(&joined(
-    delayed,
-    &json!({ "coded_picture_buffer_count_minus_one": 0 })
-  )));
+  for disordered in [
+    joined(decoder(&[layer()]), &json!({ "bit_rate_scale": 0 })),
+    json!({ "sub_layers": [] }),
+    decoder(&[json!({})]),
+    decoder(&[joined(layer(), &json!({ "low_delay_flag": true }))]),
+    decoder(&[joined(delayed, &json!({ "coded_picture_buffer_count_minus_one": 0 }))]),
+  ] {
+    assert!(alone(&disordered), "{disordered}");
+    assert!(!gives(&parsed(), &whole(&timed(&disordered))), "{disordered}");
+  }
 }

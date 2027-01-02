@@ -25,10 +25,7 @@
 //! version does not read.
 
 use super::DvValues;
-use super::constants::{
-  APPLICATION_BITS, AUDIO_MODE_BITS, CONSUMER, FOUR_ONE_ONE, FOUR_TWO_TWO, FRAME_SIZE_BITS, SIGNAL_TYPE_BITS, SMPTE,
-  THREE_BITS,
-};
+use super::constants::{CONSUMER, FOUR_ONE_ONE, FOUR_TWO_TWO, SMPTE};
 use crate::details::Shape;
 
 /// The shape of a DV frame's header block and packs.
@@ -62,7 +59,7 @@ pub(super) fn shape(values: &DvValues) -> Shape {
     values.quantization.is_some(),
   ];
   let groups = [&header[..], &source, &control, &audio];
-  if !widths_fit(values)
+  if !super::form::fits(values)
     || groups
       .iter()
       .any(|group| group.contains(&true) && group.contains(&false))
@@ -87,16 +84,12 @@ pub(super) fn shape(values: &DvValues) -> Shape {
       if values
         .video_signal_type
         .is_none_or(|kind| kind == FOUR_ONE_ONE || kind == FOUR_TWO_TWO) => {}
-    // The reader stops at pack 39, before the source control pack 40 and the audio blocks (the review of revision 209 of
-    // plan Phase 4, task 7).
-    Some(SMPTE) => {
+    // At an application identifier that it does not read, the parser stops at the header block, and at an SMPTE signal
+    // type at pack 39, before the source control pack 40 and the audio blocks (the review of revision 209 of plan Phase
+    // 4, task 7).
+    application => {
       return Shape::Future {
-        stopped: !(control || audio),
-      };
-    }
-    _ => {
-      return Shape::Future {
-        stopped: !(source || control || audio),
+        stopped: !control && !audio && (!source || application == Some(SMPTE)),
       };
     }
   }
@@ -105,24 +98,4 @@ pub(super) fn shape(values: &DvValues) -> Shape {
   } else {
     Shape::Partial
   }
-}
-
-/// Whether each field fits its width.
-fn widths_fit(values: &DvValues) -> bool {
-  [
-    values.track_application_identifier,
-    values.audio_application_identifier,
-    values.video_application_identifier,
-    values.subcode_application_identifier,
-  ]
-  .into_iter()
-  .all(|identifier| Shape::fits_width(identifier, APPLICATION_BITS))
-    && Shape::fits_width(values.video_signal_type, SIGNAL_TYPE_BITS)
-    && Shape::fits_width(values.display_mode, THREE_BITS)
-    && Shape::fits_width(values.audio_frame_size, FRAME_SIZE_BITS)
-    && Shape::fits_width(values.channel_mode, THREE_BITS)
-    && Shape::fits_width(values.audio_mode, AUDIO_MODE_BITS)
-    && Shape::fits_width(values.audio_signal_type, SIGNAL_TYPE_BITS)
-    && Shape::fits_width(values.sampling_frequency, THREE_BITS)
-    && Shape::fits_width(values.quantization, THREE_BITS)
 }

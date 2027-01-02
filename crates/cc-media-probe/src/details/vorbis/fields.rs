@@ -18,7 +18,7 @@
 //! The stored fields of a Vorbis I identification header (sections 4.2.1 and 4.2.2). Each completed field
 //! survives truncation.
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::details::Shape;
 use crate::details::header::header_details;
 
@@ -55,41 +55,19 @@ header_details! {
     /// The `framing_flag` bit.
     framing_flag: bool,
   }
+  fits = VorbisDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl VorbisDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl VorbisDetails {
   fn shape(&self) -> Shape {
-    let values = &self.kept.values;
-    if self
-      .block_size_zero()
-      .into_iter()
-      .chain(self.block_size_one())
-      .any(|bits| bits > super::constants::NIBBLE)
-    {
-      return Shape::Invalid;
-    }
-    if self.version().is_some_and(|version| version != 0) {
-      return Shape::Future {
-        stopped: *values
-          == VorbisValues {
-            version: self.version(),
-            ..VorbisValues::default()
-          },
-      };
-    }
-    if self.block_size_zero().is_some() != self.block_size_one().is_some() {
-      return Shape::Invalid;
-    }
-    Shape::sequence(&[
-      self.version().is_some(),
-      self.audio_channels().is_some(),
-      self.audio_sample_rate().is_some(),
-      self.bit_rate_maximum().is_some(),
-      self.bit_rate_nominal().is_some(),
-      self.bit_rate_minimum().is_some(),
-      self.block_size_zero().is_some(),
-      self.framing_flag().is_some(),
-    ])
+    super::validation::shape(&self.kept.values)
   }
 }

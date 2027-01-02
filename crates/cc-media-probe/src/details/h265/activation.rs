@@ -38,7 +38,7 @@ form_record! {
     /// The first slice segment header's `slice_pic_parameter_set_id`.
     pub(crate) picture_parameter_set_identifier: Decimal<u32>,
   }
-  check = super::resolution::check_activation;
+  check = super::form::check_activation;
 }
 
 impl H265ActivationDetails {

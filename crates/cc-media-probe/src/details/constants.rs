@@ -169,10 +169,10 @@ pub const DETAILS_ENTRIES_MESSAGE: &str = "the format details lack the entry of 
 #[cfg(feature = "serde")]
 pub const DETAILS_CODEC_MESSAGE: &str = "codec details are of a kind that the stream's codec does not have";
 
-/// The message of codec details whose own fields and exact values do not belong together, such as an exact value beside
-/// a field within the range (`json-output.md` section 8).
+/// The message of codec details with a field that its syntax element cannot give by itself, such as a value wider than
+/// the element, for the kinds that have no message of their own (`json-output.md` section 8).
 #[cfg(feature = "serde")]
-pub const DETAILS_FIELDS_MESSAGE: &str = "codec details hold fields or exact values that no header gives together";
+pub const DETAILS_FIELDS_MESSAGE: &str = "a field of codec details does not fit its syntax element";
 
 /// The message of codec details that no header of the stream's header state gives, such as FLAC's streaminfo beside
 /// a configuration of another version (`json-output.md` sections 8 and 10).

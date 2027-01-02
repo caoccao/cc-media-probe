@@ -53,7 +53,7 @@ pub(crate) const SUBSTREAM_BITS: u32 = 3;
 /// The bits of `frmsiz` (section E.1.3.1.3).
 pub(crate) const ENHANCED_SIZE_BITS: u32 = 11;
 /// The bytes of a 16-bit word, the unit of every syncframe size (sections 4.4.1.4 and E.1.3.1.3).
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const WORD_BYTES: usize = 2;
 
 /// The 16-bit words of an AC-3 syncframe of an even `frmsizecod`, by half that code, at the sample rates of `fscod`

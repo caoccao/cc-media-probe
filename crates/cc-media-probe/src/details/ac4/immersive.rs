@@ -56,7 +56,7 @@ impl super::Ac4Details {
   /// Follow the same record counts as the syntax check. Even a disabled presentation owns
   /// its slice of the lists. A skipped layout may add kinds that this reader cannot verify.
   pub(crate) fn immersive_fits(&self, audio: &crate::model::ImmersiveAudio) -> bool {
-    use super::alone::Layout;
+    use super::record::Layout;
     let mut groups = self.substream_groups().iter();
     let mut substreams = self.substreams().iter();
     let mut signaled = false;

@@ -16,28 +16,18 @@
 */
 
 //! ETSI TS 103 190-2 V1.3.1, annex E sections E.10 to E.12, and ETSI TS 103 190-1 V1.4.1, annex E sections E.4a and
-//! E.4b: the rules that a presentation, substream group, substream or target record's own members follow, which hold
-//! alone as inside its details (`json-output.md` section 2, "Alone or nested"). The fields come in the order of the
-//! syntax, each that a branch leaves out is absent, and the presence flags that the details do not keep leave their
-//! fields optional. A presentation's substream groups or substreams, and its targets, are records of their own,
-//! which come between its fields. A presentation alone keeps nothing after a field that its size cannot hold, as
-//! inside its details, its own fields walked without its records (`least.rs`; the second review of plan Phase 4, task
-//! 5, part 5d).
+//! E.4b: the fields that the parser of this version gives a presentation, a substream group, a substream or a target
+//! together (consistency check, section 8). The fields come in the order of the syntax, each that a branch leaves out
+//! is absent, and the presence flags that the details do not keep leave their fields optional. A presentation's
+//! substream groups or substreams, and its targets, are records of their own, which come between its fields.
 
 use super::constants::{
-  CHANNEL_GROUPS_BITS, CHANNEL_MODE_BITS, CONFIGURATION_BITS, CONTENT_CLASSIFIER_BITS, CORE_CHANNEL_MODE_BITS,
-  DECODER_COMPATIBILITY_BITS, EMDF_CONFIGURATION, EXTENDED_IDENTIFIER_BITS, FRAME_RATE_INFORMATION_BITS,
-  IMMERSIVE_CHANNEL_MODES, LARGEST_LANGUAGE_TAG, LARGEST_NAME, LARGEST_PRESENTATION_BYTES, LEAST_PRESENTATION_BYTES,
-  MULTIPLIER_BITS, PART_ONE_PRESENTATION_VERSION_BITS, PRESENTATION_IDENTIFIER_BITS, SINGLE_CONFIGURATION,
-  SUBSTREAM_GROUPS_BITS, TARGET_COUNT_BITS, TOP_CHANNEL_PAIRS_BITS, VARIABLE_CONFIGURATION,
+  EMDF_CONFIGURATION, IMMERSIVE_CHANNEL_MODES, LEAST_PRESENTATION_BYTES, PART_ONE_PRESENTATION_VERSION_BITS,
+  SINGLE_CONFIGURATION, VARIABLE_CONFIGURATION,
 };
-#[cfg(feature = "serde")]
-use super::least::{Overrun, Records, presentation_overrun};
 use super::{Ac4PresentationValues, Ac4SubstreamGroupValues, Ac4SubstreamValues, Ac4TargetValues};
-use crate::details::Shape;
 use crate::details::ordered::Field;
-#[cfg(feature = "serde")]
-use crate::details::ordered::ordered;
+use crate::details::widths::fits_width;
 
 /// The syntax of a presentation's fields, which the version of the decoder specific information and the
 /// presentation's own version choose.
@@ -187,10 +177,10 @@ pub(super) fn presentation_parts(presentation: &Ac4PresentationValues, layout: L
   Parts { lead, middle, tail }
 }
 
-/// Whether each field of `presentation` fits its syntax element in `layout`, its size holding the fewest bytes of the
-/// fields that its version reads, which the reader keeps no smaller size beside (the review of plan Phase 4, task 5,
-/// part 5d), and its name is kept once, as text where its bytes are UTF-8.
-pub(super) fn presentation_widths(presentation: &Ac4PresentationValues, layout: Layout) -> bool {
+/// Whether each field of `presentation` fits its syntax element in `layout`, whose version of part 1 takes five bits,
+/// its size holding the fewest bytes of the fields that its version reads, which the reader keeps no smaller size
+/// beside (the review of plan Phase 4, task 5, part 5d).
+pub(super) fn presentation_fits(presentation: &Ac4PresentationValues, layout: Layout) -> bool {
   let version = if layout == Layout::PartOne {
     PART_ONE_PRESENTATION_VERSION_BITS
   } else {
@@ -201,39 +191,9 @@ pub(super) fn presentation_widths(presentation: &Ac4PresentationValues, layout: 
   } else {
     0
   };
-  Shape::fits_width(presentation.version, version)
-    && presentation
-      .size
-      .is_none_or(|size| (least..=LARGEST_PRESENTATION_BYTES).contains(&size))
-    && Shape::fits_width(presentation.configuration, CONFIGURATION_BITS)
-    && Shape::fits_width(presentation.decoder_compatibility, DECODER_COMPATIBILITY_BITS)
-    && Shape::fits_width(presentation.identifier, PRESENTATION_IDENTIFIER_BITS)
-    && Shape::fits_width(presentation.frame_rate_multiplier, FRAME_RATE_INFORMATION_BITS)
-    && Shape::fits_width(presentation.frame_rate_fraction, FRAME_RATE_INFORMATION_BITS)
-    && Shape::fits_width(presentation.channel_mode, CHANNEL_MODE_BITS)
-    && Shape::fits_width(presentation.top_channel_pairs, TOP_CHANNEL_PAIRS_BITS)
-    && Shape::fits_width(presentation.channel_groups, CHANNEL_GROUPS_BITS)
-    && Shape::fits_width(presentation.core_channel_mode, CORE_CHANNEL_MODE_BITS)
-    && Shape::fits_width(presentation.substream_group_count_minus_two, SUBSTREAM_GROUPS_BITS)
-    && Shape::fits_width(presentation.bit_rate_mode, super::constants::BIT_RATE_MODE_BITS)
-    && Shape::fits_width(presentation.target_count, TARGET_COUNT_BITS)
-    && Shape::fits_width(presentation.extended_identifier, EXTENDED_IDENTIFIER_BITS)
-    && text(
-      presentation.name.as_deref(),
-      presentation.undecoded_name.as_deref(),
-      LARGEST_NAME,
-    )
-}
-
-/// Whether a text is kept once, as text where its bytes are UTF-8 and as bytes otherwise, within `largest` bytes
-/// (`json-output.md` section 5.3).
-fn text(text: Option<&str>, bytes: Option<&[u8]>, largest: usize) -> bool {
-  match (text, bytes) {
-    (Some(_), Some(_)) => false,
-    (Some(text), None) => text.len() <= largest,
-    (None, Some(bytes)) => bytes.len() <= largest && std::str::from_utf8(bytes).is_err(),
-    (None, None) => true,
-  }
+  super::form::presentation_fits(presentation)
+    && fits_width(presentation.version, version)
+    && presentation.size.is_none_or(|size| size >= least)
 }
 
 /// The fields of `group` before its substreams, and after them (TS 103 190-2 section E.11.1): its content classifier
@@ -270,16 +230,6 @@ fn classified(content: Option<u8>, tagged: bool, read: bool) -> Vec<Field> {
   ]
 }
 
-/// Whether each field of `group` fits its syntax element, and its language tag is kept once.
-pub(super) fn group_widths(group: &Ac4SubstreamGroupValues) -> bool {
-  Shape::fits_width(group.content_classifier, CONTENT_CLASSIFIER_BITS)
-    && text(
-      group.language_tag.as_deref(),
-      group.undecoded_language_tag.as_deref(),
-      LARGEST_LANGUAGE_TAG,
-    )
-}
-
 /// The fields of `substream` of `kind`, in the order of the syntax (TS 103 190-1 section E.4b.1; TS 103 190-2 section
 /// E.11.1).
 pub(super) fn substream_fields(substream: &Ac4SubstreamValues, kind: Kind) -> Vec<Field> {
@@ -302,67 +252,10 @@ pub(super) fn substream_fields(substream: &Ac4SubstreamValues, kind: Kind) -> Ve
   fields
 }
 
-/// Whether each field of `substream` fits its syntax element, and its language tag is kept once.
-pub(super) fn substream_widths(substream: &Ac4SubstreamValues) -> bool {
-  Shape::fits_width(substream.channel_mode, CHANNEL_MODE_BITS)
-    && Shape::fits_width(substream.sampling_frequency_multiplier, MULTIPLIER_BITS)
-    && Shape::fits_width(substream.channel_groups, CHANNEL_GROUPS_BITS)
-    && Shape::fits_width(substream.content_classifier, CONTENT_CLASSIFIER_BITS)
-    && text(
-      substream.language_tag.as_deref(),
-      substream.undecoded_language_tag.as_deref(),
-      LARGEST_LANGUAGE_TAG,
-    )
-}
-
 /// The fields of `target` (TS 103 190-2 section E.12.1).
 pub(super) fn target_fields(target: &Ac4TargetValues) -> Vec<Field> {
   vec![
     Field::Required(target.decoder_compatibility.is_some()),
     Field::Required(target.device_category.is_some()),
   ]
-}
-
-/// Whether `presentation` follows the rules of its own members in a layout that its version allows: in a decoder
-/// specific information of either version.
-#[cfg(feature = "serde")]
-pub(super) fn presentation_holds(presentation: &Ac4PresentationValues) -> bool {
-  [Layout::of(presentation, true), Layout::of(presentation, false)]
-    .into_iter()
-    .any(|layout| {
-      presentation_widths(presentation, layout)
-        && ordered(&presentation_parts(presentation, layout).all()) != Shape::Invalid
-        && presentation_overrun(presentation, layout, &Records::default()) != Overrun::Invalid
-    })
-}
-
-/// Whether `group` follows the rules of its own members.
-#[cfg(feature = "serde")]
-pub(super) fn group_holds(group: &Ac4SubstreamGroupValues) -> bool {
-  let (lead, trail) = group_parts(group);
-  group_widths(group) && ordered(&[lead, trail].concat()) != Shape::Invalid
-}
-
-/// Whether `substream` follows the rules of its own members as a substream of some kind.
-#[cfg(feature = "serde")]
-pub(super) fn substream_holds(substream: &Ac4SubstreamValues) -> bool {
-  substream_widths(substream)
-    && [Kind::PartOne, Kind::Coded, Kind::Objects]
-      .into_iter()
-      .any(|kind| ordered(&substream_fields(substream, kind)) != Shape::Invalid)
-}
-
-/// Whether `target` follows the rules of its own members.
-#[cfg(feature = "serde")]
-pub(super) fn target_holds(target: &Ac4TargetValues) -> bool {
-  Shape::fits_width(
-    target.decoder_compatibility,
-    super::constants::TARGET_COMPATIBILITY_BITS,
-  ) && ordered(&target_fields(target)) != Shape::Invalid
-}
-
-/// The message of a record that breaks the rules of its own members.
-#[cfg(feature = "serde")]
-pub(super) fn form(holds: bool) -> Result<(), &'static str> {
-  holds.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
 }

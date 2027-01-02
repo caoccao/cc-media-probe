@@ -16,17 +16,21 @@
 */
 
 //! ETSI TS 102 366 annex E section E.1.2.2 and annex F section F.6.1: the substreams that syncframes or the E-AC-3
-//! specific box can give together, and the cut that each prefix allows. What a record's own members show is checked
-//! where the record is read, alone as here (`alone.rs`).
+//! specific box can give together, and the cut that each prefix allows. What a record's own members show is in
+//! `record.rs`.
 
-use super::alone::{self, Kind};
-use super::constants::{DATA_RATE_BITS, DEPENDENT, INDEPENDENT_SUBSTREAMS_BITS, PROGRAM_SUBSTREAMS};
+use super::constants::{DEPENDENT, PROGRAM_SUBSTREAMS};
+use super::form::{fits, substream_fits};
+use super::record::{self, Kind};
 use super::{EnhancedAc3SubstreamValues, EnhancedAc3Values};
 use crate::details::Shape;
+use crate::details::versions::holds_only;
 use crate::utilities::ac3::constants::{LARGEST_AC3_BSID, RESERVED_STREAM_TYPE};
 
 pub(super) fn shape(values: EnhancedAc3Values, substreams: &[EnhancedAc3SubstreamValues]) -> Shape {
-  if values.data_rate.is_some() || values.independent_substreams.is_some() {
+  if !fits(values) || !substreams.iter().all(substream_fits) {
+    Shape::Invalid
+  } else if values.data_rate.is_some() || values.independent_substreams.is_some() {
     configuration(values, substreams)
   } else {
     syncframes(substreams)
@@ -34,43 +38,40 @@ pub(super) fn shape(values: EnhancedAc3Values, substreams: &[EnhancedAc3Substrea
 }
 
 /// An unfamiliar record may have been read whole by a newer writer. Only a record
-/// ending at its version can explain a stop for an unsupported version.
-fn future(record: &EnhancedAc3SubstreamValues, sample_rate_code: Option<u8>) -> Shape {
-  let prefix = EnhancedAc3SubstreamValues {
-    sample_rate_code,
-    bit_stream_identification: record.bit_stream_identification,
-    ..EnhancedAc3SubstreamValues::default()
-  };
+/// ending at its `bsid`, which the box reads `fscod` before, can explain a stop for an
+/// unsupported version.
+fn future(record: &EnhancedAc3SubstreamValues) -> Shape {
   Shape::Future {
-    stopped: *record == prefix,
+    stopped: holds_only!(
+      record,
+      EnhancedAc3SubstreamValues,
+      [sample_rate_code, bit_stream_identification]
+    ),
   }
 }
 
 /// The box header fits exactly two bytes. Each subsequent entry starts on a byte boundary
 /// and retains at least `fscod`, even when `bsid` names a newer version (section F.6.1).
 fn configuration(values: EnhancedAc3Values, substreams: &[EnhancedAc3SubstreamValues]) -> Shape {
-  let (Some(rate), Some(last)) = (values.data_rate, values.independent_substreams) else {
+  let (Some(_), Some(last)) = (values.data_rate, values.independent_substreams) else {
     return Shape::Invalid;
   };
   let entries = usize::from(last).saturating_add(1);
-  if substreams.len() > entries
-    || !Shape::fits_width(Some(rate), DATA_RATE_BITS)
-    || !Shape::fits_width(Some(last), INDEPENDENT_SUBSTREAMS_BITS)
-  {
+  if substreams.len() > entries {
     return Shape::Invalid;
   }
   let mut result = Shape::Complete;
   for entry in substreams {
-    if entry.sample_rate_code.is_none() || alone::members(entry).syncframe {
+    if entry.sample_rate_code.is_none() || record::members(entry).syncframe {
       return Shape::Invalid;
     }
     let record = if entry.newer() {
-      if alone::stray_locations(entry) {
+      if record::stray_locations(entry) {
         return Shape::Invalid;
       }
-      future(entry, entry.sample_rate_code)
+      future(entry)
     } else {
-      alone::entry(entry)
+      record::entry(entry)
     };
     result = result.followed_by(record);
   }
@@ -91,9 +92,9 @@ fn syncframes(substreams: &[EnhancedAc3SubstreamValues]) -> Shape {
   let mut result = Shape::Empty;
   for (index, substream) in substreams.iter().enumerate() {
     let dependent = index.checked_sub(1).and_then(|before| u8::try_from(before).ok());
-    let record = match alone::kind(substream) {
-      Kind::Future if !alone::members(substream).entry => future(substream, None),
-      Kind::Syncframe if placed(substream, dependent) => alone::syncframe(substream),
+    let record = match record::kind(substream) {
+      Kind::Future if !record::members(substream).entry => future(substream),
+      Kind::Syncframe if placed(substream, dependent) => record::syncframe(substream),
       _ => return Shape::Invalid,
     };
     result = result.followed_by(record);

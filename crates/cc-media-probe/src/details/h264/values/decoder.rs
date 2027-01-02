@@ -56,5 +56,5 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) time_offset_length: Option<u8>,
   }
-  check = super::super::validation::check_decoder;
+  check = super::super::form::check_decoder;
 }

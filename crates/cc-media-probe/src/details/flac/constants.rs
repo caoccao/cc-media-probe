@@ -61,26 +61,24 @@ pub const MD5_CHECKSUM_MEMBER: &str = "md5_checksum";
 pub const CHANNEL_MASK_MEMBER: &str = "channel_mask";
 
 /// The largest FLAC-specific box flags, 24 bits (`xiph-flac-in-isobmff` 3.3.2).
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const MAXIMUM_CONFIGURATION_FLAGS: u32 = 0xff_ffff;
 /// The largest frame size, u(24).
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const MAXIMUM_FRAME_SIZE: u32 = 0xff_ffff;
 /// The largest sample rate, u(20).
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const MAXIMUM_SAMPLE_RATE: u32 = 0xf_ffff;
 /// The largest number of channels minus 1, u(3).
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const MAXIMUM_NUMBER_OF_CHANNELS_MINUS_ONE: u8 = 7;
 /// The largest bits per sample minus 1, u(5).
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const MAXIMUM_BITS_PER_SAMPLE_MINUS_ONE: u8 = 31;
 /// The largest total number of interchannel samples, u(36).
-#[cfg(feature = "serde")]
+#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
 pub const MAXIMUM_TOTAL_INTERCHANNEL_SAMPLES: u64 = 0xf_ffff_ffff;
 
-/// The message of FLAC details that no header gives: a value beyond the bits that its field codes, a field read
-/// without one that comes before it, flags beside no version 0, any field beside a version that this version does not
-/// read, or a channel mask beside a streaminfo block that was not read whole (`json-output.md` section 8).
+/// The message of FLAC details with a value beyond the bits that its field codes (`json-output.md` section 8.1).
 #[cfg(feature = "serde")]
-pub const FLAC_DETAILS_MESSAGE: &str = "FLAC details hold a field that no FLAC header gives beside the others";
+pub const FLAC_DETAILS_MESSAGE: &str = "a field of FLAC details exceeds the bits that a FLAC header codes it in";

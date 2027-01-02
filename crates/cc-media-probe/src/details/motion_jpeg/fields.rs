@@ -63,7 +63,7 @@ header_details! {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl MotionJpegDetails {
   fn shape(&self) -> crate::details::Shape {
     let components: Vec<_> = self.components().iter().map(MotionJpegComponent::values).collect();

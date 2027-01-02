@@ -29,6 +29,8 @@ use cc_media_probe::{MediaReport, Stream};
 use serde_json::{Value, json};
 
 use crate::fixtures::{report, stream, with};
+use crate::given::Verdict::{Given, Later, Malformed};
+use crate::given::{gives, gives_stream, verdict_of};
 use crate::integer_widths::wide_numbers;
 
 pub(super) fn reads(report: &Value) -> bool {
@@ -229,34 +231,35 @@ fn flac_details_agree_with_the_header_state() {
   let not_found = json!({ "state": "not_found_within_budget", "reason": truncated });
   let not_attempted = json!({ "state": "not_attempted" });
   let pending = json!({ "state": "identified", "identification": "pending_parser" });
-  // The review's case: version 0, its flags and a streaminfo field beside an unsupported version.
+  // The review's case: version 0, its flags and a streaminfo field beside an unsupported version, which the reader
+  // takes of a release that stopped at a version that this one reads (the review of plan revision 362).
   let decoded = json!({ "configuration_version": 0, "configuration_flags": 0, "minimum_block_size": 4096 });
-  assert!(!reads_stream(&flac(&unsupported, &decoded)));
+  assert!(!gives_stream(&flac(&unsupported, &decoded)));
   // Without a field, the details can be those of a header of another form, which a later version reads.
   let cases = [
-    (&parsed, &whole, true),
-    (&parsed, &cut, false),
-    (&parsed, &none, true),
-    (&unsupported, &other_version, true),
-    (&unsupported, &none, true),
-    (&unsupported, &cut, false),
-    (&unsupported, &version_zero, false),
-    (&unsupported, &flags_after, false),
-    (&partially, &cut, true),
-    (&partially, &none, true),
-    (&partially, &other_version, true),
-    (&malformed, &cut, true),
-    (&malformed, &none, true),
-    (&malformed, &other_version, true),
-    (&not_found, &none, true),
-    (&not_found, &cut, false),
-    (&not_found, &other_version, false),
-    (&not_attempted, &none, true),
-    (&not_attempted, &cut, false),
-    (&pending, &cut, false),
+    (&parsed, &whole, Given),
+    (&parsed, &cut, Later),
+    (&parsed, &none, Given),
+    (&unsupported, &other_version, Given),
+    (&unsupported, &none, Given),
+    (&unsupported, &cut, Later),
+    (&unsupported, &version_zero, Later),
+    (&unsupported, &flags_after, Later),
+    (&partially, &cut, Given),
+    (&partially, &none, Given),
+    (&partially, &other_version, Given),
+    (&malformed, &cut, Given),
+    (&malformed, &none, Given),
+    (&malformed, &other_version, Given),
+    (&not_found, &none, Given),
+    (&not_found, &cut, Malformed),
+    (&not_found, &other_version, Malformed),
+    (&not_attempted, &none, Given),
+    (&not_attempted, &cut, Malformed),
+    (&pending, &cut, Malformed),
   ];
   for (status, members, expected) in cases {
-    assert_eq!(reads_stream(&flac(status, members)), expected, "{status} {members}");
+    assert_eq!(verdict_of(&flac(status, members)), expected, "{status} {members}");
   }
   // A state or an identification of a newer version is not checked.
   let newer = json!({ "state": "decoded" });
@@ -325,10 +328,10 @@ fn a_newer_writer_reports_the_fields_of_a_configuration_version_that_it_reads() 
   // Each field keeps its form beside another version, so a sample rate beyond its 20 bits is refused.
   let beyond = json!({ "configuration_version": 1, "sample_rate": 1_048_576 });
   assert!(!reads(&newer_report(&json!({ "state": "parsed" }), &beyond)));
-  // A writer of version 1.1 that reports `unsupported_version` stopped after the version byte, which that reader
-  // still checks: the version alone, other than 0.
+  // This version stops after the version byte where it reports `unsupported_version`, and keeps that alone, other than
+  // 0. The reader takes the rest, since another version stops elsewhere (the review of plan revision 362).
   let unsupported = json!({ "state": "identified", "identification": "unsupported_version" });
-  assert!(reads(&newer_report(
+  assert!(gives(&newer_report(
     &unsupported,
     &json!({ "configuration_version": 2 })
   )));
@@ -338,7 +341,7 @@ fn a_newer_writer_reports_the_fields_of_a_configuration_version_that_it_reads() 
     json!({ "configuration_version": 0 }),
     fields,
   ] {
-    assert!(!reads(&newer_report(&unsupported, &members)), "{members}");
+    assert!(!gives(&newer_report(&unsupported, &members)), "{members}");
   }
 }
 
@@ -387,11 +390,11 @@ fn the_audio_header_kinds_follow_their_versions_and_their_streams() {
     ),
   ] {
     assert!(reads_stream(&codec_header(kind, &cut, &prefix)));
-    assert!(!reads_stream(&codec_header(kind, &parsed, &prefix)));
-    assert!(!reads_stream(&codec_header(kind, &unsupported, &prefix)));
+    assert!(!gives_stream(&codec_header(kind, &parsed, &prefix)));
+    assert!(!gives_stream(&codec_header(kind, &unsupported, &prefix)));
     assert!(reads_stream(&codec_header(kind, &unsupported, &future)));
     let extended = with(future, extra, json!(7));
-    assert!(!reads_stream(&codec_header(kind, &unsupported, &extended)));
+    assert!(!gives_stream(&codec_header(kind, &unsupported, &extended)));
     let mut later = codec_header(kind, &parsed, &extended);
     let read = serde_json::from_value::<Stream>(later.clone()).unwrap();
     assert_eq!(
@@ -412,26 +415,23 @@ fn audio_details_check_table_lengths_field_widths_and_alternative_forms() {
     "demixing_matrix_rows": 4, "demixing_matrix_columns": 2
   });
   assert!(reads_stream(&codec_header("opus", &parsed, &opus)));
-  for (name, value) in [
-    ("configuration_version", json!(0)),
-    ("demixing_matrix_columns", json!(1)),
-    ("demixing_matrix_rows", json!(3)),
-    ("channel_mapping", json!("00010203")),
-    ("channel_mapping_family", json!(1)),
-    ("output_gain", json!(32768)),
+  for (name, value, refused) in [
+    ("configuration_version", json!(0), Later),
+    ("demixing_matrix_columns", json!(1), Later),
+    ("demixing_matrix_rows", json!(3), Later),
+    ("channel_mapping", json!("00010203"), Later),
+    ("channel_mapping_family", json!(1), Later),
+    ("output_gain", json!(32768), Malformed),
   ] {
-    assert!(!reads_stream(&codec_header(
-      "opus",
-      &parsed,
-      &with(opus.clone(), name, value)
-    )));
+    let stream = codec_header("opus", &parsed, &with(opus.clone(), name, value));
+    assert_eq!(verdict_of(&stream), refused, "{name}");
   }
   let future = with(opus.clone(), "channel_mapping_family", json!(240));
   assert!(reads_stream(&codec_header("opus", &parsed, &future)));
   let invalid = with(future.clone(), "demixing_matrix_columns", json!(3));
-  assert!(!reads_stream(&codec_header("opus", &parsed, &invalid)));
+  assert!(!gives_stream(&codec_header("opus", &parsed, &invalid)));
   let mixed = with(future.clone(), "channel_mapping", json!("00010001"));
-  assert!(!reads_stream(&codec_header("opus", &parsed, &mixed)));
+  assert!(!gives_stream(&codec_header("opus", &parsed, &mixed)));
   let mut prefix = future;
   for key in ["demixing_matrix_rows", "demixing_matrix_columns"] {
     prefix.as_object_mut().unwrap().remove(key);
@@ -442,7 +442,7 @@ fn audio_details_check_table_lengths_field_widths_and_alternative_forms() {
   assert!(!reads_stream(&codec_header("opus", &parsed, &wide)));
   for (table, valid) in [("00010001", true), ("00", false)] {
     let fields = with(prefix.clone(), "channel_mapping", json!(table));
-    assert_eq!(reads_stream(&codec_header("opus", &parsed, &fields)), valid);
+    assert_eq!(gives_stream(&codec_header("opus", &parsed, &fields)), valid);
   }
   for key in ["stream_count", "coupled_count"] {
     prefix.as_object_mut().unwrap().remove(key);
@@ -463,14 +463,14 @@ fn audio_details_check_table_lengths_field_widths_and_alternative_forms() {
     ("data_format", json!("6970636d")),
     ("sound_version", json!(0)),
   ] {
-    assert!(!reads_stream(&codec_header(
+    assert!(!gives_stream(&codec_header(
       "pcm",
       &parsed,
       &with(wave.clone(), name, value)
     )));
   }
   let cut = json!({ "state": "partially_parsed_for_lack_of_bytes", "reason": { "kind": "truncated_input" } });
-  assert!(!reads_stream(&codec_header(
+  assert!(!gives_stream(&codec_header(
     "vorbis",
     &cut,
     &json!({"version": 0, "audio_sample_rate": 48000})

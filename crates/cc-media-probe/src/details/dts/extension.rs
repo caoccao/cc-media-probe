@@ -21,13 +21,14 @@
 //! bits, so a place that they would make the header overrun is not known (the reviews of plan Phase 4, task 5, part
 //! 5c).
 
-use super::alone;
 use super::constants::{ACTIVE_ASSET_MASK_BITS, ASSET_COUNT_PLACE, CHECK_BYTES, CORE_INDICES_BITS};
 use super::least::{Least, assets_least, descriptor_bytes, descriptor_stop, mixing_least, presentations_least};
+use super::record;
 use super::validation::size_widths;
 use super::{DtsAssetValues, DtsPresentationValues, DtsValues};
 use crate::details::Shape;
 use crate::details::ordered::{self, Field};
+use crate::details::widths::fits_width;
 
 /// The fields after the frame duration, in the order that the header reads them: the counts, each presentation's
 /// masks, the mixing flag, each asset's size, each asset's descriptor, then each presentation's flag of a
@@ -63,10 +64,10 @@ pub(super) fn rest(
     || assets.len() > asset_count
     || presentations
       .iter()
-      .any(|presentation| !Shape::fits_width(presentation.active_substream_mask, index.saturating_add(1)))
+      .any(|presentation| !fits_width(presentation.active_substream_mask, index.saturating_add(1)))
     || assets
       .iter()
-      .any(|asset| !Shape::fits_width(asset.data_size_minus_one, size_bits))
+      .any(|asset| !fits_width(asset.data_size_minus_one, size_bits))
   {
     return Shape::Invalid;
   }
@@ -84,26 +85,26 @@ pub(super) fn rest(
   fields.extend(
     presentations
       .iter()
-      .map(|presentation| alone::presentation_mask(presentation, statics)),
+      .map(|presentation| record::presentation_mask(presentation, statics)),
   );
   fields.extend(
     presentations
       .iter()
-      .map(|presentation| alone::presentation_assets(presentation, statics)),
+      .map(|presentation| record::presentation_assets(presentation, statics)),
   );
   let mixing = fields.len();
   fields.push(Field::when(statics, values.mixing_metadata_enabled.is_some()));
   let sizes = fields.len();
-  fields.extend(assets.iter().map(alone::asset_size));
+  fields.extend(assets.iter().map(record::asset_size));
   let mut descriptors = Vec::with_capacity(assets.len());
   for asset in &assets {
     descriptors.push(fields.len());
-    fields.extend(alone::asset_descriptor(asset, statics));
+    fields.extend(record::asset_descriptor(asset, statics));
   }
   let flags = fields.len();
-  fields.extend(presentations.iter().map(alone::presentation_flag));
+  fields.extend(presentations.iter().map(record::presentation_flag));
   for presentation in &presentations {
-    fields.extend(alone::presentation_indices(presentation));
+    fields.extend(record::presentation_indices(presentation));
   }
   let shape = ordered::ordered(&fields);
   let header = Header {

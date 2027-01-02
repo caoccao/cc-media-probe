@@ -27,4 +27,4 @@ mod constants;
 mod origins;
 
 pub use consistent::Consistent;
-pub(crate) use constants::{ACCOUNT_MESSAGE, DEFAULT_MESSAGE, EVIDENCE_MESSAGE};
+pub(crate) use constants::{ACCOUNT_MESSAGE, DEFAULT_MESSAGE, EVIDENCE_MESSAGE, HEADER_STATE_MESSAGE, LAYOUT_MESSAGE};

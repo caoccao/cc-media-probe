@@ -106,9 +106,17 @@ header_details! {
     /// The stored CRC before the first block, without checksum verification.
     crc_check: u16,
   }
+  fits = AacDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl AacDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl AacDetails {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(&self.kept.values)

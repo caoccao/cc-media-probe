@@ -113,14 +113,24 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) presentation_delay_reserved: Option<u8>,
   }
-  check = super::validation::check_configuration;
+  check = Av1CodecConfigurationValues::check_form;
 }
 
 impl Av1OperatingPointValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details (`json-output.md` sections 2
-  /// and 8.8).
+  /// Whether each field fits its syntax element, in the record alone as inside its details (`json-output.md` sections 2
+  /// and 8.9).
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::validation::check_operating_point(self)
+    let fits = super::form::operating_point_fits(self);
+    fits.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
+  }
+}
+
+impl Av1CodecConfigurationValues {
+  /// Whether each field fits its syntax element, in the record alone as inside its details.
+  #[cfg(feature = "serde")]
+  fn check_form(&self) -> Result<(), &'static str> {
+    let fits = super::form::configuration_fits(self);
+    fits.then_some(()).ok_or(super::constants::RECORD_MESSAGE)
   }
 }

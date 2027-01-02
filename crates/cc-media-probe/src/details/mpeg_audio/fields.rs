@@ -74,9 +74,17 @@ header_details! {
     /// The calculated frame length in bytes, including any padding.
     frame_length: u32,
   }
+  fits = MpegAudioDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl MpegAudioDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl MpegAudioDetails {
   fn shape(&self) -> crate::details::Shape {
     super::validation::shape(&self.kept.values)

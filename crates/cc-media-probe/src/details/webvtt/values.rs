@@ -47,9 +47,10 @@ form_record! {
 }
 
 impl WebVttRegionValues {
-  /// Whether the record follows the rules of its own members, alone as inside its details.
+  /// Whether each setting has a value that it can have, in the record alone as inside its details.
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
-    super::validation::region(self).alone(super::constants::REGION_MESSAGE)
+    let fits = super::form::region_fits(self);
+    fits.then_some(()).ok_or(super::constants::REGION_MESSAGE)
   }
 }

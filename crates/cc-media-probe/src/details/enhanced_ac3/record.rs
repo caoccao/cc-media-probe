@@ -15,9 +15,9 @@
 * limitations under the License.
 */
 
-//! ETSI TS 102 366 annex E section E.1.2.2 and annex F section F.6.1: the rules that a substream record's own members
-//! follow, which hold alone as inside its details (`json-output.md` section 2, "Alone or nested"), as the review of
-//! revision 180 asked. A record is a syncframe's header or an entry of the E-AC-3 specific box, never both.
+//! ETSI TS 102 366 annex E section E.1.2.2 and annex F section F.6.1: the fields that the parser of this version gives
+//! a substream record together (consistency check, section 8). A record is a syncframe's header or an entry of the
+//! E-AC-3 specific box, never both.
 
 use super::EnhancedAc3SubstreamValues;
 use super::constants::{
@@ -93,43 +93,6 @@ pub(super) fn kind(substream: &EnhancedAc3SubstreamValues) -> Kind {
     (false, false) if substream.sample_rate_code.is_some() => Kind::Entry,
     (false, false) => Kind::Invalid,
   }
-}
-
-/// Whether `substream` follows the rules of its own members: each fits its width, and they make a syncframe's header
-/// or an entry of the box, in order.
-#[cfg(feature = "serde")]
-pub(super) fn holds(substream: &EnhancedAc3SubstreamValues) -> bool {
-  fits_widths(substream)
-    && match kind(substream) {
-      Kind::Entry => entry(substream) != Shape::Invalid,
-      Kind::Syncframe => syncframe(substream) != Shape::Invalid,
-      Kind::Future => true,
-      Kind::Invalid => false,
-    }
-}
-
-/// Whether each field of `substream` fits its syntax element.
-#[cfg(feature = "serde")]
-fn fits_widths(substream: &EnhancedAc3SubstreamValues) -> bool {
-  use super::constants::{BLOCK_COUNT_CODE_BITS, CHANNEL_MAP_BITS};
-  use crate::utilities::ac3::constants::{AC3_CODE_BITS, ENHANCED_SIZE_BITS, STREAM_TYPE_BITS, SUBSTREAM_BITS};
-
-  Shape::fits_width(substream.stream_type, STREAM_TYPE_BITS)
-    && Shape::fits_width(substream.substream_identifier, SUBSTREAM_BITS)
-    && Shape::fits_width(substream.frame_size, ENHANCED_SIZE_BITS)
-    && Shape::fits_width(substream.frame_size_code, AC3_CODE_BITS)
-    && Shape::fits_width(substream.sample_rate_code, AC3_RATE_BITS)
-    && Shape::fits_width(substream.block_count_code, BLOCK_COUNT_CODE_BITS)
-    && Shape::fits_width(substream.audio_coding_mode, AUDIO_CODING_MODE_BITS)
-    && Shape::fits_width(substream.bit_stream_identification, AC3_BSID_BITS)
-    && Shape::fits_width(substream.dialogue_normalization, DIALOGUE_NORMALIZATION_BITS)
-    && Shape::fits_width(substream.second_dialogue_normalization, DIALOGUE_NORMALIZATION_BITS)
-    && Shape::fits_width(substream.channel_map, CHANNEL_MAP_BITS)
-    && Shape::fits_width(substream.bit_stream_mode, BIT_STREAM_MODE_BITS)
-    && Shape::fits_width(substream.dependent_substreams, DEPENDENT_SUBSTREAMS_BITS)
-    && Shape::fits_width(substream.channel_locations, CHANNEL_LOCATIONS_BITS)
-    && Shape::fits_width(substream.first_reserved, ENTRY_RESERVED_BITS)
-    && Shape::fits_width(substream.second_reserved, DEPENDENT_RESERVED_BITS)
 }
 
 /// The fields of one byte-aligned box entry (section F.6.1). With no dependents the reserved

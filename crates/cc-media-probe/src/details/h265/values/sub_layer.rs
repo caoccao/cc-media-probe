@@ -46,5 +46,5 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) coded_picture_buffer_count_minus_one: Option<u32>,
   }
-  check = super::super::validation::check_sub_layer;
+  check = super::super::form::check_sub_layer;
 }

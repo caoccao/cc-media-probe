@@ -28,19 +28,11 @@ use super::constants::{
 };
 use crate::details::Shape;
 use crate::details::VpCodecConfigurationDetails;
-use crate::details::vp_codec_configuration::validation::shape as box_shape;
+use crate::details::vp_codec_configuration::validation::before_frame;
 
 /// The shape of a VP9 header's fields, those of its frame beside those of its `vpcC` box.
 pub(super) fn shape(values: &Vp9Values, configuration: Option<&VpCodecConfigurationDetails>) -> Shape {
-  if !Shape::fits_width(values.profile, PROFILE_BITS)
-    || !Shape::fits_width(values.frame_type, 1)
-    || !Shape::fits_width(values.reset_frame_context, RESET_FRAME_CONTEXT_BITS)
-    || !Shape::fits_width(values.color_space, COLOR_SPACE_BITS)
-  {
-    return Shape::Invalid;
-  }
-  let configuration = VpCodecConfigurationDetails::values_of(configuration);
-  configuration.map_or(Shape::Empty, box_shape).followed_by(frame(values))
+  before_frame(super::form::fits(values), configuration, frame(values))
 }
 
 /// The shape of the frame's fields.

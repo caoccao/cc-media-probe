@@ -17,7 +17,7 @@
 
 //! The stored fields of FFV1's parameters (RFC 9043, sections 4.2 to 4.4). Each decoded field survives truncation.
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 use crate::details::Shape;
 use crate::details::header::header_details;
 
@@ -75,7 +75,7 @@ header_details! {
   }
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl Ffv1Details {
   fn shape(&self) -> Shape {
     #[cfg(feature = "serde")]
@@ -84,17 +84,16 @@ impl Ffv1Details {
     }
     super::validation::shape(&self.kept.values)
   }
-
-  /// Whether a chroma subsampling factor lies beyond the exact range, kept exactly or not, so that the stream's chroma
-  /// format is absent (R24).
-  #[cfg(feature = "serde")]
-  pub(crate) fn withholds_chroma_format(&self) -> bool {
-    super::subsampling::withholds_chroma_format(&self.kept.values)
-  }
 }
 
 #[cfg(all(feature = "serde", cc_media_probe_repository))]
 impl Ffv1Details {
+  /// Whether a chroma subsampling factor lies beyond the exact range, kept exactly or not, so that this version leaves
+  /// the stream's chroma format absent (R24).
+  pub(crate) fn withholds_chroma_format(&self) -> bool {
+    super::subsampling::withholds_chroma_format(&self.kept.values)
+  }
+
   /// Only intact parameters can supply normalized fields (JSON guide section 8.10).
   pub(crate) fn parameters(&self) -> &Ffv1Values {
     &self.kept.values

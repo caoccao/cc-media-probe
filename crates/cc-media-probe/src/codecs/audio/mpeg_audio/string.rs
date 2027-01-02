@@ -19,7 +19,7 @@
 
 use super::constants::{CONFIGURATION, INDICATIONS, MPEG4_AUDIO};
 use crate::Codec;
-use crate::details::audio_specific_configuration::valid_object;
+use crate::details::audio_specific_configuration::form::valid_object;
 use crate::registry::{Found, Support};
 use crate::utilities::decimal;
 

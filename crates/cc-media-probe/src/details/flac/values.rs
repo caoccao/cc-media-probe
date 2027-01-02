@@ -19,6 +19,8 @@
 //! and `FlacDetails` gives.
 
 use super::constants::MD5_CHECKSUM_LENGTH;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+use crate::details::versions::holds_only;
 
 /// The fields of a FLAC codec header as read: those of the FLAC-specific box (`xiph-flac-in-isobmff` 3.3.2), of the
 /// streaminfo metadata block, in its order (RFC 9639 section 8.2, table 3), and the channel mask of the Vorbis
@@ -54,15 +56,12 @@ pub(crate) struct FlacValues {
 impl FlacValues {
   /// Whether the values hold a version other than 0 and no other field: all that a reader without support for that
   /// version reads of the FLAC-specific box, since it "shall not read the fields after this" (`xiph-flac-in-isobmff`
-  /// 3.3.2), and so all that an unsupported version stands beside. The reading of a stream's details asks it, as the
+  /// 3.3.2), and so all that this version keeps beside an unsupported version. The consistency check asks it, as the
   /// second review of plan Phase 4, task 1, did, and so does the FLAC codec's fuzz target in every build, as the
   /// review of revision 164 of that task asked.
-  #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+  #[cfg(any(fuzzing, cc_media_probe_repository))]
   pub(crate) fn another_version_alone(&self) -> bool {
-    let version_alone = FlacValues {
-      configuration_version: self.configuration_version,
-      ..FlacValues::default()
-    };
-    self.configuration_version.is_some_and(|version| version != 0) && *self == version_alone
+    self.configuration_version.is_some_and(|version| version != 0)
+      && holds_only!(self, FlacValues, [configuration_version])
   }
 }

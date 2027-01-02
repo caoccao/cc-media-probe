@@ -18,7 +18,7 @@
 //! 5.5 and 6.4), along the branch of the syntax that its values take, each with its width in bits and whether it was
 //! read. A value not yet read takes the branch of the fewest bits, so that the fields after the last one read give the
 //! fewest bits that the rest of the header can take, which a stated size must hold (plan section 7.4, "Malformed"),
-//! and the rules of the details check the fields read in their order (`json-output.md` section 8.9). One walk gives
+//! and the rules of the details check the fields read in their order (consistency check, section 8.9). One walk gives
 //! both, so that the reader and the rules follow one syntax (R36). A walk can count only the first fields read, the
 //! later ones taken as not yet read, which gives the bits that the reader saw at each field it read.
 

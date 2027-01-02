@@ -39,5 +39,5 @@ form_record! {
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub(crate) picture_height_in_luma_samples: Option<u32>,
   }
-  check = super::super::validation::check_picture;
+  check = super::super::form::check_picture;
 }

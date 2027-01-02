@@ -18,6 +18,7 @@
 //! Apple Lossless Magic Cookie Description, Compatibility.
 
 /// Channel Layout Info, channelLayoutInfoSize.
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) const LAYOUT_SIZE: u16 = 24;
 /// The largest flag word after the version byte of a full box (ISO/IEC 14496-12 section 4.2).
 pub(super) const MAXIMUM_FLAGS: u32 = 0xff_ffff;

@@ -84,9 +84,17 @@ header_details! {
     /// `16ch_dynamic_object_count`, as stored: one less than the dynamic objects of the 16-channel presentation.
     sixteen_channel_dynamic_object_count_minus_one: u8,
   }
+  fits = TrueHdDetails::fits;
 }
 
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(feature = "serde")]
+impl TrueHdDetails {
+  fn fits(&self) -> bool {
+    super::form::fits(&self.kept.values)
+  }
+}
+
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 impl TrueHdDetails {
   /// Only the stored channel meaning can supply a kind. Warning delivery is independent.
   #[cfg(all(feature = "serde", cc_media_probe_repository))]

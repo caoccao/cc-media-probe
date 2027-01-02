@@ -23,9 +23,10 @@
 //! specification is read whole, no more of them than the count. A marker reserved for JPEG extensions ends the fields
 //! at itself, of a version that this version does not read.
 
-use super::constants::{EXTENSION, EXTENSIONS, FRAME_MARKERS, HIERARCHICAL_PROGRESSION, SAMPLING_FACTOR_BITS};
+use super::constants::{EXTENSION, EXTENSIONS, FRAME_MARKERS, HIERARCHICAL_PROGRESSION};
 use super::{MotionJpegComponentValues, MotionJpegValues};
 use crate::details::Shape;
+use crate::details::versions::holds_only;
 
 /// The shape of a JPEG frame header's fields with its component specifications.
 pub(super) fn shape(values: &MotionJpegValues, components: &[MotionJpegComponentValues]) -> Shape {
@@ -50,9 +51,13 @@ pub(super) fn shape(values: &MotionJpegValues, components: &[MotionJpegComponent
     return Shape::Invalid;
   }
   match values.frame_marker {
-    Some(marker) if marker == EXTENSION || EXTENSIONS.contains(&marker) => {
+    Some(marker) if is_reserved(marker) => {
       return Shape::Future {
-        stopped: values.sample_precision.is_none(),
+        stopped: holds_only!(
+          values,
+          MotionJpegValues,
+          [interchange_format_version, field_polarity, frame_marker]
+        ),
       };
     }
     Some(marker) if marker != HIERARCHICAL_PROGRESSION && !FRAME_MARKERS.contains(&marker) => return Shape::Invalid,
@@ -67,19 +72,21 @@ pub(super) fn shape(values: &MotionJpegValues, components: &[MotionJpegComponent
 }
 
 /// The shape of one component specification: its four fields together, each sampling factor within its bits.
-pub(super) fn component(values: &MotionJpegComponentValues) -> Shape {
+fn component(values: &MotionJpegComponentValues) -> Shape {
   let present = [
     values.identifier.is_some(),
     values.horizontal_sampling_factor.is_some(),
     values.vertical_sampling_factor.is_some(),
     values.quantization_table_selector.is_some(),
   ];
-  if present.contains(&false)
-    || !Shape::fits_width(values.horizontal_sampling_factor, SAMPLING_FACTOR_BITS)
-    || !Shape::fits_width(values.vertical_sampling_factor, SAMPLING_FACTOR_BITS)
-  {
+  if present.contains(&false) || !super::form::component_fits(values) {
     Shape::Invalid
   } else {
     Shape::Complete
   }
+}
+
+/// Whether `marker` is one that JPEG reserves for its extensions (section B.1.1.3).
+fn is_reserved(marker: u8) -> bool {
+  marker == EXTENSION || EXTENSIONS.contains(&marker)
 }

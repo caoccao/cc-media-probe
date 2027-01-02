@@ -19,6 +19,8 @@
 //! Composition Segment").
 
 mod fields;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
+mod validation;
 
 pub use fields::PgsDetails;
 #[cfg(any(fuzzing, cc_media_probe_repository))]

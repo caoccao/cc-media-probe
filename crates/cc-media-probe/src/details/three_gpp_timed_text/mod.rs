@@ -21,11 +21,13 @@ pub(crate) mod constants;
 mod fields;
 mod font;
 #[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+pub(crate) mod form;
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) mod validation;
 mod values;
 
 pub use fields::ThreeGppTimedTextDetails;
-#[cfg(any(feature = "serde", fuzzing, cc_media_probe_repository))]
+#[cfg(any(fuzzing, cc_media_probe_repository))]
 pub(crate) use fields::ThreeGppTimedTextValues;
 pub use font::ThreeGppTimedTextFont;
 pub(crate) use values::ThreeGppTimedTextFontValues;
