@@ -28,6 +28,7 @@ use cc_media_probe::{Format, StreamKind};
 use serde_json::{Value, json};
 
 use crate::fixtures::{error_record, with, without};
+use crate::given::gives_a;
 
 fn protection(has: bool, count: Option<u64>, entries: Value, declarations: Value) -> Value {
   let mut protection = json!({ "fully_examined": false, "has_sample_descriptions": has });
@@ -138,9 +139,11 @@ fn a_next_encoding_is_there_or_not_or_unknown() {
 
 /// The orders of the encodings of a track are unique and a reader goes from the highest to the lowest, so each encoding
 /// is the next one of one other at the most, and one alone has none (the review of plan revision 318). One whose settings
-/// another one protects has no algorithm that a probe can read, so it declares nothing (that of revision 319).
+/// another one protects has no algorithm that a probe can read, so it declares nothing (that of revision 319). That holds
+/// of this version and not of a damaged file, which can repeat an order, so the reader takes each of these protections
+/// (the gate review of revision 366).
 #[test]
-fn no_two_declarations_have_one_next_encoding() {
+fn no_probe_gives_two_declarations_one_next_encoding() {
   let next = |scheme: &str, flag: Option<bool>, order: Option<u64>| {
     let namespace = "matroska_content_encryption_algorithm";
     let mut own = json!({ "scope": "encoding_settings", "scheme": { "namespace": namespace, "value": scheme } });
@@ -152,41 +155,50 @@ fn no_two_declarations_have_one_next_encoding() {
     }
     own
   };
-  let read = |declarations: Value| {
+  let gives = |declarations: Value| {
     let mut own = protection(false, None, json!([]), declarations);
     own["fully_examined"] = json!(true);
-    serde_json::from_value::<Protection>(own).is_ok()
+    let read = serde_json::from_value::<Protection>(own.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&read).unwrap(), own);
+    gives_a::<Protection>(&own)
   };
-  let own = |scheme| next(scheme, Some(true), Some(1));
-  assert!(read(json!([own("5")])));
-  assert!(!read(json!([own("5"), own("3")])));
-  assert!(!read(json!([own("5"), own("5")])));
-  let ahead_of = |order: u64| next("3", Some(true), Some(order));
+  let ahead_of = |scheme: &str, order: u64| next(scheme, Some(true), Some(order));
+  let own = |scheme| ahead_of(scheme, 1);
+  assert!(gives(json!([own("5")])));
+  assert!(!gives(json!([own("5"), own("3")])));
+  assert!(!gives(json!([own("5"), own("5")])));
   for (other, is_apart) in [(0, false), (2, false), (3, true), (4, true)] {
-    assert_eq!(read(json!([own("5"), ahead_of(other)])), is_apart, "{other}");
-    assert_eq!(read(json!([ahead_of(other), own("5")])), is_apart, "{other}");
+    assert_eq!(gives(json!([own("5"), ahead_of("3", other)])), is_apart, "{other}");
+    assert_eq!(gives(json!([ahead_of("3", other), own("5")])), is_apart, "{other}");
   }
   // The lowest one stands below what the others are ahead of.
-  let lowest = || next("5", Some(false), None);
-  assert!(read(json!([own("5"), ahead_of(3), lowest()])));
-  assert!(!read(json!([ahead_of(0), lowest()])));
-  assert!(read(json!([ahead_of(0)])));
-  assert!(!read(json!([
-    next("5", Some(false), None),
-    next("3", Some(false), None)
-  ])));
-  // Encodings that were not read whole tell neither of the lowest.
-  assert!(!read(json!([next("5", Some(false), None), next("3", None, None)])));
-  assert!(read(json!([own("5"), next("3", None, None), next("5", None, None)])));
+  let lowest = |scheme| next(scheme, Some(false), None);
+  assert!(gives(json!([own("5"), ahead_of("3", 3), lowest("5")])));
+  assert!(!gives(json!([ahead_of("3", 0), lowest("5")])));
+  assert!(gives(json!([ahead_of("3", 0)])));
+  assert!(!gives(json!([lowest("5"), lowest("3")])));
+  // Encodings that were not read whole, or that repeat an order, tell neither of the lowest.
+  let unknown = |scheme| next(scheme, None, None);
+  assert!(!gives(json!([lowest("5"), unknown("3")])));
+  assert!(gives(json!([own("5"), unknown("3"), unknown("5")])));
+  assert!(gives(json!([unknown("5"), unknown("5")])));
+  // No order is above the largest one.
+  let largest = |order: u64| {
+    let mut own = next("5", Some(true), None);
+    own["encoding_order_exact"] = json!(order.to_string());
+    json!([own])
+  };
+  assert!(gives(largest(u64::MAX - 1)));
+  assert!(!gives(largest(u64::MAX)));
 }
 
-/// `ContentEncodingOrder` is any unsigned integer of 8 bytes (RFC 9559 section 5.1.4.1.31.2). The next encoding has an
-/// order below that of the one which covers its settings, so all but the largest can be its own (the review of plan
-/// revision 317). Each stands in the form once.
+/// `ContentEncodingOrder` is any unsigned integer of 8 bytes (RFC 9559 section 5.1.4.1.31.2), and each stands in the
+/// form once. That no order is above the largest one is for the consistency check (the gate review of plan revision
+/// 366).
 #[test]
 fn an_order_beyond_the_exact_range_has_its_twin() {
   let largest = (1_u64 << 53) - 1;
-  for order in [0, 1, largest, largest + 1, u64::MAX - 1] {
+  for order in [0, 1, largest, largest + 1, u64::MAX - 1, u64::MAX] {
     let (member, value) = if order > largest {
       ("encoding_order_exact", json!(order.to_string()))
     } else {
@@ -202,7 +214,6 @@ fn an_order_beyond_the_exact_range_has_its_twin() {
     (Some(json!("9007199254740992")), None),
     (None, Some("9007199254740991")),
     (None, Some("09007199254740992")),
-    (None, Some("18446744073709551615")),
     (None, Some("18446744073709551616")),
     (Some(json!(1)), Some("9007199254740992")),
   ] {

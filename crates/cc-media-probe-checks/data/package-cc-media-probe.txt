@@ -1234,6 +1234,7 @@ src/model/mod.rs
 src/model/programs/constants.rs
 src/model/programs/mod.rs
 src/model/programs/program.rs
+src/model/protection/consistency.rs
 src/model/protection/constants.rs
 src/model/protection/declaration.rs
 src/model/protection/mod.rs

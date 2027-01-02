@@ -19,7 +19,7 @@
 
 use crate::details::{CodecDetails, ElementVersionNote, FormatDetails, MatroskaDetails, MatroskaTrackDetails};
 use crate::error::ErrorRecord;
-use crate::model::{AudioInformation, VideoInformation};
+use crate::model::{AudioInformation, Protection, VideoInformation};
 use crate::{MediaReport, Stream};
 
 /// A record that a probe of this version can be asked about.
@@ -47,6 +47,7 @@ consistent! {
   MediaReport => MediaReport::check_consistency,
   ErrorRecord => ErrorRecord::check_consistency,
   Stream => Stream::check_consistency,
+  Protection => Protection::check_consistency,
   VideoInformation => VideoInformation::check_origins,
   AudioInformation => AudioInformation::check_origins,
   CodecDetails => CodecDetails::check_alone,

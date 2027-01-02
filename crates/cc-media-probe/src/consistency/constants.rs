@@ -27,5 +27,8 @@ pub const EVIDENCE_MESSAGE: &str = "the retained codec header does not give a va
 pub const LAYOUT_MESSAGE: &str = "no codec header gives this version these fields together";
 /// The message of codec details that the parser of this version never gives beside the header state.
 pub const HEADER_STATE_MESSAGE: &str = "no codec header of this state gives this version these fields";
+/// The message of declarations whose next encodings no track has at one time, where the orders of its encodings are
+/// unique.
+pub const NEXT_ENCODINGS_MESSAGE: &str = "no track has the next encodings that these declarations name";
 /// The message of a value whose provenance this version never gives it.
 pub const ORIGIN_MESSAGE: &str = "this version never takes the field from this source";

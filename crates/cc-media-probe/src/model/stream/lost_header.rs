@@ -97,8 +97,9 @@ impl Stream {
 
   /// Checks that this version takes each value of the stream from the source that the stream names: an origin that the
   /// field has here, a codec that gives the exact value, and a retained header that gives the normalized one, whose
-  /// fields the parser of this version gives together. A later version can read a value from a source that this one
-  /// does not, and more of a header, so the reader asks none of it (JSON guide section 9).
+  /// fields the parser of this version gives together. The next encodings of its declarations are those of one track. A
+  /// later version can read a value from a source that this one does not, and more of a header, so the reader asks none
+  /// of it (JSON guide section 9).
   #[cfg(cc_media_probe_repository)]
   pub(crate) fn check_consistency(&self) -> Result<(), &'static str> {
     self.video().map_or(Ok(()), VideoInformation::check_origins)?;
@@ -108,6 +109,9 @@ impl Stream {
     self
       .codec_details()
       .map_or(Ok(()), |details| self.check_details(details))?;
+    self
+      .protection()
+      .map_or(Ok(()), crate::model::Protection::check_consistency)?;
     let may_be_parsed = self.header_status().is_parsed() || self.is_of_a_newer_state();
     if !self.has_media_bitstream_fields() || self.codec_fields_fit(may_be_parsed) {
       Ok(())

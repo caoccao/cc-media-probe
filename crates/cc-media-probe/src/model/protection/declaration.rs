@@ -74,16 +74,16 @@ impl ProtectionDeclaration {
   }
 
   /// Whether the track has a next encoding, whose settings the declaration protects, for the scope
-  /// `EncodingSettings`; absent when the probe established neither, since the encodings were not read whole.
+  /// `EncodingSettings`; absent when the probe established neither, since the encodings were not read whole, two of
+  /// them have one order, or the length of an order is one that no number has.
   #[must_use]
   pub fn has_next_encoding(&self) -> Option<bool> {
     self.has_next_encoding
   }
 
   /// The `ContentEncodingOrder` of the next encoding, for the scope `EncodingSettings`; present exactly when
-  /// [`has_next_encoding`](Self::has_next_encoding) is `Some(true)`. Any 64-bit number but the largest can be one,
-  /// since the encoding that covers its settings has a greater order (RFC 9559 section 5.1.4.1.31.2). The serialized
-  /// form writes it as `encoding_order_exact` beyond 2^53 - 1.
+  /// [`has_next_encoding`](Self::has_next_encoding) is `Some(true)`. Any 64-bit number can be an order (RFC 9559
+  /// section 5.1.4.1.31.2). The serialized form writes one beyond 2^53 - 1 as `encoding_order_exact`.
   #[must_use]
   pub fn encoding_order(&self) -> Option<u64> {
     self.encoding_order
@@ -92,7 +92,8 @@ impl ProtectionDeclaration {
   /// Whether the declaration holds the members of its scope (`json-output.md` section 7.3): a sample description's
   /// index from 1 for the scope `sample_description` alone, and for the scope `encoding_settings` alone whether there
   /// is a next encoding, with its order where there is one, while a scope of a newer version may hold any. The
-  /// protection checks the index against its count.
+  /// protection checks the index against its count. What the orders of several declarations say together rests on a file
+  /// whose orders are unique, which is for the consistency check (the gate review of plan revision 366).
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     let known = !matches!(self.scope, ProtectionScope::Unrecognized(_));
@@ -102,9 +103,7 @@ impl ProtectionDeclaration {
       (false, index) => !known || index.is_none(),
     } && match self.scope {
       ProtectionScope::Unrecognized(_) => true,
-      ProtectionScope::EncodingSettings => {
-        self.encoding_order.is_some() == (self.has_next_encoding == Some(true)) && self.encoding_order != Some(u64::MAX)
-      }
+      ProtectionScope::EncodingSettings => self.encoding_order.is_some() == (self.has_next_encoding == Some(true)),
       _ => self.has_next_encoding.is_none() && self.encoding_order.is_none(),
     };
     if fits {

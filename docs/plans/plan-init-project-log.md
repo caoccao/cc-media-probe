@@ -21515,3 +21515,52 @@ The fixes of revisions 362 to 364 are right, and the earlier objections to G8.1 
 **Checked.** Both findings were confirmed in the document, and the second in the code of the check, which keeps the places of these warnings apart from those of the elements. No rule, code or test changed, so no specification was needed. No choice of the maintainer was needed.
 
 **Verification.** `node scripts/check.ts` passed with one Cargo job in 79 seconds. The verified process-group memory guard measured a peak of 1,453 MiB. All 4,503 Rust tests and 189 script tests passed. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Gate review of revision 366 and plan revision 367 (2027-01-02)
+
+**Gate status.** The maintainer reviewed `f09c64b3` and approved the overall plan: its phases, order, scope, API and protocol design. The approvals of all gates through G4.1 and of parts 5a and 5b stand. What is done of part 5c is approved, and so is the design of part 5d. G5.2 is on hold, since the rest of parts 5c and 5d is not built and for the two findings below. G8.1 is on hold for the first one alone, and is taken in Phase 8 in any case. No standing gate is triggered. The review was by reading, and its approvals assume that the CI of this commit passes.
+
+**CI of `f09c64b3`.** 24 of the 25 jobs passed. "Checks (macos-26, without-zlib)" got no runner and was cancelled, so the run counts as failed. The maintainer's rule of 2026-12-25 lets the tests that passed on the maintainer's machine stand in for a macOS job. That machine does not run this group, which is left to CI, so the tests without `zlib` and the robustness sweeps passed on Linux and Windows alone for this commit. The other three macOS groups passed.
+
+**Findings.**
+
+1. *Nothing said what two content encodings of one order give* (P2, for G5.2 and G8.1). RFC 9559 requires the orders of a track to be unique (section 5.1.4.1.31.2). The default is 0, so a damaged file that leaves out two of them repeats one. The plan asked for a warning alone. The probe had no rule for which encoding comes first, and the reader refused two encryptions of order 0 with the "next" bit, or two of order 5 above one of order 3, since it took the orders to be unique. Task 8 now has the rule, and the reader judges each declaration by itself.
+2. *A planned test could not pass* (P3, for G5.2). It put an encryption over the settings of an encoding of order 2^64 − 1, which no order is above. The encryption has that order now, and the covered encoding 2^64 − 2.
+
+**What the probe does with a repeated order.** The review gave the direction, and the rules that the plan had gave the rest, so no choice was left to the maintainer:
+
+- The first encoding that repeats an order has the warning, and discovery has the damage with the stream. No declaration of that track names a next encoding.
+- Data are undone where no two of the encodings that cover them have one order. So the order plays no part for data that one encoding alone covers, which a file with two encodings of order 0 can well have.
+- Settings of which the order leaves open what covers them stay undecoded, as those under an encoding that cannot be undone do. So neither of two encryptions of one order with the "next" bit declares anything: each can cover the algorithm of the other. Their protection is not examined in full.
+- A codec header in data of no clear order is malformed, as damaged bytes are. Where a configuration record was read whole and only the first block is such data, the record is the header, as it is beside a block that no build of this version can read.
+- An order whose length no number has leaves the same open, which the review did not name.
+
+**What moved.** The reader no longer compares the declarations of a protection and takes 2^64 − 1 as an `encoding_order`. Both rules are in `src/model/protection/consistency.rs`, which no published build compiles. The consistency check asks them of a report, a stream and a protection. The plan's rule for the reader (section 8.8) now says that a rule which holds only of a file that keeps its specification is not the reader's.
+
+**Tests.** The cases that the reader refused are cases of the check now, and the reader has to give each of them back as written. A new test takes reports whose two encryptions both say that no encoding follows, both name order 3, or name the largest order, and holds the check to refusing each. The same report without the flags passes both.
+
+**Checked.** A program went through every track of up to 3 encodings with orders 0 to 3, and 60,000 random ones of 4, and compared the rule with every order in which a reader could undo them. The rule names exactly the encodings that can come next, and the check refuses none of the declarations that it gives. The reader's other comparisons of several records were read again, in the code and in the guide: each is of what a writer makes, and none needs the file to be correct. The rule on two encodings of one order was read in the committed text of RFC 9559.
+
+**Found while revising.** The new module had the repository marker as its gate without the feature `serde`, so a build of the repository without that feature failed. `node scripts/check.ts` always builds with every feature, so only CI would have shown it. The library is type-checked in seven configurations now, three with the marker and four without.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 220 seconds, on a machine that other work kept busy. The verified process-group memory guard measured a peak of 2,697 MiB. All 4,504 Rust tests and 189 script tests passed. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 367 and plan revision 368 (2027-01-02)
+
+**Review.** The maintainer reviewed the staged changes of revision 367 and found them good to commit, with no problem in the code. Both findings on revision 366 are fixed. The one that held G8.1 is settled, and that gate is still taken in Phase 8. G5.2 stays on hold because the rest of parts 5c and 5d is not built. Two new findings follow, both on the documents for Phase 5, task 8.
+
+**Findings.**
+
+1. *The check would refuse a case of the plan's own tests* (P3). Two zlib compressions of one order over the private data give a header that is malformed for `damaged_structure`, beside a protection that was examined in full. By `consistency-check.md` section 6 such a header beside a known codec says that the entry was cut short, which asks for an open `protection`. Section 7 said of the reason and the warning that neither means a cut, and left out the header. It names the header now.
+2. *Three passages left out a case of the rule* (P3). `api.md` section 6.3 did not name a repeated order where it lists when settings stay undecoded. The JSON guide and the rustdoc of `has_next_encoding` did not name an order whose length no number has. Each has its case now.
+
+**Found while revising.**
+
+- Task 7 of the plan already ends the rule behind the first finding. From that task on a header beside a codec can fall short behind a whole entry, so it is no sign of a cut. Section 6 did not say so, and would have been as wrong for private data that do not inflate, or for any damaged codec header. It says so now.
+- The second gap stood in more places: the list of what falls short, the reasons of discovery, the accessor and the unread settings in `api.md` section 6.3, the field guide, section 7 of `consistency-check.md`, and section 8.3 and task 8 of the plan.
+- `api.md` said that a declaration under a "next" encryption has the covered encoding's order. That holds only where `has_next_encoding()` is `Some(true)`, and the sentence says so now.
+- No planned test had an order whose length no number has. Task 8 has one now, and its test of two compressions over the private data asserts the settled protection too.
+
+**Checked.** Both findings were confirmed in the documents, and the first in `told_by_headers` of the check. No rule or behavior changed: the only change in the code is a doc comment. No choice of the maintainer was needed.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 227 seconds. The verified process-group memory guard measured a peak of 2,776 MiB. All 4,504 Rust tests and 189 script tests passed. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.

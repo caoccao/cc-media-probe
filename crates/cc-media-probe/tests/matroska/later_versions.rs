@@ -20,7 +20,7 @@
 //! and no probe of this version gives it. What every version keeps, the reader asks of each of them too.
 
 use super::cases::{document, information_element, tracks};
-use super::explained::{known, written};
+use super::explained::{known, reason, written};
 use super::form::{changed, gives, reads};
 use super::given::is_given;
 use super::packing::{commentary, segment_with};
@@ -129,6 +129,43 @@ fn the_notes_of_compressed_settings_share_the_place_of_the_element_that_holds_th
     notes.as_array_mut().unwrap().push(note(element, place));
     is_of_a_later_version(&report);
   }
+}
+
+/// The orders of a track's encodings have to be unique (RFC 9559 section 5.1.4.1.31.2), and a damaged file can repeat
+/// one: two that leave theirs out both have the default 0. This version then tells of no next encoding, and a later one
+/// can tell more, which the reader of this one takes (plan Phase 5, task 8; the gate review of plan revision 366).
+#[test]
+fn encodings_of_one_order_read_whatever_a_later_version_tells_of_the_next_one() {
+  let mut report = written(&known(vec![information_element(), tracks("A_TEST")]));
+  let damage = json!([reason("discovery", "damaged_structure", Some(0))]);
+  report["completeness"]["discovery"] = json!("incomplete");
+  report["completeness"]["reasons"] = damage.clone();
+  report["completeness"]["record"]["first_reasons"] = damage;
+  let with = |next: [Value; 2]| {
+    let declarations = next.map(|mut own| {
+      own["scheme"] = json!({"namespace": "matroska_content_encryption_algorithm", "value": "5"});
+      own["scope"] = json!("encoding_settings");
+      own
+    });
+    let mut report = report.clone();
+    report["streams"][0]["protection"] = json!({
+      "declarations": declarations, "fully_examined": true, "has_sample_descriptions": false,
+      "sample_descriptions": [],
+    });
+    report
+  };
+  let same = |own: Value| with([own.clone(), own]);
+  assert!(gives(&same(json!({}))));
+  // Both of order 0, with nothing below them, and both of order 5 above one of order 3.
+  is_of_a_later_version(&same(json!({"has_next_encoding": false})));
+  is_of_a_later_version(&same(json!({"has_next_encoding": true, "encoding_order": 3})));
+  // Two of the largest order, each of which can be the next one of the other.
+  let largest = json!({"has_next_encoding": true, "encoding_order_exact": u64::MAX.to_string()});
+  is_of_a_later_version(&same(largest.clone()));
+  is_of_a_later_version(&with([
+    largest,
+    json!({"has_next_encoding": true, "encoding_order": 3}),
+  ]));
 }
 
 #[test]

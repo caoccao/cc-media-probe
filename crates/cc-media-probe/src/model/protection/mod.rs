@@ -17,6 +17,8 @@
 
 //! What a stream declares protected, and where (`api.md` section 6.3; F22).
 
+#[cfg(all(feature = "serde", cc_media_probe_repository))]
+mod consistency;
 mod constants;
 mod declaration;
 mod sample_description;
