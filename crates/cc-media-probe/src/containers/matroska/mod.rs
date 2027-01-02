@@ -25,6 +25,7 @@
 //! - `seek`: comparison of the index with the walk and recovery after structural damage.
 //! - `staging`: a copy of Info or Tracks while another can still take its place, with its memory.
 //! - `information`, `mapping` and `timing`: the fields of each copy and the normalized report.
+//! - `numbers`: which tracks the numbers of the blocks can name.
 //! - `version_notes`: per-occurrence version decisions for the selected tracks.
 //! - `probe` and `notices`: public outcomes and diagnostics.
 
@@ -35,6 +36,7 @@ mod constants;
 mod information;
 mod mapping;
 mod notices;
+mod numbers;
 mod probe;
 mod reading;
 mod seek;

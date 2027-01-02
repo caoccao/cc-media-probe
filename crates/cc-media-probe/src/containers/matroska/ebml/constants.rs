@@ -50,6 +50,8 @@ pub(super) const NOT_EMPTY_RULE: &str = "the value must not be empty";
 pub(super) const LENGTH_RULE: &str = "the data must have the length that the specification gives the element";
 /// The rule of an element whose `range` leaves out 0 alone (section 11.1.6.6).
 pub(super) const NOT_ZERO_RULE: &str = "the value must not be 0";
+/// The rule of a `TrackNumber`, which a block states in at most 8 octets (RFC 9559, section 10).
+pub(super) const NAME_RULE: &str = "the value must be below 2^56 for a block to name it";
 /// The rule of a floating-point number whose `range` is above 0 (section 11.1.6.6).
 pub(super) const POSITIVE_RULE: &str = "the value must be a finite number above 0";
 /// The rule of a `SegmentUUID` and of each element that names one (RFC 9559, section 5.1.2.1).

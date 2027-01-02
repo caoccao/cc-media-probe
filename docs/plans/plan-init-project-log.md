@@ -21564,3 +21564,64 @@ The fixes of revisions 362 to 364 are right, and the earlier objections to G8.1 
 **Checked.** Both findings were confirmed in the documents, and the first in `told_by_headers` of the check. No rule or behavior changed: the only change in the code is a doc comment. No choice of the maintainer was needed.
 
 **Verification.** `node scripts/check.ts` passed with one Cargo job in 227 seconds. The verified process-group memory guard measured a peak of 2,776 MiB. All 4,504 Rust tests and 189 script tests passed. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Gate review of revision 368 and plan revision 369 (2027-01-02)
+
+**Gate status.** The maintainer reviewed `c6c0be6a` and approved the overall plan: its phases, order, scope, API and protocol design. The approvals of all gates through G4.1 and of parts 5a and 5b stand. What is done of part 5c is approved, and so is the design of part 5d. G5.2 is on hold, since the rest of parts 5c and 5d is not built and for the first finding below. Nothing blocks G8.1, which is taken in Phase 8, and the second finding is to be fixed before then. No standing gate is triggered. The approvals assume that the CI of this commit passes.
+
+**CI of `c6c0be6a`.** 24 of the 25 jobs passed. "Tests on current stable (macos-26)" got no runner and was cancelled, so the run counts as failed. By the maintainer's rule of 2026-12-25 the tests that passed on the maintainer's machine stand in for that job, so the approvals hold. The tests without `zlib` passed on macOS this time, which the run of `f09c64b3` had left open.
+
+**Findings.**
+
+1. *Nothing said what two tracks of one `TrackNumber` give* (P2, for G5.2). A block names its track by that number alone. Task 7 reads "the first blocks of that track", and section 7.4 gives each packet to "the stream it belongs to". So two VP9 tracks of number 1 would both take their size and profile from one block, in a report that could still be complete. The probe listed both tracks without a warning or damage.
+2. *The last look at the reader asked half the question* (P3, for G8.1). Since revision 367 a rule also leaves the reader where it holds only of a file that keeps its specification. Phase 8, task 2, and rule 7 of `stability.md` section 5.3 named only what a later version can change. Both name both now, and the tests get the report of a damaged file for each format of `0.1.0`.
+
+**What the probe does now.** The walk reads `TrackNumber` already, so the warning and the damage are in the code from this revision on, and the rule for the blocks is in task 7, which reads the first ones:
+
+- Each number but the first in the file that has it gets `matroska.invalid_value`, `TrackNumber: the value must be unique`, and each of the streams that share it has `damaged_structure` in discovery. A third track of one number has a warning of its own, while a repeated order of content encodings has one for the whole track, which is the only one that it damages.
+- The number stays in the details and is still the stream's `native_identifier`, since each of the tracks can have it.
+- The numbers are compared once, those of the copy of `Tracks` that the report takes, by sorting the entries in their place. That takes no memory, and its work does not grow with the square of the number of tracks. The walk keeps each number beside its text, so that a limit which refuses the text hides nothing.
+- No block will be taken for such a track, nor for one without a number that a block can name. Its codec header is then malformed, unless a configuration record was read whole.
+
+**The same question elsewhere.** Section 7.4 has the rule for every container, and the checklist of section 11 asks each format for a file of both kinds. Phase 6, task 3, has it for `track_ID`: what a track's own box holds stands, and a fragment, a segment index or a track reference that names a repeated ID names no track. A PID is an exception, since several declarations of one PID are one stream (Phase 10, task 4). In AVI a stream is named by its place in the header list, which no two can share.
+
+**Tests.** A new module, `tests/matroska/numbers.rs`, has nine tests: numbers shared by two, three and four tracks, in more bytes and in falling order; a number of 0 and one of nine bytes, which repeat none; copies that replace each other; a cut at every byte from ahead of the second number on; WebM; limits of the storage, some of which refuse the text of a number and never the comparison; the other faults of an entry beside a shared number; and what the check refuses. Each new rule was switched off once, and tests failed for each. Eight older tests had entries of one number in their files without meaning to. Their entries have numbers of their own now.
+
+**Sources.** RFC 9559 sections 5.1.4.1.1 and 10, and `iso-iec-14496-12-2015` section 8.3.2.3, were read in their fetched texts, and so was the description of the track ID in the QuickTime documentation. RFC 9559 does not say in words that two entries cannot have one number, which the plan now states (Appendix D).
+
+**Changed output.** Files with such tracks, as above. The peak working memory rises by 24 bytes for each track entry that the walk has room for, which changes one expectation file of the golden tests.
+
+**Published builds.** The library was type-checked in six configurations against the dependencies already built, four without the repository marker and two with it and without `serde`, without a warning. CI's group `separate-builds` has still to confirm them.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 223 seconds. The verified process-group memory guard measured a peak of 2,671 MiB. All 4,513 Rust tests and 189 script tests passed, among them 401 Matroska tests, nine of which are new. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 369 and plan revision 370 (2027-01-02)
+
+**Result of the review.** The maintainer reviewed the staged changes of revision 369 and found them good to commit. Both findings of the gate review of revision 368 are fixed, and no bug was found in the code. Three findings of priority 3 concern the documents.
+
+1. *A `TrackNumber` too large for a block had no rule.* A block states the number in at most 8 octets, which hold 56 bits of it, while a track entry can have any number of 64 bits but 0. `api.md` covered such a track in general terms. Task 7 and `consistency-check.md` listed only the other numbers that name no track, so that a probe built from them would search the whole file for a block and then report a cut that is not there.
+2. *Two descriptions of a damaged track were not updated.* The row of `api.md` section 5.3 on a reason of discovery that names a stream lacked the shared number, and a track flag with a forbidden value from before. Phase 5, task 13, lacked the shared number.
+3. *The plan named the wrong test file.* `model_checks.rs` reads a protection record alone. `tests/matroska/later_versions.rs` reads the whole report and writes it back.
+
+**The choice.** The first finding asked whether such a track gets a warning, since RFC 9559 allows its number in the track entry. Two answers were put to the maintainer: a warning and damaged discovery, as for a number of 0 or a repeated one, or no warning, which would have changed the documents alone and left a malformed header without a reason in the report. The maintainer chose the warning and the damage.
+
+**What the probe does now.**
+
+- A `TrackNumber` of 2^56 or more gets `matroska.invalid_value`, `TrackNumber: the value must be below 2^56 for a block to name it`, and its stream has `damaged_structure` in discovery.
+- The number stays in the details and is still the stream's `native_identifier`, so the JSON reader needs no change.
+- Such a number repeats none. Two tracks that have the same one each have this warning, and neither has that of a shared number, so one element never has two warnings of this code.
+- The row of the schema keeps the range of RFC 9559. The walk asks beside it whether a block can hold the number, and the consistency check uses the same range.
+
+**The same gap elsewhere.** Section 8.3 of the plan did not name a flag with a forbidden value either, and does now. A `track_ID` has 32 bits wherever an MP4 file names a track by it, so no value but 0 falls outside there.
+
+**Tests.** Two new tests in `tests/matroska/numbers.rs`: numbers from 2^56 to 2^64 − 1 in Matroska and WebM, each of two tracks, beside one of 2^56 − 1, which is whole; and what the check refuses and the reader takes on both sides of the limit. Two older tests shared the number 2^64 − 1 and share 2^56 − 1 now.
+
+**Sources.** RFC 9559 sections 5.1.4.1.1 and 10 and RFC 8794 section 4.3 were read in their committed texts. The field lists of RFC 9559 sections 10.1 and 10.2 end at 56 bits, which would be seven octets, while the text of sections 10, 10.1 and 10.2 each says that the number takes up to 8. The text decides.
+
+**Changed output.** Files with such tracks, as above. No expectation file changed.
+
+**Each rule proven.** Each of the five places that hold the limit, and the limit itself, was changed once, and tests failed each time. On a file with two such tracks, every limit of the retained data up to what the probe uses and every limit of the working memory up to 12,000 bytes was tried once, and all 24,738 reports passed the consistency check.
+
+**Published builds.** The library was type-checked in six configurations against the dependencies already built, four without the repository marker and two with it and without `serde`, without a warning. CI's group `separate-builds` has still to confirm them.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 221 seconds. The verified process-group memory guard measured a peak of 2,763 MiB. All 4,515 Rust tests and 189 script tests passed, among them 403 Matroska tests, two of which are new. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.

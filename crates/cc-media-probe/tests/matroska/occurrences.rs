@@ -22,7 +22,7 @@ use super::bounds::is_record;
 use super::elements::{padding, rate, second};
 use super::explained::written;
 use super::form::{gives, gives_with};
-use super::interpretations::{codec, document, encodings, failure, track, with_information};
+use super::interpretations::{codec, document, encodings, failure, numbered, track, with_information};
 use super::raw::information_with;
 use super::warnings::omitting;
 use cc_media_probe::details::MatroskaTrackDetails;
@@ -44,10 +44,10 @@ fn the_cut_that_explains_a_missing_codec_also_requires_the_note_of_an_empty_flag
   // Removing the master warnings forces a cut for every missing
   // codec. The damaged default belongs to a different stream.
   for count in [1, 10, 11, 12] {
-    let first = track(1, vec![encodings(), Element::new(0xB9, []), padding(12)]);
-    let last = track(2, vec![codec(), Element::unsigned(0x88, 2)]);
-    let refused = track(3, vec![Element::new(0x86, vec![b'X'; 100_000])]);
-    let entries = [vec![first; count], vec![last, refused]].concat();
+    let first = numbered(3, count, &[encodings(), Element::new(0xB9, []), padding(12)]);
+    let last = track(1, vec![codec(), Element::unsigned(0x88, 2)]);
+    let refused = track(2, vec![Element::new(0x86, vec![b'X'; 100_000])]);
+    let entries = [first, vec![last, refused]].concat();
     let bytes = document(1, entries, vec![]);
     let prober = Prober::new().with_limits(Limits::new().with_working_memory(80_000));
     let mut report = serde_json::to_value(prober.probe_bytes(&bytes).unwrap()).unwrap();

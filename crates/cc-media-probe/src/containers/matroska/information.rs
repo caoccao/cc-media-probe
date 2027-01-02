@@ -122,6 +122,9 @@ impl Walk {
       (CODEC_IDENTIFIER, Value::Text(text)) => group.codec(budget, room, text.as_bytes())?,
       (CODEC_IDENTIFIER, Value::Binary(bytes)) => group.codec(budget, room, bytes)?,
       (TRACK_NUMBER | TRACK_UNIQUE_IDENTIFIER, Value::Unsigned(number)) => {
+        if identifier == TRACK_NUMBER {
+          group.take_number(number, element.position);
+        }
         group.number(budget, room, identifier, number)?;
       }
       (TRACK_TYPE, Value::Unsigned(number)) => {

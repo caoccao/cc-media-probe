@@ -34,6 +34,7 @@ use super::constants::{
   TRACK_NUMBER, WRITING_APPLICATION,
 };
 use super::ebml::before_null;
+use super::numbers::Number;
 use super::schema::constants::PREVIOUS_SEGMENT;
 use crate::Limit;
 use crate::completeness::{Reason, ReasonKind};
@@ -88,9 +89,11 @@ pub(super) struct Track {
   pub(super) refused: Refusals,
   pub(super) private: bool,
   pub(super) closed: bool,
-  /// Whether it lacks an identity or stores an invalid identity or flag. Its stream is found all
-  /// the same, so this is damage of the stream alone (the review of plan revision 308).
+  /// Whether it lacks an identity, stores an invalid identity or flag, or has the number of another
+  /// track. Its stream is found all the same, so this is damage of the stream alone (the review of
+  /// plan revision 308).
   pub(super) damaged: bool,
+  pub(super) number: Option<Number>,
   pub(super) interruption: Option<Reason>,
   pub(super) missing_codec: Option<Limit>,
   pub(super) position: u64,
@@ -234,6 +237,7 @@ impl Group {
       private: false,
       closed: false,
       damaged: false,
+      number: None,
       interruption: None,
       missing_codec: None,
       position,

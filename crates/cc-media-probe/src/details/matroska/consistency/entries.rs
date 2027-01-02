@@ -20,7 +20,7 @@
 //! entry may have ended early, retain both costs until the available warnings and bytes are known.
 
 use super::constants::{BEYOND_A_NUMBER, LEAST_ELEMENT, ONE_OCTET, THREE_OCTETS, TWO_OCTETS};
-use super::content::{element, field_sizes, fields, text};
+use super::content::{element, field_sizes, fields, number, text};
 use super::declarations::EntryState;
 use crate::details::MatroskaTrackDetails;
 use crate::utilities::widen;
@@ -150,6 +150,13 @@ impl Entries {
     }
   }
 
+  /// Where the next entry repeats the number of one ahead of it, a warning at that number tells so.
+  pub(super) fn repeat_a_number(&mut self, track: &MatroskaTrackDetails, repeats: Option<&bool>) {
+    if let Some(own) = track.track_number().filter(|_| repeats == Some(&true)) {
+      self.require(element(ONE_OCTET, number(own)), false, true, true);
+    }
+  }
+
   /// Only a stored flag already contributes its bytes to the track. A note
   /// distinguishes an empty element from an implicit default. An unread flag
   /// in a cut entry needs only its header in the input. Its length
@@ -180,7 +187,7 @@ impl Entries {
         } else {
           0
         };
-        element(super::content::number(u64::from(identifier)), data)
+        element(number(u64::from(identifier)), data)
       });
       let Some(parents) = enclosing.headers(note, &mut bytes) else {
         self.warnings.impossible = true;

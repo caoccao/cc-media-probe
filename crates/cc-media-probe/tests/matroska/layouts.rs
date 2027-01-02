@@ -22,7 +22,7 @@ use super::bounds::is_record;
 use super::elements::{padding, second};
 use super::explained::written;
 use super::form::{gives, gives_with};
-use super::interpretations::{codec, document, encodings, failure, malformed_with, track, with_information};
+use super::interpretations::{codec, document, encodings, failure, malformed_with, numbered, track, with_information};
 use super::warnings::omitting;
 use cc_media_probe::{Limits, Prober};
 use cc_media_probe_testkit::builder::ebml::EbmlElement as Element;
@@ -98,7 +98,7 @@ fn a_missing_global_interruption_cannot_use_another_streams_damage() {
 #[test]
 fn every_entry_forced_whole_needs_its_own_unread_structure_reason() {
   for count in [9, 10, 11, 12, 24] {
-    let entries = vec![track(1, vec![encodings()]); count];
+    let entries = numbered(1, count, &[encodings()]);
     let mut report = written(&document(1, entries, vec![]));
     for index in 0..count {
       remove_reasons(&mut report, index, &["unsupported_structure"]);

@@ -39,6 +39,12 @@ pub(super) fn track(number: u64, fields: Vec<Element>) -> Element {
   Element::master(0xAE, children)
 }
 
+/// So many entries with those `fields`, whose numbers go up from `first`, since each track has one of its own.
+pub(super) fn numbered(first: u64, count: usize, fields: &[Element]) -> Vec<Element> {
+  let numbers = (first..).take(count);
+  numbers.map(|number| track(number, fields.to_vec())).collect()
+}
+
 pub(super) fn document(version: u64, entries: Vec<Element>, extras: Vec<Element>) -> Vec<u8> {
   with_information(version, entries, extras, vec![second()])
 }
@@ -94,7 +100,7 @@ fn an_unfamiliar_kind_only_leaves_applicability_open() {
 #[test]
 fn the_same_entry_supplies_the_default_and_lacks_the_codec() {
   for count in [1, 10, 11] {
-    let entries = vec![track(1, vec![encodings(), Element::new(0xEC, [0; 20])]); count];
+    let entries = numbered(1, count, &[encodings(), Element::new(0xEC, [0; 20])]);
     let mut report = written(&document(1, entries, vec![]));
     assert!(gives(&report));
     let warnings = report["diagnostics"].as_array_mut().unwrap();
@@ -291,7 +297,7 @@ fn a_later_data_start_can_make_room_for_the_following_entry() {
     ],
   );
   for last in [track(2, vec![codec()]), malformed_identity()] {
-    let first = track(1, vec![codec(), Element::unsigned(0x55AF, 1)]);
+    let first = track(3, vec![codec(), Element::unsigned(0x55AF, 1)]);
     let tracks = Element::master(0x1654_AE6B, [first, last]);
     let segment = Element::master(0x1853_8067, [information_with(vec![second()]), tracks]);
     let bytes = [header.build().unwrap(), segment.build().unwrap()].concat();
@@ -345,7 +351,7 @@ fn mixed_identity_and_flag_faults_round_trip_at_the_size_boundaries() {
           Element::new(0x9C, [0; 9]),
         ];
         let mut entries = vec![malformed_identity(), track(2, flags)];
-        entries.extend(vec![track(3, vec![encodings(), Element::new(0x55AA, [0; 9])]); count]);
+        entries.extend(numbered(3, count, &[encodings(), Element::new(0x55AA, [0; 9])]));
         let bytes = document(version, entries, vec![]);
         for kept in 0..=9 {
           let prober = Prober::new().with_limits(Limits::new().with_diagnostics(kept));
@@ -401,8 +407,8 @@ fn a_warning_for_the_second_entry_follows_the_first() {
 #[test]
 fn a_surviving_version_can_belong_to_a_pair_even_with_many_possible_cuts() {
   for count in [1, 10, 11] {
-    let mut entries = vec![track(1, vec![encodings()]); count];
-    entries.push(track(2, vec![codec(), Element::unsigned(0x55AF, 2)]));
+    let mut entries = numbered(2, count, &[encodings()]);
+    entries.push(track(1, vec![codec(), Element::unsigned(0x55AF, 2)]));
     let bytes = document(1, entries, vec![]);
     let mut report = written(&bytes);
     assert!(gives(&report));
@@ -418,7 +424,7 @@ fn a_surviving_version_can_belong_to_a_pair_even_with_many_possible_cuts() {
 fn a_version_warning_of_an_empty_enabled_flag_costs_two_bytes() {
   for count in [0, 11] {
     let mut entries = vec![track(1, vec![codec(), Element::new(0xB9, [])])];
-    entries.extend(vec![track(2, vec![]); count]);
+    entries.extend(numbered(2, count, &[]));
     let bytes = document(1, entries, vec![]);
     let report = written(&bytes);
     let size = usize::try_from(report["bit_rate"]["numerator"].as_u64().unwrap() / 8).unwrap();

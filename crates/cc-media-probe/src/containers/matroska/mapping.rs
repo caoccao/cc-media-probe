@@ -18,8 +18,9 @@
 //! From Info and `TrackEntry` to the common model (RFC 9559 sections 5.1.2, 5.1.4 and 11.1.2).
 
 use super::Walk;
-use super::constants::WEB_PROFILE;
+use super::constants::{TRACK_NUMBER, WEB_PROFILE};
 use super::notices::Notice;
+use super::schema::find;
 use super::staging::{Deferred, Track};
 use crate::completeness::{HeaderState, HeaderStatus, Identification, Part, Reason, ReasonKind};
 use crate::constants::{MATROSKA_AUDIO, MATROSKA_VIDEO, WEB_AUDIO, WEB_VIDEO};
@@ -126,6 +127,10 @@ impl Walk {
     if self.web && is_outside_the_profile(track) {
       self.final_warning(budget, Part::Discovery, track.position, Notice::Profile);
     }
+    if let Some(number) = track.number.take().filter(|number| number.is_repeated) {
+      let name = find(TRACK_NUMBER).map_or_default(|entry| entry.definition.name);
+      self.final_warning(budget, Part::Discovery, number.position, Notice::Shared(name));
+    }
     // Each cause is told once, since the recorder keeps every reason of a stream that it is given.
     let interruption = track.interruption.as_ref();
     let damaged = track.damaged.then(|| Reason::of_kind(ReasonKind::DamagedStructure));
@@ -155,6 +160,7 @@ impl Walk {
   }
 
   pub(super) fn streams(&mut self, budget: &mut Budget) -> Vec<Stream> {
+    self.tracks.compare_numbers();
     let mut tracks = std::mem::take(&mut self.tracks.entries);
     let length = tracks.len();
     let lists = budget.keep_whole(|budget| Ok((budget.try_list(length)?, budget.try_list(length)?)));

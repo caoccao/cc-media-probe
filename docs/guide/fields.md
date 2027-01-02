@@ -273,7 +273,7 @@ A file's `DocTypeVersion` must be at least the version of every element it store
 
 | Field | Matroska | WebM |
 |---|---|---|
-| `native_identifier` | `TrackNumber` (5.1.4.1.1); declared | as Matroska |
+| `native_identifier` | `TrackNumber` (5.1.4.1.1); declared. One that several tracks of a damaged file have is that of each, and one of 2^56 or more that of its track, though no block then names any of them (section 10; plan Phase 5, tasks 1 and 7) | as Matroska |
 | `unique_identifier` | `TrackUID` (5.1.4.1.2); declared | as Matroska |
 | `kind` | `TrackType` (5.1.4.1.3; values in 27.16): 1 video, 2 audio, 17 subtitle, 18 buttons, 33 metadata; when the declaration lacks a kind, use a known codec's kind (section 3). An unrecognized type with no known kind stays unknown. 3 complex, 16 logo and 32 control are kept as written in the details; declared | as Matroska |
 | `raw_identifiers` | `CodecID` (5.1.4.1.21) in the Matroska namespace. For `V_MS/VFW/FOURCC` and `A_MS/ACM`, also preserve the inner `biCompression` or `wFormatTag` and any extensible `SubFormat`, in their respective namespaces. Resolve the codec from that inner identifier (`ietf-draft-cellar-codec` 3.3.18, 3.4.25 and section 4.3 of this guide). Declared | as Matroska; the guidelines name VP8, VP9, Vorbis and Opus, and for WebVTT the identifiers `D_WEBVTT/SUBTITLES`, `D_WEBVTT/CAPTIONS`, `D_WEBVTT/DESCRIPTIONS` and `D_WEBVTT/METADATA` ("Storing WebVTT data in a WebM Track"; finding F19) |
@@ -419,7 +419,7 @@ The project's description cites QT and F4V for the common boxes. Fragmented MP4 
 
 | Field | MP4 | Fragmented MP4 | 3GP, 3G2, F4V | MOV |
 |---|---|---|---|---|
-| `native_identifier` | `tkhd` `track_ID` (QT "Track header atom"; F4V 2.5.1); declared | as MP4 | as MP4 | as MP4 |
+| `native_identifier` | `tkhd` `track_ID` (QT "Track header atom"; F4V 2.5.1); declared. One that several tracks of a damaged file have is that of each, though nothing then names any of them by it (plan Phase 6, task 3) | as MP4 | as MP4 | as MP4 |
 | `unique_identifier` | — | — | — | — |
 | `kind` | `hdlr` `handler_type` (QT "Handler reference atom"; `mp4ra-handlers`): `vide`, `soun`, `text`, `subt`, `sbtl`, `clcp`, `meta` and others; an unknown handler gives the kind unknown, kept as its code (plan Phase 6, task 5); declared | as MP4 | as MP4 | as MP4 |
 | `raw_identifiers` | The sample entry's code (ISO 8.5.2; `mp4ra-sample-entries`), and for `mp4a`, `mp4v` and `mp4s`, and the audio enhancement layer `m4ae` (`iso-iec-14496-14.md` 2), the `objectTypeIndication` of the `esds` (`iso-iec-14496-1.md` 4; `mp4ra-oti`); preserve both an outer protected, restricted or incomplete entry and its `frma` original format, which an incomplete entry holds in its `cinf` (`iso-iec-14496-12-2015` 8.17), and which can itself be a protected entry. Identify the codec from the original entry and its readable configuration (ISO 8.12). Declared | as MP4 | as MP4 | the sample description's data format (QT "Sample description atom"; `mp4ra-sample-entries-qt`) |

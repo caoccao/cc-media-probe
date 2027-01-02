@@ -928,7 +928,7 @@ The first segment of a Matroska or WebM report has details of kind `matroska` or
 
 **Defaults.** A default is the one that the schema table gives the element in the version that wrote the report. A later version can correct a default or learn of another, so a reader takes any value beside `"stored": false` (section 9; the review of plan revision 359).
 
-What a report says of its first segment outside these details comes from the same elements. A reader holds the two to each other where they name one thing: a track entry and its stream have the same `native_identifier` and `unique_identifier`, unless the stored one is `"0"`, and the same codec identifier. Each other relation between the details, the warnings and the reasons is what this version's probe gives, and the repository's [consistency check](../design/consistency-check.md) holds the probe to it.
+What a report says of its first segment outside these details comes from the same elements. A reader holds the two to each other where they name one thing: a track entry and its stream have the same `native_identifier` and `unique_identifier`, unless the stored one is `"0"`, and the same codec identifier. It compares no two tracks, since a damaged file can give several one `track_number`, and it takes a number that no block can hold. Each other relation between the details, the warnings and the reasons is what this version's probe gives, and the repository's [consistency check](../design/consistency-check.md) holds the probe to it.
 
 **Version notes.** Each track has a required `version_notes` array, empty as `[]`. Each entry has four required members (API section 11.4).
 
@@ -1428,6 +1428,7 @@ Within one schema major version, both directions hold:
 - a diagnostic that this version would have given and that the report does not have, or the offset of one;
 - a version note, or none, other than this version's schema table gives, another order of the notes or a position that some of them share, or another default of an element that the file does not store;
 - the next encodings that the declarations of one protection name together, or the largest order for one of them (section 7.3; the gate review of plan revision 366);
+- tracks that have one `track_number`, or one of 2^56 or more, with or without the warning and the damage that this version gives for it (section 9; the gate review of plan revision 368 and the review of revision 369);
 - a rate, a conflict, an exact value or a reason that does not follow from the tags beside it by this version's choice among them;
 - an order or a place of elements in the file that no file of this version's reading has;
 - the order, the branches or the number of the fields of a codec header, the sets that its details keep, the field at which a header that is cut or malformed stops, or the version at which one of an unsupported version ends (section 8; the reviews of plan revisions 361 and 362).

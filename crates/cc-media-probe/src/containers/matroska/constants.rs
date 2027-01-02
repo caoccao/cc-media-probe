@@ -137,6 +137,9 @@ pub(super) const PROFILE_NOTICE: (&str, &str) = (
 /// A second Segment has no independent EBML header.
 pub(super) const REPEATED_NOTICE: (&str, &str) =
   (REPEATED_SEGMENT_CODE, "a second Segment has no independent EBML header");
+/// The rule of a value by which something else names one element among its siblings, as a block names its track by the
+/// `TrackNumber` (RFC 9559 section 10).
+pub(super) const UNIQUE_RULE: &str = "the value must be unique";
 /// Trailing data follows the segment.
 pub(super) const TRAILING_NOTICE: (&str, &str) = (TRAILING_DATA_CODE, "trailing data follows the segment");
 /// The seek head disagrees with the top-level elements.

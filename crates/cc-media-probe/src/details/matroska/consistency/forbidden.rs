@@ -23,7 +23,7 @@
 
 use super::super::constants::IDENTIFIER_BYTES;
 use super::constants::{LEAST_SETTING, ONE_OCTET, THREE_OCTETS, TWO_OCTETS};
-use super::content::{duration, element, setting};
+use super::content::{duration, element, number, setting};
 use super::discovery::tells_of_damage;
 use crate::MediaReport;
 use crate::completeness::{DAMAGED_STRUCTURE, LimitRecord, Part, PartReason, StatedReason, TimingStatus};
@@ -102,7 +102,7 @@ impl MatroskaTrackDetails {
   pub(super) fn forbidden_identities(&self) -> impl Iterator<Item = u64> {
     let numbers = [ONE_OCTET, TWO_OCTETS, ONE_OCTET];
     let forbidden = self.forbidden_numbers().into_iter().zip(numbers);
-    let of_the_numbers = forbidden.map(|(is_forbidden, octets)| is_forbidden.then(|| element(octets, 0)));
+    let of_the_numbers = forbidden.map(|(stored, octets)| stored.map(|stored| element(octets, number(stored))));
     let codec = self
       .codec_identifier_data()
       .map(|data| element(ONE_OCTET, widen(data.len())));

@@ -129,7 +129,10 @@ impl MatroskaTrackDetails {
   }
 
   /// `TrackNumber`, as used in blocks. The stored value 0, which no track can have (RFC 9559 section 5.1.4.1.1), stands
-  /// here with a warning, and the stream has no `native_identifier` then.
+  /// here with a warning, and the stream has no `native_identifier` then. Tracks of a damaged file can have one number,
+  /// by which no block names any of them (section 10): each but the first in the file has a warning there, and discovery
+  /// is damaged for each of their streams. So it is for a number of 2^56 or more, which has a warning too, since the
+  /// header of a block has no room for it.
   ///
   /// ```
   /// use cc_media_probe::details::MatroskaTrackDetails;

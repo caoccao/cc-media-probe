@@ -245,6 +245,7 @@ fn the_first_occurrence_and_the_chosen_copy_alone_supply_the_flags() {
 #[cfg(feature = "serde")]
 mod reading {
   use super::super::form::{gives, gives_with, reads_with};
+  use super::super::interpretations::{codec, track};
   use super::super::warnings::omitting;
   use super::*;
   use cc_media_probe::{Limits, Prober};
@@ -383,7 +384,7 @@ mod reading {
   #[test]
   fn warnings_of_a_flag_cannot_be_assigned_to_another_stream() {
     let first = entry(17, vec![Element::unsigned(0x55AF, 2)]);
-    let tracks = Element::master(0x1654_AE6B, [first, entry(2, vec![])]);
+    let tracks = Element::master(0x1654_AE6B, [first, track(2, vec![codec()])]);
     let report = serde_json::to_value(probe_bytes(&document(vec![information_element(), tracks])).unwrap()).unwrap();
     assert!(gives(&report));
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);

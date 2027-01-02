@@ -25,7 +25,7 @@
 //! of discovery that says that an entry was cut short is that of its header too. The review of plan revision 311 read
 //! one beside a header that named an unknown codec, which a whole entry alone gives.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::discovery::{names_the_storage, open_reasons, reasons_of_discovery, takes_a_part, tells_of_damage};
 use super::entries::{Entries, Pending};
@@ -151,6 +151,7 @@ impl MatroskaDetails {
     for (track, stream) in self.tracks().iter().zip(report.streams()) {
       let index = stream.index();
       let deferred = track.has_deferred_note();
+      let has_a_bad_identity = track.has_a_forbidden_identity() || reasons.shared.contains_key(&index);
       let last = index.checked_add(1) == Some(self.tracks().len());
       let truncated = stream
         .header_status()
@@ -181,7 +182,7 @@ impl MatroskaDetails {
           && track.has_bad_flag(true, None)
           && !warned
           && !track.has_bad_flag(false, pending)
-          && !track.has_a_forbidden_identity()
+          && !has_a_bad_identity
           && (!track.lacks_an_identity() || reasons.otherwise.contains(&index));
         // A cut explains open protection. If the warning evidence requires a
         // whole entry, a refused or missing codec cannot also explain it.
@@ -202,7 +203,7 @@ impl MatroskaDetails {
         // One stream refusal can explain several lost fields and a first
         // storage stop. Neither damage nor a deferral can explain that stop.
         let damage = !reasons.damage_given.contains(&index)
-          && (track.has_a_forbidden_identity()
+          && (has_a_bad_identity
             || invalid
             || track.has_bad_flag(state == EntryState::Whole, pending.map(|own| own.identifier)));
         let missing_identity = track.lacks_an_identity() && !reasons.taken.contains(&index);
@@ -220,6 +221,7 @@ impl MatroskaDetails {
           .saturating_add(usize::from(unsupported));
         let missing_codec = track.codec_identifier.is_none() && reasons.damaged.contains(&index);
         let refusal = needs_stream || reasons.refused.contains(&index);
+        entries.repeat_a_number(track, reasons.shared.get(&index));
         let bytes = entries.track_fields(
           track,
           version,
@@ -291,9 +293,12 @@ impl Entries {
   }
 }
 
-/// Stream indices grouped by the evidence that discovery and the
-/// header statuses supply before choosing any uncertain entry endings.
+/// Stream indices grouped by the evidence that discovery, the header
+/// statuses and the numbers of the tracks supply before choosing any
+/// uncertain entry endings.
 struct EntryReasons {
+  /// Damage by a number that several entries have (`shared_numbers`).
+  shared: HashMap<usize, bool>,
   /// Only the header itself can establish a missing codec through damage.
   damaged: HashSet<usize>,
   /// Either discovery or the header can already account for a damaged field.
@@ -339,6 +344,7 @@ impl EntryReasons {
       .map(|own| own.index)
       .collect();
     Self {
+      shared: details.shared_numbers(),
       damaged,
       damage_given,
       taken,

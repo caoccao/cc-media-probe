@@ -24,8 +24,8 @@
 
 use super::constants::{
   BIT_RULE, DATE_LENGTH_RULE, DECODED_RULE, FLOAT_LENGTH_RULE, INTEGER_LENGTH_RULE, LENGTH_RULE, LONGEST_NUMBER,
-  NOT_EMPTY_RULE, NOT_ZERO_RULE, POSITIVE_RULE, PRINTABLE, PRINTABLE_RULE, RANGE_RULE, SEGMENT_IDENTIFIER_LENGTH,
-  SINGLE_PRECISION_LENGTH,
+  NAME_RULE, NOT_EMPTY_RULE, NOT_ZERO_RULE, POSITIVE_RULE, PRINTABLE, PRINTABLE_RULE, RANGE_RULE,
+  SEGMENT_IDENTIFIER_LENGTH, SINGLE_PRECISION_LENGTH,
 };
 use super::header::big_endian;
 use crate::containers::matroska::schema::constants::NOT_ZERO;
@@ -61,6 +61,8 @@ pub(crate) enum ValueFault {
   Characters,
   /// The value is none that the row allows.
   Range,
+  /// The row allows the value, and no block can name a track by it (RFC 9559, section 10).
+  Name,
 }
 
 impl ValueFault {
@@ -84,6 +86,7 @@ impl ValueFault {
       (Self::Range, _, Allowed::Positive) => POSITIVE_RULE,
       (Self::Range, _, Allowed::SegmentIdentifier) => BIT_RULE,
       (Self::Range, ..) => RANGE_RULE,
+      (Self::Name, ..) => NAME_RULE,
     }
   }
 }

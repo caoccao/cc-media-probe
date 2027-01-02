@@ -22,6 +22,7 @@ use super::constants::PASSED_AT_ONCE;
 use super::ebml::constants::{CHECKSUM, CHECKSUM_LENGTH, LONGEST_HEADER, VOID};
 use super::ebml::{Damage, Damaged, Element, ElementHeader, Next, Step, ValueFault, can_hold, read_value};
 use super::notices::Notice;
+use super::numbers::named_by_blocks;
 use super::schema::ElementType;
 use super::schema::constants::{EBML_HEADER, INFORMATION, SEEK, SEEK_HEAD, SEGMENT, TRACK_ENTRY, TRACKS};
 use crate::Limit;
@@ -225,7 +226,8 @@ impl Walk {
       if definition.element_type == ElementType::UnicodeText {
         return Ok(self.keep_text(budget, room, element, bytes)?);
       }
-      match read_value(definition, element.standing, &bytes) {
+      let value = read_value(definition, element.standing, &bytes);
+      match value.and_then(|value| named_by_blocks(definition, value)) {
         Ok(value) => {
           self
             .navigator

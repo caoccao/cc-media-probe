@@ -22,5 +22,5 @@
 mod constants;
 mod integer;
 
-pub(crate) use constants::{LONGEST_ELEMENT_IDENTIFIER, LONGEST_ELEMENT_SIZE, NULL_OCTET};
+pub(crate) use constants::{BLOCK_TRACK_NUMBERS, LONGEST_ELEMENT_IDENTIFIER, LONGEST_ELEMENT_SIZE, NULL_OCTET};
 pub(crate) use integer::{integer_length, value_bits};

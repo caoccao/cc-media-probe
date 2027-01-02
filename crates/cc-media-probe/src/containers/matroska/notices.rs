@@ -21,7 +21,7 @@ use super::Walk;
 use super::constants::{
   ALTERNATIVES_CODE, ALTERNATIVES_MESSAGE, BETWEEN_CANDIDATES, BETWEEN_FIELDS, CHECKSUM_NOTICE, DAMAGE_NOTICE,
   DISAGREEMENT_NOTICE, EXACT_NOTICE, HEADER_NOTICE, MISSING_NOTICE, OVERSIZED_NOTICE, PROFILE_NOTICE, RECOVERED_NOTICE,
-  REPEATED_NOTICE, TRAILING_NOTICE, VERSION_NOTICE,
+  REPEATED_NOTICE, TRAILING_NOTICE, UNIQUE_RULE, VERSION_NOTICE,
 };
 use super::ebml::ValueFault;
 use super::ebml::constants::DECODED_RULE;
@@ -47,6 +47,8 @@ pub(super) enum Notice {
   Version,
   /// Of an element of that row, which stands so, for that fault of its value.
   Value(&'static Definition, Standing, ValueFault),
+  /// Of the element of that name, whose value one of its siblings has.
+  Shared(&'static str),
   /// Of the element of that name.
   Undecoded(&'static str),
   Profile,
@@ -68,6 +70,7 @@ impl Described for Notice {
       Self::Oversized => OVERSIZED_NOTICE,
       Self::Version => VERSION_NOTICE,
       Self::Value(definition, standing, fault) => (INVALID_VALUE_CODE, fault.broken_rule(definition, *standing)),
+      Self::Shared(_) => (INVALID_VALUE_CODE, UNIQUE_RULE),
       Self::Undecoded(_) => (crate::utilities::NOT_DECODED_CODE, DECODED_RULE),
       Self::Profile => PROFILE_NOTICE,
       Self::Repeated => REPEATED_NOTICE,
@@ -80,7 +83,7 @@ impl Described for Notice {
 
   fn subject(&self) -> Option<&'static str> {
     match self {
-      Self::Checksum(name) | Self::Undecoded(name) => Some(name),
+      Self::Checksum(name) | Self::Shared(name) | Self::Undecoded(name) => Some(name),
       Self::Value(definition, ..) => Some(definition.name),
       _ => None,
     }
