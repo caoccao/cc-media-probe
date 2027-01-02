@@ -383,7 +383,8 @@ impl MatroskaTrackDetails {
     self.notes_end(None).map(|_| ()).ok_or(ACCOUNT_MESSAGE)
   }
 
-  /// Carry the end across entries when the enclosing format is available.
+  /// Carry the end across entries when the enclosing format is available. Each note stands behind the element of the
+  /// one before it, which the reader does not ask for (the review of plan revision 364).
   fn notes_end(&self, prior: Option<u64>) -> Option<u64> {
     let mut enclosing = Enclosing::of(self);
     let mut payload = super::content::fields(self);

@@ -21,7 +21,7 @@ use super::MatroskaDetails;
 use super::constants::{
   DATE_UTC_MEMBER, DOCUMENT_TYPE_MEMBER, DOCUMENT_TYPE_MESSAGE, DOCUMENT_TYPE_READ_VERSION_MEMBER,
   DOCUMENT_TYPE_VERSION_MEMBER, FURTHER_SEGMENTS_MEMBER, FURTHER_SEGMENTS_MESSAGE, IDENTIFIER_MESSAGE,
-  MUXING_APPLICATION_MEMBER, NEXT_SEGMENT_MEMBER, NOTE_ORDER_MESSAGE, PREVIOUS_SEGMENT_MEMBER, SEGMENT_FAMILIES_MEMBER,
+  MUXING_APPLICATION_MEMBER, NEXT_SEGMENT_MEMBER, PREVIOUS_SEGMENT_MEMBER, SEGMENT_FAMILIES_MEMBER,
   SEGMENT_UNIQUE_IDENTIFIER_MEMBER, STORED_DURATION_MEMBER, TEXT_MESSAGE, TIMESTAMP_SCALE_MEMBER, TITLE_MEMBER,
   TRACK_ORDER_MESSAGE, TRACKS_MEMBER, UNDECODED_MUXING_APPLICATION_MEMBER, UNDECODED_TITLE_MEMBER,
   UNDECODED_WRITING_APPLICATION_MEMBER, WRITING_APPLICATION_MEMBER,
@@ -129,7 +129,6 @@ impl DetailsKind for MatroskaDetails {
       && self.segment_families.is_some()
       && self.further_segments.is_some();
     let further = self.further_segments();
-    let notes = self.tracks().iter().try_fold(0, |prior, track| track.last_note(prior));
     first_fault([
       (has_its_lists, KIND_MESSAGE),
       (texts.into_iter().all(|(text, raw)| valid_text(text, raw)), TEXT_MESSAGE),
@@ -145,7 +144,6 @@ impl DetailsKind for MatroskaDetails {
           .is_sorted_by(|first, last| first.stream_index() < last.stream_index()),
         TRACK_ORDER_MESSAGE,
       ),
-      (notes.is_some(), NOTE_ORDER_MESSAGE),
     ])?;
     Ok(self)
   }

@@ -26,7 +26,8 @@ use crate::source::SourceOffset;
 
 form_record! {
   /// One element whose version lies outside the document's declared version.
-  /// The enclosing track identifies the stream. The position distinguishes repetitions.
+  /// The enclosing track identifies the stream. The position distinguishes repetitions,
+  /// but for elements that the file holds compressed, which share one.
   ///
   /// ```
   /// use cc_media_probe::details::ElementVersionNote;
@@ -49,7 +50,8 @@ form_record! {
 impl ElementVersionNote {
   /// What every writer of the form keeps: an Element ID with its marker, a place in the primary input behind its first
   /// byte, and a bound that the decision can have. Which element has which bound is the table's of the version that
-  /// wrote the note, which a later one can correct (JSON guide section 9).
+  /// wrote the note, which a later one can correct (JSON guide section 9). Each note is judged by itself: their order
+  /// and the places that they share are for the consistency check (the review of plan revision 364).
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     let place = self.position();
@@ -81,7 +83,9 @@ impl ElementVersionNote {
     self.element_identifier
   }
 
-  /// The first byte of this occurrence's ID in the primary input.
+  /// The first byte of this occurrence's ID in the primary input. An element of settings
+  /// that another content encoding compresses has no ID there. Its place is that of the
+  /// `ContentCompression` or `ContentEncryption` that holds the settings.
   #[must_use]
   pub fn position(&self) -> &SourceOffset {
     &self.position

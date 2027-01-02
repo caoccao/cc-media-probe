@@ -359,17 +359,17 @@ mod reading {
   }
 
   #[test]
-  fn both_note_order_and_the_corresponding_warning_are_required() {
+  fn a_probe_gives_notes_in_order_each_with_its_warning() {
     let report = written(
       3,
       vec![newer(), Element::new(0xEC, [0; 8]), Element::unsigned(0x55AB, 1)],
     );
     let track = &report["format_details"]["tracks"][0];
     let notes = &track["version_notes"];
-    for invalid in [json!([notes[1], notes[0]]), json!([notes[0], notes[0]])] {
-      let mut bad = track.clone();
-      bad["version_notes"] = invalid;
-      assert!(!crate::given::is_read::<MatroskaTrackDetails>(&bad));
+    for other in [json!([notes[1], notes[0]]), json!([notes[0], notes[0]])] {
+      let mut changed = track.clone();
+      changed["version_notes"] = other;
+      assert_eq!(verdict::<MatroskaTrackDetails>(&changed), Verdict::Later);
     }
     assert!(!reads_with(
       &report,

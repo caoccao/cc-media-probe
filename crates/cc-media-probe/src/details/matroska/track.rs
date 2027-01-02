@@ -21,7 +21,7 @@
 
 use super::ElementVersionNote;
 #[cfg(feature = "serde")]
-use super::constants::{CODEC_IDENTIFIER_MESSAGE, NOTE_ORDER_MESSAGE, TEXT_MESSAGE};
+use super::constants::{CODEC_IDENTIFIER_MESSAGE, TEXT_MESSAGE};
 use crate::constants::{AUDIO_TRACK, BUTTONS_TRACK, DATA_TRACKS, SUBTITLE_TRACK, VIDEO_TRACK};
 use crate::details::StoredValue;
 use crate::form_record::form_record;
@@ -106,8 +106,9 @@ form_record! {
 }
 
 impl MatroskaTrackDetails {
-  /// Version decisions for elements visited in this entry, in file order. A storage
-  /// limit can prevent retention independently of the corresponding diagnostics.
+  /// Version decisions for elements visited in this entry, in file order. A report
+  /// of a later version can have them in another order, or several at one position.
+  /// A storage limit can prevent retention independently of the corresponding diagnostics.
   ///
   /// ```
   /// use cc_media_probe::details::MatroskaTrackDetails;
@@ -243,16 +244,6 @@ impl MatroskaTrackDetails {
     }
   }
 
-  /// The place of the last version note behind `prior`, which is `prior` itself without one, or nothing where the notes
-  /// are not in increasing order behind it (JSON guide section 8).
-  #[cfg(feature = "serde")]
-  pub(super) fn last_note(&self, prior: u64) -> Option<u64> {
-    self.version_notes().iter().try_fold(prior, |before, note| {
-      let place = note.position().offset();
-      (place > before).then_some(place)
-    })
-  }
-
   #[cfg(feature = "serde")]
   fn check_form(&self) -> Result<(), &'static str> {
     let mut numbers = [&self.track_number, &self.track_unique_identifier]
@@ -264,7 +255,6 @@ impl MatroskaTrackDetails {
         TEXT_MESSAGE,
       ),
       (self.has_its_codec_identifier(), CODEC_IDENTIFIER_MESSAGE),
-      (self.last_note(0).is_some(), NOTE_ORDER_MESSAGE),
       (
         numbers.all(|number| crate::form::canonical::<u64>(number.as_str()).is_some()),
         crate::form::DECIMAL_MESSAGE,

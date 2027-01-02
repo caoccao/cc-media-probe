@@ -21462,3 +21462,56 @@ Each new test was run with its part switched off and fails then.
 **Published builds.** The library was type-checked against the dependencies already built, without a warning: as published with every feature, with `zlib`, with `serde` and with none, in three fuzz builds, and with the marker beside `zlib` or `serde` alone. So were its unit tests as published, with every feature and with `serde`. CI's group `separate-builds` has still to confirm them.
 
 **Verification.** `node scripts/check.ts` passed with one Cargo job in 155 seconds. The verified process-group memory guard measured a peak of 1,750 MiB. All 4,502 Rust tests and 189 script tests passed, one of them new. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Gate review of revision 364 and plan revision 365 (2027-01-02)
+
+**Gates.** The maintainer reviewed revision 364 at `e2938e46` by reading, without a build or a test of their own, and on the condition that its CI run passes.
+
+| Gate | Decision |
+|---|---|
+| Overall plan: phases, order, scope, the design of the API and of the serialized form | Approved |
+| All gates through G4.1, and parts 5a and 5b | The approvals stand |
+| Part 5c, what is done so far | Approved |
+| Part 5d, the design | Approved. The finding does not affect it |
+| G5.2 | On hold: the rest of parts 5c and 5d is not built, and the finding was open |
+| G8.1 | On hold for the finding alone. It cannot pass before Phase 8 in any case |
+| GS.1 to GS.6 | None triggered |
+
+The fixes of revisions 362 to 364 are right, and the earlier objections to G8.1 are settled.
+
+**Finding.** *Some version notes have no valid position, so the reader would refuse the report* (P2, G5.2 and G8.1). One content encoding can compress the settings of the next one, and task 8 reads them. The elements of such settings have no ID in the file, and no document said where their notes stand. The natural place is the element that holds the settings. But the reader wanted each note at a higher position than the one before it, in a track and across the tracks, so it would have refused two notes there. `ContentEncAESSettings` and `AESSettingsCipherMode` need a note each in a document before version 4, and the four signature elements of `ContentEncryption` one each in every document. The rule of order also contradicted section 9 of the JSON guide, by which no reader refuses a report for the order of elements in the file. A later release that takes its entries from two damaged copies of `Tracks` could break it.
+
+**Checked before the change.** The finding was confirmed in the code, and the six elements against the schema table. The consistency check already refuses notes that go back or overlap, in a track and across the tracks, and it does so before any of its rules that take the notes for sorted. So the rule could leave the reader without a gap. The reader has one more order of file positions, that of `further_segments`. It stays, since its entries are documents, which cannot share a position, and the list is defined by their order. No choice of the maintainer was needed: the review named the fix, and the other way, a warning without a note, would lose what the details are for.
+
+**What changed.**
+
+- *The reader* judges each note by itself. It asks for no order, in a track or across the tracks, and lets notes share a position.
+- *The place* of an element in compressed settings is that of the `ContentCompression` or `ContentEncryption` that holds them, for its note and for each of its warnings. Plan Phase 5, task 8 and its tests, `api.md` section 11.4 and the JSON guide say so. Plan section 7.7 has the same for every format, as the toy format has done with its compressed declarations since Phase 3.
+- *The consistency check* keeps its order. Section 7 of its document has the one case in which task 8 lets notes share a position. The check has no code for it before that task, since no probe gives such notes yet.
+
+**Two points that the review left open** are fixed in task 8. *Header stripping* counts as a compression here, since the stripped bytes of an element stand elsewhere in the file, while an encryption with algorithm 0 changes no byte, and the elements under it keep their own positions. *The order of the walk:* encodings are undone by their order values and not by their places in the file, so the walk puts these notes where their position belongs in the list.
+
+**Tests.** `a_note_of_another_element_reads_wherever_it_stands` and `the_notes_of_compressed_settings_share_the_place_of_the_element_that_holds_them` have reports of a later version that the reader takes and writes back with every member, and that the check refuses. The second has all six elements at one position, each with its warning. Two older tests now expect the check, and not the reader, to refuse notes in another order.
+
+**Sources.** RFC 9559 sections 5.1.4.1.31.2, 5.1.4.1.31.3, 5.1.4.1.31.11 and 5.1.4.1.31.12 and appendices A.33 to A.36.
+
+**Published builds.** The library was type-checked without the repository marker against the dependencies already built, with `serde` alone, with every feature, with `zlib` alone and with none, without a warning. CI's group `separate-builds` has still to confirm them.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 171 seconds. The verified process-group memory guard measured a peak of 2,831 MiB. All 4,503 Rust tests and 189 script tests passed, among them 391 Matroska tests, one of which is new. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.
+
+### Review of revision 365 and plan revision 366 (2027-01-02)
+
+**Review.** The maintainer reviewed the staged changes of revision 365 and found them good to commit, with no problem in the code. The finding on revision 364 is fixed, and with it the one that held G8.1, which is still taken in Phase 8. G5.2 stays on hold only because the rest of parts 5c and 5d is not built. Two new findings follow, both on the wording of `consistency-check.md` section 7.
+
+**CI of `e2938e46`.** 24 of the 25 jobs passed. "Tests on current stable (macos-26)" got no runner and was cancelled, so the run counts as failed. By the maintainer's rule of 2026-12-25 the tests that passed on the maintainer's machine stand in for that job, so the approvals of revision 364 hold.
+
+**Findings.**
+
+1. *A wrong reason for the new rule* (P3). The section said that each of its rules rests on a track's `Colour` or on a tag. That of task 8 rests on the content encodings. The sentence names them now.
+2. *"Only there" was not true of warnings* (P3). The section said that only in compressed settings can several warnings of one code share an offset. By section 6, the `value.beyond_exact_range` warnings of the `duration` and the `bit_rate` both stand at the start of the data. A check built from the sentence could have refused a valid report. It now speaks of notes, and of the warnings that section 6 ties each to an element of its own.
+
+**Found while revising.** Section 7 has another such case: an out-of-range tag gives one warning for each stream, all at its `SimpleTag`. The sentence names both cases. Section 6 said that distinct elements with a warning stand at least 2 bytes apart, without the case that task 8 adds, which it had for the notes alone. It names that case now.
+
+**Checked.** Both findings were confirmed in the document, and the second in the code of the check, which keeps the places of these warnings apart from those of the elements. No rule, code or test changed, so no specification was needed. No choice of the maintainer was needed.
+
+**Verification.** `node scripts/check.ts` passed with one Cargo job in 79 seconds. The verified process-group memory guard measured a peak of 1,453 MiB. All 4,503 Rust tests and 189 script tests passed. The audit of `deny.toml` passed. Coverage, separate builds, the lints of the fuzz workspace, testing without `zlib` and the robustness sweeps remain with CI.

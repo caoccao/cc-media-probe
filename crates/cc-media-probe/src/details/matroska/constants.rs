@@ -37,8 +37,6 @@ pub(super) const CODEC_IDENTIFIER_MESSAGE: &str =
 /// The message of a version note that no writer gives.
 pub(super) const NOTE_MESSAGE: &str =
   "a version note has no element identifier with its marker, no place in the primary input or no possible bound";
-/// The message of version notes that are not in the order of the file.
-pub(super) const NOTE_ORDER_MESSAGE: &str = "version notes are not at rising positions";
 
 /// `DocType`, either matroska or webm.
 pub(super) const DOCUMENT_TYPE_MEMBER: &str = "document_type";

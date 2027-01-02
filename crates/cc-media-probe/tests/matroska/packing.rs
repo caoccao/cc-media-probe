@@ -424,14 +424,10 @@ fn standalone_format_details_reserve_the_end_of_the_previous_tracks_last_note() 
   let first = details["tracks"][0]["version_notes"][0]["position"]["offset"]
     .as_u64()
     .unwrap();
-  for offset in 80..84 {
+  // Ahead of the first track's note, at it and too close behind it.
+  for offset in first - 1..first + 3 {
     details["tracks"][1]["version_notes"][0]["position"]["offset"] = json!(offset);
-    let own = if offset > first {
-      Verdict::Later
-    } else {
-      Verdict::Malformed
-    };
-    assert_eq!(verdict::<FormatDetails>(&details), own, "{offset}");
+    assert_eq!(verdict::<FormatDetails>(&details), Verdict::Later, "{offset}");
   }
 }
 

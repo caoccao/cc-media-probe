@@ -935,11 +935,13 @@ What a report says of its first segment outside these details comes from the sam
   | Member | Meaning |
   |---|---|
   | `element_identifier` | EBML Element ID including its length marker, a canonical unsigned decimal string within 32 bits |
-  | `position` | Source offset (section 7.3) of the ID's first byte in the primary input, with the numeric twin rule of section 5.5 and no logical offset |
+  | `position` | Source offset (section 7.3) of the ID's first byte in the primary input, with the numeric twin rule of section 5.5 and no logical offset. An element of compressed settings has the position of the element that holds them (below) |
   | `version_bound` | Unsigned eight-bit number. The first supported version for a read decision or the last supported version for a discard decision |
   | `discarded` | Boolean. True when the version rule discards the element. False permits a read even if the body later proves incomplete or is deferred |
 
-  Notes are in increasing input order across the selected tracks. For example, a version 3 document with `FlagCommentary` at byte 80 gives `{"element_identifier":"21935","position":{"source_identifier":"0","offset":80},"version_bound":4,"discarded":false}`. An implicit default alone gives no note. A reader holds each note to its form: an Element ID with its marker, a position behind the first byte of the primary input, and a `version_bound` above 1 for an element that was read. Which element has which bound is the schema table's of the version that wrote the note.
+  This version writes the notes in input order. For example, a version 3 document with `FlagCommentary` at byte 80 gives `{"element_identifier":"21935","position":{"source_identifier":"0","offset":80},"version_bound":4,"discarded":false}`. An implicit default alone gives no note. A reader holds each note to its form by itself: an Element ID with its marker, a position behind the first byte of the primary input, and a `version_bound` above 1 for an element that was read. Which element has which bound is the schema table's of the version that wrote the note. A reader asks for no order among the notes, in a track or across tracks, and any of them can share a position (the review of plan revision 364).
+
+  *Elements of compressed settings* (plan Phase 5, task 8). One content encoding can compress the settings of the next one. The elements of those settings have no position of their own in the file, so the note of such an element, and each warning of it, has the position of the `ContentCompression` or `ContentEncryption` that holds the settings. In a document of version 3, for example, `ContentEncAESSettings` and `AESSettingsCipherMode` inside one compressed `ContentEncryption` have a note each, both at that `ContentEncryption`.
 
 A UTF-8 field can have either its text member or the corresponding `UndecodedText` member from section 5.3. These pairs are `title` and `undecoded_title`, `muxing_application` and `undecoded_muxing_application`, `writing_application` and `undecoded_writing_application`, each link's `filename` and `undecoded_filename`, and each track's `codec_name` and `undecoded_codec_name`. The undecoded form requires UTF-8 as its encoding. Neither form contains the null terminator or subsequent bytes. The field can be absent in both forms.
 
@@ -1424,7 +1426,7 @@ Within one schema major version, both directions hold:
 - a known provenance that this version never gives the field, such as `bitstream` for `rotation`;
 - a known quantity among the exact values of a codec that this version does not take it from;
 - a diagnostic that this version would have given and that the report does not have, or the offset of one;
-- a version note, or none, other than this version's schema table gives, or another default of an element that the file does not store;
+- a version note, or none, other than this version's schema table gives, another order of the notes or a position that some of them share, or another default of an element that the file does not store;
 - a rate, a conflict, an exact value or a reason that does not follow from the tags beside it by this version's choice among them;
 - an order or a place of elements in the file that no file of this version's reading has;
 - the order, the branches or the number of the fields of a codec header, the sets that its details keep, the field at which a header that is cut or malformed stops, or the version at which one of an unsupported version ends (section 8; the reviews of plan revisions 361 and 362).

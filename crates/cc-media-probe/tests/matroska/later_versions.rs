@@ -46,6 +46,24 @@ fn is_of_a_later_version(report: &Value) {
   assert!(!gives(&report), "{report}");
 }
 
+/// The elements of a `ContentEncryption` that can need a note in a document of version 3, each with its bound and whether
+/// it is discarded (RFC 9559 sections 5.1.4.1.31.11 and 5.1.4.1.31.12 and appendix A).
+const ENCRYPTION_NOTES: [(u32, u8, bool); 6] = [
+  (0x47E7, 4, false),
+  (0x47E8, 4, false),
+  (0x47E3, 0, true),
+  (0x47E4, 0, true),
+  (0x47E5, 0, true),
+  (0x47E6, 0, true),
+];
+
+fn note((identifier, bound, is_discarded): (u32, u8, bool), offset: u64) -> Value {
+  json!({
+    "element_identifier": identifier.to_string(), "position": {"source_identifier": "0", "offset": offset},
+    "version_bound": bound, "discarded": is_discarded
+  })
+}
+
 /// A track of a document of version 3 with a `FlagCommentary`, which this version's table starts at version 4.
 fn noted() -> Value {
   let fields = vec![
@@ -87,24 +105,30 @@ fn a_corrected_bound_reads_and_one_that_no_decision_has_does_not() {
 }
 
 #[test]
-fn a_note_of_another_element_reads_in_its_order_alone() {
+fn a_note_of_another_element_reads_wherever_it_stands() {
   let mut report = noted();
-  let place = report["format_details"]["tracks"][0]["version_notes"][0]["position"]["offset"]
-    .as_u64()
-    .unwrap();
-  let another = |offset: u64| {
-    json!({
-      "element_identifier":"16868", "position":{"source_identifier":"0", "offset":offset}, "version_bound":4,
-      "discarded":false
-    })
-  };
   let notes = report["format_details"]["tracks"][0]["version_notes"].clone();
-  for (offset, in_order) in [(place + 1, true), (place, false), (place - 1, false)] {
-    report["format_details"]["tracks"][0]["version_notes"] = json!([notes[0], another(offset)]);
-    assert_eq!(reads(&report), in_order, "{offset}");
+  let place = notes[0]["position"]["offset"].as_u64().unwrap();
+  for offset in [place + 1, place, place - 1] {
+    report["format_details"]["tracks"][0]["version_notes"] = json!([notes[0], note((0x41E4, 4, false), offset)]);
+    is_of_a_later_version(&report);
   }
-  report["format_details"]["tracks"][0]["version_notes"] = json!([notes[0], another(place + 1)]);
-  is_of_a_later_version(&report);
+}
+
+/// A compression can cover the settings of the next encoding, whose elements then have no place of their own in the
+/// file (plan Phase 5, task 8; the review of plan revision 364).
+#[test]
+fn the_notes_of_compressed_settings_share_the_place_of_the_element_that_holds_them() {
+  let mut report = noted();
+  let mut warning = report["diagnostics"][0].clone();
+  let place = warning["offset"].as_u64().unwrap() + 10;
+  warning["offset"] = json!(place);
+  for element in ENCRYPTION_NOTES {
+    report["diagnostics"].as_array_mut().unwrap().push(warning.clone());
+    let notes = &mut report["format_details"]["tracks"][0]["version_notes"];
+    notes.as_array_mut().unwrap().push(note(element, place));
+    is_of_a_later_version(&report);
+  }
 }
 
 #[test]
@@ -267,12 +291,6 @@ fn a_default_of_an_error_is_that_of_the_version_that_wrote_it() {
 #[test]
 fn each_fault_of_the_matroska_details_has_a_message_of_its_own() {
   let report = written(&document(vec![information_element(), tracks("A_OPUS")]));
-  let note = |offset: u64| {
-    json!({
-      "element_identifier": "21935", "position": {"source_identifier": "0", "offset": offset}, "version_bound": 4,
-      "discarded": false
-    })
-  };
   let further = |offset: u64| json!({"position": {"source_identifier": "0", "offset": offset}});
   let bytes = json!({"encoding": {"kind": "utf8"}, "data": "ff"});
   for (member, value, message) in [
@@ -318,13 +336,8 @@ fn each_fault_of_the_matroska_details_has_a_message_of_its_own() {
     ),
     (
       "tracks/0/version_notes",
-      json!([note(0)]),
+      json!([note((0x55AF, 4, false), 0)]),
       "a version note has no element identifier with its marker, no place in the primary input or no possible bound",
-    ),
-    (
-      "tracks/0/version_notes",
-      json!([note(90), note(80)]),
-      "version notes are not at rising positions",
     ),
   ] {
     let path = format!("/format_details/{member}");
